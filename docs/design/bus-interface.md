@@ -67,11 +67,30 @@ pub trait Bus {
         subscription: Subscription<Self::Projector, Self::Policy>,
     ) -> Result<(), Self::Refused>;
 
-    fn serve<M: FnMut(&Served) -> bool + MaybeSend>(
+    /// Serve every subscription until `stop` fires, then drain: take no new
+    /// delivery, settle what is in flight (each position recorded before
+    /// its delivery is settled), close the transports, and return the
+    /// totals of what was reported. Dropping the future is a crash.
+    fn serve(
         &mut self,
-        more: M,
-    ) -> impl Future<Output = Result<(), Self::Error>> + MaybeSend;
+        stop: Stop,
+        report: impl FnMut(&Report<'_>) + MaybeSend,
+    ) -> impl Future<Output = Result<Served, Self::Error>> + MaybeSend;
 }
+
+pub fn stop() -> (StopHandle, Stop);        // StopHandle::fire(); cloneable, any task
+pub enum Report<'a> {                       // made as each delivery settles
+    Handled { subscription: &'a str, stream: &'a Cover, sequence: u64 },
+    Failed(&'a Failed),                     // with what became of it: Held | Passed | DeadLettered
+}
+pub struct Served { /* the totals: handled, and every Failed, in the order reported */ }
+
+/// A `Stop` fired once every subscription has handled up to the stream
+/// heads read at the start ("serve what is there, then stop"), and the
+/// report callback that watches for it.
+pub async fn drain_to_heads<S: EventRead + Processed>(
+    store: &S, subscriptions: &[(&str, &Scope)],
+) -> Result<(Stop, impl FnMut(&Report<'_>) + MaybeSend), StoreError>;
 ```
 
 - **The name** keys the positions and, for a policy, derives every
@@ -102,30 +121,115 @@ pub trait Bus {
   ```rust
   pub trait Transport {                       // push: the one contract (§16.2)
       type Error;
-      fn run<'a, K: Sink>(&'a self, opening: Opening<'a>, sink: &'a K) -> impl Future<Output = Result<(), Self::Error>>;
+      fn run<'a, K: Sink>(&'a self, opening: Opening<'a>, sink: &'a K, stop: Stop)
+          -> impl Future<Output = Result<(), Self::Error>>;                   // until `stop`, then drain (§2.1)
   }
   pub trait Sink {                            // the hub, one subscription
       fn deliver(&self, delivery: Delivery) -> impl Future<Output = Settle>;  // the answer is the ack
-      fn idle(&self) -> impl Future<Output = Flow>;                           // Continue | Stop
   }
   pub trait PullTransport {                   // pull-shaped sources, served through Pumped<P>
       type Token; type Error; type Feed<'t>: Feed<Token = Self::Token, Error = Self::Error>;
       fn open(&self, opening: Opening<'_>) -> impl Future<Output = Result<Self::Feed<'_>, Self::Error>>;
   }
   pub trait Feed {
-      fn next(&self) -> impl Future<Output = Result<Next<Self::Token>, Self::Error>>;  // Delivery(token, d) | Idle
+      fn next(&self) -> impl Future<Output = Result<(Self::Token, Box<Delivery>), Self::Error>>;  // waits; cancel-safe
       fn settle(&self, token: Self::Token, settle: Settle) -> impl Future<Output = Result<(), Self::Error>>;
+      fn close(self) -> impl Future<Output = Result<(), Self::Error>>;       // the graceful end of a drained feed
   }
   pub struct Delivery { stream: Cover, sequence: u64, attempt: Option<u32>, key: OrderingKey, body: Body }
-  pub enum Body { Event(Box<EventPage>), Reference, Gone }
+  pub enum Body { Event(Box<EventPage>), Reference }       // a purge is an event: its tombstone (§7)
   pub enum Settle { Handled, Held { after: Option<Duration> }, DeadLettered }
   pub struct Hub<'h, T: Transport, P /* positions */, D: Dispatch, R: Recover = StoreRead<'h, P>>;  // impl Bus
   ```
-- **Serving.** `serve` runs every subscription until `more`, asked with
-  what was served since it was last asked each time the bus is idle
-  (nothing in flight, nothing owed but what failed), says no, or until
-  the bus meets an error it cannot hold (a store failure). Dropping the
-  future is a crash: nothing is lost (§4).
+- **Serving** has one end: the caller's `stop` (or an error the bus cannot
+  hold, a store failure), and nothing else, in particular no "idle"
+  moment. §2.1 states what that rests on.
+
+### 2.1 Serving: stop, drain, report
+
+**The rule.** The bus contract may assume only what RabbitMQ (queues and
+streams), Kafka, NATS JetStream and SQS (standard and FIFO) all honour,
+and no implementation, the in-process one included, may give its hosts a
+stronger guarantee: a host that leans on one would break on a broker.
+`angzarr_bus::contract` enforces it (§13.1).
+
+**What every one of them honours, and the contract assumes:**
+
+| Assumed | RabbitMQ | Kafka | JetStream | SQS |
+|---|---|---|---|---|
+| At-least-once delivery: duplicates come, consumers must be idempotent | [confirms](https://www.rabbitmq.com/docs/confirms): unacknowledged deliveries are requeued and redelivered | [consumer](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html): a consumer restarted before its commit reads again from the committed offset | [acks](https://docs.nats.io/learn/jetstream/acknowledgment): a message not acked within `AckWait` is redelivered | [standard queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html): at-least-once, and a message may be delivered more than once |
+| A positive settle: the ack, the commit, the delete | `basic.ack` | `commit` | `ack` | `DeleteMessage` |
+| A bound on what is in flight | prefetch ([consumers](https://www.rabbitmq.com/docs/consumers)) | `max.poll.records`, `pause` | `MaxAckPending` | the receive batch, the visibility timeout ([visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)) |
+| A way to stop consuming and leave | `basic.cancel`, then close the channel ([consumers](https://www.rabbitmq.com/docs/consumers)) | commit, then `close()` | `drain` ([drain](https://docs.nats.io/using-nats/developer/receiving/drain)) | stop polling; what was not deleted returns after the visibility timeout |
+| Order within one key, one consumer of a key at a time | single active consumer, a consistent-hash exchange | a partition | a subject mapping with `partition()` | `MessageGroupId` (FIFO) |
+
+**What is not common, and so never assumed:** an exact or synchronous
+"caught up" signal; nack-with-requeue (Kafka consumer groups and RabbitMQ
+streams have none); a delayed retry (Kafka has none, SQS caps it at 15
+minutes); broker dead-lettering (Kafka, RabbitMQ streams and JetStream
+have none); replay from a position (RabbitMQ queues and SQS cannot);
+order kept across a retry; a cancel that requeues what is in flight (on
+RabbitMQ it does not: the channel's close does); exactly-once.
+
+**No idle.** A transport never says it is caught up, and the bus never
+waits for it to. RabbitMQ pushes to a consumer and gives it no empty
+signal ([consumers](https://www.rabbitmq.com/docs/consumers)); a Kafka
+`poll` returns no records and says no more than that
+([KafkaConsumer](https://kafka.apache.org/44/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html));
+SQS's queue counts are eventually consistent
+([GetQueueAttributes](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_GetQueueAttributes.html)).
+A caller who needs "what is there now, then stop" waits against the
+positions the event store owns, as event-sourcing systems on a broker do,
+never against the broker: `drain_to_heads` reads each stream's head once, at
+the start, and fires its `Stop` when every subscription has reported
+handling up to it. A transport that needs a caught-up moment of its own
+(the store transport's wake, a gap sweep's timer, §15.6) keeps it inside
+itself: it is never in `Transport`, `Sink` or `Feed`.
+
+**Stop and drain.** `serve` ends when its `Stop` fires, in this order:
+
+1. *Take no new delivery.* RabbitMQ: `basic.cancel` stops the broker
+   sending more ([consumers](https://www.rabbitmq.com/docs/consumers)).
+   Kafka: stop calling `poll`. JetStream:
+   a drain stops the subscription taking new messages
+   ([drain](https://docs.nats.io/using-nats/developer/receiving/drain)).
+   SQS: stop calling `ReceiveMessage`. For a pull feed this is the pump
+   dropping its pending `Feed::next`, which a feed must allow (cancel-safe):
+   a delivery it was about to return is delivered again by the next feed.
+2. *Settle what is in flight.* Every call in progress finishes: the
+   handler answers, the hub writes the position (a policy's with its
+   outputs) and only then the call returns the `Settle`, so what a close
+   later requeues is exactly what was not recorded. This is where the
+   brokers differ and the contract is the strictest of them: a RabbitMQ
+   channel closed with deliveries unacknowledged requeues them
+   ([confirms](https://www.rabbitmq.com/docs/confirms)), a JetStream drain
+   processes what it already holds before it closes
+   ([drain](https://docs.nats.io/using-nats/developer/receiving/drain)), a
+   Kafka commit is made for what was processed, an SQS message not deleted
+   is visible again after its timeout
+   ([visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)).
+   A handler that never answers holds the drain, which is the caller's to
+   bound with a deadline and then drop (a crash).
+3. *Close.* `Feed::close` (a pull feed) or the end of `Transport::run` (a
+   push one), by the broker's graceful path: RabbitMQ closes its channel
+   after the cancel, Kafka commits and closes, JetStream completes the
+   drain, SQS has nothing to release.
+4. *Return the totals.*
+
+A stop fired before the serve begins delivers nothing: every transport
+returns at once (a pull transport opens no feed). **Dropping the future is
+a crash, not a stop**: nothing is drained or closed, and the next serve
+hands again what the stored positions do not cover (§4). An error the bus
+cannot hold (a store failure) ends the serve at once with nothing drained,
+the same crash.
+
+**Reports.** `report` is called as each delivery settles, one call at a time
+from whichever task settled it, never batched and never at a quiet moment:
+`Handled` once the position is recorded (so a callback that fires the
+`StopHandle` leaves it durable), `Failed` with what became of it
+(`Held`, `Passed`, `DeadLettered`: §6). The totals returned are the sum of
+what was reported, in the order it was. A broker has no "batch ended"
+event to give a bus, so none is invented.
 
 ## 3. Positions: one mark per stream
 
@@ -225,16 +329,22 @@ last divergence of its policy path, closed by the owner.
 
 ## 7. Purged streams
 
-A stream the subscription holds a position on and the store no longer
-lists (decision 14.68: a purge never touches positions):
+A purge is a write like another (decision 14.68: it never touches
+positions): the stream's events below its head are deleted and a
+tombstone event (`angzarr_ports::tombstone`) is appended at the next
+sequence. Sequences never restart, so a subscription's mark stays valid
+across a purge, a restart included. There is no special delivery for it,
+and no `Body::Gone`: a `Body` is an event or a reference to one.
 
-- **a projector** is handed it once as gone (its cover, no page), and,
-  handled, the position is put back to 0;
-- **a policy** is never called for it (one event per call, decision 46,
-  Q3): its position is put back to 0, as `Kernel::forget_gone` does.
-
-A stream whose head is below the mark (purged and written again) is
-served again from its start.
+- **a projector** is handed the tombstone at its sequence like any event,
+  as the reset of what it holds of the stream, and its position moves past
+  it; what is written after the purge follows;
+- **a policy** is not called for it (one event per call, decision 46, Q3):
+  its position moves past the tombstone without a call;
+- **a delivery at a deleted sequence** (below the tombstone: a subscriber
+  new to the stream, or a broker's copy of an event the purge removed) is
+  no miss: the stream goes on from the tombstone, which is handed in its
+  turn, and nothing is dead-lettered.
 
 ## 8. Inline policies and the bus
 
@@ -293,8 +403,8 @@ The coordinator implements the same trait:
   angzarr-embedded's kernel), written to the outbox with the checkpoint in
   one transaction, relayed by `Deliver`, Translate on a business refusal
   (policies.md §3-5).
-- **Gone streams** from its `ListStreams` and `Processed` as in §7; dead
-  letters to its `DeadLetterStore`.
+- **Purged streams** are their tombstone events as in §7, read from the
+  store like any event; dead letters go to its `DeadLetterStore`.
 
 One copy of the output rules: `check_outputs` and the stamping are
 angzarr-embedded's today; for the coordinator to share them they move to
@@ -315,7 +425,7 @@ definition, and the bus was reworked to it:
 | Ordering | per stream, never across | compatible | kept (decision 14.96, queries-and-subscriptions.md §5) |
 | At least once, dedup | re-handed until written; a projector skips by (stream, sequence) | compatible | kept; a policy's dedup is its derived ids (§5) |
 | Failure | every error held and re-handed at each poll, forever: no status class, no retry cap, no dead letter, so one bug stalled its stream | needed change | classed by status, retried to the cap, dead-lettered and passed (§6), the kernel's inline-projector loop reused |
-| Purged streams | handed once as gone, forgotten | compatible | kept; a policy forgets without a call (§7) |
+| Purged streams | handed once as gone, forgotten | needed change | the tombstone is an event delivered at its sequence; a policy's position moves past it without a call (§7) |
 | Wake | `CommitNotify`, the `Watch` poll | unavoidable divergence | the transport's (§12, 5) |
 | Naming and identity | the projector's name keyed its positions; a name was refused twice on one bus, not against the registry | needed change | the name is the component's registered name (the coordinator's projector and policy names); a policy is refused if the registry runs it inline, and any subscription of a remote source is refused |
 | API | its own `Subscription`, `Served` and `follow`/`follow_commits`, served with a catalog and no kernel | needed change | removed: `Bus::new(Host)` implements the trait and has nothing beside it, so an application written to it is written to the trait |
@@ -520,8 +630,8 @@ ephemeral subscription's are §17's. The checks:
   dead-lettered and passed, its stream going on;
 - a policy's bug is dead-lettered (the position past it, not run again)
   or held (run again);
-- a purged stream is handed to a projector once as gone and forgotten by
-  a policy;
+- a purged stream hands a projector its tombstone, then what follows,
+  its position moving past each;
 - a commit wakes the bus with no poll;
 - over the suite's scripted transport: out-of-order deliveries served in
   stream order from the store, the late originals not handled twice; a
@@ -531,7 +641,14 @@ ephemeral subscription's are §17's. The checks:
   naming the sequence it waits on; a poison event recovered from the
   store dead-lettered at the cap (attempts counted across sources); a
   long gap recovered within credit; a held delivery carrying its retry
-  delay.
+  delay;
+- stopping (§2.1): a serve with nothing to serve ends only when it is
+  stopped; a stop fired while a delivery is in its handler takes nothing
+  new, waits for that delivery and records its position, then returns; a
+  stop fired before the serve delivers nothing; each delivery is reported
+  as it settles (the handler has answered and the next has not), the totals
+  the serve returns being the reports; a stopped serve leaves every
+  position it handled recorded, and served again hands exactly the rest.
 
 The invariant every check keeps: events missing or out of order are
 recovered and applied in stream order; the transport's own copies,
@@ -539,14 +656,45 @@ arriving later, are dropped as duplicates, never handed again.
 
 The transport's own checks are §14's.
 
+### 13.1 Broker-like mode
+
+The bus contract may assume only what every broker honours (§2.1), so the
+suite is run a second time under that assumption and no check ends on a
+quiet moment. `bus_contract!` stamps every check twice, exact and in a
+`broker_like` module beside it, the harness wrapped in `Brokered`: its
+buses' transports are carried by `Brokerish::new(transport, Carry::Broker)`
+(the harness builds each bus over a `Brokerish`; `Carry::Exact` passes the
+transport through unchanged), which
+
+- **redelivers**: a delivery settled handled comes again, as when a broker's
+  ack is lost (RabbitMQ requeues unacknowledged deliveries after a channel
+  closes, [confirms](https://www.rabbitmq.com/docs/confirms); Kafka reads
+  from the last commit; SQS standard queues deliver at least once,
+  [standard queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/standard-queues.html)),
+  and the bus must answer it handled without its handler;
+- **never says idle**: there is nothing in the contract to say it with;
+- **has no global order**: each stream's deliveries lag by their own
+  amount, so streams interleave as partitions do and only a stream's own
+  order holds;
+- **is slow**: the consumer holds a delivery before it takes it and again
+  before it settles, so what is in flight stays in flight.
+
+Every check ends by firing a `Stop` when what it waits for was handled (or
+a probe, or a transport's own record, says so), or fails at the harness's
+deadline; none counts idles. `drain_to_heads` is the helper for "everything
+that was there when I started". The embedded bus passes the suite in both
+modes, and a host may not rely on anything the broker-like mode withholds.
+
 **The kit is itself tested.** Every check of `angzarr_bus::contract` and
 `contract::transport` is run, in angzarr core's `tests/contract/flawed.rs`,
 against an implementation broken on purpose: a handler called twice,
 an event skipped or swapped, a failure swallowed, no dead letter kept, a
 credit exceeded or undershot, a delay dropped, a commit that does not wake,
 a recovery that invents or misnumbers an event, a transport that mislabels
-a delivery, forgets what was unsettled or the positions, ignores a delay, or
-drops a purged stream, or answers idle for ever. Each check must fail its
+a delivery, forgets what was unsettled or the positions, ignores a delay,
+drops a purged stream, ends on its own, ignores its stop or ends the moment
+it is stopped with a delivery unsettled, or a bus that reports at the end of
+the serve. Each check must fail its
 flawed implementation (naming why) and pass the same wrapper with no flaw,
 so no check is green by accident; a test lists every check by name and fails
 if one has no flaw. The ports' outbox clearing check has the same
@@ -565,9 +713,6 @@ original by anything observable:
 | Where (angzarr core, at the branch tip) | Mutation | Why equivalent |
 |---|---|---|
 | `pump.rs` `pump`, the burst bound `taken > BURST` | `>` to `==`, `>=` | The bound is a fairness constant: yielding after 32 or after 33 steps differs only in when the runtime runs its other work; the starvation test passes with any bound that yields at all. |
-| `contract.rs` `a_projectors_bug_is_dead_lettered_and_its_stream_goes_on`, its wait `handled >= 1 && idles >= 3` | `&&` to `\|\|`, `>=` to `<` | How long the check watches for a repeat after the bug is passed. The reference run and every flaw in the flawed tests settle within the first idle; the three idles only widen the window. |
-| `contract.rs` `a_purged_stream_is_handed_to_a_projector_once_as_gone_and_forgotten_by_a_policy`, its wait | `&&` to `\|\|`, `>=` to `<` | As above, for a repeated gone delivery. |
-| `contract.rs` `a_commit_wakes_the_bus_with_no_poll`, the commit's wait `idles >= 1` | `>=` to `<` | The serve is polled before the commit's future in the check's driver, so the bus has already scanned and gone idle when the commit lands, with the wait or without it. |
 
 Three survivors in angzarr-embedded are not equivalents but gaps, left for a
 store that can be made to fail at a chosen step of a relay: `served.rs`
@@ -596,7 +741,9 @@ answers is the acknowledgement, once, after its handler answered:
 retry topic of its delay band, `basic.nack` or the delay exchange, `nak`
 with the delay) or `DeadLettered` (dequeue after the bus kept the
 letter). A pull-shaped source implements `PullTransport` and its `Feed`
-(`next`, then `settle(token, ..)`), served through `Pumped`. `Hub` is the
+(`next`, then `settle(token, ..)`, and `close` at the end), served through
+`Pumped`. A transport runs until its `Stop` fires and then drains (§2.1); it
+never says it is caught up. `Hub` is the
 one generic bus over any transport; what it does above it is the same
 for every transport:
 
@@ -705,8 +852,15 @@ order.)
   delivered again after reopening; a handled delivery whose position is
   recorded is not; a held one is delivered again, its attempt one more
   where the transport counts, and waits out its delay; credit bounds what
-  is unsettled, instances in all and one of a stream; a purged stream is
-  delivered gone;
+  is unsettled, instances in all and one of a stream; a purged stream
+  delivers its tombstone, then what follows; a transport with nothing to
+  deliver ends only when it is stopped; a stop fired with a delivery
+  unsettled takes nothing new, waits for the settlement and ends cleanly; a
+  stop fired before the run delivers nothing. A transport is driven as the
+  bus drives it, `Transport::run` into the suite's sink (a pull transport
+  pumped), so a push transport runs the same suite; and every check runs
+  again broker-like (§13.1), where a duplicate of what was settled handled
+  is allowed and answered, not a failure;
 - *the bus* (`bus_contract!`, §13), over the implementation's own
   transport, and over the suite's scripted transport, which delivers in a
   scripted order whatever the credit: out-of-order deliveries served in
@@ -900,8 +1054,9 @@ it (a position key `name+attempts`) was not chosen.
 
 ### 15.6 The gap sweep
 
-- **Trigger**: on the transport's idle (`Next::Idle`) and on a timer
-  (`every`), whichever first; never while a stream's recovery runs.
+- **Trigger**: on a timer (`every`) alone; never while a stream's recovery
+  runs. A sweep depends on no caught-up signal from the transport, which
+  has none to give (§2.1): a timer is what every broker leaves a consumer.
 - **Reads**: one read unit: the scope's streams (`covers` per domain, or
   `ListStreams`) and each one's head; the marks are the hub's.
 - **Cost**: one listing and one head per stream per sweep, so `every`
@@ -1022,11 +1177,13 @@ The shape is right; what it did with the answer is what the bus fixes.
 /// A transport runs one subscription's deliveries into a sink.
 pub trait Transport: MaybeSend + MaybeSync {
     type Error;
-    /// Deliver `opening`'s events into `sink` until `sink` says stop or an
+    /// Deliver `opening`'s events into `sink` until `stop` fires or an
     /// error: at most `opening.credit.instances()` calls of `sink.deliver`
     /// at once, and one of a stream. Each call's answer IS the
-    /// acknowledgement, applied before the slot is reused.
-    fn run<'a, K: Sink + 'a>(&'a self, opening: Opening<'a>, sink: &'a K)
+    /// acknowledgement, applied before the slot is reused. When `stop`
+    /// fires, drain (§2.1): take no new delivery, let each call finish and
+    /// settle, close by the broker's graceful path, return `Ok`.
+    fn run<'a, K: Sink + 'a>(&'a self, opening: Opening<'a>, sink: &'a K, stop: Stop)
         -> impl Future<Output = Result<(), Self::Error>> + MaybeSend + 'a;
 }
 
@@ -1036,12 +1193,7 @@ pub trait Sink: MaybeSend + MaybeSync {
     /// handled. It may wait (the delivery stays unsettled, counting
     /// against the transport's credit, until it returns).
     fn deliver(&self, delivery: Delivery) -> impl Future<Output = Settle> + MaybeSend + '_;
-    /// The transport has nothing more now (caught up). `Continue` waits on;
-    /// `Stop` ends `run`.
-    fn idle(&self) -> impl Future<Output = Flow> + MaybeSend + '_;
 }
-
-pub enum Flow { Continue, Stop }
 
 /// A delivery carries no token: the transport keeps its own handle beside
 /// the call, and applies the settlement the call answers.
@@ -1072,8 +1224,9 @@ How each fits:
 - **The store transport**: a pull feed, pumped (16.11, 1): its scan
   hands each owed sequence (a reference) within the credit gate, one of a
   stream; it applies nothing on `Handled` (the hub wrote the position),
-  holds on `Held` (`Delayed` on its timer), and answers `Idle` when
-  nothing is owed, waiting on the commit, its doorbell.
+  holds on `Held` (`Delayed` on its timer), and waits, when nothing is
+  owed, on the commit, its doorbell. It says nothing when it waits: any
+  caught-up moment it keeps (its scan, its poll) stays inside it.
 
 ### 16.3 Push against pull
 
@@ -1081,7 +1234,7 @@ How each fits:
 |---|---|---|
 | **Buffering** | the hub queues deliveries it has taken (an event-carrying queue in front of the handlers, which the owner's rule forbids) | none: each unsettled delivery is held only by its own call; at most the credit in flight |
 | **Backpressure** | the transport bounds what `next` hands out; the hub's queue can still grow while instances are busy | the transport cannot start a call past its credit: native prefetch, pause, `max_ack_pending`, flow control |
-| **Cancellation** | dropping the serve drops the queue and the feed; unsettled tokens are redelivered | dropping `run` drops the in-flight calls; unsettled deliveries are redelivered (no ack was sent) |
+| **Cancellation** | dropping the serve drops the queue and the feed (a crash); unsettled tokens are redelivered | dropping `run` drops the in-flight calls (a crash); unsettled deliveries are redelivered (no ack was sent). A stop is not a drop: it drains (§2.1) |
 | **Parking and recovery** | the hub must keep each parked delivery's token and settle it later through a separate handle | a parked delivery's call simply has not returned: no separate settle handle; its slot stays counted |
 | **Request/response** | split across two calls | one call: the answer is the ack (what the owner values) |
 
@@ -1241,7 +1394,7 @@ pump's free-slot count. **The owner chose (b).**
 ### 16.6 Recommendation (the shape)
 
 **Push**: `Transport::run(opening, sink)`, `Sink::deliver(delivery) ->
-Settle` (the answer is the ack), `Sink::idle() -> Flow`, the token gone
+Settle` (the answer is the ack), `stop` ending the run by a drain, the token gone
 from `Delivery`, and the fill of 16.4 in the hub's lanes; pull-shaped
 brokers supported through the pump of 16.5 (b), `Pumped<F: Feed>`. It matches every
 bus angzarr had and plans, it needs no event-carrying queue in front of
@@ -1250,21 +1403,23 @@ call that has not returned yet.
 
 Built:
 
-- **transport.rs**: `Transport::run` and `Sink`, `Flow`; `Delivery`
-  without its token (`attempt: Option<u32>`); `PullTransport`, `Feed` and
-  `Next` as the pull shape, served only through `Pumped<P>` (a
+- **transport.rs**: `Transport::run` (taking the `Stop`) and `Sink`; `Delivery`
+  without its token (`attempt: Option<u32>`); `PullTransport` and `Feed`
+  (`next`, `settle`, `close`) as the pull shape, served only through `Pumped<P>` (a
   `Transport`). `Settle` (with `Held { after }`), `Body`, `OrderingKey`,
   `Timer` stay.
 - **pump.rs**: `Pumped<P: PullTransport>`, a runtime-agnostic loop that
   asks its feed for a delivery only while a slot is free, calls the sink
-  in a future of its own, and settles each by the call's answer; a feed
+  in a future of its own, and settles each by the call's answer; on the
+  stop it asks for nothing more, lets the calls finish and closes the feed; a feed
   is opened per serve, so a token of an earlier serve (its epoch) is
   never settled through a later one.
 - **hub.rs**: a `Sink` per subscription; each lane a mark and its fill
   (16.4) in place of the queue and parked list, at most `AHEAD` (4)
   waiting, one more answered `Held { after: None }`; `serve` runs each
-  subscription's `transport.run(opening, sink)` and asks `more` when every
-  run is quiet; positions (marks), attempts (Choice B), the miss hold and
+  subscription's `transport.run(opening, sink, stop)` until the stop fires
+  and every run has drained, and reports each settlement as it comes (§2.1);
+  positions (marks), attempts (Choice B), the miss hold and
   its dead letter at the cap (`Dispatch::missing`), the retry policy
   (`Hub::retrying`), `Dispatch` as before.
 - **store.rs**: the existing `Feed`-shaped store transport (one in
