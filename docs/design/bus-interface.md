@@ -142,8 +142,10 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   pub struct Hub<'h, T: Transport, P /* positions */, D: Dispatch, R: Recover = StoreRead<'h, P>>;  // impl Bus
   ```
 - **Serving** has one end: the caller's `stop` (or an error the bus cannot
-  hold, a store failure), and nothing else, in particular no "idle"
-  moment. §2.1 states what that rests on.
+  go on after: a subscription that cannot be opened, a transport that
+  fails), and nothing else, in particular no "idle" moment. §2.1 states what
+  that rests on. A store that fails inside a delivery is not such an error
+  (§2.2).
 
 ### 2.1 Serving: stop, drain, report
 
@@ -220,8 +222,9 @@ A stop fired before the serve begins delivers nothing: every transport
 returns at once (a pull transport opens no feed). **Dropping the future is
 a crash, not a stop**: nothing is drained or closed, and the next serve
 hands again what the stored positions do not cover (§4). An error the bus
-cannot hold (a store failure) ends the serve at once with nothing drained,
-the same crash.
+cannot go on after (a subscription that cannot be opened, a transport that
+fails) ends the serve at once with nothing drained, the same crash. A store
+that fails inside a delivery is not one: §2.2.
 
 **Reports.** `report` is called as each delivery settles, one call at a time
 from whichever task settled it, never batched and never at a quiet moment:
@@ -230,6 +233,62 @@ from whichever task settled it, never batched and never at a quiet moment:
 (`Held`, `Passed`, `DeadLettered`: §6). The totals returned are the sum of
 what was reported, in the order it was. A broker has no "batch ended"
 event to give a bus, so none is invented.
+
+### 2.2 Retries: the broker's, and the bus's own
+
+**The bus never turns its own problems into broker redeliveries.** A read of
+the authoritative store that fails (the gap fill, a recovery: in a remote
+setup the `GetEvents` call; a reference's resolution; a position read or
+written; a letter kept) is not the handler's failure, and a broker that
+redelivers for it counts an attempt against a delivery limit
+(`MaxDeliver`, `delivery-limit`, `maxReceiveCount`) for an event no handler
+failed. So the hub retries it in place with a backoff (`Patience`: 100 ms,
+doubling to 5 s), the delivery staying unsettled, and a recovery that failed
+starts again from the sequence it failed at. Deliveries waiting for their
+stream's turn stay unsettled too, as many as the transport's credit lets
+arrive (prefetch, `MaxAckPending`, `max.poll.records`, the receive batch);
+none is handed back to make room.
+
+**The bound.** What the hub may wait is what the broker allows an
+unsettled delivery, which the transport declares (`Transport::ack_wait`):
+
+| Broker | The bound | Default |
+|---|---|---|
+| JetStream | `AckWait`: a message not acked within it is redelivered ([acknowledgment](https://docs.nats.io/learn/jetstream/acknowledgment)) | 30 s |
+| SQS | the visibility timeout: the message is visible to others again after it ([visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)) | 30 s, at most 12 h |
+| RabbitMQ | the consumer's delivery acknowledgement timeout: the channel is closed past it ([consumers](https://www.rabbitmq.com/docs/consumers)) | 30 min |
+| Kafka | none per message: the consumer's `max.poll.interval.ms` between polls | `None` here |
+| in-process store | none | `None` |
+
+The hub's retries of a stream add up to at most half the declared wait
+(`Patience::share`, the other half left for the handler and the settlement
+that follow the fill). Past it, or on the serve's stop, the stream's waiting
+deliveries are let go, answered `Held` for the retry policy's first delay,
+and the failure is reported (`Failed`, outcome `Held`): the broker would
+redeliver anyway, so the attempt it counts is the one cost accepted. A
+transport that declares no wait is retried until the serve is stopped. A long
+gap ties up prefetch slots while it is filled; that is the accepted cost of
+not nacking.
+
+**A predecessor the authoritative store lacks is a loss**, not a delay: the
+fill stops at it, held and dead-lettered at the cap as before (§15.5), with
+no grace period. Only a read that fails is retried in place; a read that
+answers "none" is the miss.
+
+**Retries and dead letters of a handler's failure are the transport's.** The
+hub reports only "failed: hold it for the retry policy's delay"
+(`Settle::Held { after }`, always `Some`, never under
+`RetryPolicy::MIN_DELAY`, 1 ms, so a hold is never a busy loop) or
+"poison: dead-letter it" (`Settle::DeadLettered`, at the cap, kept as a
+letter first). The transport maps them onto its broker's native mechanism
+(§14, the table of settlements); the transport contract pins what it must
+do (`Settle`'s documentation): redeliver no earlier than `after`, raise the
+attempt by exactly one, and on `DeadLettered` dequeue and never redeliver.
+The default `RetryPolicy` is no retry cap, a first delay of 1 s, doubling to
+60 s, a fifth of each delay taken off at random: a failure worth retrying is
+one something outside the handler may mend, which takes seconds, and a hold
+that comes back at once is a loop at the broker's speed (JetStream redelivers
+a `nak` with no delay immediately).
 
 ## 3. Positions: one mark per stream
 
@@ -642,6 +701,13 @@ ephemeral subscription's are §17's. The checks:
   store dead-lettered at the cap (attempts counted across sources); a
   long gap recovered within credit; a held delivery carrying its retry
   delay;
+- the bus's own problems stay in the bus (§2.2): a gap fill that fails is
+  retried in place and the transport sees one settlement, handled; a store
+  failure inside a delivery (a position that cannot be written) likewise,
+  the handler not called again; deliveries waiting ahead of the mark stay
+  unsettled and none is nacked for room; the one hold the transport sees is
+  a handler's failure, its attempt one more; a hold is never immediate (a
+  delay of at least a millisecond);
 - stopping (§2.1): a serve with nothing to serve ends only when it is
   stopped; a stop fired while a delivery is in its handler takes nothing
   new, waits for that delivery and records its position, then returns; a
@@ -689,7 +755,9 @@ modes, and a host may not rely on anything the broker-like mode withholds.
 `contract::transport` is run, in angzarr core's `tests/contract/flawed.rs`,
 against an implementation broken on purpose: a handler called twice,
 an event skipped or swapped, a failure swallowed, no dead letter kept, a
-credit exceeded or undershot, a delay dropped, a commit that does not wake,
+credit exceeded or undershot, a delay dropped or made nothing, a delivery
+nacked to make room or a read handed back that the bus should have retried,
+a commit that does not wake,
 a recovery that invents or misnumbers an event, a transport that mislabels
 a delivery, forgets what was unsettled or the positions, ignores a delay,
 drops a purged stream, ends on its own, ignores its stop or ends the moment
@@ -753,8 +821,8 @@ for every transport:
 - **dedup by the mark**: a delivery below it (a redelivery, a late
   original) is settled handled without its handler;
 - **order from the store**: a delivery past its stream's mark waits in
-  the stream's lane (at most `AHEAD` of them, one more answered held),
-  and one fill drives the stream from the mark, each sequence from an
+  the stream's lane, unsettled (the transport's credit bounds how many; none
+  is answered held to make room, §2.2), and one fill drives the stream from the mark, each sequence from an
   arrived delivery or, where none arrived, from the `Recover` stream (the
   event store's canonical copy), in order; the late originals, when they
   come, are below the mark and settled without their handler. So a transport's order never decides correctness: the store is
@@ -791,18 +859,40 @@ it with nothing else:
 |---|---|---|---|---|---|
 | subscription | consumer group, named by the subscription | a queue per subscription, bound to the domain's exchange | a durable consumer per subscription | a pool, by name | a subscription, by the component's name |
 | handled (dequeue) | commit the partition's offset up to the lowest unhandled message | `basic.ack` of the delivery tag | `ack` | the position written after the answer | the checkpoint written after the answer |
-| failed, held | no per-message nack: publish to the retry topic of its delay band | `basic.nack` with requeue, or the delay exchange | `nak` with the delay | held, its delay waited out | the relay re-delivers after the delay |
-| redelivery | from the committed offset after a crash or rebalance | requeued; `redelivered` set | after `ack_wait` | from the stored mark | from the checkpoint |
-| dead letter | a dead-letter topic, then commit | a dead-letter exchange (`x-dead-letter-exchange`), or ack after writing the letter | `term`, after writing the letter; `max_deliver` | the letter kept in the store, the position past it | `DeadLetterStore`, the position past it |
+| failed, held (a handler's failure only, §2.2) | no per-message nack: publish to the retry topic of its delay band, then commit the source | `basic.nack` with requeue (quorum queue, `delivery-limit` the limit), or the delay exchange | `nak` with the delay (`MaxDeliver` the limit) | held, its delay waited out | the relay re-delivers after the delay |
+| redelivery | from the committed offset after a crash or rebalance | requeued; `redelivered` set | after `AckWait` | from the stored mark | from the checkpoint |
+| dead letter | a dead-letter topic, then commit | a dead-letter exchange (`x-dead-letter-exchange`, [DLX](https://www.rabbitmq.com/docs/dlx)), or ack after writing the letter | `term`, after writing the letter; `MaxDeliver` set above the retry cap | the letter kept in the store, the position past it | `DeadLetterStore`, the position past it |
 | credit (instances) | `max.poll.records`, pause/resume per partition | `basic.qos` prefetch per consumer | `max_ack_pending` | instances | instances |
 | per-stream order | per partition, the stream its key: holds, but a partition holds many streams | not across consumers, unless single-active-consumer or a consistent-hash exchange on the stream key | per subject, with `max_ack_pending` per subject 1 or ordered consumers | per stream | per stream |
 | position | the offset per partition, contiguous: committed up to the lowest unsettled record (§15.9) | none in the broker: the checkpoint is the consumer's | the consumer's ack floor | a mark per stream, stored | a mark per stream, in `Processed` |
 | a reference body | the record holds (stream, sequence) | the message holds (stream, sequence) | likewise | always: the event is read at the position | the claim check |
 
-(SQS and Pub/Sub fit as JetStream does: delete or ack as handled, the
-visibility timeout or ack deadline as redelivery, a redrive policy or
-dead-letter topic, FIFO message groups or ordering keys for per-stream
-order.)
+(SQS and Pub/Sub fit as JetStream does: delete or ack as handled,
+`ChangeMessageVisibility` to the delay (rounded up to whole seconds) or
+`modifyAckDeadline` as a hold, the visibility timeout or ack deadline as
+redelivery, a redrive policy (`maxReceiveCount`, set above the retry cap,
+[dead-letter queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html))
+or dead-letter topic for what the broker gives up on, `DeleteMessage` after
+the letter for `DeadLettered`, FIFO message groups or ordering keys for
+per-stream order.)
+
+**What every transport does with a settlement** (the transport contract,
+`Settle`'s documentation):
+
+- `Handled`: dequeue.
+- `Held { after }`: the handler failed. Redeliver **no earlier than `after`**
+  (a broker that counts in whole seconds rounds up, never down), its attempt
+  **one more, exactly**, order across the retry not kept (the bus orders from
+  the store). A broker with no per-message nack or delay (Kafka, RabbitMQ
+  Streams) gets a retry topic or stream per delay band, the source committed
+  or acked once the record is there, consumed again once due, the attempt
+  carried in it. The bus, not the broker, decides the last attempt, so a
+  broker-side delivery limit sits above the retry policy's cap.
+- `DeadLettered`: the letter is kept; dequeue and never redeliver. A broker's
+  own dead-letter mechanism may carry the dequeue (a DLX reject, a
+  dead-letter topic); the bus's letter is the record.
+- A `Held` or `DeadLettered` is a handler's failure or a loss. The only
+  exception is a spent patience (§2.2), reported as a failure.
 
 **What brokers cannot express, and the design around it:**
 
@@ -833,7 +923,9 @@ order.)
    delivery where the broker counts (JetStream's delivery count, SQS's
    receive count), and is then authoritative; elsewhere the hub counts in
    memory (Choice B), so the retry cap (§6) holds on every broker, across
-   restarts only where the broker counts.
+   restarts only where the broker counts. Only a handler's failure raises it
+   (§2.2): the hub's own retries never hand a delivery back, so a broker's
+   delivery limit is never spent on a store that was down.
 4. **A broker that carries the event** (the distributed `BusEnvelope`,
    its claim checks resolved before the bus sees the book) delivers
    `Body::Event`; one that carries only (stream, sequence) delivers
@@ -988,6 +1080,12 @@ attempts, parking and the order; the components below serve it.
    ```
 
    `Settle::Held` is `Settle::Held { after: Option<Duration> }` (§15.8).
+   `RetryPolicy::default()` is no cap, 1 s doubling to 60 s, jitter 0.2;
+   `RetryPolicy::after` is never below `RetryPolicy::MIN_DELAY` (1 ms), so no
+   hold is immediate (§2.2). The hub's own retries are `Patience { initial:
+   100 ms, multiplier: 2.0, max: 5 s, share: 0.5 }`, bounded by a share of
+   `Transport::ack_wait()` (`Option<Duration>`, `None` by default; on
+   `PullTransport` too).
 
 6. **The gap sweep** (spec only): finds what no delivery will reveal (a
    dropped last event of a stream).
@@ -1047,10 +1145,13 @@ it (a position key `name+attempts`) was not chosen.
   (angzarr-embedded: `predecessor-missing`, "event k of stream s waits on
   event m, which no source has"). Holding for ever was not chosen; skipping
   violates the invariant and was never offered.
-- **Ahead overflow**: at most `AHEAD` (4) deliveries ahead of the mark
-  wait in a stream's lane; one more is answered `Held { after: None }` at
-  once, the broker its buffer (§16.11, 3). Conformance: seventy events
-  delivered last first are all handled in order.
+- **Ahead deliveries wait unsettled** (revised: there was an `AHEAD` bound,
+  4, one more answered `Held { after: None }` at once, the broker its
+  buffer): every delivery ahead of the mark stays in its stream's lane,
+  bounded by the transport's credit (a broker's prefetch), because a hold
+  handed back is a redelivery the broker counts against its delivery limit
+  with no handler having failed (§2.2). Conformance: ten events delivered
+  last first at a credit of ten are all handled in order, none held.
 
 ### 15.6 The gap sweep
 
@@ -1074,7 +1175,7 @@ read lazily (`StoreRead` a page of 64 at a time), each event handed in
 turn, so at most what is in flight is in memory, and the other streams
 go on in the other slots. **Choice E, decided: a waiting (ahead) delivery
 does not count against the subscription's instances**; its transport's
-credit bounds it, and `AHEAD` bounds it per stream. Conformance: a gap of
+credit bounds it, which a broker's prefetch is. Conformance: a gap of
 150 events recovered within a credit of two.
 
 ### 15.8 `Held { after }`
@@ -1084,7 +1185,9 @@ pub enum Settle { Handled, Held { after: Option<Duration> }, DeadLettered }
 ```
 
 The hub sets `after` from the retry policy and the attempt
-(`RetryPolicy::after`); `None` asks for the transport's default. Each
+(`RetryPolicy::after`), always `Some` and never under
+`RetryPolicy::MIN_DELAY`; a transport honours `None` as its own pace, but the
+hub never sends it. Each
 transport honours it natively or with `Delayed` (§15.2.5): JetStream `nak`
 with delay, SQS `ChangeMessageVisibility`, Pub/Sub `modifyAckDeadline`,
 AMQP a delayed-message exchange or a per-delay TTL queue dead-lettering
@@ -1415,8 +1518,9 @@ Built:
   is opened per serve, so a token of an earlier serve (its epoch) is
   never settled through a later one.
 - **hub.rs**: a `Sink` per subscription; each lane a mark and its fill
-  (16.4) in place of the queue and parked list, at most `AHEAD` (4)
-  waiting, one more answered `Held { after: None }`; `serve` runs each
+  (16.4) in place of the queue and parked list, the deliveries ahead of the
+  mark waiting unsettled (no bound of its own: the transport's credit, §2.2);
+  `serve` runs each
   subscription's `transport.run(opening, sink, stop)` until the stop fires
   and every run has drained, and reports each settlement as it comes (§2.1);
   positions (marks), attempts (Choice B), the miss hold and
@@ -1701,13 +1805,13 @@ What it changes in this note:
    store's canonical copy where it reads a range anyway, and uses an
    arrived body only where no read is under way; the arrived delivery is
    then only settled.
-3. **Bound the ahead deliveries, and overflow to the broker.** At most `K`
-   ahead deliveries held per stream (and the credit in all); one beyond
-   that is answered `Held { after }` at once, leaving the broker as the
-   buffer, rather than holding a slot. `K` small (1 to 4) where the store is
-   close. This replaces 16.3's "a parked call holds its slot" for all but
-   `K` of them, so a stream with many ahead deliveries cannot exhaust the
-   credit.
+3. **Bound the ahead deliveries, and overflow to the broker.** *Revised
+   (stage 2): the credit bounds them and none overflows.* At most `K` ahead
+   deliveries held per stream; one beyond that was answered `Held { after
+   }` at once, leaving the broker as the buffer. Dropped: a hold handed back
+   is a redelivery the broker counts, with no handler having failed (§2.2),
+   so the deliveries ahead stay unsettled under the transport's credit (a
+   broker's prefetch), and a long gap ties up prefetch slots.
 4. **Never acknowledge an ahead delivery before its sequence is at or below
    the durable mark**: acked early and then crashed, the broker forgets it,
    and nothing wakes the stream (a lost wakeup). The fill's rule (settle
@@ -1728,8 +1832,8 @@ What it changes in this note:
    consumers deliver to nobody otherwise).
 
 **16.6 amended, and decided.** (b), with the store transport a `Feed`
-(pull plus its commit doorbell) and pumped, the ahead bound `K` (`AHEAD`,
-4) per stream with overflow answered `Held { after: None }`, the canonical
+(pull plus its commit doorbell) and pumped, the ahead deliveries bounded by
+the credit alone (revised, §2.2: no `AHEAD`, no overflow nack), the canonical
 store copy preferred in a fill, and the epoch on settle handles (a feed
 per serve). Amendments 1 to 4 and 7 are built; 5, 8 and 9 are rules for
 the broker adapters (spec).
