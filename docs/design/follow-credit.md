@@ -1,339 +1,220 @@
-# Follow credit: refilling a remote projector's push without rejoining
+# Follow: credit, the upstream, and what a follower is sent
 
-**Status:** PROPOSED, for the owner's ruling (decision 14.116, proposed, not
-ruled). Nothing in `proto/` or in angzarr's code is changed by it. It
-amends the remote projector's design, which lives in angzarr's workspace
-(`docs/design/remote-tail.md`) with its wire (`tail.proto`, crate
-`angzarr-proto-transport-tail`), until `tail.proto` joins this spec under
-`proto/io/angzarr/transport/distributed/v1/`. The companion proposal is
-[notices.md](notices.md) (14.117, proposed), which puts a second kind of
-item on the same stream; §6 states what each needs of the other.
+**Status:** the owner's design (decision 14.116). Not yet built and not yet
+in `proto/`. The remote projector's design and wire live in angzarr's
+workspace (`docs/design/remote-tail.md`; `tail.proto` in the crate
+`angzarr-proto-transport-tail`) until `tail.proto` joins this spec under
+`proto/io/angzarr/transport/distributed/v1/`. It joins in the shape below,
+which is additive there because no earlier Follow was ever released. The
+notices that ride Follow are [notices.md](notices.md) (decision 14.117).
 
-A remote projector's subscriber (a process folding another process's
-committed books, such as a per-session runner following its own streams)
-receives books through `RemoteProjectorService.Follow`. Today it is dropped
-after a fixed number of books however fast it reads, and must rejoin. This
-proposal lets a follower go on receiving for as long as it keeps up, with
-no rejoin, and compares four ways to do it.
+A remote projector's subscriber, the **follower**, is a process folding
+another process's committed books, such as a per-session runner following
+its own streams. It receives them through `RemoteProjectorService.Follow`.
+This document covers three things:
 
-## 1. What Follow does
+- Follow's shape: a bidirectional stream with the follower's open message
+  and heartbeats going up and event books coming down.
+- Its credit: the writer's bound on unsent books, refilled by the
+  connection's flow control. There is no per-join lease.
+- What the follower must do to stay within that credit.
 
-The writer's half is `TailHub` (angzarr, `crates/angzarr-coordinator-grpc/
-src/tail.rs`, cargo feature `tail`). The subscriber's half is
-`RemoteProjectorTransport` (`crates/angzarr-store-remote/src/transport.rs`).
+## 1. The wire
 
 ```proto
 service RemoteProjectorService {
-  rpc Follow(FollowRequest) returns (stream io.angzarr.v1.EventBook);
+  rpc Follow(stream FollowUpstream) returns (stream io.angzarr.v1.EventBook);
   rpc ListStreams(ListStreamsRequest) returns (stream io.angzarr.v1.Cover);
 }
-message FollowRequest {
-  string name = 1;              // the remote projector's durable identity
-  repeated string domains = 2;  // at least one
-  uint32 credit = 3;            // "how many books the writer may hold unsent
-                                //  for this subscriber"; 0 = the default (64),
-                                //  capped by the hub's maximum
-}
-```
 
-On a join the hub sets up two bounds for the subscriber, and they are
-different things:
-
-1. **An unsent bound.** The subscriber's books wait in a channel of
-   `credit` places. `publish`, the kernel's projector step, offers each book
-   with `try_send` and never waits; a full channel means the subscriber is
-   not reading, and it is dropped. This is what keeps the writer from ever
-   blocking or holding unbounded memory for a slow reader, and it is what
-   the field's comment describes.
-2. **A per-join lease.** A counter `left`, set to `credit` at the join, goes
-   down by one for every book pushed and is never raised. At zero the
-   subscriber is dropped, however fast it reads. Its stream ends
-   `RESOURCE_EXHAUSTED` (`tail-credit-exhausted`).
-
-The lease exists because "a server stream carries no acknowledgement", so
-the writer cannot learn what the subscriber has consumed. A healthy
-follower is therefore dropped every `credit` books, and that is the steady
-state, not the exception. On each drop the subscriber's transport:
-
-- calls `Follow` again (the gate identifies, revalidates and authorises
-  again);
-- calls `ListStreams` for every followed domain, plus one head read for
-  each stream it owns;
-- announces again, stream by stream, the sequences from its marks to the
-  new heads. What was pushed between the drop and the rejoin is read back
-  through `GetEvents`, one `Body::Reference` fill at a time.
-
-Nothing is lost, because the subscriber's marks are its own and the
-catch-up starts from them. The cost is in work and latency: each refill
-costs a constant number of calls plus one head read for every stream in
-scope. A follower that owns many streams pays that every `credit` books,
-and each refill shows up as an error status in the logs and metrics.
-
-## 2. What a refill must keep
-
-- **The writer never waits and never fails a commit** for a subscriber
-  (remote-tail.md §5). A subscriber the writer cannot hold is dropped,
-  never waited for.
-- **The writer's memory per subscriber stays bounded** by `credit` books.
-- **Positions are the subscriber's.** The writer holds no position, and
-  recovery is the subscriber's catch-up from its own marks. So an
-  acknowledgement carries no recovery information to the writer. The only
-  thing the writer can learn from one is "you may send more".
-- **The bus's credit model** (`angzarr-bus` `Credit`, `CreditGate`;
-  [bus-interface.md](bus-interface.md) §16.2 to §16.5). A subscription's
-  credit is a window of deliveries in its handler: at most `instances` at
-  once and one of a stream, each released by its settlement, so the window
-  refills on the handler's answer. The pump (`Pumped`) asks its feed for a
-  delivery only while a slot is free. The owner chose this shape (§16.5
-  (b)) over explicit demand signalling (§16.5 (d), Reactive Streams'
-  `request(n)`), because the pump's free slots already are the demand.
-  Inside the subscriber, then, credit already refills. What is missing is
-  that the writer cannot see the subscriber keeping up.
-- **Every transport implements the same bus.** AMQP's prefetch refills on
-  `basic.ack`, JetStream's `max_ack_pending` on `ack`, and Kafka's client
-  pauses and resumes its own fetch. A remote projector is a push transport
-  like these, so its refill should look like theirs.
-
-## 3. The options
-
-### (a) A bidirectional Follow: the client streams grants
-
-```proto
-rpc Follow(stream FollowUp) returns (stream FollowDown);
-message FollowUp {
+// What a follower sends: `open` first and once, then heartbeats.
+message FollowUpstream {
   oneof item {
-    FollowRequest join = 1;   // first, once
-    Grant grant = 2;          // then any number
+    FollowRequest open = 1;
+    Heartbeat heartbeat = 2;
   }
 }
-message Grant { uint32 books = 1; }  // this many more may be sent
+
+message FollowRequest {
+  string name = 1;                         // the remote projector's durable identity
+  repeated string domains = 2;             // at least one
+  uint32 credit = 3;                       // books the writer may hold unsent; 0 = the default
+  repeated io.angzarr.v1.Cover present = 4; // streams this call holds present (notices.md §4)
+}
+
+// "This follower is alive." Carries nothing: its arrival is the message.
+message Heartbeat {}
 ```
 
-The subscriber grants `n` more books each time it settles `n`. The writer
-adds the grant to `left` and drops the subscriber only when it falls
-behind its grant.
+**Downstream: bare event books.** Each answer is an `io.angzarr.v1.EventBook`.
+It is one of two things:
 
-- **Wire versioning.** `tail.proto` is not in this spec yet, so if this is
-  the shape it enters with, it is additive (a new file, service and
-  messages in `io.angzarr.transport.distributed.v1`). Once Follow is
-  released as a server stream, making it bidirectional is a break:
-  `buf breaking --use WIRE_JSON` reports `RPC "Follow" ... changed from
-  client unary to client streaming` (checked against buf 1.65). Under
-  decision 14.113 a break needs a new package, or a new RPC name beside
-  Follow, which is additive.
-- **The credit model.** It is the bus's window, carried over the wire: a
-  settlement releases a slot locally and also tells the writer. Of the
-  four options it is the most literal fit, and it is §16.5 (d)'s explicit
-  demand, which the owner set aside inside the hub. Across a network it is
-  not redundant, though, because nothing else carries the demand back.
-- **Other systems.** KurrentDB's persistent subscriptions (`Read(stream
-  ReadReq)`: acks and nacks up the same call) and Google Pub/Sub's
-  `StreamingPull` (acks and deadline changes up the call) work this way.
-  Both are systems in which the server keeps the subscriber's position, so
-  the acks carry real information.
-- **Costs.** The grants carry only "send more", because positions are the
-  subscriber's (§2), so the client stream does a job that flow control
-  already does (option (d)). Client-streaming calls cannot cross gRPC-Web
-  or HTTP/JSON transcoding (`google.api.http` cannot bind them), so no
-  browser or SSE follower is possible. Every language's client must handle
-  half-close and cancellation on both halves. A grant made on a settlement
-  ties the remote window to the handler's speed, which is right, but the
-  writer still has to drop a subscriber that runs out of grant while
-  commits go on, so (a) bounds the same thing as (d), in book units.
-- **What it buys beyond refill.** An upstream channel that the
-  application controls. A heartbeat sent on it crosses an HTTP/2-
-  terminating proxy, where an HTTP/2 PING does not (notices.md §4).
+- **A committed book of one stream**: its pages in sequence order, and a
+  stream's books in commit order, with no order across streams. Books carry
+  events only, never a snapshot.
+- **A notice book**: a cover and `notices`, with no pages and no snapshot
+  ([notices.md](notices.md) §3).
 
-### (b) A separate Grant RPC, keyed by a subscription id
+There is no envelope message. A notice is packed into an event book just
+as events are.
 
-```proto
-rpc Follow(FollowRequest) returns (stream FollowResponse);  // first item: the subscription id
-rpc Grant(GrantRequest) returns (GrantResponse);
-message GrantRequest { io.angzarr.v1.UUID subscription = 1; uint32 books = 2; }
-```
+**Upstream: `FollowUpstream`.** It is a oneof because the two items are two
+kinds (14.91), and later kinds can be added as arms, which is additive.
 
-- **Wire versioning.** Additive: a new RPC and new messages. Follow still
-  has to say which subscription a grant refers to, and that needs an item
-  that is not an `EventBook` (a response envelope, a break once Follow is
-  released) or a response header (additive, but not visible to a
-  `google.api.http`/SSE client).
-- **The credit model.** The same window as (a), carried on a second call.
-- **Other systems.** NATS JetStream pull consumers (`fetch(n)` requests
-  sent on another subject) and AMQP's `basic.qos` work this way. In both,
-  the broker's own session ties the two calls together.
-- **Costs.** The id becomes a capability. The gate must check that the
-  caller of `Grant` is the principal that follows, or a third party could
-  grant a follower into overload. A grant must reach the process that
-  holds the stream, so behind any balancer the deployment needs stickiness
-  (affinity by id). Every refill is a round trip, which can fail and must
-  be retried. A grant can race the stream's end, and ids need expiry. It is
-  the only option that works over gRPC-Web, and that matters only if a
-  browser ever follows.
+- `open` comes first and only once. A call whose first item is not
+  `open`, or that sends `open` twice, is refused `INVALID_ARGUMENT`.
+- `Heartbeat` is empty because it states one thing, that the follower is
+  alive, and the time it arrives says when. A call that holds no presence
+  (empty `present`) may send no heartbeats at all.
+- `FollowRequest` keeps its own message, rather than being spread into the
+  oneof, so that the open is one value the gate checks once, as today.
 
-### (c) Reconnect to refill: no change
+**Why bidirectional.** Presence must work through HTTP/2-terminating
+proxies, which answer HTTP/2 PING themselves. So a holder proves that it is
+alive with a message the application sends upstream (notices.md §5). The
+heartbeat needs an upstream, and Follow is that upstream. `tail.proto` has
+never been released, so Follow is bidirectional from its first release:
+nothing breaks and no second RPC is added.
 
-The protocol stays as it is: the lease is the window, and a rejoin is the
-refill.
+**Half-close.** A follower that closes its upstream can no longer send
+heartbeats. Any presence it held ends (`ENDED`), and books keep flowing
+until the follower or the writer ends the call.
 
-- **Wire versioning.** Nothing changes.
-- **The credit model.** The writer's bound is satisfied. The window
-  refills only by the subscriber leaving and coming back.
-- **Other systems.** KurrentDB's catch-up subscriptions resubscribe from a
-  checkpoint, but only after a failure, never as the steady state.
-- **Costs.** Those of §1, paid every `credit` books: a Follow (gate
-  identify, revalidate, authorise), a `ListStreams` for each domain, a head
-  read for each stream in scope, and a `GetEvents` fill for each sequence
-  pushed while it was away. Raising `credit` makes the refills rarer but
-  also raises the writer's per-subscriber memory, so the two are traded
-  against each other. Each refill logs as a `RESOURCE_EXHAUSTED`. If the
-  follower also holds a presence (notices.md), every refill is a Down that
-  the grace has to absorb.
+**Cost.** A client-streaming RPC cannot cross gRPC-Web or `google.api.http`
+transcoding, so Follow has no browser or SSE binding. A browser reads
+through `EventStreamService.Subscribe` (queries-and-subscriptions.md §5),
+which carries notice books too (notices.md §8).
 
-### (d) Refill by flow control: the lease is dropped, the unsent bound stays
+## 2. Credit: the unsent bound, refilled by flow control
 
-There is no wire change. `credit` means exactly what `FollowRequest.credit`'s
-comment already says: how many books the writer may hold unsent for this
-subscriber. The per-join counter `left` is deleted. A book leaves the
-writer's channel when the stream's pump takes it, and that frees its
-place. The connection's own flow control (HTTP/2's per-stream window) does
-the acknowledging: a subscriber that stops reading closes the window, the
-pump stops taking, the channel fills, and the next `publish` drops the
-subscriber as it does today. A subscriber that keeps up is never dropped.
+`FollowRequest.credit` is how many books the writer may hold unsent for
+this follower, and nothing else. Zero means the default (64). The hub caps
+it at its maximum. A notice book takes one place, the same as a committed
+book.
 
-On the subscriber, two things are needed:
+- **The writer's side** (`TailHub`). Each follower's books wait in a
+  channel of `credit` places. `publish`, the kernel's projector step,
+  offers each book with `try_send` and never waits. A book leaves the
+  channel when the call's pump takes it, and that frees its place.
+- **The refill is the connection's flow control.** A follower that reads
+  keeps its HTTP/2 stream window open. The pump keeps taking books, so the
+  channel never fills, and a follower that keeps up is never dropped,
+  however many books it receives on one call.
+- **The drop.** A follower that stops reading closes its window. The pump
+  stops, the channel fills, and the next `publish` drops the follower. Its
+  call ends `RESOURCE_EXHAUSTED` with the code `tail-subscriber-too-slow`
+  (args `credit` and `name`; §4). A drop is lossless: the follower rejoins
+  and catches up from its own marks (remote-tail.md §6).
+- **No lease.** Nothing counts the books sent on one call.
 
-- **It reads only when it has room.** `Pushes::next` reads the stream only
-  when nothing it holds is ready. With one hot stream and a delivery of
-  that stream out, it keeps reading, and its queue grows without bound.
-  The rule becomes: do not read the stream while the queue holds `credit`
-  books; wait on a settlement instead. The HTTP/2 window then closes, and
-  the writer's bound takes over.
-- **A drop remains possible and lossless**, as today. It is now the signal
-  of a subscriber that is too slow, not the routine refill.
+**Not a lease that refills only on a rejoin, because** a healthy follower
+would then rejoin every `credit` books. Each rejoin costs:
 
-- **Wire versioning.** Nothing changes. The meaning of a field is
-  narrowed to what its comment already says, and remote-tail.md §5 is
-  restated.
-- **The credit model.** The subscriber's window is the bus's own, refilled
-  on settlement, and its reading of the stream is gated by it. The
-  writer's bound is the unsent channel. Nothing goes upstream, because
-  nothing upstream is needed (§2: the writer keeps no position).
-- **Other systems.** KurrentDB's catch-up subscriptions over gRPC (a
-  server stream, HTTP/2 flow control, the client keeping its own
-  checkpoint) and Kafka's fetch (the consumer keeps its offsets and the
-  broker sends what is asked for) work this way. The pattern is that acks
-  travel upstream when the server keeps the position, and flow control is
-  enough when the client keeps it. angzarr's remote projector is the
-  second kind.
-- **Costs.** The bound past the writer is counted in bytes, not books:
-  the HTTP/2 stream window (tonic's default, or the `initial_stream_window_
-  size` the deployment sets) plus the transport's buffers. So "how far
-  behind a subscriber may fall before it is dropped" is `credit` books
-  plus a window of bytes. It is bounded, but it is not one number. An
-  HTTP/2-terminating proxy (Envoy, for example) has its own buffers and
-  window, so behind one a slow subscriber is detected later. It is still
-  bounded and still lossless. The subscriber's change is required: without
-  it, (d) moves the unbounded queue into the subscriber.
+- a Follow;
+- a `ListStreams` for every domain;
+- a head read for every stream in scope;
+- a fill of what was pushed in the meantime.
 
-## 4. Comparison
+A follower owning many streams would pay all of that continuously.
 
-| | Wire change | Breaking if Follow is released first | Refill cost | Fits the bus's credit | Through gRPC-Web, transcoding | Upstream channel |
-|---|---|---|---|---|---|---|
-| (a) bidi Follow | the RPC's kind | yes (new RPC name) | one message per grant on the open call | literal (demand over the wire) | no | yes |
-| (b) Grant RPC | new RPC, plus an id on Follow | the id's carrier only | one round trip per grant, sticky routing | literal, on a second call | yes | yes, per grant |
-| (c) reconnect | none | no | rejoin, list, head per stream, fills, every `credit` books | writer bound only | as today | no |
-| (d) flow control | none | no | none (HTTP/2 window updates) | the subscriber's window gates its reads | as today | no |
+**Not explicit grants upstream, because** the writer keeps no position. The
+follower catches up from its own marks, so a grant could tell the writer
+only "send more", and the connection's window already tells it that. Follow
+now has an upstream, so grants could be added later as a new arm of
+`FollowUpstream` without a break. Flow control is the design because it
+needs no new state on the writer and no new message.
 
-## 5. Recommendation: (d), with (a) kept for an upstream channel
+**Not a separate Grant RPC, because** it would add three things for
+information the connection already carries:
 
-Recommended: **(d)**. The writer keeps no position, so there is nothing
-for an acknowledgement to tell it except "send more", and the connection
-already says that. Dropping the per-join lease removes the steady-state
-reconnect loop with no wire change and no new state on the writer, and it
-keeps the one bound the writer needs. It is also how a store-backed push
-with client-held checkpoints works elsewhere (KurrentDB catch-up, Kafka).
-(c) is rejected because its cost grows with the streams in scope and is
-paid continuously. (b) is rejected because it adds a capability, routing
-affinity and a failure mode per refill, to deliver information the
-connection already carries.
+- a subscription id that the gate would have to bind to the follower's
+  principal;
+- routing affinity, so that a grant reaches the process holding the
+  stream;
+- a round trip that can fail on every refill.
 
-(a) is the right shape only if a follower needs an application-level
-channel upstream, and the one candidate is a presence keepalive that must
-cross an HTTP/2-terminating proxy (notices.md §4, open question 4 there).
-If that is ruled necessary, it comes as a new RPC beside Follow, so no
-release of Follow is broken by it, and grants ride it then.
+**Aligns with** KurrentDB's catch-up subscriptions over gRPC (a server
+stream, HTTP/2 flow control, the client keeping its checkpoint) and Kafka's
+fetch (the consumer keeps its offsets). In both, the client keeps its own
+position and flow control is the backpressure. Acknowledgements are needed
+where the server keeps the position, as in KurrentDB's persistent
+subscriptions and Pub/Sub's `StreamingPull`. This is from knowledge and was
+not re-verified.
 
-What changes, when ruled:
+## 3. The follower stays within its credit
 
-- angzarr `tail.rs`: `Subscriber.left` and its decrement are deleted. The
-  hub's channel of `credit` places is the bound. `tail-credit-exhausted`
-  stays, raised by a full channel only, and its meaning becomes "too slow".
-- angzarr `transport.rs` (`Pushes`): it does not read the Follow stream
-  while its queue holds `credit` books. The request's `credit` is the
-  subscriber's choice (today it always sends 0).
-- remote-tail.md §5: "a lease on one join" is restated as the unsent
-  bound, with flow control as the refill. When `tail.proto` joins this
-  spec, `FollowRequest.credit`'s comment stands as it is.
-- Tests (in angzarr, red first): a subscriber that keeps up receives more
-  than `credit` books on one join; a subscriber that stops reading is
-  dropped `RESOURCE_EXHAUSTED` and catches up with no loss or duplicate
-  (this exists today and stays); the subscriber's queue never holds more
-  than `credit` pushed books.
+The bus's credit model inside the follower is unchanged ([bus-interface.md](bus-interface.md)
+§16.2 to §16.5):
 
-## 6. Relation to notices
+- a subscription has at most `instances` deliveries in its handler, and
+  one per stream;
+- each is released by its settlement;
+- the pump asks its feed for a delivery only while a slot is free.
 
-Notices ([notices.md](notices.md)) ride the same Follow stream. Two things
-follow from that:
+The follower's feed (`Pushes` in `angzarr-store-remote`) adds one rule:
+**it does not read the Follow stream while it holds `credit` pushed books
+it has not handled**. It waits for a settlement instead. Without this rule,
+a follower with one hot stream and that stream's delivery out would keep
+reading and queue without bound. With it, a follower that cannot keep up
+closes its window, and the writer's bound (§2) takes over.
 
-- **A notice takes one place in the unsent channel**, like a book. A
-  subscriber dropped because its channel is full loses the notices queued
-  in it as well, and it gets them back as the roster sent at its next join
-  (notices.md §5).
-- **Follow's response must be an envelope**, not a bare `EventBook`, if
-  notices are ruled in. Changing the response type of a released RPC is a
-  break (buf reports `changed response type`), so the envelope has to be in
-  `tail.proto` when it enters this spec, even if its only arm is the book
-  at first. This is open question 2 below.
+The follower chooses its credit and sends it in `open`.
 
-## 7. Open questions for the owner
+Heartbeats are independent of reading. A follower that has stopped reading
+still sends them, so a slow holder keeps its presence until it is dropped.
 
-1. **How is Follow's credit refilled?** Today a follower is dropped after
-   `credit` books on each join, however fast it reads (the per-join
-   lease), and must rejoin. Each rejoin costs a Follow, a `ListStreams` per
-   domain, a head read per stream in scope and a fill of what was pushed
-   meanwhile. The options are (a) a bidirectional Follow in which the
-   client streams grants; (b) a separate `Grant` RPC keyed by a
-   subscription id; (c) keeping reconnect-to-refill; (d) deleting the lease
-   and keeping only the unsent bound, so that HTTP/2 flow control is the
-   refill and a subscriber is dropped only when it stops reading, with no
-   wire change. Recommendation: (d), with the subscriber not reading the
-   stream while it holds `credit` unhandled books.
+## 4. The bound, and the deployment's knob
 
-2. **Does Follow answer an envelope from the start?** `tail.proto` is not
-   yet in the spec; Follow answers `stream EventBook`. Changing a released
-   RPC's response type is a wire break (a new RPC or package under 14.113),
-   so if anything other than a book is ever to ride Follow (notices, a
-   roster, a subscription id), the envelope must be there when it lands.
-   The options are (a) `FollowResponse { oneof item { EventBook book = 1;
-   ... } }` from the first release, with a reader ignoring an item whose
-   arm it does not know; (b) a bare `EventBook`, with a new RPC for
-   anything added later. Recommendation: (a).
+How far behind a follower may fall before it is dropped is:
 
-3. **What does a drop mean, and what is it called?** Under (d) a
-   `RESOURCE_EXHAUSTED` ending is no longer routine. It means the
-   subscriber did not read for as long as its channel and the connection's
-   window took to fill. The options are (a) keep `tail-credit-exhausted`
-   as the code, with its meaning restated; (b) rename it to say what it now
-   means (for example `tail-subscriber-too-slow`), and give it a
-   `DISTRIBUTED_REASON_` key with args (`credit`, the subscription's
-   `name`) when `tail.proto` joins the spec. Recommendation: (b), since a
-   code is never reused and the meaning has changed.
+- `credit` books in the writer's channel; plus
+- the HTTP/2 stream window and the transport's buffers, in bytes; plus
+- the buffers of any HTTP/2-terminating proxy on the way.
 
-4. **Is a book-exact bound past the writer required?** Under (d), how far
-   a subscriber may fall behind before it is dropped is `credit` books plus
-   an HTTP/2 window of bytes (larger behind an HTTP/2-terminating proxy).
-   The options are (a) accept that, and document the window setting as the
-   deployment's knob; (b) require a book-exact bound, which only grants
-   (option (a) or (b) of question 1) give. Recommendation: (a). The bound
-   exists to protect the writer's memory, and the writer's part of it is
-   exact.
+The bound is finite, but it is not one number. The writer's own part is
+exact, in books, and that is the part that protects the writer's memory.
+The window is the deployment's knob: the listener's
+`initial_stream_window_size` (tonic's default when unset), and the proxy's
+settings behind a proxy. A larger window delays the drop of a slow follower
+and costs memory per call. A smaller one drops sooner.
+
+**Refusals and endings**, as keys when `tail.proto` joins the spec:
+
+| Status | Key | Args | When |
+|---|---|---|---|
+| `RESOURCE_EXHAUSTED` | `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` (code `tail-subscriber-too-slow` until then) | `credit`, `name` | the follower's channel was full at a publish |
+| `INVALID_ARGUMENT` | (the read layer's invalid-request key) | | first item not `open`, or a second `open`; no domain |
+| `UNAUTHENTICATED`, `PERMISSION_DENIED` | the gate's, as today | | a bad bearer; no `Follow` operation, or a `present` cover the identity may not hold (notices.md §4) |
+
+The heartbeat lapse is notices.md §5.
+
+## 5. What changes in angzarr
+
+- `tail.rs`:
+  - delete `Subscriber.left` and its decrement; the channel is the bound;
+  - rename `tail-credit-exhausted` to `tail-subscriber-too-slow`, with args
+    `credit` and `name`;
+  - make Follow bidirectional (§1).
+- `transport.rs` (`Pushes`):
+  - send `open`, with a chosen credit;
+  - do not read while holding `credit` unhandled pushed books;
+  - send heartbeats when holding presence;
+  - split notice books off before the bus (notices.md §6).
+- remote-tail.md §5 is restated to match this document.
+
+## 6. Scenarios to write
+
+These are to be written in angzarr's remote-projector tests, and in the
+coordinator contract when `tail.proto` joins the spec. They get IDs when
+written.
+
+- A follower that keeps up receives more than its credit's worth of books
+  on one call, and is never dropped.
+- A follower that stops reading is dropped as too slow, with its credit and
+  name, and then catches up with no loss and no duplicate.
+- A follower never holds more than its credit in pushed books it has not
+  handled.
+- A call whose first message is not its opening is refused.
+- A call that opens twice is refused.
+- A follower that holds no presence may send no heartbeats and keeps
+  receiving books.

@@ -6085,80 +6085,91 @@ Owner rulings, 2026-11-24. Amends 14.37.
 - **Cost.** A wire break for `Diagnostic` (field 2 retired); every reader
   of `.args` moves to `typed_args` or `flat_args`.
 
-**14.116 (PROPOSED, not ruled) Follow's credit refills by flow control; the per-join lease is dropped.**
-Proposed for the owner's ruling; not a decision until ruled. (14.115 is the
-claim-check proposal, on its own branch.) Design:
-[follow-credit.md](../follow-credit.md).
-- **The proposal.** `RemoteProjectorService.Follow`'s credit is the number
-  of books the writer may hold unsent for a subscriber, and nothing else:
-  the per-join counter that drops a subscriber after `credit` books however
-  fast it reads is deleted. HTTP/2 flow control is the refill: a subscriber
-  that stops reading closes its window, the writer's channel fills, and the
-  next publish drops it `RESOURCE_EXHAUSTED`, as now. The subscriber stops
-  reading the stream while it holds `credit` unhandled pushed books. No wire
-  change.
-- **Why.** The writer keeps no position (the subscriber catches up from its
-  own marks), so an acknowledgement could tell it only "send more", which
-  the connection already says. The lease makes a healthy follower rejoin
-  every `credit` books, each rejoin costing a Follow, a `ListStreams` per
-  domain, a head read per stream in scope and a fill of what was pushed
-  meanwhile.
-- **Rejected.** A bidirectional Follow streaming grants (a client-streaming
-  change, reported breaking by `buf breaking --use WIRE_JSON` once Follow
-  is released; no gRPC-Web or transcoding; kept as a new RPC if an
-  upstream channel is ever needed, notices.md §4); a separate `Grant` RPC
-  keyed by a subscription id (a capability to check, sticky routing, a
-  round trip per refill); reconnect-to-refill (the cost above, paid
-  continuously).
-- **Cost.** The bound past the writer is `credit` books plus an HTTP/2
-  window of bytes, not one number, and is looser behind an
-  HTTP/2-terminating proxy. The subscriber must bound its own reading.
-- **Aligns with.** KurrentDB catch-up subscriptions over gRPC and Kafka's
-  fetch, where the client keeps its position and flow control is the
-  backpressure. It diverges from KurrentDB persistent subscriptions and
-  Pub/Sub `StreamingPull`, whose acks exist because the server keeps the
-  position.
-- **Open.** follow-credit.md §7, questions 1 to 4.
+**14.116 Follow is bidirectional; its credit is an unsent bound refilled by flow control; it answers bare event books.**
+Owner rulings, 2026-12-08, on follow-credit.md's questions. Design:
+[follow-credit.md](../follow-credit.md). (14.115 is the claim-check
+decision, on its own branch.)
+- **The wire.** `rpc Follow(stream FollowUpstream) returns (stream
+  io.angzarr.v1.EventBook)`; `FollowUpstream { oneof item { FollowRequest
+  open; Heartbeat heartbeat } }`, `open` first and once, `Heartbeat {}`.
+  `FollowRequest` gains `present` (14.117). Bidirectional from its first
+  release, because presence needs an upstream heartbeat that crosses
+  HTTP/2-terminating proxies (14.117); `tail.proto` was never released, so
+  nothing breaks. Downstream is bare `EventBook`s, committed books and
+  notice books alike; the owner: "all notices are packed into event books,
+  just like events". No envelope.
+- **Credit.** `FollowRequest.credit` is the number of books the writer may
+  hold unsent for a follower, and nothing else; the per-join lease is
+  deleted. HTTP/2 flow control is the refill: a follower that keeps up is
+  never dropped; one that stops reading fills its channel and is dropped
+  `RESOURCE_EXHAUSTED`, losslessly. The follower does not read while it
+  holds `credit` unhandled pushed books.
+- **The drop's key.** The code `tail-subscriber-too-slow` (args `credit`,
+  `name`), and `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` when `tail.proto`
+  joins the spec: the ending now means a follower that stopped reading,
+  and a code is never reused for a new meaning.
+- **The bound.** `credit` books plus the HTTP/2 window (and a proxy's
+  buffers) in bytes, accepted; the window is the deployment's knob. The
+  writer's own part is exact, which is what protects its memory.
+- **Why.** The writer keeps no position (the follower catches up from its
+  own marks), so a grant could say only "send more", which the
+  connection already says. The lease made a healthy follower rejoin every
+  `credit` books, each rejoin a Follow, a `ListStreams` per domain, a head
+  read per stream and a fill. Grants could later ride `FollowUpstream` as
+  a new arm without a break; flow control was chosen anyway, needing no
+  writer state and no message. Not a `Grant` RPC: a capability to bind,
+  routing affinity, a round trip per refill.
+- **Cost.** No gRPC-Web or HTTP transcoding for Follow (Subscribe is the
+  browser path); the bound past the writer is not one number.
+- **Aligns with.** KurrentDB catch-up subscriptions and Kafka's fetch
+  (client-held positions, flow control as backpressure); diverges, by
+  design, from acked subscriptions whose server keeps the position.
 
-**14.117 (PROPOSED, not ruled) Presence is a notice: transient, pushed beside the events, never persisted.**
-Proposed for the owner's ruling, working out the owner's direction that a
-holder going up or down is an angzarr notice and not an event; not a
-decision until ruled. Design: [notices.md](../notices.md).
-- **The proposal.** A notice is the transport's statement about the
-  present: never persisted, unsequenced, live only, never a component's
-  output. Its first kind is presence. A stream (the subject) is present
-  while at least one live call holds it: a Follow whose new
-  `FollowRequest.present` names it, gated by ownership and a new `Present`
-  operation. Up and Down notices (with a `presence_id`), and a roster sent
-  first on every join, ride Follow in a `FollowResponse { oneof item {
-  EventBook book; Notice notice } }` envelope, which must be in
-  `tail.proto` before it is released. The messages are core's (a new
-  `io/angzarr/v1/notice.proto`, outside the stored set). Scope is per
-  stream, filtered exactly as that stream's books. The keepalive is the
-  listener's HTTP/2 PING; a Down waits a grace that absorbs routine
-  rejoins; losing the stream means unknown, not down; the roster replaces
-  what a subscriber held; after a writer restart the roster is settling
-  for one grace. One presence board per writer process, in angzarr-bus,
-  shared by the gRPC edge and the embedded kernel (`App::present`,
-  `Registry::notices`); an in-process holder cannot lapse (a tagged
-  divergence).
-- **Why not an event.** A presence is true only while a connection lives,
-  and an event stays true; a Down has no reliable writer, so a stored Up
-  could outlive everything; every connect and flap would run the pipeline
-  and be retained forever; projectors never write; replays and forks would
+**14.117 Presence is a notice: transient, packed into event books, never persisted.**
+Owner rulings, 2026-12-08, on notices.md's questions, working out the owner's direction
+that a holder going up or down is an angzarr notice and not an event.
+Design: [notices.md](../notices.md).
+- **The messages.** Core's `types.proto`, beside `EventBook` (a separate
+  file would cycle): `Notice { oneof kind { PresenceRoster roster;
+  PresenceUp up; PresenceDown down } }`; `PresenceUp { subject;
+  presence_id; holder; since }`; `PresenceDown { subject; presence_id;
+  holder; end }`; `PresenceRoster { incarnation; present; state }`;
+  enums `RosterState` (SETTLED, SETTLING) and `PresenceEnd` (ENDED,
+  LAPSED, DROPPED, REVOKED, RELEASED). `EventBook` gains `repeated Notice
+  notices = 5`, additive in `v1` (EventBook is outside the stored set).
+- **Notice books.** The owner: "notices should be in the event books, if
+  we need a new subscribe, it'll roll into the next version". A book with
+  notices has no pages and no snapshot; its cover is the subject (a
+  roster's, the domain alone). Four rules: never stored (every
+  book-to-write path refuses one; a load never fills the field; checked by
+  conformance), never placed (the receiving edge splits notice books off
+  before the bus and hands them to `Registry::notices`), never replayed or
+  forked, relays strip them. Accepted cost: the type no longer separates
+  stored books from wire-only ones, so these rules are held by tests and
+  conformance, not types. Subscribe carries notice books as they are.
+- **Scope and holding.** Per stream, filtered exactly as that stream's
+  books. A Follow holds the covers in `FollowRequest.present` while it
+  lives, gated by ownership and the `Present` operation. Presence is
+  counted per subject; Up and Down carry the holder's name and Down its
+  cause, so every reader permitted to read the stream sees the holder's
+  identity.
+- **Liveness.** An application-level `Heartbeat` on Follow's upstream,
+  because presence must work through HTTP/2-terminating proxies, which
+  answer PING themselves. Defaults, configurable: a heartbeat every 5 s, a
+  lapse after 5 s more, a 15 s grace before Down; about 25 s in all. A
+  rejoin inside the grace is invisible.
+- **Reconnect.** Rosters first on every join, then changes; losing the
+  call means unknown, not down; the roster replaces; after a writer
+  restart rosters are SETTLING for one grace, then SETTLED.
+- **Embedded.** One presence board per writer process, in angzarr-bus,
+  shared by Follow, Subscribe and the kernel: `App::present`,
+  `Registry::notices(domains, handler)` (its own registration, not a
+  projector). An in-process holder cannot lapse (a tagged divergence).
+  One board per writer process is a stated limit.
+- **Why not an event.** A presence is true only while a call lives; a
+  Down has no reliable writer; transport noise would run the pipeline and
+  be retained forever; projectors never write; replays and forks would
   re-project false liveness; liveness is one process's observation and a
   stream is global.
-- **Rejected.** A persisted lease; a lease RPC renewed with a TTL (unless
-  presence must cross HTTP/2-terminating proxies); a separate notices
-  stream for followers (kept as the route for `Subscribe` users); a field
-  on `EventBook`; gRPC metadata; scope per domain, per subscription or
-  global.
-- **Cost.** `Subscribe` users get no notices (adding an arm there is a
-  break); presence proves the holder's HTTP/2 stack answers, not that its
-  work progresses; a dead holder is reported after the lapse plus the
-  grace; presence does not cross writer processes.
-- **Aligns with.** ZooKeeper's ephemeral nodes and watches (bound to the
-  session, ended after a timeout, present state re-read on reconnect) and
-  Phoenix Presence (state on join, then diffs); from knowledge, not
-  re-verified.
-- **Open.** notices.md §12, questions 1 to 9.
+- **Aligns with.** ZooKeeper's ephemeral nodes and Phoenix Presence
+  (state on join, then diffs); from knowledge, not re-verified.
