@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -585,3 +585,13 @@ it: its no_entry arm says so. (Decision 14.106.)
 DlqAdminService.ListDeadLetters given a filter or a page token that does
 not parse (`field`: `filter` or `page_token`). Business, fatal (decision
 14.37): the caller fixes the request. (Decision 14.106.)
+
+### 12.7 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
+
+RemoteProjectorService.Follow ([follow-credit.md](follow-credit.md) §2 and
+§4): the follower `name` stopped reading, so its `credit` unsent books
+filled at a publish and the writer dropped it. The call ends
+RESOURCE_EXHAUSTED. Class: by its status. The drop is lossless: the
+follower rejoins and catches up from its own marks. Not a dead letter's
+reason: nothing is queued for a follower. A held presence ends `DROPPED`
+([notices.md](notices.md) §5). (Decision 14.116.)

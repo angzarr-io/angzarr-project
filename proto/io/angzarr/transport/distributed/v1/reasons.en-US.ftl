@@ -16,3 +16,4 @@ DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE = the payload at { $uri } could not be re
 DISTRIBUTED_REASON_DEAD_LETTER_STORE_UNAVAILABLE = the dead-letter store could not be reached: try again
 DISTRIBUTED_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
 DISTRIBUTED_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } does not parse
+DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = follower { $name } stopped reading with { $credit } books unsent: it was dropped, so catch up and join again

@@ -6104,10 +6104,10 @@ decision, on its own branch.)
   never dropped; one that stops reading fills its channel and is dropped
   `RESOURCE_EXHAUSTED`, losslessly. The follower does not read while it
   holds `credit` unhandled pushed books.
-- **The drop's key.** The code `tail-subscriber-too-slow` (args `credit`,
-  `name`), and `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` when `tail.proto`
-  joins the spec: the ending now means a follower that stopped reading,
-  and a code is never reused for a new meaning.
+- **The drop's key.** `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` (args
+  `credit`, `name`; `RESOURCE_EXHAUSTED`), in the distributed
+  `reasons.proto`: the ending means a follower that stopped reading, so the
+  earlier credit-exhausted code is not reused for it.
 - **The bound.** `credit` books plus the HTTP/2 window (and a proxy's
   buffers) in bytes, accepted; the window is the deployment's knob. The
   writer's own part is exact, which is what protects its memory.
@@ -6147,6 +6147,13 @@ Design: [notices.md](../notices.md).
   forked, relays strip them. Accepted cost: the type no longer separates
   stored books from wire-only ones, so these rules are held by tests and
   conformance, not types. Subscribe carries notice books as they are.
+- **Enforcement of "never stored" (ask B).** At the book-to-write paths
+  (the store-transfer importer, any relay that writes) plus a conformance
+  test. The store port takes pages only, so no store adapter gets a
+  refusal of its own.
+- **Correlation subscriptions (ask A).** They get no notices and no roster
+  for now; only stream subscriptions (`StreamFrom`) do, until a use
+  appears.
 - **Scope and holding.** Per stream, filtered exactly as that stream's
   books. A Follow holds the covers in `FollowRequest.present` while it
   lives, gated by ownership and the `Present` operation. Presence is

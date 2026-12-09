@@ -169,6 +169,10 @@ sequence per stream, the next one to deliver, inclusive, as
 SequenceRange.lower (StreamFrom.from_sequence, CorrelationFrom.seen;
 decision 14.106).
 
+A stream subscription is also sent notice books: after its catch-up one
+roster of the stream's presence, then that stream's presence changes
+([notices.md](notices.md) §8). A correlation subscription is sent none.
+
 Refusals: a target that is unset, a cover with no domain or a root that
 is not 16 bytes, or a correlation_id unset or not 16 bytes, is
 INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
@@ -203,8 +207,9 @@ the timeline, as CorrelationQuery.edition: unset = main; a set name must
 be non-empty and a known edition, and each stream is read as the edition
 reads it.
 
-Building seen: for each EventBook received, the subscriber keeps its
-cover and its last page's sequence + 1, the highest per cover. On
+Building seen: for each EventBook received that has pages (a notice book
+has none: [notices.md](notices.md) §3, and it moves no cursor), the
+subscriber keeps its cover and its last page's sequence + 1, the highest per cover. On
 reconnect, seen is one StreamCursor per stream it kept. A stream it has
 never received from is simply not listed. seen holds at most one cursor
 per stream; each cover's edition is the subscription's (a cursor of

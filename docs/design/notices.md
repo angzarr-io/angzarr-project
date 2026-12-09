@@ -1,9 +1,9 @@
 # Notices: transient presence, packed into event books
 
-**Status:** the owner's design (decision 14.117). Not yet built, and not
-yet in `proto/`: the messages below are the shape the proto change will
-take. Follow's wire and credit are [follow-credit.md](follow-credit.md)
-(decision 14.116).
+**Status:** the owner's design (decision 14.117). The messages are in
+`proto/` (`Notice` and `EventBook.notices` in `types.proto`; Follow in
+`tail.proto`). The coordinators do not build it yet. Follow's wire and
+credit are [follow-credit.md](follow-credit.md) (decision 14.116).
 
 Whether a process holding a stream is up or down is an angzarr **notice**,
 not an event. The remote projector keeps a heartbeat with each holder and
@@ -42,7 +42,7 @@ it. A separate file would have to import `types.proto` for `Cover` and
 `UUID`, while `types.proto` would have to import it for `EventBook`, which
 is a cycle. Meta-events were placed beside `EventPage` for the same reason
 (14.106). Every message here is new and `EventBook` gains a field, so the
-change is additive in the released core `v1` (14.113). `EventBook` is not
+change is additive in core `v1` (14.113): `just proto-breaking` passes. `EventBook` is not
 in the stored set (wire-versioning.md §1), so no stamp changes.
 
 ```proto
@@ -118,12 +118,13 @@ Four rules keep notices out of everything keyed on page sequences:
 
 1. **Never stored.** The store port takes pages (`Write.events`, an
    `Append` of one stream's pages), never a book, so a notice cannot reach
-   a store through it. Every path that turns a book into a write refuses a
-   book that carries notices. The store-transfer importer is one such
-   path, and so is any relay that writes. A load never fills `notices`.
-   The conformance suite every store runs (in `angzarr-ports`) checks that
-   loaded books carry no notices, and each book-to-write path has its own
-   check.
+   a store through it, and no store adapter has a refusal of its own for
+   one. The refusal is at the **book-to-write paths**: every path that
+   turns a book into a write refuses a book that carries notices. The
+   store-transfer importer is one such path, and so is any relay that
+   writes. A load never fills `notices`. The conformance suite every store
+   runs (in `angzarr-ports`) checks that loaded books carry no notices, and
+   each book-to-write path has its own check.
 2. **Never placed.** The bus, positions, settlement, the outbox and dead
    letters are all keyed on page sequences. The receiving edge (the
    follower's transport, a Subscribe reader in angzarr) splits notice books
@@ -158,8 +159,9 @@ decide whether it is sent that stream's books:
 2. the gate lets its identity read the subject
    (`authorize_streams(ReadOp::Follow, [subject])`, `Gate::owns`).
 
-A roster is filtered the same way. A Subscribe reader is sent notices of
-the stream it subscribed to (§8).
+A roster is filtered the same way. A Subscribe reader on a stream
+subscription is sent notices of the stream it subscribed to (§8). A
+correlation subscription is sent none.
 
 **Not per domain, per subscription, or every subscriber unfiltered,
 because** of what each would show:
@@ -331,15 +333,17 @@ Subscribe has no upstream, so a Subscribe reader can watch presence but
 cannot hold it. A Subscribe with an envelope, or other changes to it,
 belong to the next package, which may be built sooner than planned.
 
-Still to settle when this is built:
+**Correlation subscriptions** (`CorrelationFrom`) are sent no notices, and
+no roster. Only a stream subscription (`StreamFrom`) has a subject. A
+correlation spans streams that are not known in advance, so it has no fixed
+subjects, and no use needs it. Notices for a correlation wait for a use; its
+rule (every stream delivered, or streams the caller names) is then new
+design.
 
-- **The SSE/JSON binding.** A notice book must transcode to JSON with its
-  `notices` field and no `pages`, and SSE readers must receive it as one
-  event. This needs to be verified against the HTTP gateway.
-- **Correlation subscriptions** (`CorrelationFrom`). A correlation spans
-  streams that are not known in advance, so it has no fixed subjects. No
-  notices are sent on a correlation subscription until a rule for its
-  subjects is ruled.
+**OPEN: the SSE/JSON binding.** A notice book must transcode to JSON with
+its `notices` field and no `pages`, and an SSE reader must receive it as
+one event. The HTTP gateway has not been checked for this. It settles when
+a gateway test transcodes a notice book.
 
 ## 9. How embedded mirrors it
 
@@ -409,32 +413,25 @@ with a TTL), because:
 This design is that pair, rosters then changes, bound to a call with a
 heartbeat and a grace.
 
-## 11. Scenarios to write
+## 11. Scenarios
 
-Coordinator-contract scenarios, generic, with IDs assigned when they are
-written (`features/README.md`). In embedded, each is either bound, or
-tagged with its reason (the lapse cases).
+`features/coordinator-contract/notices.feature` (generic, with IDs per
+`features/README.md`). In embedded, each is bound, or tagged with its
+reason (the lapse cases, which have no in-process equivalent). They cover:
 
-- A follower that joins is told, first, every stream present in its
-  domains that it may read.
-- A stream whose holder leaves is reported down, after the grace, with
-  its holder and why, and only to readers entitled to the stream.
-- A holder that rejoins within the grace is not reported down.
-- A holder that stops sending heartbeats is reported down as lapsed
-  (tagged in embedded: no lapse in-process).
-- A holder behind a proxy that answers pings itself is still reported
-  down when its heartbeats stop.
-- A follower that was away is told the present state, not what it missed,
-  and can tell that a presence was replaced.
-- After the writer restarts, presence is reported unsettled until holders
-  have had one grace to return, then settled.
-- A holder may not hold a stream it does not own, or without the right to
-  hold presence.
-- A notice is never stored: a read of the stream, a rebuilt projection
-  and an exported store show no trace of presence.
-- A book carrying notices is refused by every path that writes books to a
-  store.
-- A stream subscriber is told its stream's presence after its catch-up,
-  then its changes.
-- A notice reaches an in-process notice handler and never a projector or a
-  policy.
+- the roster a joining follower is sent first, and only of what it may
+  read;
+- Down after the grace, with its holder and its end, only to entitled
+  readers;
+- a rejoin inside the grace, which is invisible;
+- a lapse when heartbeats stop, also behind a proxy that answers pings;
+- a follower that was away, and a presence that was replaced;
+- an unsettled roster after a writer restart, then a settled one;
+- who may hold presence;
+- a notice never stored, and every book-to-write path refusing one;
+- a stream subscriber's roster and changes, and a correlation subscriber's
+  none;
+- a notice reaching a notice handler and never a projector or a policy.
+
+Follow's own scenarios are `follow.feature`
+([follow-credit.md](follow-credit.md) §6).

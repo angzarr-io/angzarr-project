@@ -1,12 +1,12 @@
 # Follow: credit, the upstream, and what a follower is sent
 
-**Status:** the owner's design (decision 14.116). Not yet built and not yet
-in `proto/`. The remote projector's design and wire live in angzarr's
-workspace (`docs/design/remote-tail.md`; `tail.proto` in the crate
-`angzarr-proto-transport-tail`) until `tail.proto` joins this spec under
-`proto/io/angzarr/transport/distributed/v1/`. It joins in the shape below,
-which is additive there because no earlier Follow was ever released. The
-notices that ride Follow are [notices.md](notices.md) (decision 14.117).
+**Status:** the owner's design (decision 14.116). The wire is
+`proto/io/angzarr/transport/distributed/v1/tail.proto`, and the drop's key
+is `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`. The coordinators do not build
+it yet. No earlier Follow was ever released, so the wire is additive. The
+remote projector's own design is angzarr's workspace
+(`docs/design/remote-tail.md`). The notices that ride Follow are
+[notices.md](notices.md) (decision 14.117).
 
 A remote projector's subscriber, the **follower**, is a process folding
 another process's committed books, such as a per-session runner following
@@ -102,8 +102,8 @@ book.
   however many books it receives on one call.
 - **The drop.** A follower that stops reading closes its window. The pump
   stops, the channel fills, and the next `publish` drops the follower. Its
-  call ends `RESOURCE_EXHAUSTED` with the code `tail-subscriber-too-slow`
-  (args `credit` and `name`; §4). A drop is lossless: the follower rejoins
+  call ends `RESOURCE_EXHAUSTED` with the key
+  `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` (args `credit` and `name`; §4). A drop is lossless: the follower rejoins
   and catches up from its own marks (remote-tail.md §6).
 - **No lease.** Nothing counts the books sent on one call.
 
@@ -178,43 +178,37 @@ The window is the deployment's knob: the listener's
 settings behind a proxy. A larger window delays the drop of a slow follower
 and costs memory per call. A smaller one drops sooner.
 
-**Refusals and endings**, as keys when `tail.proto` joins the spec:
+**Refusals and endings:**
 
 | Status | Key | Args | When |
 |---|---|---|---|
-| `RESOURCE_EXHAUSTED` | `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` (code `tail-subscriber-too-slow` until then) | `credit`, `name` | the follower's channel was full at a publish |
+| `RESOURCE_EXHAUSTED` | `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW` | `credit`, `name` | the follower's channel was full at a publish |
 | `INVALID_ARGUMENT` | (the read layer's invalid-request key) | | first item not `open`, or a second `open`; no domain |
 | `UNAUTHENTICATED`, `PERMISSION_DENIED` | the gate's, as today | | a bad bearer; no `Follow` operation, or a `present` cover the identity may not hold (notices.md §4) |
 
 The heartbeat lapse is notices.md §5.
 
-## 5. What changes in angzarr
+## 5. What the implementation does
 
-- `tail.rs`:
-  - delete `Subscriber.left` and its decrement; the channel is the bound;
-  - rename `tail-credit-exhausted` to `tail-subscriber-too-slow`, with args
-    `credit` and `name`;
-  - make Follow bidirectional (§1).
-- `transport.rs` (`Pushes`):
-  - send `open`, with a chosen credit;
-  - do not read while holding `credit` unhandled pushed books;
-  - send heartbeats when holding presence;
-  - split notice books off before the bus (notices.md §6).
-- remote-tail.md §5 is restated to match this document.
+- `tail.rs` (`TailHub`): the channel of `credit` places is the whole bound
+  (no per-call count of sent books); the drop ends the call with the key
+  `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`; Follow is bidirectional (§1).
+- `transport.rs` (`Pushes`): sends `open` with a chosen credit; does not
+  read while holding `credit` unhandled pushed books; sends heartbeats when
+  holding presence; splits notice books off before the bus
+  ([notices.md](notices.md) §6).
 
-## 6. Scenarios to write
+## 6. Scenarios
 
-These are to be written in angzarr's remote-projector tests, and in the
-coordinator contract when `tail.proto` joins the spec. They get IDs when
-written.
+`features/coordinator-contract/follow.feature`. They cover:
 
-- A follower that keeps up receives more than its credit's worth of books
-  on one call, and is never dropped.
-- A follower that stops reading is dropped as too slow, with its credit and
-  name, and then catches up with no loss and no duplicate.
-- A follower never holds more than its credit in pushed books it has not
-  handled.
-- A call whose first message is not its opening is refused.
-- A call that opens twice is refused.
-- A follower that holds no presence may send no heartbeats and keeps
+- a follower that keeps up receives more than its credit's worth of books
+  on one call and is never dropped;
+- a follower that stops reading is dropped as too slow, with its credit
+  and name, then catches up with no loss and no duplicate;
+- a follower never holds more than its credit in pushed books it has not
+  handled;
+- a call whose first message is not its opening is refused;
+- a call that opens twice is refused;
+- a follower that holds no presence may send no heartbeats and keeps
   receiving books.
