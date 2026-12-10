@@ -79,6 +79,9 @@ malformed, refused at step 1, before deduplication or business code:
 - an event handler's output of a type its sends does not list (INTERNAL
   `ANGZARR_REASON_UNDECLARED_OUTPUT`, decision 14.126), refused by the
   handler's coordinator;
+- an answered event its input's emits, or a process manager's own events,
+  do not list (INTERNAL `ANGZARR_REASON_UNDECLARED_EVENT`, decision
+  14.146), refused by the component's coordinator;
 - a fact whose external provenance has an empty external_id, or whose
   fact_id is not its derivation
   ([identity-and-streams.md](identity-and-streams.md) §6.5);

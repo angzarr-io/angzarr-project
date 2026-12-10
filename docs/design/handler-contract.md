@@ -114,7 +114,10 @@ answer (decision 14.124):
 
 A refusal is final, never retried. A refusal of a type the command does
 not list is a bug in the component: the coordinator answers INTERNAL
-ANGZARR_REASON_UNDECLARED_REFUSAL and records nothing. Where a refusal
+ANGZARR_REASON_UNDECLARED_REFUSAL and records nothing; so is an accepted
+answer with an event the input's emits does not list, INTERNAL
+ANGZARR_REASON_UNDECLARED_EVENT. Both are checked after the answer's
+rules_version ([component-descriptors.md](component-descriptors.md) §4). Where a refusal
 goes:
 
 ```text

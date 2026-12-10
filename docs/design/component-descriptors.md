@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124 and 14.126). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated or written by hand, its kinds, and the checks the coordinator makes of it. The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `StateDescriptor`, `CommandDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126 and 14.146). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -16,22 +16,22 @@ admin's StoredDeadLetter, and as a reason's component_kind arg. A
 declaration and a descriptor say their kind by the case of their `kind`
 oneof (decision 14.78), and each language derives this tag from it.
 
-## 2. Generated or written by hand
+## 2. Always generated
 
-Generated or written by hand, then validated (decision 14.42, amended).
-angzarr-cli generates the whole descriptor at build time from the
-component's protos (its (component) declaration, its (command) and
-(event) entries and its (state) message), with rules_version the build's
-baked-in version, and a policy's and a projector's sources derived from
-the events they name ([component-options.md](component-options.md) §4;
-decision 14.78). Generated code is
-hand-replaceable: business code may write the descriptor itself instead,
-to this message's documented schema (a client library may offer one
-builder per kind for it), and a hand-written descriptor is held to
-exactly the rules a generated one is. Either way the business process
-answers Describe with it unchanged, and the client library's router never
-builds or checks it, nor does the component host: the coordinator owns
-every descriptor check (decision 14.102).
+Generated, then validated (decisions 14.42 and 14.146). angzarr-cli
+generates the whole descriptor at build time from the component's protos
+(its (component) declaration, its (command), (fact) and (event) entries
+and its (state) message), with rules_version the build's baked-in
+version, and a policy's and a projector's sources derived from the events
+they name ([component-options.md](component-options.md) §4; decision
+14.78). The proto is the only place a declaration lives, so the
+descriptor is always the generated one: business code never writes its
+own. Code written by hand in place of generated handlers registers
+against the generated descriptor of its component, and the coordinator
+holds it to that descriptor's declarations. The business process answers
+Describe with it unchanged, and the client library's router never builds
+or checks it, nor does the component host: the coordinator owns every
+descriptor check (decision 14.102).
 
 ## 3. Kinds
 
@@ -46,15 +46,17 @@ state's type_name, a process manager's starting_types), never a type URL
 - **Aggregate.** The aggregate of the stream it owns is copied from its
   declaration (AggregateDecl.aggregate). Required: after the one component
   name (F8) the name no longer implies the aggregate (decision 14.101,
-  ruled 2026-11-02). Its event-sourced state is generated from the state message's
-  descriptor by angzarr-cli, or written by hand to the same rules. Its
-  commands (CommandDescriptor: each command's type name, conflict mode
-  and refuses) and its commuting events (EventDescriptor: each event's
-  type name and the events it commutes with) are copied from their
-  options ([component-options.md](component-options.md) §11 and §13):
-  the coordinator judges a stale command by them
-  ([pipeline.md](pipeline.md) §5) and answers a refusal of an unlisted
-  type ANGZARR_REASON_UNDECLARED_REFUSAL (decision 14.124).
+  ruled 2026-11-02). Its event-sourced state is generated from the state
+  message's descriptor by angzarr-cli. Its commands (CommandDescriptor:
+  each command's type name, emits, conflict mode and refuses), its facts
+  (FactDescriptor: each fact's type name and emits) and every one of its
+  events (EventDescriptor: each event's type name and the events it
+  commutes with) are copied from their options
+  ([component-options.md](component-options.md) §6, §7, §11 and §13). Its
+  events are those it folds and those its commands and facts emit, each
+  listed once, commuting or not. The coordinator judges a stale command
+  by them ([pipeline.md](pipeline.md) §5) and checks every answer against
+  them (§4).
 - **Process manager** (an event handler with its own stream, decision
   14.118). The aggregate of its own workflow stream is copied from its
   declaration (ProcessManagerDecl.aggregate); required (decision 14.101).
@@ -62,7 +64,9 @@ state's type_name, a process manager's starting_types), never a type URL
   events it names, as a projector's. Its starting_types are the
   fully-qualified type NAMES of the events that may start an instance
   (§5). Its sends are the commands and facts it may send (decision
-  14.126).
+  14.126). Its events are its own: the events it folds
+  ([component-options.md](component-options.md) §4), the only events it
+  may record.
 - **Policy**: its sources, its one destination and what it sends. The
   input_aggregates are the aggregates whose events it reacts to, derived by the
   generator from the events it names
@@ -112,6 +116,34 @@ other version.
 An answer whose rules_version or state type is not the registered one is
 the coordinator's to refuse (`ANGZARR_REASON_RULES_VERSION_MISMATCH`,
 `ANGZARR_REASON_STATE_TYPE_MISMATCH`).
+
+The coordinator checks EVERY answer against the registered descriptor's
+declarations, always, before anything of it is recorded or sent (decision
+14.146). There is no setting, mode or build feature that turns a check
+off: the one adjustable part is the existing bug setting, which moves or
+keeps an event handler's position after a bug. The checks:
+
+```text
+  - an event a command's or a fact's emits does not list, or one that is
+    not a process manager's own event:
+    ANGZARR_REASON_UNDECLARED_EVENT (component, input_type, event_type);
+  - a refusal a command's refuses does not list:
+    ANGZARR_REASON_UNDECLARED_REFUSAL (command_type, refusal_type);
+  - an output an event handler's sends does not list:
+    ANGZARR_REASON_UNDECLARED_OUTPUT (component, output_type).
+```
+
+The answer's rules_version is compared FIRST: the declarations belong to
+the registered build, so an answer from another build is
+ANGZARR_REASON_RULES_VERSION_MISMATCH, never an undeclared answer. Each
+violation is the component's bug, INTERNAL and fatal, and takes the
+component's existing fatal-bug path, as ANGZARR_REASON_FOLD_FAILED_EMITTED
+does: a waiting caller is answered the status, an input nobody waits for
+is dead-lettered with it and alerted, and an event handler's book is
+dead-lettered as rejected_events and alerted, its position following its
+bug setting ([command-handling.md](command-handling.md) §3). An
+upcast stored page is never checked against emits: the checks apply to
+new answers only.
 
 ## 5. A process manager's starting types
 

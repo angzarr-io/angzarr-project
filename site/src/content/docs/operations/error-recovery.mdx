@@ -49,6 +49,8 @@ Every distinct condition has its own reason key, so no two conditions share a ke
 |-----------|--------|--------|
 | A fold fails on a persisted event | `ANGZARR_REASON_FOLD_FAILED` | `INTERNAL` |
 | A fold fails on an event the command emitted | `ANGZARR_REASON_FOLD_FAILED_EMITTED` | `INTERNAL` |
+| A command or fact answered with an event its `emits` does not list | `ANGZARR_REASON_UNDECLARED_EVENT` (metadata `component`, `input_type`, `event_type`) | `INTERNAL` |
+| A command refused with a refusal its `refuses` does not list | `ANGZARR_REASON_UNDECLARED_REFUSAL` (metadata `command_type`, `refusal_type`) | `INTERNAL` |
 | A command type no handler claims, after the coordinator upcast it | `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE` (metadata `type_url` as sent, `upcast_type_url` as delivered; the router itself reports only `type_url`, the type it was given) | `INTERNAL` |
 | A fact type no handler claims, after the coordinator upcast it | `ANGZARR_REASON_NO_FACT_HANDLER` (metadata as for `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`) | `INTERNAL` |
 | A refusal handed to a hand-written policy whose router has no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER` (metadata `command_type`) | `INTERNAL` |
@@ -207,6 +209,7 @@ A process manager takes events only, so its failures are an event handler's. Its
 |---------------|---------------------------|
 | A non-starting event for a correlation with no instance | Skips it: logs it at debug under `ANGZARR_REASON_PM_NO_INSTANCE`, counts it, and moves the PM's position past it; never dead-lettered |
 | An output whose type the PM's `sends` does not list | `INTERNAL` `ANGZARR_REASON_UNDECLARED_OUTPUT`: nothing appended, nothing sent; the book dead-lettered and alerted |
+| An event that is not one of the PM's own | `INTERNAL` `ANGZARR_REASON_UNDECLARED_EVENT`, handled the same way |
 | A command it sent is refused (typed) | `ReactToRefusal`; its answer (events, state, outputs) is written in one outbox write |
 | A crash after its write, before its outputs are sent | The stored outputs are sent on the re-run; it does not decide again |
 

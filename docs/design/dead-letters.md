@@ -83,6 +83,7 @@ why (decisions 14.78, 14.101 and 14.107).
   refusal arm.
 - An event handler's book (rejected_events) records the handler's bug's
   key: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
+  `ANGZARR_REASON_UNDECLARED_EVENT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
   `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`,
   `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`,

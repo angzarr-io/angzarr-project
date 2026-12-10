@@ -169,11 +169,15 @@ CommandOptions.component, the anchor message of the aggregate that
 handles the command, is resolved against the compiled descriptor set;
 generation fails on an unknown or ambiguous reference.
 
-emits. A handling returns a list of its aggregate's events, empty, one or
-many (decision 14.75): when emits is set, of these types (the generated
-list is typed by them, or by the aggregate's event choice where a language
-types a list by one type); when empty, of any of the aggregate's events.
-Either way business output is payloads, plus the post-command state the
+emits. The whole set of events the command may record, required as
+refuses and sends are: an empty emits means the command records no events
+(decision 14.146). A handling returns a list of these events, empty, one
+or many (decision 14.75; the generated list is typed by them, or by the
+aggregate's event choice where a language types a list by one type). The
+coordinator checks every answer against the descriptor's copy, always: an
+answered event the command does not list is a bug, answered
+ANGZARR_REASON_UNDECLARED_EVENT ([component-descriptors.md](component-descriptors.md)
+§4). Business output is payloads, plus the post-command state the
 client library adds to every answer, nothing more: the framework builds
 the EventBook, uses the command's cover, and stamps sequences and
 EventMeta. A handler answers payloads only
@@ -209,7 +213,8 @@ a command for one carrying (command), so its fact is never refused, and
 only its commands have a refusal path (`docs/design/policies.md` §2).
 
 FactOptions.component and FactOptions.emits mean what CommandOptions'
-do (§6).
+do (§6): an empty emits means the fact records no events, and an answered
+event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT.
 
 Why its own option, not one message with a kind (a oneof of
 CommandOptions and FactOptions under one extension): the two share only

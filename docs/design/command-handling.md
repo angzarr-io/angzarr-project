@@ -93,7 +93,8 @@ four (decision 14.37):
               the race cap reaches it, and it follows §4.
   Bug, fatal: INTERNAL, UNKNOWN, DATA_LOSS (a handler bug is INTERNAL
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
-              cause; an undeclared refusal or output is INTERNAL too).
+              cause; an undeclared event, refusal or output is INTERNAL too,
+              decision 14.146).
               Never retried; alerted and dead-lettered at once.
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:

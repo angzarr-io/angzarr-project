@@ -58,8 +58,10 @@ the trigger's correlation, and produced provenance (the cause, the PM's
 name, the cause's depth + 1). A PM never attaches an expected sequence:
 produced provenance has no Handling (decision 14.122). An output whose
 type the PM's sends does not list is a bug, INTERNAL
-ANGZARR_REASON_UNDECLARED_OUTPUT: nothing is appended, nothing is sent,
-and the book is dead-lettered and alerted. An event or an output whose
+ANGZARR_REASON_UNDECLARED_OUTPUT, and so is an event that is not one of
+its own (the events it folds, its descriptor's events), INTERNAL
+ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146): nothing is appended,
+nothing is sent, and the book is dead-lettered and alerted. An event or an output whose
 cause is unset, or names a page the handed book does not hold, is a bug
 too, INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream
 and sequence; decision 14.141), handled the same way: nothing appended,

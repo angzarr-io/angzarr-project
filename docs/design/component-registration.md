@@ -23,14 +23,13 @@ Every business process serves ComponentService beside its kind service
 (CommandHandlerService for an aggregate or a process manager,
 PolicyService or ProjectorService). It never serves UpcasterService.
 
-It answers Describe with its component's descriptor, unchanged: the one
-angzarr-cli generated at build time, or one business code wrote by hand to
-the documented schema in its place (generated code is hand-replaceable).
-The client library's component host serves the RPC, so business code never
-implements it, and the router never builds or checks the descriptor. The
-coordinator validates it, a hand-written one exactly as a generated one
-([component-descriptors.md](component-descriptors.md) §2 and §4;
-decision 14.42, amended).
+It answers Describe with its component's descriptor, unchanged: always
+the one angzarr-cli generated at build time from the component's protos,
+never one business code writes (decision 14.146). The client library's
+component host serves the RPC, so business code never implements it, and
+the router never builds or checks the descriptor. The coordinator
+validates it ([component-descriptors.md](component-descriptors.md) §2 and
+§4; decision 14.42, amended).
 
 ## 3. The coordinator pulls
 
