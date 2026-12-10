@@ -77,9 +77,9 @@ the name unambiguously whatever the key holds. Example:
 ### 3.2 Reaction ids
 
 (See §6.) The command or fact an event handler (a policy or a process
-manager) sends as the index-th output naming cause T (0-based, in the
-order the handler answered them, commands and facts counted together;
-decision 14.69) has
+manager) sends from React as the index-th output naming cause T (0-based,
+in the order the handler answered them, commands and facts counted
+together; decision 14.69) has
 
 ```text
   id = UUIDv5(ANGZARR_COMMAND_NAMESPACE, name)
@@ -136,9 +136,40 @@ absent correlation is its command id; §6.2). Example: external_id
 
 A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
-(decision 14.69). An output a refusal callback answers is a reaction like
-any other: its id is derived from its cause, the event that caused the
-refused command (§3.2; [policies.md](policies.md) §4).
+(decision 14.69).
+
+An output a refusal callback (a policy's or a process manager's
+ReactToRefusal) answers takes its id from the REFUSED COMMAND, not from
+its cause. The index-th output (0-based, commands and facts counted
+together, as in §3.2) answering the refusal of command C has
+
+```text
+  id = UUIDv5(ANGZARR_COMMAND_NAMESPACE, name)
+  name = ns(C.command_id as canonical lowercase text)
+         ns(component) ns(index in decimal)
+```
+
+with ns and component as in §3.2. Not the trigger, because the
+callback's outputs share the trigger with React's: under (trigger,
+component, index), the callback's output i and React's output i would
+have one id, and where both address one stream the compensation would be
+answered DUPLICATE and never recorded (decision 14.145). The refused
+command's id is itself derived (§3.2), so a re-run reproduces these ids
+too (§7.4), and the refusals of two commands of one trigger never share
+an output id. The name is three netstrings, a reaction's six or seven, so
+the two namespaces' names never coincide. The output's causation still
+names its cause, the trigger (§6.3).
+
+Worked example: the refused command
+45764676-e6e4-56fe-8c80-d782423577ee (§3.2's index 0), component
+"reminders", index 0 has the 56-byte name
+
+```text
+  36:45764676-e6e4-56fe-8c80-d782423577ee,9:reminders,1:0,
+```
+
+and the id a5ae614e-e0d8-5fb4-90e6-cf0fdcc152be; index 1 gives
+05147532-49bb-50af-b73e-efadcb67a96b.
 
 ### 3.4 Three namespaces
 
@@ -320,7 +351,9 @@ One per input, a UUID, assigned before deduplication:
   produced        a command or fact an event handler sent: derived,
                   UUIDv5 of (cause EventRef, sending component, index
                   among the outputs naming that cause); the exact name
-                  encoding and worked values are in §3.2. Stamped by the
+                  encoding and worked values are in §3.2. A refusal
+                  callback's output: UUIDv5 of (the refused command's
+                  id, sending component, index), §3.3. Stamped by the
                   handler's coordinator, never by the handler.
   external fact   derived, UUIDv5(ANGZARR_FACT_CORRELATION_NAMESPACE,
                   FactOrigin.external_id) (§3.3).
@@ -446,11 +479,13 @@ stream, before the handler runs (§6.4).
 
 ### 7.4 Handler re-runs
 
-A reaction id depends only on (cause, component, index), never on the
-handler's rules_version or code, so a handler run again over an event it
-already handled (a position reset) sends the same ids, which every
-destination answers DUPLICATE (and a command refused again yields the
-same refusal callback outputs, with the same ids, answered DUPLICATE). A
+A reaction id depends only on (cause, component, index), and a refusal
+callback's output id only on (refused command id, component, index)
+(§3.3), never on the handler's rules_version or code. So a handler run
+again over an event it already handled (a position reset) sends the same
+ids, which every destination answers DUPLICATE; and the command it sends
+again, refused again, carries the same id, so the refusal callback's
+outputs have the same ids and are answered DUPLICATE. A
 re-run never changes history: it adds nothing where the first run
 applied, even if the handler's code has changed since. Position resets
 are for recovery only. Repairing what a buggy handler did is done with

@@ -145,8 +145,11 @@ answers it as it answers events: with outputs (decision 14.140).
 ```text
   - The coordinator checks, addresses and stamps ReactToRefusal's outputs
     as React's (§2): the aggregate its type's declaration names, the
-    trigger's edition, the derived id, the trigger's correlation, and
-    produced provenance naming the triggering event and the policy.
+    trigger's edition, the trigger's correlation, and produced provenance
+    naming the triggering event and the policy. The id alone differs: it
+    is derived from the refused command's id, the policy and the output's
+    index (identity-and-streams.md §3.3), never from the trigger, so an
+    output never shares an id with React's output of the same index.
   - Distributed: the coordinator calls ReactToRefusal when the outbox relay
     receives the refusal, and writes the answer's outputs as new outbox
     entries in the same transaction that clears the command's entry. A

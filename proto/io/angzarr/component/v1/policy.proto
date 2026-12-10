@@ -49,7 +49,9 @@ message Output {
     google.protobuf.Any fact = 3;
   }
   // The handed event that caused it, by its sequence in the handed book's
-  // stream: what its derived id and its produced provenance name. Required,
+  // stream: what its produced provenance names, and, for React's outputs,
+  // what its derived id names (a ReactToRefusal output's id derives from
+  // the refused command: docs/design/identity-and-streams.md §3.3). Required,
   // and a page of the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK).
   io.angzarr.v1.Sequence cause = 4;
 }

@@ -116,7 +116,10 @@ and the refusal, as a policy's does ([policies.md](policies.md) §3),
 and with the instance's stream (ProcessManagerReactToRefusalRequest). It
 answers as React does (ProcessManagerResponse): its own events, its state
 and its outputs, written in one outbox write (the owner's ruling Q3,
-2026-12-09). It never writes a fact to its own stream.
+2026-12-09). Its outputs' ids derive from the refused command's id, not
+the trigger ([identity-and-streams.md](identity-and-streams.md) §3.3), so
+an undo never shares an id with a React output of the same trigger. It
+never writes a fact to its own stream.
 
 There is no compensation or notification channel (the owner's ruling Q6,
 2026-12-09). A PM's step completes when the step's destination records the
