@@ -542,6 +542,8 @@ message CommandDescriptor {
   // Its emits, the fully-qualified names of the events it may record;
   // empty means none (ANGZARR_REASON_UNDECLARED_EVENT).
   repeated string emits = 4;
+  // Its (root) field; unset when it marks none (decision 14.150).
+  RootField root = 5;
 }
 
 // One fact of an aggregate.
@@ -549,6 +551,25 @@ message FactDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
   // Its emits, as CommandDescriptor.emits.
   repeated string emits = 2;
+  // Its (root) field, as CommandDescriptor.root.
+  RootField root = 3;
+}
+
+// The field of a command or fact marked (root), as the business-blind
+// coordinator reads it from the upcast payload: by number, never by name
+// (decision 14.150; docs/design/component-descriptors.md §3).
+message RootField {
+  uint32 number = 1; // The field's number in the message
+  RootKind kind = 2;
+}
+
+// How a root field names its stream.
+enum RootKind {
+  ROOT_KIND_UNSPECIFIED = 0;
+  // A string natural key: the root is compute_root(the aggregate, the key).
+  ROOT_KIND_NATURAL_KEY = 1;
+  // An io.angzarr.v1.UUID: the root itself.
+  ROOT_KIND_UUID = 2;
 }
 
 // One event of an aggregate and the events of the same aggregate it

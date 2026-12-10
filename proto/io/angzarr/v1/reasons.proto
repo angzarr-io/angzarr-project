@@ -405,4 +405,12 @@ enum AngzarrReason {
     args: ["component", "input_type", "event_type"]
     grpc_status: INTERNAL
   }];
+  // Raised by the coordinator.
+  // An input of a type (`input_type`) that marks a (root) field, addressed
+  // to a stream (`stream`) other than the one the field's value (`key`, as
+  // text) names: malformed. docs/design/reason-keys.md §10.32.
+  ANGZARR_REASON_NOT_ITS_STREAM = 49 [(reason) = {
+    args: ["stream", "input_type", "key"]
+    grpc_status: INVALID_ARGUMENT
+  }];
 }

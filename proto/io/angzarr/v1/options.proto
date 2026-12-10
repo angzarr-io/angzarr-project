@@ -143,7 +143,7 @@ extend google.protobuf.MessageOptions {
   // crates/angzarr-codegen/proto/io/angzarr/codegen/v1/codegen.proto):
   // field 50107 (FieldOptions), message 50108 (MessageOptions), value 50109
   // (EnumValueOptions), enumeration 50110 (EnumOptions), choice 50111
-  // (OneofOptions).
+  // (OneofOptions). root 50112 (FieldOptions) is below.
   ComponentOptions component = 50100;
   CommandOptions command = 50101;
   // A fact's declaration (decision 14.91).
@@ -157,6 +157,22 @@ extend google.protobuf.MessageOptions {
   repeated string commutes_with = 50104;
 }
 
+
+extend google.protobuf.FieldOptions {
+  // On ONE field of a (command) or (fact) message: the field that names the
+  // stream the input lands on (the owner's ruling R9, 2026-12-10; decision
+  // 14.150). Its type says how: a `string` field is a natural key, the root
+  // compute_root(the type's aggregate, the key)
+  // (docs/design/identity-and-streams.md §3.1); an io.angzarr.v1.UUID
+  // field is the root itself. Any other type, a repeated or map field, a
+  // oneof member, two marked fields, or a mark on a message that is neither
+  // a command nor a fact fails generation. Generated senders derive the
+  // root from it (typed roots); the coordinator refuses an input addressed
+  // elsewhere (ANGZARR_REASON_NOT_ITS_STREAM). Unmarked, a sender names the
+  // root itself, as a typed root of the aggregate.
+  // docs/design/component-options.md §15.
+  bool root = 50112;
+}
 
 // region refusals
 // Refusals (decisions 14.82 and 14.124): a command names its typed refusal

@@ -464,6 +464,10 @@ An event handler (`component`, a policy or a process manager) answered an output
 
 A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's book is dead-lettered as rejected_events, alerted, its position following its bug setting.
 
+### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
+
+An input (`input_type`, a command or a fact) whose type marks a (root) field, addressed to a stream (`stream`) other than the one that field names (decision 14.150; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; a command no caller waits for is dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
