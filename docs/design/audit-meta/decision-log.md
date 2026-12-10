@@ -6964,3 +6964,25 @@ delay between attempts grows to at most 15 minutes by default. Confirmed
 with it: a window no longer than the short bound takes is refused when
 the coordinator starts, and a transient dead letter names the sending
 handler as its source_component. `command-handling.md` §3.
+
+**14.150 A root field names an input's stream; roots are typed.** The
+owner's ruling R9 detail, 2026-12-10: `rooted_by` moves into the proto.
+- `(io.angzarr.v1.root)`, a bool FieldOptions extension (50112), marks the
+  one field of a command or fact that names its stream. A `string` field
+  is a natural key, the root `compute_root(the type's aggregate, key)`;
+  an `io.angzarr.v1.UUID` field is the root itself. Another type, a
+  repeated or map field, a oneof member, two marks, or a mark off a
+  command or fact fails generation. A bool, not a message: the field's
+  own type carries the kind, so the mark needs nothing else.
+- Typed roots: generated senders derive a rooted type's root from its
+  field and take no root; an unrooted type takes a typed root of its
+  aggregate, never bytes. Output.root and Cover.root stay on the wire,
+  filled by generated code.
+- The coordinator checks every input of a rooted type, whoever sent it,
+  after upcasting and before business code:
+  `ANGZARR_REASON_NOT_ITS_STREAM` (49; INVALID_ARGUMENT; args `stream`,
+  `input_type`, `key`). Business-blind, it reads the field by number, so
+  `CommandDescriptor.root` and `FactDescriptor.root` carry a `RootField
+  {number, kind}`. The check is the coordinator's, not the router's
+  (14.102), so it holds for every language and for hand-written code.
+- Additive. Scenarios C-1100 to C-1107; `component-options.md` §15.
