@@ -139,8 +139,10 @@ Feature: Editions are explicit per-stream forks
   @editions
   @C-1051
   Scenario: A policy's fact to a stream not forked in the edition is retried and logged, never dead-lettered
-    # A fact is never dead-lettered (decision 14.120): it holds the policy's
-    # position until it is recorded.
+    # A fact the destination refuses as unforked is retried (decision
+    # 14.120): it holds the policy's position until it is recorded. It is
+    # no bug of the destination's, so the fact-stall dead letter does not
+    # apply.
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
@@ -358,7 +360,8 @@ Feature: Editions are explicit per-stream forks
   @C-1067
   Scenario: A policy's fact to a stream whose edition has ended is logged and skipped
     # A ruled exception to "facts are never dropped" (the owner's ruling
-    # Q4): the edition is over, so there is nothing to retry towards.
+    # Q4), beside the fact stall (policy_facts.feature): the edition is
+    # over, so there is nothing to retry towards.
     Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
     And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady
     And "table" "t-1"'s EditionEnded is written

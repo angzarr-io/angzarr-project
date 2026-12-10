@@ -15,11 +15,16 @@ Feature: Policy facts - a policy emits what its destination declares
   reaction's output, commands and facts counted in one index space; its
   provenance is produced (the trigger, the policy, the causation depth) and
   its correlation the trigger's. A fact cannot be refused. One that cannot
-  be recorded is answered a status, and the policy retries it without end:
-  it is logged, and it holds the policy's position on its source stream
-  until it is recorded (decision 14.120; position-tracker ruling Q2). The
-  one ruled exception (the owner's ruling Q4, 2026-12-09): a fact answered
-  ANGZARR_REASON_EDITION_ENDED is logged and skipped (edition_forks.feature).
+  be recorded is answered a status, and the policy retries it: it is
+  logged, and it holds the policy's position on its source stream until it
+  is recorded (decision 14.120; position-tracker ruling Q2). Two ruled
+  exceptions: a fact answered ANGZARR_REASON_EDITION_ENDED is logged and
+  skipped (the owner's ruling Q4, 2026-12-09; edition_forks.feature); and a
+  well-formed fact its destination cannot record because of the
+  destination's own bug is retried under the retry policy, then
+  dead-lettered on the destination's side and alerted, and the policy's
+  position moves on (the owner's ruling of 2026-12-10, fact stall). That
+  fact is parked, not lost: redriven after the fix, it is recorded.
   A fact Record rejects as malformed is not a failure to retry but the
   policy's bad output: its trigger follows the policy's bug rule, as any
   output its destination refuses as a bug (C-0978), and the fact itself is
@@ -64,6 +69,48 @@ Feature: Policy facts - a policy emits what its destination declares
     And no dead letter is written for it, and each failure is logged
     And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event until the fact is recorded
     And "inventory" "inv-7" records the StockHoldRequested fact once
+
+  @policy_facts @fact_stall
+  @C-1095
+  Scenario: A fact its destination cannot record because of its own bug is dead-lettered there when the retries run out
+    # The owner's ruling of 2026-12-10 (fact stall): the destination's bug
+    # must not stall the sender for ever; the fact is parked on the
+    # destination's side, where the bug is.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
+    And "inventory"'s business process answers every StockHoldRequested fact with an event its emits does not list
+    When an OrderPlaced event is recorded for order "order-1"
+    Then Record answers the StockHoldRequested fact INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT
+    And the policy sends the fact again under its retry policy, up to the configured cap
+    And at the cap a dead letter is published to "angzarr.dlq.inventory", holding the StockHoldRequested fact as rejected_fact with its fact_id and provenance as sent
+    And its reason is ANGZARR_REASON_UNDECLARED_EVENT as last answered, its retry_count the retries made, and its source_component "inventory", an aggregate
+    And an alert is raised
+    And nothing is appended to stream "inventory" root "inv-7"
+
+  @policy_facts @fact_stall
+  @C-1096
+  Scenario: Once the stalled fact is dead-lettered, the sending policy's position moves on
+    # The sender did nothing wrong: its trigger is not dead-lettered and
+    # its bug setting does not apply.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
+    And "inventory"'s business process answers every StockHoldRequested fact with an event its emits does not list
+    And order "order-1" records OrderPlaced and then OrderConfirmed
+    When the StockHoldRequested fact is dead-lettered at the cap
+    Then the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event
+    And the policy is handed the OrderConfirmed event
+    And the OrderPlaced event is not dead-lettered
+
+  @policy_facts @fact_stall
+  @C-1097
+  Scenario: A dead-lettered fact redriven after the fix is recorded, with its own identity
+    # A fact is always accepted: parked is not lost. A redrive is the same
+    # message with the same ids, so it is recorded once however often it
+    # is redriven.
+    Given the StockHoldRequested fact "OrderToInventory" sent to "inventory" "inv-7" is dead-lettered as rejected_fact
+    And "inventory"'s business process records StockHoldRequested facts as its emits declares
+    When the dead letter is replayed
+    Then "inventory" "inv-7" records the StockHoldRequested fact, delivery APPLIED
+    And the events it records carry the fact cause with the fact_id and the produced provenance the fact was sent with
+    And replaying the dead letter again is answered DUPLICATE, and nothing more is recorded
 
   @policy_facts
   @C-1068

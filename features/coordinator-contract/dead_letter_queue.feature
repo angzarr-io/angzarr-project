@@ -6,8 +6,10 @@ Feature: Dead letter queue routing
   14.107; docs/design/dead-letters.md):
 
   - the payload, one of: rejected_command (a command, a client's or one an
-    event handler sent, its ids assigned), or rejected_events (the events a
-    policy, process manager or projector failed on);
+    event handler sent, its ids assigned), rejected_events (the events a
+    policy, process manager or projector failed on), or rejected_fact (a
+    fact an event handler sent that its destination could not record
+    because of its own bug, as sent);
   - why, exactly one of: refusal (a typed refusal of a command no caller
     waited for, packed: its type is the Any's type URL, its args its
     fields), reason (every other failure: a Diagnostic, a key and its args,
@@ -35,11 +37,15 @@ Feature: Dead letter queue routing
   - policy, process manager and projector handler failures, once retries
     are exhausted or at once for a fatal bug;
   - claim-check payloads that cannot be retrieved, at the retry cap (the
-    transport arm).
+    transport arm);
+  - a fact an event handler sent that its destination could not record
+    because of the destination's own bug, at the retry cap (the owner's
+    ruling of 2026-12-10, fact stall; policy_facts.feature).
 
-  A fact is never dead-lettered (decision 14.120; fact_flow.feature). An
-  event handler's fact its destination rejects as malformed is the
-  handler's bug: its trigger follows the bug rule (policy_facts.feature).
+  Any other fact is never dead-lettered (decision 14.120;
+  fact_flow.feature). An event handler's fact its destination rejects as
+  malformed is the handler's bug: its trigger follows the bug rule
+  (policy_facts.feature).
 
   @C-0996
   Scenario Outline: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch key
