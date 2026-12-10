@@ -17,14 +17,14 @@ import check_reason_keys as crk  # noqa: E402
 
 
 # The fixture's keys beyond the checker's tables: the distributed
-# transport's keys, core's typed-refusal key, and a core key whose surface
+# transport's keys, a core key of no pinned shape, and a core key whose surface
 # is readiness.
 DISTRIBUTED_KEYS = (
     "DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED",
     "DISTRIBUTED_REASON_COMMANDS_NOT_SERVED",
     "DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE",
 )
-ANGZARR_KEY = "ANGZARR_REASON_COMMAND_REFUSED"
+ANGZARR_KEY = "ANGZARR_REASON_UNDECLARED_REFUSAL"
 READINESS_KEY = "ANGZARR_REASON_MISSING_RULES_VERSION"
 
 
@@ -323,7 +323,6 @@ class CheckReasonKeysTest(unittest.TestCase):
             [
                 "ANGZARR_REASON_EDITION_NOT_FORKED",
                 "ANGZARR_REASON_EDITION_REMOVAL_FAILED",
-                "ANGZARR_REASON_FACT_DEAD_LETTERED",
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
                 "ANGZARR_REASON_PM_NO_INSTANCE",
                 "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER",

@@ -18,7 +18,8 @@ option ruby_package = "Angzarr::Transport::Distributed";
 message BusEnvelope {
   oneof body {
     io.angzarr.v1.EventBook events = 1; // A book of events, its claim-checked pages' payloads unset
-    io.angzarr.v1.CommandBook command = 2; // A command or fact, its payload unset when claim-checked
+    io.angzarr.v1.CommandBook command = 2; // A command, its payload unset when claim-checked
+    io.angzarr.v1.ReferenceBook fact = 4; // A fact, its payload unset when claim-checked
   }
   // One per page whose payload was claim-checked: none when every payload
   // travels inline.
@@ -29,7 +30,7 @@ message BusEnvelope {
 // and where it is stored.
 message ClaimCheck {
   // The page's index in the book's pages, from 0 (always 0 for a
-  // CommandBook, which carries one page).
+  // CommandBook or a ReferenceBook, which carry one page).
   uint32 page = 1;
   PayloadReference reference = 2;
 }

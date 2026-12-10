@@ -82,7 +82,7 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
   Scenario: A hand-written policy with no refusal callback answers a refusal as a bug
     # Only a policy written by hand can lack the callback: a generated one
     # has it, typed to the refusals of the commands it sends (decision
-    # 14.126; reason-keys.md §8.10).
+    # 14.126; reason-keys.md §8.9).
     Given "BuyInToWallet" is written by hand and its router has no refusal callback
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"

@@ -1,7 +1,8 @@
 syntax = "proto3";
 package io.angzarr.component.v1;
 
-import "io/angzarr/handler/v1/upcaster.proto";
+import "google/protobuf/any.proto";
+import "io/angzarr/v1/types.proto";
 
 option csharp_namespace = "Angzarr.Component";
 option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/component/v1;angzarrcomponent";
@@ -9,12 +10,50 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
-// UpcasterService: the upcaster sidecar's one service (decision 14.39). Its
-// messages are the handler layer's (io/angzarr/handler/v1/upcaster.proto;
-// decision 14.78). What an upcaster is, where it runs and who calls
-// it: docs/design/upcasting.md §1 to §3 and §6.
+// UpcasterService: the upcaster sidecar's one service (decision 14.39).
+// What an upcaster is, where it runs and who calls it:
+// docs/design/upcasting.md.
 service UpcasterService {
   // Bring payloads to their current shape, keyed by sequence or
-  // no_sequence (UpcastResponse), transformed where a rule applies.
-  rpc Upcast(io.angzarr.handler.v1.UpcastRequest) returns (io.angzarr.handler.v1.UpcastResponse);
+  // no_sequence, splitting a page into parts where a rule says so.
+  rpc Upcast(UpcastRequest) returns (UpcastResponse);
 }
+
+// What an upcaster is handed: a stream's pages, read-only, or a lone
+// command or fact payload.
+message UpcastRequest {
+  // The domain whose streams, commands or facts these are.
+  string domain = 1;
+  oneof input {
+    // A stream's pages, each answered keyed by its sequence.
+    UpcastPages pages = 2;
+    // A lone command or fact payload, answered keyed no_sequence.
+    google.protobuf.Any lone_payload = 3;
+  }
+}
+
+// A stream's pages to upcast.
+message UpcastPages {
+  repeated io.angzarr.v1.EventPage events = 1;
+}
+
+// What an upcaster answers: each payload in its current shape, keyed, never
+// by position. The keying rule and splits: docs/design/upcasting.md §6, §7.
+message UpcastResponse {
+  repeated Upcasted pages = 1;
+}
+
+// One upcast payload, keyed.
+message Upcasted {
+  oneof key {
+    // The requested page's sequence, with the part when the upcast split
+    // it into several.
+    io.angzarr.v1.Sequence sequence = 1;
+    // A lone command or fact payload, which has no stream sequence.
+    NoSequence no_sequence = 2;
+  }
+  google.protobuf.Any payload = 3; // In current shape
+}
+
+// A lone command or fact payload, which has no stream sequence.
+message NoSequence {}

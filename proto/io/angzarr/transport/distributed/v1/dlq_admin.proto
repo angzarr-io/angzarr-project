@@ -52,10 +52,13 @@ message DeadLetterReplay {
   google.protobuf.Timestamp replayed_at = 1; // When the replay was requested
   ReplayOutcome outcome = 2; // PENDING until the replayed delivery is decided
   google.protobuf.Timestamp outcome_at = 3; // When outcome left PENDING
-  // Why the replay ended as it did (e.g. the new rejection's reason): a key
-  // and its args, never text (decision 14.37). Unset while PENDING and
-  // when nothing needs saying.
-  io.angzarr.v1.Diagnostic reason = 4;
+  // Why the replay ended as it did, never text (decision 14.37): a key and
+  // its args, or the typed refusal a replayed command was answered with
+  // (decision 14.124). Unset while PENDING and when nothing needs saying.
+  oneof why {
+    io.angzarr.v1.Diagnostic reason = 4;
+    google.protobuf.Any refusal = 5;
+  }
 }
 
 // What became of one replay.
@@ -64,7 +67,7 @@ enum ReplayOutcome {
   REPLAY_OUTCOME_PENDING = 1; // Enqueued; not yet decided
   REPLAY_OUTCOME_APPLIED = 2; // Business code ran and committed (or the component processed the events)
   REPLAY_OUTCOME_DUPLICATE = 3; // The stream already held the command's command_id: the original did apply
-  REPLAY_OUTCOME_FAILED = 4; // Failed again: rejected or re-dead-lettered (see reason)
+  REPLAY_OUTCOME_FAILED = 4; // Refused, or failed again and re-dead-lettered (see why)
 }
 
 // ----- ListDeadLetters --------------------------------------------------

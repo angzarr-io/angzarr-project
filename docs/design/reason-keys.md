@@ -122,53 +122,40 @@ holds no reservations). The numbers are bookkeeping, contiguous.
 
 The router is the client library's, in every language.
 
-### 8.1 `ANGZARR_REASON_COMMAND_REFUSED`
-
-Raised by the router and the coordinator. The key a TYPED refusal travels
-under, arg refusal_type its object's full type name, on a gRPC status (the
-object in the status details, under the status the refusal message
-declares, its refusal_status; decisions 14.37 and 14.95;
-`docs/design/component-options.md` §10 and §11). The router raises it for
-a handler's refusal; the coordinator passes that on, and raises it itself
-for its ExpectedSequenceMismatch (decision 14.94). Class: business, fatal.
-A dead letter holds the refusal itself (AngzarrDeadLetter's refusal arm),
-its key implied as this one and its type the Any's type URL (decision
-14.101).
-
-### 8.2 `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`
+### 8.1 `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`
 
 A handler failed with an error it does not classify, its own key the
 `cause`. INTERNAL, or, in its status's place, the retryable status a
 handler picks (C-0678). Class: bug, fatal under INTERNAL; bug, retryable
 under the status the handler picks (`docs/design/command-handling.md` §3).
 
-### 8.3 `ANGZARR_REASON_HANDLER_PANICKED`
+### 8.2 `ANGZARR_REASON_HANDLER_PANICKED`
 
 A handler panicked. Travels only as
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR's cause.
 
-### 8.4 `ANGZARR_REASON_FOLD_FAILED`
+### 8.3 `ANGZARR_REASON_FOLD_FAILED`
 
 A stored event could not be folded into the state (`state_type_url`): a
 bug, or a missing upcaster. Its page or range args may be absent. Class:
 by its status, INTERNAL, bug, fatal.
 
-### 8.5 `ANGZARR_REASON_FOLD_FAILED_EMITTED`
+### 8.4 `ANGZARR_REASON_FOLD_FAILED_EMITTED`
 
 An event the command emitted could not be folded into the state. Class: by
 its status, INTERNAL, bug, fatal.
 
-### 8.6 `ANGZARR_REASON_PERSISTED_EVENT_CORRUPT`
+### 8.5 `ANGZARR_REASON_PERSISTED_EVENT_CORRUPT`
 
 A stored event or snapshot (`type_url`) does not decode. Class: by its
 status, DATA_LOSS, bug, fatal.
 
-### 8.7 `ANGZARR_REASON_ANY_DECODE_FAILED`
+### 8.6 `ANGZARR_REASON_ANY_DECODE_FAILED`
 
 A payload did not decode as its type (`message_type`, the library's text
 `ext_err_txt`). Class: by its status, INTERNAL, bug, fatal.
 
-### 8.8 `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`
+### 8.7 `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`
 
 No handler takes the command type, after upcasting. The router sends
 type_url only; the coordinator relays it with upcast_type_url (14.39).
@@ -176,13 +163,13 @@ Class: by its status, INTERNAL, bug, fatal. A policy's command of a type
 its destination declares a fact is one case (`docs/design/policies.md`
 §2).
 
-### 8.9 `ANGZARR_REASON_NO_FACT_HANDLER`
+### 8.8 `ANGZARR_REASON_NO_FACT_HANDLER`
 
 No handler takes the fact type. Relayed as
-ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is (§8.8). Class: by its status,
+ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is (§8.7). Class: by its status,
 INTERNAL, bug, fatal.
 
-### 8.10 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
+### 8.9 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
 A POLICY's router handed a refusal (PolicyService.Translate), of a command
 type (`command_type`), with no refusal callback: only a policy written by
@@ -193,17 +180,17 @@ decisions 14.76 and 14.89, and a Rust one fails to compile without it;
 dispatches refusals (the one refusal path). Bug, fatal (decision 14.37):
 the policy step is dead-lettered and alerted.
 
-### 8.11 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
+### 8.10 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
 
 The business process hosts no component of the kind dispatched to. Class:
 by its status, UNIMPLEMENTED.
 
-### 8.12 `ANGZARR_REASON_NO_HANDLERS_REGISTERED`
+### 8.11 `ANGZARR_REASON_NO_HANDLERS_REGISTERED`
 
 No component is registered with the router. Class: by its status,
 INTERNAL, bug, fatal.
 
-### 8.13 `ANGZARR_REASON_DUPLICATE_COMPONENT`
+### 8.12 `ANGZARR_REASON_DUPLICATE_COMPONENT`
 
 A second component registered where one already is: one business process
 hosts one component. ONE owner and one arg set (decision 14.88):
@@ -251,15 +238,13 @@ The coordinator is core's and the angzarr-embedded kernel's.
 
 ### 10.1 `ANGZARR_REASON_PM_NO_INSTANCE`
 
-An input for a process manager's root with no instance, of a type
-(`type_url`) the PM does not declare as starting. Business, fatal by its
-status (FAILED_PRECONDITION) for a command, which is refused; a fact is
-dead-lettered with this key and its sender answered
-ANGZARR_REASON_FACT_DEAD_LETTERED (`docs/design/process-managers.md` §4).
+An event for a process manager whose correlation has no instance, of a
+type (`type_url`) the PM does not declare as starting: it is not handed to
+the PM (`docs/design/process-managers.md` §4).
 
 ### 10.2 `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`
 
-A policy's output (io.angzarr.handler.v1.Output) whose root is unset or
+A policy's output (io.angzarr.component.v1.Output) whose root is unset or
 not 16 bytes: nothing fills one in, for any destination (decision 14.36,
 as amended). Refused by the policy's coordinator, the trigger
 dead-lettered and alerted, nothing delivered. Bug, fatal (decision 14.37).
@@ -293,10 +278,9 @@ of 2026-10-31; decision 14.85). INTERNAL, a fatal bug's status
 A command with no caller waiting (HandleAsync, a reaction) is
 dead-lettered and alerted at the cap, and a policy step that sent it
 follows on_policy_bug, as at any cap. A lost race carries no key, so there
-is no cause. A fact's sender is never answered this: at the race re-run
-cap the fact is dead-lettered and its sender answered
-ANGZARR_REASON_FACT_DEAD_LETTERED. A command with no caller waiting, or a
-fact, dead-lettered at either cap records this key, with the same args, as
+is no cause. A fact is never dead-lettered (decision 14.120): its sender is
+answered this and retries. A command with no caller waiting, dead-lettered
+at either cap, records this key, with the same args, as
 its AngzarrDeadLetter.reason. (Decisions 14.46, 14.85.) The key is for
 write races only: a retryable bug dead-lettered at its cap records its own
 key, as last answered (decision 14.48, amended). The race re-run cap is at
@@ -318,7 +302,7 @@ stream is removed or so dead-lettered (decision 14.107). (Decision
 A reaction command (a policy's) addressed to a domain its coordinator
 cannot route: no component of the domain is registered with it, and it
 knows no coordinator for the domain elsewhere. Found when the policy's
-answer is checked (io.angzarr.handler.v1.ReactResponse): refused, its
+answer is checked (io.angzarr.component.v1.ReactResponse): refused, its
 trigger dead-lettered with this key as its AngzarrDeadLetter.reason, and
 alerted. Never delivered. Bug, fatal (decision 14.37): a deployment that
 wires a policy to a domain it does not host is fixed by its operator, not
@@ -383,7 +367,7 @@ retryable. (Decision 14.51.)
 
 ### 10.13 `ANGZARR_REASON_RULES_VERSION_MISMATCH`
 
-A handler's answer (io.angzarr.handler.v1.HandleResponse) whose
+A handler's answer (io.angzarr.component.v1.HandleResponse) whose
 rules_version (`reported`, an empty one included) is not the version the
 component registered (`registered`: its ComponentDescriptor.rules_version).
 Bug, fatal (decision 14.37): refused and nothing persisted; a caller of
@@ -412,7 +396,7 @@ stream (`stream`: the trigger's domain and root, and its edition, which
 every output is stamped with), of type `command_type`. A policy may
 address its own domain at another root, never the stream that triggered
 it. Refused by the policy's coordinator
-(io.angzarr.handler.v1.ReactResponse, the output stamped with the
+(io.angzarr.component.v1.ReactResponse, the output stamped with the
 trigger's edition): nothing is delivered, and the trigger is dead-lettered
 with this key as its AngzarrDeadLetter.reason (retry_count 0), and
 alerted. Bug, fatal (decision 14.37): the same policy answers the same way
@@ -433,25 +417,13 @@ every descriptor rule's (decision 14.65).
 A descriptor whose kind (the ComponentDescriptor.kind oneof) is unset, or
 an arm this coordinator does not know. Readiness (decision 14.65, 14.78).
 
-### 10.18 `ANGZARR_REASON_FACT_DEAD_LETTERED`
-
-A fact that could not be recorded and is dead-lettered (decision 14.100,
-ruled 2026-11-02; the owner: "non-retryable. if retrying senders repark, it's a logic
-bug. they shouldn't be retrying"): its handler failed, answered an error,
-or the fact lost a race at every write until the race re-run cap. `cause`
-is the dead letter's reason (its key and args, flattened), `stream` the
-fact's. Bug, fatal (decision 14.37): INTERNAL, never retried; the dead
-letter holds the fact for an operator. A policy that delivered the fact
-takes this as its step done: it neither retries the fact nor dead-letters
-it again (`docs/design/policies.md` §2).
-
-### 10.19 `ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`
+### 10.18 `ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`
 
 An aggregate's or a process manager's descriptor with no domain: after the
 one component name (decision 14.87) the name no longer implies it.
 Readiness (decisions 14.65, 14.101).
 
-### 10.20 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
+### 10.19 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
 
 A handler's answer whose state (`state_type`, the name its type URL ends
 in) is not the type the component registered (`registered`, its
@@ -463,7 +435,7 @@ it and alerted. The coordinator's equivalent of the retired host check
 beside ANGZARR_REASON_RULES_VERSION_MISMATCH, which is the equivalent for
 the rules version.
 
-### 10.21 `ANGZARR_REASON_SYNC_PROJECTION_FAILED`
+### 10.20 `ANGZARR_REASON_SYNC_PROJECTION_FAILED`
 
 HandleSync only ([command-handling.md](command-handling.md) §10): the
 decision committed, and a projector the call named (`projector`, its
@@ -475,18 +447,34 @@ named projectors again. Never a dead letter's reason: a caller waits, and
 nothing is undone. There is no partial answer (decision 14.105,
 deleting ProjectorFailure).
 
-### 10.22 `ANGZARR_REASON_SYNC_NO_PROJECTORS`
+### 10.21 `ANGZARR_REASON_SYNC_NO_PROJECTORS`
 
 HandleSync with no projector named (HandleSyncRequest.projectors empty): a
 caller that waits for no projector calls Handle. Business, fatal (decision
 14.37): nothing runs. (Decision 14.107.)
 
-### 10.23 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
+### 10.22 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
 
 HandleSync naming a projector (`projector`) that is not subscribed to the
 command's domain (`domain`), a name no projector is registered under
 included. Business, fatal (decision 14.37): nothing runs. (Decision
 14.107.)
+
+### 10.23 `ANGZARR_REASON_UNDECLARED_REFUSAL`
+
+A command's handler answered refused with a refusal (`refusal_type`) that the command (`command_type`) does not list in its refuses (decision 14.124): the command's refuses is the whole set it may answer, so this is a bug in the component. INTERNAL, fatal. The coordinator checks it against the aggregate's descriptor; nothing is recorded, and the refusal is not passed on.
+
+### 10.24 `ANGZARR_REASON_UNDECLARED_OUTPUT`
+
+An event handler (`component`, a policy or a process manager) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
+
+### 10.25 `ANGZARR_REASON_SPLIT_INCOMPLETE`
+
+A book holding part 0 of a split event (`stream`, `sequence`), which says it has `sub_count` parts, without all of them, consecutive and in part order (decision 14.123; [upcasting.md](upcasting.md) §7): malformed. INVALID_ARGUMENT; no handler is called with the book.
+
+### 10.26 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
+
+A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
 
 ## 11. The local-process transport's keys
 

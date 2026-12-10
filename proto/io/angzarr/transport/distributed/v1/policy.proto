@@ -11,9 +11,9 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // PolicyCoordinatorService: orchestrates policy execution: React per
-// source event, then check, address, stamp and deliver each output as a
-// ReactionDelivery through the transient outbox and Deliver (decision
-// 14.79). docs/design/distributed-transport.md §2; docs/design/policies.md.
+// source book, then check, address, stamp and send each output as a
+// CommandBook through Handle or a ReferenceBook through Record (decision
+// 14.119). docs/design/distributed-transport.md §2; docs/design/policies.md.
 service PolicyCoordinatorService {
   // Execute the policy over source events (the request is the source
   // EventBook). A trigger entry point: framework components only, a client
@@ -28,8 +28,15 @@ service PolicyCoordinatorService {
 }
 
 // What Execute answers: the outputs as the coordinator addressed and
-// stamped them, in trigger order and, per trigger, in the policy's order.
-// Never persisted.
+// stamped them, in the policy's order. Never persisted.
 message ExecuteResponse {
-  repeated io.angzarr.v1.ReactionDelivery outputs = 1;
+  repeated Addressed outputs = 1;
+}
+
+// One output, addressed and stamped: a command or a fact.
+message Addressed {
+  oneof book {
+    io.angzarr.v1.CommandBook command = 1;
+    io.angzarr.v1.ReferenceBook fact = 2;
+  }
 }

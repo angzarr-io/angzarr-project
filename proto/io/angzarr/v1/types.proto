@@ -1,9 +1,8 @@
 // DOC: This file is referenced in site/src/content/docs/reference/patterns.mdx
 //      Update documentation when making changes to the concurrency
-//      region, Handling, Cover (editions), Snapshot, the command identity
-//      fields, or the CommandPage body. The command handling modes
-//      (DECISION, ASYNC, SIMPLE) are RPCs, documented in
-//      docs/design/command-handling.md.
+//      region, Handling, Cover (editions), Snapshot, the identity fields,
+//      or the CommandPage and FactPage provenance. The call modes are
+//      RPCs, documented in docs/design/command-handling.md.
 //
 // Behaviour of these messages: docs/design/identity-and-streams.md,
 // pipeline.md, snapshots.md, diagnostics.md, dead-letters.md,
@@ -14,7 +13,6 @@ package io.angzarr.v1;
 
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
-import "io/angzarr/v1/options.proto";
 // Core imports nothing of angzarr's other packages and nothing of sererr
 // (decision 14.64): what a transport adds rides that transport's envelope
 // around these messages, never a field of theirs.
@@ -73,23 +71,12 @@ message Cover {
 // endregion
 
 // region concurrency
-// The coordinator has no conflict-resolution concept (decision 14.92,
-// ruled 2026-11-02): a per-stream optimistic append and capped race re-runs only.
-// docs/design/pipeline.md §4.
-//
-// The framework's one refusal (decisions 14.93 and 14.94): the client's
-// expected sequence is not the stream's head, behind or ahead alike.
-// Raised by the coordinator, never by business code; listed in no
-// command's refuses; FAILED_PRECONDITION by its (refusal_status) option,
-// travelling as any typed refusal (ANGZARR_REASON_COMMAND_REFUSED).
-// docs/design/pipeline.md §5.
-message ExpectedSequenceMismatch {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_FAILED_PRECONDITION;
-  // The command's expected sequence: the next_sequence it decided against.
-  uint64 expected = 1;
-  // The stream's head the coordinator loaded (its next_sequence).
-  uint64 head = 2;
-}
+// Optimistic concurrency is per stream: a command may state the head it
+// decided against (Handling.expected_sequence), and its (command) option
+// names how a stale one is judged: STRICT, AGGREGATE_HANDLES or COMMUTATIVE
+// (decision 14.122). A mismatch is a status, ABORTED
+// ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, never a refusal.
+// docs/design/pipeline.md §4 and §5.
 // endregion
 
 // region sequence
@@ -143,10 +130,10 @@ message EventRef {
 // endregion
 
 // region command_identity
-// Why a command exists, and how it is deduplicated: command_id,
-// correlation_id, causation (ReactionDelivery.causation) and origin
-// (Fact.origin). docs/design/identity-and-streams.md §6; deduplication by
-// command_id on the events, §7.
+// Why an input exists, and how it is deduplicated: its id (command_id,
+// fact_id), correlation_id and provenance (ClientProvenance, Produced,
+// FactOrigin). docs/design/identity-and-streams.md §6; deduplication by id
+// on the events, §7.
 // endregion
 
 // region security_logs
@@ -155,14 +142,13 @@ message EventRef {
 // docs/design/identity-and-streams.md §8.
 // endregion
 
-// Where a fact came from: something that already happened outside the
-// system. Carried as Fact.origin and copied onto every event the fact
-// produces (EventMeta's fact cause). docs/design/identity-and-streams.md
-// §6.4.
+// Where an external fact came from: the outside system that saw it happen.
+// A fact page's external provenance, copied onto every event the fact
+// records (FactCause). docs/design/identity-and-streams.md §6.4.
 message FactOrigin {
   // The external system's id for this fact (e.g. "pi_1234" from Stripe),
   // in that system's format. Required: empty is refused INVALID_ARGUMENT.
-  // The fact's command_id is derived from it.
+  // The fact's fact_id is derived from it.
   // docs/design/identity-and-streams.md §6.4.
   string external_id = 1;
   string description = 2; // Human-readable origin (e.g. "Stripe webhook"); audit only, not part of the derivation
@@ -231,24 +217,24 @@ message DiagnosticArg {
 // one write share one EventMeta. docs/design/identity-and-streams.md §5.4.
 message EventMeta {
   // The event's direct cause, always set on a persisted event, its arm the
-  // producing input's kind (decision 14.102). Its command_id is the
-  // deduplication key on the stream (docs/design/identity-and-streams.md §7).
+  // producing input's kind (decision 14.102): its id, the deduplication key
+  // on the stream (docs/design/identity-and-streams.md §7), and its
+  // provenance, so the store holds the whole causation chain (decision
+  // 14.127).
   oneof causation {
-    // Produced by a command (a client's or a policy's).
     CommandCause command = 1;
-    // Produced by a fact: its id and its origin, copied.
     FactCause fact = 2;
   }
-  // The producing command's correlation. Never unset on a persisted event.
+  // The producing input's correlation. Never unset on a persisted event.
   UUID correlation_id = 3;
   // When the event was durably recorded, stamped by the server that
   // persisted it: the only timestamp an event carries. Non-decreasing per
   // stream. docs/design/identity-and-streams.md §5.4.
   google.protobuf.Timestamp recorded_at = 4;
-  // The full version of the business binary that decided (or ingested) the
+  // The full version of the business binary that decided (or recorded) the
   // event (e.g. "1.4.2+build.7"), stamped by the coordinator from the
-  // business logic's answer (io.angzarr.handler.v1.HandleResponse.rules_version).
-  // docs/design/identity-and-streams.md §5.4; docs/design/snapshots.md §3.
+  // business logic's answer. docs/design/identity-and-streams.md §5.4;
+  // docs/design/snapshots.md §3.
   string rules_version = 5;
 }
 
@@ -256,15 +242,26 @@ message EventMeta {
 message CommandCause {
   // The producing command's command_id (docs/design/identity-and-streams.md §6.1).
   UUID command_id = 1;
+  // The command's provenance as sent, without its Handling, which is never
+  // persisted.
+  oneof provenance {
+    ClientCause client = 2;
+    Produced produced = 3;
+  }
 }
+
+// A client's command, as its events record it: nothing beyond its id.
+message ClientCause {}
 
 // An event's cause when a fact produced it.
 message FactCause {
-  // The producing fact's command_id (derived from its origin, or a policy's
-  // reaction id).
-  UUID command_id = 1;
-  // Where the fact came from: its Fact.origin, copied.
-  FactOrigin origin = 2;
+  // The producing fact's fact_id (docs/design/identity-and-streams.md §6.4).
+  UUID fact_id = 1;
+  // The fact's provenance, copied.
+  oneof provenance {
+    FactOrigin external = 2;
+    Produced produced = 3;
+  }
 }
 // endregion
 
@@ -280,9 +277,9 @@ message Snapshot {
   // The folded state. The name its type URL ends in is the state type
   // recorded with the snapshot (docs/design/snapshots.md §3).
   google.protobuf.Any state = 2;
-  // The rules version reported with the answer that returned `state`
-  // (io.angzarr.handler.v1.HandleResponse.rules_version), stamped in full by the
-  // coordinator, never by business code (docs/design/snapshots.md §3).
+  // The rules version reported with the answer that returned `state`,
+  // stamped in full by the coordinator, never by business code
+  // (docs/design/snapshots.md §3).
   string rules_version = 3;
 }
 // endregion
@@ -313,113 +310,98 @@ message Projection {
 }
 
 // region handling
-// How a client asks for one command to be treated: the Command arm's alone
-// (decision 14.79). Never persisted. The pipeline, normative in
-// every runtime and mode: docs/design/pipeline.md §2; what is malformed,
-// §3.
+// How a client asks for one command to be treated; only a client's command
+// carries one (ClientProvenance), so a reaction cannot. Never persisted.
+// docs/design/pipeline.md §2 and §5.
 message Handling {
-  // The stream's next_sequence the client decided against ("I decided
-  // having seen version N"). Set and not the head the coordinator loaded,
-  // the command is refused ExpectedSequenceMismatch before business code
-  // (decision 14.94). Unset: the client stated none. The
-  // coordinator never stamps it. docs/design/pipeline.md §5.
+  // The stream's next_sequence the client decided against. Unset: the
+  // command is decided at the head. Set and not the head, the command is
+  // judged by its conflict mode, STRICT answering ABORTED
+  // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH (decision 14.122).
   Sequence expected_sequence = 1;
 }
 // endregion
 
 // region command_page
-// The one command of a CommandBook: its identity and a body, a Command or
-// a Fact (decision 14.79). Dispatch by arm and payload type
-// (ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, ANGZARR_REASON_NO_FACT_HANDLER):
+// The one command of a CommandBook: a request its aggregate decides and may
+// refuse. Dispatch by payload type (ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
 // docs/design/pipeline.md §6.
 message CommandPage {
-  oneof body {
-    Command command = 1; // Asks the aggregate to decide; may be rejected
-    Fact fact = 2; // Records something that already happened; never rejected
-  }
-  // The command's id: client-supplied or minted (client Command), derived
-  // (Fact); unset from a client means "mint one". Recorded on every event
-  // it produces as their causation, and the deduplication key there
-  // (docs/design/identity-and-streams.md §6.1).
-  UUID command_id = 3;
-  // The workflow correlation; set by the coordinator when absent. Copied
-  // onto every event (EventMeta.correlation_id).
-  UUID correlation_id = 4;
-}
-
-// A command proper: a request for the aggregate to decide, which may emit
-// events or reject it. Upcast before dispatch (decision 14.39).
-// docs/design/pipeline.md §7.1.
-message Command {
   google.protobuf.Any payload = 1; // The domain command; its type URL picks the handler
-  // How the system treats this command: as sent before the coordinator,
-  // resolved after it (docs/design/pipeline.md §1). Never persisted. Was
-  // CommandBook.handling (decision 14.79).
-  Handling handling = 2;
+  // Who sent it (decision 14.119): exactly one arm.
+  oneof provenance {
+    ClientProvenance client = 2;
+    Produced produced = 3;
+  }
+  // The command's id: client-supplied or minted for a client's, derived
+  // for a produced one (docs/design/identity-and-streams.md §3.2); unset
+  // from a client means "mint one". Recorded on every event it produces,
+  // and the deduplication key there (§6.1).
+  UUID command_id = 4;
+  // The workflow correlation; set by the coordinator when absent, the
+  // cause's for a produced command. Copied onto every event.
+  UUID correlation_id = 5;
 }
 
-// A fact: something that already happened outside the system, delivered
-// through the command coordinator like any command. Its handler is
-// infallible; a failing one is a bug, dead-lettered (sender answered
-// INTERNAL ANGZARR_REASON_FACT_DEAD_LETTERED; decision 14.100).
-// docs/design/pipeline.md §7.2.
-message Fact {
-  google.protobuf.Any payload = 1; // The fact; its type URL picks the ingest handler
-  // Where the fact came from, required: copied onto every event
-  // (EventMeta's fact cause). For a policy's fact the destination derives it
-  // (ReactionDelivery).
-  FactOrigin origin = 2;
+// A client's command: how it asks to be treated.
+message ClientProvenance {
+  Handling handling = 1;
+}
+
+// An input an event handler sent: the event that caused it, the component
+// that sent it, and how deep in its causation chain it is (decision
+// 14.119). Who may claim it is the deployment's to enforce, not the
+// coordinator's. docs/design/identity-and-streams.md §6.3.
+message Produced {
+  EventRef causation = 1;
+  string component = 2; // The sending component's registered name
+  // The causing input's depth + 1; a client's or an external fact's input
+  // is depth 0 (decision 14.126). Measured, never capped by the protocol.
+  uint32 depth = 3;
+}
+// endregion
+
+// region fact_page
+// The one fact of a ReferenceBook: something that already happened, which
+// its domain records and cannot refuse (decision 14.119). Dispatch by
+// payload type (ANGZARR_REASON_NO_FACT_HANDLER): docs/design/pipeline.md §7.
+message FactPage {
+  google.protobuf.Any payload = 1; // The fact; its type URL picks the handler
+  // Where it came from: exactly one arm.
+  oneof provenance {
+    FactOrigin external = 2;
+    Produced produced = 3;
+  }
+  // The fact's id, derived from whichever arm is set
+  // (docs/design/identity-and-streams.md §3.3); the deduplication key on
+  // the events it records.
+  UUID fact_id = 4;
+  // As CommandPage.correlation_id.
+  UUID correlation_id = 5;
 }
 // endregion
 
 // region command_book
-// Exactly one client command or fact addressed to one stream (decision
-// 1.4); the request itself for Handle, HandleAsync and HandleSync.
-// docs/design/pipeline.md §9.
+// Exactly one command addressed to one stream (decision 1.4); the request
+// of Handle, HandleAsync and HandleSync. docs/design/pipeline.md §9.
 message CommandBook {
   Cover cover = 1; // The target stream (domain, edition, root)
-  CommandPage page = 2; // The one command
+  CommandPage page = 2;
+}
+
+// Exactly one fact addressed to one stream (decision 14.119); the request
+// of Record and RecordSync.
+message ReferenceBook {
+  Cover cover = 1; // The target stream (domain, edition, root)
+  FactPage page = 2;
 }
 // endregion
 
-// region reaction_delivery
-// One output of a policy, or a refusal fact, as its coordinator delivers it
-// to the destination's coordinator (decision 14.79). Built only by a
-// policy's coordinator, taken only by the framework-only Deliver RPC; no
-// Handling, no fact origin. docs/design/pipeline.md §10.
-message ReactionDelivery {
-  // The destination stream: the policy's output_domain and the output's
-  // root in the trigger's edition; for a refusal fact, the trigger's own
-  // stream.
-  Cover cover = 1;
-  // The command or fact, as the policy answered it, in the arm of its kind
-  // (Output's arm; a refusal fact is always the fact arm). A oneof, not a
-  // flag (decision 14.91). Neither arm is core's Command or Fact: a
-  // reaction carries no Handling, and its fact's origin is derived.
-  oneof body {
-    google.protobuf.Any command = 2;
-    google.protobuf.Any fact = 3;
-  }
-  // Derived from (trigger, policy, index) for an output
-  // (docs/design/identity-and-streams.md §3.2); the refused command's for a
-  // refusal fact.
-  UUID command_id = 4;
-  // The trigger's.
-  UUID correlation_id = 5;
-  // The trigger: the event the policy reacted to. The reaction command_id
-  // is derived from it. NOT persisted on the events the delivery produces
-  // (docs/design/identity-and-streams.md §6.3).
-  EventRef causation = 6;
-  // The policy's registered component name: the fact origin's
-  // description, and the reacting component of the derived id.
-  string component = 7;
-}
-// endregion
 
 // region outcome
-// What the runtime did with one delivery of a command, NEVER persisted;
-// answered beside the events (decision 14.105). A rejection is never
-// an outcome: it is a gRPC error status. docs/design/pipeline.md §8.
+// What the runtime did with one delivery of an accepted input, NEVER
+// persisted; answered beside the events (decision 14.105).
+// docs/design/pipeline.md §8.
 enum DeliveryOutcome {
   DELIVERY_OUTCOME_UNSPECIFIED = 0; // Not reported
   DELIVERY_OUTCOME_APPLIED = 1; // Business code ran for this delivery; the events are new
@@ -432,48 +414,35 @@ enum DeliveryOutcome {
 // ============================================================================
 
 // region dead_letter
-// Dead letter queue entry for failed messages requiring manual
-// intervention: its payload and why (decisions 14.78 and 14.101).
-// Per-domain topics: angzarr.dlq.{domain}. What lands here, the reason by
-// failure, the keys never recorded, and replay: docs/design/dead-letters.md.
+// Dead letter queue entry for work no caller waited for that failed: its
+// payload and why (decisions 14.78 and 14.101). A fact is never
+// dead-lettered (decision 14.120). Per-domain topics: angzarr.dlq.{domain}.
+// What lands here, the reason by failure, and replay:
+// docs/design/dead-letters.md.
 message AngzarrDeadLetter {
   oneof payload {
-    // A client's command or fact that failed, stored with its ids assigned
-    // and a command's Handling as sent (docs/design/dead-letters.md §2, §7).
+    // A command that failed, a client's or a produced one, stored with its
+    // ids assigned and a client's Handling as sent.
     CommandBook rejected_command = 1;
-    // A policy's output or refusal fact that failed at its destination,
-    // as delivered (decision 14.79). Replayed through Deliver.
-    ReactionDelivery rejected_reaction = 2;
-    EventBook rejected_events = 3; // Events that failed (policy/projector failures)
-    // An edition removal that failed (DeleteEdition): the stream whose
-    // rows of the edition could not be removed (decision 14.107).
-    // Reason ANGZARR_REASON_EDITION_REMOVAL_FAILED (decision 14.48,
-    // amended).
-    Cover failed_edition_removal = 4;
+    EventBook rejected_events = 2; // Events an event handler failed on
   }
-  // Why it was dead-lettered: exactly one of a typed refusal, a reason or
-  // a transport's own why, never text (decision 14.37).
-  // docs/design/dead-letters.md §3 to §5.
+  // Why: exactly one of a typed refusal, a reason or a transport's own why,
+  // never text (decision 14.37). docs/design/dead-letters.md §3 to §5.
   oneof why {
-    // A typed business refusal of an asynchronous command, packed. Its key
-    // is implied (ANGZARR_REASON_COMMAND_REFUSED), its type is the Any's
-    // type URL, and its args are its fields.
-    google.protobuf.Any refusal = 5;
-    // Every other failure the framework's packages share: a key and its
-    // args. Which key each failure records: docs/design/dead-letters.md §4.
-    Diagnostic reason = 6;
-    // A transport's own why: a message of the transport's package, packed,
-    // its key implied by its type (decision 14.107); today the
-    // distributed transport's PayloadRetrievalFailed. The angzarr-embedded
-    // kernel never sets it.
-    google.protobuf.Any transport = 7;
+    // A typed business refusal of a command no caller waited for, packed:
+    // its type is the Any's type URL, and its args its fields.
+    google.protobuf.Any refusal = 3;
+    // Every other failure: a key and its args.
+    Diagnostic reason = 4;
+    // A transport's own why, packed, its key implied by its type (decision
+    // 14.107).
+    google.protobuf.Any transport = 5;
   }
   // The retries after the first attempt (0 when it was tried once).
-  // docs/design/dead-letters.md §6.
-  uint32 retry_count = 8;
-  google.protobuf.Timestamp occurred_at = 9;
-  string source_component = 10; // Which component sent to DLQ
-  ComponentKind source_component_kind = 11; // Its kind
+  uint32 retry_count = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+  string source_component = 8; // Which component sent to DLQ
+  ComponentKind source_component_kind = 9; // Its kind
 }
 // endregion
 
@@ -502,8 +471,7 @@ enum ComponentKind {
 message ComponentDescriptor {
   string name = 1;
   // The business binary's full version, baked in when it is built: the same
-  // value the component reports on every answer
-  // (io.angzarr.handler.v1.HandleResponse.rules_version). Required
+  // value the component reports on every answer. Required
   // (ANGZARR_REASON_MISSING_RULES_VERSION).
   // docs/design/component-descriptors.md §4.
   string rules_version = 2;
@@ -525,38 +493,46 @@ message AggregateDescriptor {
   StateDescriptor state = 2;
 }
 
-// A process manager's descriptor (a PM is a domain, decision 14.31).
+// A process manager's descriptor: an event handler with its own stream
+// (decision 14.118).
 message ProcessManagerDescriptor {
   // The domain of its own workflow stream, copied from its declaration
   // (ProcessManagerDecl.domain). Required (decision 14.101).
   string domain = 1;
   // Its event-sourced state, as AggregateDescriptor.state. Required.
   StateDescriptor state = 2;
-  // The fully-qualified type NAMES (no type URL prefix) of the command and
-  // fact types that are the PM's STARTING inputs, copied from its
-  // declaration's starting_types (decision 14.91).
+  // The domains whose events it handles: derived by the generator from the
+  // events it names. Empty is ANGZARR_REASON_NO_INPUT_DOMAIN.
+  repeated string input_domains = 3;
+  // The fully-qualified type NAMES of the events that may START an
+  // instance, copied from its declaration's starting_types.
   // docs/design/component-descriptors.md §5.
-  repeated string starting_types = 3;
+  repeated string starting_types = 4;
+  // The commands and facts it may send, copied from its declaration's
+  // sends (decision 14.126); any other output is
+  // ANGZARR_REASON_UNDECLARED_OUTPUT.
+  repeated string sends = 5;
 }
 
-// A policy's descriptor: its one source and its one destination.
+// A policy's descriptor: its sources, its one destination, and what it
+// sends.
 message PolicyDescriptor {
-  // The one domain whose events it reacts to: derived by angzarr-cli from
-  // the events it names (docs/design/component-options.md §4; decision
-  // 14.78). Required: empty is
+  // The domains whose events it reacts to: derived by the generator from
+  // the events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_DOMAIN.
-  string input_domain = 1;
+  repeated string input_domains = 1;
   // The one domain its commands and facts go to (PolicyDecl.output_domain,
   // options.proto; decision 14.24). Required.
   string output_domain = 2;
+  // As ProcessManagerDescriptor.sends.
+  repeated string sends = 3;
 }
 
 // A projector's descriptor: its sources.
 message ProjectorDescriptor {
-  // The domains whose events it projects: derived by angzarr-cli from the
-  // events it names (docs/design/component-options.md §4; decision 14.78).
-  // No wildcard domain
-  // (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_DOMAIN.
+  // The domains whose events it projects: derived by the generator from the
+  // events it names (docs/design/component-options.md §4). No wildcard
+  // domain (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_DOMAIN.
   repeated string input_domains = 1;
 }
 

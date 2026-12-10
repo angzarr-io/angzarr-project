@@ -78,8 +78,8 @@ message CommandOptions {
   repeated string emits = 2;
   // Fully-qualified type(s) of the typed REFUSAL messages, of the
   // command's own domain, its handler may refuse with; empty means it
-  // cannot refuse (decision 14.95). docs/design/component-options.md
-  // §6 and §11.
+  // cannot refuse (decision 14.95), which the generator warns of.
+  // docs/design/component-options.md §6 and §11.
   repeated string refuses = 3;
 }
 
@@ -115,7 +115,7 @@ extend google.protobuf.MessageOptions {
   // 50100 across every extended options message (MessageOptions here and
   // below, EnumValueOptions in reasons.proto, FileOptions in the child
   // protocol): component 50100, command 50101, fact 50102, event 50103,
-  // refusal_status 50104, reason 50105, child_protocol 50106. angzarr-build
+  // reason 50105, child_protocol 50106. angzarr-build
   // holds the next five, in package io.angzarr.codegen.v1 (its
   // crates/angzarr-codegen/proto/io/angzarr/codegen/v1/codegen.proto):
   // field 50107 (FieldOptions), message 50108 (MessageOptions), value 50109
@@ -129,42 +129,12 @@ extend google.protobuf.MessageOptions {
   repeated EventConsumer event = 50103;
 }
 
-// region refusal_status
-// The status a typed refusal is refused with (decision 14.52, as amended by
-// 14.82 and 14.111): one of the six business-fatal statuses, or ABORTED,
-// declared on each refusal message, never defaulted. Each value's number is
-// its google.rpc.Code number, and the status alone decides the class
-// (decision 14.37): ABORTED is "re-read and re-decide", returned at once to
-// an outside caller, and a policy step refused with it is reloaded and run
-// again, never handed to Translate. Also the type of
-// io.angzarr.handler.v1.Refusal.status. Rules:
-// docs/design/component-options.md §10.
-enum RefusalStatus {
-  // proto3's zero: no status. Never a refusal's declaration (generation
-  // fails on it).
-  REFUSAL_STATUS_UNSPECIFIED = 0;
-  REFUSAL_STATUS_INVALID_ARGUMENT = 3;
-  REFUSAL_STATUS_NOT_FOUND = 5;
-  REFUSAL_STATUS_ALREADY_EXISTS = 6;
-  REFUSAL_STATUS_PERMISSION_DENIED = 7;
-  REFUSAL_STATUS_FAILED_PRECONDITION = 9;
-  REFUSAL_STATUS_ABORTED = 10;
-  REFUSAL_STATUS_OUT_OF_RANGE = 11;
-}
-
-extend google.protobuf.MessageOptions {
-  // On a typed refusal message: the status it is refused with (decision
-  // 14.82).
-  RefusalStatus refusal_status = 50104;
-}
-// endregion
 
 // region refusals
-// Refusals (decision 14.31, amending 2.2): a command names its typed
-// refusal messages in CommandOptions.refuses, one message per refusal
-// (decision 14.82), each travelling under
-// ANGZARR_REASON_COMMAND_REFUSED; a refused policy command takes the one
-// path through PolicyService.Translate. The refusing side:
-// docs/design/component-options.md §11; the policy's side and the
-// generator's checks: §12 and docs/design/policies.md §3.
+// Refusals (decisions 14.82 and 14.124): a command names its typed refusal
+// messages in CommandOptions.refuses, one message per refusal. A refusal is
+// an OK answer in the refused arm, never a status; one the command does not
+// list is a bug (ANGZARR_REASON_UNDECLARED_REFUSAL). A refused command an
+// event handler sent comes back to its one refusal callback, Translate.
+// docs/design/component-options.md §11 and §12; docs/design/policies.md §3.
 // endregion

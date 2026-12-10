@@ -12,10 +12,6 @@
 # `just check-reason-keys` holds this file to reasons.proto; every runtime
 # embeds it.
 
-## Raised by the router and the coordinator.
-
-ANGZARR_REASON_COMMAND_REFUSED = the command was refused with a typed refusal, a { $refusal_type }
-
 ## Raised by the router.
 
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR = a handler failed with an error it does not classify: a bug in the handler
@@ -64,9 +60,12 @@ ANGZARR_REASON_EDITION_NOT_FORKED = { $stream } is not forked into edition "{ $e
 ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER = a policy sent a { $command_type } to { $stream }, the stream whose event triggered it: a bug in the policy
 ANGZARR_REASON_NO_INPUT_DOMAIN = component "{ $component }": a { $component_kind } names no domain it reads
 ANGZARR_REASON_DESCRIPTOR_NO_KIND = component "{ $component }": its descriptor names no kind
-ANGZARR_REASON_FACT_DEAD_LETTERED = the fact for { $stream } was dead-lettered and not recorded: do not resend it
 ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN = component "{ $component }": a { $component_kind } names no domain
 ANGZARR_REASON_STATE_TYPE_MISMATCH = component "{ $component }" answered a state of type { $state_type }, not { $registered }, for { $stream }: a bug in the component; nothing was kept
 ANGZARR_REASON_SYNC_PROJECTION_FAILED = the decision at { $stream } is committed, and projector { $projector } failed to project it: resend with the same command id
 ANGZARR_REASON_SYNC_NO_PROJECTORS = a synchronous call names no projector to wait for: name one, or call Handle
 ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED = projector { $projector } is not subscribed to domain { $domain }
+ANGZARR_REASON_UNDECLARED_REFUSAL = a { $command_type } was refused with a { $refusal_type }, which it does not list: a bug in the component
+ANGZARR_REASON_UNDECLARED_OUTPUT = component "{ $component }" sent a { $output_type }, which it does not list in its sends: a bug in the component
+ANGZARR_REASON_SPLIT_INCOMPLETE = the book of { $stream } holds part 0 of the split event at { $sequence } but not all its { $sub_count } parts
+ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = the command expected sequence { $expected }, and the stream is at { $actual }: read it again and decide again

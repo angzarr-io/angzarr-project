@@ -410,7 +410,7 @@ cannot refuse; decision 14.99). Generation fails, as does lint, for
 a policy that may send a command that can refuse whose source takes no
 fact to translate the refusal into. A policy written by hand whose router
 has no refusal callback answers ANGZARR_REASON_NO_REFUSAL_HANDLER
-(decision 46, Q6; `docs/design/reason-keys.md` §8.10).
+(decision 46, Q6; `docs/design/reason-keys.md` §8.9).
 
 No declaration of what a policy sends ("declaring commands it may send is
 a mistake, period": the owner, 2026-10-28). What the generator checks: the

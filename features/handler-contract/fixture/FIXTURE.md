@@ -17,12 +17,11 @@ angzarr-router's own `conformance/`, which this replaces.
   -o /dev/null counter.proto order.proto compensation.proto`. Used by `counter_dispatch.feature`, `context.feature`,
   `policy_dispatch.feature` and `projector_dispatch.feature`.
 - [`order.proto`](order.proto): the order vocabulary of `handling.feature`.
-  `OrderState` keeps a quantity per item, a shipping address and notes (the
-  coordinator has no conflict concept, decision 14.92, so nothing is
-  marked). `AddItem(item)` records `ItemAdded(item)`, or is refused with the
+  `OrderState` keeps a quantity per item, a shipping address and notes.
+  `AddItem(item)` records `ItemAdded(item)`, or is refused with the
   typed refusal `ItemOutOfStock`; the fact `ItemDelivered` is recorded as
-  received. The fulfillment process manager is a domain: `StartFulfillment`
-  records `FulfillmentStarted` (or nothing). The order-fulfillment policy
+  received. The fulfillment process manager handles `OrderPlaced` (14.118)
+  and records `FulfillmentStarted` (or nothing). The order-fulfillment policy
   reacts to `OrderPlaced` with `ReserveStock` (and the fact
   `StockHoldRequested`) for `inventory`, and translates the inventory's
   refusal `StockShort` into the order fact `StockUnavailable`.
@@ -34,7 +33,7 @@ angzarr-router's own `conformance/`, which this replaces.
   is refused at registration, 14.83). Bound by the client libraries' compensation tooling
   (angzarr-embedded's markup, client-python), not by a router.
 - [`txtpb/`](txtpb/): orthogonal requests the step definitions fill in:
-  `HandleRequest`s (`io.angzarr.handler.v1`, its `input` book) for the
+  `HandleRequest`s (`io.angzarr.component.v1`, its `command` book) for the
   commands, and an `EventPage` (its `event` arm) for a prior Increased.
 
 ## CounterAggregate
@@ -42,7 +41,7 @@ angzarr-router's own `conformance/`, which this replaces.
 | Member | Type | Behaviour |
 |---|---|---|
 | applier | `test.counter.Increased` | folds into state: `count += 1` |
-| command | `test.counter.IncreaseBy { n }` | `n > 0` emits `n` `Increased` events; `n == 0` is refused with the typed refusal `test.counter.ValueNotPositive { n }` (INVALID_ARGUMENT, `ANGZARR_REASON_COMMAND_REFUSED`), nothing emitted |
+| command | `test.counter.IncreaseBy { n }` | `n > 0` emits `n` `Increased` events; `n == 0` is refused with the typed refusal `test.counter.ValueNotPositive { n }` (an OK answer, refused arm), nothing emitted |
 | command | `test.counter.FailHard` | fails with the language's unclassified error: `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, no cause |
 
 The `IncreaseBy` handler also records the context it observed

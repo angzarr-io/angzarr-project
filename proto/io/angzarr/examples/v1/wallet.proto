@@ -30,10 +30,8 @@ option ruby_package = "Angzarr::Examples";
 // Rejections: one typed refusal message per refusal (below; decision
 // 14.82), each named in the refuses of the client commands that refuse with
 // it (each command of a domain a policy targets names one, decision 14.76);
-// HoldFunds refuses with InsufficientFunds. Each refusal's status is its
-// (io.angzarr.v1.refusal_status) message option, declared on each
-// (decision 14.95): AmountNotPositive, DisplayNameRequired and EmailRequired
-// are INVALID_ARGUMENT, the rest FAILED_PRECONDITION.
+// HoldFunds refuses with InsufficientFunds. A refusal is an OK answer
+// carrying it (decision 14.124).
 // A hold for no wallet, of nothing, or reusing a hold id for another hold
 // (HOLD_CONFLICT) is the buy-in's bug.
 //
@@ -152,45 +150,36 @@ message HoldFunds {
   int64 amount = 3;
 }
 
-// The wallet's typed refusals of its client commands (decision 14.82,
-// ruled 2026-11-02; the owner's ruling F3): one message per refusal, its args its
-// fields, its status its (io.angzarr.v1.refusal_status) message option
-// (declared on each, decision 14.95), each named in the refuses of every command
-// that refuses with it. Refusal objects, never events; on the wire each is
-// ANGZARR_REASON_COMMAND_REFUSED with its type as refusal_type. Was
-// WalletRefused, one message with a 6-code Reason enum and optional args.
+// The wallet's typed refusals of its client commands (decision 14.82): one
+// message per refusal, its args its fields, each named in the refuses of
+// every command that refuses with it. Refusal objects, never events: each
+// travels in an OK answer's refused arm (decision 14.124).
 
 // RegisterWallet or ImportWallet for a wallet that exists.
 message WalletAlreadyExists {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_FAILED_PRECONDITION;
 }
 
 // Any client command but RegisterWallet and ImportWallet before either.
 message WalletNotFound {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_FAILED_PRECONDITION;
 }
 
 // WithdrawFunds beyond what is available (the bankroll minus open holds).
 message InsufficientAvailableFunds {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_FAILED_PRECONDITION;
   int64 available = 1; // Funds available
   int64 requested = 2; // The amount asked for
 }
 
 // DepositFunds or WithdrawFunds of nothing or less.
 message AmountNotPositive {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_INVALID_ARGUMENT;
   int64 amount = 1; // The amount that is not positive
 }
 
 // RegisterWallet, ImportWallet or UpdateProfile with no display name.
 message DisplayNameRequired {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_INVALID_ARGUMENT;
 }
 
 // RegisterWallet or ImportWallet with no email.
 message EmailRequired {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_INVALID_ARGUMENT;
 }
 
 // The wallet's typed refusal of HoldFunds when available funds fall short
@@ -198,7 +187,6 @@ message EmailRequired {
 // never an event; packed as an Any into the refusal, which the issuing
 // policy's Translate reads (decision 14.78).
 message InsufficientFunds {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_FAILED_PRECONDITION;
   int64 available = 1; // Funds available to hold
   int64 requested = 2; // The amount asked for
 }

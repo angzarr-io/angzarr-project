@@ -1,0 +1,45 @@
+syntax = "proto3";
+package io.angzarr.component.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+import "io/angzarr/component/v1/policy.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Component";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/component/v1;angzarrcomponent";
+option java_multiple_files = true;
+option java_package = "io.angzarr.component";
+option ruby_package = "Angzarr::Component";
+
+// ProcessManagerService: a process manager's business logic. An event
+// handler with its own state and stream (decision 14.118): it takes events
+// only, from one or more sources. docs/design/process-managers.md.
+service ProcessManagerService {
+  // React to a book of one source stream's events with the instance's
+  // state: its own events and its outputs, each output naming its cause.
+  // docs/design/process-managers.md §2.
+  rpc React(ProcessManagerRequest) returns (ProcessManagerResponse);
+}
+
+// What a process manager is handed.
+message ProcessManagerRequest {
+  // One source stream's events, upcast.
+  io.angzarr.v1.EventBook events = 1;
+  // The instance's own stream as loaded, as HandleRequest.history.
+  io.angzarr.v1.EventBook history = 2;
+  // When the events were accepted for it (decision 14.37).
+  google.protobuf.Timestamp recorded_at = 3;
+}
+
+// What a process manager answers.
+message ProcessManagerResponse {
+  // Its own events, payloads only, for its own stream.
+  repeated google.protobuf.Any events = 1;
+  // Its state with them folded in, filled by the client library.
+  google.protobuf.Any state = 2;
+  // The commands and facts it sends, written with its events (the outbox)
+  // and sent after (decision 14.118).
+  repeated Output outputs = 3;
+  string rules_version = 4; // As HandleResponse.rules_version
+}

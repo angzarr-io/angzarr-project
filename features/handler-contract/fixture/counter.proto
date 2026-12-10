@@ -48,11 +48,9 @@ message IncreaseBy {
   uint32 n = 1;
 }
 
-// IncreaseBy's one refusal: the amount is not positive. Travels as
-// INVALID_ARGUMENT ANGZARR_REASON_COMMAND_REFUSED, refusal_type
-// test.counter.ValueNotPositive, the object in the status details.
+// IncreaseBy's one refusal: the amount is not positive. Answered OK in the
+// refused arm (decision 14.124).
 message ValueNotPositive {
-  option (io.angzarr.v1.refusal_status) = REFUSAL_STATUS_INVALID_ARGUMENT;
   uint32 n = 1;
 }
 
