@@ -6858,3 +6858,18 @@ denied caller an empty list (C-1085, C-1086).
 2026-12-10. In the build variants with purge, an ended edition's stream is
 purged as any stream is; its EditionEnded is no bar (C-1087). The default
 build has no purge.
+
+**14.145 A refusal callback's outputs take their ids from the refused
+command.** The owner's ruling "Output IDs", 2026-12-10. Amends 14.140 and
+the refusal outputs of 14.141's process managers.
+- The index-th output a refusal callback (a policy's or a process
+  manager's ReactToRefusal) answers has the id UUIDv5 under
+  ANGZARR_COMMAND_NAMESPACE of (the refused command's id, the component,
+  the index), not of (trigger, component, index). Under the trigger, the
+  callback's output i and React's output i of the same trigger shared one
+  id, so a compensation to a stream React's output had reached was
+  answered DUPLICATE and never recorded.
+- Causation is unchanged: EventCause and produced provenance still name
+  the trigger event. No wire change.
+- `identity-and-streams.md` §3.3 and §7.4, `policies.md` §4,
+  `process-managers.md` §5; scenarios C-0980 and C-1088.
