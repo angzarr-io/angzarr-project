@@ -213,10 +213,20 @@ that is repaired before it merges is not seen.
 A deliberate break (before 1.0, the one renumber per review, §1) moves the
 baseline with a new dated draft: the commit that sets `WIRE_BASELINE` to
 the break's commit also points the justfile's `DRAFT_BRANCH` at a new
-`spec/<date>-draft`, cut from that commit when the owner approves. Checked
-against the new draft, the merge base already names the new baseline, so
-the clean-move check has no older baseline to compare with; checked
-against the old draft, the move is refused, as it must be.
+`spec/<date>-draft`, cut from that commit when the owner approves. The
+push that creates that branch on the remote (the remote lacks the
+`DRAFT_BRANCH` ref) has no draft to take a merge base with, so `push-check`
+holds it to the `WIRE_BASELINE` its own commit names, and to nothing else:
+`buf breaking` against that baseline commit, with no clean-move check (the
+cut is the move) and no manual override. A commit that names no baseline
+cannot create the draft. `scripts/push_breaking_base.py` makes that choice,
+unit-tested by `scripts/test_push_breaking_base.py` (in `just test`). Every
+other push is held to the remote's draft: a push to the existing draft, and
+a push to any branch while `<remote>/<DRAFT_BRANCH>` is missing here, which
+fails until it is fetched. Checked against the new draft, the merge base
+already names the new baseline, so the clean-move check has no older
+baseline to compare with; checked against the old draft, the move is
+refused, as it must be.
 
 **(b) Any change to a frozen package: refused.** `proto/FROZEN` is a
 manifest, `sha256sum`'s format with a package header:
