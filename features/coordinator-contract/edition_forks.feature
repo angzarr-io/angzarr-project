@@ -104,15 +104,15 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-0630
-  Scenario: A policy's command to a stream not forked in the edition is dead-lettered, never translated
-    # A status, not a refusal, so it never reaches Translate (decisions
+  Scenario: A policy's command to a stream not forked in the edition is dead-lettered, never reacted to as a refusal
+    # A status, not a refusal, so it never reaches ReactToRefusal (decisions
     # 14.107, 14.124).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     When "player" "p-1" records PlayerReady in edition "what-if"
     Then the SeatPlayer command is refused at "table" "t-1" before business code, with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
     And it is dead-lettered as rejected_command with that reason, and an alert is raised
-    And the policy's Translate is never called
+    And the policy's ReactToRefusal is never called
     And "table" "t-1" holds no event in edition "what-if"
 
   @editions

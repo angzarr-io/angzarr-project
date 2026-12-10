@@ -4,14 +4,14 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
   domain, one of the command's refuses types, and it records nothing
   (decision 14.124). A business refusal is final and never retried. There
   is ONE refusal path (decision 46 #5): the policy's coordinator calls
-  PolicyService.Translate with the triggering event, the refused command as
+  PolicyService.ReactToRefusal with the triggering event, the refused command as
   it was sent (a CommandBook whose provenance is produced) and the typed
   refusal, read from the answer's body. The policy's one refusal callback
   (decision 14.126) answers one fact of the policy's own source domain,
   payload only. The coordinator addresses it to the trigger's exact stream
   and records it through Record as a produced fact whose fact_id is the
   refused command's id. A status is never a refusal and never reaches
-  Translate. Only a command takes this path: a fact is never refused
+  ReactToRefusal. Only a command takes this path: a fact is never refused
   (policy_facts.feature). See docs/design/policies.md §3, §4 and §6.
 
   Background:
@@ -26,19 +26,19 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000021"
     Then wallet "p-1" answers HoldFunds refused, carrying InsufficientFunds, and records nothing
-    And "BuyInToWallet"'s Translate is called once, with a book holding the BuyInStarted event, the HoldFunds CommandBook as it was sent, and that InsufficientFunds
-    And Translate answers the HoldFundsDeclined payload alone
+    And "BuyInToWallet"'s ReactToRefusal is called once, with a book holding the BuyInStarted event, the HoldFunds CommandBook as it was sent, and that InsufficientFunds
+    And ReactToRefusal answers the HoldFundsDeclined payload alone
     And a HoldFundsDeclined fact is recorded on "buy-in" root "0192a6b0-0000-7000-8000-000000000021"
 
   @policy_refusal
   @C-0833
-  Scenario: A refused policy command has one path, Translate, and nothing else
+  Scenario: A refused policy command has one path, ReactToRefusal, and nothing else
     # Decision 46 #5: one refusal path. The coordinator builds no refusal
     # fact of its own, the source dispatches nothing by the refused
     # command's type, and the policy cannot decline.
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then exactly one fact is recorded on "buy-in" for the refusal, and its payload is the one Translate answered
+    Then exactly one fact is recorded on "buy-in" for the refusal, and its payload is the one ReactToRefusal answered
     And the coordinator builds no fact of its own from the refusal
     And no handler of "buy-in" is chosen by the refused command's type HoldFunds
 
@@ -56,23 +56,23 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
   @C-0616
   Scenario: The refusal fact replaces the command's outbox entry in one transaction
     Given wallet "p-1" has too little available to hold 500
-    And the policy's coordinator crashes after Translate answers and before its transaction commits
+    And the policy's coordinator crashes after ReactToRefusal answers and before its transaction commits
     When the coordinator restarts
     Then HoldFunds is sent again and refused again
     And "buy-in" records the refusal fact once
 
   @policy_refusal
   @C-0981
-  Scenario Outline: Only a refused answer reaches Translate; a status never does
+  Scenario Outline: Only a refused answer reaches ReactToRefusal; a status never does
     # Decision 14.124: an OK body is the business's answer, final and never
     # retried; a status is no business answer.
     Given wallet "p-1" answers HoldFunds <answer>
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then "BuyInToWallet"'s Translate <translate>
+    Then "BuyInToWallet"'s ReactToRefusal <callback>
     And <outcome>
 
     Examples:
-      | answer                                    | translate                  | outcome                                                                                    |
+      | answer                                    | callback                   | outcome                                                                                    |
       | refused, carrying InsufficientFunds       | is called with the refusal | HoldFunds is neither sent again nor dead-lettered                                          |
       | UNAVAILABLE                               | is not called              | HoldFunds is retried with backoff up to its configured cap, then dead-lettered and alerted |
       | INTERNAL                                  | is not called              | HoldFunds is dead-lettered and an alert is raised                                          |
@@ -86,7 +86,7 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     Given "BuyInToWallet" is written by hand and its router has no refusal callback
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then "BuyInToWallet"'s Translate fails INTERNAL with reason ANGZARR_REASON_NO_REFUSAL_HANDLER, naming command_type HoldFunds
+    Then "BuyInToWallet"'s ReactToRefusal fails INTERNAL with reason ANGZARR_REASON_NO_REFUSAL_HANDLER, naming command_type HoldFunds
     And the policy step is dead-lettered and alerted at the policy
     And nothing is recorded in "buy-in" or "wallet"
 
@@ -101,12 +101,12 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
 
   @policy_refusal
   @C-1076
-  Scenario: A Translate answer with no payload is the policy's bug, handled by its bug setting
+  Scenario: A ReactToRefusal answer with no payload is the policy's bug, handled by its bug setting
     # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
     # C-0978 and C-1068): the source's router answers the fact as one no
     # handler takes, and the trigger follows the bug rule. C-0982 (retried,
     # never dead-lettered) is retired.
-    Given "BuyInToWallet"'s Translate answers a fact with no payload
+    Given "BuyInToWallet"'s ReactToRefusal answers a fact with no payload
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then recording the refusal fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
@@ -119,15 +119,15 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
   @C-0983
   Scenario: A process manager's refused command comes back to the process manager's refusal callback
     # Process managers take events only (decision 14.118): the refusals of
-    # the commands one sends return through the same callback, Translate.
+    # the commands one sends return through the same callback, ReactToRefusal.
     Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" on OrderPlaced
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000025"
-    Then "Fulfillment"'s Translate is called once, with a book holding the OrderPlaced event, the ReserveStock CommandBook as it was sent, and that StockShort
+    Then "Fulfillment"'s ReactToRefusal is called once, with a book holding the OrderPlaced event, the ReserveStock CommandBook as it was sent, and that StockShort
 
   @policy_refusal @process_manager
   @C-1062
-  Scenario: A process manager's Translate answers as its React does: its own events, its state and its outputs, in one write
+  Scenario: A process manager's ReactToRefusal answers as its React does: its own events, its state and its outputs, in one write
     # The owner's ruling Q3, 2026-12-09: no fact to its own stream; its
     # outputs go through its transactional outbox.
     Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" and the fact OrderBackordered to "order"
@@ -140,17 +140,17 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
 
   @policy_refusal
   @C-0984
-  Scenario: A command handler's typed refusal reaches the policy's Translate whole, and carries no text
+  Scenario: A command handler's typed refusal reaches the policy's ReactToRefusal whole, and carries no text
     Given wallet "p-1" has 120 available and is asked to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then wallet "p-1" answers HoldFunds refused, carrying InsufficientFunds with available 120 and requested 500
-    And "BuyInToWallet"'s Translate receives a refusal that unpacks to InsufficientFunds with available 120 and requested 500
+    And "BuyInToWallet"'s ReactToRefusal receives a refusal that unpacks to InsufficientFunds with available 120 and requested 500
     And the refusal carries no text
 
   @policy_refusal
   @error_keys
   @C-0674
-  Scenario: A target command that lists no refusal cannot refuse, so nothing reaches Translate
+  Scenario: A target command that lists no refusal cannot refuse, so nothing reaches ReactToRefusal
     # Decision 14.95: typed refusals only. A command whose refuses names
     # nothing cannot refuse; the handler's rejection under its own untyped
     # key is a bug, ANGZARR_REASON_UNHANDLED_HANDLER_ERROR.
@@ -159,17 +159,17 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     And wallet "p-1"'s CloseHold handler fails with its own key ACCOUNT_CLOSED and arg wallet "p-1"
     When "buy-in" records BuyInCancelled for wallet "p-1"
     Then CloseHold is answered INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause ACCOUNT_CLOSED and cause.wallet "p-1"
-    And "BuyInToWallet"'s Translate is not called
+    And "BuyInToWallet"'s ReactToRefusal is not called
     And the CloseHold command is dead-lettered and alerted
 
   @policy_refusal
   @C-0835
-  Scenario: A reaction refused as not forked in its edition never reaches Translate
+  Scenario: A reaction refused as not forked in its edition never reaches ReactToRefusal
     # docs/design/edition-meta-events.md §2: the framework's key, a status,
     # not a typed refusal, so it is a failed delivery (decision 14.107).
     Given "buy-in" root "0192a6b0-0000-7000-8000-000000000024" is forked in edition "what-if" and wallet "p-1" is not
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000024"
     Then HoldFunds fails FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream wallet "p-1" in edition "what-if" and edition "what-if"
-    And "BuyInToWallet"'s Translate is not called
+    And "BuyInToWallet"'s ReactToRefusal is not called
     And the HoldFunds command is dead-lettered with that reason and alerted
     And nothing is recorded in "buy-in" or "wallet"

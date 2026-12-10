@@ -3,7 +3,7 @@
 Cucumber specs for the **router**: what a client library's router does when
 the coordinator calls the business process. Inside
 `CommandHandlerService.Handle` (commands) and `Record` (facts; two verbs,
-decision 14.121), `PolicyService.React` and `Translate`,
+decision 14.121), `PolicyService.React` and `ReactToRefusal`,
 `ProcessManagerService.React`, and `ProjectorService.Project`, that is what
 happens between the delivery and business code and between business code and
 the answer. The messages are the component package's
@@ -35,7 +35,7 @@ Those are the coordinator's, in [`../coordinator-contract/`](../coordinator-cont
 | `context.feature` | Facts recorded and flagged, a fact of no handler's type refused, appliers seeing sequences, handlers their cover, projector folds their place; a policy handler and a projector fold reading the event's whole metadata (14.61) |
 | `policy_dispatch.feature` | The OrderPolicy: React handed one stream's book, a declared event answering an output of a root, a payload in its arm and its cause, an undeclared one emitting nothing, the handler seeing its trigger's sequence |
 | `projector_dispatch.feature` | The CounterProjector: one projection, an undeclared domain folds nothing; no wildcard domain (14.53) |
-| `compensation.feature` | A process manager's rollback, kept by the client library (14.74; events only, 14.118; the owner's ruling Q6): a step completed by its destination's event (C-1071); a rollback from React or Translate, the failed event and then each completed step's undo as a fact output, newest first, in one write (C-1072 to C-1074); a step completed after the rollback recorded and undone at once (C-1075); each undo's target checked when its step is registered, one targeting a command refused (C-0792; 14.83); the refused undo of C-0793 and C-0796 retired, since no undo can be refused (14.83). Bound by the client libraries' process-manager tooling (angzarr-embedded's markup and client-python), not by a router's dispatch |
+| `compensation.feature` | A process manager's rollback, kept by the client library (14.74; events only, 14.118; the owner's ruling Q6): a step completed by its destination's event (C-1071); a rollback from React or ReactToRefusal, the failed event and then each completed step's undo as a fact output, newest first, in one write (C-1072 to C-1074); a step completed after the rollback recorded and undone at once (C-1075); each undo's target checked when its step is registered, one targeting a command refused (C-0792; 14.83); the refused undo of C-0793 and C-0796 retired, since no undo can be refused (14.83). Bound by the client libraries' process-manager tooling (angzarr-embedded's markup and client-python), not by a router's dispatch |
 
 The fixtures every router runs these against are in [`fixture/`](fixture/FIXTURE.md).
 

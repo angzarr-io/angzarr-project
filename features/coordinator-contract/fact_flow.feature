@@ -45,7 +45,7 @@ Feature: Recording facts
   @C-0974
   Scenario: A produced fact's events carry the event that caused it as their cause
     # A policy's fact for its destination (decision 14.69), and the refusal
-    # fact a policy's Translate answers, are both produced facts.
+    # fact a policy's ReactToRefusal answers, are both produced facts.
     When a policy "shipping-to-order" records a ShipmentDispatched fact on "order" root "order-1", caused by the event at sequence 4 of shipping "ship-1"
     Then the fact is recorded at the order's next sequence
     And its events record the fact cause: the fact's derived fact_id, and the produced provenance naming that event, "shipping-to-order" and the causation depth

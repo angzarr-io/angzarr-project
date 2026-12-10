@@ -3,7 +3,7 @@ Feature: Compensation - a process manager's rollback, kept by the client library
   It handles events only (decision 14.118), so each of its steps completes
   when the step's destination records the event that says so, and a
   rollback starts from either of its two calls: React, handed an event
-  that means the work cannot finish, or Translate, handed the refusal of a
+  that means the work cannot finish, or ReactToRefusal, handed the refusal of a
   command it sent (the owner's ruling Q6, 2026-12-09). Each step is paired
   in code with its undo, never in proto (decision 2.3): a fact output to
   the step's destination, so an undo is never refused and compensation
@@ -40,17 +40,17 @@ Feature: Compensation - a process manager's rollback, kept by the client library
     And its answer sends the facts RefundPayment then ReleaseStock, in one write with ShipmentFailed
 
   @C-1073
-  Scenario: A rollback from Translate undoes only the steps that completed
+  Scenario: A rollback from ReactToRefusal undoes only the steps that completed
     Given the shipment has completed "reserve stock" and sent ChargePayment
     When the payment domain refuses ChargePayment with PaymentDeclined
-    Then the shipment's Translate answer records ShipmentFailed "payment declined"
+    Then the shipment's ReactToRefusal answer records ShipmentFailed "payment declined"
     And it sends the fact ReleaseStock alone
 
   @C-1074
   Scenario: A rollback before any step completed records the failure alone
     Given the shipment has completed no step and sent ReserveStock
     When the inventory refuses ReserveStock with OutOfStock
-    Then the shipment's Translate answer records ShipmentFailed "out of stock" alone, and sends nothing
+    Then the shipment's ReactToRefusal answer records ShipmentFailed "out of stock" alone, and sends nothing
 
   @C-1075
   Scenario: A step that completes after the rollback is recorded and undone at once

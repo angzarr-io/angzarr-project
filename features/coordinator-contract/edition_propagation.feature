@@ -89,7 +89,7 @@ Feature: Edition propagation across cross-domain emissions
 
   @C-0608
   Scenario: A policy's refusal fact carries its trigger's edition
-    # The one refusal path (decision 46 #5): Translate's fact goes to the
+    # The one refusal path (decision 46 #5): ReactToRefusal's fact goes to the
     # trigger's exact stream, its edition included.
     Given a policy "OrderToInventory" translating from "order" to "inventory"
     And the policy translates a refusal of ReserveStock into an order fact ReservationRefused
