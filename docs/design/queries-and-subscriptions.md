@@ -27,9 +27,13 @@ component's upcaster sidecar (see docs/design/upcasting.md; decision
 14.39).
 
 Editions. A Query or CorrelationQuery naming an unknown edition (no fork
-event of it exists: never created with EditionAdminService.ForkStream,
-or deleted; [edition-meta-events.md](edition-meta-events.md) §2 and §5)
-is refused NOT_FOUND.
+event of it exists: never created with EditionAdminService.ForkStream;
+[edition-meta-events.md](edition-meta-events.md) §2 and §5) is refused
+NOT_FOUND.
+
+Permission. A caller not allowed a query or a listing is refused
+PERMISSION_DENIED, as every denied call is (decision 14.143): ListStreams
+never answers a denied caller with an empty list.
 
 The RPCs:
 
@@ -52,8 +56,9 @@ A Query selects events within one aggregate. cover.aggregate is required, and
 cover.edition picks the timeline (unset = main; a set name must be a
 known edition, [edition-meta-events.md](edition-meta-events.md) §2, and
 each stream is read by its fork:
-main below its fork sequence, then the edition's own events; a stream
-not yet forked reads as main). For every event of one correlation across
+its parent's timeline below its fork sequence, then the edition's own
+events, so its ancestors' history up to each fork point, walked back to
+main; a stream not yet forked reads as main). For every event of one correlation across
 all aggregates, use EventQueryService.GetCorrelatedEvents (CorrelationQuery,
 §4).
 
@@ -114,8 +119,8 @@ CorrelationQuery.edition is the timeline, as Cover.edition: unset = main;
 a set name must be non-empty (a set "" is refused INVALID_ARGUMENT) and
 must be a known edition ([edition-meta-events.md](edition-meta-events.md)
 §2), and each stream is read as the
-edition reads it (main's events below that stream's fork sequence, then
-its own; a stream not yet forked reads as main).
+edition reads it (its parent's timeline below that stream's fork
+sequence, then its own; a stream not yet forked reads as main).
 
 Forward causation, from the result alone. Every input an event handler
 sends carries its trigger's correlation
@@ -194,16 +199,37 @@ the timeline, as CorrelationQuery.edition: unset = main; a set name must
 be non-empty and a known edition, and each stream is read as the edition
 reads it.
 
-One aggregate (AggregateFrom): every page of the aggregate's streams on
-AggregateFrom.edition's timeline (as CorrelationFrom.edition; in an edition,
-only the streams forked into it), from each listed stream's cursor and
-from the start of any stream not listed; then live. aggregate is required,
-and each cursor's cover is of that aggregate (else INVALID_ARGUMENT).
+One aggregate (AggregateFrom), every edition (no `edition` set;
+decision 14.142): every page of the aggregate's streams in main and in
+every named edition, including editions forked after the subscription
+opened, from each listed stream's cursor and from the start of any
+stream not listed; then live. Each book's cover names its edition. A
+main stream delivers its pages; an edition's stream delivers its own
+pages only, from its EditionCreated (its fork point) on, since the pages
+below the fork point are its parent's, delivered under the parent's
+cover. The coordinator starts delivering an edition's stream when it
+records or sees that stream's EditionCreated: catch-up of the new stream
+from its fork point, then live, with no gap. aggregate is required, and
+each cursor's cover is of that aggregate, in any edition (else
+INVALID_ARGUMENT).
+
+One aggregate, one edition (AggregateFrom.edition set): every page of the
+aggregate's streams on that edition's timeline (OneEdition.name; unset is
+main, a set name must be non-empty and a known edition), from each listed
+stream's cursor and from the start of any stream not listed; then live.
+In a named edition only the streams forked into it are delivered, each
+read as the edition reads it: from the start, the subscription reads the
+stream's EditionCreated for its fork point and parent, walks back through
+its ancestor editions, and delivers each ancestor's pages up to the next
+fork point, then the edition's own; every book's cover names the
+subscribed edition. Each cursor's cover is of that aggregate and that
+edition (else INVALID_ARGUMENT).
 
 Building seen: for each EventBook received, the subscriber keeps its cover and its last page's sequence + 1, the highest per cover. On
 reconnect, seen is one StreamCursor per stream it kept. A stream it has
 never received from is simply not listed. seen holds at most one cursor
-per stream; each cover's edition is the subscription's (a cursor of
-another edition, or two of one stream, is INVALID_ARGUMENT). A
+per stream (two of one stream is INVALID_ARGUMENT); each cover's edition
+is the subscription's, but for an every-edition aggregate subscription,
+whose cursors may be of any edition. A
 StreamCursor's next_sequence is the next sequence to deliver of that
 stream, inclusive: the last sequence the subscriber received + 1.

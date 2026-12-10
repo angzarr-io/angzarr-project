@@ -30,7 +30,8 @@ service EventQueryService {
     option (google.api.http) = {get: "/v1/query/correlations/{correlation_id.value}/events"};
   }
   // List every stream, or one aggregate's (SSE): one Cover (aggregate, edition,
-  // root) per stream, in the store's order.
+  // root) per stream, in the store's order. A caller not allowed to list
+  // is refused PERMISSION_DENIED, never answered an empty list.
   // docs/design/queries-and-subscriptions.md §1.
   rpc ListStreams(ListStreamsRequest) returns (stream io.angzarr.v1.Cover) {
     option (google.api.http) = {get: "/v1/query/streams"};

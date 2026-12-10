@@ -1,6 +1,6 @@
 # Editions: forks, the not-forked rule and ending
 
-**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107 and 14.129). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
+**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107, 14.129, 14.142, 14.143 and 14.144). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
 
 **What editions are for.** An edition's main use is operations research
 and experimenting: a what-if run of real commands against a fork of real
@@ -21,16 +21,20 @@ in X from its fork, and every fork is made explicitly, by
 
 ForkStream appends one `EditionCreated` to (D, X, R) at that sequence: its
 own EventPage.sequence IS the fork point (decision 14.86), stated nowhere
-else, and the page's cover names the edition. (D, X, R) reads main's
-events below the fork point, then X's own (the fork event first). Main's
-later events never reach it.
+else, and the page's cover names the edition. A stream is forked from a
+parent: main, or another edition P that holds the stream (decision
+14.142); `EditionCreated.parent` names it (unset is main). (D, X, R)
+reads its parent's timeline below the fork point, then X's own (the fork
+event first); the parent's later events never reach it. A parent's
+timeline is read the same way, so X's timeline is its ancestors' history
+up to each fork point, walked back to main, then its own events.
 
 The parent is authoritative, period (the owner, 2026-11-02: "the parent
 should never have any concept of forks/branches. It is authoritative,
 period."): main's stream holds nothing of any edition, records no fork,
 and is never written, read for, or held back by an edition's lifecycle. A
-store accepts any stated sequence at or below main's head for that stream
-(the sequence main's version would use next) and refuses one above it as a
+store accepts any stated sequence at or below the parent's head for that
+stream (the sequence the parent's version would use next) and refuses one above it as a
 conflict; it never moves a fork to the head. The fork point is per stream:
 no cross-stream snapshot is promised.
 
@@ -62,8 +66,9 @@ handler's command is dead-lettered with it; an event handler's fact so
 answered is logged and skipped, a ruled exception to facts not being
 dropped ([command-handling.md](command-handling.md) §3).
 
-A query or subscription of a stream not forked in X reads main's version
-(identical so far) and forks nothing. A query or subscription naming an
+A query of a stream not forked in X reads main's version (identical so
+far) and forks nothing; subscriptions are
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §6. A query or subscription naming an
 edition no stream is forked in is refused NOT_FOUND.
 
 ## 3. Meta-events
@@ -104,8 +109,10 @@ store allows, and otherwise UNAVAILABLE
 `ANGZARR_REASON_STORE_UNAVAILABLE`, keeping what it ended, and the caller
 calls again.
 
-Purging an ended edition's rows (its `EditionEnded`s included) is future
-work under the `purge` feature, not part of this contract.
+Purging an ended edition's stream is allowed in the build variants that
+have purge (the `purge` feature; decision 14.144): an ended stream is
+purged as any stream is, and its `EditionEnded` is no bar to it. The
+default build has no purge.
 
 ## 5. The administration RPCs
 
@@ -115,7 +122,8 @@ decision 14.109). What an edition is, and its summary, are core's
 (io/angzarr/v1/meta.proto; decision 14.64).
 
 Every edition operation is authorised as an operator action from the
-call's credentials, and who performed one goes to the deployment's
+call's credentials; a caller not allowed one is refused PERMISSION_DENIED
+(decision 14.143), and who performed one goes to the deployment's
 security log, never into the data
 ([identity-and-streams.md](identity-and-streams.md) §8). Nothing here
 writes to, records in or indexes against main (§7), and main can be
@@ -130,25 +138,31 @@ to a stream not forked is refused ANGZARR_REASON_EDITION_NOT_FORKED (§2;
 decision 14.107). It answers the fork event's EventRef.
 
 The request's stream is named in the edition to create or extend:
-aggregate, root, and edition (required, non-empty). Its main version is
-forked. The fork is per stream (one aggregate and root): there is no global
+aggregate, root, and edition (required, non-empty). Its parent's
+version is forked: main's, or the version of the edition `parent` names,
+which must hold the stream (else FAILED_PRECONDITION
+ANGZARR_REASON_EDITION_NOT_FORKED, naming the parent). The fork is per stream (one aggregate and root): there is no global
 position to fork at and no cross-stream snapshot (decisions 14.35 and
 14.36). The fork point is always stated by the caller (decision 14.36):
 the sequence the EditionCreated is appended at, which is its own fork
 point (decision 14.86). Main is authoritative and is never written for
 it: the fork is the edition's alone. 0 is a valid fork at the start of
 the stream; there is no "head when unset". Any sequence at or below
-main's head (main's next sequence for the stream) is taken; one above it
-is refused ABORTED (the store's conflict, the status for a failed
+the parent's head (its next sequence for the stream, as the parent reads
+it) is taken; one above it is refused ABORTED (the store's conflict, the status for a failed
 test-and-set), writing nothing.
 
 ```text
   INVALID_ARGUMENT     edition is empty or unset (main is unnamed and
-                       cannot be forked into), or the cover names no
-                       aggregate or root;
+                       cannot be forked into), the cover names no
+                       aggregate or root, or parent is set empty or is
+                       the edition itself;
   ALREADY_EXISTS       the stream is already forked in this edition;
-  ABORTED              fork_sequence is above main's head for the
-                       stream.
+  FAILED_PRECONDITION  the parent does not hold the stream
+                       (ANGZARR_REASON_EDITION_NOT_FORKED);
+  ABORTED              fork_sequence is above the parent's head for the
+                       stream;
+  PERMISSION_DENIED    the caller is not allowed to fork.
 ```
 
 ListEditions lists the editions: a query over the edition stores' fork
@@ -162,6 +176,8 @@ ListEditions does, and appends an EditionEnded to each not yet ended
 ```text
   INVALID_ARGUMENT  name is empty (a name is required; main is unnamed
                     and can never be ended);
+  PERMISSION_DENIED the caller is not allowed to end editions (decision
+                    14.143), as every denied call is answered;
   NOT_FOUND         the edition is unknown (no stream of it is
                     forked);
   UNAVAILABLE       some stream could not be ended within the call
@@ -187,7 +203,7 @@ INVALID_ARGUMENT wherever a Cover is accepted. Editions are part of stream
 identity on the wire (in Cover and in EventRef.stream), so an edition's
 events can never be mistaken for, or copied as, main-timeline events.
 
-A fork above main's head is a conflict (decision 14.36; §1). The
+A fork above its parent's head is a conflict (decision 14.36; §1). The
 not-forked refusal (§2) is decisions 14.65 and 14.107.
 
 ## 7. Main knows nothing
@@ -200,8 +216,9 @@ Main knows nothing (the owner's invariant). Every datum and message of an
 edition's lifecycle lives in the edition's own streams (D, X, R), in the
 edition's configured store, and every row of X carries X in its key.
 Nothing is appended to, recorded in, indexed against or read from main's
-streams for an edition's lifecycle, except that a creation READS main's
-head (its fork sequence) and a stream in X reads main's events below it.
+streams for an edition's lifecycle, except that a creation READS its
+parent's head (its fork sequence) and a stream in X reads its parent's
+timeline below it (main's, at the root of every ancestry).
 Listing editions and checking that one exists query X's own creation
 events. X's outbox entries, positions and deliveries are X's, kept apart
 from main's. Main's coordinators, projectors and readers behave exactly as

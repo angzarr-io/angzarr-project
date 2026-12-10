@@ -2,7 +2,9 @@ Feature: Subscriptions - catch-up from a resume point, then live
   EventStreamService.Subscribe takes one target (SubscribeRequest.target):
   one stream (StreamFrom), every stream of one correlation
   (CorrelationFrom), or every stream of one aggregate (AggregateFrom; decision
-  14.128). The server first delivers every page the target holds
+  14.128): in every edition, including editions forked after the
+  subscription opened, each book's cover naming its edition, or in one
+  edition's timeline only (decision 14.142). The server first delivers every page the target holds
   from the subscriber's resume point (catch-up), then every page committed
   after, as it commits (live), with no gap and no duplicate between the two
   (decision 14.105). A resume point is inclusive, as SequenceRange.lower: 0
@@ -129,12 +131,40 @@ Feature: Subscriptions - catch-up from a resume point, then live
 
   @subscribe @aggregate
   @C-0955
-  Scenario: An aggregate subscription in an edition reads only the streams forked into it
+  Scenario: An aggregate subscription to one edition reads only the streams forked into it, as the edition reads them
     Given order "order-1" is forked into edition "what-if" at sequence 3
     And order "order-2" has events at sequences 0 and 1 on the main timeline
-    When a client subscribes to aggregate "order" in edition "what-if" with no cursors
-    Then the client receives order "order-1"'s pages as edition "what-if" reads them
+    When a client subscribes to aggregate "order" in edition "what-if" only, with no cursors
+    Then the client receives order "order-1"'s pages as edition "what-if" reads them: main's pages 0 to 2, then the fork event at 3, then the edition's own
+    And every book's cover names edition "what-if"
     And no page of order "order-2" is received
+
+  @subscribe @aggregate
+  @C-1081
+  Scenario: An aggregate subscription with no edition covers every edition, including one forked after it opened
+    # Owner ruling R4, 2026-12-10 (decision 14.142): each book's cover
+    # names its edition; the coordinator starts delivering an edition's
+    # stream when it records or sees that stream's EditionCreated.
+    Given order "order-1" is forked into edition "what-if" at sequence 3, with one event of its own at 4
+    When a client subscribes to aggregate "order" with no cursors and no edition
+    And order "order-1" is then forked into edition "later" at sequence 5, and gains one event of its own in "later" at 6
+    Then the client receives order "order-1"'s main pages 0 to 4, under covers naming the main timeline
+    And it receives order "order-1"'s pages 3 and 4 of edition "what-if", under covers naming "what-if"
+    And it receives order "order-1"'s pages 5 and 6 of edition "later", under covers naming "later", once each, after they commit
+    And it receives no main page twice under an edition's cover
+
+  @subscribe @aggregate
+  @C-1082
+  Scenario: A subscription to an edition forked from an edition walks back through its ancestors
+    # Owner ruling R4 addendum, 2026-12-10 (decision 14.142): an edition's
+    # timeline is its ancestors' history up to each fork point, then its
+    # own events.
+    Given order "order-1" is forked into edition "what-if" at sequence 3, with events of its own at 4 and 5
+    And order "order-1" is forked from edition "what-if" into edition "deeper" at sequence 5, with one event of its own at 6
+    When a client subscribes to aggregate "order" in edition "deeper" only, with no cursors
+    Then the client receives order "order-1"'s main pages 0 to 2, edition "what-if"'s pages 3 and 4, then edition "deeper"'s fork event at 5 and its own page 6, in that order
+    And every book's cover names edition "deeper"
+    And it receives no page of edition "what-if" at or after sequence 5
 
   # ---------------------------------------------------------------
   # A subscriber that stops reading (decision 14.134)
@@ -201,6 +231,17 @@ Feature: Subscriptions - catch-up from a resume point, then live
     When a client calls ListStreams
     Then it receives exactly one Cover for each of: order "order-1" on the main timeline, order "order-1" in edition "what-if", payment "pay-1" on the main timeline and "fulfillment" "0192a6b0-0000-7000-8000-000000000031" on the main timeline
     And each Cover names its aggregate, its edition (unset for main) and its root
+
+  @list_streams
+  @C-1086
+  Scenario: A caller not allowed to list streams is refused, never answered an empty list
+    # Owner ruling R5, 2026-12-10 (decision 14.143): a denied call is
+    # PERMISSION_DENIED, as every other denial.
+    Given payment "pay-1" has events on the main timeline
+    And the caller is not allowed to list streams
+    When the caller calls ListStreams
+    Then the call is refused PERMISSION_DENIED
+    And no Cover is answered
 
   @list_streams
   @C-0957

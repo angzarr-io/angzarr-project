@@ -175,7 +175,12 @@ message MetaEvent {
 // The first event of an edition's version of a stream, appended by
 // EditionAdminService.ForkStream at the stream's fork sequence (its own
 // EventPage.sequence). The edition is the page's cover's (decision 14.107).
-message EditionCreated {}
+message EditionCreated {
+  // The edition the stream was forked from, its parent: unset is main.
+  // The stream reads its parent's timeline below the fork point, then its
+  // own (docs/design/edition-meta-events.md §1).
+  optional string parent = 1;
+}
 
 // The last event of an edition's version of a stream, appended to every
 // fork by EditionAdminService.EndEdition: how event handlers learn the

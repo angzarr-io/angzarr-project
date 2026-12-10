@@ -37,7 +37,8 @@ service EditionAdminService {
   // End an edition: append an EditionEnded to each of its forked streams
   // not yet ended; nothing is removed (decision 14.129). Idempotent per
   // stream; OK only when every stream has ended, else UNAVAILABLE and the
-  // caller calls again.
+  // caller calls again. A caller not allowed to end editions is refused
+  // PERMISSION_DENIED.
   // docs/design/edition-meta-events.md §4 and §5.
   rpc EndEdition(EndEditionRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
@@ -47,16 +48,21 @@ service EditionAdminService {
   }
 }
 
-// What ForkStream takes: the stream and its fork point.
+// What ForkStream takes: the stream, its fork point and the edition it is
+// forked from.
 message ForkStreamRequest {
   // The stream, named in the edition to create or extend: aggregate, root,
-  // and edition (required, non-empty). Its main version is forked.
+  // and edition (required, non-empty).
   io.angzarr.v1.Cover stream = 1;
   // The fork point, always stated by the caller (decision 14.36): the
   // sequence the EditionCreated is appended at; 0 is the stream's start,
-  // and one above main's head is refused ABORTED
+  // and one above the parent's head is refused ABORTED
   // (docs/design/edition-meta-events.md §5).
   io.angzarr.v1.Sequence fork_sequence = 2;
+  // The edition the stream is forked from, its parent: unset is main. A set
+  // parent must hold the stream (ANGZARR_REASON_EDITION_NOT_FORKED) and
+  // must not be the stream's own edition (INVALID_ARGUMENT).
+  optional string parent = 3;
 }
 
 message ListEditionsRequest {}

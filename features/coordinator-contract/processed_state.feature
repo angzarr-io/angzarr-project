@@ -69,6 +69,18 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     And order "order-1" is purged
     Then order "order-1" holds tombstones at sequences 3 and 5
 
+  @C-1087
+  Scenario: An ended edition's stream may be purged
+    # Owner ruling R6, 2026-12-10 (decision 14.144): purging an ended
+    # edition's stream is allowed in the purge build variants; its
+    # EditionEnded is no bar to it.
+    Given order "order-1" holds events at sequences 0 to 1
+    And order "order-1" is forked into edition "what-if" with one event of its own
+    And edition "what-if" is ended
+    When the edition "what-if" of order "order-1" is purged
+    Then the purge succeeds, and the edition "what-if" of order "order-1" ends with a tombstone
+    And order "order-1" in main still holds events at sequences 0 to 1
+
   @C-0882
   Scenario: An edition's purge tombstones the edition and keeps its fork
     # A reader of the edition then reads main's events below the fork (they

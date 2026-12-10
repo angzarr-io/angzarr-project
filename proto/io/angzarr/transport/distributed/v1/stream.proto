@@ -76,17 +76,29 @@ message CorrelationFrom {
   optional string edition = 3;
 }
 
-// One aggregate, from a set of per-stream positions: every page of the
-// aggregate's streams on edition's timeline, from each listed stream's cursor
-// and from the start of any stream not listed; then live
-// (docs/design/queries-and-subscriptions.md §6).
+// One aggregate, from a set of per-stream positions, then live
+// (docs/design/queries-and-subscriptions.md §6). With no `edition`: every
+// page of the aggregate's streams in EVERY edition, main and each named
+// one, including editions forked after the subscription opened, each book's
+// cover naming its edition. With `edition`: that one edition's timeline
+// only.
 message AggregateFrom {
   // Required.
   string aggregate = 1;
-  // As CorrelationFrom.seen; each cursor's cover is of `aggregate`.
+  // As CorrelationFrom.seen, one cursor per stream (edition and root);
+  // each cursor's cover is of `aggregate`, and of `edition` when it is set.
   repeated StreamCursor seen = 2;
-  // The timeline, as CorrelationQuery.edition.
-  optional string edition = 3;
+  // One edition only: its streams, each read as the edition reads it (its
+  // ancestors' history up to each fork point, then its own). Unset: every
+  // edition.
+  OneEdition edition = 3;
+}
+
+// One edition's timeline in a subscription.
+message OneEdition {
+  // The edition's name; unset is main. A set name must be non-empty and a
+  // known edition (else NOT_FOUND).
+  optional string name = 1;
 }
 
 // One stream's position in a correlation or aggregate subscription.

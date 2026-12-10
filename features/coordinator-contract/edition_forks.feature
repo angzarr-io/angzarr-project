@@ -49,6 +49,27 @@ Feature: Editions are explicit per-stream forks
     And none of main's events at or after sequence 5 are in it
 
   @editions
+  @C-1083
+  Scenario: A stream forked from an edition reads that edition's timeline below its fork point, then its own events
+    # Owner ruling R4 addendum, 2026-12-10 (decision 14.142): an edition's
+    # parent may be another edition; EditionCreated names it.
+    Given "player" "p-1" is forked into edition "what-if" at sequence 5
+    And "player" "p-1" in edition "what-if" gains 2 events of its own
+    When ForkStream forks "player" "p-1" from edition "what-if" into edition "deeper" at fork_sequence 7
+    And "player" "p-1" in edition "deeper" gains 1 event of its own
+    And "player" "p-1" is loaded in edition "deeper"
+    Then the loaded history is main's events 0 to 4, edition "what-if"'s fork event at 5 and its event at 6, then edition "deeper"'s fork event at 7 and its own event at 8
+    And the fork event at 7 names its parent, edition "what-if"
+
+  @editions
+  @C-1084
+  Scenario: Forking from an edition that does not hold the stream is refused
+    Given "player" "p-1" is not forked into edition "what-if"
+    When ForkStream forks "player" "p-1" from edition "what-if" into edition "deeper" at fork_sequence 0
+    Then the request is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, naming edition "what-if"
+    And nothing is written
+
+  @editions
   @C-0631
   Scenario: A stream is forked once: forking it again is refused
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
@@ -267,6 +288,17 @@ Feature: Editions are explicit per-stream forks
     Given no fork event of edition "what-if" exists anywhere
     When EndEdition ends "what-if"
     Then the request is refused NOT_FOUND
+    And nothing is written
+
+  @editions
+  @C-1085
+  Scenario: A caller not allowed to end editions is refused PERMISSION_DENIED
+    # Owner ruling R5, 2026-12-10 (decision 14.143): a denied call is
+    # PERMISSION_DENIED, as every other denial.
+    Given "player" "p-1" is forked into edition "what-if" at sequence 5
+    And the caller is not allowed to end editions
+    When the caller's EndEdition ends "what-if"
+    Then the request is refused PERMISSION_DENIED
     And nothing is written
 
   @editions
