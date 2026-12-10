@@ -8,7 +8,9 @@ import "io/angzarr/v1/options.proto";
 // decision 14.74; the owner's ruling Q6). Plain messages, with the
 // (command) and (fact) declarations the tooling reads: the harness builds
 // the shipment process manager's steps by hand, with each language's
-// compensation tooling, and runs its rollback.
+// compensation tooling, and runs its rollback. The inventory and payment
+// aggregates are declared so that every command's and fact's emits names
+// an event its aggregate folds (decision 14.146).
 //
 // The shipment process manager (aggregate "shipment") handles events only and
 // has two steps, in order:
@@ -47,10 +49,12 @@ message ShipmentFailed {
 
 // The inventory's: "reserve stock" completed.
 message StockReserved {
+  option (io.angzarr.v1.event) = {component: "test.compensation.InventoryState"};
   string reservation_id = 1;
 }
 // The payment aggregate's: "charge payment" completed.
 message PaymentCharged {
+  option (io.angzarr.v1.event) = {component: "test.compensation.PaymentState"};
   string charge_id = 1;
 }
 // The shipping aggregate's: the shipment cannot finish.
@@ -110,12 +114,37 @@ message RefundPayment {
 
 // The inventory's: a reservation released, or its items restocked.
 message StockReleased {
+  option (io.angzarr.v1.event) = {component: "test.compensation.InventoryState"};
   string reservation_id = 1;
 }
 message ItemsRestocked {
+  option (io.angzarr.v1.event) = {component: "test.compensation.InventoryState"};
   string reservation_id = 1;
 }
 // The payment aggregate's: a charge refunded.
 message PaymentRefunded {
+  option (io.angzarr.v1.event) = {component: "test.compensation.PaymentState"};
   string charge_id = 1;
+}
+
+// --- the destinations' aggregates ---
+
+// The inventory aggregate (aggregate "inventory"): it folds StockReserved,
+// StockReleased and ItemsRestocked, the events its commands and facts emit.
+message InventoryState {
+  option (io.angzarr.v1.component) = {
+    component_name: "inventory"
+    aggregate: {aggregate: "inventory"}
+  };
+  repeated string reservation_ids = 1;
+}
+
+// The payment aggregate (aggregate "payment"): it folds PaymentCharged and
+// PaymentRefunded.
+message PaymentState {
+  option (io.angzarr.v1.component) = {
+    component_name: "payment"
+    aggregate: {aggregate: "payment"}
+  };
+  repeated string charge_ids = 1;
 }
