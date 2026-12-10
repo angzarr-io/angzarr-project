@@ -42,10 +42,11 @@ by its type, and the map, by its fields, so it carries no Diagnostic. It
 is a business answer, not an error: it travels in an OK answer's refused
 arm, never as a status (decision 14.124).
 
-## 3. Handler aborts and bugs
+## 3. Handler bugs
 
-A handler's ABORTED and every handler bug carry a diagnostic code and its
-args: an ABORTED's reason is the handler's own code; a handler bug's
+A handler never answers ABORTED, which is the coordinator's alone (the
+owner's ruling Q1, 2026-12-09): "re-read and decide again" is a typed
+refusal. Every handler bug carries a diagnostic code and its args: its
 reason is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, with the handler's own
 code and args as its cause (flattened as in §5; a panic's cause is
 `ANGZARR_REASON_HANDLER_PANICKED`), and what escaped stays in the

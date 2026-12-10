@@ -74,11 +74,10 @@ why (decisions 14.78, 14.101 and 14.107).
 - A retryable bug dead-lettered at its cap records the bug's own key and
   args, as last answered, never `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
   (decision 14.48, amended).
-- An asynchronous command (HandleAsync) answered with its handler's own
-  abort records that key and its args (decision 14.47), and one whose
-  expected sequence did not match records
-  `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`; one refused is the refusal
-  arm.
+- An asynchronous command (HandleAsync) whose expected sequence did not
+  match records `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`, and one in
+  conflict `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`; one refused is the
+  refusal arm.
 - An event handler's book (rejected_events) records the handler's bug's
   key: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
@@ -109,7 +108,7 @@ statuses are transient, every other status is not.
 ## 6. retry_count
 
 The retries after the first attempt (0 when it was tried once): of a
-retryable bug, or an event handler's ABORTED re-run, at its cap.
+retryable bug, or of a race lost at the race re-run cap.
 
 ## 7. Replay
 

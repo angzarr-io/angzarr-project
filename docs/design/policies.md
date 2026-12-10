@@ -141,8 +141,8 @@ for the policy's OWN source: the exact stream of its triggering event.
     nothing twice.
   - The fact is unrefusable, so compensation cannot loop.
   - Only a refusal reaches Translate. A status is no business answer:
-    ABORTED makes the runtime re-run the output under the capped backoff,
-    then dead-letter the book and alert; a fatal bug (INTERNAL, UNKNOWN,
+    a command that reaches the race re-run cap is dead-lettered and
+    alerted; a fatal bug (INTERNAL, UNKNOWN,
     DATA_LOSS) is dead-lettered and alerted at once; any other failure is
     a retryable bug, retried with exponential backoff and jitter up to a
     configured cap, then dead-lettered and alerted. Past the cap, or on a

@@ -81,15 +81,16 @@ four (decision 14.37):
               malformed request or one the runtime cannot serve as sent.
               Never retried; with no caller to answer, dead-lettered and
               alerted.
-  Immediate return: ABORTED, "re-read and re-decide": the coordinator's
-              ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH,
+  Immediate return: ABORTED, "re-read and re-decide", the
+              coordinator's alone: ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH,
               ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE or
-              ANGZARR_REASON_RETRY_CAP_EXHAUSTED, or a handler's own
-              ABORTED under its own key. Returned at once to an
-              outside caller, who re-reads and decides again; for an
-              event handler's output the runtime is the caller,
-              re-running it under the capped backoff below, then
-              dead-lettering it and alerting.
+              ANGZARR_REASON_RETRY_CAP_EXHAUSTED. A handler never
+              answers ABORTED: a handler that wants its caller to
+              re-read and decide again refuses with a typed refusal
+              its command declares. Returned at once to an outside
+              caller, who re-reads and decides again. An event
+              handler's output carries no expected sequence, so only
+              the race cap reaches it, and it follows §4.
   Bug, fatal: INTERNAL, UNKNOWN, DATA_LOSS (a handler bug is INTERNAL
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
               cause; an undeclared refusal or output is INTERNAL too).
@@ -115,7 +116,7 @@ which receives refusals only.
 The retryable statuses are not interchangeable: UNAVAILABLE means resend;
 DEADLINE_EXCEEDED means resend only if the call is idempotent (an input
 is, by its id); RESOURCE_EXHAUSTED means wait longer before resending;
-ABORTED means re-read and re-decide. An event handler's step that reaches
+and ABORTED, the coordinator's, means re-read and re-decide. An event handler's step that reaches
 the cap, or fails as a fatal bug, moves or keeps the handler's position
 as its bug setting says (on_policy_bug).
 

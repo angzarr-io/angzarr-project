@@ -107,8 +107,9 @@ answer (decision 14.124):
     command lists in its refuses. The refusing domain records nothing;
   - every other outcome is a status, its key and args (decision 14.37): a
     bug (ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and the router's other bug
-    keys; [command-handling.md](command-handling.md) §3), or a handler's
-    own re-run request, ABORTED under its own key and args.
+    keys; [command-handling.md](command-handling.md) §3). A handler never
+    answers ABORTED, which is the coordinator's alone; "re-read and
+    decide again" is a typed refusal.
 ```
 
 A refusal is final, never retried. A refusal of a type the command does
