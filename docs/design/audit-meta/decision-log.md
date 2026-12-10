@@ -6678,5 +6678,15 @@ stays the default".
   further.
 - **Subscribe stays** (with its domain target) the broker-free catch-up
   path and the browser path (14.128).
-- **Open consequences, to settle:** the wasm32 build of angzarr-embedded
-  (NATS cannot run there), and `nats-server` for tests, hooks and CI.
+- **The bus interface stays clean and broker-neutral:** angzarr-bus's
+  transport port must keep fitting NATS, an in-process bus, Kafka,
+  RabbitMQ and the like, so another adapter can be added without changing
+  the port. Only the NATS adapter is built for now.
+- **wasm32:** embedded's core stays wasm-clean behind the transport port;
+  the NATS adapter is a native-only crate the application wires in. The
+  wasm gate keeps proving the core compiles; a wasm application has no bus
+  until one is needed.
+- **Tests:** for now a test fixture spawns a pinned `nats-server` binary
+  (one per test process, random port, temporary JetStream directory),
+  fetched by a `just` recipe and installed at the same pin in CI. This is
+  not the long-term approach; it stands until a better one is ruled.
