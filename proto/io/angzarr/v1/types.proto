@@ -222,10 +222,13 @@ message EventMeta {
   // producing input's kind (decision 14.102): its id, the deduplication key
   // on the stream (docs/design/identity-and-streams.md §7), and its
   // provenance, so the store holds the whole causation chain (decision
-  // 14.127).
+  // 14.127). A process manager's own event is caused by the event that
+  // triggered it (the owner's ruling, 2026-12-10); its arm is numbered 6
+  // because a oneof's arms share EventMeta's numbers and 3 to 5 are taken.
   oneof causation {
     CommandCause command = 1;
     FactCause fact = 2;
+    EventCause event = 6;
   }
   // The producing input's correlation. Never unset on a persisted event.
   UUID correlation_id = 3;
@@ -264,6 +267,20 @@ message FactCause {
     FactOrigin external = 2;
     Produced produced = 3;
   }
+}
+
+// An event's cause when a process manager answered it: the event that
+// triggered the process manager, which takes events only (the owner's
+// ruling, 2026-12-10). No input id: the process manager's position on the
+// source stream deduplicates (docs/design/identity-and-streams.md §7.2).
+message EventCause {
+  Cover stream = 1; // The triggering event's stream (domain, edition, root)
+  Sequence sequence = 2; // The triggering event's EventPage.sequence, part included
+  // The process manager's provenance: causation the triggering event (as
+  // stream and sequence name it), component the process manager's
+  // registered name, depth the triggering event's depth + 1
+  // (docs/design/identity-and-streams.md §6.3).
+  Produced produced = 3;
 }
 // endregion
 
