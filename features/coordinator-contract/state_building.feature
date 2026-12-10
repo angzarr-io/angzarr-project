@@ -218,9 +218,9 @@ Feature: State Building - Aggregate State Reconstruction
   Scenario Outline: The coordinator stamps when it accepted the input on the delivery
     Given the coordinator's clock reads "2026-10-28T12:00:00Z"
     When <input> is accepted for an "order" aggregate
-    # One call for commands and facts (decision 14.98): the request is a
-    # HandleRequest, its recorded_at stamped before the handler runs.
-    Then the HandleRequest delivered to business code has recorded_at "2026-10-28T12:00:00Z"
+    # Handle for a command, Record for a fact (decision 14.121): either
+    # request's recorded_at is stamped before the handler runs.
+    Then the request delivered to business code has recorded_at "2026-10-28T12:00:00Z"
 
     Examples:
       | input                      |

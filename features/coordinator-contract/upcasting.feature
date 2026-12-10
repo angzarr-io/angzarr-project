@@ -96,11 +96,11 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting @input_upcasting @process_manager
   @C-0680
   Scenario: A process manager's start rule judges the upcast type
-    Given a "Fulfillment" process manager whose starting input is StartFulfillment
-    And the "Fulfillment" upcaster sidecar upcasts StartFulfillmentV1 to StartFulfillment
-    When a client sends StartFulfillmentV1 for a root with no instance
+    Given a "Fulfillment" process manager whose starting event is OrderPlaced of "order"
+    And the "order" upcaster sidecar upcasts OrderPlacedV1 to OrderPlaced
+    When order "order-1" holds an OrderPlacedV1 for a correlation with no instance
     Then the coordinator starts an instance
-    And business code is handed a StartFulfillment
+    And business code is handed an OrderPlaced
 
   # Decision 14.39; the key: decision 14.51, a retryable failure carries
   # one.

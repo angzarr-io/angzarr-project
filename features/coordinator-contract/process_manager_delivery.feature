@@ -1,156 +1,97 @@
-Feature: Process manager delivery - a process manager is a domain, behind its own coordinator
-  A process manager is one component, served by its own business process
-  behind its own coordinator, exactly as an aggregate is (decision 14.31).
-  Its inputs are commands, which it may refuse, and facts, which it never
-  refuses; its root is the one its input's cover names (by convention a
-  policy sets it to its trigger's correlation; decision 14.36). Which inputs
-  may start an instance is the PM's declaration,
-  ProcessManagerDecl.starting_types, copied into its descriptor (decision
-  14.91); an input for a root with no instance, of any other type, is not
-  delivered: a command is refused, a fact dead-lettered and its sender
-  answered INTERNAL ANGZARR_REASON_FACT_DEAD_LETTERED
-  (docs/design/process-managers.md §4; decision 14.100). It subscribes to no
-  domain: policies turn other domains' events into commands and facts to it
-  (decision 14.69). It records
-  only its own events and sends no commands. The correlation ids below are
+Feature: Process manager delivery - an event handler with its own state and its own stream
+  A process manager handles EVENTS ONLY, from one or more source domains,
+  and never takes a command or a fact (decision 14.118). It is handed one
+  stream's book of events with its instance's state, and answers its own
+  events, recorded on its own stream, and the commands and facts it sends,
+  each naming the event that caused it. Its instance is the one its
+  triggering event's correlation names. Which events may start an instance
+  is its declaration, ProcessManagerDecl.starting_types, copied into its
+  descriptor (decision 14.132). Its outputs use a transactional outbox:
+  written in the same write as its own events, sent after, and found again
+  rather than decided again on a re-run (decision 14.118). Each output's
+  provenance is produced, so it never carries an expected sequence
+  (decision 14.122). A refusal of a command it sent comes back to its
+  refusal callback (policy_refusal.feature). The correlation ids below are
   UUIDs, as in every scenario (decision 14.18).
+
+  Background:
+    Given a process manager "Fulfillment" owning domain "fulfillment", handling OrderPlaced of "order" and PaymentCaptured of "payment"
+    And its starting_types lists OrderPlaced
+
+  @process_manager
+  @C-0997
+  Scenario: Events of several domains reach the one instance of their correlation, with its state
+    Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000010" in state "awaiting payment"
+    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000010"
+    Then "Fulfillment" is handed that PaymentCaptured event with its state "awaiting payment"
+    And its answer's events are appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000010"
+
+  @process_manager @pm_start
+  @C-0998
+  Scenario: A starting event for a correlation with no instance starts one, with an empty state
+    Given "Fulfillment" has no instance for correlation "0192a6b0-0000-7000-8000-000000000011"
+    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000011"
+    Then "Fulfillment" is handed that OrderPlaced event with an empty state
+    And its answer's events are appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000011"
 
   @process_manager
   @C-0578
-  Scenario: Two process managers told of one event each get their own delivery and state
-    Given process managers "Fulfillment" and "Billing", each behind its own coordinator
-    And a policy from "order" to "Fulfillment"'s domain and a policy from "order" to "Billing"'s domain, each turning OrderPlaced into a command
-    And "Fulfillment" has state "awaiting stock" and "Billing" has state "awaiting payment" at the order's root
-    When an OrderPlaced event is recorded for order "order-1"
-    Then "Fulfillment"'s coordinator delivers its command to "Fulfillment" with its state "awaiting stock"
-    And "Billing"'s coordinator delivers its command to "Billing" with its state "awaiting payment"
+  Scenario: Two process managers handling one event each get their own delivery and state
+    Given a process manager "Billing" owning domain "billing", handling OrderPlaced of "order"
+    And "Fulfillment" is in state "awaiting stock" and "Billing" in state "awaiting payment" for correlation "0192a6b0-0000-7000-8000-000000000012"
+    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000012"
+    Then "Fulfillment" is handed it with its state "awaiting stock" and "Billing" with its state "awaiting payment"
     And each answer's events are appended to that process manager's own stream
-    And each answer's state is stored for that process manager alone
 
-  # ===========================================================================
-  # Starting an instance (ruling B1, adapted)
-  # ===========================================================================
+  @process_manager @pm_output
+  @C-0999
+  Scenario: A process manager sends its commands itself, each with produced provenance and no expected sequence
+    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
+    When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-000000000013"
+    Then "inventory" "inv-7" handles ReserveStock
+    And the ReserveStock command's provenance is produced, naming the OrderPlaced event of order "order-1" at sequence 3 and the component "Fulfillment"
+    And it carries no Handling and the correlation "0192a6b0-0000-7000-8000-000000000013"
 
-  @process_manager @pm_start
-  @C-0592
-  Scenario: A starting command for a root with no instance starts an instance
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And "Fulfillment" has no instance at root "0192a6b0-0000-7000-8000-000000000010"
-    When a StartFulfillment command is sent to "fulfillment" root "0192a6b0-0000-7000-8000-000000000010"
-    Then "Fulfillment"'s coordinator delivers the command to "Fulfillment" with an empty state
-    And the events are appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000010"
-
-  @process_manager @pm_start
-  @C-0593
-  Scenario: A non-starting fact for a root with no instance is dead-lettered, its sender answered INTERNAL
-    # Owner's ruling (decision 14.69): dead-lettered, never skipped; a fact
-    # is never refused, so its sender is answered INTERNAL
-    # ANGZARR_REASON_FACT_DEAD_LETTERED, never retried (decision 14.100).
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And "Fulfillment" also takes a FulfillmentTimedOut fact, which its starting_types does not list
-    And "Fulfillment" has no instance at root "0192a6b0-0000-7000-8000-000000000011"
-    When a FulfillmentTimedOut fact is sent to "fulfillment" root "0192a6b0-0000-7000-8000-000000000011"
-    Then "Fulfillment" is not called
-    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000011"
-    And the fact is dead-lettered with reason ANGZARR_REASON_PM_NO_INSTANCE, naming its stream and type_url, and an alert is raised
-    And the sender is answered INTERNAL with reason ANGZARR_REASON_FACT_DEAD_LETTERED, cause ANGZARR_REASON_PM_NO_INSTANCE
-
-  @process_manager @pm_start
-  @C-0594
-  Scenario: A non-starting input for a root with an instance is delivered
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And "Fulfillment" also takes a RecordStockReserved command, which its starting_types does not list
-    And "Fulfillment" has an instance at root "0192a6b0-0000-7000-8000-000000000012" with state "awaiting stock"
-    When a RecordStockReserved command is sent to "fulfillment" root "0192a6b0-0000-7000-8000-000000000012"
-    Then "Fulfillment"'s coordinator delivers the command to "Fulfillment" with its state "awaiting stock"
-
-  @process_manager @pm_start
-  @C-0595
-  Scenario: A non-starting command for a root with no instance is refused
-    # Owner's ruling, decision 14.31: refused, recording nothing; a fact
-    # is dead-lettered instead (C-0593).
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And "Fulfillment" also takes a RecordStockReserved command, which its starting_types does not list
-    And "Fulfillment" has no instance at root "0192a6b0-0000-7000-8000-000000000013"
-    When a client sends a RecordStockReserved command to "fulfillment" root "0192a6b0-0000-7000-8000-000000000013"
-    Then the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_PM_NO_INSTANCE, naming its stream and type_url
-    And "Fulfillment" is not called
-    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000013"
-
-  # ===========================================================================
-  # Commands and facts, as for any domain
-  # ===========================================================================
-
-  @process_manager @pm_input
-  @C-0596
-  Scenario: A process manager may refuse a command, and records nothing
-    Given a process manager "Fulfillment" owning domain "fulfillment" with an instance at root "0192a6b0-0000-7000-8000-000000000014" that is completed
-    And "Fulfillment"'s CancelFulfillment lists the refusal AlreadyCompleted, declared FAILED_PRECONDITION, and refuses with it once completed
-    When a client sends a CancelFulfillment command to "fulfillment" root "0192a6b0-0000-7000-8000-000000000014"
-    Then the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_COMMAND_REFUSED, refusal_type AlreadyCompleted, and the AlreadyCompleted object in the status details
-    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000014"
+  @process_manager @pm_outbox
+  @C-1000
+  Scenario: A process manager's outputs are written with its own events, and sent after a crash without being decided again
+    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
+    And the coordinator records FulfillmentStarted and the ReserveStock output in one write, then crashes before sending it
+    When the coordinator restarts
+    Then the ReserveStock command is sent to "inventory" "inv-7" once
+    And "Fulfillment" is not handed the OrderPlaced event again
+    And stream "fulfillment" holds FulfillmentStarted once
 
   @process_manager @pm_dedup
-  @C-0597
-  Scenario: A redelivered command is answered from its stored events, before the handler runs
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And a StartFulfillment command with command_id "0192a6b0-0000-7000-8000-0000000000c2" has been applied by "Fulfillment" at root "0192a6b0-0000-7000-8000-000000000015"
-    When the same command is sent again
-    Then "Fulfillment" is not called
-    And the sender is answered DUPLICATE with the stored events
+  @C-1001
+  Scenario: An event redelivered to a process manager is handled once
+    Given "Fulfillment" has handled the OrderPlaced event at sequence 0 of order "order-1"
+    When the bus delivers that OrderPlaced event again
+    Then "Fulfillment" is not handed it
+    And no output is sent again
 
-  # C-0598 (an input naming another instance than its correlation refused)
-  # is retired: a PM instance's root is its correlation by default only,
-  # and an input whose correlation differs from its cover's root is
-  # delivered to that root, keeping its correlation (decision 14.36;
-  # policy_addressing.feature, C-0659).
+  @process_manager @pm_output
+  @C-1002
+  Scenario: An output whose type the process manager does not list in its sends is a bug
+    Given "Fulfillment"'s sends lists ReserveStock only
+    And "Fulfillment" answers OrderPlaced with a CreateShipment command for "shipping"
+    When order "order-1" records OrderPlaced
+    Then "Fulfillment"'s answer fails INTERNAL with reason ANGZARR_REASON_UNDECLARED_OUTPUT, naming component "Fulfillment" and output_type CreateShipment
+    And nothing is appended to stream "fulfillment" and nothing is sent
+    And the OrderPlaced event is dead-lettered with that reason as rejected_events, and an alert is raised
 
   @process_manager @pm_failure
   @C-0599
-  Scenario: A failing fact handler dead-letters the fact and raises an alert
-    Given a process manager "Fulfillment" owning domain "fulfillment" with an instance at root "0192a6b0-0000-7000-8000-000000000017"
-    And "Fulfillment"'s FulfillmentTimedOut handler fails with INTERNAL
-    When a client sends a FulfillmentTimedOut fact to "fulfillment" root "0192a6b0-0000-7000-8000-000000000017"
-    Then the fact is dead-lettered as rejected_command, its reason the handler failure's key, and an alert is raised
-    And the client is answered INTERNAL with reason ANGZARR_REASON_FACT_DEAD_LETTERED, naming the stream and its cause
+  Scenario: A process manager that fails is dead-lettered with the events it could not handle
+    Given "Fulfillment"'s handler fails INTERNAL
+    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000017"
+    Then the OrderPlaced event is dead-lettered as rejected_events, its reason the handler failure's key, its source_component_kind COMPONENT_KIND_PROCESS_MANAGER, and an alert is raised
     And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000017"
-
-  # ===========================================================================
-  # Policies in and out
-  # ===========================================================================
-
-  @process_manager @pm_policy_in
-  @C-0600
-  Scenario: Another domain's event reaches a process manager only through a policy
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And no policy translates from "order" to "fulfillment"
-    When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000018" is recorded for order "order-1"
-    Then "Fulfillment" is not called
-
-  @process_manager @pm_policy_in
-  @C-0601
-  Scenario: A policy's command whose root is its trigger's correlation reaches that instance
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And a policy "OrderToFulfillment" translating from "order" to "fulfillment" that builds StartFulfillment from OrderPlaced, setting its root to the trigger's correlation
-    When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000019" is recorded for order "order-1"
-    Then "Fulfillment" handles StartFulfillment on stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000019"
-    And the events record the command cause with the reaction's derived command_id
-
-  @process_manager @pm_dedup
-  @C-0602
-  Scenario: A policy re-run sends the same command id, which the process manager answers DUPLICATE
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose starting_types lists StartFulfillment
-    And a policy "OrderToFulfillment" translating from "order" to "fulfillment" that builds StartFulfillment from OrderPlaced
-    And "Fulfillment" has applied the policy's command for the OrderPlaced event at sequence 0 of order "order-1"
-    When the policy is run again over that OrderPlaced event
-    Then the policy's command carries the same command_id as before
-    And "Fulfillment" is not called
 
   @process_manager @pm_output
   @C-0603
-  Scenario: A process manager's decision reaches another domain through a policy
-    Given a process manager "Fulfillment" owning domain "fulfillment" that records ShipmentRequested on StartFulfillment
-    And a policy "FulfillmentToShipping" translating from "fulfillment" to "shipping" that builds a CreateShipment command from ShipmentRequested
-    When a StartFulfillment command with correlation "0192a6b0-0000-7000-8000-00000000001a" is sent to "fulfillment" root "0192a6b0-0000-7000-8000-00000000001a"
-    Then "Fulfillment" sends no command
-    And "FulfillmentToShipping" delivers CreateShipment to "shipping" with correlation "0192a6b0-0000-7000-8000-00000000001a"
+  Scenario: A process manager's own events reach other handlers like any domain's
+    Given "Fulfillment" answers OrderPlaced with a ShipmentRequested event
+    And a projector "FulfillmentBoard" of domain "fulfillment"
+    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-00000000001a"
+    Then "FulfillmentBoard" is handed the ShipmentRequested event of stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001a"

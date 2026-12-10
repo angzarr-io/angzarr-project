@@ -5,17 +5,16 @@ Feature: Dead letter queue routing
   is its payload and its one statement of why (decisions 14.78, 14.101 and
   14.107; docs/design/dead-letters.md):
 
-  - the payload, one of: rejected_command (a client's command or fact, its
-    ids assigned), rejected_reaction (a policy's output or refusal fact, as
-    delivered; decision 14.79), rejected_events (the events a policy or
-    projector failed on), or failed_edition_removal (the stream's Cover);
-  - why, exactly one of: refusal (a typed refusal of an asynchronous
-    command, packed; its key implied, ANGZARR_REASON_COMMAND_REFUSED, its
-    type the Any's type URL, its args its fields), reason (every other
-    failure: a Diagnostic, a key and its args, never rendered text;
-    decision 14.37), or transport (a transport's own why, packed, its key
-    implied by its type: today the distributed transport's
-    PayloadRetrievalFailed, key DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE);
+  - the payload, one of: rejected_command (a command, a client's or one an
+    event handler sent, its ids assigned), or rejected_events (the events a
+    policy, process manager or projector failed on);
+  - why, exactly one of: refusal (a typed refusal of a command no caller
+    waited for, packed: its type is the Any's type URL, its args its
+    fields), reason (every other failure: a Diagnostic, a key and its args,
+    never rendered text; decision 14.37), or transport (a transport's own
+    why, packed, its key implied by its type: today the distributed
+    transport's PayloadRetrievalFailed, key
+    DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE);
   - retry_count (the retries after the first attempt), occurred_at, and
     the producing component's name and kind (source_component,
     source_component_kind: COMPONENT_KIND_AGGREGATE, _POLICY,
@@ -26,31 +25,36 @@ Feature: Dead letter queue routing
   wraps the entry with the captured stack trace only (decision 14.107: no
   metadata, and a claim check's retrieval failure is the transport arm).
 
-  Sources of dead letters:
-  - asynchronous commands refused, by the coordinator's expected-sequence
-    check or by business code with a typed refusal (the refusal arm);
-  - work with no caller waiting, and facts, at the race re-run cap
-    (ANGZARR_REASON_RETRY_CAP_EXHAUSTED);
+  Sources of dead letters, all of them work no caller waits for:
+  - asynchronous commands that failed the expected-sequence check
+    (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH) or that business code
+    refused with a typed refusal (the refusal arm);
+  - commands at the race re-run cap (ANGZARR_REASON_RETRY_CAP_EXHAUSTED;
+    decision 14.120);
   - retryable bugs at the retry cap, under their own key as last answered;
-  - policy and projector handler failures, once retries are exhausted or
-    at once for a fatal bug;
+  - policy, process manager and projector handler failures, once retries
+    are exhausted or at once for a fatal bug;
   - claim-check payloads that cannot be retrieved, at the retry cap (the
     transport arm).
 
-  Compensation is no longer part of the contract (RM-2), so its sources are
-  gone: C-0448 (a compensation handler's RevocationResponse sending the
-  rejected command to the dead letter queue) is retired.
+  A fact is never dead-lettered (decision 14.120; fact_flow.feature).
 
-  @C-0443
-  Scenario: A queued command with a stale expected sequence is dead-lettered with the coordinator's refusal
+  @C-0996
+  Scenario Outline: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch key
+    # Decision 14.122: staleness is a status, behind and ahead alike, never
+    # a refusal; with no caller waiting it is dead-lettered.
     Given an "order" aggregate "order-1" at next_sequence 3
-    When a ChangeShippingAddress command with expected sequence 1 and correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07" is sent asynchronously
+    When a ChangeShippingAddress command with expected sequence <expected> and correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07" is sent asynchronously
     Then a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the rejected command
-    And the dead letter's command is addressed to domain "order" root "order-1" with correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07"
-    And the dead letter's why is the refusal arm, an ExpectedSequenceMismatch with expected 1 and head 3
+    And the dead letter carries the rejected command, addressed to domain "order" root "order-1" with correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07", its Handling as sent
+    And the dead letter's why is the reason arm, code ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, arg expected "<expected>" and arg actual "3"
+    And the dead letter's why has no refusal arm
     And the dead letter's source_component_kind is COMPONENT_KIND_AGGREGATE
-    And the dead letter has occurred_at set
+
+    Examples:
+      | expected |
+      | 1        |
+      | 7        |
 
   @C-0738
   Scenario: A command whose business process cannot be reached is dead-lettered at the retry cap with the unavailable key
@@ -84,11 +88,6 @@ Feature: Dead letter queue routing
     And the dead letter's retry_count is 2
     And an alert is raised
     And no events are persisted
-
-  # C-0739 (a decision past the router's step limit dead-lettered under the
-  # step-limit key) is retired: Emit has no step cap and no key
-  # for one; a step that always continues is a handler bug with no framework
-  # guard (decision 14.104; docs/design/command-handling.md §9).
 
   @C-0444
   Scenario: A policy that keeps failing is dead-lettered with the events it could not process
@@ -156,27 +155,6 @@ Feature: Dead letter queue routing
     And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, arg cause INVENTORY_UNAVAILABLE and arg cause.sku "sku-1"
     And no field of the dead letter carries the text "inventory service down"
 
-  @C-0730
-  Scenario: An asynchronous command ahead of the stream is dead-lettered with the refusal arm
-    # Decision 14.94: one refusal, ahead or behind; decision 14.101: the
-    # refusal arm, its key implied.
-    Given an "order" aggregate "order-1" at next_sequence 3
-    When a ChangeShippingAddress command with expected sequence 7 is sent asynchronously
-    Then a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the rejected command
-    And the dead letter's why is the refusal arm, an ExpectedSequenceMismatch with expected 7 and head 3
-    And the refusal's type URL names io.angzarr.v1.ExpectedSequenceMismatch
-    And the dead letter's why has no reason arm
-
-  @C-0731
-  Scenario: An asynchronous command behind the stream is dead-lettered with the same refusal
-    Given an "order" aggregate "order-1" at next_sequence 3
-    When a ChangeShippingAddress command with expected sequence 1 is sent asynchronously
-    Then a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the rejected command, its Handling as sent with expected sequence 1
-    And the dead letter's why is the refusal arm, an ExpectedSequenceMismatch with expected 1 and head 3
-    And the dead letter's why has no reason arm
-
   @C-0732
   Scenario: An asynchronous command dead-lettered at the race re-run cap carries the cap key and its retry count
     # Decision 14.48: retry_count is the retries, the attempts arg less the
@@ -197,7 +175,7 @@ Feature: Dead letter queue routing
   Scenario: An asynchronous command refused with a typed refusal keeps the refusal object as its why
     # Decision 14.101: the refusal arm holds the object whole, as the wire
     # carried it; its type is the Any's own type URL, its key implied.
-    Given a "wallet" aggregate whose HoldFunds names the refusal InsufficientFunds, declared FAILED_PRECONDITION, and refuses with InsufficientFunds with available 200 and requested 500 when funds are short
+    Given a "wallet" aggregate whose HoldFunds names the refusal InsufficientFunds, and refuses with InsufficientFunds with available 200 and requested 500 when funds are short
     When a HoldFunds command for 500 on wallet "p-1" is sent asynchronously
     Then a dead letter is published to "angzarr.dlq.wallet"
     And the dead letter carries the rejected command

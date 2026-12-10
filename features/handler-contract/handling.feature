@@ -1,10 +1,13 @@
-Feature: Handling a delivered command - versions, unknown types, outcomes and Emit
+Feature: Handling a delivered command or fact - versions, unknown types, answers and Emit
   What the client library's router does around business code when the
-  coordinator delivers a command or a fact through the one call,
-  CommandHandlerService.Handle (decision 14.98): it reports the business
-  binary's version, picks the handler, folds the state it is given, and
-  answers success only, every other outcome a gRPC error status (decision
-  14.95). It never upcasts: the coordinator has already brought every
+  coordinator delivers a command through CommandHandlerService.Handle or a
+  fact through CommandHandlerService.Record (two verbs, decision 14.121): it
+  reports the business binary's version, picks the handler, folds the state
+  it is given, and answers. A business answer is an OK answer: Handle's is
+  accepted (the events and the state) or refused (the typed refusal), and
+  Record's is accepted only, so a refused fact cannot be expressed. A status
+  means there is no business answer: a bug, infrastructure trouble, a bad
+  request (decision 14.124). It never upcasts: the coordinator has already brought every
   payload and event up to date through the component's upcaster sidecar
   (decision 14.39; coordinator-contract/upcasting.feature), and has dropped
   the pages the delivered snapshot covers (decision 14.40). It never
@@ -13,11 +16,11 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
   and 14.94). With this tier's other features it is the router's complete
   contract, run against every router (the Rust one and the Python one).
 
-  The request (io.angzarr.handler.v1.HandleRequest) carries the input book
-  (its Command or Fact arm), the stream's history, when the input was
-  accepted and, for a policy's input, its trigger. The answer
-  (HandleResponse) carries the events as payloads, the state after them and
-  the rules version, and nothing the coordinator stamps (decision 14.78).
+  The request carries the input book (a CommandBook for Handle, a
+  ReferenceBook for Record, each page with its provenance), the stream's
+  history and when the input was accepted. The answer carries the events as
+  payloads, the state after them and the rules version, or the refusal, and
+  nothing the coordinator stamps.
 
   The business binary's version is fixed when it is built. The library
   gives it when the coordinator asks the process to describe its
@@ -45,10 +48,10 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     Then the answer reports rules version "1.4.2+build.7"
 
   @rules_version
-  @C-0534
+  @C-0962
   Scenario: A process manager's answer reports its build version
     Given a "fulfillment" process manager built as version "2.0.1"
-    When the process manager handles a StartFulfillment command
+    When the process manager handles an OrderPlaced event
     Then the answer reports rules version "2.0.1"
 
   @rules_version
@@ -82,29 +85,14 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
   @C-0570
   Scenario Outline: Every answer carries the state after the delivery, whether or not business code asks
     Given business code that never mentions snapshots
-    When <delivery> is handled over ItemAdded "pear"
+    When <delivery> over ItemAdded "pear"
     Then the answer carries the order state with <items> as its state
 
     Examples:
-      | delivery                                            | items                             |
-      | AddItem "apple"                                     | items "pear" and "apple"          |
-      | a command that business code answers with no events | item "pear"                       |
-      | a fact ItemDelivered "apple"                        | item "pear" and "apple" delivered |
-
-  @snapshot_source
-  @C-0571
-  Scenario Outline: A process manager's answer always carries its process state
-    # The answer is payloads, the state and the rules version (decision
-    # 14.78): its events are payloads alone, so none carries a state.
-    Given a "fulfillment" process manager built as version "2.0.1"
-    When the process manager handles a StartFulfillment command <writing>
-    Then the answer's state is the process manager's state after the command
-    And the answer's events are <events>
-
-    Examples:
-      | writing                               | events                                       |
-      | and writes a FulfillmentStarted event | one FulfillmentStarted payload, nothing else |
-      | without writing a process event       | empty                                        |
+      | delivery                                                       | items                             |
+      | AddItem "apple" is handled                                     | items "pear" and "apple"          |
+      | a command that business code answers with no events is handled | item "pear"                       |
+      | a fact ItemDelivered "apple" is recorded                       | item "pear" and "apple" delivered |
 
   # ===========================================================================
   # Unknown types
@@ -120,55 +108,50 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     And business code is not invoked
 
   # ===========================================================================
-  # The conflict nonce and the COMMUTATIVE units: retired
-  # ===========================================================================
-
-  # C-0541 to C-0550 (STRICT's absent window, the AGGREGATE_HANDLES nonce and
-  # the COMMUTATIVE unit sets the router reported) are retired: the
-  # coordinator has no conflict concept, so there is no resolution, window,
-  # nonce, unit or report to deliver or answer (decision 14.92, the owner's
-  # decision 47). A command's expected sequence is the coordinator's check,
-  # before Handle is called (decision 14.94;
-  # coordinator-contract C-0717): business code decides on the current state.
-
-  # ===========================================================================
-  # Outcomes: success is the answer, everything else a gRPC status
-  # (decision 14.95, reversing decision 46's Q2; AIP-193, decision 14.37)
+  # Answers: a business answer is OK; a status means no business answer
+  # (decision 14.124)
   # ===========================================================================
 
   @outcomes
-  @C-0843
-  Scenario Outline: Every outcome but success is a gRPC error status, never an answer
-    # HandleResponse is success only: events, state and rules version.
-    # There is no refusal, abort or result arm to fill in.
+  @C-0964
+  Scenario: A refusal is an OK answer carrying the typed refusal
+    Given business code refuses AddItem with the refusal object ItemOutOfStock with item "apple" and on_hand 0
+    When AddItem "apple" is handled over no prior events
+    Then the answer is refused, carrying the ItemOutOfStock with item "apple" and on_hand 0
+    And the call does not fail
+    And no events are answered
+
+  @outcomes
+  @C-0965
+  Scenario Outline: An outcome with no business answer is a gRPC error status, never an answer
     Given business code for AddItem <outcome>
     When AddItem "apple" is handled over no prior events
     Then the call fails with status <status> and reason <reason>
-    And no HandleResponse is answered
+    And neither an accepted nor a refused answer is given
 
     Examples:
-      | outcome                                                                        | status              | reason                                 |
-      | refuses with the refusal object ItemOutOfStock with item "apple" and on_hand 0 | FAILED_PRECONDITION | ANGZARR_REASON_COMMAND_REFUSED         |
-      | asks for a re-run with code PRICE_MOVED and arg item "apple"                   | ABORTED             | PRICE_MOVED                            |
-      | fails with an unclassified error                                               | INTERNAL            | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | outcome                                          | status   | reason                                 |
+      | fails with an unclassified error                 | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | fails with code LEDGER_OFFLINE and arg ledger "main" | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @outcomes
   @C-0844
-  Scenario: A successful answer carries only what business code decided
+  Scenario: An accepted answer carries only what business code decided
     When AddItem "apple" is handled over no prior events
-    Then the answer's events are one ItemAdded "apple" payload
+    Then the answer is accepted
+    And the answer's events are one ItemAdded "apple" payload
     And the answer carries the order state with item "apple" as its state
     And the answer reports rules version "1.4.2+build.7"
     And the answer carries no cover, no sequence, no command id and no event metadata
 
   @outcomes
   @C-0845
-  Scenario Outline: A fact's handling never refuses: any error it answers is a bug's status
-    # Only a command's handling may refuse (decision 14.98); any error
-    # status for a fact is a bug (decision 14.72), which the coordinator
-    # dead-letters (coordinator-contract fact_flow.feature).
+  Scenario Outline: Recording a fact never refuses: any error it answers is a bug's status
+    # Record's answer has no refused arm (decision 14.121); its sender
+    # retries a failed fact (decision 14.120; coordinator-contract
+    # fact_flow.feature).
     Given business code for the fact ItemDelivered <fails>
-    When a fact ItemDelivered "apple" is handled over no prior events
+    When a fact ItemDelivered "apple" is recorded over no prior events
     Then the call fails with status <status> and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And the refusal's error info carries <cause>
     And the answer carries no refusal_type and no status details
@@ -185,7 +168,7 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     # The conversion is explicit, with no blanket From (decision 14.110): a
     # refusal passed through it is no longer a refusal.
     Given business code for the fact ItemDelivered fails by passing the refusal object ItemOutOfStock with item "apple" and on_hand 0 through Bug::from_error
-    When a fact ItemDelivered "apple" is handled over no prior events
+    When a fact ItemDelivered "apple" is recorded over no prior events
     Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And the refusal's error info carries cause "orders.v1.ItemOutOfStock", the refusal's key
     And the answer carries no refusal_type and no status details
@@ -194,26 +177,12 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
   # Refusals are typed only (decision 14.95)
   # ===========================================================================
 
-  # C-0667 (an untyped business rejection crossing as its own code and args
-  # under a business status) is retired: refusals are typed only, and
-  # Refusal has no untyped arm (decision 14.95). A domain's own key now
-  # travels only as a re-run (ABORTED, C-0679) or as a bug (C-0672, C-0846).
-
-  @error_keys
-  @C-0668
-  Scenario: A typed refusal is its refusal object: its type is the key, its fields the map
-    Given business code refuses AddItem with the refusal object ItemOutOfStock with item "apple" and on_hand 0
-    When AddItem "apple" is handled over no prior events
-    Then the command is refused FAILED_PRECONDITION with reason ANGZARR_REASON_COMMAND_REFUSED, which is also its status message
-    And the refusal's error info carries refusal_type "orders.v1.ItemOutOfStock"
-    And the refusal's status details carry the ItemOutOfStock with item "apple" and on_hand 0
-
   @error_keys @typed_refusals
   @C-0846
   Scenario: A rejection that is not a typed refusal crosses as a bug, never as a business status
     # A command whose refuses names nothing cannot refuse (decision 14.95):
     # a key business code raises of its own is a handler bug, and no
-    # business status is answered without its typed refusal object.
+    # refused answer is given without its typed refusal object.
     Given AddItem declares no refuses types
     And business code rejects AddItem with code ORDER_CLOSED and arg order_state "closed", and logs "this order is closed" for itself
     When AddItem "apple" is handled over no prior events
@@ -221,17 +190,6 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     And the refusal's error info carries cause "ORDER_CLOSED" and cause.order_state "closed"
     And the refusal's error info carries no refusal_type
     And no part of the answer carries the text "this order is closed"
-
-  @error_keys @typed_refusals
-  @C-0847
-  Scenario: A refusal travels under the status its message declares
-    # Every refusal message declares its (refusal_status), with no default
-    # (decision 14.95); the router answers under that status.
-    Given business code refuses the counter's IncreaseBy with the refusal object ValueNotPositive with n 0
-    When IncreaseBy 0 is handled over no prior events
-    Then the command is refused INVALID_ARGUMENT with reason ANGZARR_REASON_COMMAND_REFUSED, which is also its status message
-    And the refusal's error info carries refusal_type "test.counter.ValueNotPositive"
-    And the refusal's status details carry the ValueNotPositive with n 0
 
   # ===========================================================================
   # Errors are a key and an argument map, never English (decision 14.37)
@@ -336,18 +294,21 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     Then the step saw items "pear" and "apple" in its state
 
   @emit
-  @C-0850
-  Scenario Outline: A refusal or a bug in any step fails the whole decision
+  @C-0966
+  Scenario: A refusal in any step refuses the whole decision
     # All of it is one decision: nothing of the earlier steps is answered.
-    Given business code for AddItem returns Emit of ItemAdded "apple", then a step that <fails>
+    Given business code for AddItem returns Emit of ItemAdded "apple", then a step that refuses with the refusal object ItemOutOfStock with item "apple" and on_hand 0
     When AddItem "apple" is handled over no prior events
-    Then the call fails with status <status> and reason <reason>
+    Then the answer is refused, carrying that ItemOutOfStock
     And no events are answered
 
-    Examples:
-      | fails                                                                          | status              | reason                                 |
-      | refuses with the refusal object ItemOutOfStock with item "apple" and on_hand 0 | FAILED_PRECONDITION | ANGZARR_REASON_COMMAND_REFUSED         |
-      | fails with code LEDGER_OFFLINE and arg ledger "main"                           | INTERNAL            | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+  @emit
+  @C-0967
+  Scenario: A bug in any step fails the whole decision
+    Given business code for AddItem returns Emit of ItemAdded "apple", then a step that fails with code LEDGER_OFFLINE and arg ledger "main"
+    When AddItem "apple" is handled over no prior events
+    Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
+    And no events are answered
 
   @emit
   @C-0851
@@ -356,7 +317,7 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     # carries events and steps the same way and fails only with a Bug
     # (decisions 14.104 and 14.110).
     Given business code for the fact ItemDelivered returns FactEmit of the fact's own event, then a step that records OrderNoteAdded "delivered apple"
-    When a fact ItemDelivered "apple" is handled over no prior events
+    When a fact ItemDelivered "apple" is recorded over no prior events
     Then the answer's events are the fact's own event and OrderNoteAdded "delivered apple", in that order
 
   @emit
@@ -412,76 +373,78 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
     Then business code saw items "pear", "plum" and "fig" in its state
 
   # ===========================================================================
-  # Policies: the router translates, the coordinator checks (decision 14.42)
+  # Event handlers: one interface (decision 14.118); the router translates,
+  # the coordinator checks (decision 14.42)
   # ===========================================================================
 
   @policy
-  @C-0689
-  Scenario: A policy reacts to the one trigger event it is handed
-    # React takes one trigger page and is called once per trigger
-    # (decision 46, Q3): its answer is that event's outputs alone, with no
-    # trigger sequence to group them by.
+  @C-0968
+  Scenario: A policy is handed one stream's book of events, and each output names the event that caused it
+    # Every event handler takes one stream's EventBook of one or more pages
+    # (decision 14.118), so batching keeps derived ids and refusal callbacks
+    # working.
     Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
     And its business code answers each OrderPlaced event with one ReserveStock command
-    When React is handed a trigger book holding only OrderPlaced at sequence 3
-    Then the answer holds one output, a ReserveStock in the command arm
-    And no output names a trigger sequence
+    When React is handed a book of order "order-1" holding OrderPlaced at sequences 3 and 4
+    Then the answer holds two ReserveStock outputs in the command arm
+    And the first names sequence 3 as its cause and the second sequence 4
 
   @policy
-  @C-0690
-  Scenario: A policy's outputs are a root and a payload, answered as business code returned them
-    # An Output holds the destination root and the payload in its arm, and
-    # nothing else (decision 14.78): the coordinator addresses, stamps and
-    # checks every one, a missing root included
-    # (coordinator-contract policy_addressing.feature).
+  @C-0969
+  Scenario: A policy's outputs are a root, a payload and their cause, answered as business code returned them
+    # The coordinator addresses, stamps and checks every output, a missing
+    # root included (coordinator-contract policy_addressing.feature).
     Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
     And its business code answers an OrderPlaced event with a ReserveStock command that names no root
-    When React is handed a trigger book holding only that OrderPlaced event
-    Then the answer's one output carries that ReserveStock in the command arm, with no root
+    When React is handed a book holding only that OrderPlaced event
+    Then the answer's one output carries that ReserveStock in the command arm, with no root, naming that event as its cause
     And the output carries no domain, no edition, no command id and no correlation
-    And the answer is not refused
+    And the call does not fail
 
   @policy
-  @C-0783
+  @C-0970
   Scenario: A policy's facts come back beside its commands, in the order business code returned them
     # A policy emits what its destination declares (decision 14.69): the
     # arm is the destination's declaration, picked by generated code
-    # (decision 14.91); the router passes either arm through as returned;
-    # the coordinator checks and stamps both.
+    # (decision 14.91); the coordinator checks and stamps both.
     Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
     And its business code answers an OrderPlaced event with a ReserveStock command and then a StockHoldRequested fact
-    When React is handed a trigger book holding only that OrderPlaced event
+    When React is handed a book holding only that OrderPlaced event
     Then the answer's outputs are the ReserveStock in the command arm and then the StockHoldRequested in the fact arm, unchanged
-    And the answer is not refused
 
   @policy @policy_refusal
-  @C-0691
+  @C-0971
   Scenario: A policy's refusal callback answers the refusal with the domestic fact's payload alone
     # The one refusal path (decision 46 #5) and the one callback (decision
-    # 14.89): Translate is handed the trigger, the command as delivered and
-    # the typed refusal with its status; it answers a payload only.
+    # 14.126): Translate is handed the trigger, the command as sent and the
+    # typed refusal; it answers a payload only.
     Given an "order-fulfillment" policy whose refusal callback translates a ReserveStock refused StockShort into the "order" fact StockUnavailable
-    When Translate is handed the refusal StockShort with item "apple" and on_hand 0, under FAILED_PRECONDITION, of a ReserveStock it sent
+    When Translate is handed the refusal StockShort with item "apple" and on_hand 0 of a ReserveStock it sent
     Then the callback is called with that ReserveStock and that StockShort
     And the answer is the fact StockUnavailable as its only content
-    And the answer sets no cover, no handling and no identity
-
-  # C-0692 (a policy with no translating callback answering "no
-  # translation") is retired: there is no pass-through and no policy that
-  # declines (decision 46 #5); a hand-written policy with no callback is a
-  # bug, ANGZARR_REASON_NO_REFUSAL_HANDLER (C-0670), and a generated one
-  # always has its one callback (decision 14.89).
+    And the answer sets no cover, no provenance and no identity
 
   @policy @policy_refusal
   @C-0854
   Scenario: A refusal the callback does not handle is answered as a bug, never a fact
-    # The author handles the refusals of the commands it sends, and every
-    # other arm answers a Bug (decision 14.89); a policy cannot decline
-    # (decision 46 #5).
+    # The callback's type is narrowed to the refusals of the commands the
+    # policy sends (decision 14.126); a hand-written one that answers a Bug
+    # for an arm has answered a bug.
     Given an "order-fulfillment" policy whose refusal callback answers a Bug for every refusal but StockShort
     When Translate is handed a refusal of another type of a ReserveStock it sent
     Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And no fact is answered
+
+  @process_manager
+  @C-0972
+  Scenario: A process manager handles a book of events with its own state, and answers its events and its outputs
+    # A process manager handles events only, from one or more sources
+    # (decision 14.118), and its outputs name their causes like a policy's.
+    Given a "fulfillment" process manager whose business code answers an OrderPlaced event with a FulfillmentStarted event and a ReserveStock command
+    When the process manager is handed a book of order "order-1" holding OrderPlaced at sequence 3, over its state with no prior events
+    Then the answer's events are one FulfillmentStarted payload
+    And the answer's state has FulfillmentStarted folded in
+    And the answer's one output is a ReserveStock in the command arm naming sequence 3 as its cause
 
   # ===========================================================================
   # When the input was accepted (decision 14.37)
@@ -491,11 +454,11 @@ Feature: Handling a delivered command - versions, unknown types, outcomes and Em
   @C-0671
   Scenario Outline: Business code reads when its input was accepted
     Given the delivery says its input was accepted at "2026-10-28T12:00:00Z"
-    When <input> is handled over no prior events
+    When <input> over no prior events
     Then business code read "2026-10-28T12:00:00Z" as when its input was accepted
     And business code read no clock of its own for it
 
     Examples:
-      | input                        |
-      | AddItem "apple"              |
-      | a fact ItemDelivered "apple" |
+      | input                                 |
+      | AddItem "apple" is handled            |
+      | a fact ItemDelivered "apple" is recorded |

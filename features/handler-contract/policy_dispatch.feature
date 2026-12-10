@@ -1,9 +1,10 @@
 Feature: Order policy dispatch
   The OrderPolicy (fixture/FIXTURE.md) proves the translation-side dispatch
   mechanisms every router implements identically: React is handed one
-  trigger event (decision 46, Q3), and a declared source event answers an
-  Output holding only the destination root and the payload in its arm, a
-  command or a fact (decisions 14.78 and 14.91), passed through unstamped
+  stream's book of events (decision 14.118), and a declared source event
+  answers an Output holding only the destination root, the payload in its
+  arm, a command or a fact (decisions 14.78 and 14.91), and the event that
+  caused it, passed through unstamped
   and unchecked (the coordinator addresses, checks and stamps it, decision
   14.42); its handler sees the triggering event's sequence, and an
   undeclared event emits nothing. Ported from angzarr-router's own
@@ -13,9 +14,9 @@ Feature: Order policy dispatch
   @C-0709
   Scenario: A declared event emits a command, as a root and a payload
     Given an order policy delivering to "inventory"
-    When React is handed a trigger book holding only an Increased event at sequence 7
-    Then the policy emits one output, a Reserve in the command arm with the root business code named
-    And the output carries no domain, no edition, no command id, no correlation and no causation
+    When React is handed a book holding only an Increased event at sequence 7
+    Then the policy emits one output, a Reserve in the command arm with the root business code named, naming sequence 7 as its cause
+    And the output carries no domain, no edition, no command id and no correlation
 
   @policy
   @C-0710

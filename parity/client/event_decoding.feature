@@ -167,16 +167,16 @@ Feature: Event Decoding - Payload Deserialization
 
   @C-0380
   Scenario: events_from_response helper
-    # Handle and Deliver answer a CommandResult: the events and the
-    # delivery outcome (decision 14.105).
-    Given a CommandResult whose events book holds 2 pages and whose delivery is DELIVERY_OUTCOME_APPLIED
+    # Handle's accepted answer holds the events and the delivery outcome
+    # (decision 14.124).
+    Given an accepted answer whose events book holds 2 pages and whose delivery is DELIVERY_OUTCOME_APPLIED
     When I call events_from_response(response)
     Then I should get a slice/list of the book's 2 EventPages
 
   @C-0381
   Scenario: events_from_response with no events
     # A zero-event decision is APPLIED with an empty book.
-    Given a CommandResult whose events book holds no pages and whose delivery is DELIVERY_OUTCOME_APPLIED
+    Given an accepted answer whose events book holds no pages and whose delivery is DELIVERY_OUTCOME_APPLIED
     When I call events_from_response(response)
     Then I should get an empty slice/list
 

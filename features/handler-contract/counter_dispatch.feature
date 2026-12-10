@@ -35,13 +35,11 @@ Feature: Counter aggregate dispatch
   @counter
   @C-0695
   Scenario: Increasing by zero is refused with its typed refusal and records nothing
-    # IncreaseBy names its one refusal, ValueNotPositive, which declares
-    # INVALID_ARGUMENT (fixture/counter.proto; decision 14.95).
+    # IncreaseBy names its one refusal, ValueNotPositive
+    # (fixture/counter.proto); a refusal is an OK answer (decision 14.124).
     Given a new counter
     When the operator increases the counter by 0
-    Then the command is refused INVALID_ARGUMENT with reason ANGZARR_REASON_COMMAND_REFUSED
-    And the refusal's error info carries refusal_type "test.counter.ValueNotPositive"
-    And the refusal's status details carry the ValueNotPositive with n 0
+    Then the answer is refused, carrying the ValueNotPositive with n 0
     And no events are recorded
 
   @counter
