@@ -153,4 +153,54 @@ Feature: Upcasting - readers and handlers only ever see current shapes
       | answer                                  |
       | with no entry for sequence 1            |
       | with an entry for sequence 7            |
+      | split into parts 0 and 2 of sequence 1  |
       | with two entries for sequence 0         |
+
+  # ===========================================================================
+  # Splitting one stored event into several (decision 14.123)
+  # ===========================================================================
+
+  @upcasting @upcast_split
+  @C-1003
+  Scenario: An upcaster may split one stored event into several parts, each with its own identity
+    Given the "order" upcaster sidecar splits OrderPlacedV1 into OrderPlaced and PaymentRequested
+    When the coordinator delivers the stream of order "order-1" to a projector
+    Then the projector receives OrderPlaced as part 0 of sequence 0, carrying a part count of 2, then PaymentRequested as part 1 of sequence 0
+    And both parts are in the same book, consecutive and in part order
+    And each part keeps the EventMeta of the stored event
+
+  @upcasting @upcast_split
+  @C-1004
+  Scenario: An event that is not split carries no part and no part count
+    Given order "order-1" also has a stored OrderNoted event at sequence 1, which no rule upcasts
+    When a client queries the events of order "order-1"
+    Then the OrderNoted event at sequence 1 is part 0 and carries no part count
+
+  @upcasting @upcast_split
+  @C-1005
+  Scenario: The outputs of two parts of one split event are not mistaken for each other
+    # The part is in EventRef and in every derived id (decision 14.123);
+    # else one part's output would be deduplicated away as the other's.
+    Given the "order" upcaster sidecar splits OrderPlacedV1 into OrderPlaced and PaymentRequested
+    And a policy "OrderToBilling" that sends one RequestInvoice to "billing" "bill-1" for each of OrderPlaced and PaymentRequested
+    When the policy reacts to the stream of order "order-1"
+    Then "billing" "bill-1" handles two RequestInvoice commands with different command ids
+    And one names part 0 of sequence 0 of order "order-1" as its causation and the other part 1
+
+  @upcasting @upcast_split
+  @C-1006
+  Scenario: A handler's position passes a split event only when every part is handled
+    # Positions stay at the plain sequence (decision 14.123).
+    Given the "order" upcaster sidecar splits OrderPlacedV1 into OrderPlaced and PaymentRequested
+    And a projector "OrderSummary" that answers success for OrderPlaced and fails for PaymentRequested
+    When the coordinator delivers the stream of order "order-1" to "OrderSummary"
+    Then the record of "OrderSummary" holds order "order-1" at next_sequence 0
+    And both parts are delivered again
+
+  @upcasting @upcast_split
+  @C-1007
+  Scenario: A book holding a split event's first part but not all its parts is refused as malformed
+    Given a book of order "order-1" holding part 0 of sequence 0, which carries a part count of 2, and no part 1
+    When the book is handed to a coordinator
+    Then it is refused INVALID_ARGUMENT with reason ANGZARR_REASON_SPLIT_INCOMPLETE, naming the stream, sequence 0 and the part count 2
+    And no handler is called with it
