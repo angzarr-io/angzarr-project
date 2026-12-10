@@ -2,11 +2,10 @@ Feature: Process manager delivery - an event handler with its own state and its 
   A process manager handles EVENTS ONLY, from one or more source domains,
   and never takes a command or a fact (decision 14.118). It is handed one
   stream's book of events with its instance's state, and answers its own
-  events, recorded on its own stream with the event that triggered them as
-  their cause, and the commands and facts it sends, each naming the event
-  that caused it. Its instance is the one its triggering event's
-  correlation names. Which events may start an instance
-  is its declaration, ProcessManagerDecl.starting_types, copied into its
+  events, recorded on its own stream, and the commands and facts it sends,
+  each naming the handed event that caused it, which an event records as
+  its cause. Its instance is the one its triggering event's correlation
+  names. Which events may start an instance is its declaration, ProcessManagerDecl.starting_types, copied into its
   descriptor (decision 14.132). Its outputs use a transactional outbox:
   written in the same write as its own events, sent after, and found again
   rather than decided again on a re-run (decision 14.118). Each output's
@@ -68,13 +67,17 @@ Feature: Process manager delivery - an event handler with its own state and its 
 
   @process_manager @pm_output
   @C-1077
-  Scenario: A process manager's own event records the event that triggered it as its cause
+  Scenario: Each of a process manager's own events records the handed event that caused it
     # A process manager takes events only, so its events are caused by an
     # event (the owner's ruling, 2026-12-10), never by a command or a fact.
-    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event
-    When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-00000000001b"
+    # Its answer names each event's cause as an output's, so one book of
+    # several events gives each event its own.
+    Given "Fulfillment" also handles OrderAmended of "order"
+    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and OrderAmended with a FulfillmentAmended event, each naming the event it answers as its cause
+    When order "order-1" records OrderPlaced at sequence 3 and OrderAmended at sequence 4 under correlation "0192a6b0-0000-7000-8000-00000000001b", handed to "Fulfillment" in one book
     Then the FulfillmentStarted event's cause is the OrderPlaced event of order "order-1" at sequence 3
-    And its cause's provenance is produced, naming the component "Fulfillment" and a depth one more than the OrderPlaced event's
+    And the FulfillmentAmended event's cause is the OrderAmended event of order "order-1" at sequence 4
+    And each cause's provenance is produced, naming the component "Fulfillment" and a depth one more than its event's
 
   @process_manager @pm_outbox
   @C-1000

@@ -136,6 +136,7 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000026"
     Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000026" holds FulfillmentStalled, written in one write with the OrderBackordered output
     And "order" "order-1" records OrderBackordered, its provenance produced by "Fulfillment"
+    And FulfillmentStalled's cause is the OrderPlaced event that caused the refused ReserveStock
 
   @policy_refusal
   @C-0984
