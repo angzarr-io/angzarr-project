@@ -3,13 +3,13 @@ title: Process Manager
 ---
 # Process Manager
 
-Multi-domain orchestrator, and a domain like any other: commands and facts in, its own events out. Stateful correlation via correlation ID.
+Multi-domain orchestrator: events in; its own events, commands and facts out. Stateful correlation via correlation ID.
 
 **Abbreviation:** `pmg`
 
-Process managers are their own aggregate, with the correlation ID as aggregate root. The PM tracks the state of a specific cross-domain business process. It takes commands (which it may refuse) and facts (which it never refuses); it subscribes to no domain, and policies turn other domains' events into commands to it. It sends no commands; policies from its domain turn its events into commands (decision 14.31).
+A process manager is an event handler with its own state and its own stream, rooted at the correlation ID. The PM tracks the state of a specific cross-domain business process. It takes events only, from one or more domains, and never a command or a fact. It answers its own events, recorded on its own stream, and the commands and facts it sends, which go through a transactional outbox: written with its events, then sent. A refusal of a command it sent comes back to its refusal callback (`ReactToRefusal`); compensation is its decision, sent as facts (decision 14.118).
 
 Use a process manager when you need to:
-- Gather what happened in several domains (as commands, through policies)
+- Gather what happened in several domains (their events)
 - Maintain workflow state across domain boundaries
 - Coordinate complex multi-step business processes

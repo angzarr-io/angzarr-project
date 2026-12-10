@@ -7,8 +7,8 @@ An append-only database that stores events. The event store is the **source of t
 
 ## Characteristics
 
-- **Append-only:** Events are never modified or deleted (except for GDPR/legal requirements)
-- **Ordered:** Events have sequence numbers within each aggregate
+- **Append-only:** Events are never modified or deleted. History is ended (an edition), superseded (a compensating event) or shredded (crypto-shredding: personal fields encrypted with a key per data subject, the key destroyed on an erasure request, the approach angzarr takes to GDPR erasure)
+- **Ordered:** Events have sequence numbers within each stream; there is no order across streams
 - **Immutable:** Once written, events cannot change
 - **Complete:** Contains full history of all state changes
 

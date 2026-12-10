@@ -4,19 +4,19 @@ title: Policies
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 
-A **policy** is a stateless [message translator](https://eda-visuals.boyney.io/visuals/message-translator-pattern) that bridges [bounded contexts](https://eda-visuals.boyney.io/visuals/messages-between-bounded-context). When an event occurs in one domain, a policy reacts by issuing commands to another domain.
+A **policy** is a stateless [message translator](https://eda-visuals.boyney.io/visuals/message-translator-pattern) that bridges [bounded contexts](https://eda-visuals.boyney.io/visuals/messages-between-bounded-context). When events occur in its source domains, a policy reacts by sending commands and facts to its one destination domain.
 
-Policies are the bridge between domains. Each domain has its own aggregate, but aggregates don't communicate directly. Instead, policies listen to events from one domain and build commands for another.
+Policies are the bridge between domains. Each domain has its own aggregate, but aggregates don't communicate directly. Instead, policies listen to events and build commands and facts for another domain. A policy is stateless.
 
 ---
 
-## One Source, One Destination
+## Sources and One Destination
 
-A policy translates between **exactly two domains**: events of its one source domain into commands and facts for its one destination domain (its `output_domain`). Its source is never declared: it is derived from the events it names (`PolicyDescriptor.input_domain`). There is one policy per (source, destination) pair: every reaction from one domain's events to another domain's inputs is part of that pair's single policy. A policy emits what its destination declares: a command for a type declared `(command)`, a fact for one declared `(fact)` (decision 14.69).
+A policy translates events of **one or more source domains** into commands and facts for its **one destination domain** (its `output_domain`; decision 14.118). Its sources are never declared: they are derived from the events it names (`PolicyDescriptor.input_domains`). A policy emits what its destination declares: a command for a type declared `(command)`, a fact for one declared `(fact)` (decision 14.69).
 
-The destination may be an aggregate's domain or a [process manager](/components/process-manager)'s: a process manager is a domain, so a policy's commands reach it like any other domain's. Anything that needs several destinations, or state, is a process manager.
+The destination is an aggregate's domain. A [process manager](/components/process-manager) takes events only, so no policy sends to one: a PM subscribes to the events it needs. Anything that needs several destinations, or state, is a process manager.
 
-The shape is enforced twice. Generation fails for a policy whose events come from more than one domain, or that declares no output domain. The coordinator checks the descriptor when the component registers: one with no source or no output domain is a readiness refusal (`ANGZARR_REASON_NO_INPUT_DOMAIN`, `ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN`).
+The coordinator checks the descriptor when the component registers: one with no source or no output domain is a readiness refusal (`ANGZARR_REASON_NO_INPUT_DOMAIN`, `ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN`).
 
 ---
 
@@ -24,7 +24,7 @@ The shape is enforced twice. Generation fails for a policy whose events come fro
 
 Every policy follows this pattern:
 
-1. **Receive** one trigger event of its source domain (`React`, one call per event)
+1. **Receive** one source stream's events (`React`, a book of one or more events, in stream order)
 2. **Extract** the data needed for the destination's inputs
 3. **Return** outputs: each a destination root and a payload, in the arm its destination declares
 

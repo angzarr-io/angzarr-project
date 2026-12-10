@@ -11,7 +11,7 @@ An edition's main use is operations research and experimenting, but it isn't res
 
 An **edition** is a branch of history, made of per-stream forks. The main timeline (no edition name) continues undisturbed while you explore an alternate path—a simulation, a what-if analysis, a training scenario.
 
-When you're done, delete the branch. Editions are for exploration, not migration—there is no merge operation. Events build upon each other; merging branch events into the main timeline would corrupt that timeline by inserting events that reference different prior state. The event stream is immutable by design.
+When you're done, end the branch: an edition ends, and is never deleted. Editions are for exploration, not migration—there is no merge operation. Events build upon each other; merging branch events into the main timeline would corrupt that timeline by inserting events that reference different prior state. The event stream is immutable by design.
 
 If an edition reveals the "correct" outcome (e.g., after dispute resolution), inject facts into the main timeline that adjust state accordingly. The original events remain (providing audit trail), and the corrective facts record the external determination. See [Commands vs Facts](../components/commands-vs-facts) for fact injection patterns.
 
@@ -59,17 +59,17 @@ send(Cover(domain="orders", root=order_id, edition="pricing-experiment"),
 
 ---
 
-## Listing and Cleanup
+## Listing and Ending
 
-`ListEditions` lists editions from their fork events. When you're done with a simulation, delete it:
+`ListEditions` lists editions from their fork events. When you're done with a simulation, end it:
 
-```python title="illustrative - edition cleanup"
-admin.delete_edition("pricing-experiment")
+```python title="illustrative - ending an edition"
+admin.end_edition("pricing-experiment")
 ```
 
-Deleting an edition enumerates its forked streams from their `EditionCreated` events, as `ListEditions` does, and removes each stream's edition rows directly: events, the fork event included, snapshots, projections, outbox entries and positions. Nothing is appended and nothing propagates. A removal that fails is retried, then dead-lettered and alerted. After deletion an input in the edition is refused by the same not-forked rule, and only an explicit `ForkStream` brings the name back; queries naming it are refused `NOT_FOUND`.
+Ending an edition enumerates its forked streams from their `EditionCreated` events, as `ListEditions` does, and appends one `EditionEnded` meta-event to each. Nothing is removed and nothing is appended to main; the edition's history stays readable. It is idempotent per stream and answers OK only when every stream is ended (otherwise `UNAVAILABLE`, and you call again). After it, an input in the edition to an ended stream is refused `FAILED_PRECONDITION`, `ANGZARR_REASON_EDITION_ENDED`. The event handlers that follow an ended stream are handed its `EditionEnded`, which is how they learn the edition is over.
 
-Everything about an edition lives in the edition's own streams and store. The main timeline knows nothing of its creation or deletion: main's streams, outbox, positions and projections are unchanged.
+Everything about an edition lives in the edition's own streams and store. The main timeline knows nothing of its creation or ending: main's streams, outbox, positions and projections are unchanged.
 
 ---
 
@@ -95,8 +95,8 @@ for market_event in historical_feed(start_date, end_date):
 performance = calculate_sharpe_ratio(edition)
 print(f"Strategy {strategy_id}: Sharpe = {performance}")
 
-# Cleanup
-admin.delete_edition(edition)
+# End the edition
+admin.end_edition(edition)
 ```
 
 ---
@@ -122,8 +122,8 @@ for hand_id in sample_hands(n=10000):
         training_sample = extract_features(result)
         dataset.append(training_sample)
 
-        # Cleanup this branch
-        admin.delete_edition(edition)
+        # End this branch
+        admin.end_edition(edition)
 ```
 
 ---

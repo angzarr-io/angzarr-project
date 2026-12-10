@@ -97,8 +97,8 @@ def generate_training_data(hand_ids: list[str], n_alternates: int = 10):
 
             samples.append(extract_sample(result, is_actual=False))
 
-            # Cleanup
-            delete_edition_events(domain="hand", edition=edition.name)
+            # End the branch
+            admin.end_edition(edition.name)
 
     return samples
 ```

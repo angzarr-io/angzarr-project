@@ -25,9 +25,11 @@ Handler method names match the proto-generated command type in the language's id
 
 ---
 
-## Querying External Systems
+## Reading Outside Systems
 
-Aggregates may query external systems when deciding how to handle a command — checking inventory with a warehouse API, validating payment details with a processor, or fetching exchange rates. This is an integration point where your event-sourced domain connects with non-DDD systems, legacy applications, or third-party services.
+An aggregate never reads a projection. Data that lives anywhere in the angzarr system reaches it as events, as facts, or in the command's own context: projections are eventually consistent by design, and the write side does not depend on them.
+
+An aggregate may read an outside system when deciding how to handle a command — checking inventory with a warehouse API, validating payment details with a processor, or fetching exchange rates. This is an integration point where your event-sourced domain connects with non-DDD systems, legacy applications, or third-party services. Every such read is bounded: a timeout and a fast fallback (refuse the command, or answer `UNAVAILABLE`), never an unbounded wait, because the system's availability, and above all the aggregates', comes before any one component's. Where it can, the caller gathers the data and puts it in the command instead.
 
 However, aggregates should only **read** from external systems, never **write**. Side effects to external systems belong in projectors, which react to committed events. This separation ensures that failed commands don't leave partial writes in external systems.
 
@@ -121,7 +123,8 @@ class Player(CommandHandler[PlayerState]):
     def handle_deposit_funds(self, cmd: DepositFunds) -> FundsDeposited:
         if cmd.amount <= 0:
             return InvalidAmount(amount=cmd.amount)           # a typed refusal its (command) names in refuses
-        return FundsDeposited(new_bankroll=self.state.bankroll + cmd.amount)
+        return FundsDeposited(amount=cmd.amount,                 # intent
+                              new_bankroll=self.state.bankroll + cmd.amount)  # result
 
     @handles(TurnAssigned)                                   # TurnAssigned carries (fact)
     def handle_turn_assigned(self, fact: TurnAssigned) -> None:

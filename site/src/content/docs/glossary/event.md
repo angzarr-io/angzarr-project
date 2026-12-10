@@ -13,6 +13,12 @@ Events use **past tense** naming - they describe what happened:
 - `PlayerRegistered`
 - `FundsDeposited`
 
+## What an Event Carries
+
+Intent plus result: the fields that say what happened, and the resulting value of each attribute it changed (`FundsDeposited { amount, bankroll_after }`). Never the whole state, and never a private field. A consumer that keeps state applies the result only if the event's stream sequence is newer than the one it holds, so a duplicate delivery is harmless.
+
+Events evolve by adding fields; a field's meaning never changes, and readers ignore fields they do not know. Raw events never leave the system: what goes outside is a projector's integration events.
+
 ## Event vs Command vs Fact
 
 | Aspect | Event | Command | Fact |

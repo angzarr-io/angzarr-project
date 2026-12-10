@@ -8,7 +8,7 @@ A query-optimized read model built by a [projector](/glossary/projector) from ev
 ## Characteristics
 
 - **Derived:** Built from events, not the source of truth
-- **Disposable:** Can be rebuilt by replaying events
+- **Generally disposable:** Can be rebuilt by replaying events. A projection over a very long history (a long-lived root with millions of events, slow projection storage) may be impractical to rebuild; how it is salvaged or migrated is its projector's business logic
 - **Optimized:** Structured for specific query patterns
 - **Eventually consistent:** May lag behind writes
 
@@ -35,4 +35,6 @@ Projectors output to:
 - Databases (PostgreSQL, Redis)
 - APIs (REST endpoints)
 - Files (reports, exports)
-- External systems (webhooks, queues)
+- External systems (webhooks, queues): never raw domain events, but the system's own versioned integration events, each carrying state plus a version, which the projector's business code maps from events
+
+The write side never reads a projection: an aggregate takes what it needs as events, facts or its command's context.

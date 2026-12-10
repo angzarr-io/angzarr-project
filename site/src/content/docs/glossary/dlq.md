@@ -9,13 +9,12 @@ A destination for messages that cannot be processed automatically. Messages are 
 2. **Refusals with no caller**: a `HandleAsync` command refused (by its handler, or by the coordinator's `ExpectedSequenceMismatch`)
 3. **Processing failures** after retry exhaustion, and fatal bugs at once
 4. **Payload retrieval failures** (external storage unavailable)
-5. **Failed edition removals**: a deleted edition's rows in one stream that could not be removed (`ANGZARR_REASON_EDITION_REMOVAL_FAILED`)
 
 ## What an Entry Holds
 
 An entry (`AngzarrDeadLetter`) is its payload and exactly one statement of why (decisions 14.101 and 14.107):
 
-- **Payload**: the rejected client command or fact, a policy's rejected reaction (`ReactionDelivery`), the events a policy or projector failed on, or the stream whose edition removal failed (its `Cover`).
+- **Payload**: the rejected client command or fact, a policy's rejected reaction (`ReactionDelivery`), or the events a policy or projector failed on.
 - **Why**, one of:
   - **refusal** — a typed business refusal of an asynchronous command, packed; its key is implied (`ANGZARR_REASON_COMMAND_REFUSED`) and its type is the `Any`'s type URL.
   - **reason** — every other failure: a key and its args (a `Diagnostic`), never text.

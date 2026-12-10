@@ -49,10 +49,11 @@ handler = ProjectorHandler("output", "player", "table", "hand")
 ## Projector Principles
 
 1. **Read-only** — Projectors never modify domain state, only create read views
-2. **Idempotent** — Same events always produce same projections
-3. **Catchup safe** — Can replay full event history to rebuild state
-4. **Domain aware** — Subscribe to specific domains, filter unwanted events
-5. **Stateful OK** — Can maintain local state (caches, maps) for rendering
+2. **Idempotent** — Delivery is at least once: deduplicate by (stream, sequence) in the same write as the read model, or apply an event's result only if its sequence is newer
+3. **Never a source of truth** — Never queries the write side; the read model is generally disposable
+4. **Catchup safe** — Can replay full event history to rebuild state
+5. **Domain aware** — Subscribe to specific domains, filter unwanted events
+6. **Stateful OK** — Can maintain local state (caches, maps) for rendering
 
 ---
 

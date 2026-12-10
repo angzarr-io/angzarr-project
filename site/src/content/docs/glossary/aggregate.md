@@ -21,7 +21,8 @@ Key properties:
 Aggregates are the core building blocks:
 - Receive commands from clients or other components
 - Validate business rules against current state
-- May query external systems (APIs, projections) for decision-making—but only *read*, never write
+- Never read a projection: data that lives in the angzarr system comes in as events, facts or the command's context
+- May read an outside system (an API) for decision-making, bounded by a timeout with a fast fallback (refuse, or answer `UNAVAILABLE`)—but only *read*, never write
 - Emit events that represent state changes
 - Are identified by a [root ID](/glossary/aggregate-root) within their [domain](/glossary/domain)
 

@@ -145,7 +145,7 @@ Angzarr "domain" is **not** equivalent to DDD "bounded context." A bounded conte
 | **Policy output** | N/A | Events (typically) | The commands and facts its destination declares (each a root and a payload, addressed and stamped by the policy's coordinator; a refused command comes back to the source as a refusal fact) |
 | **Cross-context calls** | Avoid synchronous | Avoid synchronous | Supported but discouraged; indicates boundary debt |
 | **Aggregate size** | "Just big enough" | Small, enforce one invariant | Decision-containing; can be larger if cohesive |
-| **Domain events** | Stay in context | May cross contexts | Integration events cross; domain events are internal |
+| **Domain events** | Stay in context | May cross contexts | Never leave the system raw: a projector's (or other event reader's) business code maps them to the system's own versioned integration events, each carrying state plus a version, over whatever transport it chooses (CloudEvents is one). Inside angzarr, domains talk through policies |
 | **Correlation** | N/A | Correlation ID | Correlation ID + PM uses it as aggregate root |
 
 ### Translation Guide

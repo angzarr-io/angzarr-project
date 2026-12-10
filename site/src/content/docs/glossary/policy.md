@@ -3,9 +3,9 @@ title: Policy
 ---
 # Policy
 
-Domain bridge component. Events from one source domain in, commands for one destination domain out. Stateless translation between bounded contexts.
+Domain bridge component. Events from one or more source domains in, commands and facts for one destination domain out. Stateless translation; across bounded contexts, the anti-corruption layer.
 
-A policy translates between exactly two domains, and there is one policy per (source, destination) pair. Anything that needs several destinations, or state, is a [process manager](/glossary/process-manager).
+A policy has any number of sources and exactly one destination (decision 14.118). Anything that needs several destinations, or state, is a [process manager](/glossary/process-manager).
 
 Policies should contain minimal logic — just enough to map fields and construct target commands. If you need conditionals or business rules, that logic belongs in the source aggregate.
 

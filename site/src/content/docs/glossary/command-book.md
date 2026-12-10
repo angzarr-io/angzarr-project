@@ -7,8 +7,8 @@ Exactly one client command or fact, addressed to one stream. A CommandBook is
 the request itself: the coordinator's `Handle` and `HandleAsync` take it
 directly, and `HandleSync` takes it inside a `HandleSyncRequest` beside the
 projectors to wait for. A policy's outputs are not CommandBooks: its
-coordinator delivers each as a `ReactionDelivery` (decision 14.79). A process
-manager sends no commands at all.
+coordinator delivers each as a `ReactionDelivery` (decision 14.79), and so
+are a process manager's, sent from its outbox.
 
 ## Structure
 

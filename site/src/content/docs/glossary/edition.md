@@ -31,6 +31,6 @@ If an edition reveals the correct outcome, inject corrective facts into the main
 
 Editions are an Angzarr-specific concept not found in standard event sourcing. They extend temporal queries with branching capability.
 
-## Cleanup
+## Ending
 
-`EditionAdminService.DeleteEdition` enumerates the edition's forked streams from their `EditionCreated` events and removes each stream's edition rows directly, the fork event included. Nothing is appended and nothing propagates; a removal that fails is retried, then dead-lettered and alerted. After deletion an input in the edition is refused by the not-forked rule; only an explicit `ForkStream` brings the name back. Main cannot be deleted, and knows nothing of an edition's creation or deletion.
+Editions end; they are never deleted (decision 14.129). `EditionAdminService.EndEdition` enumerates the edition's forked streams from their `EditionCreated` events and appends one `EditionEnded` meta-event to each; nothing is removed and nothing is appended to main. It is idempotent per stream: a stream already ended is a no-op, and the call answers OK only when every stream holds its `EditionEnded` (otherwise `UNAVAILABLE`, and the caller calls again). After it, an input in the edition to an ended stream is refused `ANGZARR_REASON_EDITION_ENDED`. Main cannot be ended. The rules are `docs/design/edition-meta-events.md` §4.

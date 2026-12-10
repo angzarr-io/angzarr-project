@@ -242,9 +242,9 @@ flowchart LR
 
 The correlation ID (`abc-123`) flows through all events in the workflow. The PM:
 
-1. Takes commands and facts from several domains (policies into its domain build them from those domains' events), keyed by correlation ID
+1. Handles events from several domains, keyed by correlation ID
 2. Maintains its own event-sourced state (keyed by correlation ID)
-3. Records each next step as its own event; policies from its domain turn those events into commands for other domains, preserving the correlation ID
+3. Records each step as its own event, and sends the next commands and facts to other domains through its outbox, preserving the correlation ID
 
 ### Commands vs Facts
 

@@ -298,14 +298,13 @@ Include issue IDs and timestamps to avoid collisions:
 edition = Edition(name=f"debug-{jira_ticket}-{developer}-{timestamp}")
 ```
 
-### Clean Up Editions
+### End Editions
 
-If you persist speculative results during debugging, clean up afterward:
+If you persist speculative results during debugging, end the edition afterward; its history stays readable, and nothing more can be written to it:
 
-```python title="illustrative - edition cleanup"
+```python title="illustrative - ending an edition"
 # After debugging session
-delete_edition_events(domain="player", edition=edition.name)
-delete_edition_events(domain="table", edition=edition.name)
+admin.end_edition(edition.name)
 ```
 
 ### Script Common Debug Scenarios
