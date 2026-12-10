@@ -110,18 +110,18 @@ four (decision 14.37):
 A fact is not dropped (decision 14.120): whatever the status, the fact
 was not recorded, its sender retries, and the coordinator logs the
 failure; a fact an event handler sent is retried by its coordinator
-without end. Two ruled exceptions, for a fact an event handler sent (the
-owner's rulings Q4 and Q9, 2026-12-09):
+without end. The one ruled exception (the owner's ruling Q4, 2026-12-09):
+a fact an event handler sent that is answered FAILED_PRECONDITION
+ANGZARR_REASON_EDITION_ENDED is logged and skipped, neither retried nor
+dead-lettered, since the edition is over, and the position moves past its
+trigger.
 
-```text
-  - answered INVALID_ARGUMENT, malformed: sending it again can never
-    succeed, so it is not retried; its trigger is dead-lettered as
-    rejected_events with the destination's reason, alerted, and the
-    handler's position follows its bug setting (on_policy_bug);
-  - answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED: the
-    edition is over, so it is logged and skipped, neither retried nor
-    dead-lettered, and the position moves past its trigger.
-```
+A fact Record rejects as malformed (INVALID_ARGUMENT) is never
+dead-lettered either. When an event handler sent it, the handler produced
+bad output: its step fails as the handler's bug, and its trigger follows
+the bug rule (dead-lettered as rejected_events with the destination's
+reason, alerted, the position as on_policy_bug says), as for any output
+its destination refuses as a bug (the owner's ruling Q9, reframed).
 
 None of these statuses reaches an event handler's Translate, which
 receives refusals only.

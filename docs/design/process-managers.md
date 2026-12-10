@@ -118,8 +118,9 @@ A PM whose handler fails is an event handler that fails
 cap; then, or at once for a fatal bug, the book is dead-lettered as
 rejected_events, its reason the failure's key, and alerted, and nothing is
 appended. A fact it sent that is not recorded is retried without end,
-holding its position (decision 14.120), but for the ruled exceptions of
-[command-handling.md](command-handling.md) §3.
+holding its position (decision 14.120), but for the ended-edition
+exception and the malformed fact, its bug
+([command-handling.md](command-handling.md) §3).
 
 ## 7. Deduplication
 

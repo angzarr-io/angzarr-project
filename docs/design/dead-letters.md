@@ -7,12 +7,12 @@
 A dead letter is a dead letter queue entry for a failed message requiring
 manual intervention. Per-domain topics: angzarr.dlq.{domain}.
 
-A fact is not dead-lettered (decision 14.120): one that is not recorded
+A fact is never dead-lettered (decision 14.120): one that is not recorded
 is answered a status, its sender retries, and the coordinator logs the
-failure ([pipeline.md](pipeline.md) §7.2). The one exception: an event
-handler's fact its destination answers malformed (INVALID_ARGUMENT)
-dead-letters its trigger, as rejected_events
-([command-handling.md](command-handling.md) §3).
+failure ([pipeline.md](pipeline.md) §7.2). An event handler's fact its
+destination rejects as malformed (INVALID_ARGUMENT) is the handler's bug:
+its trigger, not the fact, is dead-lettered as rejected_events under the
+bug rule ([command-handling.md](command-handling.md) §3).
 
 A dead letter is its payload and why: a typed refusal, a reason, or a
 transport's own why (decisions 14.78, 14.101 and 14.107). Everything else about why is read

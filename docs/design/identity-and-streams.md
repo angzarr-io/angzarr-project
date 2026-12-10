@@ -464,8 +464,7 @@ Accepted costs (decision 12.2):
 
 A refused command, or an input answered a status, writes no event, so a
 retry with the same id runs business code again. A fact's sender resends
-it, and the resend is recorded once (decision 14.120; the exceptions are
-[command-handling.md](command-handling.md) §3's).
+it, and the resend is recorded once (decision 14.120; [command-handling.md](command-handling.md) §3).
 
 ## 8. Who did it: the security log
 

@@ -417,9 +417,8 @@ enum DeliveryOutcome {
 
 // region dead_letter
 // Dead letter queue entry for work no caller waited for that failed: its
-// payload and why (decisions 14.78 and 14.101). A fact is not
-// dead-lettered; an event handler's malformed fact dead-letters its
-// trigger (docs/design/command-handling.md §3). Per-domain topics: angzarr.dlq.{domain}.
+// payload and why (decisions 14.78 and 14.101). A fact is never
+// dead-lettered (decision 14.120; docs/design/command-handling.md §3). Per-domain topics: angzarr.dlq.{domain}.
 // What lands here, the reason by failure, and replay:
 // docs/design/dead-letters.md.
 message AngzarrDeadLetter {

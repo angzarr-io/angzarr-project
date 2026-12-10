@@ -68,11 +68,11 @@ and a re-run across the change is answered DUPLICATE.
   - A fact is never refused. One that is not recorded is answered a
     status; the policy's coordinator retries it without end, with
     backoff, logs each failure, and holds the policy's position on the
-    trigger's stream until it is recorded. It is not dead-lettered
-    (decision 14.120), but for the ruled exceptions: a fact answered
-    malformed dead-letters its trigger, and one answered ANGZARR_REASON_EDITION_ENDED
-    is logged and skipped ([command-handling.md](command-handling.md)
-    §3).
+    trigger's stream until it is recorded. It is never dead-lettered
+    (decision 14.120). One answered ANGZARR_REASON_EDITION_ENDED is
+    logged and skipped, the one ruled exception; one rejected as
+    malformed is the policy's bug, its trigger handled by the bug setting
+    ([command-handling.md](command-handling.md) §3).
   - A command or fact of a type the destination does not declare (a fact
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router
@@ -150,7 +150,7 @@ for the policy's OWN source: the exact stream of its triggering event.
     a retryable bug, retried with exponential backoff and jitter up to a
     configured cap, then dead-lettered and alerted. Past the cap, or on a
     fatal bug, the policy's position follows its bug setting
-    (on_policy_bug). A fact's failure is not dead-lettered, but for §2's exceptions.
+    (on_policy_bug). A fact is never dead-lettered (§2).
   - A Translate that fails (an error status) is a policy bug,
     dead-lettered and alerted.
   - A refusal fact is the one output a policy sends to its own source's
