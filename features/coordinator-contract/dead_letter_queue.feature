@@ -37,7 +37,9 @@ Feature: Dead letter queue routing
   - claim-check payloads that cannot be retrieved, at the retry cap (the
     transport arm).
 
-  A fact is never dead-lettered (decision 14.120; fact_flow.feature).
+  A fact is not dead-lettered (decision 14.120; fact_flow.feature), but
+  for the one ruled exception: an event handler's fact its destination
+  answers malformed dead-letters its trigger (policy_facts.feature).
 
   @C-0996
   Scenario Outline: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch key

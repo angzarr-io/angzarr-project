@@ -13,9 +13,10 @@ Feature: Recording facts
 
   A fact that cannot be recorded means infrastructure trouble or a bug,
   never a business answer: the sender is answered an error status and
-  SHOULD retry (decision 14.120). angzarr never dead-letters a fact and
-  keeps no state about one that failed; the sender keeps the state and
-  notices. The coordinator logs enough to diagnose each failure.
+  SHOULD retry (decision 14.120). angzarr dead-letters no fact a caller
+  sends and keeps no state about one that failed; the sender keeps the
+  state and notices. (An event handler's fact answered malformed is the
+  stated exception: policy_facts.feature.) The coordinator logs enough to diagnose each failure.
 
   Sequences are 0-based: an aggregate with N events has next_sequence N.
 
@@ -80,6 +81,21 @@ Feature: Recording facts
       | trouble                                                                | status      |
       | the "order" business process cannot be reached                         | UNAVAILABLE |
       | the "order" business process answers every ShipmentDispatched INTERNAL | INTERNAL    |
+
+  @C-1069
+  Scenario Outline: An input whose page has no provenance arm is malformed
+    # Commands and facts alike (the owner's ruling Q10, 2026-12-09): a
+    # page states who sent it, or it is refused.
+    Given an "order" aggregate with 3 existing events
+    When a client sends <input> whose page sets neither provenance arm
+    Then it is answered INVALID_ARGUMENT, naming the provenance field
+    And business code is not invoked
+    And the "order" aggregate still has 3 events
+
+    Examples:
+      | input                            |
+      | an AddItem command through Handle |
+      | a ShipmentDispatched fact through Record |
 
   @C-0976
   Scenario: A fact sent again after a failure is recorded once
