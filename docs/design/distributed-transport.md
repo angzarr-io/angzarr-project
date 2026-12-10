@@ -55,9 +55,8 @@ name, the depth). It records them in the transient outbox
 ([policies.md](policies.md) §5) and sends each through the destination's
 coordinator, a command as a CommandBook through Handle and a fact as a
 ReferenceBook through Record, retrying retryable failures; a fact is
-retried without end, but for the two ruled exceptions (the ended edition,
-and the destination's own bug, dead-lettered on the destination's side
-at the retry cap; [command-handling.md](command-handling.md) §3). On a refusal it calls PolicyService.ReactToRefusal and
+retried within the bound its cause sets, then dead-lettered as
+rejected_fact ([command-handling.md](command-handling.md) §3). On a refusal it calls PolicyService.ReactToRefusal and
 checks, stamps and sends the outputs it answers, as React's, through the
 outbox (the one refusal path, [policies.md](policies.md) §3).
 

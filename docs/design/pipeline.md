@@ -122,7 +122,8 @@ exponential backoff and jitter between them
 persisted; a waiting caller is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 and nothing is dead-lettered; a command no caller waits for is
 dead-lettered and alerted; a fact's sender is answered and retries, and
-the fact is not dead-lettered for a lost race (decision 14.120).
+an event handler's fact is dead-lettered only at the longer, transient
+bound ([command-handling.md](command-handling.md) §3; decision 14.148).
 
 ## 5. The expected sequence
 
@@ -226,12 +227,12 @@ its sender SHOULD retry, and the coordinator logs enough to diagnose each
 failure. Angzarr dead-letters no fact a caller sends and keeps no state
 about one it did not record (decision 14.120). A fact an event handler
 sent is retried by that handler's coordinator, holding the source
-stream's position, with two ruled exceptions
-([command-handling.md](command-handling.md) §3): one answered
-ANGZARR_REASON_EDITION_ENDED is skipped, and one its destination cannot
-record because of the destination's own bug is retried under the retry
-policy, then dead-lettered on the destination's side and alerted, and
-the position moves on (decision 14.147). One rejected as malformed is
+stream's position while it retries, never for ever
+([command-handling.md](command-handling.md) §3): within the short bound
+for the destination's bug and a longer one, with backoff, for a
+transient cause, then dead-lettered as rejected_fact and alerted, and
+the position moves on (decisions 14.147 and 14.148). One answered
+ANGZARR_REASON_EDITION_ENDED is skipped; one rejected as malformed is
 the handler's bug. The framework deduplicates on the fact_id, per addressed stream,
 before the handler runs, so a resent fact is recorded once.
 

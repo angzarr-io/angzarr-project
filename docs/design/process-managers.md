@@ -141,11 +141,10 @@ A PM whose handler fails is an event handler that fails
 cap; then, or at once for a fatal bug, the book is dead-lettered as
 rejected_events, its reason the failure's key, and alerted, and nothing is
 appended. A fact it sent that is not recorded is retried, holding its
-position (decision 14.120), but for the ended edition, the fact its
-destination cannot record because of its own bug (dead-lettered on the
-destination's side at the retry cap, the position moving on; decision
-14.147), and the malformed fact, its bug
-([command-handling.md](command-handling.md) §3).
+position (decision 14.120), within the bound its cause sets, then
+dead-lettered as rejected_fact, the position moving on (decisions 14.147
+and 14.148); a fact to an ended edition is skipped, and a malformed fact
+is its bug ([command-handling.md](command-handling.md) §3).
 
 ## 7. Deduplication
 

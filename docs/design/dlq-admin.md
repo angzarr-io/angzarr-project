@@ -118,7 +118,7 @@ Event entries (rejected_events). Re-delivered to the one component that
 failed (AngzarrDeadLetter.source_component), never re-published to every
 subscriber.
 
-Fact entries (rejected_fact; decision 14.147). Re-sent to the
+Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
 destination's coordinator through Record, as it was, its fact_id and
 provenance kept, and the replay's outcome is Record's answer: APPLIED
 once recorded, DUPLICATE if the fact was recorded already (deduplication

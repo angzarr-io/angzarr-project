@@ -72,14 +72,15 @@ and a re-run across the change is answered DUPLICATE.
   - A fact is never refused. One that is not recorded is answered a
     status; the policy's coordinator retries it with backoff, logs each
     failure, and holds the policy's position on the trigger's stream
-    until it is recorded (decision 14.120). Two ruled exceptions: one
-    answered ANGZARR_REASON_EDITION_ENDED is logged and skipped; one its
-    destination cannot record because of the destination's own bug is
-    retried under the retry policy, then dead-lettered on the
-    destination's side as rejected_fact and alerted, and the policy's
-    position moves on (decision 14.147). One rejected as malformed, or as
-    a fact no handler takes, is the policy's bug, its trigger handled by
-    the bug setting ([command-handling.md](command-handling.md) §3).
+    while it retries (decision 14.120), never for ever: within the short
+    bound for the destination's bug, and a longer one for a transient
+    cause (an unreachable destination, a lost race, an unforked stream),
+    then it is dead-lettered as rejected_fact and alerted, and the
+    policy's position moves on (decisions 14.147 and 14.148). One
+    answered ANGZARR_REASON_EDITION_ENDED is logged and skipped. One
+    rejected as malformed, or as a fact no handler takes, is the policy's
+    bug, its trigger handled by the bug setting
+    ([command-handling.md](command-handling.md) §3).
   - A command or fact of a type the destination does not declare (a fact
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router

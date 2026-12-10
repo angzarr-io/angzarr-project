@@ -109,40 +109,61 @@ four (decision 14.37):
               dead letter's reason, or a caller's last answer.
 ```
 A fact is not dropped (decision 14.120): whatever the status, the fact
-was not recorded, its sender retries, and the coordinator logs the
-failure; a fact an event handler sent is retried by its coordinator,
-holding the handler's position. Two ruled exceptions, both for a fact an
-event handler sent:
+was not recorded, and its sender retries. A client's fact is the
+client's to hold: the coordinator logs the failure and keeps nothing. A
+fact an event handler sent is retried by that handler's coordinator,
+holding the handler's position while it retries, but never for ever
+(decisions 14.147 and 14.148): a well-formed fact that cannot be
+recorded is retried within a bound set by its cause, then parked as a
+dead letter, and the handler's position moves on.
 
 ```text
-  Ended edition  answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED
-                 (the owner's ruling Q4, 2026-12-09): logged and skipped,
-                 neither retried nor dead-lettered, since the edition is
-                 over; the position moves past its trigger.
-  Fact stall     a well-formed fact its destination cannot record because
-                 of the destination's own bug: answered a fatal bug
-                 status (INTERNAL, UNKNOWN, DATA_LOSS) under any key but
-                 the fact's own badness below, such as
-                 ANGZARR_REASON_UNDECLARED_EVENT,
-                 ANGZARR_REASON_FOLD_FAILED_EMITTED or
-                 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (decision 14.147).
-                 Retried under the retry policy (backoff and jitter up to
-                 the configured cap), then dead-lettered on the
-                 destination's side, to angzarr.dlq.{the destination's
-                 aggregate}: payload rejected_fact, the fact as sent, its
-                 fact_id and provenance kept; reason the key as last
-                 answered; source_component the destination aggregate.
-                 An alert is raised, and the handler's position moves
-                 past the trigger: the trigger is not dead-lettered and
-                 the bug setting does not apply, since the sender did
-                 nothing wrong. The fact is parked, not lost: redriven
-                 after the fix ([dead-letters.md](dead-letters.md) §7),
-                 it is recorded, as any fact is.
+  Destination's bug   answered a fatal bug status (INTERNAL, UNKNOWN,
+                      DATA_LOSS) under any key but the fact's own badness
+                      below, such as ANGZARR_REASON_UNDECLARED_EVENT,
+                      ANGZARR_REASON_FOLD_FAILED_EMITTED or
+                      ANGZARR_REASON_UNHANDLED_HANDLER_ERROR. The SHORT
+                      bound: the retry policy's cap (backoff and jitter,
+                      as for a retryable bug above). source_component of
+                      its dead letter is the destination aggregate, whose
+                      bug it is.
+  Transient cause     an unreachable destination (UNAVAILABLE,
+                      DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the other
+                      retryable statuses), a lost race at the race re-run
+                      cap (§4), or a stream not forked in the edition
+                      (ANGZARR_REASON_EDITION_NOT_FORKED). The LONGER
+                      bound: delayed retries, the delay growing with
+                      backoff and jitter up to a maximum delay, until the
+                      transient window has passed, as NServiceBus's
+                      delayed retries follow its immediate ones. Nothing
+                      in the destination needs a redeploy, so the fact
+                      is given time for the outage to end or the stream
+                      to be forked. source_component of its dead letter
+                      is the sending handler.
+  Ended edition       answered FAILED_PRECONDITION
+                      ANGZARR_REASON_EDITION_ENDED (the owner's ruling Q4,
+                      2026-12-09): logged and skipped at once, neither
+                      retried nor dead-lettered, since the edition is
+                      over.
 ```
 
-Any other status (infrastructure trouble, a stream not forked in the
-edition, the race re-run cap) leaves the fact retried without end, since
-nothing in the destination is broken that a redeploy must fix.
+At its bound the fact is dead-lettered to angzarr.dlq.{the destination's
+aggregate}: payload rejected_fact, the fact as sent, its fact_id and
+provenance kept; reason the key as last answered; retry_count the retries
+made. An alert is raised, and the handler's position moves past the
+trigger: the trigger is not dead-lettered and the bug setting does not
+apply, since the sender did nothing wrong. The fact is parked, not lost:
+redriven ([dead-letters.md](dead-letters.md) §7), it is recorded, as any
+fact is. An outage that ends within the bound costs only the delay: the
+fact is recorded once, and nothing is dead-lettered.
+
+The two bounds are the sending event handler's configuration in its
+coordinator, beside its bug setting (on_policy_bug), never a wire field:
+the short bound is the retry policy's (the scale, the jitter factor and
+the cap above); the longer one is the fact retry window (the maximum
+delay between attempts, and the window's length). Each has a default.
+A transient window no longer than the time the short bound takes is a
+configuration error, refused when the coordinator starts.
 
 A fact Record rejects because the fact itself is bad, as malformed
 (INVALID_ARGUMENT) or as one no handler takes (INTERNAL
@@ -183,7 +204,8 @@ delivery mode (decision 14.120):
   - a command no caller waits for (HandleAsync, or one an event handler
     sent) is dead-lettered and alerted, its reason this key;
   - a fact an event handler sent is retried again by that handler's
-    coordinator, never dead-lettered: a lost race is no bug.
+    coordinator, a transient cause under the longer bound of §3, and
+    dead-lettered when that bound is reached.
 ```
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).
