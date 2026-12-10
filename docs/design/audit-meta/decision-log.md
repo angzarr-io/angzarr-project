@@ -6907,3 +6907,26 @@ is always generated.** The owner's ruling "Run-time declaration checks",
 - Scenarios C-1089 to C-1094, C-1034, C-1035 and C-0716;
   `component-descriptors.md` §2 to §4, `component-options.md` §6 and §7,
   `reason-keys.md` §10.21 and §10.31.
+
+**14.147 A fact its destination cannot record is parked, not stalled.**
+The owner's ruling "Fact stall", 2026-12-10. Amends 14.120; the second
+exception to "facts are never dropped", beside Q4's ended edition.
+- A well-formed fact an event handler sent, which its destination cannot
+  record because of the destination's own bug (a fatal bug status under
+  any key but the fact's own badness: an undeclared event, a fold that
+  fails, a handler error), is retried under the retry policy. When the
+  retries run out it is dead-lettered on the destination's side
+  (`angzarr.dlq.{destination aggregate}`, payload `rejected_fact`, reason
+  as last answered, source_component the destination aggregate) and
+  alerted, and the sender's position moves on: its trigger is not
+  dead-lettered and its bug setting does not apply.
+- The fact is parked, not lost: a replay after the fix re-sends it through
+  Record with its fact_id and provenance, and it is recorded (APPLIED, or
+  DUPLICATE if it already was).
+- Not the Q9 case: a malformed fact, or one no handler takes, is still
+  rejected at Record as the sender's bug. Infrastructure trouble, an
+  unforked stream and a lost race leave the fact retried without end, as
+  before: nothing in the destination needs a fix.
+- Wire: `AngzarrDeadLetter.rejected_fact` (10, a ReferenceBook),
+  additive. Scenarios C-1095, C-1096, C-1097; `command-handling.md` §3,
+  `dead-letters.md` §1, §2, §6 and §7, `dlq-admin.md` §4.
