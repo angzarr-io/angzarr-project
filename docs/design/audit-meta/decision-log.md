@@ -6690,3 +6690,27 @@ stays the default".
   (one per test process, random port, temporary JetStream directory),
   fetched by a `just` recipe and installed at the same pin in CI. This is
   not the long-term approach; it stands until a better one is ruled.
+
+**14.136 A process manager's own events are caused by an event:
+EventMeta.causation's event arm, EventCause.** The owner's ruling and its
+follow-ups, 2026-12-10. Amends 14.102 and 14.127 (an event's causation is
+its producing input) for process managers, which take events only
+(14.118).
+- **A third arm.** `EventMeta.causation` gains `EventCause event = 6`,
+  additive against spec/20261209-draft: a oneof's arms share EventMeta's
+  numbers, and 3 to 5 are its other fields.
+- **No duplicated data.** `EventCause { Produced produced = 1; }`: its
+  `produced.causation` (an EventRef) names the causing event's stream and
+  sequence, part included; `component` is the process manager's name and
+  `depth` the causing event's depth + 1. It carries no input id: a process
+  manager is deduplicated by its position on the source stream.
+- **Each event names its page.** A process manager's answer gives each of
+  its events the Sequence of the handed page that caused it, as a policy
+  Output's `cause` does (14.118): `ProcessManagerResponse.causes`, one per
+  event, in order. The coordinator stamps each event's EventCause from it,
+  so the pages of one process manager write share correlation,
+  recorded_at and rules_version but not their cause.
+- **Translate.** An event a process manager answers from its refusal
+  callback is caused by the event that caused the refused command.
+- Scenarios C-1077 and C-1062; `docs/design/identity-and-streams.md`
+  §5.4, `docs/design/process-managers.md` §2.
