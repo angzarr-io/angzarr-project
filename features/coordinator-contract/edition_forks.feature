@@ -269,7 +269,73 @@ Feature: Editions are explicit per-stream forks
     Then the request is refused NOT_FOUND
     And nothing is written
 
-    # ---------------------------------------------------------------
+  @editions
+  @C-1063
+  Scenario: EndEdition retries a stream that fails within the call, and answers once every stream has ended
+    # Idempotent per stream, all or retry (the owner's ruling Q5,
+    # 2026-12-09); only edition "what-if"'s streams are touched.
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
+    And "player" "p-1" is also forked into edition "other"
+    And the edition store fails the first append to "table" "t-1" in edition "what-if", then takes it
+    When EndEdition ends "what-if"
+    Then both streams in edition "what-if" hold one EditionEnded
+    And EndEdition answers OK
+    And "player" "p-1" in edition "other" gains nothing
+
+  @editions
+  @C-1064
+  Scenario: EndEdition that cannot end every stream answers UNAVAILABLE, keeping what it ended
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
+    And the edition store keeps failing every append to "table" "t-1" in edition "what-if"
+    When EndEdition ends "what-if"
+    Then EndEdition answers UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
+    And "player" "p-1" in edition "what-if" holds one EditionEnded
+    And "table" "t-1" in edition "what-if" holds none
+
+  @editions
+  @C-1065
+  Scenario Outline: A call again ends only the streams not yet ended
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
+    And <ended> in edition "what-if" already hold their EditionEnded
+    When EndEdition ends "what-if"
+    Then EndEdition answers OK
+    And each of the two streams in edition "what-if" holds exactly one EditionEnded
+
+    Examples:
+      | ended                          |
+      | "player" "p-1"                 |
+      | "player" "p-1" and "table" "t-1" |
+
+  @editions
+  @C-1066
+  Scenario Outline: An input to a stream whose edition has ended is answered EDITION_ENDED before business code
+    # Checked per stream (the owner's ruling Q4, 2026-12-09).
+    Given "table" "t-1" is forked into edition "what-if" and its EditionEnded is written
+    When <input> arrives at "table" "t-1" in edition "what-if"
+    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED, stream "table" "t-1" and edition "what-if"
+    And <after>
+    And business code is not invoked and nothing is written
+
+    Examples:
+      | input                    | after                                                            |
+      | a client's command       | the client is answered it                                       |
+      | a client's fact          | the client is answered it                                       |
+      | a policy's command       | the command is dead-lettered as rejected_command with that reason, and an alert is raised |
+
+  @editions
+  @C-1067
+  Scenario: A policy's fact to a stream whose edition has ended is logged and skipped
+    # A ruled exception to "facts are never dropped" (the owner's ruling
+    # Q4): the edition is over, so there is nothing to retry towards.
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
+    And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady
+    And "table" "t-1"'s EditionEnded is written
+    When "player" "p-1" records PlayerReady in edition "what-if"
+    Then Record answers the PlayerArrived fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
+    And the policy's coordinator logs it and skips it: it is not retried and not dead-lettered
+    And "PlayerToTable"'s position moves past PlayerReady
+
+  # ---------------------------------------------------------------
   # Main knows nothing (decision 14.32)
   # ---------------------------------------------------------------
 
