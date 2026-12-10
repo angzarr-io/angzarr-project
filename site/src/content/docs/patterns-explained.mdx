@@ -32,12 +32,14 @@ Problem: We only know current state.
 | seq | type | data |
 |-----|------|------|
 | 0 | `PlayerRegistered` | `{username: "Alice", ...}` |
-| 1 | `FundsDeposited` | `{amount: 1000, ...}` |
-| 2 | `FundsReserved` | `{amount: 500, ...}` |
-| 3 | `FundsReleased` | `{amount: 500, ...}` |
-| 4 | `FundsDeposited` | `{amount: 500, ...}` |
+| 1 | `FundsDeposited` | `{amount: 1000, bankroll_after: 1000}` |
+| 2 | `FundsReserved` | `{amount: 500, reserved_after: 500}` |
+| 3 | `FundsReleased` | `{amount: 500, reserved_after: 0}` |
+| 4 | `FundsDeposited` | `{amount: 500, bankroll_after: 1500}` |
 
-Current state: replay events 0-4 → bankroll = 1000 - 500 + 500 + 500 = 1500
+Current state: replay events 0-4 → bankroll = 1000 + 500 = 1500, of which nothing is reserved (500 was reserved, then released).
+
+Each event says what happened (`amount`) and the resulting value of what it changed (`bankroll_after`, `reserved_after`): see [What an event carries](#what-an-event-carries-intent-plus-result).
 
 Benefits:
 - Complete audit trail
@@ -72,11 +74,43 @@ def rebuild_state(events, snapshot):
     return state
 ```
 
+### What an event carries: intent plus result
+
+An event is named in the past tense for what happened, and carries two things:
+
+- its **intent**: the fields that say what happened (`amount: 500`);
+- its **result**: the resulting value of each attribute it changed (`bankroll_after: 1500`).
+
+It carries only what it changed: never the whole state, and never a private field another component has no business reading.
+
+Why both:
+
+- **The intent** keeps the audit meaning (a `FundsDeposited` is not a `BalanceCorrected`), and it is what lets the coordinator judge whether two events commute.
+- **The result** makes a duplicate delivery harmless. A consumer that keeps state applies an event's result only if the event's stream sequence is newer than the one it holds: a duplicate or an older event changes nothing, and a later event repairs one that was missed, because it carries the result.
+
+Anything that leaves the system (CloudEvents, webhooks, Kafka) carries state plus a version, never a bare change (see [Messages leaving the system](#messages-leaving-the-system)).
+
+This is a design rule for the people writing events, held by review (`docs/guide/state-and-conflicts.md` §10 gives a prompt for an LLM review); no generator checks it.
+
+### Commands name an intent
+
+A command names a business intent (`RelocateCustomer`, `DepositFunds`), not a field edit (`UpdateCustomer`). The event that records it names the same intent in the past tense, with its result. A command may be refused; a fact is something that already happened and is never refused (see [Commands vs Facts](/components/commands-vs-facts)).
+
 ### Immutability
 
-Events are immutable facts. Once recorded, they cannot be changed or deleted. This is what makes the audit trail trustworthy—you can't rewrite history.
+Events are immutable facts. Once recorded, they cannot be changed. This is what makes the audit trail trustworthy—you can't rewrite history.
 
-If you need to "undo" something, you emit a compensating event (e.g., `FundsRefunded` rather than deleting `FundsCharged`).
+History is never deleted. It is:
+
+- **ended**: an edition is ended by an `EditionEnded` event on each of its streams, and its history stays readable;
+- **superseded**: a compensating event records the correction (`FundsRefunded`, not a removed `FundsCharged`);
+- **shredded**: personal data is encrypted with a key per data subject, and destroying the key forgets that person's data in every stream at once. Crypto-shredding is angzarr's approach to erasure requests (GDPR); it is planned, and lands before any deployment stores personal data (see the [Roadmap](/roadmap)).
+
+Purge is an operator's data-cleanup tool, absent from the default build; it is not part of the event model.
+
+### Evolving events
+
+Events evolve by adding fields. A field's meaning never changes and its number is never reused. A reader ignores the fields it does not know, and treats an absent field as unknown, not as zero, where the difference matters. When a stored event's meaning must change, an [upcaster](/features/upcasting) rewrites it on read; stored history is never rewritten.
 
 ---
 
@@ -106,6 +140,10 @@ flowchart LR
 ### The Trade-off
 
 Read models are **eventually consistent**. After a write, projections update asynchronously. For most domains, this latency (milliseconds to seconds) is acceptable. For domains requiring immediate consistency, additional patterns are needed.
+
+The write side does not depend on the read side: an aggregate never reads a projection. Data that lives anywhere in the angzarr system reaches an aggregate as an event, a fact or the command's own context, never as a query of a read model (see [System availability](#system-availability-over-component-reliability)).
+
+Read models are generally **disposable**: rebuilt by replaying events, and never a source of truth. A long-lived aggregate root may hold millions of events, and a projection over slow storage may then be impractical to rebuild; how such a projection is salvaged or migrated is its projector's business logic.
 
 ---
 
@@ -195,10 +233,13 @@ flowchart LR
 
 - Contains business logic and validation rules
 - Enforces invariants (e.g., "can't withdraw more than available balance")
-- May query external systems (APIs, projections, legacy systems) for decision-making
+- Is the consistency boundary: one stream per decision. A rule across streams (a unique username) is a process manager's, and work across aggregates is asynchronous
+- Never reads a projection: data that lives in the angzarr system comes in as events, facts or the command's own context
+- May read an outside system (an API, a legacy system), always bounded: a timeout and a fast fallback, refusing the command or answering `UNAVAILABLE`, never an unbounded wait
 - Should never write to external systems—leave that to projectors
+- Is deterministic: a pure function of its input and state; time and randomness come in as inputs
 - Emits events as immutable facts
-- One aggregate type per bounded context
+- An angzarr domain is one aggregate type; a bounded context may hold several domains
 
 [Learn more →](/components/aggregate)
 
@@ -212,25 +253,30 @@ flowchart LR
 ```
 
 - No business logic—just data transformation
-- Can be rebuilt by replaying events
+- Never queries the write side, and its read model is never a source of truth
+- Generally disposable: can be rebuilt by replaying events (a projection over a very long history may be impractical to rebuild; salvaging it is the projector's business logic)
+- Deduplicates by (stream, sequence) in the same write as its read model
 - Each projector serves a specific query need
 - Can output to any storage (SQL, Redis, Elasticsearch, files)
+- Is where integration events come from: its business code maps events to the system's published messages (see [Messages leaving the system](#messages-leaving-the-system))
 
 [Learn more →](/components/projector)
 
 ### Policies
 
-The **domain translator**. Subscribes to events from one domain and emits commands to another.
+The **domain translator**. Subscribes to events of one or more source domains and sends commands or facts to one destination domain.
 
 ```mermaid
 flowchart LR
-    A[Domain A Events] --> S[Policy] --> B[Domain B Commands]
+    A[Domain A Events] --> S[Policy] --> B[Domain B Commands and Facts]
 ```
 
-- Bridges bounded contexts
+- Inside angzarr, domains talk through policies; across bounded contexts a policy is the anti-corruption layer
 - Stateless—each event processed independently
+- Any number of sources, one destination; anything needing several destinations or state is a process manager
 - Handles cross-domain workflows (order completed → start fulfillment)
 - Contains minimal logic—just field mapping
+- A refused command comes back to its refusal callback, which answers a fact of its source
 
 [Learn more →](/components/policy)
 
@@ -240,18 +286,55 @@ The **stateful orchestrator**. Tracks long-running workflows across multiple dom
 
 ```mermaid
 flowchart LR
-    E["Events<br/>(several domains)"] --> SI[Policies] --> K["Commands"] --> PM[Process Manager]
-    PM --> P["Its own events"] --> SO[Policies] --> C[Commands]
+    E["Events<br/>(several domains)"] --> PM[Process Manager]
+    PM --> P["Its own events<br/>(its own stream)"]
+    PM --> O["Commands and facts<br/>(through the outbox)"]
 ```
 
-- Maintains workflow state via correlation ID
-- Handles complex multi-step processes
-- Is a domain: policies turn other domains' events into commands to it, which it may refuse; it also takes facts (timeouts, webhooks), which it never refuses
-- Sends no commands: it records the data each next step needs, and a policy from its domain builds the command
-- Hears of a target's refusal as a fact from the policy that asked (passed through, or translated), and decides the next step from its own state
+- Takes events only, from one or more domains; it never takes a command or a fact
+- Keeps its own stream, keyed by the correlation ID, and records its own events there
+- Sends commands and facts through a transactional outbox: they are written with its events, then sent, so a re-run after a crash sends what was decided and does not decide again
+- A refusal of a command it sent comes back to its refusal callback, which answers as it does for an event
+- Compensation is the sender's decision, sent as facts, which are never refused
+- Handles complex multi-step processes, and rules that span streams (a unique username)
 - Used sparingly—adds complexity
 
 [Learn more →](/components/process-manager)
+
+---
+
+## Principles
+
+### System availability over component reliability
+
+The system staying up matters more than any one component staying up, and the aggregates matter most. A slow subscriber, a failing projector or a stuck handler is sacrificed: dropped, dead-lettered or skipped, so that the rest keeps working. An aggregate never waits without bound on anything outside its own stream:
+
+- it never reads a projection: projections are eventually consistent by design, and the write side does not depend on them;
+- a read of an outside system is bounded by a timeout, with a fast fallback (refuse the command, or answer `UNAVAILABLE`);
+- nothing downstream (a projector, a policy, a broker) can hold up an append: events are published after they are stored, and handlers catch up from the store.
+
+### Delivery
+
+Four principles:
+
+1. **Delivery is at least once.** Every consumer will, sooner or later, be handed something twice.
+2. **The store is the log.** angzarr never writes one thing to two places: events are stored once, and every handler catches up from the store, so a lost publish is never a lost event. A process manager's outputs are written in the same write as its events (a transactional outbox).
+3. **A projector deduplicates by (stream, sequence)** in the same write as its read model, or applies an event's result only if its sequence is newer than the one it holds.
+4. **An outbound side effect is keyed by the event's id**, so a retry is recognised by the outside system; the outside system's answer comes back as a fact.
+
+Handlers are deterministic (time and randomness are inputs), so a re-run decides the same way.
+
+### Ordering and deduplication
+
+Order is guaranteed within one stream and nowhere else: there is no global position, and two streams' events reach a consumer in any order. An id applied to a stream (a command's or a fact's) is applied once, forever: a retry is answered as a duplicate, however late it comes.
+
+### Messages leaving the system
+
+No raw domain event ever leaves the system. What goes outside is produced by a projector (or another internal event reader) whose business code maps events to the integration events the system publishes: its own versioned types, each carrying resulting state plus a version. CloudEvents is one transport such business logic may use, not the only one: it may publish integration events however, and through whatever systems, it needs. Inside angzarr, domains talk through policies.
+
+### Causation and correlation
+
+Every event names its direct cause (the command, fact or event that produced it) and carries its correlation ID, so the store holds the whole causal chain and everything one request led to can be read back together.
 
 ---
 
@@ -259,17 +342,19 @@ flowchart LR
 
 | Term | Definition |
 |------|------------|
-| **Event** | Immutable fact that something happened. Past tense: `OrderCreated`, `FundsDeposited`. |
-| **Command** | Request to change state. Imperative: `CreateOrder`, `DepositFunds`. May be rejected. |
+| **Event** | Immutable fact that something happened. Past tense: `OrderCreated`, `FundsDeposited`. Carries its intent and the resulting value of what it changed. |
+| **Command** | Request for a business intent. Imperative: `CreateOrder`, `DepositFunds`. May be rejected. |
+| **Fact** | Something that already happened outside the domain. Recorded, never refused. |
 | **Aggregate** | Cluster of domain objects treated as a unit. Enforces business rules. |
 | **Aggregate Root** | Entry point entity. All external references go through the root. Identified by ID. |
 | **Event Store** | Append-only database of events. The source of truth. |
 | **Projection** | Read-optimized view derived from events. Eventually consistent. |
 | **Projector** | Component that builds projections from event streams. |
-| **Policy** | Stateless service bridging events in one domain to commands in another; when a command is refused, it delivers a fact of the refusal to its own domain. |
-| **Process Manager** | Stateful workflow coordinator across multiple domains, and a domain like any other: it takes commands (from policies) and facts, and records its own events; policies carry its decisions to other domains. |
+| **Policy** | Stateless translator from events of any number of source domains to commands and facts for one destination domain; when a command is refused, it delivers a fact of the refusal to its source. |
+| **Process Manager** | Stateful workflow coordinator across multiple domains: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts through an outbox. |
 | **Snapshot** | Cached aggregate state for replay optimization. |
 | **Correlation ID** | Identifier linking related events across domains. |
+| **Causation** | The direct cause every event names: the command, fact or event that produced it. |
 
 [Full Glossary →](./glossary)
 

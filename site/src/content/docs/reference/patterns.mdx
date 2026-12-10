@@ -12,7 +12,7 @@ Common CQRS and Event Sourcing patterns used in angzarr.
 
 | Category | Patterns |
 |----------|----------|
-| [Delivery](#delivery-patterns) | Outbox, Idempotent Consumer |
+| [Delivery](#delivery-patterns) | At-Least-Once Delivery, Idempotent Consumer, Outbox, Outbound Side Effects |
 | [Schema Evolution](#schema-evolution) | Upcasting |
 | [Coordination](#coordination-patterns) | Correlation ID, Concurrency, Command Modes |
 | [Query](#query-patterns) | Temporal Query |
@@ -21,42 +21,39 @@ Common CQRS and Event Sourcing patterns used in angzarr.
 
 ## Delivery Patterns
 
-### Outbox Pattern
+Four principles hold every consumer in angzarr:
 
-> **You probably don't need this.** Modern managed messaging (Kafka, SQS, Pub/Sub) already guarantees delivery. Only consider outbox if your messaging layer lacks durability.
+1. **Delivery is at least once.**
+2. **The store is the log,** so nothing is written to two places.
+3. **A projector deduplicates by (stream, sequence)** in the same write as its read model.
+4. **An outbound side effect is keyed by the event's id.**
 
-The outbox pattern ensures atomicity between database writes and event publishing:
+### At-Least-Once Delivery
 
-```text
-1. Events persisted to event store  }
-2. Events written to outbox table   }  ← Single transaction
-3. Background process polls outbox
-4. Events published to message bus
-5. Outbox entries marked published
-```
+Every handler (policy, process manager, projector) may be handed an event more than once: after a crash between its work and its position's move, after a reconnect, or after a rebuild. Order holds within one stream and nowhere else. Design every consumer to be handed a duplicate.
 
-**When to use:**
-- In-memory or non-durable message transport
-- Regulatory requirement for local audit trail
+### The Store Is the Log
 
-**Skip when using:**
-- Kafka with `acks=all`
-- AWS SQS/SNS
-- GCP Pub/Sub
-- RabbitMQ with persistent queues
+There is no dual write. Events are stored once, in the store's single write; they are published after that write commits, and every handler catches up from the store, so a lost publish is a delay, never a lost event. A broker, however durable, cannot make "write the store, then publish" atomic; catching up from the store can.
+
+### Outbox
+
+A process manager's commands and facts are written in the same write as its own events and its position (a transactional outbox), then sent, then cleared. A re-run after a crash finds the stored outputs and sends them; it does not decide again. A policy's outputs carry ids derived from their cause, so a re-run sends the same ids and each destination answers the repeat as a duplicate. Rules: `docs/design/process-managers.md` §2 and `docs/design/policies.md`.
 
 ### Idempotent Consumer
 
-Consumers must tolerate duplicate events. Design for natural idempotency:
+A consumer deduplicates in the same write as its own state. A projector records the (stream, sequence) it has applied with its read model, in one transaction, and skips anything at or below it. When the events carry their result (intent plus result: `FundsDeposited { amount, bankroll_after }`), a consumer can instead apply the result only if the event's sequence is newer than the one it holds; that handles duplicates, reordering and a missed event with one number per stream.
 
 | Operation | Idempotent? | Fix |
 |-----------|-------------|-----|
 | `INSERT` | No | Use `INSERT ... ON CONFLICT DO NOTHING` |
-| `UPDATE SET x = x + 1` | No | Use absolute: `UPDATE SET x = $value` |
-| `UPDATE SET x = $value` | Yes | Already idempotent |
+| `UPDATE SET x = x + $amount` | No | Record the (stream, sequence) applied in the same transaction, or set the event's result |
+| `UPDATE SET x = $result WHERE seq < $sequence` | Yes | Applies the result only if newer |
 | `DELETE WHERE id = $1` | Yes | Already idempotent |
 
-⍼ Angzarr's sequence numbers ensure events are never applied twice—both deltas (`amount: 50`) and absolute values (`new_balance: 150`) are idempotent.
+### Outbound Side Effects
+
+A call to an outside system (an email, a payment API, a partner) is made from a projector, keyed by the event's id, so a retry is recognised by the receiver. The outside system's answer comes back as a fact. What goes outside is never a raw domain event: the projector's business code maps events to the system's own versioned integration events, each carrying resulting state plus a version, over whatever transport it uses (CloudEvents is one).
 
 ---
 
@@ -136,7 +133,7 @@ How much of a command's processing returns to the caller is chosen by the RPC ca
 | `Handle` | DECISION | Async | Async | Accept or reject synchronously; returns the persisted events |
 | `HandleSync` | SIMPLE | The named ones, sync | Async | Read-after-write: also waits for the projectors `HandleSyncRequest.projectors` names (required, non-empty) |
 
-No mode waits for reactions. Policies always run asynchronously, after the command's events are persisted, and the commands they send are separate commands with their own outcomes. Every mode publishes the persisted events downstream: there is no mode that writes silently. (Synchronous cascades were removed, decision 2.1: they coupled aggregates' availability and hid partial failure.)
+No mode waits for reactions. Policies always run asynchronously, after the command's events are persisted, and the commands they send are separate commands with their own outcomes. Every mode publishes the persisted events downstream: there is no mode that writes silently. There are no synchronous cascades (decision 2.1): they would couple aggregates' availability and hide partial failure.
 
 ---
 
@@ -158,8 +155,8 @@ print(f"Balance at {yesterday}: {state.bankroll}")
 ```
 
 **Enabled by:**
-- Immutable event stream
-- Events contain absolute state
+- An immutable history, ordered per stream
+- A recorded time on every event
 - No destructive updates
 
 ---
@@ -175,9 +172,9 @@ print(f"Balance at {yesterday}: {state.bankroll}")
 | **What-if analysis** | Branch at sequence N, apply hypothetical commands |
 | **Historical branches** | Explore alternative histories |
 | **Policy coordination** | Reactions stay in their trigger's edition; every stream they reach must be forked first |
-| **Speculative execution** | Execute commands speculatively, then delete the edition |
+| **Speculative execution** | Execute commands speculatively, then end the edition |
 
-**Per-stream forks** (decisions 14.32, 14.35 and 14.107): forking a stream starts the edition, and every stream the edition holds is forked explicitly with `ForkStream`, at the sequence the caller states; there is no automatic propagation, and an input (a client's or a policy's) to an unforked stream is refused `FAILED_PRECONDITION` `ANGZARR_REASON_EDITION_NOT_FORKED`. There is no global position, so there is no fork at one store-wide moment. `DeleteEdition` removes each forked stream's rows by enumeration. The rules are `docs/design/edition-meta-events.md`.
+**Per-stream forks** (decisions 14.32, 14.35 and 14.107): forking a stream starts the edition, and every stream the edition holds is forked explicitly with `ForkStream`, at the sequence the caller states; there is no automatic propagation, and an input (a client's or a policy's) to an unforked stream is refused `FAILED_PRECONDITION` `ANGZARR_REASON_EDITION_NOT_FORKED`. There is no global position, so there is no fork at one store-wide moment. `EndEdition` ends the edition by enumeration: it appends an `EditionEnded` to each forked stream and removes nothing. The rules are `docs/design/edition-meta-events.md`.
 
 ```python
 # Create a what-if branch by forking the player's stream
@@ -201,11 +198,12 @@ Snapshots are the framework's optimisation, never business data: every handler a
 | Aspect | Policy | Process Manager |
 |--------|------|-----------------|
 | **State** | Stateless | Own event stream |
-| **Input** | Single domain | Multiple domains |
-| **Identity** | None | Its own stream's root (by convention, the trigger's correlation_id) |
-| **Timeouts** | No | Yes |
+| **Input** | Events of one or more domains | Events of one or more domains (never a command or a fact) |
+| **Output** | Commands and facts for one destination domain | Its own events, and commands and facts to any domain, through a transactional outbox |
+| **Identity** | None | Its own stream's root: the trigger's correlation_id |
+| **Deadlines** | No | Through the scheduler: a deadline is an event of a domain the scheduler fired a fact into |
 
-**Rule of thumb:** Start with policies. Upgrade to PM when you need state or multi-domain input.
+**Rule of thumb:** Start with policies. Upgrade to PM when you need state across steps or several destinations.
 
 ---
 
