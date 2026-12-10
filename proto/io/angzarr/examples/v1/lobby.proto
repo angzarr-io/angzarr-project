@@ -1,0 +1,133 @@
+syntax = "proto3";
+package io.angzarr.examples.v1;
+
+import "io/angzarr/v1/options.proto";
+
+option csharp_namespace = "Angzarr.Examples";
+option go_package = "github.com/angzarr-io/angzarr-examples-go/proto/io/angzarr/examples/v1;examples";
+option java_multiple_files = true;
+option java_package = "io.angzarr.examples";
+option ruby_package = "Angzarr::Examples";
+
+// =============================================================================
+// Lobby domain ("lobby") — a person's lobby profile
+// =============================================================================
+//
+// A person's preferred seat and favourite tables, rooted at their player
+// root. Edited from settings screens that send the expected sequence they
+// showed, so it is the example of the conflict modes (decision 14.122;
+// docs/guide/state-and-conflicts.md §5;
+// features/example/blackjack-framework/conflict_modes.feature).
+
+// -----------------------------------------------------------------------------
+// Commands — from a person's settings screen
+// -----------------------------------------------------------------------------
+
+// Set the preferred seat. COMMUTATIVE: passes unless another seat
+// preference was set since the screen's view.
+message SetSeatPreference {
+  option (io.angzarr.v1.command) = {
+    component: "io.angzarr.examples.v1.LobbyState"
+    emits: "io.angzarr.examples.v1.SeatPreferenceSet"
+    refuses: "io.angzarr.examples.v1.PreferredSeatOutOfRange"
+    conflict: CONFLICT_MODE_COMMUTATIVE
+  };
+  int32 seat = 1;
+}
+
+// Add a favourite table, at the end of the list. COMMUTATIVE.
+message AddFavoriteTable {
+  option (io.angzarr.v1.command) = {
+    component: "io.angzarr.examples.v1.LobbyState"
+    emits: "io.angzarr.examples.v1.FavoriteTableAdded"
+    refuses: "io.angzarr.examples.v1.FavoritesFull"
+    conflict: CONFLICT_MODE_COMMUTATIVE
+  };
+  bytes table_root = 1;
+}
+
+// Remove a favourite table. COMMUTATIVE.
+message RemoveFavoriteTable {
+  option (io.angzarr.v1.command) = {
+    component: "io.angzarr.examples.v1.LobbyState"
+    emits: "io.angzarr.examples.v1.FavoriteTableRemoved"
+    refuses: "io.angzarr.examples.v1.NotAFavorite"
+    conflict: CONFLICT_MODE_COMMUTATIVE
+  };
+  bytes table_root = 1;
+}
+
+// Put the favourites in the order the screen showed them. AGGREGATE_HANDLES:
+// the handler merges the window, keeping favourites added since at the end
+// and dropping those removed since.
+message ReorderFavorites {
+  option (io.angzarr.v1.command) = {
+    component: "io.angzarr.examples.v1.LobbyState"
+    emits: "io.angzarr.examples.v1.FavoritesReordered"
+    refuses: "io.angzarr.examples.v1.NotAFavorite"
+    conflict: CONFLICT_MODE_AGGREGATE_HANDLES
+  };
+  repeated bytes table_roots = 1; // The order the screen showed
+}
+
+// -----------------------------------------------------------------------------
+// Refusals
+// -----------------------------------------------------------------------------
+
+message PreferredSeatOutOfRange { int32 seat = 1; }
+message FavoritesFull { uint32 limit = 1; }
+message NotAFavorite { bytes table_root = 1; }
+
+// -----------------------------------------------------------------------------
+// Events, each with the events it commutes with
+// -----------------------------------------------------------------------------
+
+// Not commuting with itself: two seat preferences set from one view would
+// lose one of the two.
+message SeatPreferenceSet {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.LobbyState"};
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableAdded";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableRemoved";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoritesReordered";
+  int32 seat = 1;
+}
+
+message FavoriteTableAdded {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.LobbyState"};
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.SeatPreferenceSet";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableAdded";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableRemoved";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoritesReordered";
+  bytes table_root = 1;
+}
+
+message FavoriteTableRemoved {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.LobbyState"};
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.SeatPreferenceSet";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableAdded";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableRemoved";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoritesReordered";
+  bytes table_root = 1;
+}
+
+// Not commuting with itself: two reorders from one view would lose one.
+message FavoritesReordered {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.LobbyState"};
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.SeatPreferenceSet";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableAdded";
+  option (io.angzarr.v1.commutes_with) = "io.angzarr.examples.v1.FavoriteTableRemoved";
+  repeated bytes table_roots = 1; // The whole list, in its new order
+}
+
+// -----------------------------------------------------------------------------
+// State
+// -----------------------------------------------------------------------------
+
+message LobbyState {
+  option (io.angzarr.v1.component) = {
+    component_name: "lobby"
+    aggregate: { domain: "lobby" }
+  };
+  int32 preferred_seat = 1;
+  repeated bytes favorite_tables = 2; // In the person's order
+}
