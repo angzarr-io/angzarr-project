@@ -122,6 +122,18 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000025"
     Then "Fulfillment"'s Translate is called once, with a book holding the OrderPlaced event, the ReserveStock CommandBook as it was sent, and that StockShort
 
+  @policy_refusal @process_manager
+  @C-1062
+  Scenario: A process manager's Translate answers as its React does: its own events, its state and its outputs, in one write
+    # The owner's ruling Q3, 2026-12-09: no fact to its own stream; its
+    # outputs go through its transactional outbox.
+    Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" and the fact OrderBackordered to "order"
+    And "Fulfillment" answers a refusal of ReserveStock with a FulfillmentStalled event and an OrderBackordered fact for "order" "order-1"
+    And the "inventory" aggregate refuses ReserveStock with StockShort
+    When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000026"
+    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000026" holds FulfillmentStalled, written in one write with the OrderBackordered output
+    And "order" "order-1" records OrderBackordered, its provenance produced by "Fulfillment"
+
   @policy_refusal
   @C-0984
   Scenario: A command handler's typed refusal reaches the policy's Translate whole, and carries no text

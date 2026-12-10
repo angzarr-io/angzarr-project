@@ -34,6 +34,19 @@ Feature: Process manager delivery - an event handler with its own state and its 
     Then "Fulfillment" is handed that OrderPlaced event with an empty state
     And its answer's events are appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000011"
 
+  @process_manager @pm_start
+  @C-1061
+  Scenario: A non-starting event for a correlation with no instance is skipped, logged and counted
+    # Skipped, never dead-lettered (the owner's ruling Q2, 2026-12-09), as
+    # Axon ignores and NServiceBus discards a message for no saga.
+    Given "Fulfillment" has no instance for correlation "0192a6b0-0000-7000-8000-000000000014"
+    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000014"
+    Then "Fulfillment" is not handed it
+    And the coordinator logs it at debug with reason ANGZARR_REASON_PM_NO_INSTANCE
+    And its count of skipped events for "Fulfillment" and PaymentCaptured goes up by one
+    And nothing is appended to stream "fulfillment" and nothing is dead-lettered
+    And "Fulfillment"'s position moves past the event
+
   @process_manager
   @C-0578
   Scenario: Two process managers handling one event each get their own delivery and state
