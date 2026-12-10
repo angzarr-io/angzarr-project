@@ -100,16 +100,19 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     And nothing is recorded in "buy-in"
 
   @policy_refusal
-  @C-0982
-  Scenario: A Translate answer with no payload is a bug in the policy
-    # docs/design/policies.md §6: a fact with no type URL is recorded like
-    # any other, and the source's router answers it as a fact no handler
-    # takes; the fact is retried, never dead-lettered (decision 14.120).
+  @C-1076
+  Scenario: A Translate answer with no payload is the policy's bug, handled by its bug setting
+    # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
+    # C-0978 and C-1068): the source's router answers the fact as one no
+    # handler takes, and the trigger follows the bug rule. C-0982 (retried,
+    # never dead-lettered) is retired.
     Given "BuyInToWallet"'s Translate answers a fact with no payload
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then recording the refusal fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER, and the failure is logged
-    And no dead letter is written for the fact
+    Then recording the refusal fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
+    And the fact is not sent again, and no dead letter holds it
+    And the BuyInStarted trigger is dead-lettered as rejected_events with that reason, and an alert is raised
+    And "BuyInToWallet"'s position follows its bug setting
     And nothing is recorded in "buy-in"
 
   @policy_refusal
