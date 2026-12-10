@@ -158,7 +158,8 @@ Each command names how a stale expected sequence is judged, in its
 - **COMMUTATIVE**: your handler is called once, at the head. The answer is
   accepted when every pair of a window event's type and an answered
   event's type is declared commuting, by `(io.angzarr.v1.commutes_with)`
-  on your events; otherwise the caller is answered ABORTED
+  on both events of the pair (the generator refuses a pair declared on one
+  side only, naming the line to add); otherwise the caller is answered ABORTED
   `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE` and nothing is written.
 
 **The example: a lobby profile.** `proto/io/angzarr/examples/v1/lobby.proto`
@@ -190,7 +191,8 @@ information A wrote. A blind set of a field never commutes with another
 write of that field. If unsure, answer no.
 Output, for each event, the option lines
   option (io.angzarr.v1.commutes_with) = "<fully-qualified event name>";
-naming every event it commutes with, and one line of reason per pair.
+naming every event it commutes with, declaring every pair on BOTH of its
+events, and one line of reason per pair.
 ```
 
 Review the answer as you would a colleague's: a pair wrongly declared

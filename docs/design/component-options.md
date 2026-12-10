@@ -389,9 +389,14 @@ answer only through the window's resolve, so forgetting it does not
 compile; the handlers of commands naming another mode take no window.
 
 (io.angzarr.v1.commutes_with), on an aggregate's event message, lists the
-events of the same aggregate it commutes with. Generation fails for an
-entry that is not an event of the same aggregate, and for commutes_with
-on an event a process manager folds (conflict modes are an aggregate's).
+events of the same aggregate it commutes with. Both sides declare a pair
+(the owner's ruling Q8, 2026-12-09): commuting is symmetric, so A naming
+B requires B naming A. Generation fails for an entry that is not an event
+of the same aggregate, for commutes_with on an event a process manager
+folds (conflict modes are an aggregate's), and for a pair declared on one
+side only, with an error that names both events and the exact
+declaration to add to the other:
+`option (io.angzarr.v1.commutes_with) = "<the first event>";`.
 The generator copies each command's mode and refuses, and each event's
 commuting events, into the AggregateDescriptor (its commands and events).
 
@@ -419,7 +424,8 @@ gathered; each is stated in its section.
     - a sends entry that is not a command or fact of an aggregate, or,
       for a policy, not one of its output_domain's (§10);
     - a commutes_with entry that is not an event of the same aggregate,
-      or commutes_with on a process manager's event (§13).
+      commutes_with on a process manager's event, or a pair declared on
+      one side only (§13).
   The order in which several applicable errors are reported is
   unspecified: a test must not depend on which of them is reported first
   when more than one applies.

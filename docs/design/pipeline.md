@@ -144,7 +144,7 @@ never stamps an expected sequence.
   COMMUTATIVE        Handle is called once at the head, with the head's
                      state. Accepted when every pair of a window event's
                      type and an answered event's type is declared
-                     commuting ((commutes_with) on the events); otherwise
+                     commuting ((commutes_with) on both events); otherwise
                      ABORTED ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE
                      (window_event_types, command_event_types), nothing
                      persisted. Losing the race: re-run at the new head

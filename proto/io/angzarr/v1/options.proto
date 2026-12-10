@@ -150,7 +150,8 @@ extend google.protobuf.MessageOptions {
   repeated EventConsumer event = 50103;
   // On an aggregate's event: the fully-qualified names of the events of the
   // same aggregate it commutes with, for COMMUTATIVE commands (decision
-  // 14.122). docs/design/pipeline.md §5.
+  // 14.122). Both events of a pair declare it.
+  // docs/design/component-options.md §13.
   repeated string commutes_with = 50104;
 }
 

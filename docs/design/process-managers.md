@@ -98,12 +98,18 @@ and the refusal, as a policy's does ([policies.md](policies.md) §3),
 and with the instance's stream (ProcessManagerTranslateRequest). It
 answers as React does (ProcessManagerResponse): its own events, its state
 and its outputs, written in one outbox write (the owner's ruling Q3,
-2026-12-09). It never writes a fact to its own stream. There
-is no compensation or notification channel: a PM's rollback is its own
-events, which its client library's compensation tooling builds: the
-failed event, then one undo per completed step, newest first, each sent
-as what the destination declares, a fact where it can, so an undo is
-never refused and compensation cannot loop.
+2026-12-09). It never writes a fact to its own stream.
+
+There is no compensation or notification channel (the owner's ruling Q6,
+2026-12-09). A PM's step completes when the step's destination records the
+event that says so, which the PM handles and records as its own event. A
+rollback starts from React (an event meaning the work cannot finish) or
+from Translate (a refusal of a command it sent), and its client library's
+compensation tooling builds the answer: the PM's failed event, then one
+undo per completed step, newest first, each a FACT output to the step's
+destination, in the one outbox write, so an undo is never refused and
+compensation cannot loop (decision 14.83). A step that completes after the
+rollback is recorded and undone at once by the same tooling.
 
 ## 6. Failures
 
