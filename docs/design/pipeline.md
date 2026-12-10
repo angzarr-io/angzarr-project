@@ -121,16 +121,44 @@ the fact is never dead-lettered (decision 14.120).
 A client's expected sequence (Handling.expected_sequence: "I decided
 having seen version N", the stream's next_sequence the client decided
 against) is judged by the command's conflict mode, its (command) option's
-`conflict` (decision 14.122); unset is STRICT. Under STRICT, set and not
-the head the coordinator loaded, the command is answered ABORTED
-`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (args expected and actual)
-before the handler is called, behind or ahead alike; a STRICT command that
-was at the head and loses the race at the append is answered the same,
-never re-run (decision 14.120). The coordinator never stamps it.
+`conflict`, copied into the aggregate's descriptor (decision 14.122;
+[component-options.md](component-options.md) §13). The WINDOW is the
+stream's events from the expected sequence to the head. The coordinator
+never stamps an expected sequence.
 
-A mismatch is a status, not a refusal: there is no business answer, and
-the caller's remedy is to re-read and decide again. A HandleAsync command
-so answered is dead-lettered with it as AngzarrDeadLetter's reason.
+```text
+  STRICT (unset)     behind the head: ABORTED
+                     ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH (expected,
+                     actual), before the handler is called. At the head
+                     and losing the race at the append: answered the
+                     same, never re-run.
+  AGGREGATE_HANDLES  Handle is called once at the head, with the head's
+                     state and the window (HandleRequest.window; empty at
+                     the head); the handler resolves it. Losing the race:
+                     re-run with the widened window, under the race
+                     re-run cap (§4).
+  COMMUTATIVE        Handle is called once at the head, with the head's
+                     state. Accepted when every pair of a window event's
+                     type and an answered event's type is declared
+                     commuting ((commutes_with) on the events); otherwise
+                     ABORTED ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE
+                     (window_event_types, command_event_types), nothing
+                     persisted. Losing the race: re-run at the new head
+                     and the pairs checked again, under the race re-run
+                     cap. An acceptance is recorded in the coordinator's
+                     traces and logs (the mode, the expected sequence,
+                     the head, the pairs matched), never on the event.
+```
+
+In every mode an expected sequence AHEAD of the head is the mismatch,
+and so is a window longer than the window cap, which is configuration,
+not wire (default 1000 events). Nothing is folded to the expected
+sequence: a handler decides on the head's state.
+
+A mismatch and a non-commuting conflict are statuses, not refusals:
+there is no business answer, and the caller's remedy is to re-read and
+decide again. A HandleAsync command so answered is dead-lettered with it
+as AngzarrDeadLetter's reason.
 
 ## 6. Dispatch by verb and type
 

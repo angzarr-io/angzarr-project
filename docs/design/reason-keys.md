@@ -376,9 +376,9 @@ again. (C-0784; decision 14.71.)
 
 ### 10.15 `ANGZARR_REASON_NO_INPUT_DOMAIN`
 
-A policy or a projector descriptor that names no source: a policy's empty
-input_domain, a projector's empty input_domains (`component_kind` says
-which). Its sources are derived from the events it names (decision 14.78;
+An event handler's descriptor (a policy's, a process manager's, a
+projector's) that names no source: empty input_domains (`component_kind`
+says which). Its sources are derived from the events it names (decision 14.78;
 `docs/design/component-options.md` §4), and there is no wildcard domain
 (decision 14.53), so it would react to or fold nothing. One rule, the
 coordinator's, for both kinds (decision 14.101): readiness, as

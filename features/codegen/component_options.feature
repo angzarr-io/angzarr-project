@@ -16,7 +16,7 @@ Feature: Component declarations - lint warnings and errors
   warnings for declarations that compile but are unlikely to work (a
   warning leaves the exit status unaffected), and errors for declarations
   the contract forbids, which are the generator's own failures (an error
-  fails the run; component-options.md §13).
+  fails the run; component-options.md §14).
 
   @C-0514
   Scenario: A command emitting an event its aggregate has no applier for is a lint warning

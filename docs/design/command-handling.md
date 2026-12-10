@@ -82,8 +82,10 @@ four (decision 14.37):
               Never retried; with no caller to answer, dead-lettered and
               alerted.
   Immediate return: ABORTED, "re-read and re-decide": the coordinator's
-              ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, or a handler's
-              own ABORTED under its own key. Returned at once to an
+              ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH,
+              ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE or
+              ANGZARR_REASON_RETRY_CAP_EXHAUSTED, or a handler's own
+              ABORTED under its own key. Returned at once to an
               outside caller, who re-reads and decides again; for an
               event handler's output the runtime is the caller,
               re-running it under the capped backoff below, then
@@ -130,7 +132,8 @@ delivery mode (decision 14.120):
 
 ```text
   - a caller waiting (Handle, HandleSync, Record, RecordSync) is answered
-    ANGZARR_REASON_RETRY_CAP_EXHAUSTED (args attempts, cap); its input
+    ABORTED ANGZARR_REASON_RETRY_CAP_EXHAUSTED (args stream, attempts,
+    cap), a transient race the caller re-reads and resends; its input
     is not dead-lettered: the caller holds it;
   - a command no caller waits for (HandleAsync, or one an event handler
     sent) is dead-lettered and alerted, its reason this key;

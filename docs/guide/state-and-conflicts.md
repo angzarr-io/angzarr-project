@@ -1,9 +1,9 @@
 # State and concurrency: a developer guide
 
-This guide is for anyone writing an aggregate or process manager on
-angzarr (or angzarr-embedded). It explains what your handler sees, why it
-always decides on the current state, what happens when two writers race
-for one stream, and how your business code deals with "conflicts" itself.
+This guide is for anyone writing an aggregate on angzarr (or
+angzarr-embedded). It explains what your handler sees, why it always
+decides on the current state, what happens when two writers race for one
+stream, and how a stale command is judged by its conflict mode.
 Its last sections cover versioning commands and re-running reactors after
 a bug fix.
 
@@ -12,23 +12,21 @@ The normative text lives in the design docs and the protos:
   (the expected sequence);
 - `docs/design/command-handling.md` §3 (status codes), §4 (the race
   re-run cap) and §9 (Emit);
-- `docs/design/handler-contract.md` §4 to §7 (what a handler is handed and
+- `docs/design/handler-contract.md` §3 to §7 (what a handler is handed and
   answers);
+- `docs/design/component-options.md` §11 and §13 (refusals, conflict
+  modes and commuting events);
 - `docs/design/snapshots.md` (where state snapshots come from and when one
   is offered);
-- `proto/io/angzarr/v1/types.proto`, the `concurrency` region
-  (`ExpectedSequenceMismatch`) and the `handling` region (`Handling`), and
-  `proto/io/angzarr/handler/v1/command_handler.proto` (`HandleRequest`,
-  `HandleResponse`).
+- `proto/io/angzarr/v1/types.proto`, the `handling` region (`Handling`),
+  and `proto/io/angzarr/component/v1/command_handler.proto`
+  (`HandleRequest`, `HandleResponse`, `RecordRequest`).
 
 Where this guide and those disagree, they win. Report the disagreement.
 
-**Status.** This describes the spec as ruled on 2026-11-02 (decision log
-entries 14.84, 14.85, 14.92 to 14.95, 14.98, 14.100, 14.104 and 14.109, in
-`docs/design/audit-meta/decision-log.md`). Earlier versions of this guide
-described conflict resolutions (STRICT, AGGREGATE_HANDLES, COMMUTATIVE), a
-`(state)` option and `(conflict)` units. All of that is deleted (decision
-47, entry 14.92): the coordinator has no conflict concept.
+**Status.** This describes the spec as ruled on 2026-12-09 (decision log
+entries 14.84, 14.85, 14.94, 14.104, 14.109, 14.119, 14.120, 14.122 and
+14.124, in `docs/design/audit-meta/decision-log.md`).
 
 ## Contents
 
@@ -36,7 +34,7 @@ described conflict resolutions (STRICT, AGGREGATE_HANDLES, COMMUTATIVE), a
 2. [Why the handler always decides on current state](#2-why-the-handler-always-decides-on-current-state)
 3. [Racing writers and the race re-run cap](#3-racing-writers-and-the-race-re-run-cap)
 4. [The client's expected sequence](#4-the-clients-expected-sequence)
-5. ["Conflicts" are business rules](#5-conflicts-are-business-rules)
+5. [Conflict modes and business rules](#5-conflict-modes-and-business-rules)
 6. [What your handler returns: Emit, the state and the rules version](#6-what-your-handler-returns-emit-the-state-and-the-rules-version)
 7. [Snapshots](#7-snapshots)
 8. [Versioning commands](#8-versioning-commands)
@@ -44,19 +42,23 @@ described conflict resolutions (STRICT, AGGREGATE_HANDLES, COMMUTATIVE), a
 
 ## 1. What your handler is handed
 
-Your component's business process serves one call,
-`CommandHandlerService.Handle`, for commands and facts alike (decision
-14.98). Its request, `HandleRequest`, carries:
+Your aggregate's business process serves two calls, one per verb
+(decision 14.119): `CommandHandlerService.Handle` for a command, which it
+may refuse, and `Record` for a fact, which it cannot. `HandleRequest`
+carries:
 
-- `input`: the `CommandBook` (its cover, the stream; its page, with the
-  `command_id`, the `correlation_id` and a body that is either the Command
-  arm, with its `Handling` as the client sent it, or the Fact arm, with
-  its origin);
+- `command`: the `CommandBook` (its cover, the stream; its page, with the
+  `command_id`, the `correlation_id`, the payload and its provenance: the
+  client's `Handling`, or what produced it);
 - `history`: the stream as the coordinator loaded it, a validated snapshot
   (if one is offered) and every page after it, and `next_sequence`, the
   head;
 - `recorded_at`, when the input was accepted;
-- `causation`, the trigger, for a policy's output or a refusal fact only.
+- `window`, for an AGGREGATE_HANDLES command only: the events after the
+  client's expected sequence (§5).
+
+`RecordRequest` carries the fact's `ReferenceBook`, the history and
+`recorded_at`.
 
 Before `Handle` is called, the coordinator has run pipeline steps 1 to 4
 (`docs/design/pipeline.md` §2): validated the input, assigned its ids,
@@ -99,13 +101,9 @@ what happens next depends on who is waiting:
 
 | Input | Caller | At the cap |
 |---|---|---|
-| A command | waiting (`Handle`, `HandleSync`) | answered INTERNAL `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`); **not** dead-lettered, because the caller holds it (14.85) |
-| A command | none (`HandleAsync`, a policy's reaction) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted; a policy step then follows its `on_policy_bug` setting |
-| A fact | waiting or not | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted, and its sender answered INTERNAL `ANGZARR_REASON_FACT_DEAD_LETTERED`, non-retryable (14.100, 14.109) |
-
-Facts differ from commands because a fact is never refused and nothing
-else holds it: the dead letter is where an operator finds it. A sender that
-retries a dead-lettered fact has a logic bug; it should not retry.
+| A command or fact | waiting (`Handle`, `HandleSync`, `Record`, `RecordSync`) | answered ABORTED `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), a transient race: re-read and send again. **Not** dead-lettered, because the caller holds it |
+| A command | none (`HandleAsync`, an event handler's output) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted; a policy step then follows its `on_policy_bug` setting |
+| A fact | an event handler's output | retried again by that handler's coordinator and logged; a fact is **never** dead-lettered (14.120) |
 
 A race at the cap is rare. If you see it often, one stream is too hot:
 split the work across more streams (more roots), not more retries.
@@ -114,20 +112,18 @@ split the work across more streams (more roots), not more retries.
 
 A client that wants "only if nothing changed since I looked" sets
 `Handling.expected_sequence` on its command: the `next_sequence` it decided
-against ("I decided having seen version N"). This is the one staleness
-check the coordinator makes (decision 14.94; `docs/design/pipeline.md`
-§5):
+against ("I decided having seen version N"). How a stale one is judged is
+the command's conflict mode (§5; `docs/design/pipeline.md` §5):
 
 - **Set, and equal to the head the coordinator loaded:** the command goes
-  on to your handler.
-- **Set, and not the head** (behind it or ahead of it alike): the
-  coordinator refuses it **before your handler runs**, FAILED_PRECONDITION,
-  with the framework's one typed refusal,
-  `io.angzarr.v1.ExpectedSequenceMismatch { expected, head }`. It travels
-  as any typed refusal: reason `ANGZARR_REASON_COMMAND_REFUSED`, metadata
-  `refusal_type` = `io.angzarr.v1.ExpectedSequenceMismatch`, the object in
-  the status details. Nothing is written; the client re-reads and decides
-  again.
+  on to your handler, in every mode.
+- **Set, and behind the head:** judged by the mode (§5). Under STRICT, the
+  default, the coordinator answers ABORTED
+  `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (args `expected`, `actual`)
+  **before your handler runs**. Nothing is written; the client re-reads and
+  decides again.
+- **Set, and ahead of the head**, or behind by more than the window cap
+  (configuration, default 1000): the mismatch, in every mode.
 - **Unset:** the client stated none, and the command is decided on the
   current state. The coordinator never stamps one in.
 
@@ -135,25 +131,38 @@ Three consequences:
 
 - **Deduplication comes first.** A retry of an applied command is answered
   DUPLICATE, whatever its expected sequence.
-- **A race re-run makes it stale.** A command with an expected sequence
-  that loses a race at its write is re-run, finds the head moved, and is
-  refused `ExpectedSequenceMismatch`. One without re-runs on the new head.
-- **No command declares it.** Your commands never list
-  `ExpectedSequenceMismatch` in their `refuses`; the coordinator raises it,
-  never your code. A `HandleAsync` command so refused is dead-lettered
-  with the refusal as the dead letter's refusal arm, and alerted.
+- **A STRICT command is never re-run.** One that was at the head and loses
+  a race at its write is answered the mismatch; one with no expected
+  sequence is re-run on the new head.
+- **The mismatch is a status, not a refusal.** No command declares it, and
+  no refusal callback ever sees it. A `HandleAsync` command so answered is
+  dead-lettered with it as the dead letter's reason, and alerted.
 
-Your handler never needs to compare `expected_sequence` itself: by the
-time it runs, a set expected sequence equals `history.next_sequence`.
-
-Policies' reactions carry no `Handling` (a reactor never saw the
+Event handlers' outputs carry no `Handling` (a reactor never saw the
 destination's state), so they are never stale; they are appended at the
 head the destination loaded.
 
-## 5. "Conflicts" are business rules
+## 5. Conflict modes and business rules
 
-Because your handler always decides on the current state, what used to
-be called conflict resolution is ordinary business logic: look at the
+Each command names how a stale expected sequence is judged, in its
+`(command)` option's `conflict` (decision 14.122):
+
+- **STRICT** (unset, the default): anything but the head is the mismatch
+  (§4).
+- **AGGREGATE_HANDLES**: your handler is called once, at the head, with the
+  head's state and the **window**, the events after the client's expected
+  sequence, and resolves it. The generated handler takes the window and can
+  answer only through its resolve, so you cannot forget it. At the head the
+  window is empty; after a lost race it is widened and your handler runs
+  again.
+- **COMMUTATIVE**: your handler is called once, at the head. The answer is
+  accepted when every pair of a window event's type and an answered
+  event's type is declared commuting, by `(io.angzarr.v1.commutes_with)`
+  on your events; otherwise the caller is answered ABORTED
+  `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE` and nothing is written.
+
+Whatever the mode, your handler decides on the current state, so most of
+what is called conflict resolution is ordinary business logic: look at the
 state, and either emit events or refuse with a typed refusal your command
 declares.
 
@@ -175,18 +184,16 @@ To do the same in your domain:
 1. Decide what "concurrent" means for each command **as a business
    question**: which states make it wrong? Usually it is the same question
    as validation, asked of the current state.
-2. Declare one refusal message per reason, each with its status
-   (`option (io.angzarr.v1.refusal_status) = …`, required), and list it in
-   the command's `refuses` (`docs/design/component-options.md` §10, §11).
-   A command whose `refuses` is empty cannot refuse.
+2. Declare one refusal message per reason, and list it in the command's
+   `refuses` (`docs/design/component-options.md` §11). A command whose
+   `refuses` is empty cannot refuse, and the generator asks whether it
+   should be a fact.
 3. In the handler, check the state and return the refusal or the events.
+   A refusal is an **answer**, not an error: the caller is answered OK
+   with the refusal in its `refused` arm, and the generated client matches
+   it against exactly the command's refusals.
 4. If a client needs "only if unchanged", it sets `expected_sequence`
-   (§4). That is the client's choice, not the handler's.
-
-A handler that wants its caller to re-read and re-decide, without a
-business refusal, answers ABORTED under its own key
-(`docs/design/command-handling.md` §3). That is a different outcome from a
-refusal: a policy's Translate never sees it.
+   (§4); the command's mode says what "changed" means.
 
 A fact can never be refused. A fact handler records the fact on whatever
 the current state is, flagging oddities with events of its own (a payment
@@ -199,15 +206,15 @@ Every command and fact handler returns an `Emit`, in every client library
 events applied in order, optionally followed by `.then(step)`, a
 continuation run on the state with those events folded in. All of it is
 one decision: a refusal or a bug anywhere refuses or fails it all, and the
-wire carries one event list (`HandleResponse.events`). A step must be
+wire carries one event list (`Accepted.events`). A step must be
 idempotent on its own result, and each library gives a test helper for
 that. There is no step cap: a step that always continues never terminates,
 which is a handler bug.
 
-The client library fills the rest of `HandleResponse` on every answer:
+The client library fills the rest of the answer:
 
-- `state`: the state with the answer's events folded in. Never set by
-  business code.
+- `state` (`Accepted.state`): the state with the answer's events folded
+  in. Never set by business code.
 - `rules_version`: the full version of your business binary, baked in when
   it is built (for example `1.4.2+build.7`), the same value your component
   registered (`ComponentDescriptor.rules_version`). The coordinator stamps
@@ -295,7 +302,7 @@ and the output's position in its answer
 (`docs/design/identity-and-streams.md` §3.2). Nothing about the policy's
 code or `rules_version` goes in. So if you reset the policy's checkpoint
 and let it run over triggers it already handled, it emits the same ids,
-and every destination, a process manager included, answers DUPLICATE with
+and every destination aggregate answers DUPLICATE with
 the events the first, buggy run produced. Even if the fixed code would now
 emit different commands, the re-run changes nothing.
 

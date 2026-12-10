@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101 and 14.102). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated or written by hand, its kinds, and the checks the coordinator makes of it. The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor` and `StateDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124 and 14.126). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated or written by hand, its kinds, and the checks the coordinator makes of it. The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `StateDescriptor`, `CommandDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -47,7 +47,14 @@ state's type_name, a process manager's starting_types), never a type URL
   declaration (AggregateDecl.domain). Required: after the one component
   name (F8) the name no longer implies the domain (decision 14.101,
   ruled 2026-11-02). Its event-sourced state is generated from the state message's
-  descriptor by angzarr-cli, or written by hand to the same rules.
+  descriptor by angzarr-cli, or written by hand to the same rules. Its
+  commands (CommandDescriptor: each command's type name, conflict mode
+  and refuses) and its commuting events (EventDescriptor: each event's
+  type name and the events it commutes with) are copied from their
+  options ([component-options.md](component-options.md) §11 and §13):
+  the coordinator judges a stale command by them
+  ([pipeline.md](pipeline.md) §5) and answers a refusal of an unlisted
+  type ANGZARR_REASON_UNDECLARED_REFUSAL (decision 14.124).
 - **Process manager** (an event handler with its own stream, decision
   14.118). The domain of its own workflow stream is copied from its
   declaration (ProcessManagerDecl.domain); required (decision 14.101).
@@ -83,10 +90,10 @@ that has:
 - an aggregate or a process manager with no domain
   (`ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`) or no state
   (`ANGZARR_REASON_MISSING_STATE_TYPE`);
-- a policy or a projector with no source
-  (`ANGZARR_REASON_NO_INPUT_DOMAIN`: a policy's empty input_domain, a
-  projector's empty input_domains; decision 14.101, one rule, the
-  coordinator's; for a projector also decision 14.55);
+- an event handler (a policy, a process manager, a projector) with no
+  source (`ANGZARR_REASON_NO_INPUT_DOMAIN`: empty input_domains; decision
+  14.101, one rule, the coordinator's; for a projector also decision
+  14.55);
 - a policy with no output_domain
   (`ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN`).
 
