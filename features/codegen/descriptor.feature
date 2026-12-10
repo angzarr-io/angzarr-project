@@ -2,14 +2,18 @@ Feature: The generated component descriptor
   angzarr-cli generates a component's whole ComponentDescriptor at build
   time from its protos: its name and, in the arm of its kind (the
   descriptor's kind oneof, decision 14.78), what that kind has: an
-  aggregate component's aggregate name, state, commands (each with its conflict mode and
-  refusals) and events (each with the events it commutes with); a process
-  manager's aggregate, state, derived input aggregates, starting events and
-  sends; a policy's derived input aggregates, its output aggregate and its sends;
+  aggregate component's aggregate name, state, commands (each with its
+  emits, conflict mode and refusals), facts (each with its emits) and every
+  one of its events (each with the events it commutes with); a process
+  manager's aggregate, state, own events, derived input aggregates,
+  starting events and sends; a policy's derived input aggregates, its output aggregate and its sends;
   a projector's derived input aggregates; with the build's baked-in version as
-  its rules version. The coordinator checks answers against it: a refusal
-  a command does not list, an output a handler's sends does not list, a
-  stale command by its conflict mode (decisions 14.122, 14.124, 14.126). Types are named by their fully-qualified NAME, never a
+  its rules version. The descriptor is always the generated one: no
+  business process writes its own (decision 14.146). The coordinator checks
+  every answer against it: an event an input's emits or a process manager's
+  own events do not list, a refusal a command does not list, an output a
+  handler's sends does not list, a stale command by its conflict mode
+  (decisions 14.122, 14.124, 14.126, 14.146). Types are named by their fully-qualified NAME, never a
   type URL (StateDescriptor.type_name; decision 14.101). The business
   process answers ComponentService.Describe with it unchanged; the router
   neither builds nor checks it, and the coordinator validates it (decision
@@ -64,7 +68,7 @@ Feature: The generated component descriptor
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | aggregate name and state            |
-      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | aggregate, state, input_aggregates, starting_types and sends |
+      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | aggregate, state, events, input_aggregates, starting_types and sends |
       | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_aggregates only               |
 
   @descriptor
@@ -75,26 +79,44 @@ Feature: The generated component descriptor
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And a process manager "fulfillment" owning aggregate "fulfillment" whose state message is "fulfillment.v1.FulfillmentState"
     And an (event) entry for "order.OrderPlaced" naming "fulfillment"
+    And an (event) entry for "fulfillment.FulfillmentStarted", which no aggregate folds, naming "fulfillment"
     And "fulfillment" declares starting_types "order.OrderPlaced" and sends "inventory.ReserveStock"
     When the component's descriptor is generated
     Then its process_manager arm carries aggregate "fulfillment" and input_aggregates "order"
+    And its events are "fulfillment.FulfillmentStarted", the events it folds, and not "order.OrderPlaced"
     And its state type_name is "fulfillment.v1.FulfillmentState"
     And its starting_types are "order.OrderPlaced", a name with no type URL prefix
     And its sends are "inventory.ReserveStock"
 
   @descriptor
   @C-1035
-  Scenario: An aggregate's descriptor names each command's conflict mode and refusals, and each event's commuting events
-    # The coordinator judges a stale command and checks a refusal from
-    # these (decisions 14.122, 14.124).
+  Scenario: An aggregate's descriptor names each command's emits, conflict mode and refusals, and each event's commuting events
+    # The coordinator judges a stale command and checks every answer from
+    # these (decisions 14.122, 14.124, 14.146).
     Given an aggregate component "OrderState" owning aggregate "order"
-    And a command "order.AddItem" for "OrderState" naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
-    And a command "order.CloseOrder" for "OrderState" naming no conflict mode
+    And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded", naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
+    And a command "order.CloseOrder" for "OrderState" emitting "order.OrderClosedOut", naming no conflict mode
     And the event "order.ItemAdded", folded by "OrderState", declaring it commutes with "order.OrderNoteAdded"
     When the component's descriptor is generated
-    Then its aggregate arm lists command "order.AddItem" with conflict mode COMMUTATIVE and refuses "order.OrderClosed"
-    And command "order.CloseOrder" with conflict mode STRICT and no refuses
+    Then its aggregate arm lists command "order.AddItem" with emits "order.ItemAdded", conflict mode COMMUTATIVE and refuses "order.OrderClosed"
+    And command "order.CloseOrder" with emits "order.OrderClosedOut", conflict mode STRICT and no refuses
     And event "order.ItemAdded" commuting with "order.OrderNoteAdded"
+
+  @descriptor
+  @C-1094
+  Scenario: An aggregate's descriptor names each fact's emits and every one of its events
+    # The run-time checks need the whole set (decision 14.146): an
+    # aggregate's events are those it folds and those its commands and
+    # facts emit, each listed once, commuting or not; an empty emits is
+    # carried as empty, meaning none.
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.ItemAdded" and "order.PaymentRecorded"
+    And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded" and "order.OrderAudited", which nothing folds
+    And a command "order.NoteSeen" for "OrderState" emitting nothing
+    And a fact "order.PaymentNoted" for "OrderState" emitting "order.PaymentRecorded"
+    When the component's descriptor is generated
+    Then its aggregate arm lists fact "order.PaymentNoted" with emits "order.PaymentRecorded"
+    And command "order.NoteSeen" with no emits
+    And events "order.ItemAdded", "order.OrderAudited" and "order.PaymentRecorded", each once
 
   @descriptor
   @C-0867
