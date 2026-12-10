@@ -57,4 +57,10 @@ message ProcessManagerResponse {
   // and sent after (decision 14.118).
   repeated Output outputs = 3;
   string rules_version = 4; // As HandleResponse.rules_version
+  // Each event's cause, one per entry of `events`, in order: the handed
+  // event that caused it, by its sequence (and part) in the handed book's
+  // stream, as Output.cause; for Translate, the event that caused the
+  // refused command. The coordinator stamps the event's EventCause from it
+  // (docs/design/process-managers.md §2).
+  repeated io.angzarr.v1.Sequence causes = 5;
 }
