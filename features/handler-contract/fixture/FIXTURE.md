@@ -26,11 +26,12 @@ angzarr-router's own `conformance/`, which this replaces.
   `StockHoldRequested`) for `inventory`, and translates the inventory's
   refusal `StockShort` into the order fact `StockUnavailable`.
 - [`compensation.proto`](compensation.proto): the shipment process
-  manager of `compensation.feature` (14.74): its state (the journal, folded),
-  its two steps' completing and undoing events, ShipmentFailed, and what
-  the undos become, as their destinations declare them: ReleaseStock and
-  RefundPayment facts, RestockItems a command (a step whose undo targets it
-  is refused at registration, 14.83). Bound by the client libraries' compensation tooling
+  manager of `compensation.feature` (14.74, 14.118; the owner's ruling
+  Q6): its state (the journal, folded), its own recording events and
+  ShipmentFailed, the other domains' events it handles, the commands it
+  sends with their refusals, and its undos as their destinations declare
+  them: ReleaseStock and RefundPayment facts, RestockItems a command (a
+  step whose undo sends it is refused at registration, 14.83). Bound by the client libraries' compensation tooling
   (angzarr-embedded's markup, client-python), not by a router.
 - [`txtpb/`](txtpb/): orthogonal requests the step definitions fill in:
   `HandleRequest`s (`io.angzarr.component.v1`, its `command` book) for the

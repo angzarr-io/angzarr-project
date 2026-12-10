@@ -318,6 +318,18 @@ Feature: Component declarations - lint warnings and errors
       | payment.PaymentCaptured |
       | order.NoSuchEvent       |
 
+  @C-1070
+  Scenario: A commuting pair declared on one side only fails generation, naming the declaration to add
+    # Both sides must declare a pair (the owner's ruling Q8, 2026-12-09):
+    # commuting is symmetric, so a one-sided pair is a slip.
+    Given an aggregate "OrderState" owning domain "order" that folds "order.ItemAdded" and "order.OrderNoteAdded"
+    And the event "order.ItemAdded" declares it commutes with "order.OrderNoteAdded"
+    And the event "order.OrderNoteAdded" declares no commuting event
+    When the protos are linted
+    Then lint reports an error naming "order.ItemAdded" and "order.OrderNoteAdded": the pair is declared on one side only
+    And the error gives the declaration to add to "order.OrderNoteAdded": option (io.angzarr.v1.commutes_with) = "order.ItemAdded";
+    And lint exits with a non-zero status
+
   @C-1050
   Scenario: A commuting event declared on a process manager's event fails generation
     # Conflict modes are an aggregate's only (decision 14.122).

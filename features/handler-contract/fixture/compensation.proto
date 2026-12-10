@@ -5,24 +5,27 @@ package test.compensation;
 import "io/angzarr/v1/options.proto";
 
 // The handler-contract tier's compensation vocabulary (compensation.feature,
-// decision 14.74). Plain messages, with the (command) declarations the
-// tooling reads: the harness builds the shipment process manager's steps by
-// hand, with each language's compensation tooling, and runs its rollback.
+// decision 14.74; the owner's ruling Q6). Plain messages, with the
+// (command) and (fact) declarations the tooling reads: the harness builds
+// the shipment process manager's steps by hand, with each language's
+// compensation tooling, and runs its rollback.
 //
-// The shipment process manager (domain "shipment") has two steps, in order:
-//   reserve stock  - completed by StockReserved, undone by StockReleaseDue,
-//                    which its outbound policy turns into ReleaseStock;
-//   charge payment - completed by PaymentCharged, undone by RefundDue, which
-//                    its outbound policy turns into RefundPayment.
-// ShipmentFailed is its failed event. An undo's target must be a fact
-// (decision 14.83): a registration whose undo targets a command is
-// refused, so no undo is ever refused.
+// The shipment process manager (domain "shipment") handles events only and
+// has two steps, in order:
+//   reserve stock  - sends ReserveStock; completed by the inventory's
+//                    StockReserved, recorded as ReservationRecorded; undone
+//                    by the fact ReleaseStock;
+//   charge payment - sends ChargePayment; completed by the payment domain's
+//                    PaymentCharged, recorded as ChargeRecorded; undone by
+//                    the fact RefundPayment.
+// ShipmentFailed is its failed event. An undo must be a fact (decision
+// 14.83): a registration whose undo is a command is refused.
 
-// --- the process manager's state and events ---
+// --- the process manager's state and its own events ---
 
 // The journal is the PM's own events, folded: a step is completed when its
-// reply is (reservation_id, charge_id set), and the PM has rolled back once
-// ShipmentFailed is folded (failed).
+// recording event is (reservation_id, charge_id set), and the PM has
+// rolled back once ShipmentFailed is folded (failed).
 message ShipmentState {
   string reservation_id = 1;
   string charge_id = 2;
@@ -30,21 +33,47 @@ message ShipmentState {
   string failure_reason = 4;
 }
 
-message StockReserved {
+message ReservationRecorded {
   string reservation_id = 1;
 }
-message PaymentCharged {
+message ChargeRecorded {
   string charge_id = 1;
 }
 message ShipmentFailed {
   string reason = 1;
 }
-message StockReleaseDue {
+
+// --- the events of other domains it handles ---
+
+// The inventory's: "reserve stock" completed.
+message StockReserved {
   string reservation_id = 1;
 }
-message RefundDue {
+// The payment domain's: "charge payment" completed.
+message PaymentCharged {
   string charge_id = 1;
 }
+// The shipping domain's: the shipment cannot finish.
+message AddressUndeliverable {}
+
+// --- the commands it sends, and their refusals ---
+
+message ReserveStock {
+  option (io.angzarr.v1.command) = {
+    component: "test.compensation.InventoryState"
+    refuses: "test.compensation.OutOfStock"
+  };
+}
+message OutOfStock {}
+
+message ChargePayment {
+  option (io.angzarr.v1.command) = {
+    component: "test.compensation.PaymentState"
+    refuses: "test.compensation.PaymentDeclined"
+  };
+}
+message PaymentDeclined {}
+
 // --- what the undos become, as their destinations declare them ---
 
 // The inventory's: a fact, so an undo to it can never be refused.
@@ -55,7 +84,7 @@ message ReleaseStock {
   string reservation_id = 1;
 }
 
-// The inventory's: a command, so a compensation whose undo targets it is
+// The inventory's: a command, so a step whose undo sends it is
 // refused at registration (decision 14.83).
 message RestockItems {
   option (io.angzarr.v1.command) = {

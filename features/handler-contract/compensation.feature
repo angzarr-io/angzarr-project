@@ -1,59 +1,70 @@
 Feature: Compensation - a process manager's rollback, kept by the client library
   A process manager that cannot finish undoes what it did (decision 14.74).
-  Each step is paired in code with its undo, never in proto (decision 2.3):
-  an event of the PM's own that its outbound policy turns into what the
-  step's destination declares, a fact where it can (decision 14.69), so an
-  undo is never refused and compensation never loops. The journal is the
-  PM's own events, folded into its state: a step is completed once its
-  reply is folded. The client library keeps the pairing and builds the
-  rollback, so authors never write it twice.
+  It handles events only (decision 14.118), so each of its steps completes
+  when the step's destination records the event that says so, and a
+  rollback starts from either of its two calls: React, handed an event
+  that means the work cannot finish, or Translate, handed the refusal of a
+  command it sent (the owner's ruling Q6, 2026-12-09). Each step is paired
+  in code with its undo, never in proto (decision 2.3): a fact output to
+  the step's destination, so an undo is never refused and compensation
+  never loops (decision 14.83). The journal is the PM's own events, folded
+  into its state. The client library keeps the pairing and builds the
+  rollback, so authors never write it twice: the PM's failed event, then
+  one undo per completed step, newest first, answered as React answers, in
+  one outbox write.
 
   Bound by each client library's process-manager tooling, angzarr-embedded's
   markup (Rust) and client-python, so the two agree; it is no router's
   dispatch. The fixture is fixture/compensation.proto: the shipment process
-  manager, whose steps are, in order, "reserve stock" (completed by
-  StockReserved, undone by StockReleaseDue, which becomes ReleaseStock) and
-  "charge payment" (PaymentCharged, undone by RefundDue, which becomes
-  RefundPayment); its failed event is ShipmentFailed.
-
-  An undo's target must be a fact (decision 14.83): a step whose undo
-  targets a command is refused when it is registered, so no undo is ever
-  refused and there is no CompensationFailed.
+  manager, whose steps are, in order, "reserve stock" (it sends
+  ReserveStock; completed by the inventory's StockReserved, which it
+  records as ReservationRecorded; undone by the fact ReleaseStock) and
+  "charge payment" (ChargePayment; the payment domain's PaymentCharged,
+  recorded as ChargeRecorded; undone by RefundPayment); its failed event
+  is ShipmentFailed.
 
   Background:
     Given the shipment process manager's steps, registered at startup
 
-  @C-0787
-  Scenario: A rollback records the failure, then undoes each completed step, newest first
+  @C-1071
+  Scenario: A step completes when its destination records the event that says so
+    Given the shipment has sent ReserveStock
+    When the inventory's StockReserved event is handed to the shipment
+    Then it records ReservationRecorded alone, and sends nothing
+
+  @C-1072
+  Scenario: A rollback from React records the failure, then sends each completed step's undo, newest first
     Given the shipment has completed "reserve stock" and "charge payment"
-    When it rolls back because "address undeliverable"
-    Then it records ShipmentFailed "address undeliverable", RefundDue and StockReleaseDue, in that order
+    When the shipping domain's AddressUndeliverable event is handed to the shipment
+    Then its answer records ShipmentFailed "address undeliverable"
+    And its answer sends the facts RefundPayment then ReleaseStock, in one write with ShipmentFailed
 
-  @C-0788
-  Scenario: A rollback undoes only the steps that completed
-    Given the shipment has completed "reserve stock"
-    When it rolls back because "payment declined"
-    Then it records ShipmentFailed "payment declined" and StockReleaseDue, in that order
+  @C-1073
+  Scenario: A rollback from Translate undoes only the steps that completed
+    Given the shipment has completed "reserve stock" and sent ChargePayment
+    When the payment domain refuses ChargePayment with PaymentDeclined
+    Then the shipment's Translate answer records ShipmentFailed "payment declined"
+    And it sends the fact ReleaseStock alone
 
-  @C-0789
+  @C-1074
   Scenario: A rollback before any step completed records the failure alone
-    Given the shipment has completed no step
-    When it rolls back because "out of stock"
-    Then it records ShipmentFailed "out of stock" alone
+    Given the shipment has completed no step and sent ReserveStock
+    When the inventory refuses ReserveStock with OutOfStock
+    Then the shipment's Translate answer records ShipmentFailed "out of stock" alone, and sends nothing
 
-  @C-0790
-  Scenario: A reply that arrives after the rollback is recorded and undone at once
+  @C-1075
+  Scenario: A step that completes after the rollback is recorded and undone at once
     # The one subtle case (steps in flight together): the tooling owns it,
     # so no author reinvents it.
-    Given the shipment has completed "reserve stock" and rolled back
-    When the reply completing "charge payment" arrives
-    Then it records PaymentCharged and RefundDue, in that order
+    Given the shipment has completed "reserve stock", sent ChargePayment, and rolled back
+    When the payment domain's PaymentCharged event is handed to the shipment
+    Then it records ChargeRecorded and sends the fact RefundPayment at once
 
-  @C-0791
-  Scenario: A reply before any rollback is recorded alone
-    Given the shipment has completed "reserve stock"
-    When the reply completing "charge payment" arrives
-    Then it records PaymentCharged alone
+  # C-0787 to C-0791 (a rollback recorded as the PM's own undo events,
+  # each turned into its destination's fact by an outbound policy, and
+  # replies arriving as commands) are retired: a process manager handles
+  # events only and sends its undos itself (decision 14.118; the owner's
+  # ruling Q6), C-1071 to C-1075.
 
   @C-0792
   Scenario Outline: Registering a step checks that its undo's target is a fact
@@ -61,7 +72,7 @@ Feature: Compensation - a process manager's rollback, kept by the client library
     # step is known only in code, so the library checks at startup, when the
     # step is registered. An undo targeting a command is refused, not
     # warned of (decision 14.83).
-    Given "reserve stock" is registered with an undo that becomes <target>
+    Given "reserve stock" is registered with an undo that sends <target>
     When the shipment process manager starts
     Then <outcome>
 
