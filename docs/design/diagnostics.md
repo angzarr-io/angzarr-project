@@ -32,10 +32,7 @@ In a message the args are `Diagnostic.typed_args`, a list of
 diagnostic's own order, each typed as the error that produced it holds it
 (a string as `text`, a signed number as `int`, an unsigned one as `uint`,
 a wrapped cause as `nested`, a `Diagnostic`). A cause with no args of its
-own is still `nested`, never its code as text. A name appears once. The
-retired `map<string, string> args` (field 2) is reserved: a reader of data
-written with it yields the code with no args, and there is no legacy
-decode.
+own is still `nested`, never its code as text. A name appears once.
 
 ## 2. Typed business refusals
 

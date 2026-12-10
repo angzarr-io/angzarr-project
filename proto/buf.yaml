@@ -28,14 +28,13 @@ lint:
 # No exception mechanism (decision 14.88, retiring 14.70's
 # proto/breaking.exception once its one commit, c5a2ae3, was in the draft).
 #
-# Reservation policy (decision D6, pass 6, in force since 14.54): the
-# first production event any store keeps was taskloom's, on 2026-10-31.
-# From then on every removed field number and name, and every removed enum
-# value, gets a `reserved` statement in the same change that removes it, so
-# a later field can never misdecode stored rows; an incompatible change is
-# a new message version plus an upcaster. Stored data is no longer wiped
-# across schema changes. (Up to then removals were deleted outright,
-# unreserved.)
+# Reservation policy (decisions 14.100 and 14.130): before 1.0 there are
+# no reservations; field and value numbers are contiguous, renumbered once
+# per review as a single break crossed by a JSONL export and import (JSON
+# carries names, which survive renumbering), and a deliberate break moves
+# the baseline with a new dated draft. From 1.0, every removed field number
+# and name, and every removed enum value, is reserved in the change that
+# removes it.
 breaking:
   use:
     - WIRE_JSON

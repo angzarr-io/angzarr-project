@@ -66,8 +66,8 @@ message Cover {
   // main timeline; a set edition must be non-empty (a set empty string is
   // refused INVALID_ARGUMENT). Forks, the not-forked rule
   // (ANGZARR_REASON_EDITION_NOT_FORKED), what-if execution, storage and
-  // deletion: docs/design/edition-meta-events.md.
-  optional string edition = 4;
+  // ending: docs/design/edition-meta-events.md.
+  optional string edition = 3;
 }
 // endregion
 
@@ -193,14 +193,10 @@ message Diagnostic {
   // (ANGZARR_REASON_NO_COMPONENT_OF_KIND) or the ports' kebab-case (angzarr-ports-...);
   // a domain's codes are its own. Required.
   string code = 1;
-  // The retired flattened `map<string, string> args`: a reader of old data
-  // yields the code with no args.
-  reserved 2;
-  reserved "args";
   // The arguments, in the diagnostic's own order: data (ids, counts, type
   // URLs, a domain, a nested cause), never a sentence. The same names every
   // time for a given code.
-  repeated DiagnosticArg typed_args = 3;
+  repeated DiagnosticArg typed_args = 2;
 }
 
 // One named argument of a Diagnostic, typed as the error that produced it

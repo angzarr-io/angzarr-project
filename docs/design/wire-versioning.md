@@ -23,10 +23,7 @@ the old payload (length-delimited) now sits, which fails decode
 (`invalid wire type: LengthDelimited (expected Varint)`, the red tests'
 failure today). Twenty-seven taskloom stores were written before it.
 
-The reservation policy in `proto/buf.yaml` (D6: removed numbers are
-reserved, "an incompatible change is a new message version plus an
-upcaster") already says what should have happened. It did not hold because
-nothing made a *package* the unit of a break and nothing recorded which
+Nothing made a *package* the unit of a break, and nothing recorded which
 version wrote a store.
 
 ## 1. Packages: one per break, old ones frozen
@@ -37,6 +34,13 @@ version wrote a store.
 - **Every wire break gets a new package.** A break is anything `buf breaking
   --use WIRE_JSON` reports (a number or type changed, a field or value
   removed, a name changed) in the **stored set**.
+- **Before 1.0, one renumber per review is the exception (decision
+  14.130).** `v1` is renumbered in place, once, at the end of a review, as
+  a single break crossed by a JSONL export before the upgrade and an import
+  after it (JSON carries names, which survive renumbering). No decoder
+  reads a row written under an earlier `v1` numbering: a store not
+  exported first misreads silently, the known risk 14.130 accepts. The
+  baseline moves with a new dated draft (§5).
 - **The stored set** is every message a store persists as a page or a
   snapshot, with the messages they contain: `EventPage` (`EventMeta`,
   `CommandCause`, `FactCause`, `FactOrigin`, `MetaEvent`, `EditionCreated`,
@@ -69,15 +73,15 @@ version wrote a store.
 absent stays absent). Source: angzarr-project 9999733 `types.proto` against
 c4b87ed.
 
-| Message | v0 (4d7ef35) | v1 (3c301452) | Mapping |
+| Message | v0 (4d7ef35) | v1 | Mapping |
 |---|---|---|---|
-| `Cover` | `root`=1, `domain`=2, `edition`=4 | `domain`=1, `root`=2, `edition`=4 | swap 1/2; `edition` same |
+| `Cover` | `root`=1, `domain`=2, `edition`=4 | `domain`=1, `root`=2, `edition`=3 | swap 1/2; `edition` 4 -> 3 |
 | `UUID` | `value`=1 | `value`=1 | same |
 | `FactOrigin` | `external_id`=1, `description`=2 | same | same |
-| `EventPage` | `payload`=3 (Any), `meta`=8, `sequence`=9 | `body`: `event`=1 (Any) / `meta_event`=4; `meta`=2; `sequence`=3 | `payload` -> `body.event`; `meta` 8 -> 2; `sequence` 9 -> 3; `meta_event` never set |
-| `EventMeta` | `causation.command_id`=17 (UUID, always set), `fact`=16 (FactOrigin, set iff the producer was a Fact), `correlation_id`=14, `recorded_at`=5, `rules_version`=7 | `causation`: `command`=1 (`CommandCause{command_id}`) / `fact`=2 (`FactCause{command_id, origin}`); `correlation_id`=3; `recorded_at`=4; `rules_version`=5 | `fact` unset: `causation.command = CommandCause{command_id}`; `fact` set: `causation.fact = FactCause{command_id, origin: fact}`; 14 -> 3; 5 -> 4; 7 -> 5 |
-| `Snapshot` | `sequence`=2, `state`=3 (Any), `rules_version`=5 | `sequence`=1, `state`=2, `rules_version`=3 | 2 -> 1; 3 -> 2; 5 -> 3 |
-| `AngzarrDeadLetter`, `CommandBook`, `ReactionDelivery` | whole-message rewrites (oneofs, `Handling` moved, `CommandPage` renumbered) | | **not mapped**: transient; see §4 "Transient rows" |
+| `EventPage` | `payload`=3 (Any), `meta`=8, `sequence`=9 (varint) | `body`: `event`=1 (Any) / `meta_event`=4; `meta`=2; `sequence`=3 (`Sequence{sequence=1, sub=2, sub_count=3}`) | `payload` -> `body.event`; `meta` 8 -> 2; `sequence` 9 -> `Sequence{sequence}` at 3, `sub` 0, `sub_count` unset; `meta_event` never set |
+| `EventMeta` | `causation.command_id`=17 (UUID, always set), `fact`=16 (FactOrigin, set iff the producer was a Fact), `correlation_id`=14, `recorded_at`=5, `rules_version`=7 | `causation`: `command`=1 (`CommandCause{command_id=1, provenance: client=2 / produced=3}`) / `fact`=2 (`FactCause{fact_id=1, provenance: external=2 / produced=3}`); `correlation_id`=3; `recorded_at`=4; `rules_version`=5 | `fact` unset: `causation.command = CommandCause{command_id}`, provenance unset; `fact` set: `causation.fact = FactCause{fact_id: command_id, external: fact}`; 14 -> 3; 5 -> 4; 7 -> 5 |
+| `Snapshot` | `sequence`=2 (varint), `state`=3 (Any), `rules_version`=5 | `sequence`=1 (`Sequence`), `state`=2, `rules_version`=3 | 2 -> `Sequence{sequence}` at 1; 3 -> 2; 5 -> 3 |
+| `AngzarrDeadLetter`, `CommandBook` | whole-message rewrites (oneofs, provenance, `CommandPage` renumbered) | | **not mapped**: transient; see §4 "Transient rows" |
 | `Any`, `Timestamp` | well-known | | unchanged |
 
 (`EventBook` and `Projection` are never stored; the store keeps pages and
@@ -206,6 +210,14 @@ commit it names. It guards nothing the baseline itself already contains: a human
 moves it to a clean successor accepts that successor as released; a break inside a branch
 that is repaired before it merges is not seen.
 
+A deliberate break (before 1.0, the one renumber per review, §1) moves the
+baseline with a new dated draft: the commit that sets `WIRE_BASELINE` to
+the break's commit also points the justfile's `DRAFT_BRANCH` at a new
+`spec/<date>-draft`, cut from that commit when the owner approves. Checked
+against the new draft, the merge base already names the new baseline, so
+the clean-move check has no older baseline to compare with; checked
+against the old draft, the move is refused, as it must be.
+
 **(b) Any change to a frozen package: refused.** `proto/FROZEN` is a
 manifest, `sha256sum`'s format with a package header:
 
@@ -242,22 +254,22 @@ at the top level.
 
 | Evidence | Meaning |
 |---|---|
-| `(3, LEN)`, `(8, LEN)`, `(9, VARINT)` | v0 only (`payload`, `meta`, `sequence`) |
-| `(1, LEN)`, `(2, LEN)`, `(4, LEN)`, `(3, VARINT)` | v1 only (`event`, `meta`, `meta_event`, `sequence`) |
+| `(8, LEN)`, `(9, VARINT)` | v0 only (`meta`, `sequence`) |
+| `(1, LEN)`, `(2, LEN)`, `(4, LEN)` | v1 only (`event`, `meta`, `meta_event`) |
+| `(3, LEN)` | either (v0's `payload`, v1's `sequence`) |
 | any other field or wire type | neither |
 
 Verdict: **V0** iff `S` holds v0 evidence and no v1 evidence and no other
 field; **V1** iff the reverse; otherwise **Unrecognised**. It is decisive
-because field 3 is a message in v0 and the sequence varint in v1 (different
-wire types), and every persisted page carries the `payload`/`event` and
-`meta`, so even a sequence-0 page (sequence omitted) has evidence. The
+because every persisted page carries its `meta`, at 8 in v0 and at 2 in
+v1, so even a sequence-0 page (sequence omitted) has evidence. The
 decoded page's `sequence` must equal the row's `sequence` column, or the row
 is Unrecognised (a cross-check against a coincidence).
 
 **Snapshot** (`snapshots.snapshot`). Field 2 is the sequence varint in v0
 and the state message in v1: `(2, VARINT)` -> V0; `(2, LEN)` -> V1; field 2
 absent -> V0 iff `(3, LEN)` is present (a v0 snapshot at sequence 0) else
-Unrecognised. Fields outside `{1,2,3}` (v1) or `{2,3,5}` (v0) -> Unrecognised.
+Unrecognised. `(1, LEN)` (v1's `Sequence`) is v1 evidence. Fields outside `{1,2,3}` (v1) or `{2,3,5}` (v0) -> Unrecognised.
 
 **Store verdict**, per row. The store is stamped from its rows: any
 Unrecognised row, or a V0 row after a V1 row in the same stream, refuses the
