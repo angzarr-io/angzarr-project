@@ -9,7 +9,8 @@ Protos live in `proto/io/angzarr/examples/v1/`.
 - **[`blackjack-framework/`](blackjack-framework/)** — framework concepts
   (translators, the buy-in process manager, the wallet-ledger and
   table-ledger projectors,
-  snapshots, a player bot playing a seat) demonstrated through the blackjack components. In-process tier
+  snapshots, a player bot playing a seat, a lobby profile showing the
+  conflict modes) demonstrated through the blackjack components. In-process tier
   only.
 - **[`blackjack-acceptance/`](blackjack-acceptance/)** — scenarios that only
   make sense against a deployed cluster.
