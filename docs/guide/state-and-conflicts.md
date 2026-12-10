@@ -161,6 +161,42 @@ Each command names how a stale expected sequence is judged, in its
   on your events; otherwise the caller is answered ABORTED
   `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE` and nothing is written.
 
+**The example: a lobby profile.** `proto/io/angzarr/examples/v1/lobby.proto`
+(scenarios: `features/example/blackjack-framework/conflict_modes.feature`)
+holds a person's preferred seat and favourite tables, edited from settings
+screens that send the expected sequence they showed:
+
+- `AddFavoriteTable`, `RemoveFavoriteTable` and `SetSeatPreference` are
+  COMMUTATIVE. Adding a favourite from a stale screen passes when the
+  window holds a seat change and another favourite; it is still decided on
+  the current profile, so a list filled since is refused `FavoritesFull`.
+- `SeatPreferenceSet` does not commute with itself: two screens setting
+  the seat from one view would silently lose one, so the second is sent
+  back ABORTED `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`.
+- `ReorderFavorites` is AGGREGATE_HANDLES: the handler merges the window,
+  keeping favourites added since at the end and dropping those removed
+  since.
+
+**Writing the pairs with an LLM.** Declaring pairs is a review of every
+event pair, which an LLM does well from your protos. A suggested prompt:
+
+```text
+Here are the event messages of one aggregate, with its state message and
+the handlers that fold each event into the state: <paste>.
+For each ordered pair of event types (A, B), including A with itself,
+decide whether A and B COMMUTE: folding A then B gives the same state as
+B then A, AND a command that emitted B without having seen A loses no
+information A wrote. A blind set of a field never commutes with another
+write of that field. If unsure, answer no.
+Output, for each event, the option lines
+  option (io.angzarr.v1.commutes_with) = "<fully-qualified event name>";
+naming every event it commutes with, and one line of reason per pair.
+```
+
+Review the answer as you would a colleague's: a pair wrongly declared
+loses an update without a trace, a pair wrongly left out only sends a
+caller back.
+
 Whatever the mode, your handler decides on the current state, so most of
 what is called conflict resolution is ordinary business logic: look at the
 state, and either emit events or refuse with a typed refusal your command
