@@ -6987,24 +6987,40 @@ owner's ruling R9 detail, 2026-12-10: `rooted_by` moves into the proto.
   (14.102), so it holds for every language and for hand-written code.
 - Additive. Scenarios C-1100 to C-1107; `component-options.md` §15.
 
-**14.151 A failing refusal callback dead-letters the request it was
-handed.** The owner's ruling, 2026-12-10. Amends 14.89 and 14.140.
-- When a policy's ReactToRefusal fails (an error status,
-  ANGZARR_REASON_NO_REFUSAL_HANDLER among them) or answers outputs that
-  fail the coordinator's checks, the dead letter carries the whole
-  request: the trigger's book, the refused command as sent and the
-  typed refusal. A redrive hands it back to the same policy through
-  ReactToRefusal, so exactly the callback that failed runs again. Its
-  outputs' ids derive from the refused command's (14.145), so a redrive
-  sends nothing twice.
+**14.151 A failing refusal callback dead-letters the refused command it
+was handed, one core message.** The owner's rulings, 2026-12-10. Amends
+14.89, 14.118 and 14.140.
+- When an event handler's ReactToRefusal fails (an error status,
+  ANGZARR_REASON_NO_REFUSAL_HANDLER among them) or answers what fails the
+  coordinator's checks, the dead letter carries what it was handed: the
+  trigger's book, the refused command as sent and the typed refusal. A
+  redrive hands it back to the same component through ReactToRefusal, so
+  exactly the callback that failed runs again. Its outputs' ids derive
+  from the refused command's (14.145), so a redrive sends nothing twice.
 - The causes in its answer are still checked against the trigger's book
   (14.141); only the letter's body changes. Neither the trigger's book
   alone (which cannot re-run the callback) nor the refused command alone
   (which re-sends the command, not the callback) is enough.
-- Wire: `AngzarrDeadLetter.rejected_refusal` (11, a `RefusalBook`),
-  additive. RefusalBook is field for field the component package's
-  ReactToRefusalRequest, because core names nothing of the component
-  package (14.64).
+- One message, in core: `io.angzarr.v1.RefusedCommand` (trigger 1,
+  command 2, refusal 3, instance 4). Named for what it is, a refused
+  command with its refusal and its cause, not for the call that hands it
+  (it is also a letter's body) and not a "Book" (it is no stream's
+  book). `PolicyService.ReactToRefusal` takes it directly, and
+  `AngzarrDeadLetter.rejected_refusal` (11) holds it.
+  `io.angzarr.component.v1.ReactToRefusalRequest` is gone: no copy is
+  kept by hand.
+- A process manager's failing callback leaves the same letter.
+  `RefusedCommand.instance` names the instance's stream, set only for a
+  process manager. `ProcessManagerReactToRefusalRequest` stays as a thin
+  wrapper, `refused` now the RefusedCommand, because its `history` and
+  `recorded_at` are read for the call and not kept: a redrive loads the
+  instance's stream afresh rather than replaying a stale history.
+- The break. Changing PolicyService.ReactToRefusal's request type and
+  ProcessManagerReactToRefusalRequest.refused's type breaks the component
+  package's wire, which `buf breaking` refuses. It is allowed before the
+  first release, by the owner, and crosses as a deliberate break: the
+  baseline moves with a new dated draft (`wire-versioning.md` §5). The
+  dead letter's variant is additive.
 - Aligns with: NServiceBus, which moves the failed message itself, whole
   with its headers, to the error queue, and whose ServiceControl retry
   sends it back to the endpoint that failed; and MassTransit, which
@@ -7013,6 +7029,7 @@ handed.** The owner's ruling, 2026-12-10. Amends 14.89 and 14.140.
   letter is the input of the handler that failed, so a redrive re-runs
   that handler and nothing else.
 - Cost: one more payload variant for every dead-letter consumer to
-  handle.
-- Scenario C-1108; `dead-letters.md` §2, §4 and §7, `dlq-admin.md` §4,
-  `policies.md` §3, §4 and §6, `reason-keys.md` §8.9 and §10.30.
+  handle; a component-package break.
+- Scenarios C-1108 and C-1109; `dead-letters.md` §2, §4 and §7,
+  `dlq-admin.md` §4, `policies.md` §3, §4 and §6, `process-managers.md`
+  §5 and §6, `reason-keys.md` §8.9 and §10.30.
