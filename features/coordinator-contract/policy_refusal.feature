@@ -117,6 +117,19 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And nothing is recorded in "buy-in"
 
   @policy_refusal
+  @C-1108
+  Scenario: A failing refusal callback's dead letter holds the request it was handed
+    # The owner's ruling of 2026-12-10 (decision 14.151): the letter is the
+    # failed callback's input, whole, so a redrive re-runs exactly that
+    # callback, not the command and not React.
+    Given "BuyInToWallet"'s refusal callback fails with INTERNAL
+    And wallet "p-1" has too little available to hold 500
+    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    Then the policy step is dead-lettered as rejected_refusal, its source_component "BuyInToWallet", a policy
+    And the letter holds the book of the BuyInStarted event, the HoldFunds command as it was sent and the InsufficientFunds refusal
+    And no dead letter holds the HoldFunds command as rejected_command or the BuyInStarted book as rejected_events
+
+  @policy_refusal
   @C-1076
   Scenario: A ReactToRefusal output with no payload is the policy's bug, handled by its bug setting
     # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
