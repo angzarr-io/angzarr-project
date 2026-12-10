@@ -213,7 +213,10 @@ that is repaired before it merges is not seen.
 A deliberate break (before 1.0, the one renumber per review, §1) moves the
 baseline with a new dated draft: the commit that sets `WIRE_BASELINE` to
 the break's commit also points the justfile's `DRAFT_BRANCH` at a new
-`spec/<date>-draft`, cut from that commit when the owner approves. The
+`spec/<date>-draft`, cut from that commit when the owner approves. A
+second cut on the same date takes a `-<n>` suffix before `-draft`
+(`spec/<date>-<n>-draft`), which the protected pattern `spec/*-draft`
+covers. The
 push that creates that branch on the remote (the remote lacks the
 `DRAFT_BRANCH` ref) has no draft to take a merge base with, so `push-check`
 holds it to the `WIRE_BASELINE` its own commit names, and to nothing else:
