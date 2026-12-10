@@ -116,12 +116,15 @@ ANGZARR_REASON_EDITION_ENDED is logged and skipped, neither retried nor
 dead-lettered, since the edition is over, and the position moves past its
 trigger.
 
-A fact Record rejects as malformed (INVALID_ARGUMENT) is never
-dead-lettered either. When an event handler sent it, the handler produced
-bad output: its step fails as the handler's bug, and its trigger follows
-the bug rule (dead-lettered as rejected_events with the destination's
-reason, alerted, the position as on_policy_bug says), as for any output
-its destination refuses as a bug (the owner's ruling Q9, reframed).
+A fact Record rejects because the fact itself is bad, as malformed
+(INVALID_ARGUMENT) or as one no handler takes (INTERNAL
+ANGZARR_REASON_NO_FACT_HANDLER, a fact with no payload included), is
+never dead-lettered either. When an event handler sent it, the handler
+produced bad output: its step fails as the handler's bug, and its trigger
+follows the bug rule (dead-lettered as rejected_events with the
+destination's reason, alerted, the position as on_policy_bug says), as
+for any output its destination refuses as a bug (the owner's ruling Q9,
+reframed; C-0978, C-1068, C-1076).
 
 None of these statuses reaches an event handler's Translate, which
 receives refusals only.

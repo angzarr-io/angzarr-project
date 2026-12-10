@@ -71,12 +71,14 @@ and a re-run across the change is answered DUPLICATE.
     trigger's stream until it is recorded. It is never dead-lettered
     (decision 14.120). One answered ANGZARR_REASON_EDITION_ENDED is
     logged and skipped, the one ruled exception; one rejected as
-    malformed is the policy's bug, its trigger handled by the bug setting
+    malformed, or as a fact no handler takes, is the policy's bug, its
+    trigger handled by the bug setting
     ([command-handling.md](command-handling.md) §3).
   - A command or fact of a type the destination does not declare (a fact
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router
-    (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE).
+    (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
+    the policy's, so its trigger follows the bug setting.
   - What the coordinator checks of an answer, each a bug of the policy:
     an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
     args component and output_type); a root that is unset or not 16 bytes
@@ -204,5 +206,7 @@ destination's answer. It answers one fact of the policy's own source
 domain, payload only; the coordinator builds the rest (§4).
 
 A fact with no payload (no type URL) is sent like any other, and the
-source's router answers it ANGZARR_REASON_NO_FACT_HANDLER; as any fact,
-it is retried and logged, never dead-lettered.
+source's router answers it ANGZARR_REASON_NO_FACT_HANDLER: the policy's
+bad output, so its bug. The fact is not sent again and never
+dead-lettered; the trigger follows the bug setting (§2;
+[command-handling.md](command-handling.md) §3).
