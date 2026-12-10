@@ -237,23 +237,26 @@ its client or produced provenance, without Handling) or FactCause (a
 fact's fact_id and its external or produced provenance); the id is the
 deduplication key on the stream (§7). A process manager takes events only
 ([process-managers.md](process-managers.md)), so its own event's cause is
-an event: EventCause, the triggering event's stream and sequence (part
-included) and the process manager's produced provenance (§6.3: the
-triggering event, the process manager's name, the triggering event's
-depth + 1) (the owner's ruling, 2026-12-10). An EventCause carries no
-input id: a process manager is deduplicated by its position (§7.2).
-Because a produced input's provenance names the event that caused it, and
-an EventCause names its event, the store holds the whole causation chain,
-event to input to event and event to event. rules_version is always
+an event: EventCause, the process manager's produced provenance (§6.3:
+the causing event's EventRef, part included, the process manager's name,
+the causing event's depth + 1). The causing event is the handed page its
+answer names for that event (ProcessManagerResponse.causes), as an
+Output names its cause (the owner's ruling, 2026-12-10). An EventCause
+carries no input id: a process manager is deduplicated by its position
+(§7.2). Because a produced input's provenance names the event that caused
+it, and an EventCause names its event, the store holds the whole
+causation chain, event to input to event and event to event. rules_version is always
 recorded from the business logic's report.
 
 The event's own identity is the EventRef of its page (its stream plus
 EventPage.sequence); EventMeta does not repeat it.
 
 One write is the events one command or fact produced, or the events one
-process manager answered for one book. All pages of one write share one
-EventMeta, so the events of one input are exactly the pages with its id;
-the deduplication index (§7) is on that field. The head the decision
+process manager answered for one book. All pages of an input's write
+share one EventMeta, so the events of one input are exactly the pages
+with its id; the deduplication index (§7) is on that field. A process
+manager's write is the exception: its pages share correlation_id,
+recorded_at and rules_version, and each carries its own cause. The head the decision
 saw is not recorded: it is the sequence of the write's first event
 (decision 12.4).
 
@@ -297,8 +300,8 @@ Wolverine): one message id, a correlation id, and a causation naming the
 message's DIRECT cause. An input's direct cause is the event that caused
 it (Produced.causation), or none from outside; an event's direct cause is
 the input that produced it (EventMeta.causation), which carries the
-input's own provenance, or, for a process manager's own event, the event
-that triggered it (EventCause, §5.4), so each link of the chain is in the
+input's own provenance, or, for a process manager's own event, the
+handed event its answer names (EventCause, §5.4), so each link of the chain is in the
 store.
 
 ### 6.1 command_id and fact_id

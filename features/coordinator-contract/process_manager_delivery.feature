@@ -5,8 +5,9 @@ Feature: Process manager delivery - an event handler with its own state and its 
   events, recorded on its own stream, and the commands and facts it sends,
   each naming the handed event that caused it, which an event records as
   its cause. Its instance is the one its triggering event's correlation
-  names. Which events may start an instance is its declaration, ProcessManagerDecl.starting_types, copied into its
-  descriptor (decision 14.132). Its outputs use a transactional outbox:
+  names. Which events may start an instance is its declaration,
+  ProcessManagerDecl.starting_types, copied into its descriptor (decision
+  14.132). Its outputs use a transactional outbox:
   written in the same write as its own events, sent after, and found again
   rather than decided again on a re-run (decision 14.118). Each output's
   provenance is produced, so it never carries an expected sequence
