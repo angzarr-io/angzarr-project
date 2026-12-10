@@ -1915,6 +1915,8 @@ correlation is a 16-byte `UUID` since 9.1. Owner ruling, 2026-10-27.
 
 > **Amended by 14.78 (ruled 2026-11-02):** one refusal path. Pass-through, `CommandRefused` and the source domain's `on_refused_<Command>` dispatch are gone; a refusal reaches the policy's `Translate`, which answers a fact of its source.
 
+> **Amended by 14.118 and 14.126 (ruled 2026-12-09):** a process manager handles EVENTS ONLY, from one or more sources, and never takes commands; event handlers that send commands declare `sends`, reversing "no `sends`".
+
 **14.31 A process manager is a domain.** Owner rulings of 2026-10-27
 (ruling 7 of the angzarr/annals common plan) and 2026-10-28 (rulings 7 and
 9 as settled after the pm-inputs survey; two earlier drafts of this entry,
@@ -5092,6 +5094,8 @@ owner, 2026-11-02 (the 2026-10-31 run's decision 44, option (a)).
 
 > **Amended by 14.95 (ruled 2026-11-02):** Q2 is REVERSED: errors travel as gRPC statuses. Decide and Ingest answer success only; a refusal is a business status with its typed object in the details, a re-run ABORTED, a bug its error status. `COORDINATOR_REASON_ANSWER_NO_RESULT` is retired, and refusals are typed only.
 
+> **Amended by 14.118 (ruled 2026-12-09):** the handler layer is removed; `io.angzarr.handler.v1`'s messages move into `io.angzarr.component.v1`.
+
 **14.78 The handler layer: handlers get the books and return only
 what they decide.** From decision 46 ("we need to wrap things by
 layers/more proto ...") and its rulings Q1-Q3, Q5-Q7, #2-#5 (2026-11-02).
@@ -5151,6 +5155,8 @@ layers/more proto ...") and its rulings Q1-Q3, Q5-Q7, #2-#5 (2026-11-02).
 - Cost: every runtime's handler dispatch and every coordinator change;
   the features named in the review guide are falsified and wait on review.
 
+> **Superseded by 14.119 (ruled 2026-12-09):** no `ReactionDelivery` and no `Deliver`; commands travel in `CommandBook` and facts in reference books, each page carrying a provenance oneof.
+
 **14.79 A reaction is a ReactionDelivery; Handling is the
 Command's and origin the Fact's.** Decision 46, Q4 (a), as its own commit.
 - `ReactionDelivery { cover, payload, fact, command_id, correlation_id,
@@ -5178,6 +5184,8 @@ constants are reserved. `docs/design/child-protocol.md` follows. Amends
 14.59 and 14.62.
 
 > **Superseded by 14.92 (ruled 2026-11-02):** there is no resolution for a state to declare.
+
+> **Amended by 14.122 (ruled 2026-12-09):** the modes are restored, chosen per command in its `(command)` option, STRICT when unset; the `(state)` option is dropped.
 
 **14.81 The state declares the conflict resolution.** The owner's
 ruling F2. COMMUTATIVE where the state's `(state)` option lists it, STRICT
@@ -5238,6 +5246,8 @@ taskloom code and is not here.
 
 > **Reversed in part by 14.104 (ruled 2026-11-02):** the SemVer refusal (item 2) is REVERSED: a non-SemVer `rules_version` is accepted at registration, and snapshots of a non-SemVer version are offered by exact string equality, as angzarr-embedded does. `COORDINATOR_REASON_RULES_VERSION_NOT_SEMVER` is retired. The other three items stand.
 
+> **Amended by 14.126 (ruled 2026-12-09):** event handlers that send commands declare `sends`; the refusal callback's type is narrowed to the sent commands' refusals.
+
 **14.89 Ingest answers ingested or aborted; one refusal callback
 per policy; a refused move stands the hand.** Owner rulings, 2026-11-02.
 - `IngestResponse` is `oneof { Ingested ingested; Diagnostic aborted }`;
@@ -5252,6 +5262,8 @@ per policy; a refused move stands the hand.** Owner rulings, 2026-11-02.
   (RecordMoveUndecided emits HandStood and what follows), so the round
   always completes. (Removed by 14.100: a player always decides, so
   RecordMoveUndecided, MoveUndecided and this rule are gone.)
+
+> **Amended by 14.125 (ruled 2026-12-09):** the scheduler is a domain; alarms are set and cancelled by commands and fire a fact into the requesting domain.
 
 **14.90 The scheduler's time facts.** The owner's direction,
 2026-11-02 ("external, firing facts (datetime reached) into the domains
@@ -5302,6 +5314,8 @@ bools are fine, as they implement fixed rules".
 
 > **Amended by 14.94 (ruled 2026-11-02):** the coordinator checks one thing of staleness: a set expected sequence other than the loaded head is refused `ExpectedSequenceMismatch` before the handler runs. The rest of 14.92 stands.
 
+> **Reversed by 14.122 (ruled 2026-12-09):** the three conflict modes are restored, per command, with COMMUTATIVE as declared event-type pairs.
+
 **14.92 The coordinator has no conflict concept.** The owner's
 decision 47, 2026-11-02: "does the coordinator need to care, at all, about
 conflicts, or should we just delegate it?" ... "and let the business logic
@@ -5334,6 +5348,8 @@ and 14.66.
 
 > **Amended by 14.94 (ruled 2026-11-02):** the check is the COORDINATOR's; the message moves to core, and no command lists it in `refuses` (the widened own-domain rule is reverted).
 
+> **Superseded by 14.122 (ruled 2026-12-09):** staleness is a status, `EXPECTED_SEQUENCE_MISMATCH` (ABORTED), not a refusal.
+
 **14.93 The framework's one refusal: ExpectedSequenceMismatch.**
 The owner, on 14.92's consequence 3: "framework needs a staleness refusal
 written". Amends 14.92.
@@ -5353,6 +5369,8 @@ written". Amends 14.92.
   message. No implicit "every command may return it" rule.
 - **Behind and ahead are one refusal:** either way the client decided against
   a version that is not the head, and its remedy is the same (re-read).
+
+> **Amended by 14.120 and 14.122 (ruled 2026-12-09):** staleness is answered ABORTED `EXPECTED_SEQUENCE_MISMATCH`, a status, not a refusal; a lost race with an explicit expected sequence goes back to the caller.
 
 **14.94 The staleness check is the coordinator's.** The owner's
 ruling, 2026-11-02. Amends 14.92 and 14.93.
@@ -5374,6 +5392,8 @@ ruling, 2026-11-02. Amends 14.92 and 14.93.
   `AngzarrDeadLetter.refusal`.
 - **Not declared.** No command lists it in `refuses`; the own-domain rule
   for `refuses` is back to as it was.
+
+> **Reversed by 14.124 (ruled 2026-12-09):** a business refusal is an OK answer, `refused { typed refusal }`; statuses carry only non-business outcomes; `refusal_status` is removed. Facts no longer arrive in a CommandBook (14.119).
 
 **14.95 Errors travel as gRPC statuses; refusals are typed
 only.** The owner's review, 2026-11-02: "grpc should carry the error (both
@@ -5445,6 +5465,8 @@ run is marked only after its affirmative answer.** The owner's review round
 
 > **Amended by 14.110 (ruled 2026-11-07), handler side only:** the handler attribute is two, `#[handles_cmd]` and `#[handles_fact]`, and a fact handler has its own return type. The wire half (one `HandleInput` RPC, one request and response, one coordinator for both) is unaffected.
 
+> **Reversed by 14.121 (ruled 2026-12-09):** two verbs, `Handle` for commands and `Record` for facts; easy conversion is no longer a design goal.
+
 **14.98 One verb for commands and facts: HandleInput.** The
 owner's review round 4, 2026-11-02: "I want fact and command to use the
 same verb for Handle or similar. moving from a fact to a command should be
@@ -5482,6 +5504,8 @@ review round 4, 2026-11-02.
 - **Strings name types, deliberately.** Protobuf options cannot hold a
   type reference; generation resolves every name and fails on an unknown
   one.
+
+> **Amended by 14.120 and 14.130 (ruled 2026-12-09):** a failed fact is answered an infrastructure status, senders SHOULD retry, and angzarr never dead-letters a fact; the renumber happens once, at the end of the review, and from 1.0 removed numbers are reserved.
 
 **14.100 The rewrite holds no reservations; a dead-lettered fact's
 sender is answered non-retryable.** The owner's review round 5, 2026-11-02.
@@ -5806,6 +5830,8 @@ an inclusive sequence.** The owner's review round 9, 2026-11-02.
   audit-meta-followups.md's index, the state-and-conflicts guide); the
   historical log entries keep it.
 
+> **Amended by 14.129 (ruled 2026-12-09):** editions END, never deleted: `EditionEnded` is written into each fork, and the admin RPC is `EndEdition`.
+
 **14.107 Explicit forks only; deletion by enumeration; one why
 for a transport; minimal envelopes.** The owner's review round 10,
 2026-11-02.
@@ -5893,6 +5919,8 @@ and review round 11, 2026-11-02.
 - **14.107's `AngzarrDeadLetter.why` `Any transport` arm is accepted** as
   is.
 
+> **Reversed in part by 14.120 (ruled 2026-12-09):** angzarr never dead-letters a fact; the sender retries. The comment rule is refined by 14.131.
+
 **14.109 A fact at the race re-run cap stays dead-lettered; the
 protos hold no behaviour prose.** The owner's final items before approving
 the branch, 2026-11-02.
@@ -5957,6 +5985,8 @@ only) and 14.104, extends 14.72.
 - Cost: two attributes where there was one; converting a message between
   `(command)` and `(fact)` changes its option, its attribute and its
   handler's signature.
+
+> **Superseded by 14.124 (ruled 2026-12-09):** the `refusal_status` option is removed; refusals are OK answers.
 
 **14.111 A typed refusal may declare ABORTED.** The value is the owner's
 ruling, 2026-11-16 (ctxloom's step 10b, question 3). How the kernel treats
@@ -6085,6 +6115,8 @@ Owner rulings, 2026-11-24. Amends 14.37.
 - **Cost.** A wire break for `Diagnostic` (field 2 retired); every reader
   of `.args` moves to `typed_args` or `flat_args`.
 
+> **Superseded by 14.134 (ruled 2026-12-09):** Follow is removed; Subscribe is the broker-free fallback.
+
 **14.116 Follow is bidirectional; its credit is an unsent bound refilled by flow control; it answers bare event books.**
 Owner rulings, 2026-12-08, on follow-credit.md's questions. Design:
 [follow-credit.md](../follow-credit.md). (14.115 is the claim-check
@@ -6124,6 +6156,8 @@ decision, on its own branch.)
 - **Aligns with.** KurrentDB catch-up subscriptions and Kafka's fetch
   (client-held positions, flow control as backpressure); diverges, by
   design, from acked subscriptions whose server keeps the position.
+
+> **Superseded by 14.134 (ruled 2026-12-09):** presence is not core and not events; `notices` come out of `EventBook`.
 
 **14.117 Presence is a notice: transient, packed into event books, never persisted.**
 Owner rulings, 2026-12-08, on notices.md's questions, working out the owner's direction
@@ -6180,3 +6214,469 @@ Design: [notices.md](../notices.md).
   stream is global.
 - **Aligns with.** ZooKeeper's ephemeral nodes and Phoenix Presence
   (state on join, then diffs); from knowledge, not re-verified.
+
+## The 2026-12-09 review (ruled 2026-12-09)
+
+> **Ruled 2026-12-09.** Entries 14.118 to 14.134 are the owner's rulings
+> of 2026-12-09, given item by item in a review of `review-packet.md`
+> (items A1-A26 on decisions 14.78 to 14.109, B1-B10 on the 2026-10-16/17
+> RPC removals, C1-C7 on Follow and notices, 14.116 and 14.117) and then of
+> `conflict-modes-review.md` (decisions a1 to g3). Both reviews are fully
+> ruled. The owner: "this review is absolutely going to be wire breaking".
+> These entries record the rulings; the proto, feature and design-doc
+> changes that carry them out come separately.
+
+**14.118 The handler layer is removed; one event-handler interface;
+process managers take events only, from many sources.** The owner's
+rulings A1, the review's general rulings and the conflict-modes
+review's e1 (the outbox), 2026-12-09. Reverses 14.78's
+Q1 (the `io.angzarr.handler.v1` package); amends 14.31 (a PM's inputs) and
+14.96 (projector sources).
+- **No handler layer.** `io.angzarr.handler.v1` and the crate
+  `angzarr-proto-handler` are removed entirely. Their messages move into
+  `io.angzarr.component.v1`, beside the services that use them. Core
+  `io.angzarr.v1` stays the shared data types.
+- **One event-handler interface.** Anything handling an event has the same
+  interface: policies, projectors and process managers all take one
+  stream's `EventBook` (one or more pages). Each output names the event that
+  caused it, so batching keeps derived ids and refusal callbacks working.
+- **Every event handler may subscribe to more than one source.** Process
+  managers handle events from multiple inputs; projectors already derive
+  their sources from the events they name (`ProjectorDecl`).
+- **Process managers handle EVENTS ONLY; they never take commands.**
+  Deadlines arrive as events from a domain the scheduler fired a fact into
+  (14.125); explicit starts and manual control go as commands to a domain
+  whose events the PM subscribes to; refusals of commands a PM sent come
+  back through the same refusal callback (`Translate`) policies use. A PM's
+  `starting_types` are events.
+- **A PM's outputs use the TRANSACTIONAL OUTBOX:** written atomically with
+  the PM's own append (one component, its own store), published after; a
+  re-run finds the stored outputs instead of re-deciding. This goes into
+  the position-tracker and outbox design (audit findings B2, B3).
+- A generic control domain is a future item (task `unstaffed-manifesto`),
+  deferred until the PM-as-event-handler spec change lands.
+
+**14.119 One provenance oneof; commands and facts travel in separate
+books.** The owner's rulings A2, A7 (facts), A22 (Deliver) and the
+conflict-modes review's e1, 2026-12-09. Reverses 14.79 (ReactionDelivery
+and `Deliver`) and 14.95's "facts keep arriving in a CommandBook"; amends
+14.102.
+- **No `ReactionDelivery`.** Event-handler outputs travel in the same books
+  as a client's inputs, process managers' outputs included.
+- **Commands in `CommandBook`, facts in REFERENCE BOOKS.** Both carry a
+  provenance oneof; only commands carry `Handling`.
+  - A command page's provenance: `{ client { optional Handling }; produced
+    { causation, component, depth } }`. `Handling` (the expected sequence)
+    exists only in the `client` arm, so a reaction cannot carry one: a
+    shape, not a run-time check.
+  - A fact page's provenance: `{ external FactOrigin; produced }`.
+  - The page's id (`command_id`) is derived from whichever arm is set.
+  - `produced.causation` is an `EventRef` (with its sub, 14.123);
+    `depth` is the causation depth (14.126).
+- **`Deliver` is removed.** `Handle` and `Record` (and their sync forms,
+  14.121) accept either provenance. Who may claim `produced` is not the
+  coordinator's concern ("enforcement isn't its concern"); it belongs to
+  the deployment and auth layer.
+- **A risk the deployment doc must name.** A forged `produced` provenance
+  reproduces a real policy's derived command id and can pre-empt its output
+  (deduplication answers DUPLICATE). Enforcement stays the deployment's.
+- **Sequence and kind are independent.** Refusability defines a command; a
+  refusable reaction is a command without a sequence; an unrefusable one
+  should be a fact (14.126's warning catches it). Commands may still leave
+  the sequence unset; most unset-sequence writes will be facts.
+- **The causation moves out of the request** (into the page's provenance).
+
+**14.120 Lost races, the caps and failed facts.** The owner's ruling A7,
+2026-12-09, reconciled with the restored conflict modes by the
+conflict-modes review (14.122). Amends 14.85 and 14.94; reverses 14.100's
+non-retryable fact answer and 14.109's dead-lettered fact.
+- **An explicit expected sequence goes back to the caller.** A lost race on
+  a command with an explicit expected sequence is answered to the caller
+  (ABORTED), not re-run on the new head; re-running on the new head is only
+  for an unspecified sequence, and for the widened windows of 14.122.
+- **At the cap, the outcome follows the delivery mode,** not "attended": a
+  caller waiting for acceptance gets the response; fire-and-forget goes to
+  the dead-letter queue.
+- **Facts: senders SHOULD retry.** A fact cannot be refused structurally,
+  so a failure means infrastructure trouble, answered with an
+  infrastructure status.
+- **Facts are never dead-lettered by angzarr,** even when they keep
+  failing. The caller keeps the state and notices something is wrong;
+  angzarr keeps no state about facts that did not process. It must LOG
+  enough to diagnose each failure.
+- **14.84 kept:** the race re-run cap is at least 1.
+
+**14.121 Two verbs: Handle for commands, Record for facts; one RPC per
+mode.** The owner's rulings A15, A22 and B6, 2026-12-09. Reverses 14.98
+(one verb, `HandleInput`) and its goal that "moving from a fact to a
+command should be relatively simple"; amends 14.105, 14.107 and 14.110's
+"the wire stays one verb".
+- **`Handle(command)`** answers accepted or refused; **`Record(fact)`**
+  answers accepted only, so a refused fact is unrepresentable (14.91's
+  reasoning carried to the RPC).
+- **Easy conversion is not a design goal.** A fact and a command are
+  different things; changing one into the other is a deliberate redesign.
+- **One coordinator RPC per mode.** Commands: `Handle`, `HandleAsync`,
+  `HandleSync`. Facts: `Record` and `RecordSync` only, with no async form:
+  senders retry facts (14.120), which needs the sender to learn the
+  outcome.
+- **Sync stays separate RPCs,** not collapsed into a field. One answer
+  shape (with 14.124's accepted | refused oneof); a synchronous projector
+  failing after the commit fails the whole call UNAVAILABLE; projector
+  names are required. Contract: a retry with the same id re-runs the wait.
+- `causation` leaves the request; it lives in the page's provenance
+  (14.119).
+
+**14.122 The three conflict modes are restored, chosen per command and
+enforced by the generator.** The owner's ruling A4 and the conflict-modes
+review's a1, d1, d2, e1, e2, f1, f2, f3, f5 and g2, 2026-12-09. Reverses
+14.92; amends 14.81 (the state no longer chooses), 14.93 and 14.94 (staleness
+is a status, not a refusal) and 14.78's Q5.
+- **The modes:** STRICT, AGGREGATE_HANDLES, COMMUTATIVE. 14.92's record
+  gives no reason beyond "the handler always decides on current state".
+  The old design's weak points are fixed, not copied: AGGREGATE_HANDLES
+  lost its safety check with the nonce (14.78 Q5); COMMUTATIVE trusted a
+  disjointness report the client library computed; `changed()` needed
+  codegen in every language.
+- **Selection (a1, f2, f3).** Each command names its mode in its
+  `(command)` option (`conflict`, an enum); unset is STRICT, including a
+  command that sends an expected sequence and names no mode (no system
+  merges by default). With no expected sequence at all, the command
+  appends, or re-runs, at the head (14.120). The `(state)` option is
+  DROPPED: mode is per command, pairs are on events.
+- **AGGREGATE_HANDLES is kept honest by its signature (a1).** Its generated
+  handler takes a `Window` and can only return through `window.resolve(..)`;
+  forgetting the window does not compile (Python: a library run-time check,
+  an INTERNAL bug). No nonce, nothing on the wire. Only authors who choose
+  AGGREGATE_HANDLES see a `Window`.
+- **COMMUTATIVE is declared event-type pairs.** An event's proto options
+  list the event types it commutes with. On a stale COMMUTATIVE command the
+  coordinator calls `Handle` once, at the head, and accepts only if every
+  (window event, command event) pair is declared commuting; an undeclared
+  pair is a conflict, back to the caller (14.120). One implementation, in
+  the coordinator: no fold, no `Replay`, no state markers, no schema, no
+  per-language code. Precedent: NEventStore's `ConflictDetector`; deciding
+  at the head with every pair declared is safer than NEventStore, which
+  commits stale-decided events and treats different types as
+  non-conflicting by default. To spare implementors, angzarr ships a prompt
+  suggestion for an LLM to write the pair declarations. Not re-running
+  `Handle` at the expected sequence and at the head and comparing the
+  events (B2's first form), because it lets lost updates through: a blind
+  "set X" decides identically at both yet overwrites the window's write.
+  Not a fold or state diff, because of author complexity and because it
+  "invites disparate implementations".
+- **Aggregates only (e1, e2).** PMs take events only (14.118); the
+  generator refuses modes or pairs on a PM. A process manager NEVER
+  attaches an expected sequence to a destination: no system supports it,
+  every expected-version mechanism (Axon `@TargetAggregateVersion`,
+  Marten/Wolverine `Version`, ETag `If-Match`) is user-facing, and a PM's
+  view of the destination is stale by construction. Conditions on the
+  destination are its business rules, enforced by refusal. Reopened only on
+  a real case.
+- **Snapshots and the window cap (d1).** Nothing folds to the expected
+  sequence any more, so the snapshot-at-or-below-E-1 bound, `ReadSnapshot
+  { at_or_below }` and K-snapshot retention are dropped; loading is the
+  normal newest snapshot plus tail for every mode. A window longer than N
+  events is treated as stale (ABORTED, back to the caller); N is
+  configuration, not proto, default 1000.
+- **The head and races (d2).** An empty window is still a window; there is
+  no mode change at the head. A lost race at the append widens the window:
+  COMMUTATIVE re-runs `Handle` at the new head and re-checks pairs;
+  AGGREGATE_HANDLES is re-called with the widened `Window`; STRICT with an
+  explicit expected sequence goes back to the caller ABORTED (14.120). One
+  cap, the race re-run cap; at the cap the outcome follows 14.120's
+  delivery mode.
+- **Keys (f1, g2).** Three reason keys, all ABORTED, none reusing a
+  retired number: `EXPECTED_SEQUENCE_MISMATCH { expected, actual }` for
+  stale, ahead and over the window cap alike (no separate "ahead" key: the
+  caller's remedy is the same); `CONFLICT_NOT_COMMUTATIVE { window event
+  types, command event types }`; `RACE_CAP_EXHAUSTED` (exists). The split
+  is transient race against genuine conflict, as Axon and NEventStore have
+  it.
+- **Accepted merges are traced, not stored (f5).** An accepted stale
+  COMMUTATIVE command is recorded in traces and logs only (mode, expected
+  sequence, head, matched pairs); nothing on the event.
+- **Dropped as superseded:** b1, b2, c1 (unit diffing, a state schema,
+  per-language `changed()`), f4 (14.91's marker arms), f6 (a declared read
+  set: `Handle` decides at the head), g1 (the `(conflict)` extension
+  number), g3 (separate staleness refusals: staleness is a status, 14.124)
+  and g2's schema keys.
+- **Carried to the restoring change:** features, the guide and ONE example
+  domain using COMMUTATIVE pairs, in the same commit, every embedded
+  scenario bound or tagged; and a fix of the stale nonce comment in
+  angzarr's `angzarr-embedded/src/decorated.test.rs`.
+
+**14.123 Upcasting may split an event; every event handler's contract.**
+The owner's ruling A14, 2026-12-09. Amends 14.96 and 14.97.
+- **Splits.** An upcast may SPLIT one event into several. Every event's
+  identity is (sequence, sub); stored events are sub 0. The first
+  sub-event (n, 0) also carries the sub-event COUNT; sub and count are
+  absent on unsplit events (zero wire cost). The sub goes into `EventRef`
+  and derived command ids, else two halves' outputs collide and one is
+  deduplicated away.
+- **One book.** All sub-events of a split travel in the SAME event book,
+  consecutive and in sub order: bus delivery is not strictly ordered, and
+  the book's page list is what guarantees it. A book with (n, 0) but not
+  all its subs is malformed and refused.
+- **Positions stay at the plain sequence;** n is passed only when all its
+  subs are handled.
+- **Precedent:** none found for a sub-sequence; Axon 5's `split(...)` gives
+  the halves new identities; Young calls split and merge dangerous
+  because of identifiers.
+- **14.97's projector contract, generalised to every event handler:** no
+  cross-stream order; a position is marked only after the handler answers
+  success.
+- **Merges are deferred.** The planned design is the merged event at the
+  last sequence and no-ops at the others, which the coordinator filters but
+  advances past. Any merge design must first solve the batch-boundary
+  problem (a merge group split across books, snapshots or resume points).
+- **Examples:** keep the ledger split (wallet, table), and ADD one
+  deliberate multi-source example, a process manager.
+
+**14.124 Business refusals are answers, not errors.** The owner's rulings
+A13 and A5's follow-ups, 2026-12-09. Reverses 14.95; amends 14.82 and
+14.102; supersedes 14.111.
+- **The answer.** A handler's or a command's answer is OK with a response
+  oneof: `accepted { events }` | `refused { typed refusal }`, the refusal
+  being one arm of the command's refusal union (below). HTTP gateways
+  answer a refusal 200 with the refusal body.
+- **Statuses carry only non-business outcomes:** infrastructure trouble,
+  bugs (an undeclared refusal included, INTERNAL), bad requests, a lost race
+  on an explicit expected sequence (ABORTED, 14.120) and fact failures (an
+  infrastructure status; the sender retries).
+- **The split.** A status means "no business answer": generic handling,
+  a retry may apply. An OK body means "the business answered": a refusal is
+  final, never retried.
+- **`refusal_status` is removed** (with it 14.111's ABORTED refusal
+  status). Refusal callbacks (14.126) read the response body.
+- **14.82 kept:** one message per refusal, no enum. Codegen emits a
+  per-command refusal union, so clients match exhaustively; a refusal a
+  command does not declare in `refuses` is a bug the coordinator reports
+  (INTERNAL).
+- **`ANGZARR_REASON_COMMAND_REFUSED` is removed** (A19): refusals are OK
+  bodies, and the live-key checkers confirm no use.
+- **Refusal metrics.** The coordinator emits its own (per command and
+  refusal type), since status metrics no longer show refusals.
+- Why: Wlaschin's split of domain errors from infrastructure errors;
+  AIP-193's status model fits resource APIs, not deciding on current
+  state.
+
+**14.125 Scheduling is a domain.** The owner's ruling A11, 2026-12-09.
+Amends 14.90.
+- **The scheduler is a DOMAIN,** deployed with the application. A domain
+  asks it for a timer or alarm with a COMMAND (set or cancel), which the
+  scheduler may refuse (for example, a due time already past). Aggregates
+  send no commands, so the request comes from a policy or PM reacting to
+  the domain's event, listed in its `sends` (14.126).
+- **Holding alarms.** The scheduler domain's projector (or procedure) holds
+  armed alarms in a database or a cron implementation file. Triggering uses
+  an existing scheduling artifact, not a hand-rolled timer wheel. The
+  owner's lean: apalis, behind an adapter port so backends are pluggable;
+  its licence, persistence and wasm32 story for embedded are unverified.
+- **Firing.** When an alarm triggers, the scheduler fires a FACT only into
+  the requesting domain, identified by (alarm, due) so a repeat lands once.
+  The domain's standard fact handler may discard it (for example, a late
+  alarm). Subscribers see only the events the domain records in response.
+  PMs react to the event the domain records after the fact.
+- **Each firing logs** a jaunty message with lyrics related to the time it
+  fired, drawn from a lyrics compilation the owner states angzarr has
+  permission to use; lyrics come from that compilation only, never written
+  or recalled by an agent.
+- Not coordinator-generated PM timers: proposed and rejected.
+
+**14.126 Event handlers declare what they send; cycles are found at
+generation and measured at run time.** The owner's rulings A10, A16, A21
+and A12's check, 2026-12-09. Reverses the 2026-10-28 "no `sends`" ruling
+(14.31, restated in 14.89); amends 14.99 and 14.104.
+- **`sends`, in proto.** Each event handler that sends commands (policies
+  and PMs) lists the commands and facts it emits, and keeps ONE refusal
+  callback. Codegen narrows the callback's type to exactly the refusals of
+  the sent commands, so matching is exhaustive with no hand-written bug
+  branch. The coordinator refuses an unlisted output as a bug. Codegen
+  checks `FactOptions.emits` against `sends`. Why removed originally:
+  overhead and a wish for flexibility. Why back: codegen makes it cheap,
+  and it lets codegen generate and validate a unified set of response
+  types.
+- **14.99 kept,** with an addition: no must-refuse rule (the narrowed
+  callback enforces refusal handling by type); an empty `refuses` means
+  cannot refuse; codegen warns by name on references outside the generated
+  set; type references stay strings. NEW: codegen warns that a command with
+  an empty `refuses` is "never refused: should this be a fact?" (a warning,
+  not an error: an explicit-sequence "set" command is legitimate).
+- **14.104 kept, all five items** (one reason enum per layer;
+  `google.rpc.Code`; `Emit` optional with NO step cap; the SemVer reversal).
+- **Cycles.** Codegen builds the component graph from `sends` and the
+  subscriptions and WARNS on cycles (a warning, not an error: game loops
+  are legitimate cycles). The provenance carries a causation depth (parent
+  + 1), which the coordinator emits as a metric (alertable). The provenance
+  carries NO data hash, and there is NO run-time "identical repeat" cycle
+  detection: cycles are caught only by the static check, and runaways show
+  in the depth metric.
+
+**14.127 EventMeta's causation carries the input's provenance.** The
+owner's ruling A19, 2026-12-09. Amends 14.102.
+- 14.102 kept: `EventMeta.causation` is `oneof { CommandCause | FactCause
+  }`. Both causes carry the input's id PLUS its provenance (external
+  `FactOrigin` | produced { causation `EventRef` with its sub, component
+  }), giving a full causation chain in the store.
+- `FactCause.command_id` is `fact_id`.
+- The coordinator owns its own descriptor checks; the router owns the
+  cross-component `DUPLICATE_COMPONENT` (14.132).
+
+**14.128 Subscribe catches up, then the coordinator swaps to the bus.**
+The owner's ruling A23, 2026-12-09. Amends 14.105 and 14.106.
+- **Kept:** Subscribe catches up from a resume point (one stream from a
+  sequence, or one correlation with per-stream cursors); there is no
+  store-wide position (no cross-stream order, 14.123). `GetEventBook` and
+  `GetEvents` stay. `ListStreams` gains a DOMAIN FILTER. Subscribe gains a
+  domain target (14.134).
+- **The coordinator is the caller.** It catches an event handler up from
+  the store (`ListStreams` + Subscribe), then SWAPS to the bus, integrating
+  the catch-up with the bus-delivered standard mechanisms
+  (per-(handler, stream) positions, at-least-once, marked only on success).
+- **Invisible to business logic:** catch-up and live deliver the same
+  `EventBook`s through the same interface.
+- **Handover without gap or duplicate:** start the bus feed first, catch up
+  to the head, drop anything at or below the stream's position.
+- This feeds the held position-tracker design (R10).
+
+**14.129 Editions end; they are never deleted.** The owner's rulings A25
+and B3, 2026-12-09. Amends 14.107 (deletion by enumeration, `EditionDeleted`
+deleted).
+- **Kept (14.86, 14.106, 14.107):** the parent is authoritative and knows
+  nothing of forks; a fork point is the fork's own `EditionCreated`; a
+  page's body is `oneof { event | MetaEvent }`; no automatic propagation
+  (an unforked stream in an edition is `EDITION_NOT_FORKED`, an error
+  status under 14.124).
+- **`EditionEnded` comes back** as a `MetaEvent`, written into each fork
+  when the edition ends: it is how event handlers (projectors and others)
+  learn the edition is over. "Deleted" is not used: editions END
+  (append-only, working in the default no-purge build). The admin RPC is
+  `EndEdition`, not `DeleteEdition`.
+- **Future, for data cleanup:** purging ended editions (and their
+  `EditionEnded`s) under the `purge` feature.
+- **What-ifs (B3).** No speculative or no-persist RPCs. Editions are the
+  CHAIN what-if (fork, commands, `EndEdition`). A single-command what-if,
+  and tests, call the business-logic component's pure `Handle` and discard
+  the result. A possible tooling helper, not spec: compute the streams a
+  command can reach (from `sends` and subscriptions) so a cross-domain
+  what-if can fork them up front.
+
+**14.130 The pre-1.0 renumber happens once.** The owner's ruling A17,
+2026-12-09. Amends 14.100.
+- **14.100 kept:** no reservations; contiguous renumbering before 1.0.
+- **Once, at the end.** This review's renumber happens ONCE, at the end,
+  as a single break crossed by one JSONL export and import (JSON uses
+  names, which survive renumbering); never piecemeal.
+- **From 1.0,** removed field numbers are reserved (standard protobuf
+  practice).
+- **Known risk:** an old store read by a renumbered binary misreads
+  silently; the only guard before 1.0 is export before upgrade.
+
+**14.131 Comments state the contract, briefly.** The owner's ruling A20,
+2026-12-09. Refines 14.103 and 14.109's comment rule.
+- No narrative in proto. A proto comment says what the thing is plus a
+  SHORT statement of any contract a caller relies on (may be slightly more
+  than one line, never long), with a link to the design doc. Anything
+  longer-form goes in markdown in the repository (`docs/design/*.md`).
+
+**14.132 Items kept, with their additions.** The owner's rulings A3, A6,
+A8, A9, A12, A18, A24 and A26, 2026-12-09.
+- **A3 (14.80):** child readiness is grpc.health SERVING on the
+  host-chosen socket, with no handshake line.
+- **A6 (14.83), reworded "a compensation is a fact":** it is never
+  refused. "An undo may only target a fact" was confused wording.
+- **A8 (14.87):** one required `component_name`, no per-kind default
+  formula. Generation also refuses two components with the same name in
+  one application.
+- **A9 (14.88):** no breaking-gate exception file (deliberate breaks move
+  the baseline); `rules_version` is any string, compared exactly (the
+  SemVer refusal stays reversed, 14.104); standard gRPC codes for
+  readiness; `DUPLICATE_COMPONENT` is owned by the router at run time,
+  beside A8's generation check.
+- **A12 (14.91):** no boolean switches. A fact is its own declaration
+  (`(fact)` / `FactOptions`); PMs declare `starting_types` (events,
+  14.118); command or fact is a oneof, the split now moving up to
+  `CommandBook` against the reference book (14.119). The owner called
+  facts as their own type a good update to the state of the art.
+- **A18 (14.101, 14.107 part):** a dead letter's `why` is `oneof { refusal
+  | Diagnostic reason | transport }`; replay is "as is" only (an
+  explicit-sequence race loser replays and loses again: resubmit instead,
+  14.120); descriptors require `domain`; state is named by `type_name`;
+  `PayloadStorageType` and envelope metadata stay cut.
+- **A24 (14.106 part, 14.107 part):** DLQ admin answers plain results;
+  failures are statuses. `DEAD_LETTER_STORE_UNAVAILABLE`,
+  `DEAD_LETTER_NOT_FOUND` and `DEAD_LETTER_QUERY_INVALID` MOVE from
+  `DistributedReason` to core `AngzarrReason` (embedded serves DLQ admin
+  too).
+- **A26 (14.108):** the official CloudEvents proto (`io.cloudevents.v1`,
+  Apache-2.0) is vendored, keeping its licence header plus a provenance
+  note (upstream repository and version); publishing triggers only on the
+  exact full type name `CloudEventsResponse`; the child socket path is at
+  most 103 bytes (portable `sun_path`).
+
+**14.133 The 2026-10-16/17 RPC removals are ratified.** The owner's
+rulings B1-B10, 2026-12-09, B1, B2, B3, B4 and B6 each ruled one at a time.
+- **B1:** facts-as-commands (1.7) is reversed by 14.119, 14.121 and
+  14.132's A12. There is NO raw-write path ("a determined operator can do
+  it, but we're not going to support it"). Repairs: a fixed handler and a
+  repair fact through `Record`; broken stored events: upcasters (14.123);
+  bulk moves: offline JSONL export and import (14.130).
+- **B2:** `Replay` stays deleted; it is not needed (COMMUTATIVE, 14.122).
+- **B3:** no speculative RPCs (14.129).
+- **B4:** the compensation channel stays removed (no `HandleCompensation`,
+  no `undoes`/`compensates` options, no `SagaCompensationFailed` or
+  escalation). The SENDER decides compensation; refusals go to the sender's
+  refusal callback (14.126, 14.132's A6).
+- **B6:** one coordinator RPC per mode (14.121).
+- **Superseded or ratified:** B5 (request wrappers; 14.118), B7 (the
+  projector's `HandleAsync` rename; 14.118's one event-handler interface),
+  B8 (`Synchronize` removed; `GetCorrelatedEvents` and edition admin kept),
+  B9 (the handler's answer; 14.118, 14.121, 14.124). B10: pass 6's "all
+  decided by the user" covered only D1-D11; the removals are ratified by
+  this review instead.
+
+> **Amended by 14.135 (ruled 2026-12-09):** the in-process bus is parked; NATS (JetStream) is THE bus for embedded, in-process and cross-process alike.
+
+**14.134 Follow is removed: NATS is the default cross-process transport
+for embedded, Subscribe the broker-free fallback; presence is not core.**
+The owner's rulings C1-C7, 2026-12-09. Supersedes 14.116 and 14.117.
+- **C1.** NATS is the DOCUMENTED DEFAULT for multi-process embedded (an
+  angzarr-embedded decision, not a ctxloom-specific one), chosen with
+  hesitation about requiring a third party. The in-process
+  bus stays the default (wasm-safe, no dependency); NATS is an opt-in bus
+  adapter crate implementing angzarr-bus's transport port and passing its
+  contract suites. A minimal `Subscribe` is the broker-free FALLBACK and
+  the browser path: it gains a domain target; catch-up then live (14.128);
+  no presence; no credit protocol beyond HTTP/2 flow control. Follow and
+  its duplicate `ListStreams` are removed.
+- **Presence is not events** (the owner's ruling), and not core: where
+  NATS is used, NATS KV with a TTL. `notices` come out of `EventBook`.
+- **Superseded by C1:** C2 (credit and drop: Subscribe keeps HTTP/2 flow
+  control and the lossless slow-subscriber drop, no credit protocol), C3
+  (notices out of `EventBook`; presence non-event and non-core), C5, C6
+  (14.116 and 14.117) and C7's questions 1-6.
+- **C4, C7-8.** The unreviewed merge is NOT accepted after the fact; it is
+  superseded by C1. `angzarr-proto-transport-tail` is DELETED.
+  `angzarr-store-remote` is RESHAPED into the broker-free `Subscribe`
+  fallback client (licence group B, owner-ruled). The new NATS adapter
+  crate (for example `angzarr-bus-nats`) is group B; its `licences.tsv`
+  row comes before its code.
+- **C7-7.** angzarr's `docs/design/remote-tail.md` and this repository's
+  `follow-credit.md` are deleted in the same change that removes Follow;
+  ONE new design doc in this repository's `docs/design/` covers
+  cross-process delivery in embedded (NATS default, Subscribe fallback,
+  14.128's catch-up and swap, presence non-core, running `nats-server`).
+- **Deployment.** The owner confirms the ctxloom daemon's supervisor can
+  run `nats-server`, so ctxloom uses the NATS default.
+
+**14.135 The in-process bus is parked; embedded's bus is NATS.** The
+owner's later ruling, 2026-12-09. Amends 14.134's "the in-process bus
+stays the default".
+- **NATS (JetStream) is THE bus for embedded**, in-process and
+  cross-process alike, for now. The in-process bus is parked, not developed
+  further.
+- **Subscribe stays** (with its domain target) the broker-free catch-up
+  path and the browser path (14.128).
+- **Open consequences, to settle:** the wasm32 build of angzarr-embedded
+  (NATS cannot run there), and `nats-server` for tests, hooks and CI.
