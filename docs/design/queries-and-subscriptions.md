@@ -122,7 +122,8 @@ sends carries its trigger's correlation
 ([identity-and-streams.md](identity-and-streams.md) §6.2), so everything
 event E led to is in the result, and every edge is in the store
 (decision 14.127): each event's causation carries its input's id and
-provenance, and a produced provenance names the event that caused the
+provenance, or, for a process manager's own event, the event that
+triggered it, and a produced provenance names the event that caused the
 input (E, part included). So the chain E -> the inputs a handler sent for
 it -> their events is read from the events alone. Refused commands leave
 no events, so they do not appear.

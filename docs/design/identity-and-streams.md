@@ -230,26 +230,36 @@ meta: a handler answers payloads only, and reads meta on the pages it is
 handed.
 
 causation, correlation_id and recorded_at are always recorded. causation
-is the event's DIRECT cause (§6): the producing input's kind, its id and
-its provenance (decisions 14.102 and 14.127): CommandCause (a command's
-command_id and its client or produced provenance, without Handling) or
-FactCause (a fact's fact_id and its external or produced provenance). The
-id is the deduplication key on the stream (§7). Because a produced input's
-provenance names the event that caused it, the store holds the whole
-causation chain, event to input to event. rules_version is always
+is the event's DIRECT cause (§6), one of three arms. For an aggregate's
+event it is the producing input's kind, its id and its provenance
+(decisions 14.102 and 14.127): CommandCause (a command's command_id and
+its client or produced provenance, without Handling) or FactCause (a
+fact's fact_id and its external or produced provenance); the id is the
+deduplication key on the stream (§7). A process manager takes events only
+([process-managers.md](process-managers.md)), so its own event's cause is
+an event: EventCause, the triggering event's stream and sequence (part
+included) and the process manager's produced provenance (§6.3: the
+triggering event, the process manager's name, the triggering event's
+depth + 1) (the owner's ruling, 2026-12-10). An EventCause carries no
+input id: a process manager is deduplicated by its position (§7.2).
+Because a produced input's provenance names the event that caused it, and
+an EventCause names its event, the store holds the whole causation chain,
+event to input to event and event to event. rules_version is always
 recorded from the business logic's report.
 
 The event's own identity is the EventRef of its page (its stream plus
 EventPage.sequence); EventMeta does not repeat it.
 
-One write is the events one command or fact produced. All pages of one
-write share one EventMeta, so the events of one input are exactly the
-pages with its id; the deduplication index (§7) is on that
-field. The head the decision saw is not recorded: it is the sequence of
-the write's first event (decision 12.4).
+One write is the events one command or fact produced, or the events one
+process manager answered for one book. All pages of one write share one
+EventMeta, so the events of one input are exactly the pages with its id;
+the deduplication index (§7) is on that field. The head the decision
+saw is not recorded: it is the sequence of the write's first event
+(decision 12.4).
 
-correlation_id is the producing command's correlation (§6.2), never
-unset on a persisted event.
+correlation_id is the producing input's correlation (§6.2), or for a
+process manager's own event its triggering event's, never unset on a
+persisted event.
 
 recorded_at is when the event was durably recorded, stamped by the server
 that persisted it. It is the only timestamp an event carries;
@@ -287,7 +297,9 @@ Wolverine): one message id, a correlation id, and a causation naming the
 message's DIRECT cause. An input's direct cause is the event that caused
 it (Produced.causation), or none from outside; an event's direct cause is
 the input that produced it (EventMeta.causation), which carries the
-input's own provenance, so each link of the chain is in the store.
+input's own provenance, or, for a process manager's own event, the event
+that triggered it (EventCause, §5.4), so each link of the chain is in the
+store.
 
 ### 6.1 command_id and fact_id
 
@@ -397,7 +409,9 @@ dead-lettered and alerted.
 
 Deduplication is by id, ON THE EVENTS. There is no separate key store.
 "Already applied?" means: the addressed stream (the book's cover) already
-holds events whose EventMeta.causation's id (either arm) is this input's.
+holds events whose EventMeta.causation's id (its command or fact arm) is
+this input's. A process manager's own events (the event arm) carry no
+input id and are not looked up: its position deduplicates (§7.2).
 Every backend keeps an index on (stream, id) for that lookup; it is not
 unique, since one input may produce several events. On a hit the
 coordinator does not run business code: it answers with those events, in

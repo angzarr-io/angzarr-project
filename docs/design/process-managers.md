@@ -38,7 +38,8 @@ ProcessManagerService.React answers, for the book and the instance's
 state:
 
 ```text
-  - its own events, payloads only, appended to the instance's stream;
+  - its own events, payloads only, appended to the instance's stream,
+    each recording the triggering event as its cause;
   - the state with them folded in (filled by the client library);
   - the commands and facts it sends, each an Output (a root, a payload,
     and the event that caused it), as a policy's are.
@@ -60,6 +61,14 @@ and the book is dead-lettered and alerted. Conflict modes are an
 aggregate's only; the generator refuses them on a PM.
 
 Its events are ordinary stored events, published like an aggregate's.
+Their cause is an event, never an input (the owner's ruling, 2026-12-10):
+the coordinator stamps EventMeta.causation's event arm, EventCause, with
+the triggering event's stream and sequence (part included) and produced
+provenance (the triggering event, the PM's name, the triggering event's
+depth + 1), the correlation and the edition being the triggering
+event's ([identity-and-streams.md](identity-and-streams.md) §5.4).
+An answer from the refusal callback (§5) is caused by the event its book
+holds, the one that caused the refused command.
 
 ## 3. Stream
 
