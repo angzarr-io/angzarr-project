@@ -113,4 +113,35 @@ something similar"): matched to the request by key, never by position. A
 page's sequence and EventMeta are the coordinator's and stay as stored, so
 an upcaster cannot rewrite them. An answer missing a requested sequence,
 naming one not requested, or naming one twice is a rule bug (an error from
-the upcaster; §5).
+the upcaster; §5). A split (§7) answers several payloads for one page,
+keyed by the page's sequence with parts 0, 1, ..., the first carrying the
+part count; a split whose parts are not contiguous from 0, or whose count
+does not match, is a rule bug too.
+
+## 7. Splits
+
+An upcast may SPLIT one stored event into several (decision 14.123).
+Every event's identity is a `Sequence`: (sequence, sub). A stored event is
+sub 0; the parts of a split are subs 0, 1, ..., and only part (n, 0)
+carries `sub_count`, the number of parts. An unsplit event has sub 0 and no
+`sub_count`, so it costs nothing on the wire.
+
+- **The sub is identity.** It is in `EventRef`, and so in every derived id
+  (identity-and-streams.md §3): two parts' outputs never collide, and
+  neither is deduplicated away as the other's.
+- **One book.** All parts of a split travel in the SAME `EventBook`,
+  consecutive and in sub order. Bus delivery is not strictly ordered; the
+  book's page list is what guarantees it. A book holding (n, 0) but not all
+  of n's parts is malformed and refused (INVALID_ARGUMENT
+  `ANGZARR_REASON_SPLIT_INCOMPLETE`).
+- **Positions stay at the plain sequence.** A handler's position passes n
+  only when every part of n is handled.
+- **Each part keeps the stored event's EventMeta.**
+- **Merges are deferred.** The planned design is the merged event at the
+  last sequence and no-ops at the others, filtered by the coordinator but
+  advanced past. Any merge design must first solve the batch-boundary
+  problem (a merge group split across books, snapshots or resume points).
+- Precedent: none found for a sub-sequence; Axon 5's `split(...)` gives the
+  halves new identities; Young calls split and merge dangerous because of
+  identifiers.
+- Scenarios: C-1003 to C-1007 (`upcasting.feature`).

@@ -57,7 +57,7 @@ message StreamFrom {
   io.angzarr.v1.Cover cover = 1;
   // The first sequence to deliver, inclusive, as SequenceRange.lower: 0 is
   // the stream's start.
-  uint64 from_sequence = 2;
+  io.angzarr.v1.Sequence from_sequence = 2;
 }
 
 // One correlation, from a set of per-stream positions: every page of the
@@ -94,6 +94,6 @@ message StreamCursor {
   io.angzarr.v1.Cover cover = 1;
   // The next sequence to deliver of that stream, inclusive: the last
   // sequence the subscriber received + 1.
-  uint64 next_sequence = 2;
+  io.angzarr.v1.Sequence next_sequence = 2;
 }
 // endregion

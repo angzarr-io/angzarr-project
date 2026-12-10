@@ -92,9 +92,26 @@ message ExpectedSequenceMismatch {
 }
 // endregion
 
+// region sequence
+// An event's position in its stream, and the one type of every event
+// sequence on the wire: pages, EventRefs, expected sequences, positions and
+// query bounds. An upcast may split one stored event into parts: each part
+// is (sequence, sub), a stored event and the first part of a split being
+// sub 0, and only part (n, 0) of a split carries sub_count, the number of
+// parts. An unsplit event has sub 0 and no sub_count, so it costs nothing
+// on the wire. A position counts plain sequences: it passes n only when
+// every part of n is handled. docs/design/upcasting.md §7.
+message Sequence {
+  uint64 sequence = 1;
+  uint32 sub = 2;
+  // Set only on part (n, 0) of a split: how many parts n has. Absent: not
+  // split.
+  optional uint32 sub_count = 3;
+}
+// endregion
+
 // region event_page
-// One persisted event. Sequences are uint64 wherever they appear. An event
-// has no business-time field (EventMeta.recorded_at is when it was
+// One persisted event. An event has no business-time field (EventMeta.recorded_at is when it was
 // recorded). docs/design/identity-and-streams.md §5.2.
 message EventPage {
   // What the event is (decision 14.106): a domain's event, or the
@@ -108,19 +125,20 @@ message EventPage {
   }
   EventMeta meta = 2; // Provenance: which command, why, when recorded, under which rules (see EventMeta)
   // The event's position in its stream (domain, edition, root), assigned
-  // by the framework when the event is persisted. With the stream, the
-  // event's identity (EventRef).
-  uint64 sequence = 3;
+  // by the framework when the event is persisted, with its part when an
+  // upcast split it. With the stream, the event's identity (EventRef).
+  Sequence sequence = 3;
 }
 // endregion
 
 // region event_ref
-// Identifies one event: the page at `sequence` in the stream `stream`.
+// Identifies one event: the page at `sequence` (with its part) in the
+// stream `stream`.
 // This is an event's identity (no separate event id is minted).
 // docs/design/identity-and-streams.md §5.3.
 message EventRef {
   Cover stream = 1; // The stream holding the event (domain, edition, root)
-  uint64 sequence = 2; // The event's EventPage.sequence within that stream
+  Sequence sequence = 2; // The event's EventPage.sequence within that stream
 }
 // endregion
 
@@ -258,7 +276,7 @@ message FactCause {
 message Snapshot {
   // Sequence of the last event folded into `state`
   // (docs/design/snapshots.md §2, and §5 for a TemporalQuery).
-  uint64 sequence = 1;
+  Sequence sequence = 1;
   // The folded state. The name its type URL ends in is the state type
   // recorded with the snapshot (docs/design/snapshots.md §3).
   google.protobuf.Any state = 2;
@@ -275,7 +293,7 @@ message EventBook {
   Cover cover = 1;
   Snapshot snapshot = 2; // The starting state a delivery offers, when one is valid (docs/design/snapshots.md §3)
   repeated EventPage pages = 3;
-  uint64 next_sequence = 4; // Computed on load, never stored: (last page seq OR snapshot seq if no pages) + 1
+  Sequence next_sequence = 4; // Computed on load, never stored: (last page seq OR snapshot seq if no pages) + 1
 }
 // endregion
 
@@ -290,7 +308,7 @@ message Projection {
   // The projector's position in the stream after this projection: the
   // stream's next_sequence once the projected events are applied, i.e. the
   // sequence of the last projected event + 1.
-  uint64 next_sequence = 3;
+  Sequence next_sequence = 3;
   google.protobuf.Any projection = 4;
 }
 
@@ -305,7 +323,7 @@ message Handling {
   // the command is refused ExpectedSequenceMismatch before business code
   // (decision 14.94). Unset: the client stated none. The
   // coordinator never stamps it. docs/design/pipeline.md §5.
-  optional uint64 expected_sequence = 1;
+  Sequence expected_sequence = 1;
 }
 // endregion
 

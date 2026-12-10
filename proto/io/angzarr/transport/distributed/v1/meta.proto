@@ -50,7 +50,7 @@ message ForkStreamRequest {
   // sequence the EditionCreated is appended at; 0 is the stream's start,
   // and one above main's head is refused ABORTED
   // (docs/design/edition-meta-events.md §5).
-  uint64 fork_sequence = 2;
+  io.angzarr.v1.Sequence fork_sequence = 2;
 }
 
 message ListEditionsRequest {}

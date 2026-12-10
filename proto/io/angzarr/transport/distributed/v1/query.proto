@@ -45,13 +45,13 @@ service EventQueryService {
 
 // A range of sequences, from lower (inclusive).
 message SequenceRange {
-  uint64 lower = 1;
-  optional uint64 upper = 2; // If not set, query to latest
+  io.angzarr.v1.Sequence lower = 1;
+  io.angzarr.v1.Sequence upper = 2; // If not set, query to latest
 }
 
 // An explicit set of sequences.
 message SequenceSet {
-  repeated uint64 values = 1;
+  repeated io.angzarr.v1.Sequence values = 1;
 }
 
 // Temporal query: aggregate state at a point in history, by sequence or by
@@ -60,7 +60,7 @@ message SequenceSet {
 message TemporalQuery {
   oneof point_in_time {
     google.protobuf.Timestamp as_of_time = 1; // The prefix of events with EventMeta.recorded_at <= this
-    uint64 as_of_sequence = 2; // Events with sequence <= this
+    io.angzarr.v1.Sequence as_of_sequence = 2; // Events with sequence <= this
   }
 }
 
