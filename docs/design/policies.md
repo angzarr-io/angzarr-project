@@ -138,8 +138,8 @@ answers it as it answers events: with outputs (decision 14.140).
     required when a command it sends can refuse
     ([component-options.md](component-options.md) §12). A policy written
     by hand whose router has no callback answers
-    ANGZARR_REASON_NO_REFUSAL_HANDLER, and the book is dead-lettered and
-    alerted at the policy.
+    ANGZARR_REASON_NO_REFUSAL_HANDLER, and the request it was handed is
+    dead-lettered (rejected_refusal) and alerted at the policy (§4).
   - There is no other path: no standard refusal fact built by the
     coordinator, and no policy that declines to answer.
 ```
@@ -171,8 +171,12 @@ answers it as it answers events: with outputs (decision 14.140).
     fatal bug, the policy's position follows its bug setting
     (on_policy_bug). A fact is dead-lettered only as §2 says.
   - A ReactToRefusal that fails (an error status), or whose answer fails
-    a check of §2, is a policy bug, dead-lettered and alerted; the trigger
-    follows the bug setting.
+    a check of §2, is a policy bug, alerted; the trigger follows the bug
+    setting. Its answer's causes are checked against the trigger's book,
+    but what is dead-lettered is the whole request it was handed
+    (rejected_refusal: the trigger's book, the refused command as sent
+    and the refusal), so a redrive re-runs exactly the callback that
+    failed (decision 14.151; dead-letters.md §2 and §7).
 ```
 
 ## 5. Transient outbox
@@ -217,7 +221,8 @@ command as React answers events: with outputs (§3). It is called by the
 policy's coordinator only, for every refusal of one of its commands and
 for nothing else. The business process runs the policy's one refusal
 callback and answers its outputs (ReactResponse). An error status is a
-policy bug (dead-lettered and alerted).
+policy bug: its request dead-lettered (rejected_refusal) and alerted
+(§4).
 
 ReactToRefusal is handed a book of the source stream holding the event that
 caused the command, the refused command exactly as it was sent, and the

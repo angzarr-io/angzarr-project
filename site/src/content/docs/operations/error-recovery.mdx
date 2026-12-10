@@ -187,8 +187,8 @@ A target that refuses a policy's command (a business rejection: a business statu
 | What happened | What happens |
 |---------------|--------------|
 | A business rejection (typed) | `ReactToRefusal`; its outputs are sent like `React`'s, retried, deduplicated at their destinations by their derived ids |
-| A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; the step is dead-lettered and alerted |
-| The refusal callback fails, or its answer fails a check | A policy bug: dead-lettered and alerted |
+| A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; the request it was handed is dead-lettered (`rejected_refusal`) and alerted |
+| The refusal callback fails, or its answer fails a check | A policy bug: the request it was handed is dead-lettered (`rejected_refusal`) and alerted, so a redrive re-runs the callback (decision 14.151) |
 | `ABORTED` | The step is reloaded and re-run under the capped backoff, then dead-lettered |
 | A retryable failure | The delivery is retried, then dead-lettered at its cap |
 | Any other terminal failure | Dead-lettered and alerted: a bug |

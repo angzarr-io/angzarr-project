@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, and how each payload is replayed. The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, and how each payload is replayed. The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -28,8 +28,8 @@ key's declared status (its (reason) option;
 cross it by export and import (decision 14.100).
 
 The stream concerned is the payload's own cover (rejected_command.cover,
-rejected_events.cover or rejected_fact.cover); the entry does not repeat
-it.
+rejected_events.cover, rejected_fact.cover, or rejected_refusal's
+trigger.cover); the entry does not repeat it.
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -56,6 +56,13 @@ bare.
                           source_component is the destination aggregate
                           for the destination's bug, and the sending
                           handler for a transient cause.
+  rejected_refusal        a refusal a policy's refusal callback failed on
+                          (ReactToRefusal answered an error status, or an
+                          answer that fails the coordinator's checks): the
+                          whole request it was handed, as a RefusalBook,
+                          the trigger's book, the refused command as sent
+                          and the typed refusal (decision 14.151). Its
+                          source_component is the policy.
 ```
 
 A command refused at validation never reaches the DLQ with a minted id:
@@ -100,9 +107,13 @@ why (decisions 14.78, 14.101 and 14.107).
   `ANGZARR_REASON_UNDECLARED_EVENT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
   `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`,
-  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`,
-  `ANGZARR_REASON_NO_REFUSAL_HANDLER` or
+  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` or
   a handler's bug.
+- A policy's refusal (rejected_refusal) records its refusal callback's
+  failure: `ANGZARR_REASON_NO_REFUSAL_HANDLER`, the key of a check its
+  answer failed (`ANGZARR_REASON_UNDECLARED_OUTPUT`,
+  `ANGZARR_REASON_CAUSE_NOT_IN_BOOK` and the others above), or a
+  handler's bug (decision 14.151).
 
 Whether the failure was transient is the key's declared status
 (ReasonOptions' grpc_status): UNAVAILABLE and the other retryable
@@ -157,5 +168,11 @@ the original did apply after all.
                           that fails again ends the replay FAILED, its
                           key the why, and the entry stays (decision
                           14.147).
+  rejected_refusal        re-delivered to the one policy that failed
+                          (source_component) through ReactToRefusal,
+                          handed the request as it was, so the callback
+                          that failed runs again (decision 14.151). Its
+                          outputs' ids derive from the refused command's,
+                          so a replay sends nothing twice.
 ```
 

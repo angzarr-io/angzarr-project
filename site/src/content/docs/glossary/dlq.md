@@ -10,12 +10,13 @@ A destination for messages that cannot be processed automatically. Messages are 
 3. **Processing failures** after retry exhaustion, and fatal bugs at once
 4. **Payload retrieval failures** (external storage unavailable)
 5. **Stalled facts**: a fact a policy or process manager sent that could not be recorded within its bound: the retry cap for the destination's own bug, a longer window with backoff (by default 24 hours) for a transient cause (an unreachable destination, a lost race, an unforked stream). Parked as `rejected_fact` and recorded when redriven (decisions 14.147 and 14.148). A client's fact is never dead-lettered.
+6. **Failed refusal callbacks**: a policy's `ReactToRefusal` that fails, or answers outputs its coordinator's checks refuse. Parked as `rejected_refusal`, the whole request it was handed (the trigger's book, the refused command as sent and the refusal), so a redrive re-runs that callback (decision 14.151).
 
 ## What an Entry Holds
 
 An entry (`AngzarrDeadLetter`) is its payload and exactly one statement of why (decisions 14.101 and 14.107):
 
-- **Payload**: the rejected client command or fact, a policy's rejected reaction (`ReactionDelivery`), or the events a policy or projector failed on.
+- **Payload**: the rejected client command or fact, a policy's rejected reaction (`ReactionDelivery`), or the events a policy or projector failed on, or the request a policy's refusal callback failed on.
 - **Why**, one of:
   - **refusal** — a typed business refusal of an asynchronous command, packed; its key is implied (`ANGZARR_REASON_COMMAND_REFUSED`) and its type is the `Any`'s type URL.
   - **reason** — every other failure: a key and its args (a `Diagnostic`), never text.

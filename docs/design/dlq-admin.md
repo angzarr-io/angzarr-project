@@ -118,6 +118,13 @@ Event entries (rejected_events). Re-delivered to the one component that
 failed (AngzarrDeadLetter.source_component), never re-published to every
 subscriber.
 
+Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
+one policy that failed (AngzarrDeadLetter.source_component) through
+PolicyService.ReactToRefusal, handed the request as it was: the
+callback that failed runs again, and its outputs, their ids derived from
+the refused command's, are checked and sent as any ReactToRefusal
+answer's.
+
 Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
 destination's coordinator through Record, as it was, its fact_id and
 provenance kept, and the replay's outcome is Record's answer: APPLIED

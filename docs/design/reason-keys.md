@@ -178,7 +178,8 @@ decisions 14.76 and 14.89, and a Rust one fails to compile without it;
 `docs/design/component-options.md` §12). Re-scoped by decision 14.78
 (decision 46, Q6) from the source aggregate's router, which no longer
 dispatches refusals (the one refusal path). Bug, fatal (decision 14.37):
-the policy step is dead-lettered and alerted.
+the request it was handed is dead-lettered (rejected_refusal; decision
+14.151) and alerted.
 
 ### 8.10 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
 
@@ -458,7 +459,7 @@ An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is 
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its bug setting. For ReactToRefusal the handed book is the trigger's.
+An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its bug setting. For ReactToRefusal the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
