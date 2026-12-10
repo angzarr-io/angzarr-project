@@ -205,7 +205,11 @@ read-only; a response carries only what business code decides
 **React.** React answers the commands and facts for the destination, in
 the order business code returned them, each naming its cause. An empty
 answer: the policy does nothing for these events. The root is required
-for every output: nothing fills one in. What the coordinator stamps and
+for every output: the coordinator fills none in. Generated code fills it
+from the output's (root) field, or from the typed root business code
+gave ([component-options.md](component-options.md) §15), and an output
+whose root is not its root field's is refused at its destination,
+ANGZARR_REASON_NOT_ITS_STREAM, the policy's bad output. What the coordinator stamps and
 checks is §2.
 
 **ReactToRefusal.** ReactToRefusal answers one refusal of the policy's

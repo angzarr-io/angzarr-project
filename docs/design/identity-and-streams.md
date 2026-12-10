@@ -67,7 +67,10 @@ no normalisation.
 ```
 
 The aggregate never contains ':' (§5.1), so the first ':' splits
-the name unambiguously whatever the key holds. Example:
+the name unambiguously whatever the key holds. A command or fact whose
+string field is marked (root) is rooted at compute_root of its
+aggregate and that field ([component-options.md](component-options.md)
+§15). Example:
 
 ```text
   compute_root("player", "alice@example.com")

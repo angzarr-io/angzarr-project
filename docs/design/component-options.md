@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126 and 14.132). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer) and `(io.angzarr.v1.commutes_with)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146 and 14.150). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -434,7 +434,11 @@ gathered; each is stated in its section.
       for a policy, not one of its output_aggregate's (§10);
     - a commutes_with entry that is not an event of the same aggregate,
       commutes_with on a process manager's event, or a pair declared on
-      one side only (§13).
+      one side only (§13);
+    - a (root) mark on a message that is neither a command nor a fact,
+      on a field that is not a string or an io.angzarr.v1.UUID, on a
+      repeated or map field or a oneof member, or on two fields of one
+      message (§15).
   The order in which several applicable errors are reported is
   unspecified: a test must not depend on which of them is reported first
   when more than one applies.
@@ -447,3 +451,61 @@ gathered; each is stated in its section.
     - two components of one application with one name (§3);
     - a consumer an application lists but does not have (§8).
 ```
+
+## 15. Root fields
+
+(io.angzarr.v1.root) marks the ONE field of a command or fact message
+that names the stream the input lands on (the owner's ruling R9,
+2026-12-10; decision 14.150). The proto is the only place a declaration
+lives, so this is the declaration a natural-key root check needs; no
+language's code carries its own.
+
+```text
+  message ReserveStock {
+    option (io.angzarr.v1.command) = {
+      component: "examples.v1.InventoryState"
+      emits: "examples.v1.StockReserved"
+    };
+    string sku = 1 [(io.angzarr.v1.root) = true];
+    int32 quantity = 2;
+  }
+```
+
+The field's type says how it names the stream:
+
+```text
+  string                a natural key: the root is compute_root(the
+                        type's aggregate, the key)
+                        (identity-and-streams.md §3.1). ReserveStock with
+                        sku "SKU-42" lands on the inventory stream rooted
+                        at compute_root("inventory", "SKU-42").
+  io.angzarr.v1.UUID    the root itself.
+```
+
+Any other type, a repeated or map field, a oneof member, a second marked
+field, or a mark on a message that is neither a command nor a fact fails
+generation (§14). A command or fact may mark none: its sender names the
+root.
+
+Typed roots. The generator gives every sender of a command or fact (an
+event handler's output, a client's builder) a root it cannot get wrong:
+
+```text
+  - a type marking a root field is sent with no root: the generated code
+    derives it from the field, so its output always lands on the stream
+    its own field names;
+  - a type marking none takes a typed root of its aggregate, one root
+    type per aggregate, built from a UUID or from a natural key under
+    that aggregate. Another aggregate's root, or raw bytes, does not
+    compile (or, where a language types nothing, is not accepted by the
+    generated sender).
+```
+
+Generated code still fills Output.root (and a client's Cover.root), so the
+wire carries a root as before. The descriptor copies the field by number
+and kind (RootField; [component-descriptors.md](component-descriptors.md)
+§3), and the coordinator, business-blind, reads it from the upcast
+payload by number and refuses an input of a rooted type addressed to any
+other stream, whoever sent it: INVALID_ARGUMENT
+ANGZARR_REASON_NOT_ITS_STREAM ([pipeline.md](pipeline.md) §2 and §3).
+

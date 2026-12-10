@@ -48,15 +48,21 @@ state's type_name, a process manager's starting_types), never a type URL
   name (F8) the name no longer implies the aggregate (decision 14.101,
   ruled 2026-11-02). Its event-sourced state is generated from the state
   message's descriptor by angzarr-cli. Its commands (CommandDescriptor:
-  each command's type name, emits, conflict mode and refuses), its facts
-  (FactDescriptor: each fact's type name and emits) and every one of its
+  each command's type name, emits, conflict mode, refuses and root
+  field), its facts (FactDescriptor: each fact's type name, emits and
+  root field) and every one of its
   events (EventDescriptor: each event's type name and the events it
   commutes with) are copied from their options
   ([component-options.md](component-options.md) §6, §7, §11 and §13). Its
   events are those it folds and those its commands and facts emit, each
   listed once, commuting or not. The coordinator judges a stale command
   by them ([pipeline.md](pipeline.md) §5) and checks every answer against
-  them (§4).
+  them (§4). A RootField is an input's (root) field by its number and
+  kind, NATURAL_KEY for a string, UUID for an io.angzarr.v1.UUID
+  ([component-options.md](component-options.md) §15): the coordinator
+  reads the field from the upcast payload by number, with no schema, and
+  refuses an input addressed to any stream but the one it names
+  (ANGZARR_REASON_NOT_ITS_STREAM; decision 14.150).
 - **Process manager** (an event handler with its own stream, decision
   14.118). The aggregate of its own workflow stream is copied from its
   declaration (ProcessManagerDecl.aggregate); required (decision 14.101).

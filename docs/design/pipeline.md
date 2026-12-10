@@ -46,8 +46,13 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    payload are upcast through the component's upcaster
                    sidecar (decision 14.39; upcasting.md) before anything
                    below judges them;
-  4. check         a command's expected sequence, judged against the head
-                   step 3 loaded under its conflict mode (§5);
+  4. check         an input of a type marking a (root) field addressed to
+                   the stream that field names, read from the upcast
+                   payload (INVALID_ARGUMENT
+                   ANGZARR_REASON_NOT_ITS_STREAM; decision 14.150;
+                   component-options.md §15); then a command's expected
+                   sequence, judged against the head step 3 loaded under
+                   its conflict mode (§5);
   5. business code CommandHandlerService.Handle for a command, Record for
                    a fact, then the append at the head step 3 loaded.
 ```
@@ -96,7 +101,11 @@ and an input in an edition to a stream with no fork there
 FAILED_PRECONDITION `ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load,
 before business code ([edition-meta-events.md](edition-meta-events.md)
 §2), and an input to a stream whose edition has ended
-FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An event handler's
+FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An input of a rooted
+type addressed to another stream than its root field names is malformed
+too, INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4,
+since only the upcast payload can be read: a caller is answered it, and a
+HandleAsync command is dead-lettered with it and alerted. An event handler's
 malformed output is that handler's bug: its trigger is dead-lettered and
 alerted, and the output never delivered; a fact its destination rejects
 as malformed is the same handler's bug
