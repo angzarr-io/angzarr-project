@@ -454,6 +454,10 @@ message AngzarrDeadLetter {
     // bound, as sent: its fact_id and provenance kept (decisions 14.147
     // and 14.148).
     ReferenceBook rejected_fact = 10;
+    // A refusal a policy's refusal callback failed on: what its
+    // ReactToRefusal was handed, whole, so a redrive re-runs that callback
+    // (decision 14.151).
+    RefusalBook rejected_refusal = 11;
   }
   // Why: exactly one of a typed refusal, a reason or a transport's own why,
   // never text (decision 14.37). docs/design/dead-letters.md §3 to §5.
@@ -472,6 +476,21 @@ message AngzarrDeadLetter {
   google.protobuf.Timestamp occurred_at = 7;
   string source_component = 8; // Which component sent to DLQ
   ComponentKind source_component_kind = 9; // Its kind
+}
+
+// One refusal of a command an event handler sent, and what caused it: the
+// trigger's book, the refused command as it was sent, and the typed
+// refusal, packed. Field for field the component package's
+// ReactToRefusalRequest, which core cannot name (decision 14.64), so the
+// one's bytes read as the other. A dead letter's rejected_refusal
+// (decision 14.151). docs/design/dead-letters.md §2.
+message RefusalBook {
+  // A book of the source stream holding the event that caused the command.
+  EventBook trigger = 1;
+  // The refused command, as it was sent.
+  CommandBook command = 2;
+  // The typed refusal, packed, from the destination's answer.
+  google.protobuf.Any refusal = 3;
 }
 // endregion
 
