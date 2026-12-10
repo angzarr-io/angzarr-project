@@ -11,7 +11,7 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
-// CommandHandlerService: the business logic of one domain's aggregate, the
+// CommandHandlerService: the business logic of one aggregate, the
 // one service its business process serves for it, called by its
 // coordinator. Two verbs (decision 14.121): Handle for commands, Record for
 // facts. A business answer is an OK answer; a status means there is no

@@ -16,7 +16,7 @@ option ruby_package = "Angzarr::Examples";
 //
 // A policy has no state, so each is declared on an empty marker message. Its
 // reactions are wired by the (event) entries on the events it consumes.
-// There is one policy per (source domain, destination domain) pair (decision
+// There is one policy per (source aggregate, destination aggregate) pair (decision
 // 14.23). Every policy names its target root from a field of the source
 // event, never from a lookup, for every target (decision 14.36, as
 // amended), and emits reaction commands: they carry no Handling, the
@@ -27,9 +27,9 @@ option ruby_package = "Angzarr::Examples";
 //
 // The buy-in's four policies are declared beside the PM, in buy_in.proto:
 // policy-buy-in-wallet and policy-buy-in-table (from the PM's "buy-in"
-// domain, emitting commands and facts) and policy-table-buy-in and
+// aggregate, emitting commands and facts) and policy-table-buy-in and
 // policy-wallet-buy-in (into "buy-in", emitting facts to the PM, which is a
-// domain and subscribes to nothing; decision 14.31). Each emits what its
+// aggregate and subscribes to nothing; decision 14.31). Each emits what its
 // destination declares (decision 14.69).
 //
 // Two reactions of the earlier spec are not part of this port:
@@ -50,7 +50,7 @@ option ruby_package = "Angzarr::Examples";
 message TableWalletPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-wallet"
-    policy: { output_domain: "wallet" }
+    policy: { output_aggregate: "wallet" }
   };
 }
 
@@ -64,7 +64,7 @@ message TableWalletPolicy {
 message TablePlayerPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-player"
-    policy: { output_domain: "player" }
+    policy: { output_aggregate: "player" }
   };
 }
 
@@ -79,6 +79,6 @@ message TablePlayerPolicy {
 message PlayerTablePolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-player-table"
-    policy: { output_domain: "table" }
+    policy: { output_aggregate: "table" }
   };
 }

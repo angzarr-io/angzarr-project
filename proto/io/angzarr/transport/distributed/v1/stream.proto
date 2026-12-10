@@ -16,20 +16,20 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // (decision 14.134). docs/design/cross-process-delivery.md.
 service EventStreamService {
   // Subscribe to one target (SubscribeRequest.target): one stream, every
-  // stream of one correlation, or every stream of one domain; catch-up
+  // stream of one correlation, or every stream of one aggregate; catch-up
   // from the resume point, then live. Each answer is an EventBook of one
   // stream's pages, in sequence order per stream only. A subscriber that
   // stops reading is dropped (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW) and
   // resumes from its cursors. docs/design/queries-and-subscriptions.md §5.
   rpc Subscribe(SubscribeRequest) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {
-      get: "/v1/stream/{stream.cover.domain}/{stream.cover.root.value}"
+      get: "/v1/stream/{stream.cover.aggregate}/{stream.cover.root.value}"
       additional_bindings {
         post: "/v1/stream/correlations/{correlation.correlation_id.value}"
         body: "*"
       }
       additional_bindings {
-        post: "/v1/stream/domains/{domain.domain}"
+        post: "/v1/stream/aggregates/{aggregate.aggregate}"
         body: "*"
       }
     };
@@ -43,10 +43,10 @@ message SubscribeRequest {
   oneof target {
     // One stream's pages.
     StreamFrom stream = 1;
-    // Every page of one correlation, in every domain.
+    // Every page of one correlation, in every aggregate.
     CorrelationFrom correlation = 2;
-    // Every page of one domain's streams (decision 14.128).
-    DomainFrom domain = 3;
+    // Every page of one aggregate's streams (decision 14.128).
+    AggregateFrom aggregate = 3;
   }
 }
 
@@ -61,7 +61,7 @@ message StreamFrom {
 }
 
 // One correlation, from a set of per-stream positions: every page of the
-// correlation, in every domain, from each listed stream's cursor and from
+// correlation, in every aggregate, from each listed stream's cursor and from
 // the start of any stream not listed; then live. How a subscriber builds
 // seen: docs/design/queries-and-subscriptions.md §6.
 message CorrelationFrom {
@@ -76,20 +76,20 @@ message CorrelationFrom {
   optional string edition = 3;
 }
 
-// One domain, from a set of per-stream positions: every page of the
-// domain's streams on edition's timeline, from each listed stream's cursor
+// One aggregate, from a set of per-stream positions: every page of the
+// aggregate's streams on edition's timeline, from each listed stream's cursor
 // and from the start of any stream not listed; then live
 // (docs/design/queries-and-subscriptions.md §6).
-message DomainFrom {
+message AggregateFrom {
   // Required.
-  string domain = 1;
-  // As CorrelationFrom.seen; each cursor's cover is of `domain`.
+  string aggregate = 1;
+  // As CorrelationFrom.seen; each cursor's cover is of `aggregate`.
   repeated StreamCursor seen = 2;
   // The timeline, as CorrelationQuery.edition.
   optional string edition = 3;
 }
 
-// One stream's position in a correlation or domain subscription.
+// One stream's position in a correlation or aggregate subscription.
 message StreamCursor {
   io.angzarr.v1.Cover cover = 1;
   // The next sequence to deliver of that stream, inclusive: the last

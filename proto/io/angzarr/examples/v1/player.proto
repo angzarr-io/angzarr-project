@@ -11,7 +11,7 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// Player domain ("player") — the bot that plays a seat
+// Player aggregate ("player") — the bot that plays a seat
 // =============================================================================
 //
 // The player aggregate (Python) decides what a seat does on its turn. It is
@@ -138,7 +138,7 @@ message MoveRefused {
 message PlayerState {
   option (io.angzarr.v1.component) = {
     component_name: "player"
-    aggregate: { domain: "player" }
+    aggregate: { aggregate: "player" }
   };
   uint64 decisions = 1; // MoveDecided events recorded
   uint64 hands_seen = 2; // Decisions taken on a two-card hand: one per hand played

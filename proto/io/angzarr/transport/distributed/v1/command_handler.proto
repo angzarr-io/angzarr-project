@@ -21,7 +21,7 @@ service CommandHandlerCoordinatorService {
   // DECISION: decide one command and answer accepted or refused.
   rpc Handle(io.angzarr.v1.CommandBook) returns (CommandResult) {
     option (google.api.http) = {
-      post: "/v1/ch/{cover.domain}/commands"
+      post: "/v1/ch/{cover.aggregate}/commands"
       body: "*"
     };
   }
@@ -29,7 +29,7 @@ service CommandHandlerCoordinatorService {
   // comes back.
   rpc HandleAsync(io.angzarr.v1.CommandBook) returns (google.protobuf.Empty) {
     option (google.api.http) = {
-      post: "/v1/ch/{cover.domain}/commands:async"
+      post: "/v1/ch/{cover.aggregate}/commands:async"
       body: "*"
     };
   }
@@ -37,21 +37,21 @@ service CommandHandlerCoordinatorService {
   // A retry with the same command_id waits again.
   rpc HandleSync(HandleSyncRequest) returns (CommandSyncResult) {
     option (google.api.http) = {
-      post: "/v1/ch/{command.cover.domain}/commands:sync"
+      post: "/v1/ch/{command.cover.aggregate}/commands:sync"
       body: "*"
     };
   }
   // Record one fact and answer accepted.
   rpc Record(io.angzarr.v1.ReferenceBook) returns (Accepted) {
     option (google.api.http) = {
-      post: "/v1/ch/{cover.domain}/facts"
+      post: "/v1/ch/{cover.aggregate}/facts"
       body: "*"
     };
   }
   // As Record, and also waits for the projectors the request names.
   rpc RecordSync(RecordSyncRequest) returns (AcceptedSync) {
     option (google.api.http) = {
-      post: "/v1/ch/{fact.cover.domain}/facts:sync"
+      post: "/v1/ch/{fact.cover.aggregate}/facts:sync"
       body: "*"
     };
   }
@@ -61,7 +61,7 @@ service CommandHandlerCoordinatorService {
 message HandleSyncRequest {
   io.angzarr.v1.CommandBook command = 1;
   // The registered names of the projectors to wait for: required,
-  // non-empty, each subscribed to the command's domain.
+  // non-empty, each subscribed to the command's aggregate.
   repeated string projectors = 2;
 }
 

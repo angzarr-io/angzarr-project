@@ -17,17 +17,17 @@ option ruby_package = "Angzarr::Transport::Distributed";
 enum DistributedReason {
   DISTRIBUTED_REASON_UNSPECIFIED = 0;
   // Raised by a distributed coordinator.
-  // The coordinator holds no descriptor of `domain`'s component.
+  // The coordinator holds no descriptor of `aggregate`'s component.
   // docs/design/reason-keys.md §12.1.
   DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED = 1 [(io.angzarr.v1.reason) = {
-    args: ["domain"]
+    args: ["aggregate"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by a distributed coordinator.
-  // A command or fact sent to a standalone query server for `domain`.
+  // A command or fact sent to a standalone query server for `aggregate`.
   // docs/design/reason-keys.md §12.2.
   DISTRIBUTED_REASON_COMMANDS_NOT_SERVED = 2 [(io.angzarr.v1.reason) = {
-    args: ["domain"]
+    args: ["aggregate"]
     grpc_status: UNIMPLEMENTED
   }];
   // Raised by a distributed coordinator.

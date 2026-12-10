@@ -22,7 +22,7 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // (docs/design/dlq-admin.md §2).
 message StoredDeadLetter {
   int64 id = 1; // Store-assigned row number (not an identifier, so not a UUID)
-  string domain = 2;
+  string aggregate = 2;
   // The dead-lettered message's correlation (a UUID; see
   // io.angzarr.v1.UUID).
   io.angzarr.v1.UUID correlation_id = 3;

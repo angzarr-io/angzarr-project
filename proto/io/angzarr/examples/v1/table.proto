@@ -11,7 +11,7 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// Table domain ("table") — seats, shoe, rounds, settlement, house
+// Table aggregate ("table") — seats, shoe, rounds, settlement, house
 // =============================================================================
 //
 // The table aggregate owns every chip on the table: seat stacks, wagers in the
@@ -603,7 +603,7 @@ message TableSeatHold {
 message TableState {
   option (io.angzarr.v1.component) = {
     component_name: "table"
-    aggregate: { domain: "table" }
+    aggregate: { aggregate: "table" }
   };
   enum Phase {
     PHASE_UNSPECIFIED = 0; // Table not created

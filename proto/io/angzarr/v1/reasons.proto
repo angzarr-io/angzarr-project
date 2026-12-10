@@ -158,24 +158,24 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // An upcaster given for `domain`, which no component of the host handles.
+  // An upcaster given for `aggregate`, which no component of the host handles.
   // docs/design/reason-keys.md §9.3.
-  ANGZARR_REASON_UPCASTER_UNKNOWN_DOMAIN = 15 [(reason) = {
-    args: ["domain"]
+  ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = 15 [(reason) = {
+    args: ["aggregate"]
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // The upcaster registered for `domain` upcasts another domain's payloads
+  // The upcaster registered for `aggregate` upcasts another aggregate's payloads
   // (`upcaster`). docs/design/reason-keys.md §9.4.
-  ANGZARR_REASON_UPCASTER_OTHER_DOMAIN = 16 [(reason) = {
-    args: ["domain", "upcaster"]
+  ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = 16 [(reason) = {
+    args: ["aggregate", "upcaster"]
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // A policy or projector (`component`) reading the events of `domain`,
+  // A policy or projector (`component`) reading the events of `aggregate`,
   // which a coordinator elsewhere handles. docs/design/reason-keys.md §9.5.
   ANGZARR_REASON_REMOTE_SOURCE = 17 [(reason) = {
-    args: ["component", "domain"]
+    args: ["component", "aggregate"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
@@ -190,7 +190,7 @@ enum AngzarrReason {
   // A policy's output whose root is unset or not 16 bytes.
   // docs/design/reason-keys.md §10.2.
   ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = 19 [(reason) = {
-    args: ["domain", "command_type"]
+    args: ["aggregate", "command_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
@@ -208,9 +208,9 @@ enum AngzarrReason {
     readiness: {}
   }];
   // Raised by the coordinator.
-  // A policy's descriptor with no output domain.
+  // A policy's descriptor with no output aggregate.
   // docs/design/reason-keys.md §10.5.
-  ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN = 22 [(reason) = {
+  ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE = 22 [(reason) = {
     args: ["component"]
     readiness: {}
   }];
@@ -223,17 +223,17 @@ enum AngzarrReason {
     grpc_status: ABORTED
   }];
   // Raised by the coordinator.
-  // A policy's reaction command addressed to a domain its coordinator
+  // A policy's reaction command addressed to an aggregate its coordinator
   // cannot route. docs/design/reason-keys.md §10.7.
-  ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = 24 [(reason) = {
-    args: ["domain", "command_type"]
+  ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = 24 [(reason) = {
+    args: ["aggregate", "command_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // The business process that handles `domain` could not be reached.
+  // The business process that handles `aggregate` could not be reached.
   // docs/design/reason-keys.md §10.8.
   ANGZARR_REASON_HANDLER_UNAVAILABLE = 25 [(reason) = {
-    args: ["stream", "domain", "cause"]
+    args: ["stream", "aggregate", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
@@ -244,11 +244,11 @@ enum AngzarrReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // The upcaster sidecar `domain`'s coordinator upcasts through could not
+  // The upcaster sidecar `aggregate`'s coordinator upcasts through could not
   // be reached, or answered a retryable status. docs/design/reason-keys.md
   // §10.10.
   ANGZARR_REASON_UPCASTER_UNAVAILABLE = 27 [(reason) = {
-    args: ["domain", "cause"]
+    args: ["aggregate", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
@@ -276,7 +276,7 @@ enum AngzarrReason {
   // Raised by the coordinator.
   // A policy or projector descriptor that names no source.
   // docs/design/reason-keys.md §10.14.
-  ANGZARR_REASON_NO_INPUT_DOMAIN = 31 [(reason) = {
+  ANGZARR_REASON_NO_INPUT_AGGREGATE = 31 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
   }];
@@ -288,9 +288,9 @@ enum AngzarrReason {
     readiness: {}
   }];
   // Raised by the coordinator.
-  // An aggregate's or a process manager's descriptor with no domain.
+  // An aggregate's or a process manager's descriptor with no aggregate.
   // docs/design/reason-keys.md §10.16.
-  ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN = 33 [(reason) = {
+  ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE = 33 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
   }];
@@ -315,9 +315,9 @@ enum AngzarrReason {
   }];
   // Raised by the coordinator.
   // HandleSync naming a projector (`projector`) not subscribed to the
-  // command's domain (`domain`). docs/design/reason-keys.md §10.20.
+  // command's aggregate (`aggregate`). docs/design/reason-keys.md §10.20.
   ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED = 37 [(reason) = {
-    args: ["domain", "projector"]
+    args: ["aggregate", "projector"]
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.

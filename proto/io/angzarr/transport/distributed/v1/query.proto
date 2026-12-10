@@ -12,24 +12,24 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // EventQueryService: the read-only query interface for retrieving events,
-// served by a coordinator for its own domain or standalone (decision
+// served by a coordinator for its own aggregate or standalone (decision
 // 14.51). Snapshots, upcasting and editions on query:
 // docs/design/queries-and-subscriptions.md §1.
 service EventQueryService {
   // Get a single EventBook (unary) - use for explicit queries with gRPC tooling
   rpc GetEventBook(Query) returns (io.angzarr.v1.EventBook) {
-    option (google.api.http) = {get: "/v1/query/{cover.domain}/events"};
+    option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events"};
   }
   // Stream EventBooks matching query - use for bulk retrieval (SSE)
   rpc GetEvents(Query) returns (stream io.angzarr.v1.EventBook) {
-    option (google.api.http) = {get: "/v1/query/{cover.domain}/events/stream"};
+    option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events/stream"};
   }
-  // Every event of one correlation, across all domains: one EventBook per
+  // Every event of one correlation, across all aggregates: one EventBook per
   // stream. docs/design/queries-and-subscriptions.md §4.
   rpc GetCorrelatedEvents(CorrelationQuery) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/correlations/{correlation_id.value}/events"};
   }
-  // List every stream, or one domain's (SSE): one Cover (domain, edition,
+  // List every stream, or one aggregate's (SSE): one Cover (aggregate, edition,
   // root) per stream, in the store's order.
   // docs/design/queries-and-subscriptions.md §1.
   rpc ListStreams(ListStreamsRequest) returns (stream io.angzarr.v1.Cover) {
@@ -64,7 +64,7 @@ message TemporalQuery {
   }
 }
 
-// Selects events within one domain (cover.domain, required): by stream,
+// Selects events within one aggregate (cover.aggregate, required): by stream,
 // by correlation, or both, on cover.edition's timeline; the selection, when
 // set, applies within each selected stream.
 // docs/design/queries-and-subscriptions.md §2.
@@ -76,19 +76,19 @@ message Query {
     TemporalQuery temporal = 4;
   }
   // Correlation selector: optional; when set, only pages with this
-  // EventMeta.correlation_id, within cover.domain. Not 16 bytes is
+  // EventMeta.correlation_id, within cover.aggregate. Not 16 bytes is
   // INVALID_ARGUMENT. docs/design/queries-and-subscriptions.md §2.
   io.angzarr.v1.UUID correlation_id = 5;
 }
 
 // What ListStreams lists (decision 14.128).
 message ListStreamsRequest {
-  // Only this domain's streams; unset lists every domain's.
-  optional string domain = 1;
+  // Only this aggregate's streams; unset lists every aggregate's.
+  optional string aggregate = 1;
 }
 
 // region correlation_query
-// Selects every event of one correlation, across all domains: the whole
+// Selects every event of one correlation, across all aggregates: the whole
 // workflow a request or a fact started (EventQueryService.GetCorrelatedEvents).
 // The result, and the forward causation it gives:
 // docs/design/queries-and-subscriptions.md §4.

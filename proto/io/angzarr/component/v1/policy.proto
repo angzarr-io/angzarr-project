@@ -21,7 +21,7 @@ service PolicyService {
   rpc React(ReactRequest) returns (ReactResponse);
 
   // React to one refusal of the policy's command with one fact of the
-  // trigger's domain (the one refusal path). docs/design/policies.md §3.
+  // trigger's aggregate (the one refusal path). docs/design/policies.md §3.
   rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactToRefusalResponse);
 }
 
@@ -63,7 +63,7 @@ message ReactToRefusalRequest {
   google.protobuf.Any refusal = 3;
 }
 
-// What ReactToRefusal answers: one fact of the trigger's domain, payload only.
+// What ReactToRefusal answers: one fact of the trigger's aggregate, payload only.
 message ReactToRefusalResponse {
   google.protobuf.Any fact = 1;
 }

@@ -17,7 +17,7 @@
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR = a handler failed with an error it does not classify: a bug in the handler
 ANGZARR_REASON_HANDLER_PANICKED = a handler panicked: a bug in the handler
 ANGZARR_REASON_FOLD_FAILED = a stored event could not be folded into a { $state_type_url }: a bug, or a missing upcaster
-ANGZARR_REASON_FOLD_FAILED_EMITTED = an event the command emitted could not be folded into a { $state_type_url }: a bug in the domain
+ANGZARR_REASON_FOLD_FAILED_EMITTED = an event the command emitted could not be folded into a { $state_type_url }: a bug in the aggregate
 ANGZARR_REASON_PERSISTED_EVENT_CORRUPT = a stored event or snapshot of type { $type_url } does not decode: restore it, or add the upcaster it needs
 ANGZARR_REASON_ANY_DECODE_FAILED = a payload did not decode as a { $message_type } ({ $ext_err_txt }): send a payload of its type
 ANGZARR_REASON_UNKNOWN_COMMAND_TYPE = no handler takes the command type { $type_url }, after upcasting: a bug in the sender
@@ -31,35 +31,35 @@ ANGZARR_REASON_DUPLICATE_COMPONENT = a router hosts one component: register the 
 
 ANGZARR_REASON_UPCASTER_WITH_COMPONENT = component "{ $component }" is hosted beside an upcaster: an upcaster is its own sidecar
 ANGZARR_REASON_NO_COMPONENTS_REGISTERED = no component is registered with the host: register one
-ANGZARR_REASON_UPCASTER_UNKNOWN_DOMAIN = an upcaster is given for domain { $domain }, which no component here handles
-ANGZARR_REASON_UPCASTER_OTHER_DOMAIN = the upcaster registered for domain { $domain } upcasts { $upcaster }'s payloads
-ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of domain { $domain }, which a coordinator elsewhere handles: they are never written or read here
+ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = an upcaster is given for aggregate { $aggregate }, which no component here handles
+ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = the upcaster registered for aggregate { $aggregate } upcasts { $upcaster }'s payloads
+ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of aggregate { $aggregate }, which a coordinator elsewhere handles: they are never written or read here
 
 ## Raised by the coordinator.
 
 ANGZARR_REASON_PM_NO_INSTANCE = the process manager has no instance at { $stream }, and a { $type_url } does not start one: start it first
-ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = a policy sent a { $command_type } to domain { $domain } naming no root: a bug in the policy, which names the root of every command
+ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = a policy sent a { $command_type } to aggregate { $aggregate } naming no root: a bug in the policy, which names the root of every command
 ANGZARR_REASON_MISSING_RULES_VERSION = component "{ $component }": its descriptor has no rules version
 ANGZARR_REASON_MISSING_STATE_TYPE = component "{ $component }": a { $component_kind } has no state type
-ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN = component "{ $component }": a policy has no output domain
+ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE = component "{ $component }": a policy has no output aggregate
 ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
         [one] one run
        *[other] { $attempts } runs
     }, each losing its write to another write to stream { $stream }, at the cap of { $cap }: nothing persisted
-ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = a policy sent a { $command_type } to domain { $domain }, which this coordinator cannot route: a bug in the deployment
-ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of domain { $domain } could not be reached for { $stream }: run it again
+ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = a policy sent a { $command_type } to aggregate { $aggregate }, which this coordinator cannot route: a bug in the deployment
+ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of aggregate { $aggregate } could not be reached for { $stream }: run it again
 ANGZARR_REASON_STORE_UNAVAILABLE = the event store did not answer: send it again
-ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster sidecar of domain { $domain } is not serving: send it again
+ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster sidecar of aggregate { $aggregate } is not serving: send it again
 ANGZARR_REASON_RULES_VERSION_MISMATCH = component "{ $component }" answered as rules version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the component; nothing was kept
 ANGZARR_REASON_EDITION_NOT_FORKED = { $stream } is not forked into edition "{ $edition }": fork it with ForkStream, then send it again
 ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER = a policy sent a { $command_type } to { $stream }, the stream whose event triggered it: a bug in the policy
-ANGZARR_REASON_NO_INPUT_DOMAIN = component "{ $component }": a { $component_kind } names no domain it reads
+ANGZARR_REASON_NO_INPUT_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate it reads
 ANGZARR_REASON_DESCRIPTOR_NO_KIND = component "{ $component }": its descriptor names no kind
-ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN = component "{ $component }": a { $component_kind } names no domain
+ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate
 ANGZARR_REASON_STATE_TYPE_MISMATCH = component "{ $component }" answered a state of type { $state_type }, not { $registered }, for { $stream }: a bug in the component; nothing was kept
 ANGZARR_REASON_SYNC_PROJECTION_FAILED = the decision at { $stream } is committed, and projector { $projector } failed to project it: resend with the same command id
 ANGZARR_REASON_SYNC_NO_PROJECTORS = a synchronous call names no projector to wait for: name one, or call Handle
-ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED = projector { $projector } is not subscribed to domain { $domain }
+ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED = projector { $projector } is not subscribed to aggregate { $aggregate }
 ANGZARR_REASON_UNDECLARED_REFUSAL = a { $command_type } was refused with a { $refusal_type }, which it does not list: a bug in the component
 ANGZARR_REASON_UNDECLARED_OUTPUT = component "{ $component }" sent a { $output_type }, which it does not list in its sends: a bug in the component
 ANGZARR_REASON_SPLIT_INCOMPLETE = the book of { $stream } holds part 0 of the split event at { $sequence } but not all its { $sub_count } parts

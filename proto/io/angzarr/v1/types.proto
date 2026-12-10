@@ -54,10 +54,10 @@ message UUID {
 // endregion
 
 // region cover
-// Stream identity, and nothing else: one stream is (domain, edition, root).
+// Stream identity, and nothing else: one stream is (aggregate, edition, root).
 // docs/design/identity-and-streams.md §5.1.
 message Cover {
-  string domain = 1; // Domain name; never contains ':' (the root-derivation separator)
+  string aggregate = 1; // Aggregate name; never contains ':' (the root-derivation separator)
   // The stream's root: caller-chosen (any 16 bytes), derived by
   // compute_root (UUIDv5) or minted (UUIDv7); a process manager's too.
   // docs/design/identity-and-streams.md §5.1.
@@ -102,17 +102,17 @@ message Sequence {
 // One persisted event. An event has no business-time field (EventMeta.recorded_at is when it was
 // recorded). docs/design/identity-and-streams.md §5.2.
 message EventPage {
-  // What the event is (decision 14.106): a domain's event, or the
+  // What the event is (decision 14.106): an aggregate's event, or the
   // framework's meta-event. Business code is handed only the event arm.
   oneof body {
-    // A domain's event. Its type URL names the event type and version
+    // An aggregate's event. Its type URL names the event type and version
     // (versioned packages: pkg.v1.Foo -> pkg.v2.Foo).
     google.protobuf.Any event = 1;
     // A framework meta-event (docs/design/edition-meta-events.md).
     MetaEvent meta_event = 4;
   }
   EventMeta meta = 2; // Provenance: which command, why, when recorded, under which rules (see EventMeta)
-  // The event's position in its stream (domain, edition, root), assigned
+  // The event's position in its stream (aggregate, edition, root), assigned
   // by the framework when the event is persisted, with its part when an
   // upcast split it. With the stream, the event's identity (EventRef).
   Sequence sequence = 3;
@@ -125,7 +125,7 @@ message EventPage {
 // This is an event's identity (no separate event id is minted).
 // docs/design/identity-and-streams.md §5.3.
 message EventRef {
-  Cover stream = 1; // The stream holding the event (domain, edition, root)
+  Cover stream = 1; // The stream holding the event (aggregate, edition, root)
   Sequence sequence = 2; // The event's EventPage.sequence within that stream
 }
 // endregion
@@ -191,10 +191,10 @@ message Diagnostic {
   // The key: a stable identifier, never reused for another meaning, and a
   // valid Fluent message id. Framework codes are SCREAMING_SNAKE
   // (ANGZARR_REASON_NO_COMPONENT_OF_KIND) or the ports' kebab-case (angzarr-ports-...);
-  // a domain's codes are its own. Required.
+  // an aggregate's codes are its own. Required.
   string code = 1;
   // The arguments, in the diagnostic's own order: data (ids, counts, type
-  // URLs, a domain, a nested cause), never a sentence. The same names every
+  // URLs, an aggregate, a nested cause), never a sentence. The same names every
   // time for a given code.
   repeated DiagnosticArg typed_args = 2;
 }
@@ -344,7 +344,7 @@ message Handling {
 // refuse. Dispatch by payload type (ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
 // docs/design/pipeline.md §6.
 message CommandPage {
-  google.protobuf.Any payload = 1; // The domain command; its type URL picks the handler
+  google.protobuf.Any payload = 1; // The command; its type URL picks the handler
   // Who sent it (decision 14.119): exactly one arm.
   oneof provenance {
     ClientProvenance client = 2;
@@ -380,7 +380,7 @@ message Produced {
 
 // region fact_page
 // The one fact of a ReferenceBook: something that already happened, which
-// its domain records and cannot refuse (decision 14.119). Dispatch by
+// its aggregate records and cannot refuse (decision 14.119). Dispatch by
 // payload type (ANGZARR_REASON_NO_FACT_HANDLER): docs/design/pipeline.md §7.
 message FactPage {
   google.protobuf.Any payload = 1; // The fact; its type URL picks the handler
@@ -402,14 +402,14 @@ message FactPage {
 // Exactly one command addressed to one stream (decision 1.4); the request
 // of Handle, HandleAsync and HandleSync. docs/design/pipeline.md §9.
 message CommandBook {
-  Cover cover = 1; // The target stream (domain, edition, root)
+  Cover cover = 1; // The target stream (aggregate, edition, root)
   CommandPage page = 2;
 }
 
 // Exactly one fact addressed to one stream (decision 14.119); the request
 // of Record and RecordSync.
 message ReferenceBook {
-  Cover cover = 1; // The target stream (domain, edition, root)
+  Cover cover = 1; // The target stream (aggregate, edition, root)
   FactPage page = 2;
 }
 // endregion
@@ -433,7 +433,7 @@ enum DeliveryOutcome {
 // region dead_letter
 // Dead letter queue entry for work no caller waited for that failed: its
 // payload and why (decisions 14.78 and 14.101). A fact is never
-// dead-lettered (decision 14.120; docs/design/command-handling.md §3). Per-domain topics: angzarr.dlq.{domain}.
+// dead-lettered (decision 14.120; docs/design/command-handling.md §3). Per-aggregate topics: angzarr.dlq.{aggregate}.
 // What lands here, the reason by failure, and replay:
 // docs/design/dead-letters.md.
 message AngzarrDeadLetter {
@@ -503,9 +503,9 @@ message ComponentDescriptor {
 
 // An aggregate's descriptor.
 message AggregateDescriptor {
-  // The domain of the stream it owns, copied from its declaration
-  // (AggregateDecl.domain). Required (decision 14.101).
-  string domain = 1;
+  // The aggregate of the stream it owns, copied from its declaration
+  // (AggregateDecl.aggregate). Required (decision 14.101).
+  string aggregate = 1;
   // Its event-sourced state (see StateDescriptor). Required.
   StateDescriptor state = 2;
   // Its commands, copied from their (command) options: what the coordinator
@@ -534,14 +534,14 @@ message EventDescriptor {
 // A process manager's descriptor: an event handler with its own stream
 // (decision 14.118).
 message ProcessManagerDescriptor {
-  // The domain of its own workflow stream, copied from its declaration
-  // (ProcessManagerDecl.domain). Required (decision 14.101).
-  string domain = 1;
+  // The aggregate of its own workflow stream, copied from its declaration
+  // (ProcessManagerDecl.aggregate). Required (decision 14.101).
+  string aggregate = 1;
   // Its event-sourced state, as AggregateDescriptor.state. Required.
   StateDescriptor state = 2;
-  // The domains whose events it handles: derived by the generator from the
-  // events it names. Empty is ANGZARR_REASON_NO_INPUT_DOMAIN.
-  repeated string input_domains = 3;
+  // The aggregates whose events it handles: derived by the generator from the
+  // events it names. Empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  repeated string input_aggregates = 3;
   // The fully-qualified type NAMES of the events that may START an
   // instance, copied from its declaration's starting_types.
   // docs/design/component-descriptors.md §5.
@@ -555,26 +555,26 @@ message ProcessManagerDescriptor {
 // A policy's descriptor: its sources, its one destination, and what it
 // sends.
 message PolicyDescriptor {
-  // The domains whose events it reacts to: derived by the generator from
+  // The aggregates whose events it reacts to: derived by the generator from
   // the events it names (docs/design/component-options.md §4). Empty is
-  // ANGZARR_REASON_NO_INPUT_DOMAIN.
-  repeated string input_domains = 1;
-  // The one domain its commands and facts go to (PolicyDecl.output_domain,
+  // ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  repeated string input_aggregates = 1;
+  // The one aggregate its commands and facts go to (PolicyDecl.output_aggregate,
   // options.proto; decision 14.24). Required.
-  string output_domain = 2;
+  string output_aggregate = 2;
   // As ProcessManagerDescriptor.sends.
   repeated string sends = 3;
 }
 
 // A projector's descriptor: its sources.
 message ProjectorDescriptor {
-  // The domains whose events it projects: derived by the generator from the
+  // The aggregates whose events it projects: derived by the generator from the
   // events it names (docs/design/component-options.md §4). No wildcard
-  // domain (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_DOMAIN.
-  repeated string input_domains = 1;
+  // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  repeated string input_aggregates = 1;
 }
 
-// A component's state message, as the domain-blind coordinator needs it:
+// A component's state message, as the business-blind coordinator needs it:
 // its type, which the snapshot rule checks. Nothing of its schema.
 message StateDescriptor {
   // The state message's fully-qualified name ("examples.v1.TableState",

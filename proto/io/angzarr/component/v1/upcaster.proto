@@ -22,8 +22,8 @@ service UpcasterService {
 // What an upcaster is handed: a stream's pages, read-only, or a lone
 // command or fact payload.
 message UpcastRequest {
-  // The domain whose streams, commands or facts these are.
-  string domain = 1;
+  // The aggregate whose streams, commands or facts these are.
+  string aggregate = 1;
   oneof input {
     // A stream's pages, each answered keyed by its sequence.
     UpcastPages pages = 2;

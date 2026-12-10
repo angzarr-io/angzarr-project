@@ -10,7 +10,7 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// Lobby domain ("lobby") — a person's lobby profile
+// Lobby aggregate ("lobby") — a person's lobby profile
 // =============================================================================
 //
 // A person's preferred seat and favourite tables, rooted at their player
@@ -126,7 +126,7 @@ message FavoritesReordered {
 message LobbyState {
   option (io.angzarr.v1.component) = {
     component_name: "lobby"
-    aggregate: { domain: "lobby" }
+    aggregate: { aggregate: "lobby" }
   };
   int32 preferred_seat = 1;
   repeated bytes favorite_tables = 2; // In the person's order

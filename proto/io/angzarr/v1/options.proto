@@ -36,17 +36,17 @@ message ComponentOptions {
 
 // An aggregate's declaration.
 message AggregateDecl {
-  // The domain of the event stream it owns. Required; carried by the
-  // aggregate's angzarr.io/domain label.
-  string domain = 1;
+  // The aggregate of the event stream it owns. Required; carried by the
+  // aggregate's angzarr.io/aggregate label.
+  string aggregate = 1;
 }
 
 // A process manager's declaration: an event handler with its own stream
 // (decision 14.118). Its sources are derived from the events it names.
 message ProcessManagerDecl {
-  // The domain of its own workflow stream. Required; carried by its
+  // The aggregate of its own workflow stream. Required; carried by its
   // angzarr.io/pm label.
-  string domain = 1;
+  string aggregate = 1;
   // The fully-qualified names of the events, of those it handles, that may
   // START an instance; copied into ProcessManagerDescriptor.starting_types.
   // docs/design/component-options.md §9; docs/design/process-managers.md §4.
@@ -59,9 +59,9 @@ message ProcessManagerDecl {
 // A policy's declaration. Its sources are derived from the events it names
 // (docs/design/component-options.md §4).
 message PolicyDecl {
-  // The one domain it sends commands and facts to (decision 14.24).
+  // The one aggregate it sends commands and facts to (decision 14.24).
   // Required.
-  string output_domain = 1;
+  string output_aggregate = 1;
   // The fully-qualified names of the commands and facts, of its
   // destination, it may send (decision 14.126). docs/design/component-options.md §10.
   repeated string sends = 2;
@@ -83,7 +83,7 @@ message CommandOptions {
   // the component's events (docs/design/component-options.md §6).
   repeated string emits = 2;
   // Fully-qualified type(s) of the typed REFUSAL messages, of the
-  // command's own domain, its handler may refuse with; empty means it
+  // command's own aggregate, its handler may refuse with; empty means it
   // cannot refuse (decision 14.95), which the generator warns of.
   // docs/design/component-options.md §6 and §11.
   repeated string refuses = 3;
@@ -118,17 +118,17 @@ message FactOptions {
 // Marks a message as an EVENT consumed by ONE component: a state applier
 // for the aggregate or process manager that owns it, a handler for an
 // event handler (a policy, a process manager, a projector) of another
-// domain's. Repeated, one entry per consumer.
+// aggregate's. Repeated, one entry per consumer.
 // docs/design/component-options.md §8.
 message EventConsumer {
   // The anchor message of the component that consumes this event. One
   // outside the descriptor set is a reference, skipped and warned
   // (docs/design/component-options.md §8).
   string component = 1;
-  // OVERRIDE ONLY (decision 14.78): the event's source domain, for an
+  // OVERRIDE ONLY (decision 14.78): the event's source aggregate, for an
   // event whose owner is outside the descriptor set
   // (docs/design/component-options.md §8).
-  string domain = 2;
+  string aggregate = 2;
 }
 
 extend google.protobuf.MessageOptions {

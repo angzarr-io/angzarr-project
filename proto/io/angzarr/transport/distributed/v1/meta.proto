@@ -49,7 +49,7 @@ service EditionAdminService {
 
 // What ForkStream takes: the stream and its fork point.
 message ForkStreamRequest {
-  // The stream, named in the edition to create or extend: domain, root,
+  // The stream, named in the edition to create or extend: aggregate, root,
   // and edition (required, non-empty). Its main version is forked.
   io.angzarr.v1.Cover stream = 1;
   // The fork point, always stated by the caller (decision 14.36): the

@@ -10,7 +10,7 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// Wallet domain ("wallet") — identity, funds, holds and captures, loyalty
+// Wallet aggregate ("wallet") — identity, funds, holds and captures, loyalty
 // =============================================================================
 //
 // The wallet aggregate (Rust) owns every chip that is not on a table. It was
@@ -29,7 +29,7 @@ option ruby_package = "Angzarr::Examples";
 //
 // Rejections: one typed refusal message per refusal (below; decision
 // 14.82), each named in the refuses of the client commands that refuse with
-// it (each command of a domain a policy targets names one, decision 14.76);
+// it (each command of an aggregate a policy targets names one, decision 14.76);
 // HoldFunds refuses with InsufficientFunds. A refusal is an OK answer
 // carrying it (decision 14.124).
 // A hold for no wallet, of nothing, or reusing a hold id for another hold
@@ -406,7 +406,7 @@ message RoundResult {
 message WalletState {
   option (io.angzarr.v1.component) = {
     component_name: "wallet"
-    aggregate: { domain: "wallet" }
+    aggregate: { aggregate: "wallet" }
   };
   string display_name = 1;
   string email = 2;

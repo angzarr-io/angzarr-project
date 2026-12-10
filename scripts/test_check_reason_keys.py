@@ -38,9 +38,9 @@ def _enum(name: str, keys: list[str]) -> dict[str, Any]:
 
 def _option(key: str) -> dict[str, Any]:
     """A conforming (reason) option for `key`: its pinned args, else
-    `stream` first for a key that concerns one stream, then `domain`; and
+    `stream` first for a key that concerns one stream, then `aggregate`; and
     readiness for READINESS_KEY, else its pinned status, else INTERNAL."""
-    args = crk.PINNED_ARGS.get(key, (["stream"] if key in crk.STREAM_KEYS else []) + ["domain"])
+    args = crk.PINNED_ARGS.get(key, (["stream"] if key in crk.STREAM_KEYS else []) + ["aggregate"])
     if key == READINESS_KEY:
         return {"args": args, crk.READINESS_SURFACE: {}}
     return {"args": args, crk.GRPC_STATUS: crk.PINNED_STATUS.get(key, "INTERNAL")}
@@ -205,7 +205,7 @@ class CheckReasonKeysTest(unittest.TestCase):
         # no step cap.)
         self.assertNotIn("ANGZARR_REASON_TOO_MANY_STEPS", crk.PINNED)
         for key in (
-            "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN",
+            "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE",
             "ANGZARR_REASON_HANDLER_UNAVAILABLE",
         ):
             with self.subTest(key=key):
@@ -266,14 +266,14 @@ class CheckReasonKeysTest(unittest.TestCase):
 
     def test_declared_args_are_read_per_key(self) -> None:
         d = _good()
-        _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN")["options"] = {crk.REASON_OPTION: {"args": ["limit"]}}
+        _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE")["options"] = {crk.REASON_OPTION: {"args": ["limit"]}}
         declared = crk.declared_args(d)
-        self.assertEqual(declared["ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN"], ["limit"])
+        self.assertEqual(declared["ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE"], ["limit"])
         self.assertNotIn("ANGZARR_REASON_UNSPECIFIED", declared)
 
     def test_a_readiness_key_passes(self) -> None:
         d = _good()
-        self.assertEqual(_value(d, READINESS_KEY)["options"][crk.REASON_OPTION], {"args": ["domain"], "readiness": {}})
+        self.assertEqual(_value(d, READINESS_KEY)["options"][crk.REASON_OPTION], {"args": ["aggregate"], "readiness": {}})
         self.assertEqual(crk.check(d), [])
 
     def test_every_live_key_declares_one_surface(self) -> None:
@@ -307,10 +307,10 @@ class CheckReasonKeysTest(unittest.TestCase):
 
     def test_declared_statuses_are_read_per_key(self) -> None:
         d = _good()
-        _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN")["options"][crk.REASON_OPTION][crk.GRPC_STATUS] = "ABORTED"
+        _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE")["options"][crk.REASON_OPTION][crk.GRPC_STATUS] = "ABORTED"
         _value(d, "EMBEDDED_REASON_PROBE_INPUT")["options"] = {crk.REASON_OPTION: {}}
         statuses = crk.declared_statuses(d)
-        self.assertEqual(statuses["ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN"], "ABORTED")
+        self.assertEqual(statuses["ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE"], "ABORTED")
         self.assertEqual(statuses["EMBEDDED_REASON_CHILD_NOT_SERVING"], "INTERNAL")
         self.assertEqual(statuses[READINESS_KEY], crk.READINESS)
         self.assertEqual(statuses["EMBEDDED_REASON_PROBE_INPUT"], crk.NO_STATUS)
@@ -336,7 +336,7 @@ class CheckReasonKeysTest(unittest.TestCase):
         for key in crk.STREAM_KEYS:
             with self.subTest(key=key):
                 d = _good()
-                _value(d, key)["options"][crk.REASON_OPTION]["args"] = ["domain"]
+                _value(d, key)["options"][crk.REASON_OPTION]["args"] = ["aggregate"]
                 self.assertProblem(d, f"{key}: concerns one stream and declares no stream arg")
 
     def test_decision_14_65_pins_its_keys_their_statuses_and_args(self) -> None:
@@ -369,8 +369,8 @@ class CheckReasonKeysTest(unittest.TestCase):
         # One validator, the spec's keys (the owner's ruling on decision 21
         # of the 2026-10-31 run): the gaps it found are keys of their own.
         for key in (
-            "ANGZARR_REASON_UPCASTER_UNKNOWN_DOMAIN",
-            "ANGZARR_REASON_UPCASTER_OTHER_DOMAIN",
+            "ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE",
+            "ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE",
             "ANGZARR_REASON_REMOTE_SOURCE",
         ):
             with self.subTest(key=key):
@@ -379,15 +379,15 @@ class CheckReasonKeysTest(unittest.TestCase):
 
     def test_an_arg_named_twice(self) -> None:
         d = _good()
-        _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN")["options"] = {crk.REASON_OPTION: {"args": ["limit", "limit"]}}
-        self.assertProblem(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN: arg limit declared twice")
+        _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE")["options"] = {crk.REASON_OPTION: {"args": ["limit", "limit"]}}
+        self.assertProblem(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE: arg limit declared twice")
 
     def test_an_arg_not_snake_case(self) -> None:
         for bad in ("Limit", "cause.ext_err_txt", "step-limit", "", "_limit", "9lives", "limit_", "step__limit"):
             with self.subTest(arg=bad):
                 d = _good()
-                _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN")["options"] = {crk.REASON_OPTION: {"args": [bad]}}
-                self.assertProblem(d, f"ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN: arg {bad!r} is not snake_case")
+                _value(d, "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE")["options"] = {crk.REASON_OPTION: {"args": [bad]}}
+                self.assertProblem(d, f"ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE: arg {bad!r} is not snake_case")
 
     def test_a_conforming_catalog_passes(self) -> None:
         d = _good()
@@ -400,7 +400,7 @@ class CheckReasonKeysTest(unittest.TestCase):
         text = _catalog(d, crk.EMBEDDED)
         problems = crk.check_catalog(d, text)
         self.assertIn("EMBEDDED_REASON_PROBE_INPUT: a message for no live key", problems)
-        self.assertIn("ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN: no message in the catalog", problems)
+        self.assertIn("ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE: no message in the catalog", problems)
 
     def test_a_key_with_no_message(self) -> None:
         d = _good()
@@ -420,18 +420,18 @@ class CheckReasonKeysTest(unittest.TestCase):
 
     def test_a_message_twice(self) -> None:
         d = _good()
-        text = _catalog(d) + "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = again\n"
-        self.assertIn("ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN: two messages", crk.check_catalog(d, text))
+        text = _catalog(d) + "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = again\n"
+        self.assertIn("ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE: two messages", crk.check_catalog(d, text))
 
     def test_a_message_naming_an_undeclared_arg(self) -> None:
         d = _good()
         text = _catalog(d) + "\n"
         text = text.replace(
-            "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = a { $domain } failed",
-            "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = stream { $stream } ran { $count ->\n    [one] a step\n   *[other] { $count } steps\n  }",
+            "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = a { $aggregate } failed",
+            "ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = stream { $stream } ran { $count ->\n    [one] a step\n   *[other] { $count } steps\n  }",
         )
         problems = crk.check_catalog(d, text)
-        self.assertIn("ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN: names count, stream, which it does not declare", problems)
+        self.assertIn("ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE: names count, stream, which it does not declare", problems)
 
     def test_a_message_naming_its_cause(self) -> None:
         d = _good()

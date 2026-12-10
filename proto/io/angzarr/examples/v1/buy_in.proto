@@ -11,16 +11,16 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// pmg-buy-in — the buy-in process manager (domain "buy-in")
+// pmg-buy-in — the buy-in process manager (aggregate "buy-in")
 // =============================================================================
 //
-// A buy-in must secure two resources in two domains — a held seat at the
+// A buy-in must secure two resources in two aggregates — a held seat at the
 // table and held funds in the wallet — and confirm each in turn. It is the
 // example's only process manager.
 //
 // State is keyed by the correlation id: the PM's root is the correlation id
 // itself, unchanged (docs/design/process-managers.md §3). A process manager is
-// a domain (decision 14.31): its inputs are facts, which policies from the
+// an aggregate (decision 14.31): its inputs are facts, which policies from the
 // table and the wallet send it (each declares fact, so each policy emits it
 // as a Fact; decision 14.69), and the refusal facts its own policies
 // translate; it sends nothing itself. Each step it decides is a PM event
@@ -199,8 +199,8 @@ message FundsHoldRefused {
 
 // The table refused ConfirmSeat: the DOMESTIC fact that
 // policy-buy-in-table's refusal callback returns from the table's
-// SeatNotConfirmable (decision 14.76). A fact of the PM's own domain, so
-// its handler is infallible, and the buy-in domain needs no table proto
+// SeatNotConfirmable (decision 14.76). A fact of the PM's own aggregate, so
+// its handler is infallible, and the buy-in aggregate needs no table proto
 // for it. The PM rolls back.
 message SeatConfirmationRefused {
   option (io.angzarr.v1.fact) = {
@@ -345,7 +345,7 @@ message BuyInState {
   option (io.angzarr.v1.component) = {
     component_name: "pmg-buy-in"
     process_manager: {
-      domain: "buy-in"
+      aggregate: "buy-in"
       starting_types: "io.angzarr.examples.v1.StartBuyIn"
     }
   };
@@ -370,8 +370,8 @@ message BuyInState {
 // policy-buy-in-wallet, policy-buy-in-table — the buy-in's commands
 // =============================================================================
 //
-// The two policies from "buy-in", one per destination domain (one policy per
-// (source domain, destination domain) pair). Each takes its target root from
+// The two policies from "buy-in", one per destination aggregate (one policy per
+// (source aggregate, destination aggregate) pair). Each takes its target root from
 // a field of the PM event (never from a lookup) and emits what each
 // destination declares (decision 14.69): HoldFunds and ConfirmSeat as
 // commands, CaptureFunds, ReleaseHold and ReleaseSeat as facts:
@@ -397,7 +397,7 @@ message BuyInState {
 message BuyInWalletPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-buy-in-wallet"
-    policy: { output_domain: "wallet" }
+    policy: { output_aggregate: "wallet" }
   };
 }
 
@@ -406,7 +406,7 @@ message BuyInWalletPolicy {
 message BuyInTablePolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-buy-in-table"
-    policy: { output_domain: "table" }
+    policy: { output_aggregate: "table" }
   };
 }
 
@@ -414,11 +414,11 @@ message BuyInTablePolicy {
 // policy-table-buy-in, policy-wallet-buy-in — the buy-in is told, by fact
 // =============================================================================
 //
-// One policy per (source domain, destination domain) pair, so one from each
-// of "table" and "wallet" into "buy-in". The PM is a domain, so these are
+// One policy per (source aggregate, destination aggregate) pair, so one from each
+// of "table" and "wallet" into "buy-in". The PM is an aggregate, so these are
 // ordinary policies (decision 14.31), and the PM declares each of their
 // outputs a fact, so each is emitted as one (decision 14.69): addressed to
-// the buy-in instance its source event's correlation names (cover domain
+// the buy-in instance its source event's correlation names (cover aggregate
 // "buy-in", root = that correlation), with no Handling, and deduplicated by
 // its derived id. Nothing refuses them; a non-starting fact for an unknown
 // buy-in is dead-lettered at the PM for a human.
@@ -428,7 +428,7 @@ message BuyInTablePolicy {
 message TableBuyInPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-buy-in"
-    policy: { output_domain: "buy-in" }
+    policy: { output_aggregate: "buy-in" }
   };
 }
 
@@ -437,6 +437,6 @@ message TableBuyInPolicy {
 message WalletBuyInPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-wallet-buy-in"
-    policy: { output_domain: "buy-in" }
+    policy: { output_aggregate: "buy-in" }
   };
 }

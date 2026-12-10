@@ -10,7 +10,7 @@
 
 ## Raised by a distributed coordinator.
 
-DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED = no component of domain { $domain } is registered yet: send it again
-DISTRIBUTED_REASON_COMMANDS_NOT_SERVED = the query server of domain { $domain } takes no commands: send it to the domain's coordinator
+DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED = no component of aggregate { $aggregate } is registered yet: send it again
+DISTRIBUTED_REASON_COMMANDS_NOT_SERVED = the query server of aggregate { $aggregate } takes no commands: send it to the aggregate's coordinator
 DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE = the payload at { $uri } could not be retrieved: send it again
 DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = the subscriber stopped reading and was dropped: subscribe again from its cursors

@@ -10,19 +10,19 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// The money read models: two single-domain projectors (decision 14.96)
+// The money read models: two single-aggregate projectors (decision 14.96)
 // =============================================================================
 //
-// The owner, 2026-11-02: "our examples should *not* use multi domain
+// The owner, 2026-11-02: "our examples should *not* use multi-aggregate
 // projectors". What was one projector over wallet and table
 // (projector-wallet-table-ledger) is two, each sourcing only its own
-// domain's events:
+// aggregate's events:
 //   projector-wallet-ledger  bankrolls, holds, loyalty, recent results
 //   projector-table-ledger   stacks, wagers, house result, chips in and out
-// Every applied event is remembered by (domain, root, sequence), so
+// Every applied event is remembered by (aggregate, root, sequence), so
 // replaying or redelivering an event leaves a read model unchanged.
 //
-// Neither pairs transfers across domains, and neither judges money
+// Neither pairs transfers across aggregates, and neither judges money
 // conservation: L4 (sum(bankroll) + sum(stacks + wagers) +
 // sum(house_result) = deposits - withdrawals) is an end-to-end test
 // assertion over both read models once a run has settled, not a
