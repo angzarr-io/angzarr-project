@@ -6,11 +6,11 @@ Feature: Who a policy's output addresses, and the identity it carries
   event that caused it (io.angzarr.component.v1.Output; decision 14.118),
   and nothing else: the policy's coordinator addresses and stamps every one
   as a CommandBook or a reference book (decision 14.119): the destination
-  domain (the descriptor's one output domain), the trigger's edition, the
+  aggregate (the descriptor's one output aggregate), the trigger's edition, the
   derived id, the trigger's correlation_id, and the produced provenance:
   the causing event's EventRef, the policy's component name and the
   causation depth, one more than the trigger's (decision 14.126). A policy
-  cannot carry another correlation, address another domain, or set an
+  cannot carry another correlation, address another aggregate, or set an
   identity, a Handling or a fact origin: none of those is representable.
   Every output's type is one the policy lists in its `sends`; any other is
   a policy bug (decision 14.126). A policy names its output's root: nothing
@@ -36,7 +36,7 @@ Feature: Who a policy's output addresses, and the identity it carries
   Scenario: A policy's command naming no root is a policy bug
     Given a policy "OrderToInventory" translating from "order" to "inventory" that sends ReserveStock with no root on OrderPlaced
     When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000041" is recorded for order "order-1"
-    Then the policy's answer fails INTERNAL with reason ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, naming domain "inventory" and command_type ReserveStock
+    Then the policy's answer fails INTERNAL with reason ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, naming aggregate "inventory" and command_type ReserveStock
     And nothing is sent, no root is filled in, and nothing is appended to any "inventory" stream
     And the OrderPlaced trigger is dead-lettered with reason ANGZARR_REASON_POLICY_COMMAND_NO_ROOT as rejected_events, and an alert is raised
 
@@ -63,7 +63,7 @@ Feature: Who a policy's output addresses, and the identity it carries
 
   @policy_addressing
   @C-0994
-  Scenario: A policy reacts to events of each domain it names, and its outputs keep their own triggers
+  Scenario: A policy reacts to events of each aggregate it names, and its outputs keep their own triggers
     # Every event handler may subscribe to more than one source (decision
     # 14.118).
     Given a policy "ToInventory" translating OrderPlaced from "order" and ReturnReceived from "returns" into ReserveStock for "inventory"
@@ -74,11 +74,11 @@ Feature: Who a policy's output addresses, and the identity it carries
   @policy_addressing
   @C-0583
   Scenario: Every output of a policy is addressed to its one destination by its coordinator
-    Given a policy "OrderToInventory" translating from "order" to "inventory", whose descriptor names output domain "inventory"
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose descriptor names output aggregate "inventory"
     And its business code answers an OrderPlaced event with two command Outputs, ReserveStock for root "inv-7" and ReserveStock for root "inv-8"
     When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000048" is recorded for order "order-1"
-    Then both commands are addressed to domain "inventory", roots "inv-7" and "inv-8", on the main timeline
-    And nothing is sent to any other domain
+    Then both commands are addressed to aggregate "inventory", roots "inv-7" and "inv-8", on the main timeline
+    And nothing is sent to any other aggregate
 
   @policy_addressing
   @C-0995
@@ -89,7 +89,7 @@ Feature: Who a policy's output addresses, and the identity it carries
 
     Examples:
       | arm     | book           | field              | value                                                                          |
-      | command | CommandBook    | cover              | domain "inventory", root "inv-7", the trigger's edition                        |
+      | command | CommandBook    | cover              | aggregate "inventory", root "inv-7", the trigger's edition                        |
       | command | CommandBook    | command_id         | the reaction id derived from (the OrderPlaced EventRef, "OrderToInventory", 0) |
       | command | CommandBook    | correlation_id     | "0192a6b0-0000-7000-8000-000000000049"                                         |
       | command | CommandBook    | produced causation | the EventRef of "order" "order-1" sequence 3                                   |
@@ -102,14 +102,14 @@ Feature: Who a policy's output addresses, and the identity it carries
   # reactions, each keyed.
   @policy_addressing
   @C-0736
-  Scenario: A policy's reaction command for a domain its coordinator cannot route is a policy bug
-    Given a policy "OrderToInventory" translating from "order" to "inventory", whose descriptor names output domain "inventory"
+  Scenario: A policy's reaction command for an aggregate its coordinator cannot route is a policy bug
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose descriptor names output aggregate "inventory"
     And no component of "inventory" is registered with the policy's coordinator, and it knows no coordinator for "inventory"
     And its business code answers an OrderPlaced event with a ReserveStock command for "inventory" "inv-7"
     When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000050" is recorded for order "order-1"
-    Then the policy's answer fails INTERNAL with reason ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN, naming domain "inventory" and command_type ReserveStock
+    Then the policy's answer fails INTERNAL with reason ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming aggregate "inventory" and command_type ReserveStock
     And nothing is sent
-    And the OrderPlaced trigger is dead-lettered with reason ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN as rejected_events, retry_count 0, and an alert is raised
+    And the OrderPlaced trigger is dead-lettered with reason ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE as rejected_events, retry_count 0, and an alert is raised
 
   @policy_addressing
   @C-1059

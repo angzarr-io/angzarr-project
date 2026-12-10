@@ -5,9 +5,9 @@ Feature: Component discovery - the coordinator asks the business process what it
   the same connection it uses to deliver work. The answer describes the
   component (ComponentDescriptor): its name, its build version, and its
   kind as a oneof arm holding what that kind has: an aggregate's or a
-  process manager's domain and state type (by fully-qualified name), a
+  process manager's aggregate and state type (by fully-qualified name), a
   process manager's starting types, a policy's one input and one output
-  domain, a projector's input domains (decisions 14.78 and 14.101). The
+  aggregate, a projector's input aggregates (decisions 14.78 and 14.101). The
   coordinator owns every descriptor check (decisions 14.101, 14.102); each
   failed check is a readiness key. The component is registered while the coordinator
   holds its description from the latest answer.
@@ -40,8 +40,8 @@ Feature: Component discovery - the coordinator asks the business process what it
 
     Examples:
       | work                                | consequence                                               |
-      | a command from a caller who waits   | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg domain "order" |
-      | a fact from a caller who waits      | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg domain "order" |
+      | a command from a caller who waits   | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order" |
+      | a fact from a caller who waits      | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order" |
       | a command sent without waiting      | the command stays queued until the aggregate is registered                                                        |
       | a policy's command                  | the command stays queued until the aggregate is registered                                                        |
 
@@ -73,8 +73,8 @@ Feature: Component discovery - the coordinator asks the business process what it
     # coordinator, never by the router or the component host (decisions
     # 14.42, 14.101, 14.102). The kind is a oneof whose arms hold only what
     # each kind has (decision 14.78), so a projector with a state, an
-    # aggregate listing starting types, a policy with two input domains and
-    # a process manager with an output domain cannot be described, and
+    # aggregate listing starting types, a policy with two input aggregates and
+    # a process manager with an output aggregate cannot be described, and
     # their keys are gone. A rules version need not be SemVer (decision
     # 14.104, C-0836).
     Given a business binary whose descriptor <fault>
@@ -90,11 +90,11 @@ Feature: Component discovery - the coordinator asks the business process what it
       | sets no kind arm                                       | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
       | is an aggregate with no state type                     | ANGZARR_REASON_MISSING_STATE_TYPE      |
       | is a process manager with no state type                | ANGZARR_REASON_MISSING_STATE_TYPE      |
-      | is an aggregate with no domain                         | ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN    |
-      | is a process manager with no domain                    | ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN    |
-      | is a policy with no output domain                      | ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN |
-      | is a policy with no input domain                       | ANGZARR_REASON_NO_INPUT_DOMAIN         |
-      | is a projector with no input domains                   | ANGZARR_REASON_NO_INPUT_DOMAIN         |
+      | is an aggregate naming no aggregate                      | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
+      | is a process manager naming no aggregate                  | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
+      | is a policy with no output aggregate                      | ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE |
+      | is a policy with no input aggregate                       | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
+      | is a projector with no input aggregates                   | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
 
   @discovery
   @C-0836

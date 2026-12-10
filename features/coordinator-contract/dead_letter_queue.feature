@@ -1,7 +1,7 @@
 Feature: Dead letter queue routing
   Messages the framework cannot process and must not drop are published as
-  AngzarrDeadLetter to the per-domain topic "angzarr.dlq.{domain}", where
-  domain is the domain of the dead letter's payload's cover. A dead letter
+  AngzarrDeadLetter to the per-aggregate topic "angzarr.dlq.{aggregate}", where
+  {aggregate} is the aggregate named by the dead letter's payload's cover. A dead letter
   is its payload and its one statement of why (decisions 14.78, 14.101 and
   14.107; docs/design/dead-letters.md):
 
@@ -48,7 +48,7 @@ Feature: Dead letter queue routing
     Given an "order" aggregate "order-1" at next_sequence 3
     When a ChangeShippingAddress command with expected sequence <expected> and correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07" is sent asynchronously
     Then a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the rejected command, addressed to domain "order" root "order-1" with correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07", its Handling as sent
+    And the dead letter carries the rejected command, addressed to aggregate "order" root "order-1" with correlation_id "0192f3a4-5b6c-7d8e-9f01-23456789ab07", its Handling as sent
     And the dead letter's why is the reason arm, code ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, arg expected "<expected>" and arg actual "3"
     And the dead letter's why has no refusal arm
     And the dead letter's source_component_kind is COMPONENT_KIND_AGGREGATE
@@ -69,7 +69,7 @@ Feature: Dead letter queue routing
     Then the coordinator attempts the delivery 3 times, backing off between attempts
     And a dead letter is published to "angzarr.dlq.order"
     And the dead letter carries the rejected command
-    And the dead letter's why is the reason arm, code ANGZARR_REASON_HANDLER_UNAVAILABLE, arg stream "order/order-1", arg domain "order" and arg cause
+    And the dead letter's why is the reason arm, code ANGZARR_REASON_HANDLER_UNAVAILABLE, arg stream "order/order-1", arg aggregate "order" and arg cause
     And the dead letter's retry_count is 2
     And an alert is raised
     And no events are persisted

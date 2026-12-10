@@ -16,7 +16,7 @@ Feature: Order policy dispatch
     Given an order policy delivering to "inventory"
     When React is handed a book holding only an Increased event at sequence 7
     Then the policy emits one output, a Reserve in the command arm with the root business code named, naming sequence 7 as its cause
-    And the output carries no domain, no edition, no command id and no correlation
+    And the output carries no aggregate, no edition, no command id and no correlation
 
   @policy
   @C-0710

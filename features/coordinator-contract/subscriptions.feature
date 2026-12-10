@@ -1,7 +1,7 @@
 Feature: Subscriptions - catch-up from a resume point, then live
   EventStreamService.Subscribe takes one target (SubscribeRequest.target):
   one stream (StreamFrom), every stream of one correlation
-  (CorrelationFrom), or every stream of one domain (DomainFrom; decision
+  (CorrelationFrom), or every stream of one aggregate (AggregateFrom; decision
   14.128). The server first delivers every page the target holds
   from the subscriber's resume point (catch-up), then every page committed
   after, as it commits (live), with no gap and no duplicate between the two
@@ -10,7 +10,7 @@ Feature: Subscriptions - catch-up from a resume point, then live
   + 1 (decision 14.106). Order is per stream only: a stream's pages arrive in
   sequence order, and pages of different streams in no defined order; there
   is no cross-stream order and no store-wide position, so a correlation's
-  resume point, and a domain's, is one cursor per stream
+  resume point, and an aggregate's, is one cursor per stream
   (docs/design/queries-and-subscriptions.md §5 and §6).
 
   Subscribe is the broker-free path to live events and the browser's
@@ -19,7 +19,7 @@ Feature: Subscriptions - catch-up from a resume point, then live
   dropped and resumes losslessly from its own cursors.
 
   EventQueryService.ListStreams lists every stream, one Cover each, or
-  only one domain's (decision 14.128).
+  only one aggregate's (decision 14.128).
 
   Background:
     Given order "order-1" has events at sequences 0 to 4 on the main timeline
@@ -78,7 +78,7 @@ Feature: Subscriptions - catch-up from a resume point, then live
 
   @subscribe @correlation
   @C-0827
-  Scenario: A correlation subscription catches up every stream of the correlation, in every domain, then goes live
+  Scenario: A correlation subscription catches up every stream of the correlation, in every aggregate, then goes live
     Given correlation "0192a6b0-0000-7000-8000-0000000000c1" has pages on order "order-1" at sequences 0 to 2 and on payment "pay-1" at sequences 0 and 1
     When a client subscribes to correlation "0192a6b0-0000-7000-8000-0000000000c1" with no cursors
     And shipping "ship-1" then commits an event at sequence 0 with that correlation
@@ -105,34 +105,34 @@ Feature: Subscriptions - catch-up from a resume point, then live
     And no page carries a store-wide position
 
   # ---------------------------------------------------------------
-  # One domain (DomainFrom; decision 14.128)
+  # One aggregate (AggregateFrom; decision 14.128)
   # ---------------------------------------------------------------
 
-  @subscribe @domain
+  @subscribe @aggregate
   @C-0953
-  Scenario: A domain subscription catches up every stream of the domain, then goes live
+  Scenario: An aggregate subscription catches up every stream of the aggregate, then goes live
     Given order "order-2" has events at sequences 0 and 1 on the main timeline
     And payment "pay-1" has events on the main timeline
-    When a client subscribes to domain "order" with no cursors
+    When a client subscribes to aggregate "order" with no cursors
     And order "order-3" then commits an event at sequence 0
     Then the client receives order "order-1"'s pages 0 to 4, order "order-2"'s pages 0 and 1, and order "order-3"'s page 0
     And each stream's pages arrive in sequence order
     And no page of payment "pay-1" is received
 
-  @subscribe @domain
+  @subscribe @aggregate
   @C-0954
-  Scenario: A domain subscription resumes from each listed stream's cursor, and from the start of a stream not listed
+  Scenario: An aggregate subscription resumes from each listed stream's cursor, and from the start of a stream not listed
     Given order "order-2" has events at sequences 0 and 1 on the main timeline
-    When a client subscribes to domain "order" with the seen cursor order "order-1" next_sequence 3
+    When a client subscribes to aggregate "order" with the seen cursor order "order-1" next_sequence 3
     Then the client receives order "order-1"'s pages 3 and 4 and order "order-2"'s pages 0 and 1
     And it receives no page of order "order-1" below sequence 3
 
-  @subscribe @domain
+  @subscribe @aggregate
   @C-0955
-  Scenario: A domain subscription in an edition reads only the streams forked into it
+  Scenario: An aggregate subscription in an edition reads only the streams forked into it
     Given order "order-1" is forked into edition "what-if" at sequence 3
     And order "order-2" has events at sequences 0 and 1 on the main timeline
-    When a client subscribes to domain "order" in edition "what-if" with no cursors
+    When a client subscribes to aggregate "order" in edition "what-if" with no cursors
     Then the client receives order "order-1"'s pages as edition "what-if" reads them
     And no page of order "order-2" is received
 
@@ -143,7 +143,7 @@ Feature: Subscriptions - catch-up from a resume point, then live
   @subscribe @slow
   @C-0956
   Scenario: A subscriber that stops reading is dropped, and resumes from its cursors losing nothing
-    Given a client subscribed to domain "order" and received order "order-1"'s pages 0 to 4
+    Given a client subscribed to aggregate "order" and received order "order-1"'s pages 0 to 4
     And the client stopped reading while order "order-1" committed more events than the server holds unsent for one subscriber
     When the server drops the subscription
     Then the subscription ends RESOURCE_EXHAUSTED with reason DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW
@@ -164,16 +164,16 @@ Feature: Subscriptions - catch-up from a resume point, then live
     Examples:
       | request                                                                                        |
       | no target set                                                                                  |
-      | a stream target whose cover names no domain                                                    |
+      | a stream target whose cover names no aggregate                                                    |
       | a stream target whose root is not 16 bytes                                                     |
       | a correlation target with no correlation_id                                                    |
       | a correlation target whose correlation_id is not 16 bytes                                      |
       | a correlation target in edition "what-if" with a cursor of order "order-1" on the main timeline |
       | a correlation target with two cursors for order "order-1"                                      |
       | a correlation target with a set empty edition ""                                               |
-      | a domain target naming no domain                                                               |
-      | a domain target with two cursors for order "order-1"                                           |
-      | a domain target with a cursor of payment "pay-1"                                               |
+      | an aggregate target naming no aggregate                                                               |
+      | an aggregate target with two cursors for order "order-1"                                           |
+      | an aggregate target with a cursor of payment "pay-1"                                               |
 
   @subscribe @refusal
   @C-0831
@@ -186,7 +186,7 @@ Feature: Subscriptions - catch-up from a resume point, then live
       | target                                                      |
       | order "order-1"                                             |
       | correlation "0192a6b0-0000-7000-8000-0000000000c1"          |
-      | domain "order"                                              |
+      | aggregate "order"                                              |
 
   # ---------------------------------------------------------------
   # Listing streams (EventQueryService.ListStreams; decision 14.105)
@@ -200,13 +200,13 @@ Feature: Subscriptions - catch-up from a resume point, then live
     And order "order-1" is forked into edition "what-if"
     When a client calls ListStreams
     Then it receives exactly one Cover for each of: order "order-1" on the main timeline, order "order-1" in edition "what-if", payment "pay-1" on the main timeline and "fulfillment" "0192a6b0-0000-7000-8000-000000000031" on the main timeline
-    And each Cover names its domain, its edition (unset for main) and its root
+    And each Cover names its aggregate, its edition (unset for main) and its root
 
   @list_streams
   @C-0957
-  Scenario: ListStreams with a domain filter answers only that domain's streams
+  Scenario: ListStreams with an aggregate filter answers only that aggregate's streams
     Given payment "pay-1" has events on the main timeline
     And order "order-1" is forked into edition "what-if"
-    When a client calls ListStreams for domain "order"
+    When a client calls ListStreams for aggregate "order"
     Then it receives exactly one Cover for each of: order "order-1" on the main timeline and order "order-1" in edition "what-if"
-    And it receives no Cover of domain "payment"
+    And it receives no Cover of aggregate "payment"

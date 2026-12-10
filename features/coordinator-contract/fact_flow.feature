@@ -1,5 +1,5 @@
 Feature: Recording facts
-  A fact is something that already happened, which its domain records and
+  A fact is something that already happened, which its aggregate records and
   cannot refuse. It travels in a reference book, not a CommandBook, and is
   recorded through Record or RecordSync, never Handle (decisions 14.119 and
   14.121); a refused fact cannot be expressed. Its page names where it came

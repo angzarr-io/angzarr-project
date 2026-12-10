@@ -1,5 +1,5 @@
 Feature: Event Decoding - Payload Deserialization
-  A domain's event is stored as a google.protobuf.Any with type_url and
+  An aggregate's event is stored as a google.protobuf.Any with type_url and
   value, in the event arm of its EventPage's body; the other arm,
   meta_event, holds the framework's meta-events, which business code is
   never handed (decision 14.106). Decoding extracts typed messages from the Any wrapper by type name. Every
@@ -55,8 +55,8 @@ Feature: Event Decoding - Payload Deserialization
     And the timestamp should be parseable
 
   @C-0370
-  Scenario: A domain event is an EventPage's event arm
-    Given an EventPage holding a domain event
+  Scenario: An aggregate event is an EventPage's event arm
+    Given an EventPage holding an aggregate event
     Then the page's body should be the event arm
     And the event arm should contain the Any wrapper
 
@@ -64,7 +64,7 @@ Feature: Event Decoding - Payload Deserialization
   Scenario: An EventPage's event arm is always a plain Any
     # A claim-check PayloadReference is a bus-envelope concern resolved
     # before any client sees the event; it never appears on a page.
-    Given an EventPage of a domain event read from the event store
+    Given an EventPage of an aggregate event read from the event store
     Then the page's event arm should be a google.protobuf.Any
     And the page should offer no payload reference
 

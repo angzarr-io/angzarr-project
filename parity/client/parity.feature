@@ -46,7 +46,7 @@ Feature: Public API parity
     And the client exposes the "is_connection_error" error predicate
 
   @C-0097
-  Scenario: Canonical domain constants are exported
+  Scenario: Canonical aggregate constants are exported
     Then the "UNKNOWN_DOMAIN" constant is exported
     And the "DEFAULT_EDITION" constant is exported
     And the "META_ANGZARR_DOMAIN" constant is exported

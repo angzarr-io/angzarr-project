@@ -17,15 +17,15 @@ Protos live in `proto/io/angzarr/examples/v1/`.
 
 ## Why blackjack
 
-- **Three domains** — the wallet owns money off the table, the table owns
+- **Three aggregates** — the wallet owns money off the table, the table owns
   chips on it, and each person's player (a bot) decides their moves; every
   transfer and every turn between them is explicit (decision 14.38)
 - **One real process manager** — a buy-in secures a seat and funds in two
-  domains, one step at a time
+  aggregates, one step at a time
 - **In-aggregate lifecycle** — a whole round (deal, turns, dealer, settlement)
   is one aggregate's job, showing when *not* to use a process manager
 - **Money provably balances** — ledger invariants L1–L3 are checked in their
-  own domains, and L4 end to end over both ledgers once a run settles
+  own aggregates, and L4 end to end over both ledgers once a run settles
 - **Deterministic** — the shoe is shuffled from a seed with a pinned algorithm,
   so every language deals the same cards
 

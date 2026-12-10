@@ -1,16 +1,16 @@
-Feature: Unified domain access
-  A single entry point for reading and writing a domain over one connection.
+Feature: Unified aggregate access
+  A single entry point for reading and writing an aggregate over one connection.
   Most applications want both queries (read-side projections) and commands
-  (write-side aggregates) against the same domain, and want them to share a
+  (write-side aggregates) against the same aggregate, and want them to share a
   channel for resource efficiency and simpler dependency injection.
 
   Why this matters:
   - Production services run for days — two separate connections doubles the
     socket count and the failure surface for no real benefit
-  - Operators expect one endpoint per domain — splitting reads and writes
+  - Operators expect one endpoint per aggregate — splitting reads and writes
     across two client objects forces every caller to know which is which
   - The fluent builder pattern only works if reads and writes hang off the
-    same object — otherwise every call site re-resolves the domain
+    same object — otherwise every call site re-resolves the aggregate
 
   When to reach past this and wire reads and writes separately:
   - The read path and write path scale on different machines
@@ -19,25 +19,25 @@ Feature: Unified domain access
   Both cases are rare; the unified path is the default.
 
   Background:
-    Given a running aggregate coordinator for domain "test"
-    And a registered aggregate handler for domain "test"
+    Given a running aggregate coordinator for aggregate "test"
+    And a registered aggregate handler for aggregate "test"
 
   @C-0225
-  Scenario: Connecting to a domain exposes both query and command access
+  Scenario: Connecting to an aggregate exposes both query and command access
     When I create a domain client for the coordinator endpoint
     Then I should be able to query events
     And I should be able to send commands
 
   @C-0226
   Scenario: Sending a command through the fluent builder
-    When I create a domain client for domain "test"
+    When I create a domain client for aggregate "test"
     And I use the command builder to send a command
     Then I should receive a command response
 
   @C-0227
   Scenario: Fetching events through the fluent query builder
     Given an aggregate "test" with root "550e8400-e29b-41d4-a716-446655440000" has 5 events
-    When I create a domain client for domain "test"
+    When I create a domain client for aggregate "test"
     And I use the query builder to fetch events for that root
     Then I should receive 5 event pages
 

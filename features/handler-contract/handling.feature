@@ -401,7 +401,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     And its business code answers an OrderPlaced event with a ReserveStock command that names no root
     When React is handed a book holding only that OrderPlaced event
     Then the answer's one output carries that ReserveStock in the command arm, with no root, naming that event as its cause
-    And the output carries no domain, no edition, no command id and no correlation
+    And the output carries no aggregate, no edition, no command id and no correlation
     And the call does not fail
 
   @policy

@@ -1,7 +1,7 @@
 # Orthogonal HandleRequest for an IncreaseBy command. The salient field `n` is
 # omitted on purpose — the step definition sets it from the scenario.
 command {
-  cover { domain: "counter" }
+  cover { aggregate: "counter" }
   page {
     payload {
       [type.googleapis.com/test.counter.IncreaseBy] {}

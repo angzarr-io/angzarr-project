@@ -89,7 +89,7 @@ Feature: Blackjack on a deployed cluster
   # ==========================================================================
   # Buy-ins across two services
   # ==========================================================================
-  # Rule: N/A — cross-domain process coordination over the deployed cluster
+  # Rule: N/A — cross-aggregate process coordination over the deployed cluster
 
   @pm @command-mode @cluster @needs-core-X-031
   @EA-0026

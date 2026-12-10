@@ -11,7 +11,7 @@ Feature: Editions are explicit per-stream forks
   from a client or an event handler, to a stream with no EditionCreated in
   X is answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_NOT_FORKED
   before business code runs (decision 14.107), a status. A meta-event is
-  its own arm of an EventPage's body, never a domain event (decision
+  its own arm of an EventPage's body, never an aggregate event (decision
   14.106). There is no edition registry: an edition is listed while any
   fork event of it exists. Editions END; they are never deleted (decision
   14.129): EndEdition enumerates the edition's forked streams by their
@@ -67,7 +67,7 @@ Feature: Editions are explicit per-stream forks
       | stream                                         |
       | "player" "p-1" with no edition (main)          |
       | "player" "p-1" with an empty edition ""        |
-      | a cover with no domain, in edition "what-if"   |
+      | a cover with no aggregate, in edition "what-if"   |
       | a cover with no root, in edition "what-if"     |
 
   # C-0632 (a propagation hop bound) is retired: there is no propagation
@@ -132,8 +132,8 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-0639
-  Scenario: A process manager's instance stream is forked like any domain's
-    Given a process manager "BuyIn" owning domain "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000030"
+  Scenario: A process manager's instance stream is forked like any aggregate's
+    Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000030"
     And "player" "p-1" is forked into edition "what-if"
     And ForkStream has forked "buy-in" "0192a6b0-0000-7000-8000-000000000030" into edition "what-if"
     When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000030"
@@ -197,7 +197,7 @@ Feature: Editions are explicit per-stream forks
 
   @editions @meta_events
   @C-0814
-  Scenario: The fork event is the page's meta_event arm, never a domain event
+  Scenario: The fork event is the page's meta_event arm, never an aggregate event
     When ForkStream forks "player" "p-1" into edition "what-if" at fork_sequence 5
     And "player" "p-1" is queried in edition "what-if"
     Then the page at sequence 5 has its body in the meta_event arm, holding an EditionCreated in its created arm

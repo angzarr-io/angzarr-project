@@ -4,11 +4,11 @@ Feature: Component declarations - lint warnings and errors
   handler interfaces and dispatch tables (docs/design/component-options.md).
   A component is declared on its anchor message by
   (io.angzarr.v1.component): its one required component_name and a kind
-  oneof, aggregate { domain }, process_manager { domain, starting_types,
-  sends }, policy { output_domain, sends } or projector {} (decisions
+  oneof, aggregate { aggregate }, process_manager { aggregate, starting_types,
+  sends }, policy { output_aggregate, sends } or projector {} (decisions
   14.78, 14.87, 14.126). An event handler's sources (a policy's, a process
   manager's, a projector's) are never declared: they are derived from the
-  events its (event) entries name, from one domain or several (decision
+  events its (event) entries name, from one aggregate or several (decision
   14.118). A command carries (command), a fact its own option (fact), never
   both (decision 14.91); both belong to an aggregate, since a process
   manager takes events only. A command names its conflict mode, and an
@@ -20,7 +20,7 @@ Feature: Component declarations - lint warnings and errors
 
   @C-0514
   Scenario: A command emitting an event its aggregate has no applier for is a lint warning
-    Given an aggregate "OrderState" owning domain "order"
+    Given an aggregate component "OrderState" owning aggregate "order"
     And a command "order.ShipOrder" for "OrderState" whose (command).emits lists "order.OrderShipped"
     And no (event) entry for "order.OrderShipped" names "OrderState"
     When the protos are linted
@@ -28,43 +28,43 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with status 0
 
   @C-0515
-  Scenario: A policy targeting a domain no aggregate owns is a lint warning
-    Given an aggregate "OrderState" owning domain "order"
-    And a policy "Fulfillment" with output_domain "inventory" whose (event) entries name "order.OrderPlaced"
+  Scenario: A policy targeting an aggregate no aggregate component owns is a lint warning
+    Given an aggregate component "OrderState" owning aggregate "order"
+    And a policy "Fulfillment" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     When the protos are linted
-    Then lint reports warning ANZ101 naming "Fulfillment" and output domain "inventory"
+    Then lint reports warning ANZ101 naming "Fulfillment" and output aggregate "inventory"
     And lint exits with status 0
 
   @C-0516
   Scenario: A policy whose derived source no aggregate produces is a lint warning
     # Its source is derived from the events it names (decision 14.78); an
-    # event whose owner is outside the descriptor set names its domain by
+    # event whose owner is outside the descriptor set names its aggregate by
     # the (event) entry's override.
-    Given an aggregate "InventoryState" owning domain "inventory"
-    And a policy "Fulfillment" with output_domain "inventory"
-    And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the domain override "order"
+    Given an aggregate component "InventoryState" owning aggregate "inventory"
+    And a policy "Fulfillment" with output_aggregate "inventory"
+    And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
     And no component in the descriptor set folds "order.OrderPlaced"
     When the protos are linted
-    Then lint reports warning ANZ102 naming "Fulfillment" and source domain "order"
+    Then lint reports warning ANZ102 naming "Fulfillment" and source aggregate "order"
     And lint exits with status 0
 
   @C-1036
-  Scenario: A process manager naming another domain's event handles it, and that domain is one of its sources
+  Scenario: A process manager naming another aggregate's event handles it, and that aggregate is one of its sources
     # A process manager is an event handler with its own stream (decision
-    # 14.118): another domain's event is its trigger, its own events are
+    # 14.118): another aggregate's event is its trigger, its own events are
     # folded into its state.
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And a process manager "Fulfillment" owning domain "fulfillment" that folds "fulfillment.FulfillmentStarted"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And a process manager "Fulfillment" owning aggregate "fulfillment" that folds "fulfillment.FulfillmentStarted"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment"
     When the handler interfaces are generated
     Then "Fulfillment" has a handler for "order.OrderPlaced" and an applier for "fulfillment.FulfillmentStarted"
-    And its descriptor's input_domains are "order"
+    And its descriptor's input_aggregates are "order"
 
   @C-1037
   Scenario: An event folded by two aggregates fails generation
     # An event has one owner (component-options.md §4).
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And an aggregate "AuditState" owning domain "audit" that folds "order.OrderPlaced"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "AuditState" owning aggregate "audit" that folds "order.OrderPlaced"
     When the protos are linted
     Then lint reports an error naming "order.OrderPlaced" and its two stateful consumers "OrderState" and "AuditState"
     And lint exits with a non-zero status
@@ -72,7 +72,7 @@ Feature: Component declarations - lint warnings and errors
   @C-0517
   Scenario: An aggregate declaring no inputs or events is a lint warning
     # An event handler naming no event fails generation instead (C-0855).
-    Given an aggregate "Idle" owning domain "idle" that no (command), (fact) or (event) entry names
+    Given an aggregate component "Idle" owning aggregate "idle" that no (command), (fact) or (event) entry names
     When the protos are linted
     Then lint reports warning ANZ103 naming "Idle"
     And lint exits with status 0
@@ -88,29 +88,29 @@ Feature: Component declarations - lint warnings and errors
 
     Examples:
       | kind                                     |
-      | a policy with output_domain "inventory"  |
+      | a policy with output_aggregate "inventory"  |
       | a projector                              |
-      | a process manager owning domain "fulfillment" |
+      | a process manager owning aggregate "fulfillment" |
 
   @C-1038
-  Scenario: A policy whose events come from several domains has each as a source
+  Scenario: A policy whose events come from several aggregates has each as a source
     # Every event handler may subscribe to more than one source (decision
-    # 14.118); its destination stays one (output_domain).
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And an aggregate "PaymentState" owning domain "payment" that folds "payment.PaymentCaptured"
-    And a policy "Fulfillment" with output_domain "inventory"
+    # 14.118); its destination stays one (output_aggregate).
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
+    And a policy "Fulfillment" with output_aggregate "inventory"
     And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
     When the protos are linted
     Then lint reports no error for "Fulfillment"
-    And its descriptor's input_domains are "order" and "payment"
+    And its descriptor's input_aggregates are "order" and "payment"
 
   @C-0857
-  Scenario: A domain override on an event whose owner is in the set fails generation
-    # EventConsumer.domain is an override only, for an owner outside the
+  Scenario: An aggregate override on an event whose owner is in the set fails generation
+    # EventConsumer.aggregate is an override only, for an owner outside the
     # descriptor set (decision 14.78).
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And a policy "Fulfillment" with output_domain "inventory"
-    And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the domain override "order"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And a policy "Fulfillment" with output_aggregate "inventory"
+    And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
     When the protos are linted
     Then lint reports an error naming "order.OrderPlaced" and the override on its entry for "Fulfillment"
     And lint exits with a non-zero status
@@ -118,9 +118,9 @@ Feature: Component declarations - lint warnings and errors
   @C-0858
   Scenario: A consumer outside the generated set is skipped with a warning naming it
     # A reference, not an error (decision 14.50), but warned by name
-    # (decision 14.99): cross-domain references, which generally should not
+    # (decision 14.99): cross-aggregate references, which generally should not
     # exist, are flagged so they get checked.
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And an (event) entry for "order.OrderPlaced" naming the component "shipping.ShippingPolicy"
     And no message "shipping.ShippingPolicy" is in the descriptor set being generated
     When the protos are generated
@@ -129,18 +129,18 @@ Feature: Component declarations - lint warnings and errors
     And generation exits with status 0
 
   @C-0582
-  Scenario: A policy declaring no destination domain is a lint error
-    Given aggregates owning domains "order" and "inventory"
-    And a policy "Fulfillment" with no output_domain whose (event) entries name "order.OrderPlaced"
+  Scenario: A policy declaring no destination aggregate is a lint error
+    Given aggregate components owning aggregates "order" and "inventory"
+    And a policy "Fulfillment" with no output_aggregate whose (event) entries name "order.OrderPlaced"
     When the protos are linted
-    Then lint reports an error naming "Fulfillment" and its missing output_domain
+    Then lint reports an error naming "Fulfillment" and its missing output_aggregate
     And lint exits with a non-zero status
 
   @C-0859
   Scenario Outline: A component name that is empty or ill-formed fails generation
     # component_name is the one required name: lower-case ASCII letters,
     # digits and "-", starting with a letter; no default (decision 14.87).
-    Given an aggregate anchored on "order.OrderState" owning domain "order" whose component_name is <name>
+    Given an aggregate anchored on "order.OrderState" owning aggregate "order" whose component_name is <name>
     When the protos are linted
     Then lint reports an error naming "order.OrderState" and its component_name
     And lint exits with a non-zero status
@@ -164,7 +164,7 @@ Feature: Component declarations - lint warnings and errors
   @C-0611
   Scenario: A process manager listing no starting types is a generator warning
     # It could never start an instance (component-options.md §9).
-    Given a process manager "Fulfillment" owning domain "fulfillment"
+    Given a process manager "Fulfillment" owning aggregate "fulfillment"
     And "Fulfillment" declares no starting_types
     When the protos are linted
     Then lint reports a warning naming "Fulfillment" and its empty starting_types
@@ -174,8 +174,8 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A starting type that is not an event the process manager handles fails generation
     # A process manager takes events only (decision 14.118), so it starts
     # from one.
-    Given a process manager "Fulfillment" owning domain "fulfillment" whose (event) entries name "order.OrderPlaced"
-    And an aggregate "OrderState" owning domain "order" with command "order.PlaceOrder"
+    Given a process manager "Fulfillment" owning aggregate "fulfillment" whose (event) entries name "order.OrderPlaced"
+    And an aggregate component "OrderState" owning aggregate "order" with command "order.PlaceOrder"
     And "Fulfillment" declares starting_types "order.PlaceOrder"
     When the protos are linted
     Then lint reports an error naming "Fulfillment" and its starting type "order.PlaceOrder"
@@ -184,7 +184,7 @@ Feature: Component declarations - lint warnings and errors
   @C-1041
   Scenario Outline: A command or a fact naming a process manager fails generation
     # A process manager takes events only (decision 14.118).
-    Given a process manager "Fulfillment" owning domain "fulfillment"
+    Given a process manager "Fulfillment" owning aggregate "fulfillment"
     And the message "fulfillment.<message>" carries <option> naming "Fulfillment"
     When the protos are linted
     Then lint reports an error naming "fulfillment.<message>" and "Fulfillment": a process manager takes no <kind>
@@ -199,11 +199,11 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A policy naming an event that no component folds and no override covers fails generation
     # Section 4 of component-options.md: an event's owner is the aggregate
     # or process manager that folds it; with none in the set and no
-    # EventConsumer.domain override, the policy's source is unknown.
-    Given a policy "Fulfillment" with output_domain "inventory"
+    # EventConsumer.aggregate override, the policy's source is unknown.
+    Given a policy "Fulfillment" with output_aggregate "inventory"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment"
     And no aggregate or process manager folds "order.OrderPlaced"
-    And the entry for "Fulfillment" has no domain override
+    And the entry for "Fulfillment" has no aggregate override
     When the protos are linted
     Then lint reports an error naming "Fulfillment" and the event "order.OrderPlaced": it has no owner
     And lint exits with a non-zero status
@@ -212,11 +212,11 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A generated event handler has one refusal callback over exactly the refusals of the commands it sends
     # Codegen narrows the callback from the sends (decision 14.126), so
     # matching is exhaustive with no hand-written bug branch.
-    Given an aggregate "InventoryState" owning domain "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
-    And an aggregate "OrderState" owning domain "order" with fact "order.StockUnavailable"
-    And a policy "OrderToInventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced"
+    And an aggregate component "OrderState" owning aggregate "order" with fact "order.StockUnavailable"
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
     Then "OrderToInventory" must implement one refusal callback taking the refused command and the refusal
@@ -226,9 +226,9 @@ Feature: Component declarations - lint warnings and errors
 
   @C-1043
   Scenario Outline: A sends entry that is not an input of the destination fails generation
-    Given an aggregate "InventoryState" owning domain "inventory" with command "inventory.ReserveStock"
-    And an aggregate "PaymentState" owning domain "payment" with command "payment.Charge"
-    And a policy "OrderToInventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced"
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
+    And an aggregate component "PaymentState" owning aggregate "payment" with command "payment.Charge"
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "<type>"
     When the protos are linted
     Then lint reports an error naming "OrderToInventory" and its sends entry "<type>"
@@ -243,8 +243,8 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A generated reaction can return only what the handler sends
     # The coordinator also refuses an unlisted output as a bug
     # (ANGZARR_REASON_UNDECLARED_OUTPUT), for handlers not generated.
-    Given an aggregate "InventoryState" owning domain "inventory" with command "inventory.ReserveStock" and fact "inventory.StockHoldRequested"
-    And a policy "OrderToInventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced"
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock" and fact "inventory.StockHoldRequested"
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
@@ -254,8 +254,8 @@ Feature: Component declarations - lint warnings and errors
   Scenario: The component graph built from sends and subscriptions warns on a cycle
     # Cycles are found at generation, not at run time (decision 14.126); a
     # warning, since a game loop is a legitimate cycle.
-    Given an aggregate "TableState" owning domain "table" with command "table.DealNext" that emits "table.HandDealt"
-    And a policy "table-loop" with output_domain "table" whose (event) entries name "table.HandDealt" and whose sends lists "table.DealNext"
+    Given an aggregate component "TableState" owning aggregate "table" with command "table.DealNext" that emits "table.HandDealt"
+    And a policy "table-loop" with output_aggregate "table" whose (event) entries name "table.HandDealt" and whose sends lists "table.DealNext"
     When the protos are linted
     Then lint reports a warning naming the cycle "table.HandDealt" -> "table-loop" -> "table.DealNext" -> "table.HandDealt"
     And lint exits with status 0
@@ -264,10 +264,10 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A sent command that cannot refuse adds no refusal arm
     # An empty refuses means the command cannot refuse (decision 14.95), so
     # it needs no path (decision 14.99).
-    Given an aggregate "InventoryState" owning domain "inventory" with command "inventory.ReserveStock"
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
-    And an aggregate "OrderState" owning domain "order" that takes no fact
-    And a policy "OrderToInventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    And an aggregate component "OrderState" owning aggregate "order" that takes no fact
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
     Then lint reports no error for "OrderToInventory"
     And "OrderToInventory" is generated with no refusal callback
@@ -276,7 +276,7 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A command that cannot refuse is a generator warning
     # A warning, not an error: an explicit-sequence "set" command is
     # legitimate (decision 14.132).
-    Given an aggregate "OrderState" owning domain "order" with command "order.SetNote"
+    Given an aggregate component "OrderState" owning aggregate "order" with command "order.SetNote"
     And "order.SetNote" declares no refuses
     When the protos are linted
     Then lint reports a warning naming "order.SetNote": never refused, should this be a fact?
@@ -287,7 +287,7 @@ Feature: Component declarations - lint warnings and errors
     # A refusal is an OK answer (decision 14.124); codegen emits a
     # per-command refusal union, so a client matches it exhaustively
     # (decision 14.132).
-    Given an aggregate "WalletState" owning domain "wallet" with command "wallet.HoldFunds"
+    Given an aggregate component "WalletState" owning aggregate "wallet" with command "wallet.HoldFunds"
     And a command "wallet.HoldFunds" for "WalletState" whose (command).refuses lists "wallet.InsufficientFunds" and "wallet.WalletClosed"
     When the handler interfaces are generated
     Then the HoldFunds handler returns either its events or one of InsufficientFunds and WalletClosed
@@ -297,7 +297,7 @@ Feature: Component declarations - lint warnings and errors
   Scenario: An AGGREGATE_HANDLES command's handler is handed the window and answers only through it
     # Only authors who choose AGGREGATE_HANDLES see a Window; forgetting it
     # does not compile (decision 14.122).
-    Given an aggregate "OrderState" owning domain "order" with command "order.AddItem" naming conflict mode AGGREGATE_HANDLES
+    Given an aggregate component "OrderState" owning aggregate "order" with command "order.AddItem" naming conflict mode AGGREGATE_HANDLES
     When the handler interfaces are generated
     Then the AddItem handler takes the window of events after the command's expected sequence
     And it can answer only through the window's resolve
@@ -306,8 +306,8 @@ Feature: Component declarations - lint warnings and errors
   @C-1049
   Scenario Outline: A commuting event that is not one of its aggregate's own events fails generation
     # A window holds the stream's own events, so a pair names two of them.
-    Given an aggregate "OrderState" owning domain "order" that folds "order.ItemAdded" and "order.OrderNoteAdded"
-    And an aggregate "PaymentState" owning domain "payment" that folds "payment.PaymentCaptured"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.ItemAdded" and "order.OrderNoteAdded"
+    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
     And the event "order.ItemAdded" declares it commutes with "<other>"
     When the protos are linted
     Then lint reports an error naming "order.ItemAdded" and its commuting event "<other>"
@@ -322,7 +322,7 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A commuting pair declared on one side only fails generation, naming the declaration to add
     # Both sides must declare a pair (the owner's ruling Q8, 2026-12-09):
     # commuting is symmetric, so a one-sided pair is a slip.
-    Given an aggregate "OrderState" owning domain "order" that folds "order.ItemAdded" and "order.OrderNoteAdded"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.ItemAdded" and "order.OrderNoteAdded"
     And the event "order.ItemAdded" declares it commutes with "order.OrderNoteAdded"
     And the event "order.OrderNoteAdded" declares no commuting event
     When the protos are linted
@@ -333,16 +333,16 @@ Feature: Component declarations - lint warnings and errors
   @C-1050
   Scenario: A commuting event declared on a process manager's event fails generation
     # Conflict modes are an aggregate's only (decision 14.122).
-    Given a process manager "Fulfillment" owning domain "fulfillment" that folds "fulfillment.FulfillmentStarted" and "fulfillment.StockReserved"
+    Given a process manager "Fulfillment" owning aggregate "fulfillment" that folds "fulfillment.FulfillmentStarted" and "fulfillment.StockReserved"
     And the event "fulfillment.FulfillmentStarted" declares it commutes with "fulfillment.StockReserved"
     When the protos are linted
     Then lint reports an error naming "fulfillment.FulfillmentStarted" and "Fulfillment": conflict modes are an aggregate's
     And lint exits with a non-zero status
 
   @C-0626
-  Scenario: A refuses type from another domain fails generation
-    Given an aggregate "WalletState" owning domain "wallet" with command "wallet.HoldFunds"
-    And an aggregate "TableState" owning domain "table" with message "table.SeatNotConfirmable"
+  Scenario: A refuses type from another aggregate fails generation
+    Given an aggregate component "WalletState" owning aggregate "wallet" with command "wallet.HoldFunds"
+    And an aggregate component "TableState" owning aggregate "table" with message "table.SeatNotConfirmable"
     And a command "wallet.HoldFunds" for "WalletState" whose (command).refuses lists "table.SeatNotConfirmable"
     When the protos are linted
     Then lint reports an error naming "wallet.HoldFunds" and its refuses type "table.SeatNotConfirmable"
@@ -350,7 +350,7 @@ Feature: Component declarations - lint warnings and errors
 
   @C-0627
   Scenario: A refuses type that does not resolve fails generation
-    Given an aggregate "WalletState" owning domain "wallet" with command "wallet.HoldFunds"
+    Given an aggregate component "WalletState" owning aggregate "wallet" with command "wallet.HoldFunds"
     And a command "wallet.HoldFunds" for "WalletState" whose (command).refuses lists "wallet.NoSuchRefusal"
     When the protos are linted
     Then lint reports an error naming "wallet.HoldFunds" and the unresolved refuses type "wallet.NoSuchRefusal"
@@ -362,7 +362,7 @@ Feature: Component declarations - lint warnings and errors
     # the generator writes the one the message's option calls for. A
     # command's handler returns Emit and may refuse; a fact's returns
     # FactEmit and fails only with a Bug (decisions 14.91, 14.95).
-    Given an aggregate "WalletState" owning domain "wallet" with input "wallet.<input>"
+    Given an aggregate component "WalletState" owning aggregate "wallet" with input "wallet.<input>"
     And the message "wallet.<input>" carries <option> naming "WalletState"
     When angzarr-cli scaffolds the component
     Then its handler for "wallet.<input>" is marked <attribute>
@@ -378,7 +378,7 @@ Feature: Component declarations - lint warnings and errors
     # Decision 14.110: the generated attribute and return type follow the
     # option. The conversion is a change of meaning (decision 14.121): its
     # senders change verb, from Handle to Record.
-    Given an aggregate "WalletState" owning domain "wallet" with input "wallet.CreditFunds" carrying (command)
+    Given an aggregate component "WalletState" owning aggregate "wallet" with input "wallet.CreditFunds" carrying (command)
     When "wallet.CreditFunds"'s option is changed to (fact) with the same component and emits
     And the handler interfaces are generated again
     Then its handler is marked #[handles_fact]
@@ -387,7 +387,7 @@ Feature: Component declarations - lint warnings and errors
   @C-0865
   Scenario: A message carrying both (command) and (fact) fails generation
     # A message is a command or a fact, never both (decision 14.91).
-    Given an aggregate "WalletState" owning domain "wallet"
+    Given an aggregate component "WalletState" owning aggregate "wallet"
     And the message "wallet.FundsCredited" carries (command) and (fact) naming "WalletState"
     When the protos are linted
     Then lint reports an error naming "wallet.FundsCredited" and both its options
@@ -398,7 +398,7 @@ Feature: Component declarations - lint warnings and errors
     # FactEmit's failure type is Bug, which holds no refusal, no typed
     # refusal and no re-run (decision 14.110): the mistake is a failure to
     # generate or compile, never a runtime answer.
-    Given an aggregate "OrderState" owning domain "order" with the fact "order.ItemDelivered"
+    Given an aggregate component "OrderState" owning aggregate "order" with the fact "order.ItemDelivered"
     And its #[handles_fact] handler has a step returning the refusal object "order.ItemOutOfStock"
     When the handler is generated and compiled
     Then it fails: a fact handler's failure type is Bug, which cannot hold the refusal "order.ItemOutOfStock"
@@ -407,7 +407,7 @@ Feature: Component declarations - lint warnings and errors
   Scenario Outline: A message handled under the attribute of the other kind fails generation
     # The kind is the attribute (decision 14.110); the message's option must
     # agree with it.
-    Given an aggregate "OrderState" owning domain "order" with the message "order.<message>" carrying <option> naming "OrderState"
+    Given an aggregate component "OrderState" owning aggregate "order" with the message "order.<message>" carrying <option> naming "OrderState"
     And its handler is marked <attribute>
     When the handler interfaces are generated
     Then generation fails naming "order.<message>", its option <option> and the attribute <attribute>
@@ -424,10 +424,10 @@ Feature: Component declarations - lint warnings and errors
     # generated code reads the destination's option, (command) or (fact),
     # and fills Output's command or fact arm (decision 14.91), in every
     # language the generator writes (decision 14.73).
-    Given an aggregate "WalletState" owning domain "wallet" that folds "wallet.FundsHeld"
-    And an aggregate "TableState" owning domain "table" with input "table.<input>"
+    Given an aggregate component "WalletState" owning aggregate "wallet" that folds "wallet.FundsHeld"
+    And an aggregate component "TableState" owning aggregate "table" with input "table.<input>"
     And the message "table.<input>" carries <option> naming "TableState"
-    And a policy "WalletToTable" with output_domain "table" whose (event) entries name "wallet.FundsHeld" and whose sends lists "table.<input>"
+    And a policy "WalletToTable" with output_aggregate "table" whose (event) entries name "wallet.FundsHeld" and whose sends lists "table.<input>"
     When the handler interfaces are generated
     Then the reaction of "WalletToTable" to "wallet.FundsHeld" may return "table.<input>"
     And the generated code of "WalletToTable" sends "table.<input>" in the Output's <arm> arm
@@ -442,7 +442,7 @@ Feature: Component declarations - lint warnings and errors
     # Decision 14.75: there is no emits cardinality; a handling returns a
     # list of events, empty, one or many, in every language the generator
     # writes.
-    Given an aggregate "OrderState" owning domain "order" with <input> "order.<message>" whose emits lists "order.OrderPlaced"
+    Given an aggregate component "OrderState" owning aggregate "order" with <input> "order.<message>" whose emits lists "order.OrderPlaced"
     When the handler interfaces are generated
     Then the <message> handler returns a list of the component's events
     And it may return an empty list
@@ -457,10 +457,10 @@ Feature: Component declarations - lint warnings and errors
     # The policy's refusal callback answers a fact of its source, so its
     # source must take one when a command it sends can refuse (decisions
     # 14.89, 14.99); with none, it needs none (C-0861).
-    Given an aggregate "InventoryState" owning domain "inventory" with command "inventory.ReserveStock"
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock"
-    And an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced" and takes no fact
-    And a policy "OrderToInventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    And an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced" and takes no fact
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
-    Then lint reports an error naming "OrderToInventory" and its source domain "order": no fact to translate a refusal into
+    Then lint reports an error naming "OrderToInventory" and its source aggregate "order": no fact to translate a refusal into
     And lint exits with a non-zero status

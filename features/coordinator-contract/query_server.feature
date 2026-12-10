@@ -1,6 +1,6 @@
 Feature: Query server - reading the event store with no component behind it
   Reading the event store is its own read-only interface, separate from
-  sending commands. A coordinator offers it for its own component's domain.
+  sending commands. A coordinator offers it for its own component's aggregate.
   It can also run on its own, as a standalone query server for downstream
   readers, with no component behind it. A standalone server accepts no
   commands, and since it has no component it has no registration to judge
@@ -14,7 +14,7 @@ Feature: Query server - reading the event store with no component behind it
     When a client queries the events of order "order-1"
     Then the result carries events 0 to 3
     When a client sends an AddItem command for order "order-1" to the query server
-    Then the command is refused UNIMPLEMENTED with reason DISTRIBUTED_REASON_COMMANDS_NOT_SERVED and arg domain "order"
+    Then the command is refused UNIMPLEMENTED with reason DISTRIBUTED_REASON_COMMANDS_NOT_SERVED and arg aggregate "order"
 
   @query_server
   @C-0589

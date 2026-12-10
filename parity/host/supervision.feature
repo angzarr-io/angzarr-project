@@ -19,50 +19,50 @@ Feature: Child supervision - how a host keeps its children healthy
 
   @C-0763
   Scenario: A host checks a healthy child's health every check interval
-    Given a host supervising a child serving an aggregate component for domain "order"
+    Given a host supervising a child serving an aggregate component for aggregate "order"
     When the check interval passes
     Then the host has sent the child a gRPC health Check for the overall server
-    And a command for domain "order" is answered by the same child
+    And a command for aggregate "order" is answered by the same child
 
   @C-0764
   Scenario: A wedged child, its health watch still SERVING, is restarted once its grace has passed
-    Given a host supervising a child serving an aggregate component for domain "order"
+    Given a host supervising a child serving an aggregate component for aggregate "order"
     And the child answers no health Check, its health watch still reporting SERVING
     When the check interval passes and its Check's deadline passes
-    Then a command for domain "order" fails retryably without reaching the child
+    Then a command for aggregate "order" fails retryably without reaching the child
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
-    And a command for domain "order" is answered by the new child
+    And a command for aggregate "order" is answered by the new child
 
   @C-0765
   Scenario: A child reporting NOT_SERVING past its grace is restarted
-    Given a host supervising a child serving an aggregate component for domain "order"
+    Given a host supervising a child serving an aggregate component for aggregate "order"
     And the child's health reports NOT_SERVING
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
 
   @C-0766
   Scenario: A child healthy again within its grace is not restarted
-    Given a host supervising a child serving an aggregate component for domain "order"
+    Given a host supervising a child serving an aggregate component for aggregate "order"
     And the child answers no health Check, its health watch still reporting SERVING
     When the check interval passes and its Check's deadline passes
     And the child answers its health Check SERVING again
     And the grace passes, a check at a time
-    Then a command for domain "order" is answered by the same child
+    Then a command for aggregate "order" is answered by the same child
 
   @C-0767
   Scenario: A child restarted as often as the restart limit stays down
-    Given a host supervising a child serving an aggregate component for domain "order", its restart limit 1
+    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 1
     And every child of it answers no health Check
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
     When the grace passes, a check at a time
     Then the host has stopped the child and launched none
-    And a command for domain "order" fails retryably
+    And a command for aggregate "order" fails retryably
 
   @C-0769
   Scenario: A child healthy for the whole reset window clears its component's restart count
-    Given a host supervising a child serving an aggregate component for domain "order", its restart limit 1
+    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 1
     And every child of it answers no health Check
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
@@ -72,7 +72,7 @@ Feature: Child supervision - how a host keeps its children healthy
 
   @C-0770
   Scenario: A child unhealthy within the reset window keeps its component's restart count
-    Given a host supervising a child serving an aggregate component for domain "order", its restart limit 1
+    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 1
     And every child of it answers no health Check
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
@@ -81,8 +81,8 @@ Feature: Child supervision - how a host keeps its children healthy
 
   @C-0768
   Scenario: A command in flight on a child the host restarts fails retryably and is not sent again
-    Given a host supervising a child serving an aggregate component for domain "order"
-    And a command for domain "order" in flight that the child never answers
+    Given a host supervising a child serving an aggregate component for aggregate "order"
+    And a command for aggregate "order" in flight that the child never answers
     And the child answers no health Check, its health watch still reporting SERVING
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
@@ -94,7 +94,7 @@ Feature: Child supervision - how a host keeps its children healthy
     # Readiness is health SERVING on the path the host chose, within the
     # host's time limit for a start (decision 14.80); the fixture's start
     # limit is 5000 ms.
-    Given a host starting a child serving an aggregate component for domain "order"
+    Given a host starting a child serving an aggregate component for aggregate "order"
     And the child <behaviour>
     When the start limit passes, a check at a time
     Then the host fails the start with reason EMBEDDED_REASON_CHILD_NOT_SERVING
@@ -108,7 +108,7 @@ Feature: Child supervision - how a host keeps its children healthy
 
   @C-0870
   Scenario: A child that exits before it reports SERVING fails its start
-    Given a host starting a child serving an aggregate component for domain "order"
+    Given a host starting a child serving an aggregate component for aggregate "order"
     And the child exits with status 3 before any health Check is answered
     When the host starts the child
     Then the host fails the start with reason EMBEDDED_REASON_CHILD_NOT_SERVING

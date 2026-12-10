@@ -19,23 +19,23 @@ Feature: CommandBuilder - Fluent Command Construction
 
   @C-0303
   Scenario: Build command with all required fields
-    When I build a command for domain "orders" root "order-001"
+    When I build a command for aggregate "orders" root "order-001"
       And I set the command type to "CreateOrder"
       And I set the command payload
-    Then the built command should have domain "orders"
+    Then the built command should have aggregate "orders"
     And the built command should have root "order-001"
     And the built command should have type URL containing "CreateOrder"
 
   @C-0304
   Scenario: Build command for new aggregate (auto-generates client-side UUID)
     # Per audit decision 2026-04-27 (finding #20 / P2.4a closed):
-    # `command_new(domain)` auto-generates a fresh UUID v4 for the
+    # `command_new(aggregate)` auto-generates a fresh UUID v4 for the
     # root. Aggregate roots are always client-assigned across all
     # languages — you cannot create an aggregate without a root.
-    When I build a command for new aggregate in domain "orders"
+    When I build a command for a new root in aggregate "orders"
       And I set the command type to "CreateOrder"
       And I set the command payload
-    Then the built command should have domain "orders"
+    Then the built command should have aggregate "orders"
     And the built command should have an auto-generated UUID root
     And the auto-generated root should be a valid UUID
 
@@ -43,7 +43,7 @@ Feature: CommandBuilder - Fluent Command Construction
   Scenario: Build leaves the correlation ID unset when not provided
     # The coordinator applies the rule for an absent correlation: it is
     # the command id (itself minted as a UUIDv7 when absent).
-    When I build a command for domain "orders"
+    When I build a command for aggregate "orders"
       And I set the command type and payload
     Then the built command should have no correlation ID
 
@@ -53,14 +53,14 @@ Feature: CommandBuilder - Fluent Command Construction
 
   @C-0306
   Scenario: Build with explicit correlation ID
-    When I build a command for domain "orders"
+    When I build a command for aggregate "orders"
       And I set correlation ID to "0192f3a4-5b6c-7d8e-9f01-23456789ab01"
       And I set the command type and payload
     Then the built command should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab01"
 
   @C-0307
   Scenario: Build with an expected sequence
-    When I build a command for domain "orders" root "order-002"
+    When I build a command for aggregate "orders" root "order-002"
       And I set the expected sequence to 5
       And I set the command type and payload
     Then the built command should have expected sequence 5
@@ -70,7 +70,7 @@ Feature: CommandBuilder - Fluent Command Construction
     # Unset means the client stated none, and the command is decided on
     # the current state; the coordinator never stamps it, and there is no
     # default of 0 (decision 14.94).
-    When I build a command for domain "orders"
+    When I build a command for aggregate "orders"
       And I set the command type and payload
     Then the built command should have no expected sequence
 
@@ -80,14 +80,14 @@ Feature: CommandBuilder - Fluent Command Construction
 
   @C-0309
   Scenario: Build without command type fails
-    When I build a command for domain "orders"
+    When I build a command for aggregate "orders"
       And I do NOT set the command type
     Then building should fail
     And the error should indicate missing type URL
 
   @C-0310
   Scenario: Build without payload fails
-    When I build a command for domain "orders"
+    When I build a command for aggregate "orders"
       And I set the command type to "CreateOrder"
       And I do NOT set the payload
     Then building should fail
@@ -112,7 +112,7 @@ Feature: CommandBuilder - Fluent Command Construction
 
   @C-0312
   Scenario: Builder is immutable-friendly
-    Given a builder configured for domain "orders"
+    Given a builder configured for aggregate "orders"
     When I create two commands with different roots
     Then each command should have its own root
     And builder reuse should not cause cross-contamination
@@ -123,7 +123,7 @@ Feature: CommandBuilder - Fluent Command Construction
 
   @C-0313
   Scenario: Builder can execute directly
-    When I build and execute a command for domain "orders"
+    When I build and execute a command for aggregate "orders"
     Then the command should be sent to the gateway
     And the response should be returned
 
@@ -143,7 +143,7 @@ Feature: CommandBuilder - Fluent Command Construction
 
   @C-0575
   Scenario: A single command never gets a minted correlation ID
-    When I build one command for domain "orders"
+    When I build one command for aggregate "orders"
     Then the built command should have no correlation ID
 
   # ==========================================================================
@@ -163,13 +163,13 @@ Feature: CommandBuilder - Fluent Command Construction
   Scenario: Client provides command builder shortcut
     Given a CommandHandlerClient implementation
     When I call client.command("orders", root)
-    Then I should receive a CommandBuilder for that domain and root
+    Then I should receive a CommandBuilder for that aggregate and root
 
   @C-0318
   Scenario: Client provides command_new shortcut
     # Per finding #20 / P2.4a closed: command_new auto-generates a
     # client-side UUID v4 for the root in every language. Shortcut
-    # returns a CommandBuilder with both domain and root populated.
+    # returns a CommandBuilder with both aggregate and root populated.
     Given a CommandHandlerClient implementation
     When I call client.command_new("orders")
-    Then I should receive a CommandBuilder for that domain and an auto-generated root
+    Then I should receive a CommandBuilder for that aggregate and an auto-generated root

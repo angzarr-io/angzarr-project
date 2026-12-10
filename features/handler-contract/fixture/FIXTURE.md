@@ -8,7 +8,7 @@ libraries' process-manager tooling instead (14.74). The fixtures came from
 angzarr-router's own `conformance/`, which this replaces.
 
 - [`counter.proto`](counter.proto): the CounterAggregate (component
-  `counter`, domain `counter`, state `CounterState.count`), the OrderPolicy
+  `counter`, aggregate `counter`, state `CounterState.count`), the OrderPolicy
   (component `order-policy`, destination `inventory`; its source, `counter`,
   derived from the event it names, decision 14.78) and the CounterProjector
   (component `counter-projector`), over one `Increased` event, declared to
@@ -28,7 +28,7 @@ angzarr-router's own `conformance/`, which this replaces.
 - [`compensation.proto`](compensation.proto): the shipment process
   manager of `compensation.feature` (14.74, 14.118; the owner's ruling
   Q6): its state (the journal, folded), its own recording events and
-  ShipmentFailed, the other domains' events it handles, the commands it
+  ShipmentFailed, the other aggregates' events it handles, the commands it
   sends with their refusals, and its undos as their destinations declare
   them: ReleaseStock and RefundPayment facts, RestockItems a command (a
   step whose undo sends it is refused at registration, 14.83). Bound by the client libraries' compensation tooling

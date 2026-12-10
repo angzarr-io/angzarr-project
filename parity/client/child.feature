@@ -21,7 +21,7 @@ Feature: Child process - the launch protocol between a host and its child
 
   @C-0749
   Scenario: A child serves at the socket its parent names
-    Given a child serving an aggregate component for domain "order"
+    Given a child serving an aggregate component for aggregate "order"
     And a parent that names a socket path in ANGZARR_SOCKET
     When the parent launches the child
     Then the gRPC health service at that socket reports SERVING for the overall server
@@ -33,7 +33,7 @@ Feature: Child process - the launch protocol between a host and its child
     # The test holds the child's readiness (a client holds it its own way:
     # a readiness probe that does not pass yet), so the interleaving is
     # forced, never waited for.
-    Given a child serving an aggregate component for domain "order", its readiness held
+    Given a child serving an aggregate component for aggregate "order", its readiness held
     And a parent that names a socket path in ANGZARR_SOCKET
     When the parent launches the child
     Then the gRPC health service at that socket reports NOT_SERVING for the overall server
@@ -44,21 +44,21 @@ Feature: Child process - the launch protocol between a host and its child
   Scenario: A child's stdout carries no protocol
     # The host only drains the child's stdout, onto its own stderr
     # (decision 14.80); the shim writes nothing there of its own.
-    Given a started child serving an aggregate component for domain "order"
-    When a HandleRequest for domain "order" is sent to CommandHandlerService.Handle at its socket
+    Given a started child serving an aggregate component for aggregate "order"
+    When a HandleRequest for aggregate "order" is sent to CommandHandlerService.Handle at its socket
     And the parent closes the child's stdin
     Then the child shim has written nothing on the child's stdout
 
   @C-0752
   Scenario: Closing a child's stdin stops it and removes its socket
-    Given a started child serving an aggregate component for domain "order"
+    Given a started child serving an aggregate component for aggregate "order"
     When the parent closes the child's stdin
     Then the child exits with status 0
     And the socket file at the path the parent named no longer exists
 
   @C-0753
   Scenario: SIGTERM stops a child and removes its socket
-    Given a started child serving an aggregate component for domain "order"
+    Given a started child serving an aggregate component for aggregate "order"
     When the parent sends the child SIGTERM
     Then the child exits with status 0
     And the socket file at the path the parent named no longer exists
@@ -71,7 +71,7 @@ Feature: Child process - the launch protocol between a host and its child
 
   @C-0762
   Scenario: A child given a socket path that is not UTF-8 fails to start
-    Given a child serving an aggregate component for domain "order"
+    Given a child serving an aggregate component for aggregate "order"
     And a parent that names a socket path that is not UTF-8 in ANGZARR_SOCKET
     When the parent launches the child
     Then the child exits with a status other than 0
@@ -80,7 +80,7 @@ Feature: Child process - the launch protocol between a host and its child
   @C-0868
   Scenario: A child launched with no socket path fails to start
     # It never picks a path of its own (decision 14.80).
-    Given a child serving an aggregate component for domain "order"
+    Given a child serving an aggregate component for aggregate "order"
     And a parent that leaves ANGZARR_SOCKET unset
     When the parent launches the child
     Then the child exits with a status other than 0

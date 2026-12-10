@@ -109,7 +109,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   Scenario: A sidecar that is down stalls what needs it
     Given the "order" upcaster sidecar is configured but unreachable
     When a client sends AddItem "apple" to order "order-1" and waits for the answer
-    Then the client is answered UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, arg domain "order" and arg cause
+    Then the client is answered UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, arg aggregate "order" and arg cause
     And the "order" coordinator reports NOT_SERVING
     And nothing is recorded on order "order-1"
     And business code is not invoked

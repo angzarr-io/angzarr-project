@@ -1,7 +1,7 @@
 # Allocated: EU-1565 .. EU-1579, EU-1613
 Feature: The money ledgers
-  Two read models, each built from one domain's events (decision 14.96: the
-  examples use no multi-domain projector). The wallet ledger
+  Two read models, each built from one aggregate's events (decision 14.96: the
+  examples use no multi-aggregate projector). The wallet ledger
   (projector-wallet-ledger, served by WalletLedgerQueryService) shows each
   player's bankroll, holds, loyalty and recent results. The table ledger
   (projector-table-ledger, served by TableLedgerQueryService) shows each
@@ -10,11 +10,11 @@ Feature: The money ledgers
   Why this matters:
   - players and operators read balances without touching the wallets or
     tables themselves
-  - each ledger reads its own domain's events only, so a run of one stream
+  - each ledger reads its own aggregate's events only, so a run of one stream
     is projected on its own, in any order across streams
   - rebuilding a ledger from the same history always gives the same answer
 
-  Neither ledger pairs a transfer across the two domains. That money adds up
+  Neither ledger pairs a transfer across the two aggregates. That money adds up
   across the whole system (ledger rule L4) is an end-to-end assertion over
   both read models once a run settles
   (../blackjack-acceptance/cluster.feature, EA-0050).

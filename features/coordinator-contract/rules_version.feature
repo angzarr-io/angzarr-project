@@ -10,7 +10,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
   The coordinator alone decides whether a stored snapshot may be used. It
   offers a snapshot only when the name its state's type URL ends in is the
   registered state type name (StateDescriptor.type_name; decision 14.101)
-  and its version passes the domain's compatibility rule against
+  and its version passes the aggregate's compatibility rule against
   the registered version. By default, versions are compatible when their
   major and minor numbers are equal, ignoring one leading "v" or "V"; a
   version that is not a semantic version is compatible only with exactly
@@ -151,10 +151,10 @@ Feature: Rules version - recording who decided, and choosing snapshots
       | vv1.4.2       | vv1.4.2          | offered     |
 
   # ===========================================================================
-  # Choosing a snapshot: a domain's own rule
+  # Choosing a snapshot: an aggregate's own rule
   # ===========================================================================
 
-  # C-0527 to C-0530 (a domain's snapshot accept and reject patterns, and
+  # C-0527 to C-0530 (an aggregate's snapshot accept and reject patterns, and
   # a pattern refused when the configuration loads) are retired: a
   # snapshot passes the default rule or none (decision 14.66).
 
@@ -275,7 +275,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
   @snapshot_source
   @C-0569
   Scenario: By default only the newest snapshot is kept
-    Given the "order" domain has the default snapshot storage policy
+    Given the "order" aggregate has the default snapshot storage policy
     When business code answers three AddItem commands for order "order-1"
     Then order "order-1" has exactly one stored snapshot
     And it is the state returned with the third answer

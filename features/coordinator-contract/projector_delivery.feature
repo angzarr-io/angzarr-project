@@ -1,7 +1,7 @@
 Feature: Projector delivery - runs per stream, marked only after an affirmative answer
   A projector is handed a run of one stream's events, in sequence order,
   upcast (ProjectorService.Project; decision 14.78). A projector over
-  several domains receives each stream's run independently, in any order
+  several aggregates receives each stream's run independently, in any order
   across streams: there is no cross-stream order (decision 14.96). The
   coordinator records a run's position (its processed state, decision
   14.68) ONLY after the projector's affirmative ProjectResponse: an error
@@ -17,7 +17,7 @@ Feature: Projector delivery - runs per stream, marked only after an affirmative 
   configured sinks like main's (decision 14.107).
 
   Background:
-    Given a projector "OrderSummary" of domain "order"
+    Given a projector "OrderSummary" of aggregate "order"
     And order "0192a6b0-0000-7000-8000-000000000070" holds events at sequences 0 to 4
 
   @projector_delivery
@@ -54,8 +54,8 @@ Feature: Projector delivery - runs per stream, marked only after an affirmative 
 
   @projector_delivery
   @C-0840
-  Scenario: A projector over two domains receives each stream's run on its own, with no cross-stream order
-    Given a projector "AuditLog" of domains "order" and "payment"
+  Scenario: A projector over two aggregates receives each stream's run on its own, with no cross-stream order
+    Given a projector "AuditLog" of aggregates "order" and "payment"
     And order "0192a6b0-0000-7000-8000-000000000070" and payment "0192a6b0-0000-7000-8000-000000000071" each record events
     When the coordinator delivers to "AuditLog"
     Then each Project call holds pages of one stream only, in sequence order

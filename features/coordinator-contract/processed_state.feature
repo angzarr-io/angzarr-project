@@ -21,13 +21,13 @@ Feature: Processed state - what a projector or a policy has processed outlives a
 
   @C-0771
   Scenario: A projector's record of a stream outlives the stream's purge
-    Given a projector "OrderSummary" of domain "order" that has processed order "order-1" to sequence 3
+    Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     When order "order-1" is purged
     Then the record of "OrderSummary" still holds order "order-1" at sequence 3
 
   @C-0772
   Scenario: A stream purged while no catch-up ran is handed its tombstone at the next one
-    Given a projector "OrderSummary" of domain "order" that has processed order "order-1" to sequence 3
+    Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     And order "order-1" is purged while "OrderSummary" is not running
     When "OrderSummary" catches up
     Then "OrderSummary" is handed the tombstone of order "order-1" at sequence 3
@@ -36,7 +36,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
   @C-0773
   Scenario: A policy's driver is not called for a purged source stream's tombstone
     # React takes one trigger event (decision 46, Q3); a tombstone is no
-    # event of the domain, so the policy is not called for it.
+    # event of the aggregate, so the policy is not called for it.
     Given a policy "OrderFulfillment" translating from "order" to "inventory" that has processed order "order-1" to sequence 2
     And order "order-1" is purged while "OrderFulfillment" is not running
     When "OrderFulfillment" catches up
@@ -45,7 +45,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
 
   @C-0774
   Scenario: A stream the record holds and the store still lists is not gone
-    Given a projector "OrderSummary" of domain "order" that has processed order "order-1" to sequence 3
+    Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     When "OrderSummary" catches up
     Then "OrderSummary" is handed nothing of order "order-1"
     And the record of "OrderSummary" still holds order "order-1" at sequence 3

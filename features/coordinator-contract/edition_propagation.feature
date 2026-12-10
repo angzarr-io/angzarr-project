@@ -1,9 +1,9 @@
-# Coordinator-contract feature: edition propagation across cross-domain
+# Coordinator-contract feature: edition propagation across cross-aggregate
 # emissions. When a policy reacts to an event in edition X, its
 # coordinator stamps edition X onto every output it addresses (a policy's
 # commands and facts, and its refusal facts): an Output carries only a root
 # and a payload, so a policy cannot name an edition (decision 14.78). A
-# process manager's events land in its input's edition, like any domain's;
+# process manager's events land in its input's edition, like any aggregate's;
 # a handler answers payloads only, so it cannot name a cover either.
 #
 # The edition is stamped, never a fork: every stream an edition holds is
@@ -12,19 +12,19 @@
 # 14.107; edition_forks.feature). So each destination below is forked in
 # the edition first.
 #
-# A process manager is a domain (decision 14.31): its inputs are commands
+# A process manager is an aggregate (decision 14.31): its inputs are commands
 # and facts (from policies, in their trigger's edition, or from outside),
-# and its events land in its input's edition, like any domain's.
+# and its events land in its input's edition, like any aggregate's.
 #
 # Coverage in core: Rust unit tests in
 # src/orchestration/saga/local/tests.rs (C-0138..C-0142) and
 # src/orchestration/process_manager/local/tests.rs (C-0144, before decision
 # 14.31).
-Feature: Edition propagation across cross-domain emissions
+Feature: Edition propagation across cross-aggregate emissions
   As a policy / process-manager author
   I want the framework to guarantee that emitted commands, facts and events
   inherit the source / trigger cover's edition
-  So that timeline consistency holds across cross-domain boundaries
+  So that timeline consistency holds across cross-aggregate boundaries
   without requiring me to manually stamp every outgoing cover
 
   # ---------------------------------------------------------------
@@ -74,7 +74,7 @@ Feature: Edition propagation across cross-domain emissions
 
   @C-0144
   Scenario: A PM's events land in its triggering event's edition
-    Given a process manager "Fulfillment" owning domain "fulfillment"
+    Given a process manager "Fulfillment" owning aggregate "fulfillment"
     And the PM records an OrderTracked event on an OrderPlaced event
     And the PM's stream is forked in edition "speculative"
     And the OrderPlaced event's cover has edition "speculative"

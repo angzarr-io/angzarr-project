@@ -130,9 +130,9 @@ Feature: Querying aggregate event histories
   # ==========================================================================
 
   @C-0244
-  Scenario: A query with an empty domain is refused
-    When I query events with empty domain
-    Then the query is refused because a domain is required
+  Scenario: A query with an empty aggregate is refused
+    When I query events with empty aggregate
+    Then the query is refused because an aggregate is required
 
   @C-0245
   Scenario: A query fails clearly when the backend is unreachable

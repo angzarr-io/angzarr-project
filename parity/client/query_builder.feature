@@ -16,15 +16,15 @@ Feature: QueryBuilder - Fluent Query Construction
   # ==========================================================================
 
   @C-0385
-  Scenario: Build query with domain and root
-    When I build a query for domain "orders" root "order-001"
-    Then the built query should have domain "orders"
+  Scenario: Build query with aggregate and root
+    When I build a query for aggregate "orders" root "order-001"
+    Then the built query should have aggregate "orders"
     And the built query should have root "order-001"
 
   @C-0386
-  Scenario: Build query for domain only
-    When I build a query for domain "orders" without root
-    Then the built query should have domain "orders"
+  Scenario: Build query for aggregate only
+    When I build a query for aggregate "orders" without root
+    Then the built query should have aggregate "orders"
     And the built query should have no root
 
   # ==========================================================================
@@ -33,7 +33,7 @@ Feature: QueryBuilder - Fluent Query Construction
 
   @C-0387
   Scenario: Build query with lower bound range
-    When I build a query for domain "orders" root "order-002"
+    When I build a query for aggregate "orders" root "order-002"
       And I set range from 10
     Then the built query should have range selection
     And the range lower bound should be 10
@@ -41,7 +41,7 @@ Feature: QueryBuilder - Fluent Query Construction
 
   @C-0388
   Scenario: Build query with bounded range
-    When I build a query for domain "orders" root "order-003"
+    When I build a query for aggregate "orders" root "order-003"
       And I set range from 5 to 15
     Then the built query should have range selection
     And the range lower bound should be 5
@@ -53,21 +53,21 @@ Feature: QueryBuilder - Fluent Query Construction
 
   @C-0389
   Scenario: Build query as of sequence
-    When I build a query for domain "orders" root "order-004"
+    When I build a query for aggregate "orders" root "order-004"
       And I set as_of_sequence to 42
     Then the built query should have temporal selection
     And the point_in_time should be sequence 42
 
   @C-0390
   Scenario: Build query as of timestamp
-    When I build a query for domain "orders" root "order-005"
+    When I build a query for aggregate "orders" root "order-005"
       And I set as_of_time to "2024-01-15T10:30:00Z"
     Then the built query should have temporal selection
     And the point_in_time should be the parsed timestamp
 
   @C-0391
   Scenario: Build query with invalid timestamp fails
-    When I build a query for domain "orders"
+    When I build a query for aggregate "orders"
       And I set as_of_time to "not-a-timestamp"
     Then query building should fail
     And the error should indicate invalid timestamp
@@ -78,14 +78,14 @@ Feature: QueryBuilder - Fluent Query Construction
 
   @C-0392
   Scenario: Build query by correlation ID
-    When I build a query for domain "orders"
+    When I build a query for aggregate "orders"
       And I set by_correlation_id to "0192f3a4-5b6c-7d8e-9f01-23456789ab03"
     Then the built query should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab03"
     And the built query should have no root
 
   @C-0393
   Scenario: Correlation ID clears root
-    When I build a query for domain "orders" root "order-006"
+    When I build a query for aggregate "orders" root "order-006"
       And I set by_correlation_id to "0192f3a4-5b6c-7d8e-9f01-23456789ab04"
     Then the built query should have no root
     And the built query should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab04"
@@ -96,13 +96,13 @@ Feature: QueryBuilder - Fluent Query Construction
 
   @C-0394
   Scenario: Build query for specific edition
-    When I build a query for domain "orders" root "order-007"
+    When I build a query for aggregate "orders" root "order-007"
       And I set edition to "test-branch"
     Then the built query should have edition "test-branch"
 
   @C-0395
   Scenario: Build query without edition uses main timeline
-    When I build a query for domain "orders" root "order-008"
+    When I build a query for aggregate "orders" root "order-008"
     Then the built query should have no edition
     And the query should target main timeline
 
@@ -139,13 +139,13 @@ Feature: QueryBuilder - Fluent Query Construction
 
   @C-0398
   Scenario: Builder get_events executes and returns EventBook
-    When I build and get_events for domain "orders" root "order-009"
+    When I build and get_events for aggregate "orders" root "order-009"
     Then the query should be sent to the query service
     And an EventBook should be returned
 
   @C-0399
   Scenario: Builder get_pages returns just the pages
-    When I build and get_pages for domain "orders" root "order-010"
+    When I build and get_pages for aggregate "orders" root "order-010"
     Then only the event pages should be returned
     And the EventBook metadata should be stripped
 
@@ -157,7 +157,7 @@ Feature: QueryBuilder - Fluent Query Construction
   Scenario: Client provides query builder shortcut
     Given a QueryClient implementation
     When I call client.query("orders", root)
-    Then I should receive a QueryBuilder for that domain and root
+    Then I should receive a QueryBuilder for that aggregate and root
 
   @C-0401
   Scenario: Client provides query_domain shortcut

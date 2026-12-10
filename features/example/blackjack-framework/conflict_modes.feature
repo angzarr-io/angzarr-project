@@ -1,6 +1,6 @@
 # Allocated: EU-1620 .. EU-1639
 Feature: A lobby profile edited from stale screens
-  A person's lobby profile (the "lobby" domain, rooted at their player
+  A person's lobby profile (the "lobby" aggregate, rooted at their player
   root) holds their preferred seat and their favourite tables, in their
   order. They edit it from a settings screen, which sends what it showed
   as the expected sequence, so two screens open at once decide from views

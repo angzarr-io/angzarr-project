@@ -1,8 +1,8 @@
 # Allocated: EU-1400 .. EU-1439
 Feature: Wallet
-  A person's wallet (the "wallet" domain; decision 14.38) holds every chip
+  A person's wallet (the "wallet" aggregate; decision 14.38) holds every chip
   that is not on a table. Their player, the bot that decides their moves,
-  is the "player" domain and shares the wallet's root (see
+  is the "player" aggregate and shares the wallet's root (see
   blackjack-framework/bot_play.feature). Money reaches
   a table in two steps: first part of the bankroll is held for a specific
   table, then the hold is spent once the table has the chips. A hold that

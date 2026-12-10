@@ -11,7 +11,7 @@ and a **bad** example. When a reviewer cites a rule, they cite the number.
 
 ## 1. Entities are quoted proper nouns
 
-Name aggregates, policies, domains, tables, players as quoted strings.
+Name aggregates, policies, tables, players as quoted strings.
 
 **Rationale:** easy to grep; consistent parameterization; avoids collisions
 between step words and identifiers.
@@ -21,10 +21,10 @@ between step words and identifiers.
 
 ## 2. Types are unquoted, in the code's native casing
 
-Commands/events use PascalCase; domains use lowercase quoted strings.
+Commands/events use PascalCase; aggregates use lowercase quoted strings.
 
-- Good: `domain "order"`, command `CreateOrder`, event `OrderCreated`
-- Bad: `domain Order`, command `"CreateOrder"`, event `order_created`
+- Good: `aggregate "order"`, command `CreateOrder`, event `OrderCreated`
+- Bad: `aggregate Order`, command `"CreateOrder"`, event `order_created`
 
 ## 3. Given/When/Then semantics
 
@@ -56,7 +56,7 @@ Keep the style consistent within one feature file.
 
 - `emits` — handler returned this output
 - `has` — observable state reflects this
-- `triggers` — cross-domain chain occurred (acceptance)
+- `triggers` — cross-aggregate chain occurred (acceptance)
 
 - Good: `Then the policy emits a RecordRoundResult fact`, `Then Alice has stack 495`
 - Bad: `Then Alice emits stack 495`, `Then the policy has a RecordRoundResult`
@@ -90,8 +90,8 @@ scenarios in main without a tracking issue.
 
 ## 11. Scenario titles are present-tense behavior claims
 
-- Good: `Policy produces a command for the target domain`
-- Bad: `Producing a command for the target domain` / `Test policy output`
+- Good: `Policy produces a command for the target aggregate`
+- Bad: `Producing a command for the target aggregate` / `Test policy output`
 
 ## 12. Domain vocabulary is tier-bound
 

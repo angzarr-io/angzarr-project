@@ -9,7 +9,7 @@ import "io/angzarr/v1/options.proto";
 // harness. Three components are declared here over one event so the
 // multi-consumer model is exercised hard — Increased folds into the aggregate,
 // folds the projector, AND triggers the policy. (No process manager: since
-// decision 14.31 a process manager is a domain fed commands by policies, with no
+// decision 14.31 a process manager is an aggregate fed commands by policies, with no
 // triggers.) The declarations follow options.proto (decisions 14.78, 14.87,
 // 14.91 and 14.95): one required component_name, the kind a oneof, sources
 // derived from the events named (so Increased's owner, the aggregate, makes
@@ -67,11 +67,11 @@ message Reserve {}
 
 // --- aggregate ---
 
-// CounterAggregate (domain "counter").
+// CounterAggregate (aggregate "counter").
 message CounterState {
   option (io.angzarr.v1.component) = {
     component_name: "counter"
-    aggregate: {domain: "counter"}
+    aggregate: {aggregate: "counter"}
   };
   uint32 count = 1;
 }
@@ -85,13 +85,13 @@ message CounterState {
 message OrderPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "order-policy"
-    policy: {output_domain: "inventory"}
+    policy: {output_aggregate: "inventory"}
   };
 }
 
 // --- projector ---
 
-// CounterProjector folds each Increased over the "counter" domain (its source,
+// CounterProjector folds each Increased over the "counter" aggregate (its source,
 // derived from the event it names) into a count and answers a projection
 // carrying that count.
 message CounterProjectorState {

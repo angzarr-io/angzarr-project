@@ -23,7 +23,7 @@ Feature: Policy facts - a policy emits what its destination declares
   A fact Record rejects as malformed is not a failure to retry but the
   policy's bad output: its trigger follows the policy's bug rule, as any
   output its destination refuses as a bug (C-0978), and the fact itself is
-  never dead-lettered. A policy may address its own domain, at
+  never dead-lettered. A policy may address its own aggregate, at
   another root, never its trigger's own stream (decision 14.71).
   The correlation ids below are UUIDs, as in every scenario (decision
   14.18).
@@ -97,8 +97,8 @@ Feature: Policy facts - a policy emits what its destination declares
 
   @policy_facts
   @C-0780
-  Scenario: A policy may address its own domain, at another root
-    # Owner's ruling (decision 14.69): a same-domain policy is allowed.
+  Scenario: A policy may address its own aggregate, at another root
+    # Owner's ruling (decision 14.69): a same-aggregate policy is allowed.
     Given a policy "OrderToOrder" translating from "order" to "order" that sends AddItem to "order" "order-2" on OrderPlaced
     When an OrderPlaced event is recorded for order "order-1"
     Then "order" "order-2" handles AddItem
@@ -107,10 +107,10 @@ Feature: Policy facts - a policy emits what its destination declares
   @policy_facts
   @C-0784
   Scenario Outline: A policy's output addressed to its trigger's own stream is a policy bug
-    # Owner's ruling (decision 14.71): a same-domain policy is allowed, as
-    # long as it never addresses its trigger's exact stream (its domain,
+    # Owner's ruling (decision 14.71): a same-aggregate policy is allowed, as
+    # long as it never addresses its trigger's exact stream (its aggregate,
     # its root, and its edition, which every output is stamped with). Its
-    # own domain at another root stays allowed (C-0780).
+    # own aggregate at another root stays allowed (C-0780).
     Given "order" "order-1" is forked into edition "what-if"
     And a policy "OrderToOrder" translating from "order" to "order" that sends AddItem as a <arm> to "order" "order-1" on OrderPlaced
     When an OrderPlaced event is recorded for order "order-1" <timeline>

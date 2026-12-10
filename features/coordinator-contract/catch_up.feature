@@ -10,7 +10,7 @@ Feature: Catch-up then live - an event handler joins without gap or duplicate
   across streams. See docs/design/cross-process-delivery.md.
 
   Background:
-    Given a projector "OrderSummary" of domain "order"
+    Given a projector "OrderSummary" of aggregate "order"
     And order "0192a6b0-0000-7000-8000-000000000090" holds events at sequences 0 to 4
 
   @catch_up
@@ -38,8 +38,8 @@ Feature: Catch-up then live - an event handler joins without gap or duplicate
 
   @catch_up
   @C-0961
-  Scenario: A handler over several domains is caught up on each source stream independently
-    Given a process manager "Fulfillment" handling events of domains "order" and "payment"
+  Scenario: A handler over several aggregates is caught up on each source stream independently
+    Given a process manager "Fulfillment" handling events of aggregates "order" and "payment"
     And payment "0192a6b0-0000-7000-8000-000000000091" holds events at sequences 0 and 1
     When the coordinator starts "Fulfillment" with no position recorded
     Then "Fulfillment" is handed every event of order "0192a6b0-0000-7000-8000-000000000090" and of payment "0192a6b0-0000-7000-8000-000000000091", each stream in sequence order

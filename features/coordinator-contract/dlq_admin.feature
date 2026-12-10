@@ -21,14 +21,14 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
 
   Background:
     Given a distributed deployment whose dead-letter admin store holds:
-      | id | domain | why                                                                |
+      | id | aggregate | why                                                                |
       | 7  | order  | reason ANGZARR_REASON_RETRY_CAP_EXHAUSTED                           |
       | 8  | wallet | refusal InsufficientFunds with available 200 and requested 500     |
 
   @C-0802
   Scenario: GetDeadLetter answers the stored entry itself, its why mirrored
     When the operator gets dead letter 8
-    Then the answer is the StoredDeadLetter with id 8 and domain "wallet"
+    Then the answer is the StoredDeadLetter with id 8 and aggregate "wallet"
     And its why is the refusal arm, the InsufficientFunds refusal object packed
     And its payload is the DeadLetterEnvelope exactly as the publisher wrote it
 
@@ -58,7 +58,7 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
 
     Examples:
       | request                                      | field      |
-      | the filter domain = "order" OR              | filter     |
+      | the filter aggregate = "order" OR              | filter     |
       | the filter correlation_id = "not-a-uuid"   | filter     |
       | the page token "garbage"                   | page_token |
 

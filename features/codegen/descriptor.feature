@@ -2,11 +2,11 @@ Feature: The generated component descriptor
   angzarr-cli generates a component's whole ComponentDescriptor at build
   time from its protos: its name and, in the arm of its kind (the
   descriptor's kind oneof, decision 14.78), what that kind has: an
-  aggregate's domain, state, commands (each with its conflict mode and
+  aggregate component's aggregate name, state, commands (each with its conflict mode and
   refusals) and events (each with the events it commutes with); a process
-  manager's domain, state, derived input domains, starting events and
-  sends; a policy's derived input domains, its output domain and its sends;
-  a projector's derived input domains; with the build's baked-in version as
+  manager's aggregate, state, derived input aggregates, starting events and
+  sends; a policy's derived input aggregates, its output aggregate and its sends;
+  a projector's derived input aggregates; with the build's baked-in version as
   its rules version. The coordinator checks answers against it: a refusal
   a command does not list, an output a handler's sends does not list, a
   stale command by its conflict mode (decisions 14.122, 14.124, 14.126). Types are named by their fully-qualified NAME, never a
@@ -19,11 +19,11 @@ Feature: The generated component descriptor
   @descriptor
   @C-0535
   Scenario: The generated descriptor carries the build version and the state type's name
-    Given an aggregate component "order" owning domain "order" whose state message is "orders.v1.OrderState"
+    Given an aggregate component "order" owning aggregate "order" whose state message is "orders.v1.OrderState"
     And the business binary is built as version "1.4.2+build.7"
     When the component's descriptor is generated
     Then the descriptor carries rules version "1.4.2+build.7"
-    And its aggregate arm carries domain "order" and state type_name "orders.v1.OrderState"
+    And its aggregate arm carries aggregate "order" and state type_name "orders.v1.OrderState"
 
   @descriptor
   @C-0565
@@ -31,22 +31,22 @@ Feature: The generated component descriptor
     Given an "order" business binary built as version "1.4.2+build.7" from its generated descriptor
     When the coordinator asks the "order" business binary to describe its component
     Then the answer describes one component:
-      | name  | kind      | domain | rules version | state type_name      |
+      | name  | kind      | aggregate | rules version | state type_name      |
       | order | aggregate | order  | 1.4.2+build.7 | orders.v1.OrderState |
     And the answer is the generated descriptor, unchanged
     And business code is not invoked
 
   @descriptor
   @C-1033
-  Scenario: A policy's descriptor names its derived input domains, its one output domain and what it sends
+  Scenario: A policy's descriptor names its derived input aggregates, its one output aggregate and what it sends
     # Every event handler may have several sources (decision 14.118); sends
     # is declared (decision 14.126).
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And an aggregate "ReturnsState" owning domain "returns" that folds "returns.ReturnReceived"
-    And a policy "to-inventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced" and "returns.ReturnReceived"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "ReturnsState" owning aggregate "returns" that folds "returns.ReturnReceived"
+    And a policy "to-inventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and "returns.ReturnReceived"
     And its sends lists "inventory.ReserveStock"
     When the component's descriptor is generated
-    Then the descriptor's policy arm carries input_domains "order" and "returns", output_domain "inventory" and sends "inventory.ReserveStock"
+    Then the descriptor's policy arm carries input_aggregates "order" and "returns", output_aggregate "inventory" and sends "inventory.ReserveStock"
     And the descriptor has no aggregate, process_manager or projector arm
 
   @descriptor
@@ -55,7 +55,7 @@ Feature: The generated component descriptor
     # The kind is a oneof (decision 14.78): nothing can be set on a kind
     # that may not have it. A projector names at least one event (C-0855),
     # here "order.OrderPlaced", which the order aggregate folds, so its
-    # input_domains is "order".
+    # input_aggregates is "order".
     Given <kind> component "<name>" <names>
     When the component's descriptor is generated
     Then the descriptor's <arm> arm is set, carrying <carries>
@@ -63,21 +63,21 @@ Feature: The generated component descriptor
 
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
-      | an aggregate      | order                |                                                | aggregate       | domain and state                 |
-      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | domain, state, input_domains, starting_types and sends |
-      | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_domains only               |
+      | an aggregate      | order                |                                                | aggregate       | aggregate name and state            |
+      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | aggregate, state, input_aggregates, starting_types and sends |
+      | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_aggregates only               |
 
   @descriptor
   @C-1034
-  Scenario: A process manager's descriptor names its own domain, its sources, its starting events and what it sends
+  Scenario: A process manager's descriptor names its own aggregate, its sources, its starting events and what it sends
     # A process manager takes events only (decision 14.118): its starting
     # types are events it handles, and its sources are derived from them.
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And a process manager "fulfillment" owning domain "fulfillment" whose state message is "fulfillment.v1.FulfillmentState"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And a process manager "fulfillment" owning aggregate "fulfillment" whose state message is "fulfillment.v1.FulfillmentState"
     And an (event) entry for "order.OrderPlaced" naming "fulfillment"
     And "fulfillment" declares starting_types "order.OrderPlaced" and sends "inventory.ReserveStock"
     When the component's descriptor is generated
-    Then its process_manager arm carries domain "fulfillment" and input_domains "order"
+    Then its process_manager arm carries aggregate "fulfillment" and input_aggregates "order"
     And its state type_name is "fulfillment.v1.FulfillmentState"
     And its starting_types are "order.OrderPlaced", a name with no type URL prefix
     And its sends are "inventory.ReserveStock"
@@ -87,7 +87,7 @@ Feature: The generated component descriptor
   Scenario: An aggregate's descriptor names each command's conflict mode and refusals, and each event's commuting events
     # The coordinator judges a stale command and checks a refusal from
     # these (decisions 14.122, 14.124).
-    Given an aggregate "OrderState" owning domain "order"
+    Given an aggregate component "OrderState" owning aggregate "order"
     And a command "order.AddItem" for "OrderState" naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
     And a command "order.CloseOrder" for "OrderState" naming no conflict mode
     And the event "order.ItemAdded", folded by "OrderState", declaring it commutes with "order.OrderNoteAdded"
@@ -98,11 +98,11 @@ Feature: The generated component descriptor
 
   @descriptor
   @C-0867
-  Scenario: A projector's descriptor lists each domain whose events it names
-    # Derived from the events it names (decision 14.78); no wildcard domain
+  Scenario: A projector's descriptor lists each aggregate whose events it names
+    # Derived from the events it names (decision 14.78); no wildcard aggregate
     # (decision 14.53).
-    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And an aggregate "PaymentState" owning domain "payment" that folds "payment.PaymentCaptured"
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
     And a projector "projector-billing" whose (event) entries name "order.OrderPlaced" and "payment.PaymentCaptured"
     When the component's descriptor is generated
-    Then its projector arm lists input_domains "order" and "payment"
+    Then its projector arm lists input_aggregates "order" and "payment"

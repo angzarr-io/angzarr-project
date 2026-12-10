@@ -10,12 +10,12 @@ import "io/angzarr/v1/options.proto";
 // the shipment process manager's steps by hand, with each language's
 // compensation tooling, and runs its rollback.
 //
-// The shipment process manager (domain "shipment") handles events only and
+// The shipment process manager (aggregate "shipment") handles events only and
 // has two steps, in order:
 //   reserve stock  - sends ReserveStock; completed by the inventory's
 //                    StockReserved, recorded as ReservationRecorded; undone
 //                    by the fact ReleaseStock;
-//   charge payment - sends ChargePayment; completed by the payment domain's
+//   charge payment - sends ChargePayment; completed by the payment aggregate's
 //                    PaymentCharged, recorded as ChargeRecorded; undone by
 //                    the fact RefundPayment.
 // ShipmentFailed is its failed event. An undo must be a fact (decision
@@ -43,17 +43,17 @@ message ShipmentFailed {
   string reason = 1;
 }
 
-// --- the events of other domains it handles ---
+// --- the events of other aggregates it handles ---
 
 // The inventory's: "reserve stock" completed.
 message StockReserved {
   string reservation_id = 1;
 }
-// The payment domain's: "charge payment" completed.
+// The payment aggregate's: "charge payment" completed.
 message PaymentCharged {
   string charge_id = 1;
 }
-// The shipping domain's: the shipment cannot finish.
+// The shipping aggregate's: the shipment cannot finish.
 message AddressUndeliverable {}
 
 // --- the commands it sends, and their refusals ---
@@ -93,7 +93,7 @@ message RestockItems {
   string reservation_id = 1;
 }
 
-// The payment domain's: a fact.
+// The payment aggregate's: a fact.
 message RefundPayment {
   option (io.angzarr.v1.fact) = {
     component: "test.compensation.PaymentState"

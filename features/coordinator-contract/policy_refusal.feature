@@ -1,13 +1,13 @@
-Feature: Policy refusals - a refused command becomes one fact for the policy's own source domain
+Feature: Policy refusals - a refused command becomes one fact for the policy's own source aggregate
   A policy's target refuses a policy's command the way it refuses any
   command: an OK answer whose refused arm carries a TYPED refusal of its own
-  domain, one of the command's refuses types, and it records nothing
+  aggregate, one of the command's refuses types, and it records nothing
   (decision 14.124). A business refusal is final and never retried. There
   is ONE refusal path (decision 46 #5): the policy's coordinator calls
   PolicyService.ReactToRefusal with the triggering event, the refused command as
   it was sent (a CommandBook whose provenance is produced) and the typed
   refusal, read from the answer's body. The policy's one refusal callback
-  (decision 14.126) answers one fact of the policy's own source domain,
+  (decision 14.126) answers one fact of the policy's own source aggregate,
   payload only. The coordinator addresses it to the trigger's exact stream
   and records it through Record as a produced fact whose fact_id is the
   refused command's id. A status is never a refusal and never reaches

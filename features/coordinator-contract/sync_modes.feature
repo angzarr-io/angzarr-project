@@ -18,8 +18,8 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   The synchronous forms take the registered names of the projectors to wait
   for (decision 14.107). The list is required: an empty one is
   INVALID_ARGUMENT ANGZARR_REASON_SYNC_NO_PROJECTORS, and a named projector
-  not subscribed to the input's domain, an unknown name included, is
-  INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED (args domain,
+  not subscribed to the input's aggregate, an unknown name included, is
+  INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED (args aggregate,
   projector), both before anything runs. A name listed twice is waited for
   once. A named projector that fails after the decision commits fails the
   whole call UNAVAILABLE ANGZARR_REASON_SYNC_PROJECTION_FAILED (args stream,
@@ -114,9 +114,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And no events are persisted
 
   @C-0810
-  Scenario Outline: A synchronous call naming a projector not subscribed to the input's domain is refused before anything runs
+  Scenario Outline: A synchronous call naming a projector not subscribed to the input's aggregate is refused before anything runs
     When a CreateOrder command is sent through HandleSync naming the projectors "OrderSummary" and "<projector>"
-    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED, arg domain "order" and arg projector "<projector>"
+    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED, arg aggregate "order" and arg projector "<projector>"
     And business code is not invoked
     And no events are persisted
 

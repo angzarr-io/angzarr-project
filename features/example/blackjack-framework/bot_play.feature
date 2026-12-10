@@ -1,8 +1,8 @@
 # Allocated: EU-1600 .. EU-1619
 Feature: A player bot plays a seat
-  Each person has a player, the "player" domain: a bot that decides their
+  Each person has a player, the "player" aggregate: a bot that decides their
   moves and keeps what it has seen (decision 14.38). It is an aggregate, not
-  a translator, so it can learn later. Their wallet, the "wallet" domain,
+  a translator, so it can learn later. Their wallet, the "wallet" aggregate,
   shares the player's root. The table never calls the player and the player
   never calls the table: two translators carry the turn across.
 

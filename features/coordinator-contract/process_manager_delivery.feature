@@ -1,5 +1,5 @@
 Feature: Process manager delivery - an event handler with its own state and its own stream
-  A process manager handles EVENTS ONLY, from one or more source domains,
+  A process manager handles EVENTS ONLY, from one or more source aggregates,
   and never takes a command or a fact (decision 14.118). It is handed one
   stream's book of events with its instance's state, and answers its own
   events, recorded on its own stream, and the commands and facts it sends,
@@ -16,12 +16,12 @@ Feature: Process manager delivery - an event handler with its own state and its 
   UUIDs, as in every scenario (decision 14.18).
 
   Background:
-    Given a process manager "Fulfillment" owning domain "fulfillment", handling OrderPlaced of "order" and PaymentCaptured of "payment"
+    Given a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced of "order" and PaymentCaptured of "payment"
     And its starting_types lists OrderPlaced
 
   @process_manager
   @C-0997
-  Scenario: Events of several domains reach the one instance of their correlation, with its state
+  Scenario: Events of several aggregates reach the one instance of their correlation, with its state
     Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000010" in state "awaiting payment"
     When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000010"
     Then "Fulfillment" is handed that PaymentCaptured event with its state "awaiting payment"
@@ -51,7 +51,7 @@ Feature: Process manager delivery - an event handler with its own state and its 
   @process_manager
   @C-0578
   Scenario: Two process managers handling one event each get their own delivery and state
-    Given a process manager "Billing" owning domain "billing", handling OrderPlaced of "order"
+    Given a process manager "Billing" owning aggregate "billing", handling OrderPlaced of "order"
     And "Fulfillment" is in state "awaiting stock" and "Billing" in state "awaiting payment" for correlation "0192a6b0-0000-7000-8000-000000000012"
     When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000012"
     Then "Fulfillment" is handed it with its state "awaiting stock" and "Billing" with its state "awaiting payment"
@@ -118,8 +118,8 @@ Feature: Process manager delivery - an event handler with its own state and its 
 
   @process_manager @pm_output
   @C-0603
-  Scenario: A process manager's own events reach other handlers like any domain's
+  Scenario: A process manager's own events reach other handlers like any aggregate's
     Given "Fulfillment" answers OrderPlaced with a ShipmentRequested event
-    And a projector "FulfillmentBoard" of domain "fulfillment"
+    And a projector "FulfillmentBoard" of aggregate "fulfillment"
     When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-00000000001a"
     Then "FulfillmentBoard" is handed the ShipmentRequested event of stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001a"

@@ -28,7 +28,7 @@ Feature: Executing commands against aggregates
   # docs:start:client_command
   @C-0191
   Scenario: Executing a command on a brand-new aggregate
-    Given a new aggregate root in domain "orders"
+    Given a new root in aggregate "orders"
     When I send a "CreateOrder" command with data "customer-123"
     Then the command is accepted
     And a single "OrderCreated" event is recorded
@@ -42,7 +42,7 @@ Feature: Executing commands against aggregates
 
   @C-0193
   Scenario: Commands carry a correlation ID through to their events
-    Given a new aggregate root in domain "orders"
+    Given a new root in aggregate "orders"
     When I send a command tagged with correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab02"
     Then the command is accepted
     And the resulting events carry correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab02"
@@ -91,15 +91,15 @@ Feature: Executing commands against aggregates
 
   @C-0197
   Scenario: A command sent with handle_async returns before it is decided
-    Given a new aggregate root in domain "orders"
+    Given a new root in aggregate "orders"
     When I send a command with handle_async
     Then the call returns without the command's events
     And the response returns before any projectors have caught up
 
   @C-0198
   Scenario: A command sent with handle_sync waits for the projectors it names
-    Given a new aggregate root in domain "orders"
-    And a projector "order-summary" subscribed to the "orders" domain
+    Given a new root in aggregate "orders"
+    And a projector "order-summary" subscribed to the "orders" aggregate
     When I send a command with handle_sync naming projector "order-summary"
     Then the response carries one projection, from "order-summary", covering the command's events
 
@@ -115,15 +115,15 @@ Feature: Executing commands against aggregates
 
   @C-0201
   Scenario: A command missing required fields is refused with the field name
-    Given a new aggregate root in domain "orders"
+    Given a new root in aggregate "orders"
     When I send a command missing required fields
     Then the command is refused as invalid
     And the refusal names the missing field
 
   @C-0202
-  Scenario: A command for an unknown domain is refused
-    When I send a command to domain "nonexistent"
-    Then the command is refused because the domain is unknown
+  Scenario: A command for an unknown aggregate is refused
+    When I send a command to aggregate "nonexistent"
+    Then the command is refused because the aggregate is unknown
 
   # ==========================================================================
   # Multi-Event Commands
@@ -165,13 +165,13 @@ Feature: Executing commands against aggregates
 
   @C-0207
   Scenario: The first command on an aggregate creates it
-    Given no aggregate exists for domain "orders" root "order-new"
+    Given no stream exists for aggregate "orders" root "order-new"
     When I send a "CreateOrder" command for root "order-new" at sequence 0
     Then the command is accepted
     And the aggregate now exists with one event
 
   @C-1027
   Scenario: The first command on an aggregate must start at sequence 0
-    Given no aggregate exists for domain "orders" root "order-new2"
+    Given no stream exists for aggregate "orders" root "order-new2"
     When I send a command at sequence 5
     Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "5" and actual "0"

@@ -30,25 +30,25 @@ Feature: Testing helpers
     Then the bytes, string, and object all encode the same UUID
 
   @C-0118
-  Scenario: make_cover stores domain and root
+  Scenario: make_cover stores aggregate and root
     # A cover carries no correlation id: correlation is per command page
     # and per event (CommandPage.correlation_id, EventMeta.correlation_id).
     Given a 16-byte root derived from the name "alice"
-    When I call make_cover with domain "order"
-    Then the cover's domain is "order"
+    When I call make_cover with aggregate "order"
+    Then the cover's aggregate is "order"
     And the cover's root bytes match the derived root
 
   @C-0119
   Scenario: make_event_book defaults next_sequence to the page count
     Given a 16-byte root derived from the name "alice"
-    And a cover with domain "order" for that root
+    And a cover with aggregate "order" for that root
     When I call make_event_book with that cover, no pages, and no explicit next_sequence
     Then the resulting event book has next_sequence equal to 0
 
   @C-0120
   Scenario: ScenarioContext.reset clears all state
-    Given a ScenarioContext with domain "order" and root bytes for "alice"
+    Given a ScenarioContext with aggregate "order" and root bytes for "alice"
     When I reset the scenario context
-    Then the context's domain is empty
+    Then the context's aggregate is empty
     And the context's root is empty
     And the context's events list is empty

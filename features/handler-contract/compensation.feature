@@ -19,7 +19,7 @@ Feature: Compensation - a process manager's rollback, kept by the client library
   manager, whose steps are, in order, "reserve stock" (it sends
   ReserveStock; completed by the inventory's StockReserved, which it
   records as ReservationRecorded; undone by the fact ReleaseStock) and
-  "charge payment" (ChargePayment; the payment domain's PaymentCharged,
+  "charge payment" (ChargePayment; the payment aggregate's PaymentCharged,
   recorded as ChargeRecorded; undone by RefundPayment); its failed event
   is ShipmentFailed.
 
@@ -35,14 +35,14 @@ Feature: Compensation - a process manager's rollback, kept by the client library
   @C-1072
   Scenario: A rollback from React records the failure, then sends each completed step's undo, newest first
     Given the shipment has completed "reserve stock" and "charge payment"
-    When the shipping domain's AddressUndeliverable event is handed to the shipment
+    When the shipping aggregate's AddressUndeliverable event is handed to the shipment
     Then its answer records ShipmentFailed "address undeliverable"
     And its answer sends the facts RefundPayment then ReleaseStock, in one write with ShipmentFailed
 
   @C-1073
   Scenario: A rollback from ReactToRefusal undoes only the steps that completed
     Given the shipment has completed "reserve stock" and sent ChargePayment
-    When the payment domain refuses ChargePayment with PaymentDeclined
+    When the payment aggregate refuses ChargePayment with PaymentDeclined
     Then the shipment's ReactToRefusal answer records ShipmentFailed "payment declined"
     And it sends the fact ReleaseStock alone
 
@@ -57,7 +57,7 @@ Feature: Compensation - a process manager's rollback, kept by the client library
     # The one subtle case (steps in flight together): the tooling owns it,
     # so no author reinvents it.
     Given the shipment has completed "reserve stock", sent ChargePayment, and rolled back
-    When the payment domain's PaymentCharged event is handed to the shipment
+    When the payment aggregate's PaymentCharged event is handed to the shipment
     Then it records ChargeRecorded and sends the fact RefundPayment at once
 
   # C-0787 to C-0791 (a rollback recorded as the PM's own undo events,
