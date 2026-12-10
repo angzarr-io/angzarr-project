@@ -16,15 +16,18 @@ Feature: Policy facts - a policy emits what its destination declares
   provenance is produced (the trigger, the policy, the causation depth) and
   its correlation the trigger's. A fact cannot be refused. One that cannot
   be recorded is answered a status, and the policy retries it: it is
-  logged, and it holds the policy's position on its source stream until it
-  is recorded (decision 14.120; position-tracker ruling Q2). Two ruled
-  exceptions: a fact answered ANGZARR_REASON_EDITION_ENDED is logged and
-  skipped (the owner's ruling Q4, 2026-12-09; edition_forks.feature); and a
-  well-formed fact its destination cannot record because of the
-  destination's own bug is retried under the retry policy, then
-  dead-lettered on the destination's side and alerted, and the policy's
-  position moves on (the owner's ruling of 2026-12-10, fact stall). That
-  fact is parked, not lost: redriven after the fix, it is recorded.
+  logged, and it holds the policy's position on its source stream while
+  it retries (decision 14.120; position-tracker ruling Q2). Nothing stalls
+  the policy for ever (the owner's rulings of 2026-12-10, fact stall and
+  fact stall, all causes): a well-formed fact that cannot be recorded is
+  retried within a bound, then dead-lettered as rejected_fact and alerted,
+  and the policy's position moves on. A bug of the destination's has the
+  short bound, the retry policy's cap; a transient cause (an unreachable
+  destination, a lost race at the race re-run cap, a stream not forked in
+  the edition) has a longer one, with backoff. The fact is parked, not
+  lost: redriven, it is recorded. A fact answered
+  ANGZARR_REASON_EDITION_ENDED is logged and skipped (the owner's ruling
+  Q4, 2026-12-09; edition_forks.feature).
   A fact Record rejects as malformed is not a failure to retry but the
   policy's bad output: its trigger follows the policy's bug rule, as any
   output its destination refuses as a bug (C-0978), and the fact itself is
@@ -61,21 +64,24 @@ Feature: Policy facts - a policy emits what its destination declares
 
   @policy_facts
   @C-0977
-  Scenario: A policy's fact that cannot be recorded is retried, never dead-lettered, and holds the policy's source stream
+  Scenario: A policy's fact its destination cannot be reached for is retried with backoff, holding the policy's source stream
+    # A transient cause (the owner's ruling of 2026-12-10, fact stall, all
+    # causes): retried with backoff within the transient bound; the
+    # position waits on the fact meanwhile, so the stream's order holds.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
-    And "inventory"'s business process answers the StockHoldRequested fact UNAVAILABLE until it recovers
+    And "inventory"'s business process answers the StockHoldRequested fact UNAVAILABLE
     When an OrderPlaced event is recorded for order "order-1"
-    Then the policy sends the StockHoldRequested fact again until it is recorded
-    And no dead letter is written for it, and each failure is logged
-    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event until the fact is recorded
-    And "inventory" "inv-7" records the StockHoldRequested fact once
+    Then the policy sends the StockHoldRequested fact again, with growing delays, and each failure is logged
+    And while the transient bound is not reached no dead letter is written for it
+    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event meanwhile
 
   @policy_facts @fact_stall
   @C-1095
   Scenario: A fact its destination cannot record because of its own bug is dead-lettered there when the retries run out
     # The owner's ruling of 2026-12-10 (fact stall): the destination's bug
-    # must not stall the sender for ever; the fact is parked on the
-    # destination's side, where the bug is.
+    # must not stall the sender for ever; a bug gets the short bound, the
+    # retry policy's cap, and the fact is parked on the destination's side,
+    # where the bug is.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
     And "inventory"'s business process answers every StockHoldRequested fact with an event its emits does not list
     When an OrderPlaced event is recorded for order "order-1"
@@ -111,6 +117,38 @@ Feature: Policy facts - a policy emits what its destination declares
     Then "inventory" "inv-7" records the StockHoldRequested fact, delivery APPLIED
     And the events it records carry the fact cause with the fact_id and the produced provenance the fact was sent with
     And replaying the dead letter again is answered DUPLICATE, and nothing more is recorded
+
+  @policy_facts @fact_stall
+  @C-1098
+  Scenario Outline: A fact that keeps failing for a transient cause is dead-lettered at the longer bound, and the sender moves on
+    # The owner's ruling of 2026-12-10, fact stall, all causes: no cause
+    # stalls a sender for ever. A transient cause gets the longer bound,
+    # with backoff, as delayed retries, before it is parked.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
+    And <cause> for as long as the policy retries
+    And order "order-1" records OrderPlaced and then OrderConfirmed
+    When the policy's transient bound for facts is reached
+    Then a dead letter is published to "angzarr.dlq.inventory", holding the StockHoldRequested fact as rejected_fact with its fact_id and provenance as sent
+    And its reason is <reason> as last answered, and its retry_count the retries made
+    And an alert is raised
+    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event, which is not dead-lettered
+    And the policy is handed the OrderConfirmed event
+
+    Examples:
+      | cause                                                                         | reason                                                |
+      | "inventory"'s business process cannot be reached                              | the retryable key it was answered                     |
+      | every write of the StockHoldRequested fact loses its race until the race cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED                    |
+      | "inventory" "inv-7" is not forked in the trigger's edition                    | ANGZARR_REASON_EDITION_NOT_FORKED                     |
+
+  @policy_facts @fact_stall
+  @C-1099
+  Scenario: A short outage heals within the transient bound, with no dead letter
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
+    And "inventory"'s business process cannot be reached for less than the policy's transient bound for facts
+    When an OrderPlaced event is recorded for order "order-1"
+    Then "inventory" "inv-7" records the StockHoldRequested fact once, after the outage
+    And no dead letter is written for it and no alert is raised
+    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event once the fact is recorded
 
   @policy_facts
   @C-1068

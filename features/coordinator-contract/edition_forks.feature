@@ -138,18 +138,18 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-1051
-  Scenario: A policy's fact to a stream not forked in the edition is retried and logged, never dead-lettered
-    # A fact the destination refuses as unforked is retried (decision
-    # 14.120): it holds the policy's position until it is recorded. It is
-    # no bug of the destination's, so the fact-stall dead letter does not
-    # apply.
+  Scenario: A policy's fact to a stream not forked in the edition is retried and logged within the transient bound
+    # A transient cause (the owner's ruling of 2026-12-10, fact stall, all
+    # causes): the stream may yet be forked, so the fact is retried with
+    # backoff, holding the policy's position, and dead-lettered only at the
+    # longer bound (policy_facts.feature, C-1098).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
     When "player" "p-1" records PlayerReady in edition "what-if"
     Then Record answers the PlayerArrived fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
     And the policy's coordinator logs the failure and retries the fact
-    And nothing is dead-lettered
+    And nothing is dead-lettered while the transient bound is not reached
     And "PlayerToTable"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
     And "table" "t-1" holds no event in edition "what-if"
 
@@ -359,9 +359,10 @@ Feature: Editions are explicit per-stream forks
   @editions
   @C-1067
   Scenario: A policy's fact to a stream whose edition has ended is logged and skipped
-    # A ruled exception to "facts are never dropped" (the owner's ruling
-    # Q4), beside the fact stall (policy_facts.feature): the edition is
-    # over, so there is nothing to retry towards.
+    # The owner's ruling Q4: the edition is over, so there is nothing to
+    # retry towards and nothing to park; every other fact that cannot be
+    # recorded is retried, then dead-lettered at its bound
+    # (policy_facts.feature).
     Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
     And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady
     And "table" "t-1"'s EditionEnded is written

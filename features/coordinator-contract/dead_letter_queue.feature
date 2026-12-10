@@ -8,8 +8,8 @@ Feature: Dead letter queue routing
   - the payload, one of: rejected_command (a command, a client's or one an
     event handler sent, its ids assigned), rejected_events (the events a
     policy, process manager or projector failed on), or rejected_fact (a
-    fact an event handler sent that its destination could not record
-    because of its own bug, as sent);
+    fact an event handler sent that could not be recorded within its
+    bound, as sent);
   - why, exactly one of: refusal (a typed refusal of a command no caller
     waited for, packed: its type is the Any's type URL, its args its
     fields), reason (every other failure: a Diagnostic, a key and its args,
@@ -38,12 +38,14 @@ Feature: Dead letter queue routing
     are exhausted or at once for a fatal bug;
   - claim-check payloads that cannot be retrieved, at the retry cap (the
     transport arm);
-  - a fact an event handler sent that its destination could not record
-    because of the destination's own bug, at the retry cap (the owner's
-    ruling of 2026-12-10, fact stall; policy_facts.feature).
+  - a fact an event handler sent that could not be recorded: at the retry
+    cap for the destination's bug, at the longer transient bound for an
+    unreachable destination, a lost race or an unforked stream (the
+    owner's rulings of 2026-12-10, fact stall and fact stall, all causes;
+    policy_facts.feature).
 
-  Any other fact is never dead-lettered (decision 14.120;
-  fact_flow.feature). An event handler's fact its destination rejects as
+  A client's fact is never dead-lettered: its caller holds it (decision
+  14.120; fact_flow.feature). An event handler's fact its destination rejects as
   malformed is the handler's bug: its trigger follows the bug rule
   (policy_facts.feature).
 
