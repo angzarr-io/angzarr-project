@@ -168,6 +168,20 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And "order" "order-1" records OrderBackordered, its provenance produced by "Fulfillment"
     And FulfillmentStalled's cause is the OrderPlaced event that caused the refused ReserveStock
 
+  @policy_refusal @process_manager
+  @C-1109
+  Scenario: A process manager's failing refusal callback is dead-lettered with the refused command it was handed
+    # Decision 14.151: a process manager's letter is a policy's,
+    # rejected_refusal, with the instance's stream named in it; its history
+    # is not kept, so a redrive reads it afresh.
+    Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" on OrderPlaced
+    And "Fulfillment"'s refusal callback fails with INTERNAL
+    And the "inventory" aggregate refuses ReserveStock with StockShort
+    When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000027"
+    Then the process manager step is dead-lettered as rejected_refusal, its source_component "Fulfillment", a process manager, and an alert is raised
+    And the letter holds the book of the OrderPlaced event, the ReserveStock command as it was sent, that StockShort and the instance's stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000027"
+    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000027"
+
   @policy_refusal
   @C-0984
   Scenario: A command handler's typed refusal reaches the policy's ReactToRefusal whole, and carries no text
