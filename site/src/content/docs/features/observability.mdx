@@ -103,18 +103,18 @@ angzarr dlq discard --aggregate=hand --before=2024-01-15
 
 ## Policy Refusal Tracking
 
-When a target refuses a policy's command, it records nothing, and the policy's coordinator hands the refusal to the policy's `ReactToRefusal` (the one refusal path). Its one refusal callback answers a domestic fact of the policy's source aggregate, which the coordinator delivers to the stream of the triggering event:
+When a target refuses a policy's command, it records nothing, and the policy's coordinator hands the refusal to the policy's `ReactToRefusal` (the one refusal path). Its one refusal callback answers with outputs, as `React` does; a compensation back to the source is a fact among them, addressed to the trigger's root:
 
-*Illustrative — a refusal translated:*
+*Illustrative — a refusal answered:*
 
 | What | Example Value |
 |------|---------------|
 | The refused command | `DeductFromPlayerStack`, as delivered (its `ReactionDelivery`, ids stamped) |
 | The refusal | the target's typed refusal object, `InsufficientBalance { available: 40, requested: 100 }`, and the status it travelled as |
 | The trigger | the triggering event's `EventRef`: `{aggregate: "hand", root: ..., sequence: 42}` |
-| The fact delivered | the source's own fact, e.g. `StackDeductionRefused { requested: 100 }` |
+| An output | a fact of the source aggregate in the policy's `sends`, e.g. `StackDeductionRefused { requested: 100 }` to the trigger's root |
 
-The fact's id is the refused command's id, and it carries the trigger's correlation. The source records it in its own stream and decides what it means, so the audit trail shows:
+Its id is derived as any output's, and it carries the trigger's correlation and produced provenance naming the trigger and the policy. The source records it in its own stream and decides what it means, so the audit trail shows:
 1. What was attempted
 2. Why it was refused (in the source's own terms)
 3. What the source did about it

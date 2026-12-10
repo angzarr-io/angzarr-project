@@ -136,8 +136,9 @@ absent correlation is its command id; §6.2). Example: external_id
 
 A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
-(decision 14.69). A refusal fact's fact_id IS the refused command's
-command_id, itself a reaction id ([policies.md](policies.md) §4).
+(decision 14.69). An output a refusal callback answers is a reaction like
+any other: its id is derived from its cause, the event that caused the
+refused command (§3.2; [policies.md](policies.md) §4).
 
 ### 3.4 Three namespaces
 
@@ -337,9 +338,9 @@ client's command's correlation is its command_id (client or minted), so
 every retry of a client-keyed command lands in one correlation; an
 external fact's is its derived fact_id. A produced input's is its cause's
 correlation, stamped by the coordinator: an event handler's answer has no
-correlation to set. A refusal fact takes the refused command's
-correlation (its trigger's) the same way, so correlation traces the
-causal chain (decision 14.36).
+correlation to set. An output a refusal callback answers takes its
+trigger's correlation the same way, so correlation traces the causal
+chain (decision 14.36).
 
 Correlation is never unset on a persisted event, and the framework never
 mints one of its own. It groups a workflow and is not an identity: two
@@ -398,11 +399,7 @@ audit only, not part of the derivation.
 Refused before deduplication (the full list is [pipeline.md](pipeline.md)
 §3): a page with no provenance arm; an external fact with an empty
 external_id; a set id that is not its derivation (a produced input's, an
-external fact's). A refusal fact is the one produced fact whose id is not
-derived from its own cause: its fact_id is the refused command's
-command_id, for the exact stream of the trigger. The same id is thus in
-two streams by design: never applied in the refusing stream, and recorded
-as the refusal in the source stream.
+external fact's).
 
 A caller's malformed input is answered INVALID_ARGUMENT; an event
 handler's has no caller to answer, so it is that handler's bug,
@@ -452,8 +449,8 @@ stream, before the handler runs (§6.4).
 A reaction id depends only on (cause, component, index), never on the
 handler's rules_version or code, so a handler run again over an event it
 already handled (a position reset) sends the same ids, which every
-destination answers DUPLICATE (and a command refused again yields a
-refusal fact with the same id, which its source answers DUPLICATE). A
+destination answers DUPLICATE (and a command refused again yields the
+same refusal callback outputs, with the same ids, answered DUPLICATE). A
 re-run never changes history: it adds nothing where the first run
 applied, even if the handler's code has changed since. Position resets
 are for recovery only. Repairing what a buggy handler did is done with

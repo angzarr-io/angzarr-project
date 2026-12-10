@@ -417,14 +417,14 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
 
   @policy @policy_refusal
   @C-0971
-  Scenario: A policy's refusal callback answers the refusal with the domestic fact's payload alone
+  Scenario: A policy's refusal callback answers the refusal with outputs, as React answers events
     # The one refusal path (decision 46 #5) and the one callback (decision
-    # 14.126): ReactToRefusal is handed the trigger, the command as sent and the
-    # typed refusal; it answers a payload only.
-    Given an "order-fulfillment" policy whose refusal callback translates a ReserveStock refused StockShort into the "order" fact StockUnavailable
+    # 14.126): ReactToRefusal is handed the trigger, the command as sent and
+    # the typed refusal, and answers as React does (decision 14.140).
+    Given an "order-fulfillment" policy whose sends lists the "order" fact StockUnavailable, and whose refusal callback answers a ReserveStock refused StockShort with that fact for the trigger's root
     When ReactToRefusal is handed the refusal StockShort with item "apple" and on_hand 0 of a ReserveStock it sent
     Then the callback is called with that ReserveStock and that StockShort
-    And the answer is the fact StockUnavailable as its only content
+    And the answer's outputs are the StockUnavailable in the fact arm, with the trigger's root and the trigger as its cause
     And the answer sets no cover, no provenance and no identity
 
   @policy @policy_refusal
@@ -436,7 +436,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     Given an "order-fulfillment" policy whose refusal callback answers a Bug for every refusal but StockShort
     When ReactToRefusal is handed a refusal of another type of a ReserveStock it sent
     Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And no fact is answered
+    And no output is answered
 
   @process_manager
   @C-0972

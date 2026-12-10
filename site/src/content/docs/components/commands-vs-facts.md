@@ -117,7 +117,7 @@ Where a fact came from rides on `Fact.origin` (`FactOrigin { external_id, descri
 Policy receives: OrderCompleted
 Policy emits:    Output { root, command: StartFulfillment } (no ids, no Handling)
 Coordinator:     Stamps causation, command_id, correlation → Deliver (a ReactionDelivery)
-Destination:     Handle → Accept (events at its head) / Refuse (ReactToRefusal: a refusal fact back to the source)
+Destination:     Handle → Accept (events at its head) / Refuse (ReactToRefusal: outputs, a compensation fact back to the source among them)
 ```
 
 **External fact flow (webhook):**
@@ -175,7 +175,7 @@ Downstream consumers (policies, projectors, process managers) see the events a f
 
 ## Policies Send What the Destination Declares
 
-A policy emits, for each type, the arm its destination declares: a **Command** for a type declared `(command)`, which the destination may refuse, and a **Fact** for a type declared `(fact)` (its own option, decision 14.91), which the destination records and never refuses. The policy's generated code picks the arm (`Output.body`); business code never does. An output is only a root and a payload, so its coordinator stamps either arm the same identity (the reaction's derived id, commands and facts counted together), and the destination derives a fact's origin: a policy cannot set either. When a target refuses one of its commands, the policy's coordinator builds a **refusal fact** for the stream of the triggering event (see [Policies: Refusals](/components/policy#refusals)).
+A policy emits, for each type, the arm its destination declares: a **Command** for a type declared `(command)`, which the destination may refuse, and a **Fact** for a type declared `(fact)` (its own option, decision 14.91), which the destination records and never refuses. The policy's generated code picks the arm (`Output.body`); business code never does. An output is only a root, a payload and its cause, so its coordinator stamps either arm the same identity (the reaction's derived id, commands and facts counted together), and the destination derives a fact's origin: a policy cannot set either. When a target refuses one of its commands, the refusal comes back to the policy's refusal callback, which answers with outputs as `React` does; a compensation back to the source is a fact among them (see [Policies: Refusals](/components/policy#refusals)).
 
 ---
 

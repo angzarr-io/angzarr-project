@@ -13,8 +13,8 @@ Policies are stateless — each event is processed independently with no memory 
 
 ## Output
 
-A policy's business code emits what its destination declares: a **command** for a type declared `(command)`, a **fact** for one declared `(fact)` (decision 14.69). Each output is a root and a payload; the policy's coordinator stamps its identity (its causation, a derived command id and the trigger's correlation) and delivers it through a transactional outbox.
+A policy's business code emits what its destination declares: a **command** for a type declared `(command)`, a **fact** for one declared `(fact)` (decision 14.69). Each output is a root, a payload and its cause; the policy's coordinator stamps its identity (its causation, a derived command id and the trigger's correlation) and delivers it through a transactional outbox.
 
-When a target refuses one of its commands, the policy's one refusal callback translates the refusal into a domestic fact of its source, which the coordinator delivers to the stream of the triggering event. That refusal fact is the only output a policy delivers to its own source.
+When a target refuses one of its commands, the policy's one refusal callback answers as `React` does: outputs to any aggregate its `sends` lists. A compensation back to the source is one such output, a fact of the source aggregate addressed to the trigger's root, so the source's fact must be in the policy's `sends`.
 
 See [Policies](/components/policy) and [Commands vs Facts](/components/commands-vs-facts).

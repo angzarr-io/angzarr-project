@@ -1,4 +1,4 @@
-Feature: Policy refusals - a refused command becomes one fact for the policy's own source aggregate
+Feature: Policy refusals - a refused command comes back to the policy, which answers it with outputs
   A policy's target refuses a policy's command the way it refuses any
   command: an OK answer whose refused arm carries a TYPED refusal of its own
   aggregate, one of the command's refuses types, and it records nothing
@@ -7,27 +7,28 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
   PolicyService.ReactToRefusal with the triggering event, the refused command as
   it was sent (a CommandBook whose provenance is produced) and the typed
   refusal, read from the answer's body. The policy's one refusal callback
-  (decision 14.126) answers one fact of the policy's own source aggregate,
-  payload only. The coordinator addresses it to the trigger's exact stream
-  and records it through Record as a produced fact whose fact_id is the
-  refused command's id. A status is never a refusal and never reaches
+  (decision 14.126) answers as React does (decision 14.140): outputs,
+  commands or facts, to any aggregate its sends lists. A compensation back
+  to the source is one such output, so the source's fact is in the sends.
+  The coordinator checks, addresses and stamps them as React's outputs. A
+  status is never a refusal and never reaches
   ReactToRefusal. Only a command takes this path: a fact is never refused
   (policy_facts.feature). See docs/design/policies.md §3, §4 and §6.
 
   Background:
     Given a "wallet" aggregate whose HoldFunds lists the refusal InsufficientFunds, and refuses with it when funds are short
     And a "buy-in" aggregate
-    And a policy "BuyInToWallet" translating from "buy-in" to "wallet" that builds HoldFunds from BuyInStarted
-    And "BuyInToWallet"'s one refusal callback answers the "buy-in" fact HoldFundsDeclined for an InsufficientFunds refusal of HoldFunds
+    And a policy "BuyInToWallet" translating from "buy-in" to "wallet" that builds HoldFunds from BuyInStarted, whose sends lists HoldFunds and the "buy-in" fact HoldFundsDeclined
+    And "BuyInToWallet"'s one refusal callback answers an InsufficientFunds refusal of HoldFunds with the HoldFundsDeclined fact for the trigger's root
 
   @policy_refusal
   @C-0979
-  Scenario: A refused command is translated into a domestic fact by the policy's one callback
+  Scenario: A refused command is answered by the policy's one callback, its compensation an output back to the source
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000021"
     Then wallet "p-1" answers HoldFunds refused, carrying InsufficientFunds, and records nothing
     And "BuyInToWallet"'s ReactToRefusal is called once, with a book holding the BuyInStarted event, the HoldFunds CommandBook as it was sent, and that InsufficientFunds
-    And ReactToRefusal answers the HoldFundsDeclined payload alone
+    And ReactToRefusal answers one output: the HoldFundsDeclined fact for the trigger's root, its cause the BuyInStarted event
     And a HoldFundsDeclined fact is recorded on "buy-in" root "0192a6b0-0000-7000-8000-000000000021"
 
   @policy_refusal
@@ -38,28 +39,28 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
     # command's type, and the policy cannot decline.
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then exactly one fact is recorded on "buy-in" for the refusal, and its payload is the one ReactToRefusal answered
+    Then exactly one fact is recorded on "buy-in" for the refusal, and it is the output ReactToRefusal answered
     And the coordinator builds no fact of its own from the refusal
     And no handler of "buy-in" is chosen by the refused command's type HoldFunds
 
   @policy_refusal
   @C-0980
-  Scenario: The refusal fact's id is the refused command's id, and its provenance names the trigger
+  Scenario: A refusal answer's output is stamped as a reaction: a derived id, produced provenance naming the trigger
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000022"
-    Then the refusal fact's fact_id is the refused HoldFunds' command_id
+    Then the HoldFundsDeclined fact's fact_id is derived from its cause, the component "BuyInToWallet" and its index
     And its provenance is produced, naming the BuyInStarted event and the component "BuyInToWallet"
     And its correlation_id is "0192a6b0-0000-7000-8000-000000000022"
-    And wallet "p-1"'s stream holds no event with that id
+    And its edition is the BuyInStarted event's
 
   @policy_refusal
   @C-0616
-  Scenario: The refusal fact replaces the command's outbox entry in one transaction
+  Scenario: The refusal answer's outputs replace the command's outbox entry in one transaction
     Given wallet "p-1" has too little available to hold 500
     And the policy's coordinator crashes after ReactToRefusal answers and before its transaction commits
     When the coordinator restarts
     Then HoldFunds is sent again and refused again
-    And "buy-in" records the refusal fact once
+    And "buy-in" records the HoldFundsDeclined fact once
 
   @policy_refusal
   @C-0981
@@ -101,15 +102,15 @@ Feature: Policy refusals - a refused command becomes one fact for the policy's o
 
   @policy_refusal
   @C-1076
-  Scenario: A ReactToRefusal answer with no payload is the policy's bug, handled by its bug setting
+  Scenario: A ReactToRefusal output with no payload is the policy's bug, handled by its bug setting
     # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
     # C-0978 and C-1068): the source's router answers the fact as one no
     # handler takes, and the trigger follows the bug rule. C-0982 (retried,
     # never dead-lettered) is retired.
-    Given "BuyInToWallet"'s ReactToRefusal answers a fact with no payload
+    Given "BuyInToWallet"'s ReactToRefusal answers a fact output with no payload for "buy-in"
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then recording the refusal fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
+    Then recording that fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
     And the fact is not sent again, and no dead letter holds it
     And the BuyInStarted trigger is dead-lettered as rejected_events with that reason, and an alert is raised
     And "BuyInToWallet"'s position follows its bug setting

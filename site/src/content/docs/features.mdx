@@ -37,7 +37,7 @@ The system must record them. It cannot reject reality. But it can ensure they're
 
 The player's bet was accepted. The pot updated. Then the hand discovered they'd already folded.
 
-In a traditional system, you'd be unwinding database transactions, hoping nothing slipped through. Here, when the table refuses the bet, it records nothing, and the refusal comes back to the hand aggregate as a refusal fact; the hand records what it means: `BetReverted`. The audit trail shows exactly what happened and why.
+In a traditional system, you'd be unwinding database transactions, hoping nothing slipped through. Here, when the table refuses the bet, it records nothing, and the refusal comes back to the policy that sent the bet, whose refusal callback sends the hand a compensation fact; the hand records what it means: `BetReverted`. The audit trail shows exactly what happened and why.
 
 
 ---
@@ -104,7 +104,7 @@ Snapshots cache aggregate state at intervals. Async processing trades immediate 
 
 ## Nothing Disappears
 
-Every event carries a correlation ID linking it to the workflow that spawned it. Every failed event lands in a dead letter queue, tagged with the error and ready for replay. Every refused policy command comes back to its source as a refusal fact.
+Every event carries a correlation ID linking it to the workflow that spawned it. Every failed event lands in a dead letter queue, tagged with the error and ready for replay. Every refused policy command comes back to the policy's refusal callback, which answers with outputs.
 
 The system doesn't silently swallow failures. It surfaces them, traces them, and gives you the tools to recover.
 

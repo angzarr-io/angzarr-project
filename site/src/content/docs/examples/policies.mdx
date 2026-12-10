@@ -7,7 +7,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 Cross-aggregate coordination examples from the poker domain.
 
 :::note[Example code predates the rename]
-The example repositories still name this component a saga and still carry a compensation handler; they follow the contract (policies, refusal facts) when they are reworked.
+The example repositories still name this component a saga and still carry a compensation handler; they follow the contract (policies, refusal callbacks answering outputs) when they are reworked.
 :::
 
 ---
@@ -26,7 +26,7 @@ The example repositories' policy code still names a policy a saga, builds `Comma
 
 ## Refusals
 
-When a policy's command is refused, the target records nothing, and the policy's one refusal callback (its `ReactToRefusal`) turns the refusal into a domestic fact of its source, which the coordinator delivers to the stream of the triggering event. There is no other path. The source decides what the refusal means and records its own events. See [Policies: Refusals](/components/policy#refusals).
+When a policy's command is refused, the target records nothing, and the policy's one refusal callback (its `ReactToRefusal`) answers as `React` does, with outputs to any aggregate its `sends` lists; a compensation back to the source is a fact among them, addressed to the trigger's root. There is no other path. The source decides what the compensation means and records its own events. See [Policies: Refusals](/components/policy#refusals).
 
 ---
 

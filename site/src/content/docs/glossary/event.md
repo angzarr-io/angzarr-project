@@ -42,7 +42,7 @@ Events are stored in the [Event Store](/glossary/event-store) and are the source
 
 Events can originate from:
 - **Internal decisions**: Aggregate processed a command and decided to emit events
-- **External facts**: An external system reporting something that already happened (or a policy's refusal fact)
+- **External facts**: An external system reporting something that already happened (or a compensation a policy or process manager sends after a refusal)
 
 An external fact is delivered as a command whose body is a `Fact` (see [Commands vs Facts](/components/commands-vs-facts)). Its origin (`Fact.origin`) is copied onto every event it produces (`EventMeta.causation`'s fact arm), and its `command_id` is derived from `origin.external_id`, enabling:
 - Deduplication of redeliveries to the same stream

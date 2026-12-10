@@ -132,7 +132,7 @@ def on_shipment_dispatched_fact(self, state, fact):
 | No handler for the fact's type | Refused as a wiring error: `INTERNAL`, `ANGZARR_REASON_NO_FACT_HANDLER`; nothing persisted |
 | A fact type | Has no `refuses`: `FactOptions` has no such field, so a fact cannot be refused |
 
-A policy sends the facts its destination declares: for a type the destination declares a fact, the policy's generated code emits a Fact, which the destination records and never refuses. A policy also delivers the refusal fact of a refused command, to the stream of its trigger (see [Policies: Refusals](/components/policy#refusals)).
+A policy sends the facts its destination declares: for a type the destination declares a fact, the policy's generated code emits a Fact, which the destination records and never refuses. When one of its commands is refused, its refusal callback answers with outputs too, a compensation fact back to the source among them (see [Policies: Refusals](/components/policy#refusals)).
 
 ---
 

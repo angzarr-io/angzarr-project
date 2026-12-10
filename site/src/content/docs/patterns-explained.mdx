@@ -276,7 +276,7 @@ flowchart LR
 - Any number of sources, one destination; anything needing several destinations or state is a process manager
 - Handles cross-aggregate workflows (order completed → start fulfillment)
 - Contains minimal logic—just field mapping
-- A refused command comes back to its refusal callback, which answers a fact of its source
+- A refused command comes back to its refusal callback, which answers as for an event, with outputs; a compensation back to the source is a fact among them
 
 [Learn more →](/components/policy)
 
@@ -350,7 +350,7 @@ Every event names its direct cause (the command, fact or event that produced it)
 | **Event Store** | Append-only database of events. The source of truth. |
 | **Projection** | Read-optimized view derived from events. Eventually consistent. |
 | **Projector** | Component that builds projections from event streams. |
-| **Policy** | Stateless translator from events of any number of source aggregates to commands and facts for one destination aggregate; when a command is refused, it delivers a fact of the refusal to its source. |
+| **Policy** | Stateless translator from events of any number of source aggregates to commands and facts for one destination aggregate; a refused command comes back to its refusal callback, which answers with outputs (a compensation fact to the source among them). |
 | **Process Manager** | Stateful workflow coordinator across multiple aggregates: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts through an outbox. |
 | **Snapshot** | Cached aggregate state for replay optimization. |
 | **Correlation ID** | Identifier linking related events across aggregates. |

@@ -78,23 +78,23 @@ When one event should trigger commands to **several roots** of the destination a
 The example repositories' splitter still builds a `CommandBook` per player and reads each target's sequence; under the current contract a policy returns one output per target root and stamps nothing. The pattern is `docs/design/policies.md`.
 :::
 
-Each output targets a different root. The framework delivers them independently: if one is refused, the others may still succeed, and each refusal comes back to the policy's source as its own refusal fact (below).
+Each output targets a different root. The framework delivers them independently: if one is refused, the others may still succeed, and each refusal comes back to the policy's refusal callback on its own (below).
 
 ---
 
 ## Refusals
 
-When a target **refuses** one of a policy's commands, the target records nothing and answers a business status carrying a typed refusal object of its own (one of the command's `refuses` types; every refusal is typed, decision 14.95). There is **one path** (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback returns a fact of its own source aggregate:
+When a target **refuses** one of a policy's commands, the target records nothing and answers a business status carrying a typed refusal object of its own (one of the command's `refuses` types; every refusal is typed, decision 14.95). There is **one path** (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers as `React` does, with outputs:
 
 ```text title="the one refusal callback"
-refused(command, refusal, ctx) -> <a fact of the source aggregate>, or a Bug
+refused(command, refusal, ctx) -> outputs, or a Bug
 ```
 
-The callback takes the refused command (its target's command choice) and the refusal (one arm per refusal message its target's commands name). Its author handles the refusals of the commands the policy sends and answers every other arm with a bug (decision 14.89). The coordinator delivers the fact to the exact stream of the triggering event, with the refused command's id, so the source never imports foreign protos. There is no pass-through and no policy that declines to translate.
+The callback takes the refused command (its target's command choice) and the refusal (one arm per refusal message its target's commands name). Its author handles the refusals of the commands the policy sends and answers every other arm with a bug (decision 14.89). It answers zero or more outputs (`ReactResponse`), each a root, a payload and its cause (the triggering event), to any aggregate whose commands or facts the policy's `sends` lists. A compensation back to the source is an output like any other: a fact of the source aggregate addressed to the trigger's root, so the source's fact must be in the policy's `sends`. There is no pass-through and no policy that declines to answer.
 
-The refusal fact is unrefusable. A policy's facts for its destination are never refused at all, so only its commands come back this way. Only a business rejection reaches `ReactToRefusal`: an `ABORTED` re-runs the step, and a bug is dead-lettered. The source decides what the refusal means and records its own events. There is no compensation side channel: the refusal is an ordinary fact in the source's own stream.
+The coordinator checks, addresses and stamps these outputs as `React`'s (derived id, the trigger's edition and correlation, produced provenance), and writes them into the outbox in the transaction that clears the refused command's entry. A fact is never refused, so a compensation sent as a fact never loops; a command a refusal answer sends may itself be refused, and comes back the same way. A policy's facts for its destination are never refused at all, so only its commands come back this way. Only a business rejection reaches `ReactToRefusal`: an `ABORTED` re-runs the step, and a bug is dead-lettered. There is no compensation side channel.
 
-A command whose `refuses` names nothing cannot refuse, so every command a policy sends has a path by construction (decision 14.99). A generated policy whose target has a command that can refuse has its one callback, required; generation fails if its source takes no fact to translate into. A hand-written policy whose router has no callback answers `ANGZARR_REASON_NO_REFUSAL_HANDLER`, dead-lettered and alerted. The rules are `docs/design/policies.md` §3; see also [Error Recovery](/operations/error-recovery#policy-refusals).
+A command whose `refuses` names nothing cannot refuse, so every command a policy sends has a path by construction (decision 14.99). A generated policy whose target has a command that can refuse has its one callback, required. A hand-written policy whose router has no callback answers `ANGZARR_REASON_NO_REFUSAL_HANDLER`, dead-lettered and alerted. The rules are `docs/design/policies.md` §3 and §4; see also [Error Recovery](/operations/error-recovery#policy-refusals).
 
 ---
 
@@ -122,10 +122,10 @@ Policies never load target state or sequences: the coordinator invokes a policy 
 CQRS/ES architectures **cannot provide distributed ACID transactions**. Instead:
 
 1. **Design for success**: a policy's commands should not be refused under normal operation
-2. **Handle refusals**: the source handles the refusal fact for the rare refused command
+2. **Handle refusals**: the refusal callback answers the rare refused command, a compensation to the source among its outputs
 3. **Eventual consistency**: cross-aggregate operations settle over time
 
-A policy's commands and facts, and its refusal facts, go through a transactional outbox stored with the policy's position, so a crash re-sends the recorded commands with their original ids rather than re-running the policy.
+A policy's commands and facts, its refusal callback's included, go through a transactional outbox stored with the policy's position, so a crash re-sends the recorded commands with their original ids rather than re-running the policy.
 
 **If a policy's commands are frequently refused, reconsider your aggregate boundaries.**
 
@@ -141,7 +141,7 @@ A policy's commands and facts, and its refusal facts, go through a transactional
 
 ## Next Steps
 
-- **[Commands vs Facts](/features/facts)** — Facts, and the one fact a policy delivers
+- **[Commands vs Facts](/features/facts)** — Facts, and the compensation facts a policy sends
 - **[Projectors](/components/projector)** — Building read models
 - **[Process Managers](/components/process-manager)** — Stateful multi-aggregate coordination
 - **[Error Recovery](/operations/error-recovery)** — DLQ, retry, and refusal details

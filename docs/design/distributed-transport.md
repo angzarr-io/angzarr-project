@@ -56,8 +56,8 @@ name, the depth). It records them in the transient outbox
 coordinator, a command as a CommandBook through Handle and a fact as a
 ReferenceBook through Record, retrying retryable failures; a fact is
 retried without end. On a refusal it calls PolicyService.ReactToRefusal and
-records the fact it answers, through the outbox, on the policy's own
-source stream (the one refusal path, [policies.md](policies.md) §3).
+checks, stamps and sends the outputs it answers, as React's, through the
+outbox (the one refusal path, [policies.md](policies.md) §3).
 
 Execute executes the policy over a source book: React, then send the
 stamped outputs to their destinations, the one way above. It is a trigger

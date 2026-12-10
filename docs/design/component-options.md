@@ -148,9 +148,10 @@ decision 14.96).
 There are no compensation declarations: a process manager pairs each
 step with its undo in code (decision 14.74). A refusal of an event
 handler's command is a rejection plus a fact: the target refuses and
-records nothing, the event handler's one refusal callback translates the
-refusal into a fact, and the aggregate that records it decides what it means
-(decision 2.2, as amended by 14.31, 14.78 and 14.126; §12).
+records nothing, and the event handler's one refusal callback answers it
+with outputs, as it answers events: a compensation back to the source is a
+fact among them (decision 2.2, as amended by 14.31, 14.78, 14.126 and
+14.140; §12).
 
 ## 6. Commands
 
@@ -272,8 +273,9 @@ ProcessManagerDecl.sends (decision 14.126). A projector sends nothing.
   };
 ```
 
-- Each entry must be a command or fact of an aggregate; a policy's must
-  be one of its output_aggregate's (generation fails otherwise).
+- Each entry must be a command or fact of an aggregate. A policy's React
+  sends only its output_aggregate's; its refusal callback may send any
+  entry, a compensation fact of its source among them (decision 14.140).
 - A generated reaction returns a list of a choice of exactly the sends
   types: another output does not compile. A handler not generated that
   answers an unlisted output is a bug, refused at run time
@@ -354,13 +356,15 @@ refused, its coordinator calls the handler's ONE refusal callback
 
 ```text
     refused(command, refusal, ctx)
-      -> a fact, or a Bug,
+      -> outputs, or a Bug,
 ```
 
 which takes the refused command, a choice of exactly the commands in its
 sends that can refuse, and the refusal, a choice of exactly those
 commands' refuses types, so matching is exhaustive with no hand-written
-bug branch. It answers a fact or a Bug, and cannot decline. A sent command
+bug branch. It answers outputs (zero or more commands and facts of its
+sends, to any aggregate they name; a policy's ReactResponse, a process
+manager's ProcessManagerResponse) or a Bug, and cannot decline. A sent command
 naming no refuses adds no arm; an event handler whose sends hold no
 command that can refuse has no refusal callback. The callback is required
 in every language the generator writes (a missing one does not compile in

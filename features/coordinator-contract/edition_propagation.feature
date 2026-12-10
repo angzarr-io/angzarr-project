@@ -88,11 +88,11 @@ Feature: Edition propagation across cross-aggregate emissions
   # (decision 14.78; docs/design/handler-contract.md §2 and §7).
 
   @C-0608
-  Scenario: A policy's refusal fact carries its trigger's edition
-    # The one refusal path (decision 46 #5): ReactToRefusal's fact goes to the
-    # trigger's exact stream, its edition included.
+  Scenario: A policy's refusal callback outputs carry their trigger's edition
+    # ReactToRefusal's outputs are stamped as React's (decision 14.140):
+    # the trigger's edition included.
     Given a policy "OrderToInventory" translating from "order" to "inventory"
-    And the policy translates a refusal of ReserveStock into an order fact ReservationRefused
+    And the policy answers a refusal of ReserveStock with an order fact ReservationRefused for the trigger's root
     And the source event has edition "speculative"
     And the destination "inventory" stream is forked in edition "speculative"
     And the inventory aggregate refuses ReserveStock with a typed refusal

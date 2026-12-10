@@ -222,10 +222,10 @@ Feature: Component declarations - lint warnings and errors
     Then "OrderToInventory" must implement one refusal callback taking the refused command and the refusal
     And the refused command is a choice of exactly "inventory.ReserveStock"
     And the refusal is a choice of exactly "inventory.OutOfStock" and "inventory.SkuUnknown"
-    And the callback answers a fact of "order" or a Bug, and cannot decline the refusal
+    And the callback answers a list of a choice of exactly its sends types, or a Bug, and cannot decline the refusal
 
   @C-1043
-  Scenario Outline: A sends entry that is not an input of the destination fails generation
+  Scenario Outline: A sends entry that names no command or fact of an aggregate fails generation
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And an aggregate component "PaymentState" owning aggregate "payment" with command "payment.Charge"
     And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
@@ -236,8 +236,8 @@ Feature: Component declarations - lint warnings and errors
 
     Examples:
       | type                    |
-      | payment.Charge          |
       | inventory.NoSuchCommand |
+      | payment.NoSuchFact      |
 
   @C-1044
   Scenario: A generated reaction can return only what the handler sends
@@ -452,15 +452,20 @@ Feature: Component declarations - lint warnings and errors
       | command | PlaceOrder     |
       | fact    | RecordPayment  |
 
-  @C-0799
-  Scenario: A policy that sends a command that can refuse, to a source taking no fact, fails generation
-    # The policy's refusal callback answers a fact of its source, so its
-    # source must take one when a command it sends can refuse (decisions
-    # 14.89, 14.99); with none, it needs none (C-0861).
+  # C-0799 (a source taking no fact refused for a refusable sent command)
+  # is retired: the refusal callback answers outputs, possibly none
+  # (decision 14.140).
+
+  @C-1078
+  Scenario: A policy's sends may list its source's fact, which only its refusal callback may answer
+    # A policy's ReactToRefusal answers as React does, to any aggregate its
+    # sends lists (decision 14.140): a compensation back to the source is
+    # an output, so the source's fact is in the sends. React still sends
+    # to the one destination.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock"
-    And an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced" and takes no fact
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
-    When the protos are linted
-    Then lint reports an error naming "OrderToInventory" and its source aggregate "order": no fact to translate a refusal into
-    And lint exits with a non-zero status
+    And an aggregate component "OrderState" owning aggregate "order" with fact "order.StockUnavailable"
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.StockUnavailable"
+    When the handler interfaces are generated
+    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
+    And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.StockUnavailable"

@@ -20,9 +20,10 @@ service PolicyService {
   // docs/design/policies.md §1 and §6.
   rpc React(ReactRequest) returns (ReactResponse);
 
-  // React to one refusal of the policy's command with one fact of the
-  // trigger's aggregate (the one refusal path). docs/design/policies.md §3.
-  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactToRefusalResponse);
+  // React to one refusal of the policy's command, answering as React does:
+  // outputs to any aggregate its sends lists, a compensation back to the
+  // source among them. docs/design/policies.md §3.
+  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactResponse);
 }
 
 // What React is handed: one stream's book of one or more events, upcast.
@@ -30,8 +31,8 @@ message ReactRequest {
   io.angzarr.v1.EventBook events = 1;
 }
 
-// What React answers: the outputs, in the order business code returned
-// them; empty does nothing.
+// What React and ReactToRefusal answer: the outputs, in the order business
+// code returned them; empty does nothing.
 message ReactResponse {
   repeated Output outputs = 1;
 }
@@ -48,7 +49,8 @@ message Output {
     google.protobuf.Any fact = 3;
   }
   // The handed event that caused it, by its sequence in the handed book's
-  // stream: what its derived id and its produced provenance name.
+  // stream: what its derived id and its produced provenance name. Required,
+  // and a page of the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK).
   io.angzarr.v1.Sequence cause = 4;
 }
 
@@ -63,7 +65,3 @@ message ReactToRefusalRequest {
   google.protobuf.Any refusal = 3;
 }
 
-// What ReactToRefusal answers: one fact of the trigger's aggregate, payload only.
-message ReactToRefusalResponse {
-  google.protobuf.Any fact = 1;
-}

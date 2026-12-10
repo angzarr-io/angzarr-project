@@ -128,7 +128,6 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 | **Cover** | - | Identity envelope: aggregate + root + correlation + edition |
 | **Edition** | - | Timeline branching for speculative execution |
 | **Fact** | Event | Something that already happened outside the system, delivered like a command but never refused; its handler records it; its origin is kept on every event it produces |
-| **Refusal fact** | - | The one fact a policy delivers: a refusal of its command, recorded in the stream of the triggering event |
 | **Coordinator** | - | Sidecar handling infrastructure (routing, storage, bus) |
 | **Target** | - | Subscription filter: aggregate + event types |
 | **CommandBook** | - | Command collection with concurrency metadata |
@@ -141,7 +140,7 @@ An angzarr aggregate is DDD's aggregate type, **not** a bounded context: a bound
 
 | Situation | DDD Says | CQRS/ES Says | Angzarr Does |
 |-----------|----------|--------------|--------------|
-| **Policy output** | N/A | Events (typically) | The commands and facts its destination declares (each a root and a payload, addressed and stamped by the policy's coordinator; a refused command comes back to the source as a refusal fact) |
+| **Policy output** | N/A | Events (typically) | The commands and facts its destination declares (each a root and a payload, addressed and stamped by the policy's coordinator; a refused command comes back to its refusal callback, which answers with outputs, a compensation fact to the source among them) |
 | **Cross-context calls** | Avoid synchronous | Avoid synchronous | Supported but discouraged; indicates boundary debt |
 | **Aggregate size** | "Just big enough" | Small, enforce one invariant | Decision-containing; can be larger if cohesive |
 | **Domain events** | Stay in context | May cross contexts | Never leave the system raw: a projector's (or other event reader's) business code maps them to the system's own versioned integration events, each carrying state plus a version, over whatever transport it chooses (CloudEvents is one). Inside angzarr, aggregates talk through policies |

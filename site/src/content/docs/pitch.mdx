@@ -332,14 +332,14 @@ Business processes span several aggregates. A **policy** translates events of it
 
 ```protobuf title="abridged from io/angzarr/component/v1/policy.proto"
 service PolicyService {
-  // One source event in; outputs (a root and a payload each) for the destination out.
+  // One source stream's events in; outputs (a root, a payload and a cause each) for the destination out.
   rpc React(ReactRequest) returns (ReactResponse);
-  // One refusal of a command it sent in; one fact of its own source out.
-  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactToRefusalResponse);
+  // One refusal of a command it sent in; outputs, as React's, to any aggregate its sends lists out.
+  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactResponse);
 }
 ```
 
-Policies always run asynchronously, after the source's events are persisted. When a target refuses a policy's command, the target records nothing, and the policy translates the refusal into one fact of its source, which its coordinator delivers to the stream of the triggering event; the source decides what the refusal means (`docs/design/policies.md`). Anything that needs state, or several destinations, is a process manager.
+Policies always run asynchronously, after the source's events are persisted. When a target refuses a policy's command, the target records nothing, and the refusal comes back to the policy's refusal callback, which answers as `React` does, with outputs to any aggregate its `sends` lists: a compensation back to the source is a fact among them (`docs/design/policies.md`). Anything that needs state, or several destinations, is a process manager.
 
 ---
 
@@ -353,7 +353,7 @@ How much of a command's processing the caller waits for is a call-level choice, 
 | `Handle` | DECISION | Async | Async | Accept or reject synchronously |
 | `HandleSync` | SIMPLE | The named ones | Async | Read-after-write for this aggregate |
 
-No mode waits for reactions. Synchronous cascades across aggregates were removed (decision 2.1): they coupled one aggregate's availability to every aggregate downstream of it and hid partial failure. Policies always run asynchronously; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's source as a refusal fact.
+No mode waits for reactions. There are no synchronous cascades across aggregates (decision 2.1): they would couple one aggregate's availability to every aggregate downstream of it and hide partial failure. Policies always run asynchronously; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's refusal callback.
 
 ### Observing Effects: the Event Stream
 

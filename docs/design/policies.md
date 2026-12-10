@@ -1,6 +1,6 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
@@ -12,8 +12,10 @@ names (PolicyDescriptor.input_aggregates;
 [component-options.md](component-options.md) §4): like every event
 handler, it may subscribe to more than one (decision 14.118). Its
 destination is declared (PolicyDecl.output_aggregate), and what it may send
-is declared too (its sends, decision 14.126). Anything needing several
-destinations is a process manager
+is declared too (its sends, decision 14.126): its destination's commands
+and facts, and whatever its refusal callback sends (a compensation back to
+its source among them, §3). Anything needing several destinations is a
+process manager
 ([component-options.md](component-options.md) §5).
 
 The destination is an aggregate. It may be one of the policy's
@@ -48,7 +50,9 @@ An Output carries a root, a payload and its cause and nothing else, so
 its coordinator addresses and stamps every one alike:
 
 ```text
-  - aggregate: the policy's one destination, PolicyDescriptor.output_aggregate;
+  - aggregate: the one its type's declaration names: for React's outputs
+    the policy's destination, PolicyDescriptor.output_aggregate; for
+    ReactToRefusal's, any aggregate whose types its sends lists (§3);
   - edition: the trigger's;
   - id: command_id or fact_id derived from (cause, policy, index), the
     index counting the outputs naming the same cause, commands and facts
@@ -80,8 +84,11 @@ and a re-run across the change is answered DUPLICATE.
     (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
     the policy's, so its trigger follows the bug setting.
   - What the coordinator checks of an answer, each a bug of the policy:
-    an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
-    args component and output_type); a root that is unset or not 16 bytes
+    an output its sends does not list, or a React output of an aggregate
+    other than its destination (ANGZARR_REASON_UNDECLARED_OUTPUT, args
+    component and output_type); a cause that is unset or names a page the
+    handed book does not hold (ANGZARR_REASON_CAUSE_NOT_IN_BOOK, args
+    component, stream and sequence; decision 14.141); a root that is unset or not 16 bytes
     (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); an output to the trigger's
     own stream, the same aggregate and root in the trigger's edition
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
@@ -102,8 +109,8 @@ A destination refuses a policy's command the way it refuses any command:
 an OK answer in the refused arm, carrying a TYPED refusal of its own
 aggregate (one of the command's CommandOptions.refuses types; e.g.
 InsufficientFunds { available, requested }), and it records NOTHING
-(decision 14.124). The refusal then yields the one unrefusable fact of it
-for the policy's OWN source: the exact stream of its triggering event.
+(decision 14.124). The refusal then comes back to the policy, which
+answers it as it answers events: with outputs (decision 14.140).
 
 ```text
   - The policy's coordinator calls PolicyService.ReactToRefusal with a book
@@ -111,40 +118,43 @@ for the policy's OWN source: the exact stream of its triggering event.
     refusal (ReactToRefusalRequest). The policy's ONE refusal callback
     (decision 14.89),
       refused(command, refusal, ctx)
-        -> <a fact type of the source aggregate>, or a Bug,
+        -> outputs, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
     and the refusal as a choice of exactly those commands' refusals
     (codegen narrows it from the sends; decision 14.126), so matching is
-    exhaustive, reads it and returns a DOMESTIC fact, which the business
-    process answers as the fact's payload alone (ReactToRefusalResponse).
+    exhaustive. It answers as React does (ReactResponse): zero or more
+    outputs, each a root, a payload in the arm its type declares, and its
+    cause (the triggering event, by its sequence in the handed book), to
+    any aggregate whose commands or facts its sends lists.
+  - Compensation back to the source is an output like any other: a fact
+    of the source aggregate, addressed to the trigger's root, so the
+    source's fact must be in the policy's sends. Nothing is sent to the
+    source unless the callback answers it.
   - A policy generated from its declaration has that one callback,
-    required when a command it sends can refuse; then a source taking no
-    fact fails generation ([component-options.md](component-options.md)
-    §12). A policy written by hand whose router has no callback answers
+    required when a command it sends can refuse
+    ([component-options.md](component-options.md) §12). A policy written
+    by hand whose router has no callback answers
     ANGZARR_REASON_NO_REFUSAL_HANDLER, and the book is dead-lettered and
     alerted at the policy.
   - There is no other path: no standard refusal fact built by the
-    coordinator, and no policy that declines to translate.
+    coordinator, and no policy that declines to answer.
 ```
 
 ## 4. Mechanics
 
 ```text
-  - The coordinator addresses and stamps the fact. Its fact_id is the
-    refused command's command_id (no further derivation); its provenance
-    is produced, naming the triggering event and the policy; its
-    correlation the trigger's. It goes as a ReferenceBook through Record
-    to the exact stream the trigger names (aggregate, root and edition). One
-    id therefore appears in two streams by design: never applied in the
-    destination, which recorded nothing, and recorded as the refusal fact
-    in the source.
+  - The coordinator checks, addresses and stamps ReactToRefusal's outputs
+    as React's (§2): the aggregate its type's declaration names, the
+    trigger's edition, the derived id, the trigger's correlation, and
+    produced provenance naming the triggering event and the policy.
   - Distributed: the coordinator calls ReactToRefusal when the outbox relay
-    receives the refusal, and writes the fact as a new outbox entry in
-    the same transaction that clears the command's entry. A crash before
-    that commit retries the step; deduplication is by the command's id at
-    the destination and by the same id at the source, so a retry records
-    nothing twice.
-  - The fact is unrefusable, so compensation cannot loop.
+    receives the refusal, and writes the answer's outputs as new outbox
+    entries in the same transaction that clears the command's entry. A
+    crash before that commit retries the step; deduplication is by the
+    outputs' ids at their destinations, so a retry records nothing twice.
+  - A fact never loops: it is never refused. A command a ReactToRefusal
+    answer sends may itself be refused, and comes back the same way; the
+    causation depth (identity-and-streams.md §6.3) shows a runaway.
   - Only a refusal reaches ReactToRefusal. A status is no business answer:
     a command that reaches the race re-run cap is dead-lettered and
     alerted; a fatal bug (INTERNAL, UNKNOWN,
@@ -153,16 +163,15 @@ for the policy's OWN source: the exact stream of its triggering event.
     configured cap, then dead-lettered and alerted. Past the cap, or on a
     fatal bug, the policy's position follows its bug setting
     (on_policy_bug). A fact is never dead-lettered (§2).
-  - A ReactToRefusal that fails (an error status) is a policy bug,
-    dead-lettered and alerted.
-  - A refusal fact is the one output a policy sends to its own source's
-    stream; what its React answers goes to its destination.
+  - A ReactToRefusal that fails (an error status), or whose answer fails
+    a check of §2, is a policy bug, dead-lettered and alerted; the trigger
+    follows the bug setting.
 ```
 
 ## 5. Transient outbox
 
-A policy's commands and facts, and its refusal facts, go through the
-transient outbox. The outbox is not a policy mechanism: it is ONE
+A policy's commands and facts, React's and ReactToRefusal's alike, go
+through the transient outbox. The outbox is not a policy mechanism: it is ONE
 transactional outbox, a capability that names no component kind. Any
 component whose output leaves its own stream uses it, under the same
 rules: the coordinator stores the output, addressed and stamped,
@@ -172,9 +181,9 @@ completes re-sends the stored output verbatim; the component is never
 re-run for a trigger whose output is stored, so the ids re-sent are the
 ones first stamped and the destinations deduplicate them. Components
 using it therefore carry NO purity or determinism requirement: one run's
-output is recorded once and re-sent as recorded. A refusal fact is put
-into the outbox, as a new entry, in the same transaction that clears its
-refused command's entry (§3), and sent and retried the same way. A
+output is recorded once and re-sent as recorded. ReactToRefusal's outputs are put
+into the outbox, as new entries, in the same transaction that clears the
+refused command's entry (§4), and sent and retried the same way. A
 process manager writes its outputs into its own outbox with its own
 events ([process-managers.md](process-managers.md) §2).
 
@@ -192,21 +201,19 @@ answer: the policy does nothing for these events. The root is required
 for every output: nothing fills one in. What the coordinator stamps and
 checks is §2.
 
-**ReactToRefusal.** ReactToRefusal turns one refusal of the policy's command into
-one fact of its own source (§3). It is called by the policy's coordinator
-only, for every refusal of one of its commands and for nothing else. The
-business process runs the policy's one refusal callback and answers the
-fact's payload. An error status is a policy bug (dead-lettered and
-alerted).
+**ReactToRefusal.** ReactToRefusal answers one refusal of the policy's
+command as React answers events: with outputs (§3). It is called by the
+policy's coordinator only, for every refusal of one of its commands and
+for nothing else. The business process runs the policy's one refusal
+callback and answers its outputs (ReactResponse). An error status is a
+policy bug (dead-lettered and alerted).
 
 ReactToRefusal is handed a book of the source stream holding the event that
-caused the command (its cover is also where the translated fact goes), the
-refused command exactly as it was sent, and the refusal, packed, from the
-destination's answer. It answers one fact of the policy's own source
-aggregate, payload only; the coordinator builds the rest (§4).
-
-A fact with no payload (no type URL) is sent like any other, and the
-source's router answers it ANGZARR_REASON_NO_FACT_HANDLER: the policy's
-bad output, so its bug. The fact is not sent again and never
-dead-lettered; the trigger follows the bug setting (§2;
-[command-handling.md](command-handling.md) §3).
+caused the command, the refused command exactly as it was sent, and the
+refusal, packed, from the destination's answer. Each output's cause is
+that event, by its sequence in the handed book; the coordinator builds
+the rest (§4). An output the destination's router does not take (a fact
+with no payload, a type it has no handler for) is the policy's bad
+output, so its bug: not sent again, never dead-lettered, and the trigger
+follows the bug setting (§2; [command-handling.md](command-handling.md)
+§3).

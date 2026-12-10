@@ -213,7 +213,7 @@ A deadline reaches a PM as an event: an aggregate asks the scheduler for an inst
 | **State** | Stateless | Stateful (own event stream) |
 | **Identity** | None | correlation_id |
 | **Input** | Events of one or more source aggregates | Events of one or more aggregates (never a command or a fact) |
-| **Output** | Commands and facts for its one destination aggregate; a refusal fact for its source when one is refused | Its own events, and commands and facts to any aggregate its `sends` lists, through the outbox |
+| **Output** | Commands and facts for its one destination aggregate; from its refusal callback, outputs to any aggregate its `sends` lists (a compensation to its source among them) | Its own events, and commands and facts to any aggregate its `sends` lists, through the outbox |
 | **Owned stream** | None (`aggregate` must be empty) | Its own workflow aggregate (`aggregate` required) |
 | **Persistence** | No | Yes (workflow events and the outbox) |
 | **Deadlines** | No | Through the scheduler |

@@ -260,7 +260,7 @@ Facts represent things that have already happened—the aggregate cannot reject 
 - "Payment processor confirmed charge" → Order aggregate must record it
 - "Tournament system assigned seating" → Table aggregate must honor it
 
-A policy emits what its destination declares (decision 14.69): a command for a type the destination declares a command, which it may refuse, and a fact for one it declares a fact, which it records. A policy also delivers the refusal fact of a refused command, translated by its one refusal callback, to the stream of the event that triggered it.
+A policy emits what its destination declares (decision 14.69): a command for a type the destination declares a command, which it may refuse, and a fact for one it declares a fact, which it records. When a command is refused, its one refusal callback answers with outputs as `React` does, to any aggregate its `sends` lists, a compensation fact back to the source among them.
 
 ```python title="illustrative - policy reacting with an output"
 # The output names only the destination root and the payload;

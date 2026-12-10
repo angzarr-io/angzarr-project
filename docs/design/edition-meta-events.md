@@ -213,7 +213,7 @@ streams, outbox and positions byte-for-byte unchanged.
 A what-if is a command run in an edition: send an ordinary CommandBook
 whose cover names the edition. There is no separate speculative RPC.
 Reactions (policies) stay in the edition of the event they react to, and
-so do the commands and refusal facts they send.
+so do the commands and facts they send, their refusal callbacks' included.
 
 ## 9. Storage and lifetime
 

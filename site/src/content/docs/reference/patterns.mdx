@@ -102,7 +102,7 @@ Links related events across aggregates:
 
 The correlation is the command page's (`CommandPage.correlation_id`), copied onto every event (`EventMeta.correlation_id`); a cover is stream identity only. Rules (`docs/design/identity-and-streams.md` §6):
 - A client may supply one on its command; when it is absent the coordinator sets one (pipeline step 2)
-- A policy's outputs and refusal facts carry their trigger's correlation, unchanged
+- A policy's outputs, its refusal callback's included, carry their trigger's correlation, unchanged
 - So everything a request or a fact led to shares its correlation (`EventQueryService.GetCorrelatedEvents`)
 
 ### Concurrency

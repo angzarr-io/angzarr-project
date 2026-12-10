@@ -347,10 +347,10 @@ durable, and an output is never delivered twice:
 
 Either way the ids are `ids::policy_command_id(trigger, name, index)`,
 commands and facts in one index space, so a re-run, a redelivery or a
-re-sent outbox entry lands nothing twice. A refusal's fact (ReactToRefusal) is
-committed the same way, with the refused command's id: it is an outbox
-entry of its own, written in the same write that clears the refused
-command's entry (`Write::cleared`, cleared before the write's own entries
+re-sent outbox entry lands nothing twice. A refusal answer's outputs
+(ReactToRefusal, answered as React's, decision 14.140) are committed the
+same way, with ids derived from their cause: outbox entries of their own,
+written in the same write that clears the refused command's entry (`Write::cleared`, cleared before the write's own entries
 are added), and then relayed as any entry is. A crash after that write
 re-sends the fact, never the command. This is the coordinator's design
 too; angzarr-embedded's earlier in-memory hand-off of the fact was the

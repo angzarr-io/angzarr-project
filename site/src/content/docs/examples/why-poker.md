@@ -68,7 +68,7 @@ These aggregates mirror real business separations:
 
 ### 2. Refusals Across Aggregates
 
-**Poker**: Player emits `FundsReserved` → policy issues `JoinTable` → table refuses (full) and records nothing → the refusal comes back to the player as a refusal fact → player emits `FundsReleased` to restore available balance.
+**Poker**: Player emits `FundsReserved` → policy issues `JoinTable` → table refuses (full) and records nothing → the refusal comes back to the policy, whose refusal callback sends the player a compensation fact → player emits `FundsReleased` to restore available balance.
 
 **Same pattern applies to**: payment→fulfillment rollback, order→inventory release, booking→calendar release.
 
