@@ -6930,3 +6930,30 @@ exception to "facts are never dropped", beside Q4's ended edition.
 - Wire: `AngzarrDeadLetter.rejected_fact` (10, a ReferenceBook),
   additive. Scenarios C-1095, C-1096, C-1097; `command-handling.md` §3,
   `dead-letters.md` §1, §2, §6 and §7, `dlq-admin.md` §4.
+
+**14.148 No cause stalls a fact's sender for ever.** The owner's ruling
+"Fact stall, all causes", 2026-12-10. Amends 14.120 and 14.147.
+- Every well-formed fact an event handler sent that cannot be recorded is
+  eventually dead-lettered as rejected_fact and alerted, and the sender's
+  position moves on. Only the bound differs by cause:
+  - the destination's bug (14.147): the short bound, the retry policy's
+    cap;
+  - a transient cause, an unreachable destination (UNAVAILABLE and the
+    other retryable statuses), a lost race at the race re-run cap, or a
+    stream not forked in the edition (EDITION_NOT_FORKED): a LONGER
+    bound, delayed retries with growing backoff and jitter up to a
+    maximum delay, until the fact retry window has passed, as
+    NServiceBus's delayed retries follow its immediate ones. An outage
+    that ends within it costs only the delay, with no dead letter.
+- Both bounds are the sending event handler's configuration in its
+  coordinator, beside on_policy_bug, each with a default; a transient
+  window no longer than the short bound's is refused at start. No wire
+  field.
+- A transient dead letter names the sending handler as source_component;
+  a bug's names the destination aggregate. A redrive re-sends the fact
+  through Record and records it once the destination is reachable or the
+  stream forked.
+- Unchanged: a client's fact is never dead-lettered; a fact to an ended
+  edition is skipped (Q4); a malformed fact is the sender's bug (Q9).
+- Scenarios C-1098 and C-1099, with C-0977 and C-1051 amended;
+  `command-handling.md` §3 and §4.
