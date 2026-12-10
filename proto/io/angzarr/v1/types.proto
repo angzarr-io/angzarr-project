@@ -437,8 +437,11 @@ enum DeliveryOutcome {
 
 // region dead_letter
 // Dead letter queue entry for work no caller waited for that failed: its
-// payload and why (decisions 14.78 and 14.101). A fact is never
-// dead-lettered (decision 14.120; docs/design/command-handling.md §3). Per-aggregate topics: angzarr.dlq.{aggregate}.
+// payload and why (decisions 14.78 and 14.101). A fact is dead-lettered
+// only when an event handler sent it and its destination could not record
+// it because of the destination's own bug, at the retry cap (decision
+// 14.147; docs/design/command-handling.md §3). Per-aggregate topics:
+// angzarr.dlq.{aggregate}.
 // What lands here, the reason by failure, and replay:
 // docs/design/dead-letters.md.
 message AngzarrDeadLetter {
@@ -447,6 +450,10 @@ message AngzarrDeadLetter {
     // ids assigned and a client's Handling as sent.
     CommandBook rejected_command = 1;
     EventBook rejected_events = 2; // Events an event handler failed on
+    // A fact an event handler sent that its destination could not record
+    // because of the destination's own bug, as sent: its fact_id and
+    // provenance kept (decision 14.147).
+    ReferenceBook rejected_fact = 10;
   }
   // Why: exactly one of a typed refusal, a reason or a transport's own why,
   // never text (decision 14.37). docs/design/dead-letters.md §3 to §5.

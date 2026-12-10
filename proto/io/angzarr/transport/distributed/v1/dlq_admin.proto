@@ -66,7 +66,7 @@ enum ReplayOutcome {
   REPLAY_OUTCOME_UNSPECIFIED = 0;
   REPLAY_OUTCOME_PENDING = 1; // Enqueued; not yet decided
   REPLAY_OUTCOME_APPLIED = 2; // Business code ran and committed (or the component processed the events)
-  REPLAY_OUTCOME_DUPLICATE = 3; // The stream already held the command's command_id: the original did apply
+  REPLAY_OUTCOME_DUPLICATE = 3; // The stream already held the command's command_id or the fact's fact_id: the original did apply
   REPLAY_OUTCOME_FAILED = 4; // Refused, or failed again and re-dead-lettered (see why)
 }
 
