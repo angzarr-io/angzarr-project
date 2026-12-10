@@ -96,6 +96,25 @@ Feature: Policy facts - a policy emits what its destination declares
       | StockHoldRequested | command | ANGZARR_REASON_UNKNOWN_COMMAND_TYPE |
 
   @policy_facts
+  @C-1080
+  Scenario Outline: A policy's output whose cause is not a page of its book is the policy's bug
+    # An Output names the handed event that caused it (decision 14.141).
+    # A cause that is missing, or names a page the handed book does not
+    # hold, is malformed output: the policy's bug, and the trigger follows
+    # the bug rule as C-0978's does.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a ReserveStock command for "inventory" "inv-7" whose cause is <cause>
+    When an OrderPlaced event is recorded for order "order-1" at sequence 2
+    Then the policy's answer is refused INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, naming component "OrderToInventory", stream order "order-1" and sequence "<sequence>"
+    And nothing is sent to "inventory" "inv-7"
+    And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
+    And the policy "OrderToInventory"'s position on order "order-1" follows its bug setting
+
+    Examples:
+      | cause      | sequence |
+      | unset      |          |
+      | sequence 5 | 5        |
+
+  @policy_facts
   @C-0780
   Scenario: A policy may address its own aggregate, at another root
     # Owner's ruling (decision 14.69): a same-aggregate policy is allowed.

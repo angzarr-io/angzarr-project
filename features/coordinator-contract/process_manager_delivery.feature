@@ -80,6 +80,25 @@ Feature: Process manager delivery - an event handler with its own state and its 
     And the FulfillmentAmended event's cause is the OrderAmended event of order "order-1" at sequence 4
     And each cause's provenance is produced, naming the component "Fulfillment" and a depth one more than its event's
 
+  @process_manager @pm_output
+  @C-1079
+  Scenario Outline: A process manager's event whose cause is not a page of its book is the process manager's bug
+    # Each answered event pairs its payload with its cause (decision
+    # 14.141). A cause that is missing, or names a page the handed book
+    # does not hold, is malformed output: the handler's bug, and the
+    # trigger follows the bug rule as C-0978's does.
+    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event whose cause is <cause>
+    When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-00000000001c", handed to "Fulfillment" in a book holding only that event
+    Then "Fulfillment"'s answer is refused INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, naming component "Fulfillment", stream order "order-1" and sequence "<sequence>"
+    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001c" and nothing is sent
+    And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
+    And "Fulfillment"'s position on order "order-1" follows its bug setting
+
+    Examples:
+      | cause         | sequence |
+      | unset         |          |
+      | sequence 7    | 7        |
+
   @process_manager @pm_outbox
   @C-1000
   Scenario: A process manager's outputs are written with its own events, and sent after a crash without being decided again

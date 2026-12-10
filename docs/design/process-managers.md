@@ -38,10 +38,10 @@ ProcessManagerService.React answers, for the book and the instance's
 state:
 
 ```text
-  - its own events, payloads only, appended to the instance's stream,
-    each with its cause: the handed event that caused it, by its
-    sequence (and part) in the book, as an Output's cause
-    (ProcessManagerResponse.causes, one per event, in order);
+  - its own events, appended to the instance's stream, each one entry
+    (ProcessManagerEvent) pairing the payload with its cause: the
+    handed event that caused it, by its sequence (and part) in the book,
+    as an Output carries its cause (decision 14.141);
   - the state with them folded in (filled by the client library);
   - the commands and facts it sends, each an Output (a root, a payload,
     and the event that caused it), as a policy's are.
@@ -59,7 +59,13 @@ name, the cause's depth + 1). A PM never attaches an expected sequence:
 produced provenance has no Handling (decision 14.122). An output whose
 type the PM's sends does not list is a bug, INTERNAL
 ANGZARR_REASON_UNDECLARED_OUTPUT: nothing is appended, nothing is sent,
-and the book is dead-lettered and alerted. Conflict modes are an
+and the book is dead-lettered and alerted. An event or an output whose
+cause is unset, or names a page the handed book does not hold, is a bug
+too, INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream
+and sequence; decision 14.141), handled the same way: nothing appended,
+nothing sent, the book dead-lettered and alerted, and the PM's position
+following its bug setting, as for any malformed answer of an event
+handler. Conflict modes are an
 aggregate's only; the generator refuses them on a PM.
 
 Its events are ordinary stored events, published like an aggregate's.

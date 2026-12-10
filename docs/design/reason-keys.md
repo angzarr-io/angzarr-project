@@ -456,6 +456,10 @@ ListDeadLetters given a filter or page token (`field`, "filter" or "page_token")
 
 An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is written ([edition-meta-events.md](edition-meta-events.md) §2; the owner's ruling Q4, 2026-12-09), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3).
 
+### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
+
+An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its bug setting. For ReactToRefusal the handed book is the trigger's.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

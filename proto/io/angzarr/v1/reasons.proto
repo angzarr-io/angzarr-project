@@ -388,4 +388,12 @@ enum AngzarrReason {
     args: ["stream", "edition"]
     grpc_status: FAILED_PRECONDITION
   }];
+  // Raised by the coordinator.
+  // An event handler (`component`) answered an output or an event whose
+  // cause is unset or names a page (`sequence`, empty when unset) that the book it was handed
+  // from `stream` does not hold: a bug. docs/design/reason-keys.md §10.30.
+  ANGZARR_REASON_CAUSE_NOT_IN_BOOK = 47 [(reason) = {
+    args: ["component", "stream", "sequence"]
+    grpc_status: INTERNAL
+  }];
 }

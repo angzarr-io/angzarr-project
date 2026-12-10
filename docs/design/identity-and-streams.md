@@ -241,7 +241,7 @@ deduplication key on the stream (§7). A process manager takes events only
 an event: EventCause, the process manager's produced provenance (§6.3:
 the causing event's EventRef, part included, the process manager's name,
 the causing event's depth + 1). The causing event is the handed page its
-answer names for that event (ProcessManagerResponse.causes), as an
+answer pairs with that event (ProcessManagerEvent.cause), as an
 Output names its cause (the owner's ruling, 2026-12-10). An EventCause
 carries no input id: a process manager is deduplicated by its position
 (§7.2). Because a produced input's provenance names the event that caused

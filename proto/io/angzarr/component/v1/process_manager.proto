@@ -49,18 +49,25 @@ message ProcessManagerReactToRefusalRequest {
 
 // What a process manager answers.
 message ProcessManagerResponse {
-  // Its own events, payloads only, for its own stream.
-  repeated google.protobuf.Any events = 1;
+  // Its own events for its own stream, in order, each with its cause.
+  repeated ProcessManagerEvent events = 1;
   // Its state with them folded in, filled by the client library.
   google.protobuf.Any state = 2;
   // The commands and facts it sends, written with its events (the outbox)
   // and sent after (decision 14.118).
   repeated Output outputs = 3;
   string rules_version = 4; // As HandleResponse.rules_version
-  // Each event's cause, one per entry of `events`, in order: the handed
-  // event that caused it, by its sequence (and part) in the handed book's
-  // stream, as Output.cause; for ReactToRefusal, the event that caused the
-  // refused command. The coordinator stamps the event's EventCause from it
-  // (docs/design/process-managers.md §2).
-  repeated io.angzarr.v1.Sequence causes = 5;
+}
+
+// One event a process manager answers, with its cause, as an Output
+// carries its own.
+message ProcessManagerEvent {
+  // The event's payload.
+  google.protobuf.Any event = 1;
+  // The handed event that caused it, by its sequence (and part) in the
+  // handed book's stream, as Output.cause; for ReactToRefusal, the event
+  // that caused the refused command. Required, and a page of the handed
+  // book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK). The coordinator stamps the
+  // event's EventCause from it (docs/design/process-managers.md §2).
+  io.angzarr.v1.Sequence cause = 2;
 }
