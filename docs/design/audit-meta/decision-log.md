@@ -6726,3 +6726,135 @@ process manager the typed refusal its command received.
   method paths change, so a caller of the old name is answered
   UNIMPLEMENTED.
 - No reason key or option was named for it.
+
+**14.138 The CQRS principles the primer states.** The owner's rulings
+P1 to P7, 2026-12-10 (research: the CQRS principles gap review).
+- **P1, intent plus result.** Every event is named in the past tense for
+  what happened and carries its intent fields plus the resulting value of
+  each attribute it changed (`FundsDeposited { amount, bankroll_after }`);
+  never the whole state, never private fields. A consumer applies a result
+  only if the stream sequence is newer than the one it holds. Anything
+  leaving the system carries state plus a version. Held by guidance and an
+  LLM review prompt (`docs/guide/state-and-conflicts.md` §10), not a
+  generator gate. Why: duplicate delivery is then harmless, and intent
+  keeps commuting pairs judgeable.
+- **P2, system availability.** System availability overrides component
+  reliability. Aggregates never read projections: what lives in the
+  angzarr system reaches them as events, facts or command context. An
+  outside read is bounded (a timeout and a fast fallback: refuse or
+  UNAVAILABLE).
+- **P3, delivery.** Four principles: delivery is at least once; the store
+  is the log, so nothing is written to two places; a projector
+  deduplicates by (stream, sequence) in the same write as its read model;
+  an outbound side effect is keyed by the event id.
+- **P4, integration events.** No raw aggregate event leaves the system;
+  what goes outside comes from a projector (or other internal event
+  reader) whose business code maps events to its own versioned integration
+  events, state plus version. CloudEvents is one transport, not the only
+  one. Inside, aggregates talk through policies.
+- **P5 and P6.** Process managers take events only and send through an
+  outbox; policies are stateless. History is ended, superseded or
+  shredded, never deleted; crypto-shredding is the erasure approach, to
+  land before personal data is stored.
+- **P7.** Per-stream order only, deduplication forever; additive event
+  evolution, tolerant readers, upcasters; causation and correlation;
+  commands name an intent; the aggregate is the consistency boundary, a
+  rule across streams a process manager's; outbound side effects keyed by
+  event id; deterministic handlers; temporal queries rest on an immutable
+  per-stream history. Read models are GENERALLY disposable: a projection
+  over a very long history may be impractical to rebuild, and salvaging it
+  is the projector's business logic. A bounded context holds several
+  aggregates (Evans; Vernon).
+- Applied in the site's primer, Patterns Reference, glossary, component
+  and feature pages, FUTURE.md, `cloudevents.md` and the developer guide.
+
+**14.139 "Domain" is "aggregate", cut as spec/20261210-draft.** The owner's
+ruling, 2026-12-10 ("we rename now"). Angzarr's "domain" was DDD's
+aggregate type, one named aggregate with its own streams; readers who know
+DDD read "domain" as the whole business or a bounded context.
+- **The wire.** `Cover.domain` is `Cover.aggregate`; `AggregateDecl`,
+  `ProcessManagerDecl`, `EventConsumer`, the aggregate and process-manager
+  descriptors, the upcaster request, `ListStreamsRequest` and the DLQ
+  admin request carry `aggregate`; `input_domains` and `output_domain` are
+  `input_aggregates` and `output_aggregate`; `DomainFrom` is
+  `AggregateFrom` (`SubscribeRequest.aggregate`), the HTTP paths following.
+  Field numbers are unchanged, so the wire bytes are; JSON names change.
+- **Reason keys,** numbers kept: `UPCASTER_UNKNOWN_DOMAIN`,
+  `UPCASTER_OTHER_DOMAIN`, `POLICY_NO_OUTPUT_DOMAIN`,
+  `POLICY_COMMAND_UNKNOWN_DOMAIN`, `NO_INPUT_DOMAIN` and
+  `DESCRIPTOR_NO_DOMAIN` end in `_AGGREGATE`; every `domain` arg is
+  `aggregate`.
+- **Names and words.** Component names stay `agg-{aggregate}`; policies
+  are named over aggregates. The label is `angzarr.io/aggregate`, the DLQ
+  topic `angzarr.dlq.{aggregate}`. Plain-English and DDD "domain" (the
+  business, domain logic, DDD domain events) keeps its word; the glossary
+  says a DDD domain is the whole business, a bounded context one model's
+  boundary holding several aggregates, an angzarr aggregate DDD's
+  aggregate type, and a root an aggregate instance. The frozen
+  `io.angzarr.v0` keeps `domain`. Client-library names (`DomainClient` and
+  its constants) and other repositories' module names are theirs to move.
+- **The break.** JSON names change, which `buf breaking` (WIRE_JSON)
+  refuses, so this and 14.140 to 14.142 are one deliberate break: the
+  baseline moves with a new dated draft, `spec/20261210-draft`
+  (`wire-versioning.md` §5). Earlier entries of this log keep the word
+  they were written with.
+
+**14.140 A policy's ReactToRefusal answers React's shape.** The owner's
+ruling, 2026-12-10. Amends 14.89 and 14.126 and the one-fact refusal path
+(decision 46 #5).
+- `PolicyService.ReactToRefusal` returns `ReactResponse`: outputs,
+  commands or facts, to any aggregate the policy's sends lists, each a
+  root, a payload and its cause (the triggering event). They are checked,
+  addressed (by the aggregate their type's declaration names) and stamped
+  as React's: a derived id, the trigger's edition and correlation,
+  produced provenance. `ReactToRefusalResponse` is gone.
+- A compensation back to the source is an output like any other, so the
+  source's fact must be in the policy's sends. React still sends to the
+  one destination; generation narrows React's return to the destination's
+  sends entries and the refusal callback's to all of them. A source
+  taking no fact no longer fails generation (C-0799 retired).
+- Scenarios C-0979, C-0833, C-0980, C-0616, C-1076, C-0971, C-0608,
+  C-1042, C-1043 and C-1078; `policies.md` §2 to §6.
+
+**14.141 A process manager's answer pairs each event with its cause; a
+bad cause is a bug.** The owner's ruling, 2026-12-10. Amends 14.136.
+- `ProcessManagerResponse.events` is a list of `ProcessManagerEvent {
+  event, cause }`: each event carries its own cause, as an Output does.
+  The parallel `causes` list is gone: the owner rejected the positional
+  coupling.
+- `ANGZARR_REASON_CAUSE_NOT_IN_BOOK` (47; INTERNAL; args `component`,
+  `stream`, `sequence`): an answered event or output whose cause is unset
+  or names a page the handed book does not hold. A policy's Output had the
+  same gap and takes the same key. Malformed output is the handler's bug:
+  nothing appended, nothing sent, the book dead-lettered and alerted, and
+  the trigger follows the handler-failure rule (C-0978). Scenarios C-1079
+  (a process manager) and C-1080 (a policy).
+
+**14.142 Aggregate subscriptions span editions; editions fork from
+editions.** The owner's rulings R4 and its addendum, 2026-12-10. Amends
+14.107 and 14.128.
+- A Subscribe to an aggregate with no edition covers EVERY edition,
+  main and each named one, including editions forked after the
+  subscription opened; each book's cover names its edition. An edition's
+  stream delivers its own pages, from its EditionCreated; the coordinator
+  starts delivering it when it records or sees that EditionCreated
+  (C-1081).
+- `AggregateFrom.edition` (a `OneEdition`, name unset for main) subscribes
+  to one edition only, each stream read as the edition reads it (C-0955).
+- An edition's timeline is its ancestors' history up to each fork point,
+  then its own. `ForkStreamRequest.parent` forks a stream from another
+  edition that holds it (unset is main; one that does not is refused
+  ANGZARR_REASON_EDITION_NOT_FORKED), and `EditionCreated.parent` records
+  it. Reads and one-edition subscriptions walk back through the ancestors
+  (C-1082, C-1083, C-1084). `queries-and-subscriptions.md` §6,
+  `edition-meta-events.md` §1 and §5.
+
+**14.143 A denied caller is PERMISSION_DENIED.** The owner's ruling R5,
+2026-12-10. EndEdition and ListStreams answer a caller not allowed the
+call PERMISSION_DENIED, as every other denial; ListStreams never answers a
+denied caller an empty list (C-1085, C-1086).
+
+**14.144 An ended edition's stream may be purged.** The owner's ruling R6,
+2026-12-10. In the build variants with purge, an ended edition's stream is
+purged as any stream is; its EditionEnded is no bar (C-1087). The default
+build has no purge.
