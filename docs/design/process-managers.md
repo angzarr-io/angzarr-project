@@ -78,8 +78,10 @@ starts one only if the PM declares its type as STARTING
 [component-options.md](component-options.md) §9; advertised to the
 coordinator as ProcessManagerDescriptor.starting_types). It is then handed
 over with an empty state. An event of another type for a correlation with
-no instance is not handed over (ANGZARR_REASON_PM_NO_INSTANCE); whether
-the coordinator then skips it or dead-letters it is not yet specified.
+no instance is not handed over: the coordinator skips it, logs it at
+debug under ANGZARR_REASON_PM_NO_INSTANCE, counts it per (PM, event type)
+and moves the PM's position past it. It is never dead-lettered (the
+owner's ruling Q2, 2026-12-09; Axon ignores, NServiceBus discards).
 The coordinator decides, before the handler, by
 the type the upcaster sidecar delivered, matching the fully-qualified name
 its type URL ends in. An event for an instance that exists is handed over
@@ -92,9 +94,11 @@ order.
 A destination that refuses a PM's command records nothing, and the
 refusal comes back to the PM's refusal callback, Translate, with a book
 holding the event that caused the command, the command as it was sent,
-and the refusal, as a policy's does ([policies.md](policies.md) §3). What
-a PM's Translate answers (a fact, or its own events and outputs) is not
-yet specified, so ProcessManagerService has no Translate yet. There
+and the refusal, as a policy's does ([policies.md](policies.md) §3),
+and with the instance's stream (ProcessManagerTranslateRequest). It
+answers as React does (ProcessManagerResponse): its own events, its state
+and its outputs, written in one outbox write (the owner's ruling Q3,
+2026-12-09). It never writes a fact to its own stream. There
 is no compensation or notification channel: a PM's rollback is its own
 events, which its client library's compensation tooling builds: the
 failed event, then one undo per completed step, newest first, each sent

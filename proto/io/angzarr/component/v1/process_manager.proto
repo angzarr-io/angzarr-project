@@ -20,6 +20,10 @@ service ProcessManagerService {
   // state: its own events and its outputs, each output naming its cause.
   // docs/design/process-managers.md §2.
   rpc React(ProcessManagerRequest) returns (ProcessManagerResponse);
+  // The refusal callback: a command it sent was refused. Answers as React
+  // does, in one outbox write (the owner's ruling Q3).
+  // docs/design/process-managers.md §5.
+  rpc Translate(ProcessManagerTranslateRequest) returns (ProcessManagerResponse);
 }
 
 // What a process manager is handed.
@@ -29,6 +33,17 @@ message ProcessManagerRequest {
   // The instance's own stream as loaded, as HandleRequest.history.
   io.angzarr.v1.EventBook history = 2;
   // When the events were accepted for it (decision 14.37).
+  google.protobuf.Timestamp recorded_at = 3;
+}
+
+// What a process manager's Translate is handed: the policy's
+// TranslateRequest, with the instance's stream as React's.
+message ProcessManagerTranslateRequest {
+  // The trigger book, the refused command as sent, and the refusal.
+  TranslateRequest refused = 1;
+  // The instance's own stream as loaded, as ProcessManagerRequest.history.
+  io.angzarr.v1.EventBook history = 2;
+  // When the refusal was accepted for it (decision 14.37).
   google.protobuf.Timestamp recorded_at = 3;
 }
 

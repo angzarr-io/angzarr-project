@@ -179,8 +179,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // An input for a process manager's root with no instance, of a type that
-  // does not start one. docs/design/reason-keys.md §10.1.
+  // An event for a process manager's correlation with no instance, of a
+  // type that does not start one: skipped and logged at debug under this
+  // key, never dead-lettered. docs/design/reason-keys.md §10.1.
   ANGZARR_REASON_PM_NO_INSTANCE = 18 [(reason) = {
     args: ["stream", "type_url"]
     grpc_status: FAILED_PRECONDITION

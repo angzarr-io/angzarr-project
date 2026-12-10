@@ -240,7 +240,9 @@ The coordinator is core's and the angzarr-embedded kernel's.
 
 An event for a process manager whose correlation has no instance, of a
 type (`type_url`) the PM does not declare as starting: it is not handed to
-the PM (`docs/design/process-managers.md` §4).
+the PM, but skipped, and this key is the code of the coordinator's debug
+log line, never a status and never a dead letter's reason
+(`docs/design/process-managers.md` §4).
 
 ### 10.2 `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`
 
