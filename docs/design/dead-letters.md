@@ -18,9 +18,8 @@ key's declared status (its (reason) option;
 [reason-keys.md](reason-keys.md) §5). Stores from before the rewrite
 cross it by export and import (decision 14.100).
 
-The stream concerned is the payload's own cover (rejected_command.cover,
-rejected_events.cover or failed_edition_removal.cover); the entry does not
-repeat it.
+The stream concerned is the payload's own cover (rejected_command.cover or
+rejected_events.cover); the entry does not repeat it.
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -40,12 +39,6 @@ bare.
   rejected_events         the book of events an event handler failed on
                           (a policy's, a process manager's or a
                           projector's).
-  failed_edition_removal  an edition removal that failed (DeleteEdition):
-                          the stream whose rows of the edition could not
-                          be removed (decision 14.107: a cover,
-                          since deletion records no event). Reason
-                          ANGZARR_REASON_EDITION_REMOVAL_FAILED (decision
-                          14.48, amended).
 ```
 
 A command refused at validation never reaches the DLQ with a minted id:
@@ -110,14 +103,13 @@ statuses are transient, every other status is not.
   `DISTRIBUTED_REASON_COMMANDS_NOT_SERVED` (decision 14.51);
 - `ANGZARR_REASON_SYNC_PROJECTION_FAILED`, whose decision committed and
   whose caller retries (decision 14.105);
-- the dead-letter admin's own keys (`DISTRIBUTED_REASON_DEAD_LETTER_*`;
+- the dead-letter admin's own keys (`ANGZARR_REASON_DEAD_LETTER_*`;
   decision 14.106).
 
 ## 6. retry_count
 
 The retries after the first attempt (0 when it was tried once): of a
-retryable bug, or an event handler's ABORTED re-run, at its cap, and of an
-edition removal (`ANGZARR_REASON_EDITION_REMOVAL_FAILED`).
+retryable bug, or an event handler's ABORTED re-run, at its cap.
 
 ## 7. Replay
 
@@ -137,8 +129,5 @@ the original did apply after all.
   rejected_events         re-delivered to the one component that failed
                           (source_component), never re-published to every
                           subscriber.
-  failed_edition_removal  the removal of that stream's rows of the
-                          edition attempted again (DeleteEdition,
-                          edition-meta-events.md §5).
 ```
 

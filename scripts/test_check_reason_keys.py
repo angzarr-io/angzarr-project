@@ -322,7 +322,6 @@ class CheckReasonKeysTest(unittest.TestCase):
             sorted(crk.STREAM_KEYS),
             [
                 "ANGZARR_REASON_EDITION_NOT_FORKED",
-                "ANGZARR_REASON_EDITION_REMOVAL_FAILED",
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
                 "ANGZARR_REASON_PM_NO_INSTANCE",
                 "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER",

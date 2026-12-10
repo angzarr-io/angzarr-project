@@ -1,6 +1,6 @@
-# Editions: forks, the not-forked rule and deletion
+# Editions: forks, the not-forked rule and ending
 
-**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106 and 14.107). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
+**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107 and 14.129). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
 
 **What editions are for.** An edition's main use is operations research
 and experimenting: a what-if run of real commands against a fork of real
@@ -43,15 +43,16 @@ when the input is loaded, before business code runs; nothing runs and
 nothing is persisted (the owner: "propagation of an edition without
 edition created should be an error").
 
-- A client's input is answered the refusal; the client forks the stream
-  and resends.
-- A policy's reaction in X to a stream not forked in X is a failed
-  delivery like any other: dead-lettered with this key as its reason, and
-  alerted. It is the framework's key, not a typed refusal, so it never
-  reaches the policy's Translate. A policy that works in an edition needs
-  every stream it reaches forked first.
-- The same rule refuses an input in an edition that was never created or
-  has been deleted: no stream of it holds an `EditionCreated`.
+- A client's input is answered this status (an error status, never a
+  refusal: decision 14.124); the client forks the stream and resends.
+- An event handler's command in X to a stream not forked in X is
+  dead-lettered with this key as its reason, and alerted; its fact is
+  retried and logged, never dead-lettered (decision 14.120). It is a
+  status, not a typed refusal, so it never reaches Translate. An event
+  handler that works in an edition needs every stream it reaches forked
+  first.
+- The same rule refuses an input in an edition that was never created:
+  no stream of it holds an `EditionCreated`.
 
 A query or subscription of a stream not forked in X reads main's version
 (identical so far) and forks nothing. A query or subscription naming an
@@ -62,38 +63,32 @@ edition no stream is forked in is refused NOT_FOUND.
 A meta-event is a real event, appended to a stream and stamped like any
 other, but the framework's, not a domain's. It is told apart by TYPE: an
 EventPage's body is `oneof { google.protobuf.Any event; MetaEvent
-meta_event }` (decision 14.106). `EditionCreated` is the one
-meta-event (decision 14.107).
+meta_event }` (decision 14.106). There are two: `EditionCreated`, a
+fork's first event (decision 14.107), and `EditionEnded`, its last
+(decision 14.129).
 
 - Stores act on the `meta_event` arm: a store reads an edition stream
-  through its `EditionCreated`, and `ListEditions` and `DeleteEdition`
+  through its `EditionCreated`, and `ListEditions` and `EndEdition`
   enumerate an edition's streams by it.
-- Business handlers NEVER see one: the client library hands business code
-  only the `event` arm.
+- No business code is handed an `EditionCreated`. An `EditionEnded` is
+  handed to the event handlers (policies, process managers, projectors)
+  that follow the stream, in the page's `meta_event` arm: it is how they
+  learn the edition is over. An aggregate's fold never sees either.
 - No input carries one: a CommandPage has no meta arm, so a command whose
   payload happens to be an `EditionCreated` is an ordinary command of an
   unknown type.
 
-## 4. Deletion by enumeration
+## 4. Ending by enumeration
 
-`EditionAdminService.DeleteEdition` enumerates X's forked streams from
-their `EditionCreated` events, as `ListEditions` reads them, and removes
-each stream's rows of X directly: its events (the fork event included),
-snapshots, projector output, outbox entries and positions. Nothing is
-appended for it and nothing propagates (decision 14.107, which
-revisits the 2026-10-28 ruling that a deletion is an event that propagates
-through the policies: its premise, forks that propagate, is gone). Main
-is never touched.
+Editions END; they are never deleted (decision 14.129), so an edition is
+append-only and works in the default build, which has no purge.
+`EditionAdminService.EndEdition` enumerates X's forked streams from their
+`EditionCreated` events, as `ListEditions` reads them, and appends one
+`EditionEnded` meta-event to each. Nothing is removed, nothing is
+appended to main, and no policy is called for the ending.
 
-A stream whose removal fails is retried under the retry cap, then
-dead-lettered (`AngzarrDeadLetter.failed_edition_removal`, the stream's
-cover, reason `ANGZARR_REASON_EDITION_REMOVAL_FAILED`) and alerted.
-DeleteEdition answers once every stream is removed or so dead-lettered.
-
-Once a stream's rows are removed, a later input to it in X is refused by
-the not-forked rule (§2). Work in flight in X while it is deleted may
-reach a removed stream and is refused the same way; an edition is
-deleted when its experiment is done. Only ForkStream brings the name back.
+Purging an ended edition's rows (its `EditionEnded`s included) is future
+work under the `purge` feature, not part of this contract.
 
 ## 5. The administration RPCs
 
@@ -107,7 +102,7 @@ call's credentials, and who performed one goes to the deployment's
 security log, never into the data
 ([identity-and-streams.md](identity-and-streams.md) §8). Nothing here
 writes to, records in or indexes against main (§7), and main can be
-neither forked into nor deleted (moved from
+neither forked into nor ended (moved from
 `proto/io/angzarr/v1/meta.proto`'s header, decision 14.109).
 ForkStream forks one stream into an edition at the sequence the request
 states (fork_sequence): it appends EditionCreated at that sequence to
@@ -142,17 +137,14 @@ test-and-set), writing nothing.
 ListEditions lists the editions: a query over the edition stores' fork
 events (no record is kept anywhere else, and main is never read for it).
 
-DeleteEdition deletes an edition by enumeration, as §4 describes
-(decision 14.107): it finds every stream forked in it by its
-EditionCreated, as ListEditions does, and removes each stream's rows of
-the edition directly; it answers once every stream is removed or so
-dead-lettered. A later input in the edition is refused by the not-forked
-rule; only ForkStream brings the name back. Main is never touched. The
-name is required and non-empty.
+EndEdition ends an edition by enumeration, as §4 describes (decision
+14.129): it finds every stream forked in it by its EditionCreated, as
+ListEditions does, and appends an EditionEnded to each. Main is never
+touched. The name is required and non-empty.
 
 ```text
   INVALID_ARGUMENT  name is empty (a name is required; main is unnamed
-                    and can never be deleted);
+                    and can never be ended);
   NOT_FOUND         the edition is unknown (no stream of it is
                     forked).
 ```
@@ -180,8 +172,8 @@ not-forked refusal (§2) is decisions 14.65 and 14.107.
 ## 7. Main knows nothing
 
 An edition's forks are FRAMEWORK META-EVENTS in the edition's own streams
-(decision 14.32): EditionCreated, an EventPage's meta_event arm (§3).
-Business handlers never see them.
+(decision 14.32): EditionCreated and EditionEnded, an EventPage's
+meta_event arm (§3).
 
 Main knows nothing (the owner's invariant). Every datum and message of an
 edition's lifecycle lives in the edition's own streams (D, X, R), in the
@@ -192,7 +184,7 @@ head (its fork sequence) and a stream in X reads main's events below it.
 Listing editions and checking that one exists query X's own creation
 events. X's outbox entries, positions and deliveries are X's, kept apart
 from main's. Main's coordinators, projectors and readers behave exactly as
-if no edition existed: creating and deleting an edition leaves main's
+if no edition existed: creating and ending an edition leaves main's
 streams, outbox and positions byte-for-byte unchanged.
 
 ## 8. What-if execution
@@ -216,8 +208,5 @@ kept in memory.
 
 Lifetime follows the backend: memory lives as long as the process, redis
 as long as its TTL, a database persists.
-EditionAdminService.DeleteEdition (§5) deletes a named edition
-explicitly: every row tagged with it, by enumeration of its forked streams
-(§4). It does not wait for work in flight: such work that reaches a removed
-stream is refused by the not-forked rule (§2; decision 14.107). Main
-cannot be named, so it can never be deleted.
+EditionAdminService.EndEdition (§5) ends a named edition; it removes
+nothing (§4). Main cannot be named, so it can never be ended.

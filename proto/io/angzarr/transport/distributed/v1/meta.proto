@@ -18,7 +18,7 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // region edition_admin
 // EditionAdminService: forks streams into editions, lists editions, and
-// deletes them (docs/design/edition-meta-events.md).
+// ends them (docs/design/edition-meta-events.md).
 service EditionAdminService {
   // Fork one stream into an edition at the stated fork_sequence, creating
   // the edition if needed; answers the fork event's EventRef. Behaviour and
@@ -34,10 +34,14 @@ service EditionAdminService {
   rpc ListEditions(ListEditionsRequest) returns (ListEditionsResponse) {
     option (google.api.http) = {get: "/v1/admin/editions"};
   }
-  // Delete an edition by enumeration of its forked streams. Behaviour and
-  // status codes: docs/design/edition-meta-events.md §4 and §5.
-  rpc DeleteEdition(DeleteEditionRequest) returns (google.protobuf.Empty) {
-    option (google.api.http) = {delete: "/v1/admin/editions/{name}"};
+  // End an edition: append an EditionEnded to each of its forked streams,
+  // found by their fork events; nothing is removed (decision 14.129).
+  // docs/design/edition-meta-events.md §4 and §5.
+  rpc EndEdition(EndEditionRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/admin/editions/{name}:end"
+      body: "*"
+    };
   }
 }
 
@@ -59,8 +63,7 @@ message ListEditionsResponse {
   repeated io.angzarr.v1.EditionSummary editions = 1;
 }
 
-
-message DeleteEditionRequest {
+message EndEditionRequest {
   string name = 1; // The edition name: required, non-empty
 }
 // endregion

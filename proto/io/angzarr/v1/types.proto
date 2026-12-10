@@ -13,6 +13,7 @@ package io.angzarr.v1;
 
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
+import "io/angzarr/v1/options.proto";
 // Core imports nothing of angzarr's other packages and nothing of sererr
 // (decision 14.64): what a transport adds rides that transport's envelope
 // around these messages, never a field of theirs.
@@ -167,14 +168,19 @@ message FactOrigin {
 message MetaEvent {
   oneof kind {
     EditionCreated created = 1;
+    EditionEnded ended = 2;
   }
 }
 
 // The first event of an edition's version of a stream, appended by
 // EditionAdminService.ForkStream at the stream's fork sequence (its own
-// EventPage.sequence). The edition is the page's cover's. Nothing else to
-// say (decision 14.107).
+// EventPage.sequence). The edition is the page's cover's (decision 14.107).
 message EditionCreated {}
+
+// The last event of an edition's version of a stream, appended to every
+// fork by EditionAdminService.EndEdition: how event handlers learn the
+// edition is over (decision 14.129). The edition is the page's cover's.
+message EditionEnded {}
 // endregion
 
 // region diagnostic
@@ -491,6 +497,27 @@ message AggregateDescriptor {
   string domain = 1;
   // Its event-sourced state (see StateDescriptor). Required.
   StateDescriptor state = 2;
+  // Its commands, copied from their (command) options: what the coordinator
+  // judges a stale command and checks a refusal by (decisions 14.122,
+  // 14.124).
+  repeated CommandDescriptor commands = 3;
+  // Its events that commute with others, copied from their
+  // (commutes_with) options.
+  repeated EventDescriptor events = 4;
+}
+
+// One command of an aggregate.
+message CommandDescriptor {
+  string type_name = 1; // Fully-qualified name, no type URL prefix
+  ConflictMode conflict = 2; // Unset: STRICT
+  repeated string refuses = 3; // Its refusal messages' fully-qualified names
+}
+
+// One event of an aggregate and the events of the same aggregate it
+// commutes with.
+message EventDescriptor {
+  string type_name = 1; // Fully-qualified name, no type URL prefix
+  repeated string commutes_with = 2;
 }
 
 // A process manager's descriptor: an event handler with its own stream

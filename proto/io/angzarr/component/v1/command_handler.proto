@@ -37,6 +37,10 @@ message HandleRequest {
   // When the input was accepted: stamped by the runtime that accepted it
   // before the handler runs, never by the caller (decision 14.37).
   google.protobuf.Timestamp recorded_at = 3;
+  // For an AGGREGATE_HANDLES command only: the stream's events after its
+  // expected sequence, which the handler must resolve (decision 14.122).
+  // Empty at the head. docs/design/pipeline.md §5.
+  repeated io.angzarr.v1.EventPage window = 4;
 }
 
 // What Handle answers.

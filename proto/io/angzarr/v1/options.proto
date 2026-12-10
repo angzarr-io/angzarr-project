@@ -41,24 +41,30 @@ message AggregateDecl {
   string domain = 1;
 }
 
-// A process manager's declaration (a PM is a domain, decision 14.31).
+// A process manager's declaration: an event handler with its own stream
+// (decision 14.118). Its sources are derived from the events it names.
 message ProcessManagerDecl {
   // The domain of its own workflow stream. Required; carried by its
   // angzarr.io/pm label.
   string domain = 1;
-  // The fully-qualified names of the commands and facts that may START an
-  // instance (decision 14.91); copied into
-  // ProcessManagerDescriptor.starting_types. Rules:
-  // docs/design/component-options.md §9 and docs/design/process-managers.md §4.
+  // The fully-qualified names of the events, of those it handles, that may
+  // START an instance; copied into ProcessManagerDescriptor.starting_types.
+  // docs/design/component-options.md §9; docs/design/process-managers.md §4.
   repeated string starting_types = 2;
+  // The fully-qualified names of the commands and facts it may send
+  // (decision 14.126). docs/design/component-options.md §10.
+  repeated string sends = 3;
 }
 
-// A policy's declaration. Its source is derived from the events it names
+// A policy's declaration. Its sources are derived from the events it names
 // (docs/design/component-options.md §4).
 message PolicyDecl {
   // The one domain it sends commands and facts to (decision 14.24).
   // Required.
   string output_domain = 1;
+  // The fully-qualified names of the commands and facts, of its
+  // destination, it may send (decision 14.126). docs/design/component-options.md §10.
+  repeated string sends = 2;
 }
 
 // A projector's declaration: nothing. Its sources are derived from the
@@ -66,9 +72,9 @@ message PolicyDecl {
 // (docs/design/component-options.md §4 and §5).
 message ProjectorDecl {}
 
-// Marks a message as a COMMAND: a request its component decides and may
-// refuse (decision 14.91). Owned by exactly one aggregate or process
-// manager. A message carries (command) or (fact), never both.
+// Marks a message as a COMMAND: a request its aggregate decides and may
+// refuse (decision 14.91). Owned by exactly one aggregate. A message
+// carries (command) or (fact), never both.
 // docs/design/component-options.md §6.
 message CommandOptions {
   // The anchor message of the component that handles this command.
@@ -81,10 +87,24 @@ message CommandOptions {
   // cannot refuse (decision 14.95), which the generator warns of.
   // docs/design/component-options.md §6 and §11.
   repeated string refuses = 3;
+  // How a stale expected sequence is judged; unset is STRICT (decision
+  // 14.122). docs/design/pipeline.md §5.
+  ConflictMode conflict = 4;
+}
+
+// How the coordinator judges a client's command whose expected sequence is
+// not the head (decision 14.122). docs/design/pipeline.md §5.
+enum ConflictMode {
+  // STRICT: anything but the head is ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
+  CONFLICT_MODE_UNSPECIFIED = 0;
+  // The handler decides at the head, handed the window to resolve.
+  CONFLICT_MODE_AGGREGATE_HANDLES = 1;
+  // Accepted at the head when every (window, command) event pair commutes.
+  CONFLICT_MODE_COMMUTATIVE = 2;
 }
 
 // Marks a message as a FACT: something that already happened, which its
-// component records and cannot refuse (decision 14.91). Why its own
+// aggregate records and cannot refuse (decision 14.91). Why its own
 // option: docs/design/component-options.md §7.
 message FactOptions {
   // The anchor message of the component that records this fact, as
@@ -96,8 +116,9 @@ message FactOptions {
 }
 
 // Marks a message as an EVENT consumed by ONE component: a state applier
-// for an aggregate or process manager, a reaction handler for a policy or
-// projector. Repeated, one entry per consumer.
+// for the aggregate or process manager that owns it, a handler for an
+// event handler (a policy, a process manager, a projector) of another
+// domain's. Repeated, one entry per consumer.
 // docs/design/component-options.md §8.
 message EventConsumer {
   // The anchor message of the component that consumes this event. One
@@ -115,7 +136,7 @@ extend google.protobuf.MessageOptions {
   // 50100 across every extended options message (MessageOptions here and
   // below, EnumValueOptions in reasons.proto, FileOptions in the child
   // protocol): component 50100, command 50101, fact 50102, event 50103,
-  // reason 50105, child_protocol 50106. angzarr-build
+  // commutes_with 50104, reason 50105, child_protocol 50106. angzarr-build
   // holds the next five, in package io.angzarr.codegen.v1 (its
   // crates/angzarr-codegen/proto/io/angzarr/codegen/v1/codegen.proto):
   // field 50107 (FieldOptions), message 50108 (MessageOptions), value 50109
@@ -127,6 +148,10 @@ extend google.protobuf.MessageOptions {
   FactOptions fact = 50102;
   // Repeated: one entry per consuming component.
   repeated EventConsumer event = 50103;
+  // On an aggregate's event: the fully-qualified names of the events of the
+  // same aggregate it commutes with, for COMMUTATIVE commands (decision
+  // 14.122). docs/design/pipeline.md §5.
+  repeated string commutes_with = 50104;
 }
 
 

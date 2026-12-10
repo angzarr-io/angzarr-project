@@ -38,31 +38,10 @@ enum DistributedReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by a distributed coordinator.
-  // DlqAdminService's dead-letter store could not be reached or failed to
-  // answer. docs/design/reason-keys.md §12.4.
-  DISTRIBUTED_REASON_DEAD_LETTER_STORE_UNAVAILABLE = 4 [(io.angzarr.v1.reason) = {
-    args: ["cause"]
-    grpc_status: UNAVAILABLE
-  }];
-  // Raised by a distributed coordinator.
-  // DlqAdminService.GetDeadLetter or ReplayDeadLetter given an id (`id`)
-  // with no entry. docs/design/reason-keys.md §12.5.
-  DISTRIBUTED_REASON_DEAD_LETTER_NOT_FOUND = 5 [(io.angzarr.v1.reason) = {
-    args: ["id"]
-    grpc_status: NOT_FOUND
-  }];
-  // Raised by a distributed coordinator.
-  // DlqAdminService.ListDeadLetters given a filter or page token that does
-  // not parse (`field`). docs/design/reason-keys.md §12.6.
-  DISTRIBUTED_REASON_DEAD_LETTER_QUERY_INVALID = 6 [(io.angzarr.v1.reason) = {
-    args: ["field"]
-    grpc_status: INVALID_ARGUMENT
-  }];
-  // Raised by a distributed coordinator.
   // A subscriber stopped reading, so the books held unsent for it filled
   // and it was dropped; it resumes from its cursors losslessly.
-  // docs/design/reason-keys.md §12.7.
-  DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = 7 [(io.angzarr.v1.reason) = {
+  // docs/design/reason-keys.md §12.4.
+  DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = 4 [(io.angzarr.v1.reason) = {
     grpc_status: RESOURCE_EXHAUSTED
   }];
 }

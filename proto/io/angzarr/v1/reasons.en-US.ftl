@@ -46,10 +46,6 @@ ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
         [one] one run
        *[other] { $attempts } runs
     }, each losing its write to another write to stream { $stream }, at the cap of { $cap }: nothing persisted
-ANGZARR_REASON_EDITION_REMOVAL_FAILED = the rows of { $stream } in deleted edition "{ $edition }" could not be removed, after { $attempts ->
-        [one] one attempt
-       *[other] { $attempts } attempts
-    }: dead-lettered
 ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = a policy sent a { $command_type } to domain { $domain }, which this coordinator cannot route: a bug in the deployment
 ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of domain { $domain } could not be reached for { $stream }: run it again
 ANGZARR_REASON_CHAIN_TOO_DEEP = the command chain went deeper than its limit of { $limit }
@@ -69,3 +65,10 @@ ANGZARR_REASON_UNDECLARED_REFUSAL = a { $command_type } was refused with a { $re
 ANGZARR_REASON_UNDECLARED_OUTPUT = component "{ $component }" sent a { $output_type }, which it does not list in its sends: a bug in the component
 ANGZARR_REASON_SPLIT_INCOMPLETE = the book of { $stream } holds part 0 of the split event at { $sequence } but not all its { $sub_count } parts
 ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = the command expected sequence { $expected }, and the stream is at { $actual }: read it again and decide again
+ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE = the command's { $command_event_types } do not commute with the { $window_event_types } written since it was decided: read it again and decide again
+
+## Raised by the dead-letter admin.
+
+ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE = the dead-letter store could not be reached: try again
+ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
+ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } does not parse

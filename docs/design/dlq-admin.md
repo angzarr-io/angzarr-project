@@ -11,9 +11,9 @@ DeadLetterEnvelope (dead_letter.proto; docs/design/distributed-transport.md
 
 ## 1. The service and its failures
 
-DlqAdminService is part of the distributed transport (decision 14.64):
-only a distributed deployment runs an admin store of dead letters, and a
-transport's package holds its own services.
+DlqAdminService is defined in the distributed transport's package; its
+failure keys are core's, since every runtime that keeps dead letters,
+angzarr-embedded included, serves the admin (decision 14.132).
 
 The surface follows Google AIPs for resource naming, pagination and
 filtering. Every method returns its plain result (decision 14.106,
@@ -21,16 +21,16 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
 (decision 14.37):
 
 ```text
-  UNAVAILABLE       DISTRIBUTED_REASON_DEAD_LETTER_STORE_UNAVAILABLE
+  UNAVAILABLE       ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE
                     the admin store unreachable
-  NOT_FOUND         DISTRIBUTED_REASON_DEAD_LETTER_NOT_FOUND
+  NOT_FOUND         ANGZARR_REASON_DEAD_LETTER_NOT_FOUND
                     an id with no entry (GetDeadLetter, ReplayDeadLetter)
-  INVALID_ARGUMENT  DISTRIBUTED_REASON_DEAD_LETTER_QUERY_INVALID
+  INVALID_ARGUMENT  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID
                     a filter or page token that does not parse
 ```
 
-(transport/distributed/v1/reasons.proto; [reason-keys.md](reason-keys.md)
-§12.4 to §12.6). A console renders a failed
+(io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md)
+§10.27 to §10.29). A console renders a failed
 call as that panel's error. An HTTP gateway may map gRPC statuses to
 `application/problem+json` (RFC 9457) at the edge; that is the gateway's
 concern, and no proto message carries it.
@@ -68,7 +68,7 @@ type name), source_component, occurred_after, occurred_before. The
 filter is text, so it is an input boundary: a correlation_id literal is
 the UUID's canonical text (hyphenated 8-4-4-4-12 hex, either case),
 parsed by the server; a filter that does not parse is INVALID_ARGUMENT
-DISTRIBUTED_REASON_DEAD_LETTER_QUERY_INVALID.
+ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
 
 Example:
 

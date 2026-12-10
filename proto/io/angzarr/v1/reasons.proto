@@ -219,150 +219,172 @@ enum AngzarrReason {
   // docs/design/reason-keys.md §10.6.
   ANGZARR_REASON_RETRY_CAP_EXHAUSTED = 23 [(reason) = {
     args: ["stream", "attempts", "cap"]
-    grpc_status: INTERNAL
-  }];
-  // Raised by the coordinator.
-  // The rows of a deleted edition in one stream could not be removed.
-  // docs/design/reason-keys.md §10.7.
-  ANGZARR_REASON_EDITION_REMOVAL_FAILED = 24 [(reason) = {
-    args: ["stream", "edition", "attempts", "cause"]
-    grpc_status: INTERNAL
+    grpc_status: ABORTED
   }];
   // Raised by the coordinator.
   // A policy's reaction command addressed to a domain its coordinator
-  // cannot route. docs/design/reason-keys.md §10.8.
-  ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = 25 [(reason) = {
+  // cannot route. docs/design/reason-keys.md §10.7.
+  ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = 24 [(reason) = {
     args: ["domain", "command_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // The business process that handles `domain` could not be reached.
-  // docs/design/reason-keys.md §10.9.
-  ANGZARR_REASON_HANDLER_UNAVAILABLE = 26 [(reason) = {
+  // docs/design/reason-keys.md §10.8.
+  ANGZARR_REASON_HANDLER_UNAVAILABLE = 25 [(reason) = {
     args: ["stream", "domain", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
   // A reaction that would go deeper than the chain depth limit (`limit`).
-  // docs/design/reason-keys.md §10.10.
-  ANGZARR_REASON_CHAIN_TOO_DEEP = 27 [(reason) = {
+  // docs/design/reason-keys.md §10.9.
+  ANGZARR_REASON_CHAIN_TOO_DEEP = 26 [(reason) = {
     args: ["limit"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // The coordinator's event store failed to answer.
-  // docs/design/reason-keys.md §10.11.
-  ANGZARR_REASON_STORE_UNAVAILABLE = 28 [(reason) = {
+  // docs/design/reason-keys.md §10.10.
+  ANGZARR_REASON_STORE_UNAVAILABLE = 27 [(reason) = {
     args: ["cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
   // The upcaster sidecar `domain`'s coordinator upcasts through could not
   // be reached, or answered a retryable status. docs/design/reason-keys.md
-  // §10.12.
-  ANGZARR_REASON_UPCASTER_UNAVAILABLE = 29 [(reason) = {
+  // §10.11.
+  ANGZARR_REASON_UPCASTER_UNAVAILABLE = 28 [(reason) = {
     args: ["domain", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
   // A handler's answer whose rules_version (`reported`) is not the version
   // the component registered (`registered`). docs/design/reason-keys.md
-  // §10.13.
-  ANGZARR_REASON_RULES_VERSION_MISMATCH = 30 [(reason) = {
+  // §10.12.
+  ANGZARR_REASON_RULES_VERSION_MISMATCH = 29 [(reason) = {
     args: ["stream", "component", "registered", "reported"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // An input to a stream (`stream`) in an edition (`edition`) it is not
-  // forked into. docs/design/reason-keys.md §10.14.
-  ANGZARR_REASON_EDITION_NOT_FORKED = 31 [(reason) = {
+  // forked into. docs/design/reason-keys.md §10.13.
+  ANGZARR_REASON_EDITION_NOT_FORKED = 30 [(reason) = {
     args: ["stream", "edition"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the coordinator.
   // A policy's reaction addressed to its trigger's own stream.
-  // docs/design/reason-keys.md §10.15.
-  ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER = 32 [(reason) = {
+  // docs/design/reason-keys.md §10.14.
+  ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER = 31 [(reason) = {
     args: ["stream", "command_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // A policy or projector descriptor that names no source.
-  // docs/design/reason-keys.md §10.16.
-  ANGZARR_REASON_NO_INPUT_DOMAIN = 33 [(reason) = {
+  // docs/design/reason-keys.md §10.15.
+  ANGZARR_REASON_NO_INPUT_DOMAIN = 32 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
   }];
   // Raised by the coordinator.
   // A descriptor whose kind is unset, or an arm this coordinator does not
-  // know. docs/design/reason-keys.md §10.17.
-  ANGZARR_REASON_DESCRIPTOR_NO_KIND = 34 [(reason) = {
+  // know. docs/design/reason-keys.md §10.16.
+  ANGZARR_REASON_DESCRIPTOR_NO_KIND = 33 [(reason) = {
     args: ["component"]
     readiness: {}
   }];
   // Raised by the coordinator.
   // An aggregate's or a process manager's descriptor with no domain.
-  // docs/design/reason-keys.md §10.18.
-  ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN = 35 [(reason) = {
+  // docs/design/reason-keys.md §10.17.
+  ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN = 34 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
   }];
   // Raised by the coordinator.
   // A handler's answer whose state (`state_type`) is not the type the
-  // component registered (`registered`). docs/design/reason-keys.md §10.19.
-  ANGZARR_REASON_STATE_TYPE_MISMATCH = 36 [(reason) = {
+  // component registered (`registered`). docs/design/reason-keys.md §10.18.
+  ANGZARR_REASON_STATE_TYPE_MISMATCH = 35 [(reason) = {
     args: ["stream", "component", "registered", "state_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // HandleSync only: the decision committed, then a named projector failed
-  // to project it. docs/design/reason-keys.md §10.20.
-  ANGZARR_REASON_SYNC_PROJECTION_FAILED = 37 [(reason) = {
+  // to project it. docs/design/reason-keys.md §10.19.
+  ANGZARR_REASON_SYNC_PROJECTION_FAILED = 36 [(reason) = {
     args: ["stream", "projector", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // HandleSync with no projector named. docs/design/reason-keys.md §10.21.
-  ANGZARR_REASON_SYNC_NO_PROJECTORS = 38 [(reason) = {
+  // HandleSync with no projector named. docs/design/reason-keys.md §10.20.
+  ANGZARR_REASON_SYNC_NO_PROJECTORS = 37 [(reason) = {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
   // HandleSync naming a projector (`projector`) not subscribed to the
-  // command's domain (`domain`). docs/design/reason-keys.md §10.22.
-  ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED = 39 [(reason) = {
+  // command's domain (`domain`). docs/design/reason-keys.md §10.21.
+  ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED = 38 [(reason) = {
     args: ["domain", "projector"]
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
   // A command's answer refused with a refusal (`refusal_type`) its command
   // (`command_type`) does not list in its refuses: a bug.
-  // docs/design/reason-keys.md §10.23.
-  ANGZARR_REASON_UNDECLARED_REFUSAL = 40 [(reason) = {
+  // docs/design/reason-keys.md §10.22.
+  ANGZARR_REASON_UNDECLARED_REFUSAL = 39 [(reason) = {
     args: ["command_type", "refusal_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // An event handler (`component`) answered an output whose type
   // (`output_type`) it does not list in its sends: a bug.
-  // docs/design/reason-keys.md §10.24.
-  ANGZARR_REASON_UNDECLARED_OUTPUT = 41 [(reason) = {
+  // docs/design/reason-keys.md §10.23.
+  ANGZARR_REASON_UNDECLARED_OUTPUT = 40 [(reason) = {
     args: ["component", "output_type"]
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
   // A book holding part 0 of a split event at `sequence` of `stream` but
   // not all its `sub_count` parts: malformed. docs/design/reason-keys.md
-  // §10.25.
-  ANGZARR_REASON_SPLIT_INCOMPLETE = 42 [(reason) = {
+  // §10.24.
+  ANGZARR_REASON_SPLIT_INCOMPLETE = 41 [(reason) = {
     args: ["stream", "sequence", "sub_count"]
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
   // A command whose expected sequence (`expected`) is not the stream's head
   // (`actual`), behind, ahead or past the window cap, under its conflict
-  // mode: re-read and re-decide. docs/design/reason-keys.md §10.26.
-  ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = 43 [(reason) = {
+  // mode: re-read and re-decide. docs/design/reason-keys.md §10.25.
+  ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = 42 [(reason) = {
     args: ["expected", "actual"]
     grpc_status: ABORTED
+  }];
+  // Raised by the coordinator.
+  // A stale COMMUTATIVE command whose events (`command_event_types`) do not
+  // all commute with the window's (`window_event_types`): re-read and
+  // decide again. docs/design/reason-keys.md §10.26.
+  ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE = 43 [(reason) = {
+    args: ["window_event_types", "command_event_types"]
+    grpc_status: ABORTED
+  }];
+  // Raised by the dead-letter admin.
+  // Its dead-letter store could not be reached or failed to answer.
+  // docs/design/reason-keys.md §10.27.
+  ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE = 44 [(reason) = {
+    args: ["cause"]
+    grpc_status: UNAVAILABLE
+  }];
+  // Raised by the dead-letter admin.
+  // GetDeadLetter or ReplayDeadLetter given an id (`id`) with no entry.
+  // docs/design/reason-keys.md §10.28.
+  ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = 45 [(reason) = {
+    args: ["id"]
+    grpc_status: NOT_FOUND
+  }];
+  // Raised by the dead-letter admin.
+  // ListDeadLetters given a filter or page token that does not parse
+  // (`field`). docs/design/reason-keys.md §10.29.
+  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = 46 [(reason) = {
+    args: ["field"]
+    grpc_status: INVALID_ARGUMENT
   }];
 }

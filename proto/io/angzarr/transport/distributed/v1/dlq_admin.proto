@@ -74,7 +74,7 @@ enum ReplayOutcome {
 
 message ListDeadLettersRequest {
   // AIP-160 filter string, AND-only; one that does not parse is
-  // INVALID_ARGUMENT DISTRIBUTED_REASON_DEAD_LETTER_QUERY_INVALID. Grammar
+  // INVALID_ARGUMENT ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID. Grammar
   // and recognised fields: docs/design/dlq-admin.md §3.
   string filter = 1;
 
