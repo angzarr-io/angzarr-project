@@ -16,7 +16,7 @@ store's stamp in angzarr (`crates/angzarr-store-sqlite`). The scenarios are
 (angzarr-project 9999733) and 3c301452 (angzarr-project c4b87ed). A store
 keeps each event page and snapshot as the protobuf bytes its writer made, so
 a store written before the renumbering decodes under the new schema
-*wrongly or not at all*: `Cover`'s `domain` and `root` swapped numbers and
+*wrongly or not at all*: `Cover`'s `domain` (v1's `aggregate`) and `root` swapped numbers and
 both are length-delimited, so a Cover decodes without error into the wrong
 fields; `EventPage.sequence` moved from a varint at 9 to a varint at 3, where
 the old payload (length-delimited) now sits, which fails decode
@@ -46,7 +46,7 @@ version wrote a store.
   `CommandCause`, `FactCause`, `EventCause`, `FactOrigin`, `MetaEvent`,
   `EditionCreated`, `UUID`) and `Snapshot`. (Dead letters and the outbox hold whole transient
   messages of a package and are not in it: §4, "Transient rows".) `google.protobuf.Any` payloads are the
-  domain's own, opaque here, and versioned by upcasting (upcasting.md).
+  aggregate's own, opaque here, and versioned by upcasting (upcasting.md).
   A new package is a **complete copy of the stored set** with the change
   applied, never a diff: a version's decoder is self-contained.
 - **Freezing.** The commit that creates `v<N+1>` adds `v<N>` to
@@ -75,7 +75,7 @@ c4b87ed.
 
 | Message | v0 (4d7ef35) | v1 | Mapping |
 |---|---|---|---|
-| `Cover` | `root`=1, `domain`=2, `edition`=4 | `domain`=1, `root`=2, `edition`=3 | swap 1/2; `edition` 4 -> 3 |
+| `Cover` | `root`=1, `domain`=2, `edition`=4 | `aggregate`=1, `root`=2, `edition`=3 | swap 1/2; `edition` 4 -> 3 |
 | `UUID` | `value`=1 | `value`=1 | same |
 | `FactOrigin` | `external_id`=1, `description`=2 | same | same |
 | `EventPage` | `payload`=3 (Any), `meta`=8, `sequence`=9 (varint) | `body`: `event`=1 (Any) / `meta_event`=4; `meta`=2; `sequence`=3 (`Sequence{sequence=1, sub=2, sub_count=3}`) | `payload` -> `body.event`; `meta` 8 -> 2; `sequence` 9 -> `Sequence{sequence}` at 3, `sub` 0, `sub_count` unset; `meta_event` never set |

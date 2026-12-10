@@ -51,8 +51,8 @@ consumes it. It is not powered by a database now.
 ## 4. Catch-up, then the bus
 
 The coordinator is what catches an event handler up (decision 14.128). For
-each of the handler's source domains it lists the streams
-(`ListStreams`, with its domain filter) and reads each from the handler's
+each of the handler's source aggregates it lists the streams
+(`ListStreams`, with its aggregate filter) and reads each from the handler's
 position in it (`Subscribe`, or the store directly in process), then
 swaps to the bus.
 
@@ -69,7 +69,7 @@ swaps to the bus.
 ## 5. Subscribe: the broker-free path and the browser's
 
 `EventStreamService.Subscribe` stays (decisions 14.128, 14.134): one
-stream, one correlation, or one domain, catch-up from a resume point, then
+stream, one correlation, or one aggregate, catch-up from a resume point, then
 live. It is how a client with no broker reads live events, and the only
 way a browser does.
 

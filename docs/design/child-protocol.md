@@ -107,7 +107,7 @@ the child's name in the host's configuration.
 | `EMBEDDED_REASON_CHILD_NOT_SERVING` | INTERNAL | `component`, `status`, `timeout_ms` | its overall server did not report SERVING on the host's path within the host's time limit for a start (`timeout_ms`), or it exited first (section 2); `status` the last health status it answered, by its name, or its number when it has none, or `none` when no check was answered |
 | `EMBEDDED_REASON_CHILD_EXIT_STATUS` | INTERNAL | `component`, `exit_code` | it exited on its stdin's end with a status other than 0 (section 5) |
 | `EMBEDDED_REASON_CHILD_NOT_EXITED` | INTERNAL | `component`, `ended` | it did not exit by itself on its stdin's end within its grace (section 5); `ended` how it did: `signalled`, `terminated`, `killed` or `not-running` |
-| `EMBEDDED_REASON_PROBE_INPUT` | INVALID_ARGUMENT | `component`, `kind` | a probe given an input a child of its kind (`domain`, `policy`, `projector`) does not handle; nothing is sent |
+| `EMBEDDED_REASON_PROBE_INPUT` | INVALID_ARGUMENT | `component`, `kind` | a probe given an input a child of its kind (`aggregate`, `policy`, `projector`) does not handle; nothing is sent |
 
 The first fails a host's start of the child, which then stops it
 (section 5). The two shutdown keys are a probe's: a host stopping its

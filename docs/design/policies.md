@@ -6,18 +6,18 @@ Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
 (decision 14.64).
 
-A policy translates events of its source domains into commands and facts
-for its one destination domain. Its sources are derived from the events it
-names (PolicyDescriptor.input_domains;
+A policy translates events of its source aggregates into commands and facts
+for its one destination aggregate. Its sources are derived from the events it
+names (PolicyDescriptor.input_aggregates;
 [component-options.md](component-options.md) §4): like every event
 handler, it may subscribe to more than one (decision 14.118). Its
-destination is declared (PolicyDecl.output_domain), and what it may send
+destination is declared (PolicyDecl.output_aggregate), and what it may send
 is declared too (its sends, decision 14.126). Anything needing several
 destinations is a process manager
 ([component-options.md](component-options.md) §5).
 
-The destination is an aggregate's domain. It may be one of the policy's
-own source domains, at another root than its trigger's (decision 14.69).
+The destination is an aggregate. It may be one of the policy's
+own source aggregates, at another root than its trigger's (decision 14.69).
 A process manager takes events only (decision 14.118): no policy sends to
 one; a PM subscribes to the events it needs, and sends its own outputs
 ([process-managers.md](process-managers.md)).
@@ -48,7 +48,7 @@ An Output carries a root, a payload and its cause and nothing else, so
 its coordinator addresses and stamps every one alike:
 
 ```text
-  - domain: the policy's one destination, PolicyDescriptor.output_domain;
+  - aggregate: the policy's one destination, PolicyDescriptor.output_aggregate;
   - edition: the trigger's;
   - id: command_id or fact_id derived from (cause, policy, index), the
     index counting the outputs naming the same cause, commands and facts
@@ -83,10 +83,10 @@ and a re-run across the change is answered DUPLICATE.
     an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
     args component and output_type); a root that is unset or not 16 bytes
     (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); an output to the trigger's
-    own stream, the same domain and root in the trigger's edition
+    own stream, the same aggregate and root in the trigger's edition
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
     destination it cannot route
-    (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN). Any failed check refuses the whole
+    (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE). Any failed check refuses the whole
     answer INTERNAL: nothing is sent, and the book is dead-lettered and
     alerted (decisions 14.24, 14.36).
 ```
@@ -100,7 +100,7 @@ from the components' sends and subscriptions
 
 A destination refuses a policy's command the way it refuses any command:
 an OK answer in the refused arm, carrying a TYPED refusal of its own
-domain (one of the command's CommandOptions.refuses types; e.g.
+aggregate (one of the command's CommandOptions.refuses types; e.g.
 InsufficientFunds { available, requested }), and it records NOTHING
 (decision 14.124). The refusal then yields the one unrefusable fact of it
 for the policy's OWN source: the exact stream of its triggering event.
@@ -111,7 +111,7 @@ for the policy's OWN source: the exact stream of its triggering event.
     refusal (ReactToRefusalRequest). The policy's ONE refusal callback
     (decision 14.89),
       refused(command, refusal, ctx)
-        -> <a fact type of the source domain>, or a Bug,
+        -> <a fact type of the source aggregate>, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
     and the refusal as a choice of exactly those commands' refusals
     (codegen narrows it from the sends; decision 14.126), so matching is
@@ -134,7 +134,7 @@ for the policy's OWN source: the exact stream of its triggering event.
     refused command's command_id (no further derivation); its provenance
     is produced, naming the triggering event and the policy; its
     correlation the trigger's. It goes as a ReferenceBook through Record
-    to the exact stream the trigger names (domain, root and edition). One
+    to the exact stream the trigger names (aggregate, root and edition). One
     id therefore appears in two streams by design: never applied in the
     destination, which recorded nothing, and recorded as the refusal fact
     in the source.
@@ -203,7 +203,7 @@ ReactToRefusal is handed a book of the source stream holding the event that
 caused the command (its cover is also where the translated fact goes), the
 refused command exactly as it was sent, and the refusal, packed, from the
 destination's answer. It answers one fact of the policy's own source
-domain, payload only; the coordinator builds the rest (§4).
+aggregate, payload only; the coordinator builds the rest (§4).
 
 A fact with no payload (no type URL) is sent like any other, and the
 source's router answers it ANGZARR_REASON_NO_FACT_HANDLER: the policy's

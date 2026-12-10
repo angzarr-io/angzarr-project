@@ -36,7 +36,7 @@ manager that compensates.
 
 *"If no payment arrives within 15 minutes, cancel the order."*
 
-The spec already gives this its shape: a deadline reaches a process manager as an **event** of a domain
+The spec already gives this its shape: a deadline reaches a process manager as an **event** of an aggregate
 the scheduler fired a fact into (see `docs/design/process-managers.md` §1 and `docs/design/scheduler.md`).
 Time then stays an input, and replay stays deterministic.
 
@@ -44,16 +44,16 @@ What's missing is anything that produces those facts. There is no scheduler comp
 "deliver this fact at time T". Other frameworks make this central: Axon has `DeadlineManager`, NServiceBus
 has `RequestTimeout`, and Temporal is built around timers.
 
-> **Draft proto, 2026-11-02 (decision 14.90):** `proto/io/angzarr/scheduler/v1/scheduler.proto` (its behaviour: `docs/design/scheduler.md`), the owner's "external, firing facts (datetime reached) into the domains that asked for them". It supersedes the shape below where they differ: a domain asks for an instant (no duration form), and receives `AlarmReached`, not a fact it handed over.
+> **Draft proto, 2026-11-02 (decision 14.90):** `proto/io/angzarr/scheduler/v1/scheduler.proto` (its behaviour: `docs/design/scheduler.md`), the owner's "external, firing facts (datetime reached) into the aggregates that asked for them". It supersedes the shape below where they differ: an aggregate asks for an instant (no duration form), and receives `AlarmReached`, not a fact it handed over.
 
 Decided shape: timers emit facts, in two forms:
 
 - **after a duration:** deliver fact F to stream S once N has elapsed;
 - **at an instant:** deliver fact F to stream S at time T.
 
-This is a standard component, not a new primitive. A scheduler domain stores each pending timer as its own
+This is a standard component, not a new primitive. A scheduler aggregate stores each pending timer as its own
 events, and something that watches the clock emits the fact once the timer is due. Cancelling a timer is a
-command to that domain.
+command to that aggregate.
 
 Wanted first by: turn timers in the blackjack example, and taskloom's deferred tasks, which wake on a
 revive condition.
@@ -78,7 +78,7 @@ Still open: remote policies and process managers, Go, and the items below.
 The driving case is **Python, for PyTorch**: game engines on angzarr-embedded whose AI runs on PyTorch.
 
 angzarr-embedded runs handlers in-process, in Rust. A handler in another language needs a bridge. The
-contract for it already exists: a domain's business logic implements `CommandHandlerService` (decision
+contract for it already exists: an aggregate's business logic implements `CommandHandlerService` (decision
 14.31), which is a gRPC service.
 
 Decided approach: **gRPC over a local socket.** It lets a handler in any language angzarr supports
@@ -124,7 +124,7 @@ The CLI does the wiring:
 - **It builds the startup stack for angzarr-embedded:** the host binary or config that registers each
   remote handler, launches its child process, reads the handshake, and supervises it. An app mixing
   in-process Rust handlers and handlers in other languages starts with one command.
-- **Python domains start through uv.** The startup stack runs each Python handler with `uv run --locked`
+- **Python aggregates start through uv.** The startup stack runs each Python handler with `uv run --locked`
   against its `pyproject.toml` and `uv.lock`. uv fetches the pinned interpreter (a python-build-standalone
   build) and the locked dependencies into a project environment, so no system Python is assumed and
   developers get a working uv environment for the handler.
@@ -148,11 +148,11 @@ in-process handler.
 
 The rule spans many streams, but an aggregate enforces rules within one stream only.
 
-Decided approach: **process managers**, the primitives angzarr already has. A process manager is a
-domain: it keeps the state the rule needs, sees the commands and facts that bear on it, and refuses or
-compensates a claim that breaks it. It needs no new mechanism.
+Decided approach: **process managers**, the primitives angzarr already has. A process manager keeps
+the state the rule needs, handles the events that bear on it, and sends the
+compensating facts that undo a claim that breaks it. It needs no new mechanism.
 
-**Reservation domains are a possible future option.** A domain whose streams are the constrained values
+**Reservation aggregates are a possible future option.** An aggregate whose streams are the constrained values
 (for example, one stream per username), where a duplicate claim is refused. It is seen as added
 complexity that the existing primitives already cover, so it is not planned.
 
@@ -229,7 +229,7 @@ diff and merge in git. taskloom's existing JSONL task log is the precedent.
 
 Not decided. It would be one more adapter held to angzarr-ports' store contract, so the questions are the contract's:
 
-- **Layout:** one file per stream fits per-stream ordering (no global position, 14.35); one file per domain or
+- **Layout:** one file per stream fits per-stream ordering (no global position, 14.35); one file per aggregate or
   project needs a stream key on every line and a scan to read one stream.
 - **Atomicity:** the store's single `write` covers events, outbox and positions together. A line append is atomic
   only up to the filesystem's guarantees, so a crash mid-write needs a defined recovery (truncate a torn last line).

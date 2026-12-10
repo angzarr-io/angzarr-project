@@ -5,7 +5,7 @@
 ## 1. What a dead letter is
 
 A dead letter is a dead letter queue entry for a failed message requiring
-manual intervention. Per-domain topics: angzarr.dlq.{domain}.
+manual intervention. Per-aggregate topics: angzarr.dlq.{aggregate}.
 
 A fact is never dead-lettered (decision 14.120): one that is not recorded
 is answered a status, its sender retries, and the coordinator logs the
@@ -85,7 +85,7 @@ why (decisions 14.78, 14.101 and 14.107).
   key: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
   `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`,
-  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN`,
+  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`,
   `ANGZARR_REASON_NO_REFUSAL_HANDLER` or
   a handler's bug.
 

@@ -4,8 +4,8 @@
 
 How every runtime handles a command or a fact: the coordinator's RPCs
 (the distributed transport's CommandHandlerCoordinatorService, and the
-angzarr-embedded kernel's equivalents) are the entry points into a
-domain's aggregates, for clients and event handlers alike. The pipeline,
+angzarr-embedded kernel's equivalents) are the entry points into an
+aggregate's streams, for clients and event handlers alike. The pipeline,
 the modes and the status codes below are every runtime's (decision
 14.64).
 
@@ -39,7 +39,7 @@ for, a call-level choice (no projector carries a synchronous mode;
 decision 14.107). The list is required: an empty one is INVALID_ARGUMENT
 ANGZARR_REASON_SYNC_NO_PROJECTORS (a caller that waits for none calls
 Handle or Record), and a named projector not subscribed to the input's
-domain is INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED,
+aggregate is INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED,
 both before anything runs. There is no partial answer. A named projector
 that fails after the decision commits fails the call with UNAVAILABLE
 ANGZARR_REASON_SYNC_PROJECTION_FAILED (args stream, projector, cause): the
@@ -183,7 +183,7 @@ included, for ReactToRefusal.
 
 A process manager is an event handler with its own stream (decision
 14.118): it takes events, never commands, so it serves none of these
-RPCs. Its outputs reach other domains through them like any event
+RPCs. Its outputs reach other aggregates through them like any event
 handler's ([process-managers.md](process-managers.md)).
 
 ## 8. API sugar and what-if execution

@@ -104,7 +104,7 @@ answer (decision 14.124):
   - accepted: the events (payloads, in order: empty, one or many;
     decision 14.75) and the state with them folded in;
   - refused, a COMMAND's only: one typed refusal, packed, of a type the
-    command lists in its refuses. The refusing domain records nothing;
+    command lists in its refuses. The refusing aggregate records nothing;
   - every other outcome is a status, its key and args (decision 14.37): a
     bug (ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and the router's other bug
     keys; [command-handling.md](command-handling.md) §3). A handler never
@@ -143,7 +143,7 @@ dead-letters a fact (decision 14.120).
     page, recorded_at, and rules_version from this answer.
   - State. The accepted state is filled by the client library on every
     answer, never by business code. The coordinator persists it as a
-    Snapshot (sequence, state, rules_version) per the domain's storage
+    Snapshot (sequence, state, rules_version) per the aggregate's storage
     policy; business code never decides whether or when.
   - Rules version. The full version of the business binary that produced
     the answer, baked in when the binary is built: the same value the

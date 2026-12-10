@@ -9,8 +9,8 @@ what "registered" means.
 
 A component is one aggregate, one policy, one process manager or one
 projector, and a business process hosts exactly one. (A projector may
-react to several input domains, and a process manager may take commands
-from policies of several domains; that is still one component.)
+react to several input aggregates, and a process manager may take commands
+from policies of several aggregates; that is still one component.)
 
 A component's upcasters are part of it, not components of their own: they
 run in the component's upcaster sidecar, which serves UpcasterService to
@@ -57,7 +57,7 @@ new build is re-described before it is delivered to.
 The coordinator delivers nothing to its component while it holds no
 descriptor (no command, fact, trigger or event). Until it holds one,
 deliveries wait: a synchronous caller is answered UNAVAILABLE
-DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED (retryable, arg domain; see
+DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED (retryable, arg aggregate; see
 docs/design/command-handling.md §3; decision 14.51), and queued and
 reaction deliveries stay queued.
 
@@ -66,7 +66,7 @@ reaction deliveries stay queued.
 A descriptor that fails the coordinator's validation (see
 [component-descriptors.md](component-descriptors.md) §4: an empty
 rules_version, no kind, an aggregate or process manager with no state, a
-policy with no input or no output domain) is refused. The coordinator
+policy with no input or no output aggregate) is refused. The coordinator
 does not hold it, delivers nothing, logs an error naming the business
 process and the component, and raises an alert.
 It answers the business process nothing (the coordinator is the caller):

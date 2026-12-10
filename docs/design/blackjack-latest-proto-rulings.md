@@ -17,7 +17,7 @@ blackjack spec ported from `feat/blackjack-spec`. Context:
 `docs/design/blackjack-mvp.plan.md` (on the blackjack-plan worktree), Stage 0.
 
 
-> **A process manager is a domain and sends no commands (decision
+> **A process manager is an aggregate and sends no commands (decision
 > 14.31).** pmg-buy-in subscribes to nothing: `TableBuyInSaga`
 > (saga-table-buy-in) and `PlayerBuyInSaga` (saga-player-buy-in) turn the
 > table's and the wallet's events into commands to it (`StartBuyIn`, its
@@ -26,8 +26,8 @@ blackjack spec ported from `feat/blackjack-spec`. Context:
 > the next command's data, and two sagas from "buy-in" build the commands:
 > `BuyInPlayerSaga` (`HoldFunds`, `CaptureFunds`) and `BuyInTableSaga`
 > (`ConfirmSeat`, `ReleaseSeat`). Refusals are ruled (14.31, amending
-> 2.2): the refusing domain records nothing, and the saga delivers a
-> refusal fact to its own source domain, translated into a domestic fact
+> 2.2): the refusing aggregate records nothing, and the saga delivers a
+> refusal fact to its own source aggregate, translated into a domestic fact
 > (a generated policy always translates, decision 14.76). That settles R2's
 > mechanism, and both branches are ported: the wallet refuses `HoldFunds`
 > with the typed refusal object `InsufficientFunds`, which
@@ -123,7 +123,7 @@ open for good and put a dead letter in front of an operator.
   costs more, and gives a queryable top-up status.
 - **(c) Drop top-ups from the demo.** A player re-buys by leaving and
   buying in again. This is the simplest option. It removes the L3 top-up
-  pair, and the demo no longer has an undo across domains.
+  pair, and the demo no longer has an undo across aggregates.
 
 ## R2. Compensation: buy-in refusals into pmg-buy-in
 
@@ -156,7 +156,7 @@ dead-lettered, and the seat or the hold would stay held.
 - **(a) Refusal events.** The wallet records `FundsHoldRefused{hold_id,
   code}` instead of rejecting `HoldFunds`, and the table records
   `SeatConfirmationRefused{buy_in_id, code}`. Superseded by 14.31: the
-  refusing domain records nothing, and the buy-in sagas deliver each
+  refusing aggregate records nothing, and the buy-in sagas deliver each
   refusal to pmg-buy-in as a fact. The failure branch then runs as before (`BuyInFailed`,
   with `ReleaseSeat` and `ReleaseHold` built by the buy-in sagas from it). EU-1414, EU-1416, EU-1451 and EU-1452 turn
   into recorded refusals.
@@ -220,7 +220,7 @@ bankroll has been credited"); acceptance EA-0015, EA-0016 (EA-0016 also
 needs R3). Both commands are ported; only the send mode was stripped.
 
 **What it did.** The player who asks for a seat (or leaves) gets an answer
-only when the whole cross-domain flow has finished, so the answer already
+only when the whole cross-aggregate flow has finished, so the answer already
 shows them seated (or credited).
 
 **Why it cannot port.** CASCADE is deleted. No mode waits for reactions

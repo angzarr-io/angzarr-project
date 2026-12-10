@@ -69,7 +69,7 @@ edition no stream is forked in is refused NOT_FOUND.
 ## 3. Meta-events
 
 A meta-event is a real event, appended to a stream and stamped like any
-other, but the framework's, not a domain's. It is told apart by TYPE: an
+other, but the framework's, not an aggregate's. It is told apart by TYPE: an
 EventPage's body is `oneof { google.protobuf.Any event; MetaEvent
 meta_event }` (decision 14.106). There are two: `EditionCreated`, a
 fork's first event (decision 14.107), and `EditionEnded`, its last
@@ -123,15 +123,15 @@ neither forked into nor ended (moved from
 `proto/io/angzarr/v1/meta.proto`'s header, decision 14.109).
 ForkStream forks one stream into an edition at the sequence the request
 states (fork_sequence): it appends EditionCreated at that sequence to
-(the stream's domain, edition, root), creating the edition if no fork
+(the stream's aggregate, edition, root), creating the edition if no fork
 event of it exists yet (§1). Every stream an edition holds is forked
 this way: there is no automatic propagation, and an input in the edition
 to a stream not forked is refused ANGZARR_REASON_EDITION_NOT_FORKED (§2;
 decision 14.107). It answers the fork event's EventRef.
 
 The request's stream is named in the edition to create or extend:
-domain, root, and edition (required, non-empty). Its main version is
-forked. The fork is per stream (one domain and root): there is no global
+aggregate, root, and edition (required, non-empty). Its main version is
+forked. The fork is per stream (one aggregate and root): there is no global
 position to fork at and no cross-stream snapshot (decisions 14.35 and
 14.36). The fork point is always stated by the caller (decision 14.36):
 the sequence the EditionCreated is appended at, which is its own fork
@@ -145,7 +145,7 @@ test-and-set), writing nothing.
 ```text
   INVALID_ARGUMENT     edition is empty or unset (main is unnamed and
                        cannot be forked into), or the cover names no
-                       domain or root;
+                       aggregate or root;
   ALREADY_EXISTS       the stream is already forked in this edition;
   ABORTED              fork_sequence is above main's head for the
                        stream.

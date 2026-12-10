@@ -43,9 +43,9 @@ Type identity is a fully-qualified NAME everywhere in a descriptor (the
 state's type_name, a process manager's starting_types), never a type URL
 (decision 14.101).
 
-- **Aggregate.** The domain of the stream it owns is copied from its
-  declaration (AggregateDecl.domain). Required: after the one component
-  name (F8) the name no longer implies the domain (decision 14.101,
+- **Aggregate.** The aggregate of the stream it owns is copied from its
+  declaration (AggregateDecl.aggregate). Required: after the one component
+  name (F8) the name no longer implies the aggregate (decision 14.101,
   ruled 2026-11-02). Its event-sourced state is generated from the state message's
   descriptor by angzarr-cli, or written by hand to the same rules. Its
   commands (CommandDescriptor: each command's type name, conflict mode
@@ -56,26 +56,26 @@ state's type_name, a process manager's starting_types), never a type URL
   ([pipeline.md](pipeline.md) §5) and answers a refusal of an unlisted
   type ANGZARR_REASON_UNDECLARED_REFUSAL (decision 14.124).
 - **Process manager** (an event handler with its own stream, decision
-  14.118). The domain of its own workflow stream is copied from its
-  declaration (ProcessManagerDecl.domain); required (decision 14.101).
-  Its state is as an aggregate's. Its input_domains are derived from the
+  14.118). The aggregate of its own workflow stream is copied from its
+  declaration (ProcessManagerDecl.aggregate); required (decision 14.101).
+  Its state is as an aggregate's. Its input_aggregates are derived from the
   events it names, as a projector's. Its starting_types are the
   fully-qualified type NAMES of the events that may start an instance
   (§5). Its sends are the commands and facts it may send (decision
   14.126).
 - **Policy**: its sources, its one destination and what it sends. The
-  input_domains are the domains whose events it reacts to, derived by the
+  input_aggregates are the aggregates whose events it reacts to, derived by the
   generator from the events it names
-  ([component-options.md](component-options.md) §4). The output_domain is
-  the one domain its commands and facts go to (PolicyDecl.output_domain,
+  ([component-options.md](component-options.md) §4). The output_aggregate is
+  the one aggregate its commands and facts go to (PolicyDecl.output_aggregate,
   options.proto; decision 14.24); every Output is addressed to it. Its
   sends are as a process manager's; the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
-- **Projector**: its sources, the domains whose events it projects,
+- **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
-  ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard domain (decision 14.53).
+  ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
 
-A StateDescriptor is a component's state message, as the domain-blind
+A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema.
 
@@ -87,15 +87,15 @@ that has:
 
 - an empty rules_version (`ANGZARR_REASON_MISSING_RULES_VERSION`);
 - no kind, the oneof unset (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`);
-- an aggregate or a process manager with no domain
-  (`ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`) or no state
+- an aggregate or a process manager with no aggregate
+  (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`) or no state
   (`ANGZARR_REASON_MISSING_STATE_TYPE`);
 - an event handler (a policy, a process manager, a projector) with no
-  source (`ANGZARR_REASON_NO_INPUT_DOMAIN`: empty input_domains; decision
+  source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
   14.101, one rule, the coordinator's; for a projector also decision
   14.55);
-- a policy with no output_domain
-  (`ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN`).
+- a policy with no output_aggregate
+  (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`).
 
 The coordinator owns every descriptor check.
 

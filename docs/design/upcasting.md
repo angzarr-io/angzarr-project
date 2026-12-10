@@ -22,7 +22,7 @@ deployed as a separate binary, its own process serving UpcasterService
     business process and coordinator, its address in the coordinator's
     configuration;
   - in angzarr-embedded, a child process the host launches as it
-    launches a remote domain, or a Rust upcaster registered with the
+    launches a remote aggregate, or a Rust upcaster registered with the
     kernel in-process, called directly under this same contract.
 ```
 With no sidecar configured, nothing is upcast.
@@ -68,9 +68,9 @@ Prefer, in order:
 ```text
   1. evolving the command compatibly: add fields (proto3 makes an absent
      field its default), never renumber or retype;
-  2. having the domain handle both versions for a transition: register a
+  2. having the aggregate handle both versions for a transition: register a
      handler for the old type URL beside the new one, and remove it when
-     the old clients are gone. The domain decides what an old command
+     the old clients are gone. The aggregate decides what an old command
      means, which is a business decision, not a schema one.
 ```
 Command upcasting hides stale clients (they keep working, so nothing
@@ -86,7 +86,7 @@ A sidecar that is configured but unreachable stalls what needs
 it: the coordinator delivers nothing it would have to upcast and
 reports NOT_SERVING; a synchronous caller and a query are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
-domain, cause; decision 14.51); queued and reaction deliveries stay
+aggregate, cause; decision 14.51); queued and reaction deliveries stay
 queued. A
 rule that fails (an error status from Upcast, or an answer whose
 keys are not exactly the requested pages' sequences, or no_sequence for a

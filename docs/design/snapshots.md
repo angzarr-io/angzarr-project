@@ -9,7 +9,7 @@ a protobuf Message to serialize into Any.
 
 Snapshots are a framework optimisation, never business data. How often
 they are taken and how many are kept is framework/storage policy,
-configured per domain and following the edition's storage configuration;
+configured per aggregate and following the edition's storage configuration;
 the default keeps the newest snapshot only. Business milestones are
 domain events, never retained snapshots.
 
@@ -18,7 +18,7 @@ domain events, never retained snapshots.
 The client library returns the post-command state on EVERY answer
 (io.angzarr.component.v1.Accepted.state for an aggregate,
 ProcessManagerResponse.state for a process manager); business code never decides when. The
-coordinator persists it per the domain's storage policy (default: keep
+coordinator persists it per the aggregate's storage policy (default: keep
 the newest only), setting sequence (the last event folded in) and
 rules_version (the response's, in full, stamped by the coordinator, never
 by business code), and offers the stored bytes, unchanged, with the next
@@ -42,7 +42,7 @@ manager's ProcessManagerRequest) only if both hold:
 1. the fully-qualified name its state's type URL ends in (the text after
    its last "/") equals the type_name of the StateDescriptor the
    component registered; and
-2. its rules_version passes the domain's compatibility rule (§4) against
+2. its rules_version passes the aggregate's compatibility rule (§4) against
    the version the component registered
    (ComponentDescriptor.rules_version).
 
@@ -66,7 +66,7 @@ SemVer is accepted at registration (decision 14.104, reversing
 14.88's refusal), and a snapshot recorded under it is offered to that
 version alone.
 
-Nothing replaces the default rule: no configuration of a domain accepts
+Nothing replaces the default rule: no configuration of an aggregate accepts
 or rejects snapshot versions by pattern (decision 14.66).
 
 ## 5. Queries

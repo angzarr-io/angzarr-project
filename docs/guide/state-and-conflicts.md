@@ -219,7 +219,7 @@ Concurrency paragraph) shows the pattern:
   first left, and is refused by the rules when it no longer fits
   (`NotYourTurn`, `NoRoundInProgress`).
 
-To do the same in your domain:
+To do the same in your aggregate:
 
 1. Decide what "concurrent" means for each command **as a business
    question**: which states make it wrong? Usually it is the same question
@@ -315,7 +315,7 @@ preference:
 1. **Evolve the command compatibly.** Add fields. In proto3 an absent field
    reads as its default, so old clients keep working. Never renumber or
    retype a field.
-2. **Handle both versions in the domain during a transition.** Register a
+2. **Handle both versions in the aggregate during a transition.** Register a
    handler for the old type URL beside the new one, decide what the old
    command means (a business decision, not a schema one), and delete the
    old handler once the old clients are gone.
@@ -370,7 +370,7 @@ position store). Do not use them to repair.
 4. Where the fix is "run the corrected reactor over these triggers", use a
    re-drive: a new command whose events the fixed reactor reacts to.
    angzarr will ship standard re-drive commands for this (backlog RD-1);
-   until then, define one in your domain.
+   until then, define one in your aggregate.
 
 **Risks.**
 - **Assuming a reset repairs.** It does not, silently: every command is

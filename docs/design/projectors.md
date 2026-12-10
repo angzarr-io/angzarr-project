@@ -15,11 +15,11 @@ it (§5).
 
 ## 2. Per-stream projection: no cross-stream order
 
-A projector over several domains receives each stream's run independently,
+A projector over several aggregates receives each stream's run independently,
 in any order across streams: there is NO cross-stream order (decision
 14.96). Within one stream the pages are in sequence order.
 
-Multi-domain projectors should be rare. They are not substitutes for
+Multi-aggregate projectors should be rare. They are not substitutes for
 process managers or business logic: the capability exists for system
 capabilities such as the timekeeping module, global logging and the like
 (the owner, 2026-11-02; decision 14.96).

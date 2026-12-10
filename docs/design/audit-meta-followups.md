@@ -63,7 +63,7 @@ deleted outright, with no `reserved` statements.
   - One `Origin` message on the page, in `EventMeta` and as the claim key;
     `Command.origin` and `Fact.source` deleted; arm/origin validation.
   - `EventQueryService.GetCorrelatedEvents(CorrelationQuery)`, across
-    domains, with forward causation derived from the result.
+    aggregates, with forward causation derived from the result.
   - `EditionAdminService { CreateEdition, DeleteEdition }` in `meta.proto`;
     never-created editions refused; `DeleteEditionEvents` retired.
   - The reservation policy in `proto/buf.yaml`.
@@ -112,8 +112,8 @@ deleted outright, with no `reserved` statements.
     is not 16 bytes is `INVALID_ARGUMENT`. `FactOrigin.external_id`,
     actors and the CloudEvent `id` stay strings. Protobuf JSON shows base64:
     accepted.
-  - **v5 derived ids** (`derived_ids` region): `compute_root(domain, key)` =
-    UUIDv5(`d4741b1a-52cd-43cf-add1-3dbb9615510b`, `"{domain}:{key}"`); a
+  - **v5 derived ids** (`derived_ids` region): `compute_root(aggregate, key)` =
+    UUIDv5(`d4741b1a-52cd-43cf-add1-3dbb9615510b`, `"{aggregate}:{key}"`); a
     fact's absent correlation = UUIDv5(`e9ef0ae2-6fc6-4c14-b713-ef03971dd867`,
     `external_id`). Caller-chosen roots are any 16 bytes, derived roots v5,
     minted roots v7.
@@ -188,7 +188,7 @@ deleted outright, with no `reserved` statements.
     (`command_id`) and 15 (`causation_id`) deleted, unreserved.
   - **PM process events**: `causation.triggering_event`, the trigger's
     correlation, deduplicated on `triggering_event` within the PM's stream
-    (superseded by 14.31: a PM is a domain with no triggers, and `triggering_event`
+    (superseded by 14.31: a PM is an aggregate with no triggers, and `triggering_event`
     is deleted).
   - **No command-causation on events**: a reaction command's trigger stays
     on `CommandPage.causation_id` (transport and trace metadata) and goes
@@ -222,7 +222,7 @@ deleted outright, with no `reserved` statements.
     in full; a response reporting another version is refused as a handler
     bug.
   - **The coordinator selects snapshots**, and queries use the same rule:
-    registered state type, then the domain's compatibility rule
+    registered state type, then the aggregate's compatibility rule
     (major.minor after one leading `v`; exact for non-semver; nothing
     replaces it, decision 14.66). With no registered
     component a query uses no snapshot; with several versions registered, it must pass them all. `snapshot_refused` deleted,
@@ -232,8 +232,8 @@ deleted outright, with no `reserved` statements.
     upcast too.
   - **A PM's root is its correlation id** (14.30), unchanged; since 14.31
     the correlation of the facts addressed to it.
-  - **A process manager is a domain** (14.31, settled by the owner on
-    2026-10-28): commands (refusable; sagas translate other domains'
+  - **A process manager is an aggregate** (14.31, settled by the owner on
+    2026-10-28): commands (refusable; sagas translate other aggregates'
     events into them) and facts (timeouts, webhooks, refusal facts) in,
     its own events out; no triggers; served by `CommandHandlerService` like
     an aggregate (`ProcessManagerService` and its messages deleted). Only
@@ -245,7 +245,7 @@ deleted outright, with no `reserved` statements.
     nothing, returning an optional typed refusal object (one of the
     command's `refuses` types, the annotation parallel to `emits`);
     the saga builds one refusal fact, with the refused command's id, for
-    its own source domain, written to the outbox in the transaction that
+    its own source aggregate, written to the outbox in the transaction that
     clears the command, on the exact stream of its trigger: by default the
     standard `CommandRefused { command, refusal, trigger }`, the refusal
     object packed, which the source handles in its
@@ -340,7 +340,7 @@ markers can go wrong.
   response (`CommandHandlerResponse.rules_version`) and at registration
   (`ComponentDescriptor.rules_version`), and stamped in full.
 - **Who decides snapshot validity** (pass 12, revised in pass 14): the
-  coordinator, against the registered state type and the domain's
+  coordinator, against the registered state type and the aggregate's
   version-compatibility rule (major.minor by default; configurable accept
   and reject patterns). `snapshot_refused` is removed (decision 14.1).
 - **Where the DLQ replay audit lives** (pass 5): `StoredDeadLetter.replays`.
@@ -391,7 +391,7 @@ markers can go wrong.
   12.11); done by the coordinator through the upcaster sidecar since
   14.39.
 - **Meta for a PM's own process events** (pass 13, PM2; revised in pass
-  14): a PM is a domain, so its events carry their command's or fact's `command_id`
+  14): a PM is an aggregate, so its events carry their command's or fact's `command_id`
   and correlation and deduplicate on it (decision 14.31, superseding
   13.2).
 - **Causation on events** (pass 13): only the direct cause; a reaction
@@ -438,5 +438,5 @@ markers can go wrong.
 - **Repeated parks of one fact.** One DLQ entry per command id, or one per
   attempt (backlog CI-8).
 - **Shipped re-drive commands** (backlog RD-1): their command types, where
-  they live (the angzarr protos or a shipped domain), and the operator
+  they live (the angzarr protos or a shipped aggregate), and the operator
   entry point.

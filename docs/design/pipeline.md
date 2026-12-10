@@ -74,7 +74,7 @@ malformed, refused at step 1, before deduplication or business code:
 - a page with no provenance arm, a command's or a fact's alike
   (INVALID_ARGUMENT; the owner's ruling Q10);
 - an event handler's output with no root, whatever its target (INTERNAL
-  `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args domain and command_type;
+  `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and command_type;
   decision 14.36), refused by the handler's coordinator;
 - an event handler's output of a type its sends does not list (INTERNAL
   `ANGZARR_REASON_UNDECLARED_OUTPUT`, decision 14.126), refused by the
@@ -208,7 +208,7 @@ which also explains why that is discouraged).
 ### 7.2 Facts
 
 A fact is something that already happened: outside the system (a webhook,
-an integration; external provenance) or in another domain (an event
+an integration; external provenance) or in another aggregate (an event
 handler's; produced provenance). It is recorded through Record or
 RecordSync; there is no asynchronous form, since its sender must learn
 the outcome to retry (decision 14.121).

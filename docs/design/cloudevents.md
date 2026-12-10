@@ -33,17 +33,17 @@ The framework fills these attributes when the projector leaves them
 empty, from the projected event:
 
 ```text
-  id                 {domain}:{root}:{sequence} on the main timeline
+  id                 {aggregate}:{root}:{sequence} on the main timeline
                      (Cover.edition unset: no edition segment), and
-                     {domain}:{edition}:{root}:{sequence} on a named
-                     edition. The shapes cannot collide: domains, roots
+                     {aggregate}:{edition}:{root}:{sequence} on a named
+                     edition. The shapes cannot collide: aggregates, roots
                      and sequences never contain ':', so a main id has
                      exactly three segments and an edition id at least
                      four. root is the root's canonical UUID text
                      (lowercase, hyphenated). The id is a string, as the
                      CloudEvents spec makes it; it is not a UUID.
-  source             angzarr/{domain} on the main timeline, and
-                     angzarr/{domain}/editions/{edition} on a named
+  source             angzarr/{aggregate} on the main timeline, and
+                     angzarr/{aggregate}/editions/{edition} on a named
                      edition.
   subject            the stream's root, as canonical UUID text (an
                      optional attribute, so in attributes, as ce_string).

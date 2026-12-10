@@ -48,7 +48,7 @@ policy's PolicyService.React one source stream's book at a time, checks
 each answer's outputs (a listed type, a root, not the trigger's own
 stream, a routable destination;
 [policies.md](policies.md) §2), and addresses and stamps each one: the
-destination (PolicyDescriptor.output_domain), the trigger's edition, the
+destination (PolicyDescriptor.output_aggregate), the trigger's edition, the
 derived id ([identity-and-streams.md](identity-and-streams.md) §3.2), the
 trigger's correlation_id and produced provenance (the cause, the policy's
 name, the depth). It records them in the transient outbox
@@ -126,7 +126,7 @@ ruled 2026-11-02: there is no separate storage type), for example:
 A dead letter as the distributed transport publishes and stores it is a
 DeadLetterEnvelope: core's AngzarrDeadLetter, whole and unchanged,
 wrapped with what only this transport knows (decision 14.64). Topics are
-per domain: angzarr.dlq.{domain}. The DLQ admin store keeps the
+per aggregate: angzarr.dlq.{aggregate}. The DLQ admin store keeps the
 envelope's bytes (dlq_admin.proto, StoredDeadLetter.payload;
 docs/design/dlq-admin.md). The angzarr-embedded kernel stores the core
 entry bare and never builds one.

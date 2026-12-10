@@ -61,7 +61,7 @@ The filter is an AIP-160 filter string. Grammar (simple AND-only for v1):
   field "=" string-literal { "AND" field "=" string-literal }
 ```
 
-Recognised fields: domain, correlation_id, reason_code (the reason's
+Recognised fields: aggregate, correlation_id, reason_code (the reason's
 key, StoredDeadLetter.reason.code; for a transport why, its type's
 implied key; a refusal entry has none), refusal_type (a refusal entry's type, its Any's fully-qualified
 type name), source_component, occurred_after, occurred_before. The
@@ -73,7 +73,7 @@ ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
 Example:
 
 ```text
-  domain = "player" AND reason_code = "ANGZARR_REASON_RETRY_CAP_EXHAUSTED"
+  aggregate = "player" AND reason_code = "ANGZARR_REASON_RETRY_CAP_EXHAUSTED"
 ```
 
 Pagination is AIP-158. `page_size = 0` means the server picks the

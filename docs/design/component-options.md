@@ -20,7 +20,7 @@ annotations ARE the declaration. Code generators read these from
 descriptors and emit a strict per-component handler interface plus a
 local dispatch table; they do NOT emit gRPC service code — transport stays
 on the generic component services and the Any envelope so the coordinator
-remains domain-blind.
+remains business-blind.
 
 The annotated message is the component's anchor: for an aggregate or a
 process manager it is the event-sourced state the rebuilder folds into, for
@@ -29,10 +29,10 @@ policy an empty marker message naming the policy.
 
 ```text
   option (io.angzarr.v1.component) = {
-    component_name: "table" aggregate: { domain: "table" } };
+    component_name: "table" aggregate: { aggregate: "table" } };
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-wallet"
-    policy: { output_domain: "wallet" sends: "examples.v1.HoldFunds" } };
+    policy: { output_aggregate: "wallet" sends: "examples.v1.HoldFunds" } };
   option (io.angzarr.v1.component) = {
     component_name: "projector-table-ledger" projector: {} };
 ```
@@ -54,10 +54,10 @@ holds exactly what that kind declares, so nothing can be set on a kind
 that may not have it, and there is no per-kind validity table.
 
 ```text
-  aggregate        its domain: the stream it OWNS (writes its events to)
-  process_manager  its domain: its own workflow stream (decision 14.31);
+  aggregate        its aggregate: the stream it OWNS (writes its events to)
+  process_manager  its aggregate: its own workflow stream (decision 14.31);
                    the events that start an instance; what it sends
-  policy           its output_domain: the one domain it SENDS commands
+  policy           its output_aggregate: the one aggregate it SENDS commands
                    and facts to; what it sends
   projector        nothing
 ```
@@ -78,15 +78,15 @@ the anchor message.
 Each kind's required field:
 
 ```text
-  AggregateDecl.domain             the domain of the event stream it owns.
+  AggregateDecl.aggregate             the aggregate of the event stream it owns.
                                    Required. Deployment discovery
                                    advertises it: an aggregate's
-                                   angzarr.io/domain label carries it.
-  ProcessManagerDecl.domain        the domain of its own workflow stream:
+                                   angzarr.io/aggregate label carries it.
+  ProcessManagerDecl.aggregate        the aggregate of its own workflow stream:
                                    its events are persisted there and its
                                    state is rebuilt from it. Required. Its
                                    angzarr.io/pm label carries it.
-  PolicyDecl.output_domain         the one domain it sends commands and
+  PolicyDecl.output_aggregate         the one aggregate it sends commands and
                                    facts to (decision 14.24). Required: a
                                    policy declaring none fails generation.
 ```
@@ -95,15 +95,15 @@ Each kind's required field:
 
 An event handler's (a policy's, a process manager's, a projector's)
 SOURCES are never declared: they are derived from the events it names
-(decision 14.78, from the owner's ruling #3), and may be one domain or
+(decision 14.78, from the owner's ruling #3), and may be one aggregate or
 several (decision 14.118). The owner of an event is the one stateful
-component in the descriptor set that folds it, and the event's domain is
-its owner's domain. An aggregate's (event) entry always folds. A process
+component in the descriptor set that folds it, and the event's aggregate is
+its owner's aggregate. An aggregate's (event) entry always folds. A process
 manager's entry folds an event no aggregate in the set folds and that
-carries no domain override (its own events); its entry for an event an
+carries no aggregate override (its own events); its entry for an event an
 aggregate folds, or one with an override, makes the event a trigger it
 handles. An event whose owner is outside the descriptor set names its
-domain on the consumer's entry (EventConsumer.domain, an override for that
+aggregate on the consumer's entry (EventConsumer.aggregate, an override for that
 case alone; §8).
 
 Generation fails for:
@@ -119,27 +119,27 @@ Generation fails for:
 
 ## 5. Streams, subscriptions and the policy pair
 
-An aggregate owns its domain's stream, subscribes to nothing and takes
+An aggregate owns its streams, subscribes to nothing and takes
 commands and facts. A process manager is an event handler with its own
 stream (decisions 14.31 and 14.118): it subscribes to the events it
 names, takes no command or fact, persists its own events to its workflow
-stream and sends the commands and facts its `sends` lists, to any domain.
+stream and sends the commands and facts its `sends` lists, to any aggregate.
 Policies and projectors own no stream.
 
 Each declaration is one component, served by its own business process
 behind its own coordinator
 ([component-registration.md](component-registration.md) §1). A policy
 translates the events of its sources into commands and facts for exactly
-one destination (output_domain). Anything that needs several
+one destination (output_aggregate). Anything that needs several
 destinations is a process manager. A policy's outputs name only a root
 (io.angzarr.component.v1.Output): the coordinator addresses every one to
-PolicyDescriptor.output_domain (decision 14.42). The rest of a policy's
+PolicyDescriptor.output_aggregate (decision 14.42). The rest of a policy's
 outputs is `docs/design/policies.md` §2.
 
 A projector's one handler serves all its sources, dispatching each event
-by its type and receiving its source domain with it (decision 14.50). Each
+by its type and receiving its source aggregate with it (decision 14.50). Each
 stream's run arrives independently, in any order across streams: there is
-no cross-stream order (decision 14.96). Multi-domain projectors
+no cross-stream order (decision 14.96). Multi-aggregate projectors
 should be rare. They are not substitutes for process managers or business
 logic: the capability exists for system capabilities such as the
 timekeeping module, global logging and the like (the owner, 2026-11-02;
@@ -149,7 +149,7 @@ There are no compensation declarations: a process manager pairs each
 step with its undo in code (decision 14.74). A refusal of an event
 handler's command is a rejection plus a fact: the target refuses and
 records nothing, the event handler's one refusal callback translates the
-refusal into a fact, and the domain that records it decides what it means
+refusal into a fact, and the aggregate that records it decides what it means
 (decision 2.2, as amended by 14.31, 14.78 and 14.126; §12).
 
 ## 6. Commands
@@ -226,21 +226,21 @@ components (e.g. folded into its aggregate AND triggering a policy)
 carries one (event) entry per consumer. An entry that folds (§4)
 generates a state applier, run during rebuild; any other entry generates
 an event handler's handler. One process manager may both fold its own
-events and handle other domains' events.
+events and handle other aggregates' events.
 
 EventConsumer.component, the consumer's anchor message: a component
 outside the descriptor set being generated is a REFERENCE, not an error
-(decision 14.50): the generator skips the entry, so one domain's protos
+(decision 14.50): the generator skips the entry, so one aggregate's protos
 generate alone. But it WARNS for each skipped entry, by the component's
 name (decision 14.99): "consumer <component> of <event> is outside
-this generation and was skipped; cross-domain references, which generally
+this generation and was skipped; cross-aggregate references, which generally
 should not exist, are flagged this way: check it". `angzarr lint app`
 reports a consumer an application lists but does not have.
 
-EventConsumer.domain is an OVERRIDE ONLY (decision 14.78): the event's
-source domain, for an event whose owner is outside the descriptor set (a
-contract-only proto, a remote domain's events). A consumer's sources are
-otherwise derived from the owner's domain (§4). Set on an event that has
+EventConsumer.aggregate is an OVERRIDE ONLY (decision 14.78): the event's
+source aggregate, for an event whose owner is outside the descriptor set (a
+contract-only proto, a remote aggregate's events). A consumer's sources are
+otherwise derived from the owner's aggregate (§4). Set on an event that has
 an owner in the set (a folding entry included), generation fails.
 
 ## 9. Starting a process manager
@@ -265,7 +265,7 @@ ProcessManagerDecl.sends (decision 14.126). A projector sends nothing.
   option (io.angzarr.v1.component) = {
     component_name: "policy-order-inventory"
     policy: {
-      output_domain: "inventory"
+      output_aggregate: "inventory"
       sends: "examples.v1.ReserveStock"
       sends: "examples.v1.StockHoldRequested"
     }
@@ -273,7 +273,7 @@ ProcessManagerDecl.sends (decision 14.126). A projector sends nothing.
 ```
 
 - Each entry must be a command or fact of an aggregate; a policy's must
-  be one of its output_domain's (generation fails otherwise).
+  be one of its output_aggregate's (generation fails otherwise).
 - A generated reaction returns a list of a choice of exactly the sends
   types: another output does not compile. A handler not generated that
   answers an unlisted output is a bug, refused at run time
@@ -292,7 +292,7 @@ them.
 
 ## 11. Refusals: the refusing side
 
-A command's handler refuses with a TYPED refusal of its own domain (typed
+A command's handler refuses with a TYPED refusal of its own aggregate (typed
 only; decision 14.95), named by the command's annotation, exactly as
 emits names its events (the owner's ruling, for consistency):
 
@@ -311,7 +311,7 @@ coordinator answers it OK, the refusal message packed in the answer's
 `refused` arm. Its type is its key: there is no wire key, no declared
 status and no nested code enum. A refusal reaches the sending event
 handler's refusal callback (§12) or, for a client, the client's answer.
-The refusing domain records nothing.
+The refusing aggregate records nothing.
 
 The generated handler returns its events (a list, decision 14.75) or one
 of the refuses types (a typed choice the generator builds in each
@@ -322,10 +322,10 @@ a type the command does not list is a bug, answered
 ANGZARR_REASON_UNDECLARED_REFUSAL.
 
 Generator diagnostics, mirroring emits': a refuses type that does not
-resolve, or that is not a message of the command's own domain, fails
+resolve, or that is not a message of the command's own aggregate, fails
 generation. A command may name several refuses types (decision 14.50).
 One message per refusal (decision 14.82; the owner's ruling F3 of
-2026-11-02, amending 14.50). A domain whose commands refuse for several
+2026-11-02, amending 14.50). An aggregate whose commands refuse for several
 reasons declares one message per reason, its args its fields, and names
 each in the refuses of every command that refuses with it:
 
@@ -411,7 +411,7 @@ gathered; each is stated in its section.
       out-of-set component excepted;
     - an empty or ill-formed component_name; two components with one
       name (§3);
-    - a policy declaring no output_domain (§3);
+    - a policy declaring no output_aggregate (§3);
     - an event handler naming no event; a consumed event with no owner in
       the set and no override; an override on an event with an owner in
       the set; an event folded by two stateful components (§4, §8);
@@ -419,10 +419,10 @@ gathered; each is stated in its section.
       naming a process manager (§6, §7);
     - a command's component unknown or ambiguous (§6);
     - a refuses type that does not resolve, or is not a message of the
-      command's own domain (§11);
+      command's own aggregate (§11);
     - a starting_types entry that is not an event the PM handles (§9);
     - a sends entry that is not a command or fact of an aggregate, or,
-      for a policy, not one of its output_domain's (§10);
+      for a policy, not one of its output_aggregate's (§10);
     - a commutes_with entry that is not an event of the same aggregate,
       commutes_with on a process manager's event, or a pair declared on
       one side only (§13).

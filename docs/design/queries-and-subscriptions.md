@@ -11,11 +11,11 @@ from a resume point.
 
 EventQueryService is a separate, read-only interface, independent of
 CommandHandlerCoordinatorService. An aggregate (or process manager)
-coordinator serves it for its own component's domain. It may also run
+coordinator serves it for its own component's aggregate. It may also run
 standalone, as a read-only query server for downstream readers with no
 component behind it; such a server serves no command RPCs: a command or
 fact sent to it is answered UNIMPLEMENTED
-DISTRIBUTED_REASON_COMMANDS_NOT_SERVED (arg domain; decision 14.51).
+DISTRIBUTED_REASON_COMMANDS_NOT_SERVED (arg aggregate; decision 14.51).
 
 Snapshots. A coordinator judges a snapshot against its own registration
 ([snapshots.md](snapshots.md) §3 and §5). A standalone query server
@@ -39,29 +39,29 @@ The RPCs:
   GetEvents            The EventBooks matching a Query, streamed: for
                        bulk retrieval (SSE).
   GetCorrelatedEvents  Every event of one correlation, across all
-                       domains (§4).
-  ListStreams          Every stream, or with ListStreamsRequest.domain
-                       one domain's (SSE; decision 14.128): one Cover
-                       (domain, edition, root) per stream, in the
+                       aggregates (§4).
+  ListStreams          Every stream, or with ListStreamsRequest.aggregate
+                       one aggregate's (SSE; decision 14.128): one Cover
+                       (aggregate, edition, root) per stream, in the
                        store's order.
 ```
 
 ## 2. Selecting events: Query
 
-A Query selects events within one domain. cover.domain is required, and
+A Query selects events within one aggregate. cover.aggregate is required, and
 cover.edition picks the timeline (unset = main; a set name must be a
 known edition, [edition-meta-events.md](edition-meta-events.md) §2, and
 each stream is read by its fork:
 main below its fork sequence, then the edition's own events; a stream
 not yet forked reads as main). For every event of one correlation across
-all domains, use EventQueryService.GetCorrelatedEvents (CorrelationQuery,
+all aggregates, use EventQueryService.GetCorrelatedEvents (CorrelationQuery,
 §4).
 
 ```text
-  By stream:       cover { domain, root }
-  By correlation:  cover { domain } + correlation_id; every stream of the
-                   domain is searched, one EventBook per matching stream
-  Both:            cover { domain, root } + correlation_id; that stream only
+  By stream:       cover { aggregate, root }
+  By correlation:  cover { aggregate } + correlation_id; every stream of the
+                   aggregate is searched, one EventBook per matching stream
+  Both:            cover { aggregate, root } + correlation_id; that stream only
 ```
 
 The selection (a SequenceRange, a SequenceSet or a TemporalQuery), when
@@ -72,7 +72,7 @@ The correlation selector (Query.correlation_id): when set, only pages
 whose EventMeta.correlation_id equals it (the same 16 bytes) are
 returned; a set value that is not 16 bytes is INVALID_ARGUMENT.
 Correlation is recorded per page only (covers carry none); all pages of
-one write share one correlation. It never crosses cover.domain
+one write share one correlation. It never crosses cover.aggregate
 (CorrelationQuery does).
 
 ## 3. Temporal queries
@@ -100,10 +100,10 @@ the point.
 ## 4. Correlated events and forward causation
 
 GetCorrelatedEvents answers every event of one correlation, across all
-domains: the whole workflow a request or a fact started. It answers one
-EventBook per stream (domain, edition, root) holding that stream's pages
+aggregates: the whole workflow a request or a fact started. It answers one
+EventBook per stream (aggregate, edition, root) holding that stream's pages
 with the correlation, in sequence order. The order of books is
-unspecified. A Query's correlation selector stays within one domain;
+unspecified. A Query's correlation selector stays within one aggregate;
 this RPC does not. An unset correlation_id, or one that is not 16 bytes,
 is INVALID_ARGUMENT; a correlation with no events is an empty stream, not
 NOT_FOUND. REST: the path segment is the UUID's bytes, so transcoding
@@ -134,7 +134,7 @@ EventStreamService streams events to subscribers, catch-up then live
 (decision 14.105).
 
 Subscribe subscribes to one target (SubscribeRequest.target): one
-stream, every stream of one correlation, or every stream of one domain
+stream, every stream of one correlation, or every stream of one aggregate
 (decision 14.128). Each answer is an EventBook
 of one stream's pages. The server first delivers every page the target
 holds from the subscriber's resume point, inclusive (catch-up; decision
@@ -148,7 +148,7 @@ pages of different streams arrive in no defined order. There is no
 cross-stream order and no store-wide position: a resume point is one
 sequence per stream, the next one to deliver, inclusive, as
 SequenceRange.lower (StreamFrom.from_sequence, CorrelationFrom.seen,
-DomainFrom.seen; decision 14.106).
+AggregateFrom.seen; decision 14.106).
 
 Subscribe is the broker-free path to live events, and the browser's
 (decision 14.134; [cross-process-delivery.md](cross-process-delivery.md)).
@@ -159,18 +159,18 @@ that stops reading until that bound fills is dropped, the call ending
 RESOURCE_EXHAUSTED `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`, and it
 subscribes again from its own cursors, losing nothing.
 
-Refusals: a target that is unset, a cover with no domain or a root that
-is not 16 bytes, a correlation_id unset or not 16 bytes, or a domain
-target naming no domain, is INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
+Refusals: a target that is unset, a cover with no aggregate or a root that
+is not 16 bytes, a correlation_id unset or not 16 bytes, or an aggregate
+target naming no aggregate, is INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
 EventQueryService).
 
 REST: Server-Sent Events (SSE). A stream subscription is GET
-/v1/stream/{domain}/{root}, with from_sequence and cover.edition as
+/v1/stream/{aggregate}/{root}, with from_sequence and cover.edition as
 query parameters. A correlation subscription is POST
 /v1/stream/correlations/{correlation_id}, the request its body, since
 its resume point (seen) is a list of messages, which a query string
-cannot carry; a domain subscription likewise is POST
-/v1/stream/domains/{domain}. A browser's EventSource opens GET only, so a browser
+cannot carry; an aggregate subscription likewise is POST
+/v1/stream/aggregates/{aggregate}. A browser's EventSource opens GET only, so a browser
 subscribes to a correlation with a fetch-based SSE reader (decision
 14.106: accepted). Path segments that are UUIDs take the UUID's
 bytes field, so HTTP transcoding takes them as base64 (URL-safe), not as
@@ -187,18 +187,18 @@ first sequence to deliver, inclusive, as SequenceRange.lower: 0 is the
 stream's start.
 
 One correlation (CorrelationFrom): every page whose
-EventMeta.correlation_id is correlation_id, in every domain, from each
+EventMeta.correlation_id is correlation_id, in every aggregate, from each
 listed stream's cursor (inclusive), and from the start of any stream not
 listed; then live. correlation_id is required. CorrelationFrom.edition is
 the timeline, as CorrelationQuery.edition: unset = main; a set name must
 be non-empty and a known edition, and each stream is read as the edition
 reads it.
 
-One domain (DomainFrom): every page of the domain's streams on
-DomainFrom.edition's timeline (as CorrelationFrom.edition; in an edition,
+One aggregate (AggregateFrom): every page of the aggregate's streams on
+AggregateFrom.edition's timeline (as CorrelationFrom.edition; in an edition,
 only the streams forked into it), from each listed stream's cursor and
-from the start of any stream not listed; then live. domain is required,
-and each cursor's cover is of that domain (else INVALID_ARGUMENT).
+from the start of any stream not listed; then live. aggregate is required,
+and each cursor's cover is of that aggregate (else INVALID_ARGUMENT).
 
 Building seen: for each EventBook received, the subscriber keeps its cover and its last page's sequence + 1, the highest per cover. On
 reconnect, seen is one StreamCursor per stream it kept. A stream it has

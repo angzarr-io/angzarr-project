@@ -64,7 +64,7 @@ generated from it, as options.proto's options are read).
   - Args are listed by name, in the order the key's prose lists them:
     snake_case, each a valid Fluent variable name.
   - A key that concerns one stream declares a `stream` arg: the stream's
-    text, its domain, `/`, its root as canonical lowercase UUID text,
+    text, its aggregate, `/`, its root as canonical lowercase UUID text,
     then `@` and its edition when it is in one (the main timeline is
     unset, and adds nothing), as
     `order/0192f3a4-5b6c-7d8e-9f01-23456789ab07@what-if` (decision
@@ -176,7 +176,7 @@ type (`command_type`), with no refusal callback: only a policy written by
 hand, outside Rust, can (a generated policy has its one callback,
 decisions 14.76 and 14.89, and a Rust one fails to compile without it;
 `docs/design/component-options.md` §12). Re-scoped by decision 14.78
-(decision 46, Q6) from the source domain's router, which no longer
+(decision 46, Q6) from the source aggregate's router, which no longer
 dispatches refusals (the one refusal path). Bug, fatal (decision 14.37):
 the policy step is dead-lettered and alerted.
 
@@ -213,21 +213,21 @@ own sidecar (14.39), never hosted beside a component.
 
 A host with no component registered (C-0504).
 
-### 9.3 `ANGZARR_REASON_UPCASTER_UNKNOWN_DOMAIN`
+### 9.3 `ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE`
 
-An upcaster given for `domain`, which no component of the host handles:
+An upcaster given for `aggregate`, which no component of the host handles:
 there is nothing for it to upcast. Refused at registration, and nothing is
 registered (decision 14.65).
 
-### 9.4 `ANGZARR_REASON_UPCASTER_OTHER_DOMAIN`
+### 9.4 `ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE`
 
-The upcaster registered for `domain` upcasts another domain's payloads
-(`upcaster`, the domain it names). Refused at registration, and nothing is
+The upcaster registered for `aggregate` upcasts another aggregate's payloads
+(`upcaster`, the aggregate it names). Refused at registration, and nothing is
 registered (decision 14.65).
 
 ### 9.5 `ANGZARR_REASON_REMOTE_SOURCE`
 
-A policy or projector here (`component`) reading the events of `domain`,
+A policy or projector here (`component`) reading the events of `aggregate`,
 which a coordinator elsewhere handles: its events are never written or
 read here, so the component would never run. Refused at registration, and
 nothing is registered (decision 14.65).
@@ -261,9 +261,9 @@ A component's descriptor with no rules version. Readiness.
 A stateful component's descriptor (`component_kind`) with no state type.
 Readiness.
 
-### 10.5 `ANGZARR_REASON_POLICY_NO_OUTPUT_DOMAIN`
+### 10.5 `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`
 
-A policy's descriptor with no output domain. Readiness.
+A policy's descriptor with no output aggregate. Readiness.
 
 ### 10.6 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 
@@ -271,22 +271,22 @@ The race re-run cap, whose rules are `docs/design/command-handling.md` §4: ever
 
 What happens at the cap follows the delivery mode (decision 14.120): a waiting caller (Handle, HandleSync, Record, RecordSync) is answered this key and its input is not dead-lettered, since the caller holds it; a command no caller waits for (HandleAsync, or one an event handler sent) is dead-lettered and alerted with this key as its AngzarrDeadLetter.reason, and a policy step that sent it follows on_policy_bug; a fact an event handler sent is retried again, never dead-lettered. The key is for write races only: a retryable bug dead-lettered at its cap records its own key, as last answered. The race re-run cap is at least 1 (decision 14.84).
 
-### 10.7 `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN`
+### 10.7 `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`
 
-A reaction command (a policy's) addressed to a domain its coordinator
-cannot route: no component of the domain is registered with it, and it
-knows no coordinator for the domain elsewhere. Found when the policy's
+A reaction command (a policy's) addressed to an aggregate its coordinator
+cannot route: no component of the aggregate is registered with it, and it
+knows no coordinator for the aggregate elsewhere. Found when the policy's
 answer is checked (io.angzarr.component.v1.ReactResponse): refused, its
 trigger dead-lettered with this key as its AngzarrDeadLetter.reason, and
 alerted. Never delivered. Bug, fatal (decision 14.37): a deployment that
-wires a policy to a domain it does not host is fixed by its operator, not
-by a retry. A client's command for an unknown domain is the client's
+wires a policy to an aggregate it does not host is fixed by its operator, not
+by a retry. A client's command for an unknown aggregate is the client's
 malformed input, never this. (Decision 14.49.)
 
 ### 10.8 `ANGZARR_REASON_HANDLER_UNAVAILABLE`
 
 The coordinator could not reach the business process that handles
-`domain`: its process is not running, the connection or the transport
+`aggregate`: its process is not running, the connection or the transport
 failed, or the call timed out before an answer (`cause`, the transport's
 failure, a third-party library's text as `cause.ext_err_txt`). Nothing ran
 and nothing was written. Bug, retryable (decision 14.37): UNAVAILABLE
@@ -315,7 +315,7 @@ this: the store was sure, and the coordinator re-runs it. (Decision
 
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
-The upcaster sidecar `domain`'s coordinator upcasts through (decision
+The upcaster sidecar `aggregate`'s coordinator upcasts through (decision
 14.39) is configured but could not be reached, or answered under a
 retryable status (`cause`): the coordinator delivers nothing it would have
 to upcast and reports NOT_SERVING (`docs/design/upcasting.md` §5). A
@@ -352,9 +352,9 @@ decision 14.65.)
 ### 10.13 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
 
 A policy's reaction, a command or a fact, addressed to its trigger's own
-stream (`stream`: the trigger's domain and root, and its edition, which
+stream (`stream`: the trigger's aggregate and root, and its edition, which
 every output is stamped with), of type `command_type`. A policy may
-address its own domain at another root, never the stream that triggered
+address its own aggregate at another root, never the stream that triggered
 it. Refused by the policy's coordinator
 (io.angzarr.component.v1.ReactResponse, the output stamped with the
 trigger's edition): nothing is delivered, and the trigger is dead-lettered
@@ -362,12 +362,12 @@ with this key as its AngzarrDeadLetter.reason (retry_count 0), and
 alerted. Bug, fatal (decision 14.37): the same policy answers the same way
 again. (C-0784; decision 14.71.)
 
-### 10.14 `ANGZARR_REASON_NO_INPUT_DOMAIN`
+### 10.14 `ANGZARR_REASON_NO_INPUT_AGGREGATE`
 
 An event handler's descriptor (a policy's, a process manager's, a
-projector's) that names no source: empty input_domains (`component_kind`
+projector's) that names no source: empty input_aggregates (`component_kind`
 says which). Its sources are derived from the events it names (decision 14.78;
-`docs/design/component-options.md` §4), and there is no wildcard domain
+`docs/design/component-options.md` §4), and there is no wildcard aggregate
 (decision 14.53), so it would react to or fold nothing. One rule, the
 coordinator's, for both kinds (decision 14.101): readiness, as
 every descriptor rule's (decision 14.65).
@@ -377,9 +377,9 @@ every descriptor rule's (decision 14.65).
 A descriptor whose kind (the ComponentDescriptor.kind oneof) is unset, or
 an arm this coordinator does not know. Readiness (decision 14.65, 14.78).
 
-### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`
+### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`
 
-An aggregate's or a process manager's descriptor with no domain: after the
+An aggregate's or a process manager's descriptor with no aggregate: after the
 one component name (decision 14.87) the name no longer implies it.
 Readiness (decisions 14.65, 14.101).
 
@@ -416,7 +416,7 @@ caller that waits for no projector calls Handle. Business, fatal (decision
 ### 10.20 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
 
 HandleSync naming a projector (`projector`) that is not subscribed to the
-command's domain (`domain`), a name no projector is registered under
+command's aggregate (`aggregate`), a name no projector is registered under
 included. Business, fatal (decision 14.37): nothing runs. (Decision
 14.107.)
 
@@ -492,8 +492,8 @@ a host's conformance probe refuses (`docs/design/child-protocol.md` §5 and
 ### 11.4 `EMBEDDED_REASON_PROBE_INPUT`
 
 A host's conformance probe given an input a child of its kind (`kind`, as
-its configuration names it: `domain`, `policy`, `projector`) does not
-handle: a command for a policy, a book of events for a domain. Nothing is
+its configuration names it: `aggregate`, `policy`, `projector`) does not
+handle: a command for a policy, a book of events for an aggregate. Nothing is
 sent to the child (`docs/design/child-protocol.md` §7; decision 14.62).
 
 ## 12. The distributed transport's keys
@@ -504,7 +504,7 @@ bus's claim check, and for DlqAdminService.
 
 ### 12.1 `DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED`
 
-The coordinator holds no descriptor of `domain`'s component
+The coordinator holds no descriptor of `aggregate`'s component
 ([component-registration.md](component-registration.md) §4 and §5): it has not yet been
 described, or its Describe failed or was refused, so the coordinator
 delivers nothing to it. A waiting caller is answered this key, to resend;
@@ -516,7 +516,7 @@ UNAVAILABLE, bug, retryable. (Decision 14.51.)
 
 ### 12.2 `DISTRIBUTED_REASON_COMMANDS_NOT_SERVED`
 
-A command or fact sent to a standalone query server for `domain`'s event
+A command or fact sent to a standalone query server for `aggregate`'s event
 store, which has no component behind it and takes no commands
 (query_server.feature, C-0588). Bug, retryable (decision 14.37): a
 misroute or a stale deployment, which the caller's resend to the right

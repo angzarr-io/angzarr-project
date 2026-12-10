@@ -23,8 +23,8 @@ not a gRPC status message, not a dead letter, not a response field.
 A Diagnostic's code is a stable identifier, never reused for another
 meaning, and a valid Fluent message id. Framework codes are
 SCREAMING_SNAKE (`ANGZARR_REASON_NO_COMPONENT_OF_KIND`) or the ports'
-kebab-case (angzarr-ports-...); a domain's codes are its own. Its args
-are data (ids, counts, type URLs, a domain), never a sentence, and the
+kebab-case (angzarr-ports-...); an aggregate's codes are its own. Its args
+are data (ids, counts, type URLs, an aggregate), never a sentence, and the
 same names every time for a given code.
 
 In a message the args are `Diagnostic.typed_args`, a list of

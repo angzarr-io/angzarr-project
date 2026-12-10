@@ -29,7 +29,7 @@ That engine is semantically dense and full of subtle, load-bearing invariants:
 
 - fill-only correlation propagation onto emitted books,
 - last-page-only process-manager trigger,
-- undeclared domain / event / rejection is **silent, not an error**
+- undeclared aggregate / event / rejection is **silent, not an error**
   (delegate-to-framework),
 - exact type-URL match (no suffix matching),
 - ordered compensation fan-out, first-escalation-wins,

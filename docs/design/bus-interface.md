@@ -35,7 +35,7 @@ inline policies (§8).
   policy coordinator distributed, sending through the destination's
   `Handle` or `Record` (docs/design/distributed-transport.md §2).
 
-Policies move work across domains; anything that does work and reports
+Policies move work across aggregates; anything that does work and reports
 what it found is a projector that records facts. A policy is never a
 worker pool.
 
@@ -44,7 +44,7 @@ The handler types are the implementation's (the trait's associated types
 `ProjectorHandler` and `PolicyComponent`, which depend on it.
 angzarr-embedded serves exactly those (a projector boxed as
 `DynProjectorHandler`; a policy as a `BusPolicy`, its `PolicyComponent`
-with its output domain), and so does a coordinator, whose components are those traits
+with its output aggregate), and so does a coordinator, whose components are those traits
 over gRPC (the host's remote projector and policy). An application is
 generic over a bus whose handler types are those.
 
@@ -53,7 +53,7 @@ generic over a bus whose handler types are those.
 ```rust
 pub struct Subscription<P, Q> { /* name, scope, credit, handler */ }
 pub enum Handler<P, Q> { Projector { scope: Scope, projector: P }, Policy(Q) }
-pub struct Scope   { /* one or more domains */ }
+pub struct Scope   { /* one or more aggregates */ }
 pub struct Credit  { /* instances */ }
 
 pub trait Bus {
@@ -96,9 +96,9 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
 - **The name** keys the positions and, for a policy, derives every
   command id. Two subscriptions on one bus never share a name; a policy's
   name is its `PolicyDescriptor` name.
-- **Scope: every stream of a set of domains**, at least one, every
+- **Scope: every stream of a set of aggregates**, at least one, every
   edition's streams as main's. A stream that appears later is served from
-  its start. A policy's scope is its one input domain.
+  its start. A policy's scope is its one input aggregate.
 - **Credit: instances.** At most `instances` items of the subscription
   are in its handler at once, and **one of a stream**, always: a stream's
   events are handled one at a time, in order, for projectors and policies
@@ -422,9 +422,9 @@ angzarr-embedded runs a policy one of two ways, never both:
   resume, and the bus forgets its purged streams (§7). The hosted bus
   refuses to subscribe a policy whose name the kernel's registry runs
   inline (`Misconfigured::ComponentRegistered`), and one whose source is a
-  remote domain (`Misconfigured::RemoteSource`), as registering it is
+  remote aggregate (`Misconfigured::RemoteSource`), as registering it is
   refused; so is a projector subscription whose scope holds a remote
-  domain.
+  aggregate.
 
 A policy step on the bus is an inline step's: the kernel runs the one
 policy on the one trigger (upcast first), routes its outputs as a chain
@@ -448,7 +448,7 @@ failures and `Kernel::resume` are as they were.
 The coordinator implements the same trait:
 
 - **Projector subscriptions**: the coordinator follows each scope's
-  domains through its transport (the bus envelope, or a broker: §14,
+  aggregates through its transport (the bus envelope, or a broker: §14,
   §16) as its wake source, lists streams with `ListStreams`, hands each
   owed event to one of the subscription's instances
   (`ProjectorService.Project`) within its credit, and records the mark in
@@ -518,7 +518,7 @@ and projectors over a transport. What it was, read from its source:
   applications/event/saga/amqp/amqp.go:30-46).
 - **A saga's outputs** were books its business logic answered
   (`SynchronousProcessingResponse.books`), which the coordinator sent to
-  the other domain's `BusinessCoordinator.Record`
+  the other aggregate's `BusinessCoordinator.Record`
   (support/coordinator/sagaCoordinator.go:41-47): facts recorded at the
   target, the first configured target only
   (applications/event/saga/grpc/coordinator.go:24), with no derived id.
@@ -607,7 +607,7 @@ What we do differently, and why:
   pushes into the bus (§16), the store its canonical source and the
   commit its doorbell in process, and SIMPLE's synchronous projection is
   the command coordinator's (`HandleSync`), not the bus's.
-- **Every output goes to its policy's one output domain**, addressed by
+- **Every output goes to its policy's one output aggregate**, addressed by
   the kernel or coordinator; evented sent every saga book to its first
   configured target.
 
@@ -847,17 +847,17 @@ it with nothing else:
 | Field | Why |
 |---|---|
 | a delivery handle, the transport's own, kept beside the call (a pull feed's token) | the broker's handle (Kafka: topic, partition, offset; AMQP: channel and delivery tag; JetStream: the message's reply subject; SQS: the receipt handle; Pub/Sub: the ack id; in process: the claim's slot), with the epoch of the serve it belongs to |
-| the stream: domain, root, edition | the position's key, the dead letter's place, the ordering key |
+| the stream: aggregate, root, edition | the position's key, the dead letter's place, the ordering key |
 | the sequence | the position; dedup by (stream, sequence) |
 | the attempt, where the broker counts | authoritative where it has one (JetStream's delivery count, SQS's `ApproximateReceiveCount`); `None` elsewhere, and the hub counts in memory (Choice B) |
-| the ordering key | derived from the stream (domain, root, edition), never chosen by the producer: the partition (Kafka), the consistent-hash routing key or single-active-consumer queue (AMQP), the subject token (JetStream), the message group (SQS FIFO), the ordering key (Pub/Sub) |
+| the ordering key | derived from the stream (aggregate, root, edition), never chosen by the producer: the partition (Kafka), the consistent-hash routing key or single-active-consumer queue (AMQP), the subject token (JetStream), the message group (SQS FIFO), the ordering key (Pub/Sub) |
 | the body: the event, or a reference | a reference is (stream, sequence), the claim check's case (`BusEnvelope.claim_checks`), resolved by reading the event store at it |
 
 **The mappings.**
 
 | | Kafka | RabbitMQ (AMQP 0-9-1) | NATS JetStream | in-process store-backed bus | distributed coordinator |
 |---|---|---|---|---|---|
-| subscription | consumer group, named by the subscription | a queue per subscription, bound to the domain's exchange | a durable consumer per subscription | a pool, by name | a subscription, by the component's name |
+| subscription | consumer group, named by the subscription | a queue per subscription, bound to the aggregate's exchange | a durable consumer per subscription | a pool, by name | a subscription, by the component's name |
 | handled (dequeue) | commit the partition's offset up to the lowest unhandled message | `basic.ack` of the delivery tag | `ack` | the position written after the answer | the checkpoint written after the answer |
 | failed, held (a handler's failure only, §2.2) | no per-message nack: publish to the retry topic of its delay band, then commit the source | `basic.nack` with requeue (quorum queue, `delivery-limit` the limit), or the delay exchange | `nak` with the delay (`MaxDeliver` the limit) | held, its delay waited out | the relay re-delivers after the delay |
 | redelivery | from the committed offset after a crash or rebalance | requeued; `redelivered` set | after `AckWait` | from the stored mark | from the checkpoint |
@@ -1158,7 +1158,7 @@ it (a position key `name+attempts`) was not chosen.
 - **Trigger**: on a timer (`every`) alone; never while a stream's recovery
   runs. A sweep depends on no caught-up signal from the transport, which
   has none to give (§2.1): a timer is what every broker leaves a consumer.
-- **Reads**: one read unit: the scope's streams (`covers` per domain, or
+- **Reads**: one read unit: the scope's streams (`covers` per aggregate, or
   `ListStreams`) and each one's head; the marks are the hub's.
 - **Cost**: one listing and one head per stream per sweep, so `every`
   bounds it. **Choice D, decided: a broker adapter beside a local store
@@ -1584,12 +1584,12 @@ adapters are thin:
 - **Resolve** `s`: `GetEventBook(Query { cover, selection: sequences:
   SequenceSet { values: [s] } })`.
 - **Listing** (the sweep): `ListStreams()`, filtered to the scope's
-  domains; **heads**: `GetEventBook(Query { cover })`'s
+  aggregates; **heads**: `GetEventBook(Query { cover })`'s
   `next_sequence` (or a range from the mark with no upper, read to its
   end).
 
 **The seam: `EventRead` over the client, recommended.** angzarr-ports'
-`EventRead` (`read(stream, from, to)`, `head(stream)`, `covers(domain)`)
+`EventRead` (`read(stream, from, to)`, `head(stream)`, `covers(aggregate)`)
 is exactly those three calls, and `StoreRead<S: EventRead>` already makes
 `Recover` and `Resolve` of any `EventRead`. So one `QueryClient:
 EventRead` adapter serves event reads, listing and heads at once, and the
@@ -1735,9 +1735,9 @@ what lies before them, and holds on a miss. Spec; its proto is Backlog.
 
 **2. Republish from a point, to all consumers: decided (a), on the
 aggregate's coordinator.** An operation of `CommandHandlerCoordinatorService`
-(the domain's owner), generalising its post-persist publish (what it
+(the aggregate's owner), generalising its post-persist publish (what it
 publishes after each append) to a range: re-publish stream X (a set of
-streams, or a domain, an edition) from sequence `s` (to `t`, or the head)
+streams, or an aggregate, an edition) from sequence `s` (to `t`, or the head)
 onto the bus, so every subscription receives those events again as
 ordinary deliveries. Safe by construction: each hub settles what is below
 its mark without its handler and fills what it was missing. For an
@@ -1757,7 +1757,7 @@ it stays specification beside the coordinator's.
 
 **Prior art: core's `GapFiller`** (removed at 9193c819,
 `src/services/gap_fill/filler.rs`): handler-relative completion of a
-pushed `EventBook` against the handler's checkpoint per (domain, root),
+pushed `EventBook` against the handler's checkpoint per (aggregate, root),
 reading what it lacked from an `EventSource`, either `LocalEventSource`
 (the event book repository) or `RemoteEventSource` (the query service
 over gRPC). It is `Recover` and its two placements (16.7's local and

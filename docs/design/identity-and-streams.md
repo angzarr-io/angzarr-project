@@ -61,12 +61,12 @@ no normalisation.
 ### 3.1 Derived roots
 
 ```text
-  compute_root(domain, key) =
-    UUIDv5(ANGZARR_ROOT_NAMESPACE, "{domain}:{key}")
+  compute_root(aggregate, key) =
+    UUIDv5(ANGZARR_ROOT_NAMESPACE, "{aggregate}:{key}")
   ANGZARR_ROOT_NAMESPACE = d4741b1a-52cd-43cf-add1-3dbb9615510b
 ```
 
-The domain never contains ':' (§5.1), so the first ':' splits
+The aggregate never contains ':' (§5.1), so the first ':' splits
 the name unambiguously whatever the key holds. Example:
 
 ```text
@@ -90,7 +90,7 @@ where name is six netstrings, concatenated, or seven for a part other than
 0 of a split event:
 
 ```text
-  ns(T.stream.domain) ns(T.stream.edition, "" when unset)
+  ns(T.stream.aggregate) ns(T.stream.edition, "" when unset)
   ns(T.stream.root as canonical lowercase text)
   ns(T.sequence in decimal) [ns(T.sub in decimal), when T.sub > 0]
   ns(component) ns(index in decimal)
@@ -105,7 +105,7 @@ parts' outputs are never deduplicated as each other's (decision 14.123);
 it is left out for part 0, so an unsplit event's ids are those of its
 part 0.
 
-Worked example: the trigger {domain "list", main, root
+Worked example: the trigger {aggregate "list", main, root
 01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f, sequence 7}, component "reminders",
 index 0 has the 70-byte name
 
@@ -141,7 +141,7 @@ command_id, itself a reaction id ([policies.md](policies.md) §4).
 
 ### 3.4 Three namespaces
 
-Three namespaces, not one: "{domain}:{key}" is also a valid external_id,
+Three namespaces, not one: "{aggregate}:{key}" is also a valid external_id,
 so under one namespace a fact's command id could equal a stream's root;
 and a reaction's name could equal some external_id. Separate namespaces
 keep the id spaces unrelated by construction. All three values were
@@ -174,7 +174,7 @@ DLQ's int64 entry ids).
 
 ### 5.1 Stream identity: the Cover
 
-A Cover is stream identity, and nothing else: one stream is (domain,
+A Cover is stream identity, and nothing else: one stream is (aggregate,
 edition, root). Everything that varies per write or per page (id,
 correlation, provenance) lives on the page and the meta (CommandPage,
 FactPage, EventMeta), and how a client's command is handled (its expected
@@ -182,7 +182,7 @@ sequence) lives in its client provenance's Handling; never on the
 Cover. Parent/child relationships between aggregates are carried
 in domain event payloads, not in the Cover.
 
-The domain never contains ':' (the root-derivation separator, §3.1).
+The aggregate never contains ':' (the root-derivation separator, §3.1).
 
 The stream's root is caller-chosen (any 16 bytes), derived by
 compute_root (UUIDv5; §3.1) or minted (UUIDv7). A process manager's
@@ -206,11 +206,11 @@ An event has no business-time field of its own: when it was recorded is
 EventMeta.recorded_at, and any business time (e.g. when an external fact
 originally occurred) belongs in the event payload.
 
-An event's body is a domain's event or the framework's meta-event
+An event's body is an aggregate's event or the framework's meta-event
 (decision 14.106); the client library hands business code only the
 event arm.
 
-An event's sequence is its position in its stream (domain, edition,
+An event's sequence is its position in its stream (aggregate, edition,
 root). It is always definite: assigned by the framework when the event is
 persisted, never deferred. Together with the stream it is the event's
 identity (EventRef).

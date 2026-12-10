@@ -4,7 +4,7 @@
 
 A PROCESS MANAGER IS AN EVENT HANDLER WITH ITS OWN STATE AND ITS OWN
 STREAM (decision 14.118). It handles events only, from one or more source
-domains, and never takes a command or a fact. It answers its own events,
+aggregates, and never takes a command or a fact. It answers its own events,
 recorded on its own stream, and the commands and facts it sends. It is
 described by ComponentService with kind PROCESS_MANAGER.
 
@@ -14,19 +14,19 @@ Use one only when a policy and queries are not enough:
   unique state);
 - you need to query workflow status independently ("show all pending
   fulfillments");
-- the workflow gathers what happened in SEVERAL domains;
+- the workflow gathers what happened in SEVERAL aggregates;
 - you must track the replies to the steps you start.
 
 ## 1. Inputs
 
 A PM is handed one source stream's EventBook of one or more pages, upcast,
 like every event handler: the events of that stream whose types it names
-(its sources are derived from them, ProcessManagerDescriptor.input_domains).
+(its sources are derived from them, ProcessManagerDescriptor.input_aggregates).
 Nothing is sent to a PM:
 
 ```text
-  - a deadline is an event of a domain the scheduler fired a fact into;
-  - an explicit start or a manual control is a command to a domain whose
+  - a deadline is an event of an aggregate the scheduler fired a fact into;
+  - an explicit start or a manual control is a command to an aggregate whose
     events the PM handles;
   - a refusal of a command the PM sent comes back to its refusal
     callback (§5).
@@ -52,7 +52,7 @@ coordinator writes them, addressed and stamped, in the same write as the
 PM's own events and the PM's position past the book, then sends them,
 then clears them. A re-run after a crash finds the stored outputs and
 sends them; it does not decide again. The coordinator stamps each output
-as a policy's ([policies.md](policies.md) §2): the destination domain
+as a policy's ([policies.md](policies.md) §2): the destination aggregate
 named by its type's declaration, the trigger's edition, a derived id,
 the trigger's correlation, and produced provenance (the cause, the PM's
 name, the cause's depth + 1). A PM never attaches an expected sequence:
@@ -75,8 +75,8 @@ caused the refused command, the one its book holds.
 
 ## 3. Stream
 
-A PM instance's stream is (the PM's domain, an edition, a root): domain
-is the one the PM owns (ProcessManagerDecl.domain), the edition is the
+A PM instance's stream is (the PM's aggregate, an edition, a root): aggregate
+is the one the PM owns (ProcessManagerDecl.aggregate), the edition is the
 triggering event's, and the root is the triggering event's correlation_id,
 unchanged: a correlation_id is always a 16-byte UUID and so a valid root
 as it stands. Its events carry that correlation.
@@ -98,7 +98,7 @@ The coordinator decides, before the handler, by
 the type the upcaster sidecar delivered, matching the fully-qualified name
 its type URL ends in. An event for an instance that exists is handed over
 whatever its type. A PM should declare as starting every event that can
-arrive first: events from different domains arrive in no guaranteed
+arrive first: events from different aggregates arrive in no guaranteed
 order.
 
 ## 5. Refusals
