@@ -341,7 +341,7 @@ dead-lettered with it as its AngzarrDeadLetter.reason and alerted
 An input (a client's command or fact, or a policy's reaction) to a stream
 in an edition (`edition`) that is not forked there (`stream`, the input's
 stream in that edition): the store knows no EditionCreated of the stream
-in the edition, whether the edition was never created, was deleted, or
+in the edition, whether the edition was never created or
 simply does not hold this stream. Checked when the input is loaded, before
 business code runs: nothing runs and nothing is persisted. Business, fatal
 (decision 14.37): a client forks the stream (ForkStream) and resends; a

@@ -18,8 +18,14 @@ package, never triggers it.
 ## 2. How many events, and what goes in them
 
 A projector may return 0 events (skip), 1 (typical) or N (fan-out, e.g.
-multi-tenant notifications). It should pack a "public" message in each
-event's data, omitting sensitive fields.
+multi-tenant notifications). No raw domain event leaves the system: the
+projector's business code maps the events it handles to the system's own
+versioned integration-event types, and packs one in each CloudEvent's
+data. Each carries resulting state plus a version (the stream sequence it
+reflects), never a bare change, and omits private and sensitive fields
+(the owner's rulings P1 and P4, 2026-12-10). CloudEvents is one transport
+for integration events, not the only one: a projector's business code
+may publish them however, and through whatever systems, it needs.
 
 ## 3. The attributes the framework fills
 

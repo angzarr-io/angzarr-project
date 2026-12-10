@@ -18,28 +18,26 @@ validation and outbound side effects are not yet scheduled.
   Journey points out that the name is borrowed. It puts state and decisions in a handler beside the
   aggregates, a second kind of decision-maker with its own persistence, concurrency and testing story.
 
-In angzarr the only decisions are a domain's command handlers, and everything else is assembled from them:
+In angzarr there are two kinds of component that react to events, and neither is called a saga:
 
-- A **process manager is a domain** (decision 14.31). Its state is aggregate state, rooted at the
-  correlation id (14.30), and its decisions are a decide function.
-- A **policy** is a stateless event-to-command mapping with no logic of its own (14.33).
-- **Compensation** uses the refusal path. When step N's command is refused, `CommandRefused` reaches the
-  process manager, which decides to compensate; its events become, through policies, the commands that
-  undo steps 1 to N-1.
+- A **process manager** is an event handler with its own state and its own stream, rooted at the
+  correlation id (decision 14.118). It takes events only, records its own events, and sends commands and
+  facts through a transactional outbox: written with its events, then sent.
+- A **policy** is a stateless translator from the events of its sources to commands and facts for one
+  destination, with no logic of its own (14.33).
+- **Compensation** is the sender's decision, sent as facts, which are never refused. When step N's
+  command is refused, the refusal comes back to the process manager's refusal callback, `ReactToRefusal`;
+  it decides to compensate and sends the facts that undo steps 1 to N-1.
 
 So orchestration is a process manager, choreography is policies alone, and a 1987 saga is a process
 manager that compensates.
-
-The cost is more hops and more streams than a single saga class: event → policy → process-manager command
-→ process-manager events → policy → command. That cost is real in the distributed system and close to free
-in angzarr-embedded, where a process manager can be built into one binary from standard components.
 
 ## Timers and deadlines (first)
 
 *"If no payment arrives within 15 minutes, cancel the order."*
 
-The spec already gives this its shape: a timeout reaches a process manager as a **fact** from a clock or
-scheduler source, which it never refuses (see `docs/design/process-managers.md` and the commands-vs-facts guide).
+The spec already gives this its shape: a deadline reaches a process manager as an **event** of a domain
+the scheduler fired a fact into (see `docs/design/process-managers.md` §1 and `docs/design/scheduler.md`).
 Time then stays an input, and replay stays deterministic.
 
 What's missing is anything that produces those facts. There is no scheduler component and no way to say
@@ -168,8 +166,11 @@ Settled by: a guide page and an example of a process manager enforcing a uniquen
 
 *Sending an email, calling a payment API, publishing to a partner.*
 
-Facts bring the outside world in. Nothing yet defines how events go out. Today a projector or a policy
-would do it ad hoc, with no stated delivery guarantee and no stated retry or deduplication behaviour.
+Facts bring the outside world in. The principles for going out are stated: no raw domain event leaves
+the system; a projector (or another internal event reader) whose business code maps events to the
+system's own versioned integration events, each carrying state plus a version, is what sends; CloudEvents
+is one transport it may use, not the only one; and an external call is keyed by the event's id. What is
+missing is the machinery: no component yet gives such a call a stated retry and deduplication behaviour.
 Other frameworks call this a gateway, a connector, or an integration event handler.
 
 Expected shape: assembled from a projector and the outbox, with the external call keyed by the event's id
@@ -182,10 +183,10 @@ plus a decision on whether this needs a named component.
 
 *A GDPR erasure request.*
 
-Event stores are append-only, and deleting an edition doesn't cover this: erasure targets one person's
-data across every stream they appear in.
+Event stores are append-only, and ending an edition doesn't cover this: erasure targets one person's
+data across every stream they appear in. History is never deleted: it is ended, superseded or shredded.
 
-Decided technique: **crypto-shredding.** Personal fields are encrypted with a key per data subject, and
+Decided technique, and the approach angzarr takes to GDPR erasure: **crypto-shredding.** Personal fields are encrypted with a key per data subject, and
 destroying the key forgets them everywhere at once, without rewriting any stream.
 
 Decided shape:
@@ -247,7 +248,10 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Snapshots:** separate from the event write, in the storage contract.
 - **Upcasters:** event and command upcasting, by the coordinator through
   the component's upcaster sidecar (decision 14.39); never in the router.
-- **Outbox:** written atomically with events in the store's single `write`.
+- **No dual write:** the store is the log. Events are published after their write commits, and every
+  handler catches up from the store, so a lost publish is never a lost event.
+- **Outbox:** a process manager's outputs are written in the same write as its events and position,
+  then sent.
 - **Inbox:** deduplication on arrival, by command or fact id.
 - **Read-your-writes:** a call can wait for the system to settle.
 - **Catch-up subscriptions:** the `Watch` port.

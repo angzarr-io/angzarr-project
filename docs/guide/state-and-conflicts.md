@@ -26,7 +26,8 @@ Where this guide and those disagree, they win. Report the disagreement.
 
 **Status.** This describes the spec as ruled on 2026-12-09 (decision log
 entries 14.84, 14.85, 14.94, 14.104, 14.109, 14.119, 14.120, 14.122 and
-14.124, in `docs/design/audit-meta/decision-log.md`).
+14.124, in `docs/design/audit-meta/decision-log.md`); §10 describes the
+owner's CQRS principles rulings of 2026-12-10 (P1).
 
 ## Contents
 
@@ -39,6 +40,7 @@ entries 14.84, 14.85, 14.94, 14.104, 14.109, 14.119, 14.120, 14.122 and
 7. [Snapshots](#7-snapshots)
 8. [Versioning commands](#8-versioning-commands)
 9. [Re-running reactors](#9-re-running-reactors)
+10. [What an event carries: intent plus result](#10-what-an-event-carries-intent-plus-result)
 
 ## 1. What your handler is handed
 
@@ -385,3 +387,48 @@ position store). Do not use them to repair.
   "force" new ids: renaming changes every id it derives from then on, so
   any trigger it handles again (a reset, a redelivery not yet in the
   outbox) applies a second time, with no record of why.
+
+## 10. What an event carries: intent plus result
+
+Every event is named in the past tense for what happened, and carries:
+
+- its **intent**: the fields that say what happened (`amount`);
+- its **result**: the resulting value of each attribute it changed
+  (`bankroll_after`).
+
+`FundsDeposited { amount, bankroll_after }`, not `FundsDeposited
+{ amount }` alone, and not the whole wallet. An event never carries the
+whole state, and never a private field (a hidden card, a field another
+component has no business reading).
+
+**Why.** Delivery is at least once, so every consumer is handed
+duplicates. A consumer that keeps state applies an event's result only if
+the event's stream sequence is newer than the one it holds: a duplicate
+or an older event changes nothing, and a later event repairs a missed
+one, because it carries the result. The intent keeps the event's audit
+meaning, and it is what lets a pair of events be judged commuting (§5): a
+blind set of a field never commutes, while an event that says what it
+did can. Anything that leaves the system (CloudEvents, webhooks, Kafka)
+carries resulting state plus a version, through a projector's
+integration-event types, never a raw event.
+
+**How it is held.** By review, not by the generator: the generator cannot
+tell which attributes an event changed. A suggested prompt for an LLM
+review of your events:
+
+```text
+Here are the event messages of one aggregate, with its state message and
+the handlers that emit each event and fold it into the state: <paste>.
+For each event, list the state attributes it changes. Then check that the
+event carries (1) the fields that state what happened, its intent, and
+(2) the resulting value of EVERY attribute it changes, named for the
+attribute (e.g. bankroll_after). Report each event missing a result, each
+event carrying an attribute it does not change, each event carrying the
+whole state, and each field that is private (another component has no
+business reading it). Check the name is past tense for what happened.
+Output, per event, the fields to add or remove, with one line of reason.
+```
+
+Review the answer as you would a colleague's: a missing result makes a
+consumer remember every event it applied; an extra field couples every
+consumer to state the event did not change.
