@@ -399,24 +399,24 @@ Feature: Component declarations - lint warnings and errors
     # refusal and no re-run (decision 14.110): the mistake is a failure to
     # generate or compile, never a runtime answer.
     Given an aggregate component "OrderState" owning aggregate "order" with the fact "order.ItemDelivered"
-    And its #[handles_fact] handler has a step returning the refusal object "order.ItemOutOfStock"
+    And its handler, routed as a fact handler, has a step returning the refusal object "order.ItemOutOfStock"
     When the handler is generated and compiled
     Then it fails: a fact handler's failure type is Bug, which cannot hold the refusal "order.ItemOutOfStock"
 
   @C-0877
-  Scenario Outline: A message handled under the attribute of the other kind fails generation
-    # The kind is the attribute (decision 14.110); the message's option must
-    # agree with it.
+  Scenario Outline: A message whose handler is routed as the other kind's fails generation
+    # How a handler is routed, as a command or a fact handler, must agree
+    # with its message's option (decision 14.110).
     Given an aggregate component "OrderState" owning aggregate "order" with the message "order.<message>" carrying <option> naming "OrderState"
-    And its handler is marked <attribute>
+    And its handler is routed as a <kind> handler
     When the handler interfaces are generated
-    Then generation fails naming "order.<message>", its option <option> and the attribute <attribute>
+    Then generation fails naming "order.<message>", its option <option> and its handler's kind <kind>
     And generation exits with a non-zero status
 
     Examples:
-      | message       | option    | attribute       |
-      | ItemDelivered | (fact)    | #[handles_cmd]  |
-      | AddItem       | (command) | #[handles_fact] |
+      | message       | option    | kind    |
+      | ItemDelivered | (fact)    | command |
+      | AddItem       | (command) | fact    |
 
   @C-0794
   Scenario Outline: A policy's generated code sends each output in the arm its destination declares
