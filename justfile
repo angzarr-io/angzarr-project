@@ -211,7 +211,7 @@ check-gherkin *dirs="features parity":
         "pip install --quiet --disable-pip-version-check --root-user-action=ignore gherkin-official=={{GHERKIN_VERSION}} && python scripts/check_gherkin_parse.py {{dirs}}"
 
 # Required contract gates
-contracts: proto-lint proto-breaking proto-frozen test-check-feature-ids test-check-frozen-protos check-feature-ids check-gherkin check-rules check-reason-names test-check-reason-keys check-reason-keys
+contracts: proto-lint proto-breaking proto-frozen test-check-feature-ids test-check-frozen-protos test-push-breaking-base check-feature-ids check-gherkin check-rules check-reason-names test-check-reason-keys check-reason-keys
 
 # The features, the protos and the site docs (the generated Proto API page
 # aside) name no live reason key without its enum's prefix (decision 14.44).
@@ -261,10 +261,15 @@ test-check-reason-keys:
 test-check-frozen-protos:
     python3 -m unittest scripts/test_check_frozen_protos.py
 
+# What push-check holds each pushed ref's protos to: the remote's draft, or
+# for the push that creates the draft, the baseline its commit names.
+test-push-breaking-base:
+    python3 -m unittest scripts/test_push_breaking_base.py
+
 # Every test the repository has: the scenario-ID and reason-key checkers'
 # unit tests. What `push-check` runs. (The Rust crates moved to
 # angzarr-core; their tests run there.)
-test: test-check-feature-ids test-check-reason-keys test-check-frozen-protos
+test: test-check-feature-ids test-check-reason-keys test-check-frozen-protos test-push-breaking-base
 
 # The branches red tests never reach: the remote's default branch, and these
 # (bash globs): the dated spec drafts that land on it whole.
@@ -315,7 +320,9 @@ test-commit:
 # A deleted ref passes at once. The log is target/logs/push-tests.log. Each
 # pushed commit is also held to `proto-breaking` against its merge base with
 # the remote's draft (DRAFT_BRANCH), under the same red-on-a-branch rule; its
-# log is target/logs/push-breaking.log.
+# log is target/logs/push-breaking.log. The push that creates DRAFT_BRANCH on
+# the remote (a ref the remote lacks) is held instead to the WIRE_BASELINE its
+# commit names, which it must name (scripts/push_breaking_base.py decides).
 #
 # Red tests are allowed on a branch and kept out of the protected ones (the
 # default branch and PROTECTED_BRANCHES): pushed to another branch, failing
@@ -391,9 +398,14 @@ push-check remote *lefthook:
         echo "ok   push-check ($range): tests pass"
         # Wire compatibility (decision 14.54): the pushed commit's protos
         # against its merge base with the remote's draft, held to the same
-        # rule as the tests.
+        # rule as the tests; the push creating the draft, against the
+        # WIRE_BASELINE its commit names (scripts/push_breaking_base.py).
         brc=0
-        (cd "$top" && just --justfile "$top/justfile" proto-breaking "$local_sha" "$remote/{{DRAFT_BRANCH}}") > "$blog" 2>&1 9>&- || brc=$?
+        { wire_baseline=$(git -C "$top" show "$local_sha:proto/WIRE_BASELINE" 2>/dev/null) || wire_baseline=
+          breaking_base=$(python3 -I "$top/scripts/push_breaking_base.py" --remote "$remote" \
+              --draft-branch '{{DRAFT_BRANCH}}' --remote-ref "$remote_ref" --remote-sha "$remote_sha" \
+              --local-sha "$local_sha" --baseline "$wire_baseline") \
+          && (cd "$top" && just --justfile "$top/justfile" proto-breaking "$local_sha" "$breaking_base"); } > "$blog" 2>&1 9>&- || brc=$?
         if [ "$brc" -ne 0 ]; then
             if [ -z "$guarded" ]; then
                 echo "RED  push-check: $range: buf breaking fails (target/logs/push-breaking.log); allowed off ${protected[*]}, which $target cannot merge into until it passes"
