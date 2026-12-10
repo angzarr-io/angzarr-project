@@ -36,11 +36,15 @@ message ProcessManagerRequest {
   google.protobuf.Timestamp recorded_at = 3;
 }
 
-// What a process manager's ReactToRefusal is handed: the policy's
-// ReactToRefusalRequest, with the instance's stream as React's.
+// What a process manager's ReactToRefusal is handed: the refused command
+// (its instance set), with what is loaded for the call, as React's. A
+// wrapper because the history and its time are read when the callback
+// runs, not kept: a dead letter holds the refused command alone, and a
+// redrive loads the instance's stream afresh (decision 14.151).
 message ProcessManagerReactToRefusalRequest {
-  // The trigger book, the refused command as sent, and the refusal.
-  ReactToRefusalRequest refused = 1;
+  // The trigger book, the refused command as sent, the refusal, and the
+  // instance's stream.
+  io.angzarr.v1.RefusedCommand refused = 1;
   // The instance's own stream as loaded, as ProcessManagerRequest.history.
   io.angzarr.v1.EventBook history = 2;
   // When the refusal was accepted for it (decision 14.37).

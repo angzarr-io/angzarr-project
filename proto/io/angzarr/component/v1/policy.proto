@@ -23,7 +23,7 @@ service PolicyService {
   // React to one refusal of the policy's command, answering as React does:
   // outputs to any aggregate its sends lists, a compensation back to the
   // source among them. docs/design/policies.md §3.
-  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactResponse);
+  rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse);
 }
 
 // What React is handed: one stream's book of one or more events, upcast.
@@ -56,14 +56,4 @@ message Output {
   io.angzarr.v1.Sequence cause = 4;
 }
 
-// What ReactToRefusal is handed: one refusal of a command the handler
-// sent, and what caused it. When it is called: docs/design/policies.md §3.
-message ReactToRefusalRequest {
-  // A book of the source stream holding the event that caused the command.
-  io.angzarr.v1.EventBook trigger = 1;
-  // The refused command, as it was sent.
-  io.angzarr.v1.CommandBook command = 2;
-  // The typed refusal, packed, from the destination's answer.
-  google.protobuf.Any refusal = 3;
-}
 
