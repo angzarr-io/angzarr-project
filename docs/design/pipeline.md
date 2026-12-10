@@ -230,7 +230,7 @@ sent is retried by that handler's coordinator, holding the source
 stream's position while it retries, never for ever
 ([command-handling.md](command-handling.md) §3): within the short bound
 for the destination's bug and a longer one, with backoff, for a
-transient cause, then dead-lettered as rejected_fact and alerted, and
+transient cause (by default 24 hours, delays of up to 15 minutes), then dead-lettered as rejected_fact and alerted, and
 the position moves on (decisions 14.147 and 14.148). One answered
 ANGZARR_REASON_EDITION_ENDED is skipped; one rejected as malformed is
 the handler's bug. The framework deduplicates on the fact_id, per addressed stream,

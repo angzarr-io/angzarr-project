@@ -74,7 +74,8 @@ and a re-run across the change is answered DUPLICATE.
     failure, and holds the policy's position on the trigger's stream
     while it retries (decision 14.120), never for ever: within the short
     bound for the destination's bug, and a longer one for a transient
-    cause (an unreachable destination, a lost race, an unforked stream),
+    cause (an unreachable destination, a lost race, an unforked stream;
+    by default 24 hours, delays of up to 15 minutes),
     then it is dead-lettered as rejected_fact and alerted, and the
     policy's position moves on (decisions 14.147 and 14.148). One
     answered ANGZARR_REASON_EDITION_ENDED is logged and skipped. One

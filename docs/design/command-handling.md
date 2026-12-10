@@ -133,8 +133,9 @@ dead letter, and the handler's position moves on.
                       cap (§4), or a stream not forked in the edition
                       (ANGZARR_REASON_EDITION_NOT_FORKED). The LONGER
                       bound: delayed retries, the delay growing with
-                      backoff and jitter up to a maximum delay, until the
-                      transient window has passed, as NServiceBus's
+                      backoff and jitter up to a maximum delay (default
+                      15 minutes), until the transient window has passed
+                      (default 24 hours), as NServiceBus's
                       delayed retries follow its immediate ones. Nothing
                       in the destination needs a redeploy, so the fact
                       is given time for the outage to end or the stream
@@ -160,10 +161,11 @@ fact is recorded once, and nothing is dead-lettered.
 The two bounds are the sending event handler's configuration in its
 coordinator, beside its bug setting (on_policy_bug), never a wire field:
 the short bound is the retry policy's (the scale, the jitter factor and
-the cap above); the longer one is the fact retry window (the maximum
-delay between attempts, and the window's length). Each has a default.
-A transient window no longer than the time the short bound takes is a
-configuration error, refused when the coordinator starts.
+the cap above); the longer one is the fact retry window (the window's
+length, default 24 hours, and the maximum delay between attempts,
+default 15 minutes; decision 14.149). A transient window no longer than
+the time the short bound takes is a configuration error, refused when
+the coordinator starts.
 
 A fact Record rejects because the fact itself is bad, as malformed
 (INVALID_ARGUMENT) or as one no handler takes (INTERNAL

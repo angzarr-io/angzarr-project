@@ -9,8 +9,8 @@ manual intervention. Per-aggregate topics: angzarr.dlq.{aggregate}.
 
 A fact an event handler sent, well-formed, that could not be recorded
 within its bound is dead-lettered (decisions 14.147 and 14.148): the
-retry cap for the destination's bug, a longer window with backoff for a
-transient cause (an unreachable destination, a lost race, an unforked
+retry cap for the destination's bug, a longer window with backoff (by
+default 24 hours, delays of up to 15 minutes) for a transient cause (an unreachable destination, a lost race, an unforked
 stream; [command-handling.md](command-handling.md) §3). It is parked as
 rejected_fact, alerted, and recorded when redriven; the sender's position
 moves on. A client's fact is never dead-lettered: it is answered a

@@ -136,7 +136,8 @@ A status answered to Record is not a refusal: the fact was not recorded.
 Its sender retries, and the coordinator logs the failure (decision
 14.120). A fact is dead-lettered only when an event handler sent it and
 it could not be recorded within its bound: the retry cap for the
-destination's bug, a longer window for a transient cause
+destination's bug, a longer window (default 24 hours) for a transient
+cause
 ([command-handling.md](command-handling.md) §3; decisions 14.147 and
 14.148).
 

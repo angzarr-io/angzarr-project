@@ -9,7 +9,7 @@ A destination for messages that cannot be processed automatically. Messages are 
 2. **Refusals with no caller**: a `HandleAsync` command refused (by its handler, or by the coordinator's `ExpectedSequenceMismatch`)
 3. **Processing failures** after retry exhaustion, and fatal bugs at once
 4. **Payload retrieval failures** (external storage unavailable)
-5. **Stalled facts**: a fact a policy or process manager sent that could not be recorded within its bound: the retry cap for the destination's own bug, a longer window with backoff for a transient cause (an unreachable destination, a lost race, an unforked stream). Parked as `rejected_fact` and recorded when redriven (decisions 14.147 and 14.148). A client's fact is never dead-lettered.
+5. **Stalled facts**: a fact a policy or process manager sent that could not be recorded within its bound: the retry cap for the destination's own bug, a longer window with backoff (by default 24 hours) for a transient cause (an unreachable destination, a lost race, an unforked stream). Parked as `rejected_fact` and recorded when redriven (decisions 14.147 and 14.148). A client's fact is never dead-lettered.
 
 ## What an Entry Holds
 

@@ -24,7 +24,8 @@ Feature: Policy facts - a policy emits what its destination declares
   and the policy's position moves on. A bug of the destination's has the
   short bound, the retry policy's cap; a transient cause (an unreachable
   destination, a lost race at the race re-run cap, a stream not forked in
-  the edition) has a longer one, with backoff. The fact is parked, not
+  the edition) has a longer one, with backoff: by default a 24-hour
+  window, delays growing to at most 15 minutes. The fact is parked, not
   lost: redriven, it is recorded. A fact answered
   ANGZARR_REASON_EDITION_ENDED is logged and skipped (the owner's ruling
   Q4, 2026-12-09; edition_forks.feature).

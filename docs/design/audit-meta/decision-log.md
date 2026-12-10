@@ -6957,3 +6957,10 @@ exception to "facts are never dropped", beside Q4's ended edition.
   edition is skipped (Q4); a malformed fact is the sender's bug (Q9).
 - Scenarios C-1098 and C-1099, with C-0977 and C-1051 amended;
   `command-handling.md` §3 and §4.
+
+**14.149 The fact retry window's defaults.** The owner's ruling,
+2026-12-10. Completes 14.148: the window is 24 hours by default, and the
+delay between attempts grows to at most 15 minutes by default. Confirmed
+with it: a window no longer than the short bound takes is refused when
+the coordinator starts, and a transient dead letter names the sending
+handler as its source_component. `command-handling.md` §3.
