@@ -45,13 +45,29 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
 
   @policy_refusal
   @C-0980
-  Scenario: A refusal answer's output is stamped as a reaction: a derived id, produced provenance naming the trigger
+  Scenario: A refusal answer's output is stamped as a reaction: an id derived from the refused command, produced provenance naming the trigger
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000022"
-    Then the HoldFundsDeclined fact's fact_id is derived from its cause, the component "BuyInToWallet" and its index
+    Then the HoldFundsDeclined fact's fact_id is derived from the refused HoldFunds command's id, the component "BuyInToWallet" and its index
     And its provenance is produced, naming the BuyInStarted event and the component "BuyInToWallet"
     And its correlation_id is "0192a6b0-0000-7000-8000-000000000022"
     And its edition is the BuyInStarted event's
+
+  @policy_refusal
+  @C-1088
+  Scenario: A refusal answer's output to a stream a reaction output reached still lands
+    # Owner ruling 2026-12-10 (refusal output ids): a refusal callback's
+    # outputs take their ids from the refused command, not the trigger, so
+    # the callback's output 0 never shares an id with React's output 0 of
+    # the same trigger, and a compensation is never answered DUPLICATE.
+    Given "BuyInToWallet" answers BuyInStarted with two outputs to wallet "p-1": HoldFunds for the stake, then HoldFunds for the fee
+    And its sends lists the "wallet" fact HoldReleased, and its refusal callback answers a refusal of the fee's HoldFunds with HoldReleased of the stake's hold, for wallet "p-1"
+    And wallet "p-1" has enough available to hold the stake and too little left to hold the fee
+    When "buy-in" records BuyInStarted from wallet "p-1"
+    Then wallet "p-1" records the stake's hold and refuses the fee's HoldFunds with InsufficientFunds
+    And ReactToRefusal answers one output, HoldReleased for wallet "p-1", its cause the BuyInStarted event
+    And wallet "p-1" records HoldReleased, answered APPLIED, not DUPLICATE
+    And the stake's hold is released
 
   @policy_refusal
   @C-0616
