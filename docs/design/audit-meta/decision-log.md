@@ -6873,3 +6873,37 @@ the refusal outputs of 14.141's process managers.
   the trigger event. No wire change.
 - `identity-and-streams.md` §3.3 and §7.4, `policies.md` §4,
   `process-managers.md` §5; scenarios C-0980 and C-1088.
+
+**14.146 Every answer is checked against its declarations; the descriptor
+is always generated.** The owner's ruling "Run-time declaration checks",
+2026-12-10 (research `runtime-declaration-checks.md`). Amends 14.42,
+14.75, 14.102 and 14.124.
+- The coordinator checks every answer against the registered descriptor,
+  per command and per fact, always, with no setting that turns a check
+  off: what is configurable is the reaction (the existing bug setting),
+  never the detection. Not a development mode, because an undeclared event
+  is stored forever while a refused input can be sent again after a fix.
+- `ANGZARR_REASON_UNDECLARED_EVENT` (48; INTERNAL; args `component`,
+  `input_type`, `event_type`): an event a command's or a fact's emits
+  does not list, or one that is not a process manager's own.
+  `ANGZARR_REASON_UNDECLARED_REFUSAL` and `ANGZARR_REASON_UNDECLARED_OUTPUT`
+  stay: three keys, one behaviour, the component's existing fatal-bug
+  path (a waiting caller answered, an input nobody waits for
+  dead-lettered and alerted, as `ANGZARR_REASON_FOLD_FAILED_EMITTED`; an
+  event handler's book by the bug rule, C-0978).
+- `emits` is required, as `refuses` and `sends` are: empty means the input
+  records no events, never "any of the aggregate's events".
+- Additive descriptor fields: `CommandDescriptor.emits`, `FactDescriptor`
+  and `AggregateDescriptor.facts`, `ProcessManagerDescriptor.events` (its
+  own events, the events it folds); `AggregateDescriptor.events` lists
+  every event of the aggregate, those it folds and those its commands and
+  facts emit, not only the commuting ones. No wire break.
+- Following R9, the descriptor is always the generated one: the spec no
+  longer lets business code write its own. Hand-written code registers
+  against its component's generated descriptor.
+- The answer's rules version is compared before any declaration, so an
+  answer from another build is `ANGZARR_REASON_RULES_VERSION_MISMATCH`,
+  never an undeclared answer.
+- Scenarios C-1089 to C-1094, C-1034, C-1035 and C-0716;
+  `component-descriptors.md` §2 to §4, `component-options.md` §6 and §7,
+  `reason-keys.md` §10.21 and §10.31.
