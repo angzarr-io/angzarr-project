@@ -1,0 +1,104 @@
+# Cross-process delivery in embedded
+
+**Status:** normative (decisions 14.128, 14.134 and 14.135, ruled
+2026-12-09; the position-tracker rulings of the same day for the publish
+seam). How committed events reach event handlers (policies, process
+managers, projectors) in angzarr-embedded, in one process or across
+several, and how a client outside the application reads them live.
+
+## 1. The bus is NATS
+
+NATS (JetStream) is THE bus for angzarr-embedded, in-process and
+cross-process alike (decision 14.135). The in-process bus is parked: it is
+not developed further, and it is not a fallback. NATS was chosen with
+hesitation about requiring a third party; the hesitation is answered by
+keeping the bus behind a clean port (§2), not by keeping a second bus
+alive.
+
+- **One adapter crate.** The NATS adapter (for example `angzarr-bus-nats`)
+  implements angzarr-bus's transport port and passes its contract suites.
+  It is native-only; the application wires it in. Its licence group is B,
+  and its `licences.tsv` row comes before its code.
+- **No broker, no processing.** An application with no bus wired (a wasm
+  build, or a native one that wires none) records events and answers its
+  commands, and its event handlers process nothing. There is no
+  catch-up-only mode and no in-process substitute.
+
+## 2. The port stays broker-neutral
+
+angzarr-bus's transport port must keep fitting NATS, an in-process bus,
+Kafka, RabbitMQ and the like, so another adapter can be added without
+changing the port (decision 14.135). Only the NATS adapter is built. Nothing
+NATS-specific (subjects, streams, consumers, KV) appears in the port, in
+core, or on the wire.
+
+- **wasm32.** angzarr-embedded's core stays wasm-clean behind the port; the
+  wasm gate keeps proving it compiles. A wasm application has no bus until
+  one is needed (§1).
+
+## 3. Publishing: after the commit, through a seam
+
+The coordinator publishes a write's events to the bus AFTER the write
+commits (position-tracker ruling Q4). The publish side is a SEAM: the
+coordinator publishes through it today, and a database write log (a change
+feed) can drive it later without changing what is published or who
+consumes it. It is not powered by a database now.
+
+- **Accepted consequence.** A crash between the commit and the publish
+  leaves those events off the live feed. Nothing is lost: each handler
+  finds them the next time it is caught up from the store (§4).
+
+## 4. Catch-up, then the bus
+
+The coordinator is what catches an event handler up (decision 14.128). For
+each of the handler's source domains it lists the streams
+(`ListStreams`, with its domain filter) and reads each from the handler's
+position in it (`Subscribe`, or the store directly in process), then
+swaps to the bus.
+
+- **Handover without gap or duplicate.** Start the bus feed first, catch up
+  to the head, then drop anything at or below the stream's position.
+  Positions are per (handler, stream), so the dedupe is a comparison.
+- **The standard mechanisms.** Delivery is at least once; a position is
+  marked only after the handler answers success (decision 14.123); there is
+  no order across streams and no store-wide position.
+- **Invisible to business code.** Catch-up and live deliver the same
+  `EventBook`s through the same call; a handler cannot tell them apart.
+- Scenarios: `features/coordinator-contract/catch_up.feature`.
+
+## 5. Subscribe: the broker-free path and the browser's
+
+`EventStreamService.Subscribe` stays (decisions 14.128, 14.134): one
+stream, one correlation, or one domain, catch-up from a resume point, then
+live. It is how a client with no broker reads live events, and the only
+way a browser does.
+
+- **Minimal.** Events only: no presence, no credit protocol beyond the
+  transport's own flow control (HTTP/2's). A subscriber that stops reading
+  is dropped, `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`, and resumes from its
+  own cursors losing nothing
+  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
+- **Not a second live protocol.** There is no Follow and no push from a
+  writer to remote projectors: a remote event handler either joins the bus
+  or subscribes. `angzarr-store-remote` is the broker-free Subscribe client
+  (licence group B).
+
+## 6. Presence is not core
+
+Presence (which subjects are held live, by whom) is not an event and not
+core (decision 14.134): a presence is true only while a call lives, has no
+reliable writer for its end, and would be replayed and forked as false
+history. `EventBook` carries events only. Where NATS is used, an
+application that needs presence keeps it in NATS KV with a TTL, outside
+angzarr's wire.
+
+## 7. Running nats-server
+
+- **Applications.** The deployment runs `nats-server` with JetStream beside
+  the application; a daemon's supervisor can run it (the owner confirms
+  ctxloom's can).
+- **Tests.** For now a fixture spawns a pinned `nats-server` binary, one per
+  test process, on a random port with a temporary JetStream directory; a
+  `just` recipe fetches the pin, and CI installs the same pin. This is not
+  the long-term approach and stands until a better one is ruled
+  (decision 14.135).

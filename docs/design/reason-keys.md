@@ -588,10 +588,9 @@ not parse (`field`: `filter` or `page_token`). Business, fatal (decision
 
 ### 12.7 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 
-RemoteProjectorService.Follow ([follow-credit.md](follow-credit.md) §2 and
-§4): the follower `name` stopped reading, so its `credit` unsent books
-filled at a publish and the writer dropped it. The call ends
+EventStreamService.Subscribe ([queries-and-subscriptions.md](queries-and-subscriptions.md)
+§5): the subscriber stopped reading, so the books the server holds unsent
+for it filled and it was dropped. No args. The call ends
 RESOURCE_EXHAUSTED. Class: by its status. The drop is lossless: the
-follower rejoins and catches up from its own marks. Not a dead letter's
-reason: nothing is queued for a follower. A held presence ends `DROPPED`
-([notices.md](notices.md) §5). (Decision 14.116.)
+subscriber subscribes again from its own cursors. Not a dead letter's
+reason: nothing is queued for a subscriber. (Decision 14.134.)

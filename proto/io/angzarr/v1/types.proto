@@ -276,76 +276,9 @@ message EventBook {
   Snapshot snapshot = 2; // The starting state a delivery offers, when one is valid (docs/design/snapshots.md §3)
   repeated EventPage pages = 3;
   uint64 next_sequence = 4; // Computed on load, never stored: (last page seq OR snapshot seq if no pages) + 1
-  // Only in a notice book (no pages, no snapshot, next_sequence 0), never
-  // stored, placed or replayed (docs/design/notices.md §3).
-  repeated Notice notices = 5;
 }
 // endregion
 
-// region notices
-// A transient statement by the transport about the present, packed into an
-// EventBook as events are (docs/design/notices.md). Never persisted,
-// unsequenced, live only. Kinds are arms of a oneof; a reader ignores an arm
-// it does not know.
-message Notice {
-  oneof kind {
-    PresenceRoster roster = 1;
-    PresenceUp up = 2;
-    PresenceDown down = 3;
-  }
-}
-
-// Every subject present now, of the book's cover (a domain alone, no root),
-// that the receiver may read (docs/design/notices.md §6).
-message PresenceRoster {
-  // The presence board's identity; new at each start of the writer.
-  UUID incarnation = 1;
-  repeated PresenceUp present = 2;
-  RosterState state = 3;
-}
-
-enum RosterState {
-  ROSTER_STATE_UNSPECIFIED = 0;
-  // Absence from the roster means down.
-  ROSTER_STATE_SETTLED = 1;
-  // The writer started less than one grace ago: absence means unknown.
-  ROSTER_STATE_SETTLING = 2;
-}
-
-// A subject, one stream, became present, or is listed present in a roster.
-message PresenceUp {
-  Cover subject = 1;
-  // This unbroken presence; its Down names it.
-  UUID presence_id = 2;
-  // The holding call's name (FollowRequest.name, or the in-process
-  // holder's); visible to every reader permitted to read the subject.
-  string holder = 3;
-  google.protobuf.Timestamp since = 4;
-}
-
-// A subject ceased to be present, after the grace.
-message PresenceDown {
-  Cover subject = 1;
-  UUID presence_id = 2;
-  // The holder whose hold ended last.
-  string holder = 3;
-  PresenceEnd end = 4;
-}
-
-enum PresenceEnd {
-  PRESENCE_END_UNSPECIFIED = 0;
-  // The holding call ended, or its upstream was closed.
-  PRESENCE_END_ENDED = 1;
-  // No heartbeat within the interval plus the timeout.
-  PRESENCE_END_LAPSED = 2;
-  // The writer dropped the holder as too slow.
-  PRESENCE_END_DROPPED = 3;
-  // The holder's credential was revoked.
-  PRESENCE_END_REVOKED = 4;
-  // An in-process holder released it.
-  PRESENCE_END_RELEASED = 5;
-}
-// endregion
 
 // One projector's output for one stream.
 message Projection {

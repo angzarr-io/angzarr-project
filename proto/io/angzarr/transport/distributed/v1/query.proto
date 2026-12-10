@@ -2,7 +2,6 @@ syntax = "proto3";
 package io.angzarr.transport.distributed.v1;
 
 import "google/api/annotations.proto";
-import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 import "io/angzarr/v1/types.proto";
 
@@ -30,8 +29,10 @@ service EventQueryService {
   rpc GetCorrelatedEvents(CorrelationQuery) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/correlations/{correlation_id.value}/events"};
   }
-  // List every stream (SSE): one Cover (domain, edition, root) per stream.
-  rpc ListStreams(google.protobuf.Empty) returns (stream io.angzarr.v1.Cover) {
+  // List every stream, or one domain's (SSE): one Cover (domain, edition,
+  // root) per stream, in the store's order.
+  // docs/design/queries-and-subscriptions.md §1.
+  rpc ListStreams(ListStreamsRequest) returns (stream io.angzarr.v1.Cover) {
     option (google.api.http) = {get: "/v1/query/streams"};
   }
   // Live events: EventStreamService.Subscribe
@@ -78,6 +79,12 @@ message Query {
   // EventMeta.correlation_id, within cover.domain. Not 16 bytes is
   // INVALID_ARGUMENT. docs/design/queries-and-subscriptions.md §2.
   io.angzarr.v1.UUID correlation_id = 5;
+}
+
+// What ListStreams lists (decision 14.128).
+message ListStreamsRequest {
+  // Only this domain's streams; unset lists every domain's.
+  optional string domain = 1;
 }
 
 // region correlation_query

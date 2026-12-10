@@ -40,8 +40,10 @@ The RPCs:
                        bulk retrieval (SSE).
   GetCorrelatedEvents  Every event of one correlation, across all
                        domains (§4).
-  ListStreams          Every stream (SSE): one Cover (domain, edition,
-                       root) per stream.
+  ListStreams          Every stream, or with ListStreamsRequest.domain
+                       one domain's (SSE; decision 14.128): one Cover
+                       (domain, edition, root) per stream, in the
+                       store's order.
 ```
 
 ## 2. Selecting events: Query
@@ -154,7 +156,8 @@ EventStreamService streams events to subscribers, catch-up then live
 (decision 14.105).
 
 Subscribe subscribes to one target (SubscribeRequest.target): one
-stream, or every stream of one correlation. Each answer is an EventBook
+stream, every stream of one correlation, or every stream of one domain
+(decision 14.128). Each answer is an EventBook
 of one stream's pages. The server first delivers every page the target
 holds from the subscriber's resume point, inclusive (catch-up; decision
 14.106), then every page
@@ -166,16 +169,21 @@ Order is per stream only: a stream's pages arrive in sequence order;
 pages of different streams arrive in no defined order. There is no
 cross-stream order and no store-wide position: a resume point is one
 sequence per stream, the next one to deliver, inclusive, as
-SequenceRange.lower (StreamFrom.from_sequence, CorrelationFrom.seen;
-decision 14.106).
+SequenceRange.lower (StreamFrom.from_sequence, CorrelationFrom.seen,
+DomainFrom.seen; decision 14.106).
 
-A stream subscription is also sent notice books: after its catch-up one
-roster of the stream's presence, then that stream's presence changes
-([notices.md](notices.md) §8). A correlation subscription is sent none.
+Subscribe is the broker-free path to live events, and the browser's
+(decision 14.134; [cross-process-delivery.md](cross-process-delivery.md)).
+It carries events only: no presence, and no credit protocol beyond the
+transport's own flow control (HTTP/2's). The server holds a bounded number
+of books unsent for each subscriber and never waits for one: a subscriber
+that stops reading until that bound fills is dropped, the call ending
+RESOURCE_EXHAUSTED `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`, and it
+subscribes again from its own cursors, losing nothing.
 
 Refusals: a target that is unset, a cover with no domain or a root that
-is not 16 bytes, or a correlation_id unset or not 16 bytes, is
-INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
+is not 16 bytes, a correlation_id unset or not 16 bytes, or a domain
+target naming no domain, is INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
 EventQueryService).
 
 REST: Server-Sent Events (SSE). A stream subscription is GET
@@ -183,7 +191,8 @@ REST: Server-Sent Events (SSE). A stream subscription is GET
 query parameters. A correlation subscription is POST
 /v1/stream/correlations/{correlation_id}, the request its body, since
 its resume point (seen) is a list of messages, which a query string
-cannot carry. A browser's EventSource opens GET only, so a browser
+cannot carry; a domain subscription likewise is POST
+/v1/stream/domains/{domain}. A browser's EventSource opens GET only, so a browser
 subscribes to a correlation with a fetch-based SSE reader (decision
 14.106: accepted). Path segments that are UUIDs take the UUID's
 bytes field, so HTTP transcoding takes them as base64 (URL-safe), not as
@@ -207,9 +216,13 @@ the timeline, as CorrelationQuery.edition: unset = main; a set name must
 be non-empty and a known edition, and each stream is read as the edition
 reads it.
 
-Building seen: for each EventBook received that has pages (a notice book
-has none: [notices.md](notices.md) §3, and it moves no cursor), the
-subscriber keeps its cover and its last page's sequence + 1, the highest per cover. On
+One domain (DomainFrom): every page of the domain's streams on
+DomainFrom.edition's timeline (as CorrelationFrom.edition; in an edition,
+only the streams forked into it), from each listed stream's cursor and
+from the start of any stream not listed; then live. domain is required,
+and each cursor's cover is of that domain (else INVALID_ARGUMENT).
+
+Building seen: for each EventBook received, the subscriber keeps its cover and its last page's sequence + 1, the highest per cover. On
 reconnect, seen is one StreamCursor per stream it kept. A stream it has
 never received from is simply not listed. seen holds at most one cursor
 per stream; each cover's edition is the subscription's (a cursor of

@@ -59,11 +59,10 @@ enum DistributedReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by a distributed coordinator.
-  // A follower (`name`) stopped reading, so its `credit` unsent books filled
-  // at a publish and the writer dropped it; it catches up and rejoins
-  // losslessly. docs/design/reason-keys.md §12.7.
+  // A subscriber stopped reading, so the books held unsent for it filled
+  // and it was dropped; it resumes from its cursors losslessly.
+  // docs/design/reason-keys.md §12.7.
   DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = 7 [(io.angzarr.v1.reason) = {
-    args: ["credit", "name"]
     grpc_status: RESOURCE_EXHAUSTED
   }];
 }
