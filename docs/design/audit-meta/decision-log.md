@@ -6986,3 +6986,33 @@ owner's ruling R9 detail, 2026-12-10: `rooted_by` moves into the proto.
   {number, kind}`. The check is the coordinator's, not the router's
   (14.102), so it holds for every language and for hand-written code.
 - Additive. Scenarios C-1100 to C-1107; `component-options.md` §15.
+
+**14.151 A failing refusal callback dead-letters the request it was
+handed.** The owner's ruling, 2026-12-10. Amends 14.89 and 14.140.
+- When a policy's ReactToRefusal fails (an error status,
+  ANGZARR_REASON_NO_REFUSAL_HANDLER among them) or answers outputs that
+  fail the coordinator's checks, the dead letter carries the whole
+  request: the trigger's book, the refused command as sent and the
+  typed refusal. A redrive hands it back to the same policy through
+  ReactToRefusal, so exactly the callback that failed runs again. Its
+  outputs' ids derive from the refused command's (14.145), so a redrive
+  sends nothing twice.
+- The causes in its answer are still checked against the trigger's book
+  (14.141); only the letter's body changes. Neither the trigger's book
+  alone (which cannot re-run the callback) nor the refused command alone
+  (which re-sends the command, not the callback) is enough.
+- Wire: `AngzarrDeadLetter.rejected_refusal` (11, a `RefusalBook`),
+  additive. RefusalBook is field for field the component package's
+  ReactToRefusalRequest, because core names nothing of the component
+  package (14.64).
+- Aligns with: NServiceBus, which moves the failed message itself, whole
+  with its headers, to the error queue, and whose ServiceControl retry
+  sends it back to the endpoint that failed; and MassTransit, which
+  moves the faulted message as it was received to the endpoint's
+  `_error` queue, to be moved back to its input queue. In both, the
+  letter is the input of the handler that failed, so a redrive re-runs
+  that handler and nothing else.
+- Cost: one more payload variant for every dead-letter consumer to
+  handle.
+- Scenario C-1108; `dead-letters.md` §2, §4 and §7, `dlq-admin.md` §4,
+  `policies.md` §3, §4 and §6, `reason-keys.md` §8.9 and §10.30.
