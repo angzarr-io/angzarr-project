@@ -48,7 +48,7 @@ edition created should be an error").
 - An event handler's command in X to a stream not forked in X is
   dead-lettered with this key as its reason, and alerted; its fact is
   retried and logged, never dead-lettered (decision 14.120). It is a
-  status, not a typed refusal, so it never reaches Translate. An event
+  status, not a typed refusal, so it never reaches ReactToRefusal. An event
   handler that works in an edition needs every stream it reaches forked
   first.
 - The same rule refuses an input in an edition that was never created:

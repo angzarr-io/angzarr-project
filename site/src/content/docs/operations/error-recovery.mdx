@@ -13,7 +13,7 @@ Angzarr's error recovery follows from one rule: the gRPC status alone decides an
 flowchart TB
     Fail[A call fails]
     Class{Its status's class}
-    BizF[Business, fatal:<br/>returned to the caller;<br/>a policy's Translate]
+    BizF[Business, fatal:<br/>returned to the caller;<br/>a policy's ReactToRefusal]
     BizA[Business, immediate return:<br/>ABORTED, re-read and re-decide]
     BugF[Bug, fatal:<br/>dead-lettered and alerted]
     BugR[Bug, retryable:<br/>retried with backoff and jitter]
@@ -65,10 +65,10 @@ Every status belongs to one of four classes (decision 14.37). The authoritative 
 
 | Class | Statuses | What happens |
 |-------|----------|--------------|
-| Business, fatal | `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `OUT_OF_RANGE`, `PERMISSION_DENIED` | Final, never retried. A refused policy command reaches the policy's `Translate`. |
-| Business, immediate return | `ABORTED` ("re-read and re-decide"), a handler's own or a typed refusal declaring `REFUSAL_STATUS_ABORTED` | Returned at once to an outside caller, who re-reads and decides again. For a policy step the runtime is the caller: it reloads and re-runs the step under the capped backoff, then dead-letters and alerts. Never a policy's `Translate`. |
-| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried: dead-lettered and alerted at once. Never a policy's `Translate`. |
-| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter up to the retry cap, then dead-lettered and alerted. Never a policy's `Translate`. |
+| Business, fatal | `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `OUT_OF_RANGE`, `PERMISSION_DENIED` | Final, never retried. A refused policy command reaches the policy's `ReactToRefusal`. |
+| Business, immediate return | `ABORTED` ("re-read and re-decide"), a handler's own or a typed refusal declaring `REFUSAL_STATUS_ABORTED` | Returned at once to an outside caller, who re-reads and decides again. For a policy step the runtime is the caller: it reloads and re-runs the step under the capped backoff, then dead-letters and alerts. Never a policy's `ReactToRefusal`. |
+| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried: dead-lettered and alerted at once. Never a policy's `ReactToRefusal`. |
+| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter up to the retry cap, then dead-lettered and alerted. Never a policy's `ReactToRefusal`. |
 
 The backoff's scale and jitter factor and the retry cap are coordinator configuration. A policy step that reaches the cap, or fails as a fatal bug, moves or keeps the policy's position as its `on_policy_bug` setting says.
 
@@ -180,11 +180,11 @@ Dead letters require manual review. Common actions:
 
 ## Policy Refusals
 
-A target that refuses a policy's command (a business rejection: a business status carrying a typed refusal object) records nothing. There is one refusal path (decision 46 #5): the policy's coordinator calls the policy's `Translate` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers a domestic fact of its own source domain. The coordinator delivers it to the trigger's exact stream, with the refused command's id; it writes it to the outbox in the same transaction that clears the command's entry. The source records the fact and decides what it means. The rules are `docs/design/policies.md` §2 to §4.
+A target that refuses a policy's command (a business rejection: a business status carrying a typed refusal object) records nothing. There is one refusal path (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers a domestic fact of its own source domain. The coordinator delivers it to the trigger's exact stream, with the refused command's id; it writes it to the outbox in the same transaction that clears the command's entry. The source records the fact and decides what it means. The rules are `docs/design/policies.md` §2 to §4.
 
 | What happened | What happens |
 |---------------|--------------|
-| A business rejection (typed) | `Translate`; the fact goes to the policy's source, retried, deduplicated by the refused command's id |
+| A business rejection (typed) | `ReactToRefusal`; the fact goes to the policy's source, retried, deduplicated by the refused command's id |
 | A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; the step is dead-lettered and alerted |
 | The translating callback fails | A policy bug: dead-lettered and alerted |
 | `ABORTED` | The step is reloaded and re-run under the capped backoff, then dead-lettered |
@@ -193,7 +193,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `domain` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
 | A policy's output addresses its trigger's own stream | `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`; the trigger dead-lettered, nothing delivered |
 | A policy's output to a domain its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN`; the trigger dead-lettered, nothing delivered |
-| A policy's reaction in an edition, to a stream not forked there | `ANGZARR_REASON_EDITION_NOT_FORKED`: dead-lettered as any failed delivery, never `Translate` |
+| A policy's reaction in an edition, to a stream not forked there | `ANGZARR_REASON_EDITION_NOT_FORKED`: dead-lettered as any failed delivery, never `ReactToRefusal` |
 | A policy's fact whose handler fails at its destination | Dead-lettered and alerted there, answered `INTERNAL` `ANGZARR_REASON_FACT_DEAD_LETTERED`; the policy's step completes |
 | A policy's command or fact of an arm its destination does not declare | Refused `INTERNAL` by the destination (`ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, `ANGZARR_REASON_NO_FACT_HANDLER`); dead-lettered and alerted |
 
@@ -230,7 +230,7 @@ def apply_funds_deposited(state, event):
 
 A command decided against what its client saw sets `Handling.expected_sequence`; the coordinator then refuses it `ExpectedSequenceMismatch` if the stream has moved. Without one, the handler decides on the current state, which the coordinator always hands it. A handler that must refuse a stale business condition (a second bet, a balance too low) refuses on the current state with its own typed refusal.
 
-### 3. Translate Refusals Explicitly
+### 3. React to Refusals Explicitly
 
 A refused policy command comes back through the policy's one refusal callback, which answers a domestic fact of its source domain. Handle the refusals of the commands the policy sends, and answer every other arm with a bug:
 

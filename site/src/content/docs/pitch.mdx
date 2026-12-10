@@ -335,7 +335,7 @@ service PolicyService {
   // One source event in; outputs (a root and a payload each) for the destination out.
   rpc React(ReactRequest) returns (ReactResponse);
   // One refusal of a command it sent in; one fact of its own source out.
-  rpc Translate(TranslateRequest) returns (TranslateResponse);
+  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactToRefusalResponse);
 }
 ```
 

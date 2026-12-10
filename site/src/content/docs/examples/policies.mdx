@@ -26,7 +26,7 @@ The example repositories' policy code still names a policy a saga, builds `Comma
 
 ## Refusals
 
-When a policy's command is refused, the target records nothing, and the policy's one refusal callback (its `Translate`) turns the refusal into a domestic fact of its source, which the coordinator delivers to the stream of the triggering event. There is no other path. The source decides what the refusal means and records its own events. See [Policies: Refusals](/components/policy#refusals).
+When a policy's command is refused, the target records nothing, and the policy's one refusal callback (its `ReactToRefusal`) turns the refusal into a domestic fact of its source, which the coordinator delivers to the stream of the triggering event. There is no other path. The source decides what the refusal means and records its own events. See [Policies: Refusals](/components/policy#refusals).
 
 ---
 

@@ -171,7 +171,7 @@ INTERNAL, bug, fatal.
 
 ### 8.9 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
-A POLICY's router handed a refusal (PolicyService.Translate), of a command
+A POLICY's router handed a refusal (PolicyService.ReactToRefusal), of a command
 type (`command_type`), with no refusal callback: only a policy written by
 hand, outside Rust, can (a generated policy has its one callback,
 decisions 14.76 and 14.89, and a Rust one fails to compile without it;

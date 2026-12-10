@@ -106,9 +106,9 @@ InsufficientFunds { available, requested }), and it records NOTHING
 for the policy's OWN source: the exact stream of its triggering event.
 
 ```text
-  - The policy's coordinator calls PolicyService.Translate with a book
+  - The policy's coordinator calls PolicyService.ReactToRefusal with a book
     holding the triggering event, the command as it was sent and the
-    refusal (TranslateRequest). The policy's ONE refusal callback
+    refusal (ReactToRefusalRequest). The policy's ONE refusal callback
     (decision 14.89),
       refused(command, refusal, ctx)
         -> <a fact type of the source domain>, or a Bug,
@@ -116,7 +116,7 @@ for the policy's OWN source: the exact stream of its triggering event.
     and the refusal as a choice of exactly those commands' refusals
     (codegen narrows it from the sends; decision 14.126), so matching is
     exhaustive, reads it and returns a DOMESTIC fact, which the business
-    process answers as the fact's payload alone (TranslateResponse).
+    process answers as the fact's payload alone (ReactToRefusalResponse).
   - A policy generated from its declaration has that one callback,
     required when a command it sends can refuse; then a source taking no
     fact fails generation ([component-options.md](component-options.md)
@@ -138,14 +138,14 @@ for the policy's OWN source: the exact stream of its triggering event.
     id therefore appears in two streams by design: never applied in the
     destination, which recorded nothing, and recorded as the refusal fact
     in the source.
-  - Distributed: the coordinator calls Translate when the outbox relay
+  - Distributed: the coordinator calls ReactToRefusal when the outbox relay
     receives the refusal, and writes the fact as a new outbox entry in
     the same transaction that clears the command's entry. A crash before
     that commit retries the step; deduplication is by the command's id at
     the destination and by the same id at the source, so a retry records
     nothing twice.
   - The fact is unrefusable, so compensation cannot loop.
-  - Only a refusal reaches Translate. A status is no business answer:
+  - Only a refusal reaches ReactToRefusal. A status is no business answer:
     a command that reaches the race re-run cap is dead-lettered and
     alerted; a fatal bug (INTERNAL, UNKNOWN,
     DATA_LOSS) is dead-lettered and alerted at once; any other failure is
@@ -153,7 +153,7 @@ for the policy's OWN source: the exact stream of its triggering event.
     configured cap, then dead-lettered and alerted. Past the cap, or on a
     fatal bug, the policy's position follows its bug setting
     (on_policy_bug). A fact is never dead-lettered (§2).
-  - A Translate that fails (an error status) is a policy bug,
+  - A ReactToRefusal that fails (an error status) is a policy bug,
     dead-lettered and alerted.
   - A refusal fact is the one output a policy sends to its own source's
     stream; what its React answers goes to its destination.
@@ -178,10 +178,10 @@ refused command's entry (§3), and sent and retried the same way. A
 process manager writes its outputs into its own outbox with its own
 events ([process-managers.md](process-managers.md) §2).
 
-## 6. React and Translate
+## 6. React and ReactToRefusal
 
 A policy's business logic has two calls: React to one source stream's
-book of events, and Translate one refusal of a command it sent. The
+book of events, and ReactToRefusal to one refusal of a command it sent. The
 component layer's rule holds for both: a request carries the books,
 read-only; a response carries only what business code decides
 ([handler-contract.md](handler-contract.md) §2).
@@ -192,14 +192,14 @@ answer: the policy does nothing for these events. The root is required
 for every output: nothing fills one in. What the coordinator stamps and
 checks is §2.
 
-**Translate.** Translate turns one refusal of the policy's command into
+**ReactToRefusal.** ReactToRefusal turns one refusal of the policy's command into
 one fact of its own source (§3). It is called by the policy's coordinator
 only, for every refusal of one of its commands and for nothing else. The
 business process runs the policy's one refusal callback and answers the
 fact's payload. An error status is a policy bug (dead-lettered and
 alerted).
 
-Translate is handed a book of the source stream holding the event that
+ReactToRefusal is handed a book of the source stream holding the event that
 caused the command (its cover is also where the translated fact goes), the
 refused command exactly as it was sent, and the refusal, packed, from the
 destination's answer. It answers one fact of the policy's own source

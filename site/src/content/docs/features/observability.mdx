@@ -103,7 +103,7 @@ angzarr dlq discard --domain=hand --before=2024-01-15
 
 ## Policy Refusal Tracking
 
-When a target refuses a policy's command, it records nothing, and the policy's coordinator hands the refusal to the policy's `Translate` (the one refusal path). Its one refusal callback answers a domestic fact of the policy's source domain, which the coordinator delivers to the stream of the triggering event:
+When a target refuses a policy's command, it records nothing, and the policy's coordinator hands the refusal to the policy's `ReactToRefusal` (the one refusal path). Its one refusal callback answers a domestic fact of the policy's source domain, which the coordinator delivers to the stream of the triggering event:
 
 *Illustrative — a refusal translated:*
 

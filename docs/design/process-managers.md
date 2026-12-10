@@ -104,10 +104,10 @@ order.
 ## 5. Refusals
 
 A destination that refuses a PM's command records nothing, and the
-refusal comes back to the PM's refusal callback, Translate, with a book
+refusal comes back to the PM's refusal callback, ReactToRefusal, with a book
 holding the event that caused the command, the command as it was sent,
 and the refusal, as a policy's does ([policies.md](policies.md) §3),
-and with the instance's stream (ProcessManagerTranslateRequest). It
+and with the instance's stream (ProcessManagerReactToRefusalRequest). It
 answers as React does (ProcessManagerResponse): its own events, its state
 and its outputs, written in one outbox write (the owner's ruling Q3,
 2026-12-09). It never writes a fact to its own stream.
@@ -116,7 +116,7 @@ There is no compensation or notification channel (the owner's ruling Q6,
 2026-12-09). A PM's step completes when the step's destination records the
 event that says so, which the PM handles and records as its own event. A
 rollback starts from React (an event meaning the work cannot finish) or
-from Translate (a refusal of a command it sent), and its client library's
+from ReactToRefusal (a refusal of a command it sent), and its client library's
 compensation tooling builds the answer: the PM's failed event, then one
 undo per completed step, newest first, each a FACT output to the step's
 destination, in the one outbox write, so an undo is never refused and

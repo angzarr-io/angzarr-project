@@ -350,7 +350,7 @@ refusal path by construction: its refusals, or none (decision 14.99).
 The event handler's side is ONE path, specified in
 `docs/design/policies.md` §3: when a command an event handler sent is
 refused, its coordinator calls the handler's ONE refusal callback
-(PolicyService.Translate for a policy; decisions 14.89 and 14.126),
+(PolicyService.ReactToRefusal for a policy; decisions 14.89 and 14.126),
 
 ```text
     refused(command, refusal, ctx)

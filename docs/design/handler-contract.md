@@ -123,7 +123,7 @@ goes:
   - A HandleAsync command: dead-lettered with its refusal
     (AngzarrDeadLetter's refusal arm, decision 14.101).
   - A command an event handler sent: back to that handler's one refusal
-    callback, Translate ([policies.md](policies.md) §3).
+    callback, ReactToRefusal ([policies.md](policies.md) §3).
 ```
 
 The coordinator counts refusals per command type and refusal type, since
@@ -160,10 +160,10 @@ is an undeclared refusal. A caller of Handle, HandleSync, Record or
 RecordSync is answered INTERNAL; a HandleAsync command or one an event
 handler sent is dead-lettered and alerted.
 
-## 8. A refusal as Translate receives it
+## 8. A refusal as ReactToRefusal receives it
 
-The refused event handler's Translate receives the refusal as the
-destination answered it, packed (TranslateRequest.refusal), with the
+The refused event handler's ReactToRefusal receives the refusal as the
+destination answered it, packed (ReactToRefusalRequest.refusal), with the
 command it refused and the book holding the event that caused it. Typed
 only: every refusal is one of its command's refuses messages. What the
 handler does with it is [policies.md](policies.md) §3.

@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`Translate` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -26,7 +26,7 @@ inline policies (§8).
   derived from its cause, so a redelivery records nothing twice. The bus
   neither sees nor routes what a sink records.
 - **A policy subscription** serves a policy (`PolicyService`: React, and
-  Translate for its refused commands). Its answer is outputs, commands or
+  ReactToRefusal for its refused commands). Its answer is outputs, commands or
   facts addressed to target streams, and the bus routes them: it
   addresses, stamps and checks each one, derives its command id, delivers
   it, and commits the policy's position with them (§5). Routing is done in
@@ -341,13 +341,13 @@ durable, and an output is never delivered twice:
   the policy is not run again for that trigger. A failed write lands
   neither the outputs nor the position.
 - **A relayed step's failure** is the kernel's or coordinator's, as for any
-  reaction: a refusal goes to Translate, a bug or a cap is dead-lettered,
+  reaction: a refusal goes to ReactToRefusal, a bug or a cap is dead-lettered,
   and the entry is cleared; a failure that would be run again (a store's,
   a retryable one with retries off) leaves it pending.
 
 Either way the ids are `ids::policy_command_id(trigger, name, index)`,
 commands and facts in one index space, so a re-run, a redelivery or a
-re-sent outbox entry lands nothing twice. A refusal's fact (Translate) is
+re-sent outbox entry lands nothing twice. A refusal's fact (ReactToRefusal) is
 committed the same way, with the refused command's id: it is an outbox
 entry of its own, written in the same write that clears the refused
 command's entry (`Write::cleared`, cleared before the write's own entries
@@ -428,7 +428,7 @@ angzarr-embedded runs a policy one of two ways, never both:
 
 A policy step on the bus is an inline step's: the kernel runs the one
 policy on the one trigger (upcast first), routes its outputs as a chain
-does (the same `react`, `check_outputs`, ids, retries, Translate, dead
+does (the same `react`, `check_outputs`, ids, retries, ReactToRefusal, dead
 letters, `OnPolicyBug` and the depth measure), and then settles what those
 outputs wrote: the targets' inline policies and the inline projectors
 run, exactly as after `Kernel::handle`. Its sampled instant is the bus's
@@ -460,7 +460,7 @@ The coordinator implements the same trait:
 - **Policy subscriptions**: `PolicyService.React` per owed trigger, the
   outputs checked, addressed and stamped (the same rules and ids as
   angzarr-embedded's kernel), written to the outbox with the checkpoint in
-  one transaction, relayed through `Handle` or `Record`, Translate on a refusal
+  one transaction, relayed through `Handle` or `Record`, ReactToRefusal on a refusal
   (policies.md §3-5).
 - **Purged streams** are their tombstone events as in §7, read from the
   store like any event; dead letters go to its `DeadLetterStore`.
@@ -571,7 +571,7 @@ The owner's rulings on the two proposals:
 What we keep:
 
 - **One narrow interface per handler kind**, the same in process and over
-  the wire: `ProjectorService.Project` and `PolicyService.React`/`Translate`
+  the wire: `ProjectorService.Project` and `PolicyService.React`/`ReactToRefusal`
   are the Go `Projector`/`Saga` services' successors, and the trait's
   associated handler types are them (§1).
 - **The store is the truth, a delivery a hint.** `RepairSequencing` read
@@ -1622,7 +1622,7 @@ events. Business handlers (projectors, policies, Cherenkov's runner) see
 only their events, in stream order, through angzarr's component contracts
 (angzarr-router's `ProjectorHandler` and `PolicyComponent`, and the
 generated interfaces: `ProjectRequest { events }`, `ReactRequest {
-trigger }`, `TranslateRequest`). They never see transports, tokens or
+trigger }`, `ReactToRefusalRequest`). They never see transports, tokens or
 settlement; recovery or fill, or whether an event was pushed, pulled or
 recovered; positions, marks, credit, attempts or retry delays; the gRPC
 store client, or any store. The handler's answer (handled, or an error

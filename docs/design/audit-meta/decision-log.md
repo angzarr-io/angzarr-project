@@ -6714,3 +6714,15 @@ its producing input) for process managers, which take events only
   callback is caused by the event that caused the refused command.
 - Scenarios C-1077 and C-1062; `docs/design/identity-and-streams.md`
   §5.4, `docs/design/process-managers.md` §2.
+
+**14.137 The refusal callback RPC is ReactToRefusal.** The owner's ruling,
+2026-12-10. "Translate" did not say refusal: the RPC hands a policy or a
+process manager the typed refusal its command received.
+- `PolicyService` and `ProcessManagerService`'s `Translate` is
+  `ReactToRefusal`; `TranslateRequest`, `TranslateResponse` and
+  `ProcessManagerTranslateRequest` are `ReactToRefusalRequest`,
+  `ReactToRefusalResponse` and `ProcessManagerReactToRefusalRequest`.
+  Field numbers are unchanged, so buf's WIRE_JSON check passes; the gRPC
+  method paths change, so a caller of the old name is answered
+  UNIMPLEMENTED.
+- No reason key or option was named for it.

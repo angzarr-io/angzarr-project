@@ -126,7 +126,7 @@ destination's reason, alerted, the position as on_policy_bug says), as
 for any output its destination refuses as a bug (the owner's ruling Q9,
 reframed; C-0978, C-1068, C-1076).
 
-None of these statuses reaches an event handler's Translate, which
+None of these statuses reaches an event handler's ReactToRefusal, which
 receives refusals only.
 
 The retryable statuses are not interchangeable: UNAVAILABLE means resend;
@@ -177,7 +177,7 @@ and Record, with produced provenance (decision 14.119); there is no
 framework-only RPC. Who may claim `produced` is the deployment's to
 enforce ([pipeline.md](pipeline.md) §1). The handler's coordinator sends
 a command through Handle, since it needs the decision, a refusal
-included, to Translate it.
+included, for ReactToRefusal.
 
 ## 7. Process managers
 

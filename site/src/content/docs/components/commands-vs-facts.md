@@ -90,7 +90,7 @@ Angzarr delivers a fact through the same command coordinator as a command (`Hand
 | Message | Body | Declared by | Can be refused | Sequence |
 |---------|------|-------------|----------------|----------|
 | Command (client) | `CommandPage.body` `Command` | `(command)` | Yes, typed refusals only | Optional expected sequence (`ExpectedSequenceMismatch` when the stream moved) |
-| Command (policy) | `ReactionDelivery.body` `command` | `(command)` | Yes, back through the policy's `Translate` | None: appended at the head the destination loaded |
+| Command (policy) | `ReactionDelivery.body` `command` | `(command)` | Yes, back through the policy's `ReactToRefusal` | None: appended at the head the destination loaded |
 | Fact (external) | `CommandPage.body` `Fact`, with its `origin` | `(fact)` | No | None: appended at the head the coordinator loaded |
 
 Both kinds reach the same handler call, `CommandHandlerService.Handle` (decision 14.98), and the generated code uses `#[handles_cmd]` for a command, returning `Result<Emit<S>, Refuses<..>>`, and `#[handles_fact]` for a fact, returning `Result<FactEmit<S>, Bug>`: the message's option decides which. A fact's failure is a `Bug` only, so it holds no refusal. Converting a message between `(command)` and `(fact)` changes its option, its attribute and its signature.
@@ -117,7 +117,7 @@ Where a fact came from rides on `Fact.origin` (`FactOrigin { external_id, descri
 Policy receives: OrderCompleted
 Policy emits:    Output { root, command: StartFulfillment } (no ids, no Handling)
 Coordinator:     Stamps causation, command_id, correlation → Deliver (a ReactionDelivery)
-Destination:     Handle → Accept (events at its head) / Refuse (Translate: a refusal fact back to the source)
+Destination:     Handle → Accept (events at its head) / Refuse (ReactToRefusal: a refusal fact back to the source)
 ```
 
 **External fact flow (webhook):**

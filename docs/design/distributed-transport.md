@@ -55,7 +55,7 @@ name, the depth). It records them in the transient outbox
 ([policies.md](policies.md) §5) and sends each through the destination's
 coordinator, a command as a CommandBook through Handle and a fact as a
 ReferenceBook through Record, retrying retryable failures; a fact is
-retried without end. On a refusal it calls PolicyService.Translate and
+retried without end. On a refusal it calls PolicyService.ReactToRefusal and
 records the fact it answers, through the outbox, on the policy's own
 source stream (the one refusal path, [policies.md](policies.md) §3).
 

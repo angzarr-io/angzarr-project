@@ -84,7 +84,7 @@ Each output targets a different root. The framework delivers them independently:
 
 ## Refusals
 
-When a target **refuses** one of a policy's commands, the target records nothing and answers a business status carrying a typed refusal object of its own domain (one of the command's `refuses` types; every refusal is typed, decision 14.95). There is **one path** (decision 46 #5): the policy's coordinator calls the policy's `Translate` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback returns a fact of its own source domain:
+When a target **refuses** one of a policy's commands, the target records nothing and answers a business status carrying a typed refusal object of its own domain (one of the command's `refuses` types; every refusal is typed, decision 14.95). There is **one path** (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback returns a fact of its own source domain:
 
 ```text title="the one refusal callback"
 refused(command, refusal, ctx) -> <a fact of the source domain>, or a Bug
@@ -92,7 +92,7 @@ refused(command, refusal, ctx) -> <a fact of the source domain>, or a Bug
 
 The callback takes the refused command (its target's command choice) and the refusal (one arm per refusal message its target's commands name). Its author handles the refusals of the commands the policy sends and answers every other arm with a bug (decision 14.89). The coordinator delivers the fact to the exact stream of the triggering event, with the refused command's id, so the source never imports foreign protos. There is no pass-through and no policy that declines to translate.
 
-The refusal fact is unrefusable. A policy's facts for its destination are never refused at all, so only its commands come back this way. Only a business rejection reaches `Translate`: an `ABORTED` re-runs the step, and a bug is dead-lettered. The source decides what the refusal means and records its own events. There is no compensation side channel: the refusal is an ordinary fact in the source's own stream.
+The refusal fact is unrefusable. A policy's facts for its destination are never refused at all, so only its commands come back this way. Only a business rejection reaches `ReactToRefusal`: an `ABORTED` re-runs the step, and a bug is dead-lettered. The source decides what the refusal means and records its own events. There is no compensation side channel: the refusal is an ordinary fact in the source's own stream.
 
 A command whose `refuses` names nothing cannot refuse, so every command a policy sends has a path by construction (decision 14.99). A generated policy whose target has a command that can refuse has its one callback, required; generation fails if its source takes no fact to translate into. A hand-written policy whose router has no callback answers `ANGZARR_REASON_NO_REFUSAL_HANDLER`, dead-lettered and alerted. The rules are `docs/design/policies.md` §3; see also [Error Recovery](/operations/error-recovery#policy-refusals).
 
