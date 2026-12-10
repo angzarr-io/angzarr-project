@@ -114,8 +114,10 @@ order.
 A destination that refuses a PM's command records nothing, and the
 refusal comes back to the PM's refusal callback, ReactToRefusal, with a book
 holding the event that caused the command, the command as it was sent,
-and the refusal, as a policy's does ([policies.md](policies.md) §3),
-and with the instance's stream (ProcessManagerReactToRefusalRequest). It
+and the refusal, as a policy's does ([policies.md](policies.md) §3): the
+core RefusedCommand, its `instance` naming the PM's own stream, inside
+ProcessManagerReactToRefusalRequest with the instance's history as loaded
+and the time the refusal was accepted. It
 answers as React does (ProcessManagerResponse): its own events, its state
 and its outputs, written in one outbox write (the owner's ruling Q3,
 2026-12-09). Its outputs' ids derive from the refused command's id, not
@@ -144,7 +146,11 @@ appended. A fact it sent that is not recorded is retried, holding its
 position (decision 14.120), within the bound its cause sets, then
 dead-lettered as rejected_fact, the position moving on (decisions 14.147
 and 14.148); a fact to an ended edition is skipped, and a malformed fact
-is its bug ([command-handling.md](command-handling.md) §3).
+is its bug ([command-handling.md](command-handling.md) §3). A
+ReactToRefusal that fails, or whose answer fails a check, dead-letters
+the RefusedCommand it was handed as rejected_refusal, as a policy's does,
+and is alerted; the history is not kept, and a redrive loads it afresh
+(decision 14.151; [policies.md](policies.md) §4).
 
 ## 7. Deduplication
 

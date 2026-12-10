@@ -335,7 +335,7 @@ service PolicyService {
   // One source stream's events in; outputs (a root, a payload and a cause each) for the destination out.
   rpc React(ReactRequest) returns (ReactResponse);
   // One refusal of a command it sent in; outputs, as React's, to any aggregate its sends lists out.
-  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactResponse);
+  rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse);
 }
 ```
 

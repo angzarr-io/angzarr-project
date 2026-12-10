@@ -119,11 +119,12 @@ failed (AngzarrDeadLetter.source_component), never re-published to every
 subscriber.
 
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
-one policy that failed (AngzarrDeadLetter.source_component) through
-PolicyService.ReactToRefusal, handed the request as it was: the
-callback that failed runs again, and its outputs, their ids derived from
-the refused command's, are checked and sent as any ReactToRefusal
-answer's.
+one policy or process manager that failed
+(AngzarrDeadLetter.source_component) through its ReactToRefusal, handed
+the RefusedCommand as it was (a process manager's with its instance's
+history loaded afresh): the callback that failed runs again, and its
+answer, its outputs' ids derived from the refused command's, is checked
+and written as any ReactToRefusal answer is.
 
 Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
 destination's coordinator through Record, as it was, its fact_id and

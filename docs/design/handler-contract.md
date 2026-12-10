@@ -171,7 +171,7 @@ handler sent is dead-lettered and alerted.
 ## 8. A refusal as ReactToRefusal receives it
 
 The refused event handler's ReactToRefusal receives the refusal as the
-destination answered it, packed (ReactToRefusalRequest.refusal), with the
+destination answered it, packed (RefusedCommand.refusal), with the
 command it refused and the book holding the event that caused it. Typed
 only: every refusal is one of its command's refuses messages. What the
 handler does with it is [policies.md](policies.md) §3.

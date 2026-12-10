@@ -56,13 +56,15 @@ bare.
                           source_component is the destination aggregate
                           for the destination's bug, and the sending
                           handler for a transient cause.
-  rejected_refusal        a refusal a policy's refusal callback failed on
-                          (ReactToRefusal answered an error status, or an
-                          answer that fails the coordinator's checks): the
-                          whole request it was handed, as a RefusalBook,
-                          the trigger's book, the refused command as sent
-                          and the typed refusal (decision 14.151). Its
-                          source_component is the policy.
+  rejected_refusal        a refusal an event handler's refusal callback
+                          failed on (ReactToRefusal answered an error
+                          status, or an answer that fails the
+                          coordinator's checks): the RefusedCommand it was
+                          handed, the trigger's book, the refused command
+                          as sent and the typed refusal, and for a process
+                          manager its instance's stream (decision 14.151).
+                          Its source_component is the policy or the
+                          process manager.
 ```
 
 A command refused at validation never reaches the DLQ with a minted id:
@@ -109,7 +111,7 @@ why (decisions 14.78, 14.101 and 14.107).
   `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`,
   `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` or
   a handler's bug.
-- A policy's refusal (rejected_refusal) records its refusal callback's
+- An event handler's refusal (rejected_refusal) records its refusal callback's
   failure: `ANGZARR_REASON_NO_REFUSAL_HANDLER`, the key of a check its
   answer failed (`ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_CAUSE_NOT_IN_BOOK` and the others above), or a
@@ -168,10 +170,12 @@ the original did apply after all.
                           that fails again ends the replay FAILED, its
                           key the why, and the entry stays (decision
                           14.147).
-  rejected_refusal        re-delivered to the one policy that failed
-                          (source_component) through ReactToRefusal,
-                          handed the request as it was, so the callback
-                          that failed runs again (decision 14.151). Its
+  rejected_refusal        re-delivered to the one policy or process manager
+                          that failed (source_component) through its
+                          ReactToRefusal, handed the RefusedCommand as it
+                          was (a process manager's with its instance's
+                          history loaded afresh), so the callback that
+                          failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
                           so a replay sends nothing twice.
 ```

@@ -1622,7 +1622,7 @@ events. Business handlers (projectors, policies, Cherenkov's runner) see
 only their events, in stream order, through angzarr's component contracts
 (angzarr-router's `ProjectorHandler` and `PolicyComponent`, and the
 generated interfaces: `ProjectRequest { events }`, `ReactRequest {
-trigger }`, `ReactToRefusalRequest`). They never see transports, tokens or
+trigger }`, `RefusedCommand`). They never see transports, tokens or
 settlement; recovery or fill, or whether an event was pushed, pulled or
 recovered; positions, marks, credit, attempts or retry delays; the gRPC
 store client, or any store. The handler's answer (handled, or an error

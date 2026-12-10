@@ -119,7 +119,7 @@ answers it as it answers events: with outputs (decision 14.140).
 ```text
   - The policy's coordinator calls PolicyService.ReactToRefusal with a book
     holding the triggering event, the command as it was sent and the
-    refusal (ReactToRefusalRequest). The policy's ONE refusal callback
+    refusal (RefusedCommand, core's; decision 14.151). The policy's ONE refusal callback
     (decision 14.89),
       refused(command, refusal, ctx)
         -> outputs, or a Bug,
