@@ -55,8 +55,8 @@ message ValueNotPositive {
 }
 
 // FailHard returns a plain (unclassified) error -> ANGZARR_REASON_UNHANDLED_HANDLER_ERROR. It
-// declares no emits, so its handler may return any of the component's events,
-// and no refuses, so it cannot refuse.
+// declares no emits, so it records no events, and no refuses, so it cannot
+// refuse.
 message FailHard {
   option (io.angzarr.v1.command) = {component: "test.counter.CounterState"};
 }

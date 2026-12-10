@@ -422,7 +422,7 @@ included. Business, fatal (decision 14.37): nothing runs. (Decision
 
 ### 10.21 `ANGZARR_REASON_UNDECLARED_REFUSAL`
 
-A command's handler answered refused with a refusal (`refusal_type`) that the command (`command_type`) does not list in its refuses (decision 14.124): the command's refuses is the whole set it may answer, so this is a bug in the component. INTERNAL, fatal. The coordinator checks it against the aggregate's descriptor; nothing is recorded, and the refusal is not passed on.
+A command's handler answered refused with a refusal (`refusal_type`) that the command (`command_type`) does not list in its refuses (decision 14.124): the command's refuses is the whole set it may answer, so this is a bug in the component. INTERNAL, fatal. The coordinator checks it against the aggregate's descriptor, after the answer's rules version (§10.11), so another build's refusal is ANGZARR_REASON_RULES_VERSION_MISMATCH; nothing is recorded, and the refusal is not passed on (decision 14.146).
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
@@ -459,6 +459,10 @@ An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
 An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its bug setting. For ReactToRefusal the handed book is the trigger's.
+
+### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
+
+A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's book is dead-lettered as rejected_events, alerted, its position following its bug setting.
 
 ## 11. The local-process transport's keys
 

@@ -79,8 +79,10 @@ message ProjectorDecl {}
 message CommandOptions {
   // The anchor message of the component that handles this command.
   string component = 1;
-  // Fully-qualified event type(s) this command emits; empty means any of
-  // the component's events (docs/design/component-options.md §6).
+  // Fully-qualified event type(s) this command emits: the whole set its
+  // handler may answer. Required as refuses is: empty means it records no
+  // events. An answered event it does not list is a bug
+  // (ANGZARR_REASON_UNDECLARED_EVENT). docs/design/component-options.md §6.
   repeated string emits = 2;
   // Fully-qualified type(s) of the typed REFUSAL messages, of the
   // command's own aggregate, its handler may refuse with; empty means it
@@ -111,7 +113,7 @@ message FactOptions {
   // CommandOptions.component.
   string component = 1;
   // Fully-qualified event type(s) this fact records, as
-  // CommandOptions.emits.
+  // CommandOptions.emits: empty means it records no events.
   repeated string emits = 2;
 }
 

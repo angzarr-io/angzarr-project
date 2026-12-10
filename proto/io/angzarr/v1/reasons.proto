@@ -396,4 +396,13 @@ enum AngzarrReason {
     args: ["component", "stream", "sequence"]
     grpc_status: INTERNAL
   }];
+  // Raised by the coordinator.
+  // A component (`component`) answered an input (`input_type`: a command,
+  // a fact, or a process manager's trigger) with an event (`event_type`)
+  // that the input's emits, or the process manager's own events, do not
+  // list: a bug. docs/design/reason-keys.md §10.31.
+  ANGZARR_REASON_UNDECLARED_EVENT = 48 [(reason) = {
+    args: ["component", "input_type", "event_type"]
+    grpc_status: INTERNAL
+  }];
 }

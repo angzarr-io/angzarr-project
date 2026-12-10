@@ -73,3 +73,4 @@ ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE = the dead-letter store could not b
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } does not parse
 ANGZARR_REASON_CAUSE_NOT_IN_BOOK = component "{ $component }" named the cause "{ $sequence }", which is not a page of the book it was handed from { $stream }: a bug in the component
+ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component

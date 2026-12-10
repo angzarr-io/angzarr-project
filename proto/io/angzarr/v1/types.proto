@@ -514,12 +514,17 @@ message AggregateDescriptor {
   // Its event-sourced state (see StateDescriptor). Required.
   StateDescriptor state = 2;
   // Its commands, copied from their (command) options: what the coordinator
-  // judges a stale command and checks a refusal by (decisions 14.122,
-  // 14.124).
+  // judges a stale command and checks an answer by (decisions 14.122,
+  // 14.124, 14.146).
   repeated CommandDescriptor commands = 3;
-  // Its events that commute with others, copied from their
-  // (commutes_with) options.
+  // EVERY one of its events, each once: those it folds and those its
+  // commands and facts emit, each with the events it commutes with, copied
+  // from their (commutes_with) options (empty when none).
+  // docs/design/component-descriptors.md §3.
   repeated EventDescriptor events = 4;
+  // Its facts, copied from their (fact) options: what the coordinator
+  // checks a fact's answer by (decision 14.146).
+  repeated FactDescriptor facts = 5;
 }
 
 // One command of an aggregate.
@@ -527,6 +532,16 @@ message CommandDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
   ConflictMode conflict = 2; // Unset: STRICT
   repeated string refuses = 3; // Its refusal messages' fully-qualified names
+  // Its emits, the fully-qualified names of the events it may record;
+  // empty means none (ANGZARR_REASON_UNDECLARED_EVENT).
+  repeated string emits = 4;
+}
+
+// One fact of an aggregate.
+message FactDescriptor {
+  string type_name = 1; // Fully-qualified name, no type URL prefix
+  // Its emits, as CommandDescriptor.emits.
+  repeated string emits = 2;
 }
 
 // One event of an aggregate and the events of the same aggregate it
@@ -555,6 +570,10 @@ message ProcessManagerDescriptor {
   // sends (decision 14.126); any other output is
   // ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 5;
+  // The fully-qualified names of its own events, the events it folds
+  // (docs/design/component-options.md §4); any other event it answers is
+  // ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146).
+  repeated string events = 6;
 }
 
 // A policy's descriptor: its sources, its one destination, and what it

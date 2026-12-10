@@ -61,6 +61,7 @@ message AddressUndeliverable {}
 message ReserveStock {
   option (io.angzarr.v1.command) = {
     component: "test.compensation.InventoryState"
+    emits: "test.compensation.StockReserved"
     refuses: "test.compensation.OutOfStock"
   };
 }
@@ -69,6 +70,7 @@ message OutOfStock {}
 message ChargePayment {
   option (io.angzarr.v1.command) = {
     component: "test.compensation.PaymentState"
+    emits: "test.compensation.PaymentCharged"
     refuses: "test.compensation.PaymentDeclined"
   };
 }
@@ -80,6 +82,7 @@ message PaymentDeclined {}
 message ReleaseStock {
   option (io.angzarr.v1.fact) = {
     component: "test.compensation.InventoryState"
+    emits: "test.compensation.StockReleased"
   };
   string reservation_id = 1;
 }
@@ -89,6 +92,7 @@ message ReleaseStock {
 message RestockItems {
   option (io.angzarr.v1.command) = {
     component: "test.compensation.InventoryState"
+    emits: "test.compensation.ItemsRestocked"
   };
   string reservation_id = 1;
 }
@@ -97,6 +101,21 @@ message RestockItems {
 message RefundPayment {
   option (io.angzarr.v1.fact) = {
     component: "test.compensation.PaymentState"
+    emits: "test.compensation.PaymentRefunded"
   };
+  string charge_id = 1;
+}
+
+// --- what the undos record, at their destinations ---
+
+// The inventory's: a reservation released, or its items restocked.
+message StockReleased {
+  string reservation_id = 1;
+}
+message ItemsRestocked {
+  string reservation_id = 1;
+}
+// The payment aggregate's: a charge refunded.
+message PaymentRefunded {
   string charge_id = 1;
 }
