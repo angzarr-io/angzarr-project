@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decision 14.68; as amended by decisions 14.78, 14.96, 14.97 and 14.107). Moved from `proto/io/angzarr/component/v1/projector.proto`'s and `proto/io/angzarr/handler/v1/projector.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ProjectorService`; the messages are `io/angzarr/handler/v1/projector.proto`'s (`ProjectRequest`, `ProjectResponse`), under the handler layer's rule (docs/design/handler-contract.md §2).
+**Status:** normative (decisions 14.68, 14.96, 14.97, 14.107, 14.118). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.

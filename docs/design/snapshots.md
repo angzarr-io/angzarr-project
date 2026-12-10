@@ -16,8 +16,8 @@ domain events, never retained snapshots.
 ## 2. Where snapshots come from
 
 The client library returns the post-command state on EVERY answer
-(io.angzarr.handler.v1.HandleResponse.state, for an aggregate or a
-process manager alike); business code never decides when. The
+(io.angzarr.component.v1.Accepted.state for an aggregate,
+ProcessManagerResponse.state for a process manager); business code never decides when. The
 coordinator persists it per the domain's storage policy (default: keep
 the newest only), setting sequence (the last event folded in) and
 rules_version (the response's, in full, stamped by the coordinator, never
@@ -36,8 +36,8 @@ A snapshot records what produced it: the state's type (the type URL of
 the state (rules_version, the business binary's full version). The
 coordinator, never the business logic, decides whether a snapshot may be
 used. It offers a snapshot with a delivery (the history of
-io.angzarr.handler.v1.HandleRequest, for an aggregate or a process
-manager alike) only if both hold:
+io.angzarr.component.v1.HandleRequest or RecordRequest, or a process
+manager's ProcessManagerRequest) only if both hold:
 
 1. the fully-qualified name its state's type URL ends in (the text after
    its last "/") equals the type_name of the StateDescriptor the

@@ -117,38 +117,15 @@ must be a known edition ([edition-meta-events.md](edition-meta-events.md)
 edition reads it (main's events below that stream's fork sequence, then
 its own; a stream not yet forked reads as main).
 
-Forward causation, from the result alone. Every reaction (a policy's
-commands, their events, a process manager's events, and refusal facts
-and their events) carries its trigger's correlation
+Forward causation, from the result alone. Every input an event handler
+sends carries its trigger's correlation
 ([identity-and-streams.md](identity-and-streams.md) §6.2), so everything
-event E led to is in the result. How exactly each edge is known depends
-on the kind of event (decision 13.3):
-
-```text
-  - Events of a refusal fact are linked EXACTLY: their
-    causation.command_id is the refused command's id, derived from E,
-    the policy and the command's index
-    ([identity-and-streams.md](identity-and-streams.md) §3.2 and §3.3;
-    decision 14.31).
-  - Events of reaction commands are linked only COARSELY, by
-    correlation: the pages of one command share its
-    causation.command_id, but the command's trigger (ReactionDelivery.causation)
-    is not on its events. The exact trigger edge (E -> the commands a
-    policy emitted for it -> their events) is in the traces and
-    logs the coordinators write (OpenTelemetry), not in the store.
-```
-
-Accepted cost: the event store alone answers "what belongs to this
-workflow", but not "which events did this policy's reaction to E
-produce"; that question goes to the traces, whose retention the
-deployment chooses. Rejected commands leave no events, so they do not
-appear (see the attempt-audit sink in the design record).
-
-"Process events", which an older summary called the exact case, were a
-process manager's trigger-caused events (decision 13.2); a process manager
-is a domain since decision 14.31 and records no such events, so the exact
-case is refusal facts' events, as above. (The RPC's comment that held the
-older summary is gone from query.proto, decision 14.109.)
+event E led to is in the result, and every edge is in the store
+(decision 14.127): each event's causation carries its input's id and
+provenance, and a produced provenance names the event that caused the
+input (E, part included). So the chain E -> the inputs a handler sent for
+it -> their events is read from the events alone. Refused commands leave
+no events, so they do not appear.
 
 ## 5. EventStreamService.Subscribe: catch-up, then live
 

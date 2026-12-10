@@ -39,14 +39,11 @@ decode.
 
 ## 2. Typed business refusals
 
-A business rejection is TYPED, always (decision 14.95): its
-refusal object (one of the command's CommandOptions.refuses types, packed
-as an Any) is the key, by its type, and the map, by its fields, so it
-carries no Diagnostic. On the wire it is a gRPC status under the
-message's declared refusal_status, its reason (and so its status message)
-`ANGZARR_REASON_COMMAND_REFUSED`, its ErrorInfo metadata refusal_type the
-object's fully-qualified type, and the object packed in the status
-details.
+A refusal is TYPED, always (decision 14.95): its refusal object (one of
+the command's CommandOptions.refuses types, packed as an Any) is the key,
+by its type, and the map, by its fields, so it carries no Diagnostic. It
+is a business answer, not an error: it travels in an OK answer's refused
+arm, never as a status (decision 14.124).
 
 ## 3. Handler aborts and bugs
 

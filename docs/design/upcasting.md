@@ -1,11 +1,10 @@
 # Upcasting
 
-**Status:** normative (decision 14.39; decisions 14.96, 14.97). Moved from `proto/io/angzarr/v1/upcaster.proto`, which defined no message (decision 14.103); §6 moved from `proto/io/angzarr/component/v1/upcaster.proto`'s and `proto/io/angzarr/handler/v1/upcaster.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.UpcasterService`; the messages are `io/angzarr/handler/v1/upcaster.proto`'s.
+**Status:** normative (decisions 14.39, 14.96, 14.97, 14.123). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`).
 
 The upcaster's service is the component contract's
 (io.angzarr.component.v1.UpcasterService,
-io/angzarr/component/v1/upcaster.proto) and its messages the handler
-layer's (io/angzarr/handler/v1/upcaster.proto; decision 14.78);
+io/angzarr/component/v1/upcaster.proto, its messages beside it);
 what follows is core's (decision 14.64). 
 
 UpcasterService: transforms old event versions to current versions.
@@ -97,8 +96,8 @@ lone payload; §6) is a rule bug, the upcaster's: a bug in decision
 ## 6. The request and the answer
 
 UpcasterService is the upcaster sidecar's one service (decision 14.39).
-Its messages are the handler layer's, under its rule (a request carries
-the books, read-only; docs/design/handler-contract.md §2): the
+Its messages follow the component layer's rule (a request carries the
+books, read-only; [handler-contract.md](handler-contract.md) §2): the
 angzarr-embedded kernel runs a Rust upcaster in process under this same
 contract (decision 14.64).
 

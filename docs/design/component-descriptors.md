@@ -48,18 +48,22 @@ state's type_name, a process manager's starting_types), never a type URL
   name (F8) the name no longer implies the domain (decision 14.101,
   ruled 2026-11-02). Its event-sourced state is generated from the state message's
   descriptor by angzarr-cli, or written by hand to the same rules.
-- **Process manager** (a PM is a domain, decision 14.31). The domain of
-  its own workflow stream is copied from its declaration
-  (ProcessManagerDecl.domain); required (decision 14.101). Its
-  state is as an aggregate's. Its starting_types are the fully-qualified
-  type NAMES of its STARTING inputs (§5).
-- **Policy**: its one source and its one destination. The input_domain is
-  the one domain whose events it reacts to, derived by angzarr-cli from
-  the events it names ([component-options.md](component-options.md) §4;
-  decision 14.78). The output_domain
-  is the one domain its commands and facts go to
-  (PolicyDecl.output_domain, options.proto; decision 14.24); every Output
-  is addressed to it (io.angzarr.handler.v1.Output).
+- **Process manager** (an event handler with its own stream, decision
+  14.118). The domain of its own workflow stream is copied from its
+  declaration (ProcessManagerDecl.domain); required (decision 14.101).
+  Its state is as an aggregate's. Its input_domains are derived from the
+  events it names, as a projector's. Its starting_types are the
+  fully-qualified type NAMES of the events that may start an instance
+  (§5). Its sends are the commands and facts it may send (decision
+  14.126).
+- **Policy**: its sources, its one destination and what it sends. The
+  input_domains are the domains whose events it reacts to, derived by the
+  generator from the events it names
+  ([component-options.md](component-options.md) §4). The output_domain is
+  the one domain its commands and facts go to (PolicyDecl.output_domain,
+  options.proto; decision 14.24); every Output is addressed to it. Its
+  sends are as a process manager's; the coordinator answers an output of
+  another type ANGZARR_REASON_UNDECLARED_OUTPUT.
 - **Projector**: its sources, the domains whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard domain (decision 14.53).
@@ -89,8 +93,7 @@ that has:
 The coordinator owns every descriptor check.
 
 rules_version is the business binary's full version, baked in when it is
-built: the same value the component reports on every answer
-(io.angzarr.handler.v1.HandleResponse.rules_version). Because the
+built: the same value the component reports on every answer. Because the
 coordinator refuses a descriptor with an empty rules_version, a binary
 built without a version is never registered and never delivered to
 ([component-registration.md](component-registration.md) §6 for how the
@@ -106,12 +109,10 @@ the coordinator's to refuse (`ANGZARR_REASON_RULES_VERSION_MISMATCH`,
 ## 5. A process manager's starting types
 
 starting_types are the fully-qualified type NAMES (no type URL prefix:
-"examples.v1.OpenTable", never "/examples.v1.OpenTable") of the command
-and fact types that are the PM's STARTING inputs, copied from its
-declaration's starting_types
-([component-options.md](component-options.md) §9; decision 14.91). The coordinator matches an input by the name its type URL ends
-in, after upcasting (decision 14.41). An input for a root with no
-PM instance is delivered only if its type is listed here; otherwise the
-coordinator dead-letters a fact and refuses a command (ruling B1,
-adapted; decision 14.31; see [process-managers.md](process-managers.md)
-§4).
+"examples.v1.TableOpened", never "/examples.v1.TableOpened") of the event
+types that may START a PM instance, copied from its declaration's
+starting_types ([component-options.md](component-options.md) §9; decision
+14.132). The coordinator matches an event by the name its type URL ends
+in, after upcasting (decision 14.41). An event for a correlation with no
+PM instance is handed over only if its type is listed here
+([process-managers.md](process-managers.md) §4).

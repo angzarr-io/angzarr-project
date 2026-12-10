@@ -62,9 +62,8 @@ The filter is an AIP-160 filter string. Grammar (simple AND-only for v1):
 ```
 
 Recognised fields: domain, correlation_id, reason_code (the reason's
-key, StoredDeadLetter.reason.code; for a refusal entry its implied key,
-ANGZARR_REASON_COMMAND_REFUSED; for a transport why, its type's implied
-key), refusal_type (a refusal entry's type, its Any's fully-qualified
+key, StoredDeadLetter.reason.code; for a transport why, its type's
+implied key; a refusal entry has none), refusal_type (a refusal entry's type, its Any's fully-qualified
 type name), source_component, occurred_after, occurred_before. The
 filter is text, so it is an input boundary: a correlation_id literal is
 the UUID's canonical text (hyphenated 8-4-4-4-12 hex, either case),
@@ -87,30 +86,30 @@ resource itself).
 ## 4. Replay semantics
 
 Same message, same ids. A replay is a redelivery, never a new command: it
-keeps the original command_id, correlation_id and causation (the dead
-letter stores the command, or the reaction, with its ids assigned). If
+keeps the original id, correlation_id and provenance (the dead letter
+stores the command with its ids assigned). If
 the original did apply after all, deduplication answers the replay
 DUPLICATE, so a replay can never apply a command twice (except one whose
 original decision produced no events, which is decided again;
 [identity-and-streams.md](identity-and-streams.md) §7 and §7.5). The replayer
-delivers as a framework component (mTLS identity;
-docs/design/distributed-transport.md §1): a reaction
-(AngzarrDeadLetter.rejected_reaction) is replayed through Deliver,
-keeping its causation (decision 14.79). The replay itself (time,
+sends as a framework component (mTLS identity;
+[distributed-transport.md](distributed-transport.md) §1), so a command an
+event handler sent keeps its produced provenance. The replay itself (time,
 outcome) is recorded in the entry (StoredDeadLetter.replays), not on the
 replayed message; who asked for it goes to the security log.
 
 One replay, as-is (decision 14.101): the entry is re-sent exactly
 as it was dead-lettered, Handling included. A replayed stale command is
-refused again, which is correct; there is no mode that clears its
-expected sequence.
+answered the expected-sequence mismatch again, which is correct; there is
+no mode that clears its expected sequence: resubmit it instead.
 
 Command entries. Published to the command bus and processed as an ASYNC
 command (the coordinator's HandleAsync): the call returns once the
 command is enqueued, not when it is decided; the recorded replay's
 outcome is PENDING until then. There is no hardcoded or per-replay sync
 mode. A replayed command that fails again is retried or dead-lettered
-like any asynchronous command.
+like any asynchronous command; one refused ends the replay FAILED, the
+refusal its why.
 
 There is no age limit: deduplication by command_id is permanent, so an
 entry of any age replays safely.

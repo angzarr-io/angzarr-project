@@ -32,8 +32,8 @@ inline policies (§8).
   it, and commits the policy's position with them (§5). Routing is done in
   one place per transport: angzarr-embedded's kernel in process (its
   `check_outputs` and `ids::policy_command_id`, the one copy), the
-  coordinator's `Deliver` distributed (docs/design/distributed-transport.md
-  §2).
+  policy coordinator distributed, sending through the destination's
+  `Handle` or `Record` (docs/design/distributed-transport.md §2).
 
 Policies move work across domains; anything that does work and reports
 what it found is a projector that records facts. A policy is never a
@@ -333,7 +333,7 @@ durable, and an output is never delivered twice:
 - **Through the outbox, in both** (policies.md §5): the stamped outputs
   are written to the transactional outbox in the same write as the
   policy's position past the trigger, then delivered (distributed,
-  `Deliver`; angzarr-embedded, each a step of its own in its target,
+  the destination's `Handle` or `Record`; angzarr-embedded, each a step of its own in its target,
   through the target's five steps) and cleared; the receiver
   deduplicates by the command id. A crash after the write leaves the
   entries pending: they are relayed when the policy is next served
@@ -460,7 +460,7 @@ The coordinator implements the same trait:
 - **Policy subscriptions**: `PolicyService.React` per owed trigger, the
   outputs checked, addressed and stamped (the same rules and ids as
   angzarr-embedded's kernel), written to the outbox with the checkpoint in
-  one transaction, relayed by `Deliver`, Translate on a business refusal
+  one transaction, relayed through `Handle` or `Record`, Translate on a refusal
   (policies.md §3-5).
 - **Purged streams** are their tombstone events as in §7, read from the
   store like any event; dead letters go to its `DeadLetterStore`.

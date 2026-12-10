@@ -1,6 +1,6 @@
 # The distributed transport: entry points, coordinators, the bus and dead letters
 
-**Status:** normative (decisions 14.37, 14.64; as amended by decisions 14.79, 14.105, 14.107; decision 46, Q3 and Q4). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/command_handler.proto` (the `entry_points` region), `policy.proto`, `projector.proto`, `bus.proto` and `dead_letter.proto` (decision 14.109). The services are `CommandHandlerCoordinatorService`, `PolicyCoordinatorService` and `ProjectorCoordinatorService`; the messages are `bus.proto`'s (`BusEnvelope`, `ClaimCheck`, `PayloadReference`) and `dead_letter.proto`'s (`DeadLetterEnvelope`, `PayloadRetrievalFailed`), all in `io.angzarr.transport.distributed.v1`.
+**Status:** normative (decisions 14.37, 14.64, 14.105, 14.107, 14.119, 14.121). The services are `CommandHandlerCoordinatorService`, `PolicyCoordinatorService` and `ProjectorCoordinatorService`; the messages are `bus.proto`'s (`BusEnvelope`, `ClaimCheck`, `PayloadReference`) and `dead_letter.proto`'s (`DeadLetterEnvelope`, `PayloadRetrievalFailed`), all in `io.angzarr.transport.distributed.v1`.
 
 What only the distributed transport adds around the core books: who may
 call which coordinator RPC, what the policy and projector coordinators do
@@ -13,69 +13,63 @@ docs/design/cloudevents.md.
 
 ## 1. Entry points and framework identity
 
-Clients use Handle, HandleAsync and HandleSync; framework components use
-them too, and alone use Deliver (decision 14.79).
+Clients and framework components alike use Handle, HandleAsync and
+HandleSync for commands and Record and RecordSync for facts (decision
+14.121). Each accepts either provenance, a client's or external one and a
+produced one; there is no framework-only input RPC.
 
-A framework component (a policy coordinator delivering reaction
-commands and refusal facts, the outbox dispatcher, the DLQ replayer, a
-coordinator delivering triggers) authenticates with its mTLS identity,
-issued to framework components only. Only such a caller may call:
+Who may claim produced provenance is the deployment's to enforce, not the
+coordinator's (decision 14.119). The risk a deployment must close: a
+caller that forges a produced provenance reproduces a real event
+handler's derived id, and its input then pre-empts that handler's output
+(the real one is answered DUPLICATE). A deployment that admits callers it
+does not trust restricts produced provenance to framework components,
+authenticated by their mTLS identity, at its gateway or in an
+interceptor.
 
-```text
-  - Deliver, with a ReactionDelivery (its derived command_id, or the
-    refused command's id on a refusal fact, and its causation; the
-    receiving coordinator trusts them from this caller);
-  - PolicyCoordinatorService.Execute, with a caller-supplied
-    trigger EventBook (whose stamping copies the trigger's correlation
-    and EventRef onto the policy's commands and refusal facts).
-```
-
-Any other caller is a client. A client's CommandBook has no field for a
-causation (decision 14.79). A client call to Deliver or to a trigger
-entry point is refused PERMISSION_DENIED: the request is well formed,
-but the caller is not allowed to make it
-(INVALID_ARGUMENT would wrongly tell the caller to fix the message).
-Deployments may still expose the trigger routes over HTTP; the gateway
-forwards the caller's identity, so a client reaching them is refused the
-same way.
+A framework component (an event handler's coordinator, the outbox
+dispatcher, the DLQ replayer, a coordinator delivering triggers)
+authenticates with its mTLS identity, issued to framework components
+only. Only such a caller may call PolicyCoordinatorService.Execute, with a
+caller-supplied trigger EventBook. A client call to a trigger entry point
+is refused PERMISSION_DENIED: the request is well formed, but the caller
+is not allowed to make it (INVALID_ARGUMENT would wrongly tell the caller
+to fix the message). Deployments may still expose the trigger routes over
+HTTP; the gateway forwards the caller's identity, so a client reaching
+them is refused the same way.
 
 Who called, framework or client, goes to the security log, never into
 the data ([identity-and-streams.md](identity-and-streams.md) §8).
 
 ## 2. The policy coordinator: Execute
 
-PolicyCoordinatorService orchestrates policy execution. It calls the
-policy's PolicyService.React once per source event it handles (decision
-46, Q3), checks each answer's outputs (a root, not the trigger's own
-stream, a routable destination, the chain depth; docs/design/policies.md),
-and addresses and stamps each one: the destination
-(PolicyDescriptor.output_domain), the trigger's edition, causation
-(the triggering event's EventRef), command_id (UUIDv5 of the trigger,
-the policy's registered name and the output's index within its
-reaction, commands and facts in one index space;
-[identity-and-streams.md](identity-and-streams.md) §3.2), correlation_id (the trigger's) and the policy's name, as a
-ReactionDelivery (decision 14.79). It records them in the transient outbox
-(docs/design/policies.md §5), delivers them through the destination's
-coordinator (CommandHandlerCoordinatorService.Deliver) as a framework
-component, and retries retryable failures. On a business rejection it
-calls PolicyService.Translate and delivers the fact it answers, through
-the outbox, to the policy's own source stream (the one refusal path,
-docs/design/policies.md §3).
+PolicyCoordinatorService orchestrates policy execution. It hands the
+policy's PolicyService.React one source stream's book at a time, checks
+each answer's outputs (a listed type, a root, not the trigger's own
+stream, a routable destination, the chain depth;
+[policies.md](policies.md) §2), and addresses and stamps each one: the
+destination (PolicyDescriptor.output_domain), the trigger's edition, the
+derived id ([identity-and-streams.md](identity-and-streams.md) §3.2), the
+trigger's correlation_id and produced provenance (the cause, the policy's
+name, the depth). It records them in the transient outbox
+([policies.md](policies.md) §5) and sends each through the destination's
+coordinator, a command as a CommandBook through Handle and a fact as a
+ReferenceBook through Record, retrying retryable failures; a fact is
+retried without end. On a refusal it calls PolicyService.Translate and
+records the fact it answers, through the outbox, on the policy's own
+source stream (the one refusal path, [policies.md](policies.md) §3).
 
-Execute executes the policy over source events: React per event, then
-deliver the stamped outputs to their destinations. The request is the
-source EventBook, and every output is delivered the one way, through the
-transient outbox and Deliver. It is a trigger entry point: callers
-authenticated as framework components only; a client is refused
-PERMISSION_DENIED (§1).
+Execute executes the policy over a source book: React, then send the
+stamped outputs to their destinations, the one way above. It is a trigger
+entry point: callers authenticated as framework components only; a client
+is refused PERMISSION_DENIED (§1).
 
 Execute answers the outputs as the coordinator addressed and stamped
-them, in trigger order and, per trigger, in the policy's order
-(ExecuteResponse, never persisted).
+them, in the policy's order (ExecuteResponse, never persisted).
 
 Credit (docs/design/bus-interface.md §2). The coordinator serves each
 policy subscription at a credit of its instances: at most that many React
-calls at once, and one trigger of a stream at a time, since its checkpoint
+calls at once, and one book of a stream at a time, since its checkpoint
 moves with its outbox entries, in order. A policy scales by streams.
 
 ## 3. The projector coordinator
@@ -101,7 +95,7 @@ recorded only after the affirmative answer (docs/design/projectors.md §4).
 The message bus's envelope (BusEnvelope), and its claim check (decision
 14.64), are what the distributed transport carries between its
 coordinators, wrapping the core books unchanged. Nothing here is ever
-part of a persisted page: EventPage and CommandPage payloads are always a
+part of a persisted page: EventPage, CommandPage and FactPage payloads are always a
 plain google.protobuf.Any, and the event store records the resolved
 payload. The angzarr-embedded kernel never sees an envelope: it hosts a
 bus (the same `Bus` trait as the distributed one, bus-interface.md §12),

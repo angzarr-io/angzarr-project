@@ -180,5 +180,5 @@ Why a file option: proto3 has no constants, an enum value holds a number
 and never a string, and the spec states no constant any other way. A
 custom option is the spec's existing idiom for data a generator reads off
 the descriptor (options.proto's `(component)`, `(command)`, `(fact)`,
-`(event)` and `(refusal_status)`, reasons.proto's `(reason)`), so the constants are a typed message set as
+and `(event)`, reasons.proto's `(reason)`), so the constants are a typed message set as
 that file's option, read the same way, and nothing else on the wire.

@@ -28,8 +28,8 @@ fact delivered is AlarmReached, not a payload the domain hands over.
 
 These are a domain's payloads (layer L0 of decision 46), the scheduler's:
 not core (io.angzarr.v1 holds the coordinator's records and imports
-nothing angzarr), not the handler layer (what any handler kind takes and
-returns), not a component service or a transport. Like any domain's
+nothing angzarr), not a component service and its messages
+(io.angzarr.component.v1), not a transport. Like any domain's
 package it imports only core (for Cover). The scheduler's own state,
 events and (component) declaration are its implementation's, not this
 contract's.
