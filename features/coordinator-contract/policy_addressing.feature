@@ -112,14 +112,12 @@ Feature: Who a policy's output addresses, and the identity it carries
     And the OrderPlaced trigger is dead-lettered with reason ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN as rejected_events, retry_count 0, and an alert is raised
 
   @policy_addressing
-  @C-0737
-  Scenario: A chain of reactions deeper than the coordinator's limit stops at the limit
-    # A limit a coordinator may enforce, read from each input's causation
-    # depth (a caller's input at depth 0). Each reaction
-    # addresses another order: a policy never addresses its trigger's own
-    # stream (C-0784; decision 14.71).
-    Given a coordinator whose chain depth limit is 8
-    And a policy "OrderToOrder" translating from "order" to "order" whose business code answers every ItemAdded event with an AddItem command for another order, a new one each time
+  @C-1059
+  Scenario: A deep chain of reactions is never stopped by its depth, only measured
+    # No step cap and no depth limit (rule A21): cycles are found by the
+    # generator's static check, and a runaway shows in the depth measure.
+    Given a policy "OrderToOrder" translating from "order" to "order" whose business code answers every ItemAdded event with an AddItem command for another order, a new one each time
     When an AddItem command for "order" "order-1" is handled
-    Then the reaction at depth 9 is not sent
-    And the ItemAdded event that triggered it is dead-lettered with reason ANGZARR_REASON_CHAIN_TOO_DEEP and arg limit "8" as rejected_events, retry_count 0, and an alert is raised
+    Then the reaction at depth 9 is sent like the first
+    And the coordinator's causation-depth measure records 9 for "order"
+    And nothing is dead-lettered for the chain's depth
