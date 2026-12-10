@@ -17,11 +17,13 @@ Feature: Policy facts - a policy emits what its destination declares
   its correlation the trigger's. A fact cannot be refused. One that cannot
   be recorded is answered a status, and the policy retries it without end:
   it is logged, and it holds the policy's position on its source stream
-  until it is recorded (decision 14.120; position-tracker ruling Q2). Two
-  ruled exceptions (the owner's rulings Q4 and Q9, 2026-12-09): a fact the
-  destination answers INVALID_ARGUMENT, malformed, is dead-lettered, since
-  sending it again can never succeed; and one answered ANGZARR_REASON_EDITION_ENDED is
-  logged and skipped (edition_forks.feature). A policy may address its own domain, at
+  until it is recorded (decision 14.120; position-tracker ruling Q2). The
+  one ruled exception (the owner's ruling Q4, 2026-12-09): a fact answered
+  ANGZARR_REASON_EDITION_ENDED is logged and skipped (edition_forks.feature).
+  A fact Record rejects as malformed is not a failure to retry but the
+  policy's bad output: its trigger follows the policy's bug rule, as any
+  output its destination refuses as a bug (C-0978), and the fact itself is
+  never dead-lettered. A policy may address its own domain, at
   another root, never its trigger's own stream (decision 14.71).
   The correlation ids below are UUIDs, as in every scenario (decision
   14.18).
@@ -65,14 +67,16 @@ Feature: Policy facts - a policy emits what its destination declares
 
   @policy_facts
   @C-1068
-  Scenario: A policy's fact its destination answers as malformed is dead-lettered with its trigger
-    # The owner's ruling Q9: a malformed fact can never be recorded, so it
-    # is not retried; every surveyed system dead-letters it.
+  Scenario: A policy's fact that Record rejects as malformed is the policy's bug, handled by its bug setting
+    # The owner's ruling Q9, reframed: the policy produced bad output, so
+    # its trigger follows the bug rule as C-0978's does; the fact is never
+    # dead-lettered.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
-    And "inventory"'s coordinator answers the StockHoldRequested fact INVALID_ARGUMENT as malformed
+    And "inventory"'s coordinator rejects the StockHoldRequested fact INVALID_ARGUMENT as malformed
     When an OrderPlaced event is recorded for order "order-1"
-    Then the fact is not sent again
+    Then the policy's step fails as a bug in the policy, and the fact is not sent again
     And the OrderPlaced trigger is dead-lettered as rejected_events with the destination's reason, and an alert is raised
+    And no dead letter holds the StockHoldRequested fact
     And the policy "OrderToInventory"'s position on order "order-1" follows its bug setting
 
   @policy_facts

@@ -15,8 +15,8 @@ Feature: Recording facts
   never a business answer: the sender is answered an error status and
   SHOULD retry (decision 14.120). angzarr dead-letters no fact a caller
   sends and keeps no state about one that failed; the sender keeps the
-  state and notices. (An event handler's fact answered malformed is the
-  stated exception: policy_facts.feature.) The coordinator logs enough to diagnose each failure.
+  state and notices. (An event handler's fact rejected as malformed is the
+  handler's bug, handled by its bug setting: policy_facts.feature.) The coordinator logs enough to diagnose each failure.
 
   Sequences are 0-based: an aggregate with N events has next_sequence N.
 
