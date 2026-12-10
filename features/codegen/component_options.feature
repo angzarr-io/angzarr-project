@@ -469,3 +469,49 @@ Feature: Component declarations - lint warnings and errors
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
     And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.StockUnavailable"
+
+  @root_field
+  @C-1100
+  Scenario: An output whose type marks a root field is sent with no root: its root is derived from the field
+    # The owner's ruling R9 (2026-12-10): rooted_by lives in the proto, as
+    # the (root) field option, so the generator can type roots. A natural
+    # key names its stream by compute_root under the type's aggregate.
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
+    And "inventory.ReserveStock"'s string field "sku" is marked (root)
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    When the handler interfaces are generated
+    Then the reaction of "OrderToInventory" sends a ReserveStock with no root argument
+    And the generated code addresses it to the root compute_root("inventory", its sku)
+
+  @root_field
+  @C-1101
+  Scenario Outline: An output whose type marks no root field takes a typed root of its aggregate, never bytes
+    # A root names a stream of one aggregate; a typed root cannot be
+    # handed to another aggregate's output.
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with <input> "inventory.<message>" marking no root field
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.<message>"
+    When the handler interfaces are generated
+    Then the reaction of "OrderToInventory" sends a <message> with a root of the "inventory" aggregate's root type
+    And the root type is built from a UUID or from a natural key under "inventory"
+    And sending it with another aggregate's root, or with raw bytes, does not compile
+
+    Examples:
+      | input   | message            |
+      | command | ReleaseStock       |
+      | fact    | StockHoldRequested |
+
+  @root_field
+  @C-1102
+  Scenario Outline: A root field the generator cannot derive a root from fails generation
+    Given an aggregate component "InventoryState" owning aggregate "inventory"
+    And <declaration>
+    When the handler interfaces are generated
+    Then generation fails naming the message and the field
+
+    Examples:
+      | declaration                                                                                     |
+      | a command "inventory.ReserveStock" whose fields "sku" and "warehouse" are both marked (root)     |
+      | a command "inventory.ReserveStock" whose int64 field "sku" is marked (root)                      |
+      | a command "inventory.ReserveStock" whose repeated string field "skus" is marked (root)           |
+      | a command "inventory.ReserveStock" whose string field "sku", a member of a oneof, is marked (root) |
+      | an event "inventory.StockReserved" whose string field "sku" is marked (root)                     |

@@ -128,3 +128,18 @@ Feature: The generated component descriptor
     And a projector "projector-billing" whose (event) entries name "order.OrderPlaced" and "payment.PaymentCaptured"
     When the component's descriptor is generated
     Then its projector arm lists input_aggregates "order" and "payment"
+
+  @descriptor @root_field
+  @C-1103
+  Scenario: An aggregate's descriptor names each input's root field, by number and kind
+    # The coordinator is business-blind: it reads the root field from the
+    # payload by its number, and derives the root by its kind (decision
+    # 14.150).
+    Given an aggregate component "InventoryState" owning aggregate "inventory"
+    And a command "inventory.ReserveStock" whose string field "sku", number 1, is marked (root)
+    And a fact "inventory.StockCounted" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root)
+    And a command "inventory.ReleaseStock" marking no root field
+    When the component's descriptor is generated
+    Then its aggregate arm lists command "inventory.ReserveStock" with root field number 1, kind NATURAL_KEY
+    And fact "inventory.StockCounted" with root field number 3, kind UUID
+    And command "inventory.ReleaseStock" with no root field
