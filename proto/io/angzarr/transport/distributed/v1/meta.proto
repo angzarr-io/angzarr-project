@@ -34,8 +34,10 @@ service EditionAdminService {
   rpc ListEditions(ListEditionsRequest) returns (ListEditionsResponse) {
     option (google.api.http) = {get: "/v1/admin/editions"};
   }
-  // End an edition: append an EditionEnded to each of its forked streams,
-  // found by their fork events; nothing is removed (decision 14.129).
+  // End an edition: append an EditionEnded to each of its forked streams
+  // not yet ended; nothing is removed (decision 14.129). Idempotent per
+  // stream; OK only when every stream has ended, else UNAVAILABLE and the
+  // caller calls again.
   // docs/design/edition-meta-events.md §4 and §5.
   rpc EndEdition(EndEditionRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {

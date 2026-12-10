@@ -71,7 +71,8 @@ sequence.
 Violations are refused loudly, never silently ignored. Each of these is
 malformed, refused at step 1, before deduplication or business code:
 
-- a page with no provenance arm;
+- a page with no provenance arm, a command's or a fact's alike
+  (INVALID_ARGUMENT; the owner's ruling Q10);
 - an event handler's output with no root, whatever its target (INTERNAL
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args domain and command_type;
   decision 14.36), refused by the handler's coordinator;
@@ -91,8 +92,11 @@ coordinator RPC (HandleAsync included: it validates before enqueueing),
 and an input in an edition to a stream with no fork there
 FAILED_PRECONDITION `ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load,
 before business code ([edition-meta-events.md](edition-meta-events.md)
-§2). An event handler's malformed output is that handler's bug: its
-trigger is dead-lettered and alerted, and the output never delivered.
+§2), and an input to a stream whose edition has ended
+FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An event handler's
+malformed output is that handler's bug: its trigger is dead-lettered and
+alerted, and the output never delivered; a fact so answered by its
+destination is the same ([command-handling.md](command-handling.md) §3).
 
 A command refused at validation never reaches the DLQ with a minted id:
 it has none ([dead-letters.md](dead-letters.md) §2).
@@ -215,8 +219,10 @@ events that flag it, e.g. a payment received for an unknown order). A fact
 that is not recorded (its handler failed, or the store or the handler was
 unavailable, or the race re-run cap was reached) is answered a status:
 its sender SHOULD retry, and the coordinator logs enough to diagnose each
-failure. Angzarr never dead-letters a fact and keeps no state about one it
-did not record (decision 14.120); a fact an event handler sent is retried
+failure. Angzarr does not dead-letter a fact and keeps no state about one
+it did not record (decision 14.120), but for the two ruled exceptions of
+[command-handling.md](command-handling.md) §3 (an event handler's fact
+answered malformed, or ANGZARR_REASON_EDITION_ENDED); a fact an event handler sent is retried
 by that handler's coordinator without end, holding the source stream's
 position. The framework deduplicates on the fact_id, per addressed stream,
 before the handler runs, so a resent fact is recorded once.

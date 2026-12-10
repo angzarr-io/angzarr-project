@@ -54,6 +54,14 @@ edition created should be an error").
 - The same rule refuses an input in an edition that was never created:
   no stream of it holds an `EditionCreated`.
 
+An input in X to a stream whose `EditionEnded` is written is answered
+FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED` (args `stream`,
+`edition`), checked per stream when it is loaded, before business code
+(the owner's ruling Q4, 2026-12-09). A client is answered it; an event
+handler's command is dead-lettered with it; an event handler's fact so
+answered is logged and skipped, a ruled exception to facts not being
+dropped ([command-handling.md](command-handling.md) §3).
+
 A query or subscription of a stream not forked in X reads main's version
 (identical so far) and forks nothing. A query or subscription naming an
 edition no stream is forked in is refused NOT_FOUND.
@@ -85,7 +93,16 @@ append-only and works in the default build, which has no purge.
 `EditionAdminService.EndEdition` enumerates X's forked streams from their
 `EditionCreated` events, as `ListEditions` reads them, and appends one
 `EditionEnded` meta-event to each. Nothing is removed, nothing is
-appended to main, and no policy is called for the ending.
+appended to main, and no policy is called for the ending. Only X's
+streams are touched.
+
+It is idempotent per stream and all or retry (the owner's ruling Q5,
+2026-12-09): a stream already ended is a no-op; a stream whose append
+fails is retried within the call; EndEdition answers OK only when every
+one of X's streams holds its `EditionEnded`, in one transaction where the
+store allows, and otherwise UNAVAILABLE
+`ANGZARR_REASON_STORE_UNAVAILABLE`, keeping what it ended, and the caller
+calls again.
 
 Purging an ended edition's rows (its `EditionEnded`s included) is future
 work under the `purge` feature, not part of this contract.
@@ -139,15 +156,19 @@ events (no record is kept anywhere else, and main is never read for it).
 
 EndEdition ends an edition by enumeration, as §4 describes (decision
 14.129): it finds every stream forked in it by its EditionCreated, as
-ListEditions does, and appends an EditionEnded to each. Main is never
-touched. The name is required and non-empty.
+ListEditions does, and appends an EditionEnded to each not yet ended
+(§4). Main is never touched. The name is required and non-empty.
 
 ```text
   INVALID_ARGUMENT  name is empty (a name is required; main is unnamed
                     and can never be ended);
   NOT_FOUND         the edition is unknown (no stream of it is
-                    forked).
+                    forked);
+  UNAVAILABLE       some stream could not be ended within the call
+                    (ANGZARR_REASON_STORE_UNAVAILABLE): call again.
 ```
+
+An edition already ended is answered OK and nothing is written.
 
 ## 6. An edition is core, and part of stream identity
 

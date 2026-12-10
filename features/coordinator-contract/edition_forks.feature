@@ -308,7 +308,7 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-1066
-  Scenario Outline: An input to a stream whose edition has ended is answered EDITION_ENDED before business code
+  Scenario Outline: An input to a stream whose edition has ended is answered ANGZARR_REASON_EDITION_ENDED before business code
     # Checked per stream (the owner's ruling Q4, 2026-12-09).
     Given "table" "t-1" is forked into edition "what-if" and its EditionEnded is written
     When <input> arrives at "table" "t-1" in edition "what-if"

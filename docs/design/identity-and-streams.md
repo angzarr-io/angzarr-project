@@ -463,9 +463,9 @@ Accepted costs (decision 12.2):
 ### 7.6 Refusals and failures leave nothing
 
 A refused command, or an input answered a status, writes no event, so a
-retry with the same id runs business code again. A fact is never
-dead-lettered: its sender resends it, and the resend is recorded once
-(decision 14.120).
+retry with the same id runs business code again. A fact's sender resends
+it, and the resend is recorded once (decision 14.120; the exceptions are
+[command-handling.md](command-handling.md) §3's).
 
 ## 8. Who did it: the security log
 

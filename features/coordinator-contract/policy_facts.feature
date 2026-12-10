@@ -20,7 +20,7 @@ Feature: Policy facts - a policy emits what its destination declares
   until it is recorded (decision 14.120; position-tracker ruling Q2). Two
   ruled exceptions (the owner's rulings Q4 and Q9, 2026-12-09): a fact the
   destination answers INVALID_ARGUMENT, malformed, is dead-lettered, since
-  sending it again can never succeed; and one answered EDITION_ENDED is
+  sending it again can never succeed; and one answered ANGZARR_REASON_EDITION_ENDED is
   logged and skipped (edition_forks.feature). A policy may address its own domain, at
   another root, never its trigger's own stream (decision 14.71).
   The correlation ids below are UUIDs, as in every scenario (decision

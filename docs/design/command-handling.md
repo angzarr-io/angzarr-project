@@ -107,11 +107,24 @@ four (decision 14.37):
               whoever gives up when the retries are spent reports it: the
               dead letter's reason, or a caller's last answer.
 ```
-A fact is never dead-lettered (decision 14.120): whatever the status, the
-fact was not recorded, its sender retries, and the coordinator logs the
+A fact is not dropped (decision 14.120): whatever the status, the fact
+was not recorded, its sender retries, and the coordinator logs the
 failure; a fact an event handler sent is retried by its coordinator
-without end. None of these statuses reaches an event handler's Translate,
-which receives refusals only.
+without end. Two ruled exceptions, for a fact an event handler sent (the
+owner's rulings Q4 and Q9, 2026-12-09):
+
+```text
+  - answered INVALID_ARGUMENT, malformed: sending it again can never
+    succeed, so it is not retried; its trigger is dead-lettered as
+    rejected_events with the destination's reason, alerted, and the
+    handler's position follows its bug setting (on_policy_bug);
+  - answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED: the
+    edition is over, so it is logged and skipped, neither retried nor
+    dead-lettered, and the position moves past its trigger.
+```
+
+None of these statuses reaches an event handler's Translate, which
+receives refusals only.
 
 The retryable statuses are not interchangeable: UNAVAILABLE means resend;
 DEADLINE_EXCEEDED means resend only if the call is idempotent (an input

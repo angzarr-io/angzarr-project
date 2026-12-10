@@ -452,6 +452,10 @@ GetDeadLetter or ReplayDeadLetter given an id (`id`) with no entry. NOT_FOUND. N
 
 ListDeadLetters given a filter or page token (`field`, "filter" or "page_token") that does not parse. INVALID_ARGUMENT. Never a dead letter's reason.
 
+### 10.29 `ANGZARR_REASON_EDITION_ENDED`
+
+An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is written ([edition-meta-events.md](edition-meta-events.md) §2; the owner's ruling Q4, 2026-12-09), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3).
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

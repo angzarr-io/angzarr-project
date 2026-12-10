@@ -381,4 +381,11 @@ enum AngzarrReason {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
+  // Raised by the coordinator.
+  // An input to a stream (`stream`) whose edition (`edition`) has ended.
+  // docs/design/reason-keys.md §10.29.
+  ANGZARR_REASON_EDITION_ENDED = 46 [(reason) = {
+    args: ["stream", "edition"]
+    grpc_status: FAILED_PRECONDITION
+  }];
 }

@@ -320,6 +320,7 @@ class CheckReasonKeysTest(unittest.TestCase):
         self.assertEqual(
             sorted(crk.STREAM_KEYS),
             [
+                "ANGZARR_REASON_EDITION_ENDED",
                 "ANGZARR_REASON_EDITION_NOT_FORKED",
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
                 "ANGZARR_REASON_PM_NO_INSTANCE",
@@ -342,6 +343,8 @@ class CheckReasonKeysTest(unittest.TestCase):
         pinned = {
             "ANGZARR_REASON_EDITION_NOT_FORKED": ("FAILED_PRECONDITION", ["stream", "edition"]),
             "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER": ("INTERNAL", ["stream", "command_type"]),
+            # the owner's ruling Q4, 2026-12-09
+            "ANGZARR_REASON_EDITION_ENDED": ("FAILED_PRECONDITION", ["stream", "edition"]),
         }
         self.assertEqual(sorted(crk.PINNED_STATUS), sorted(pinned))
         self.assertEqual(sorted(crk.PINNED_ARGS), sorted(pinned))
