@@ -54,17 +54,17 @@ Feature: Blackjack on a deployed cluster
   # Two callers at once
   # ==========================================================================
   # Rule: N/A — framework concurrency (a per-stream optimistic append, a lost
-  # race re-run on the new head, and the expected-sequence check; decisions
-  # 14.92 and 14.94) over the deployed cluster
+  # race re-run on the new head, and the expected-sequence check under the
+  # command's conflict mode; decision 14.122) over the deployed cluster
 
   @concurrency @cluster
-  @EA-0022
+  @EA-0051
   Scenario: A second bet for the same seat is refused by the table itself
     Given "Alice" sits at seat 0 of table "Main" with a stack of 500
     And two bets of 20 at seat 0 were prepared, stating no expected sequence
     When both bets are sent at once
     Then exactly one bet of 20 is placed at seat 0
-    And the other is refused FAILED_PRECONDITION with a typed refusal io.angzarr.examples.v1.AlreadyBet for seat 0
+    And the other is answered refused, carrying the typed refusal io.angzarr.examples.v1.AlreadyBet for seat 0
 
   @concurrency @cluster
   @EA-0023
@@ -76,7 +76,7 @@ Feature: Blackjack on a deployed cluster
 
   # Rule: AHR-10
   @concurrency @cluster
-  @EA-0024
+  @EA-0052
   Scenario: Two hits for one hand at the same moment deal exactly one card
     # Seed 1 deals "Alice" 7♦ 4♦ against a dealer showing 9♣.
     Given "Alice" sits at seat 0 of table "Main" opened with shoe seed 1
@@ -84,7 +84,7 @@ Feature: Blackjack on a deployed cluster
     And two hits for seat 0 were prepared, each stating the table's current next sequence as its expected sequence
     When both hits are sent at once
     Then exactly one of the hits deals a card to seat 0, the 8♦
-    And the other is refused FAILED_PRECONDITION with a typed refusal io.angzarr.v1.ExpectedSequenceMismatch whose head is past its expected sequence, and may be re-read and resent
+    And the other fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, its actual past its expected, and may be re-read and resent
 
   # ==========================================================================
   # Buy-ins across two services

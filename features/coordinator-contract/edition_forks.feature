@@ -8,15 +8,17 @@ Feature: Editions are explicit per-stream forks
   cover names the edition; EditionCreated itself holds nothing (decisions
   14.86 and 14.107). (D, X, R) reads main's events below the fork point,
   then X's own. There is no automatic propagation: a command or fact in X,
-  from a client or a policy, to a stream with no EditionCreated in X is
-  refused FAILED_PRECONDITION ANGZARR_REASON_EDITION_NOT_FORKED before
-  business code runs (decision 14.107). A meta-event is its own arm of an
-  EventPage's body, never a domain event (decision 14.106). There is no
-  edition registry: an edition is listed while any fork event of it
-  exists. DeleteEdition enumerates the edition's forked streams by their
-  EditionCreated events and removes each stream's rows directly: nothing
-  is appended and nothing propagates (decision 14.107). Main knows nothing
-  of an edition (docs/design/edition-meta-events.md).
+  from a client or an event handler, to a stream with no EditionCreated in
+  X is answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_NOT_FORKED
+  before business code runs (decision 14.107), a status. A meta-event is
+  its own arm of an EventPage's body, never a domain event (decision
+  14.106). There is no edition registry: an edition is listed while any
+  fork event of it exists. Editions END; they are never deleted (decision
+  14.129): EndEdition enumerates the edition's forked streams by their
+  EditionCreated events and appends one EditionEnded meta-event to each,
+  which is how event handlers learn the edition is over. Nothing is
+  removed and nothing is written to main. Main knows nothing of an edition
+  (docs/design/edition-meta-events.md).
 
   Background:
     Given a "player" aggregate "p-1" with 5 events on the main timeline
@@ -103,38 +105,39 @@ Feature: Editions are explicit per-stream forks
   @editions
   @C-0630
   Scenario: A policy's command to a stream not forked in the edition is dead-lettered, never translated
-    # A failed delivery like any other: the framework's key, not a typed
-    # refusal, so it never reaches Translate (decision 14.107).
+    # A status, not a refusal, so it never reaches Translate (decisions
+    # 14.107, 14.124).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     When "player" "p-1" records PlayerReady in edition "what-if"
     Then the SeatPlayer command is refused at "table" "t-1" before business code, with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And it is dead-lettered as a rejected reaction with that reason, and an alert is raised
+    And it is dead-lettered as rejected_command with that reason, and an alert is raised
     And the policy's Translate is never called
     And "table" "t-1" holds no event in edition "what-if"
 
   @editions
-  @C-0781
-  Scenario: A policy's fact to a stream not forked in the edition is dead-lettered, never recorded
-    # A policy emits the facts its destination declares (decision 14.69);
-    # the not-forked rule refuses a fact as it does a command (decision
-    # 14.107).
+  @C-1051
+  Scenario: A policy's fact to a stream not forked in the edition is retried and logged, never dead-lettered
+    # A fact is never dead-lettered (decision 14.120): it holds the policy's
+    # position until it is recorded.
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
     When "player" "p-1" records PlayerReady in edition "what-if"
-    Then the PlayerArrived fact is dead-lettered as a rejected reaction with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if", and an alert is raised
+    Then Record answers the PlayerArrived fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
+    And the policy's coordinator logs the failure and retries the fact
+    And nothing is dead-lettered
+    And "PlayerToTable"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
     And "table" "t-1" holds no event in edition "what-if"
 
   @editions
   @C-0639
   Scenario: A process manager's instance stream is forked like any domain's
-    Given a process manager "BuyIn" owning domain "buy-in" with an instance at root "0192a6b0-0000-7000-8000-000000000030"
-    And a policy "PlayerToBuyIn" that sends a command to "buy-in" "0192a6b0-0000-7000-8000-000000000030" on PlayerReady
+    Given a process manager "BuyIn" owning domain "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000030"
     And "player" "p-1" is forked into edition "what-if"
     And ForkStream has forked "buy-in" "0192a6b0-0000-7000-8000-000000000030" into edition "what-if"
-    When "player" "p-1" records PlayerReady in edition "what-if"
-    Then the command is handled by the process manager in edition "what-if"
+    When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000030"
+    Then the process manager handles it in edition "what-if"
     And "buy-in" "0192a6b0-0000-7000-8000-000000000030" in edition "what-if" holds exactly one EditionCreated event, the one ForkStream wrote
 
   @editions
@@ -150,7 +153,6 @@ Feature: Editions are explicit per-stream forks
       | input                                                                                     |
       | a client sends a command to "table" "t-9" in edition "what-if", which has no fork there   |
       | a client sends a fact to "table" "t-9" in edition "what-if", which has no fork there      |
-      | a policy's command arrives at "table" "t-1" in edition "gone", which has been deleted     |
 
   @editions
   @C-0635
@@ -165,7 +167,6 @@ Feature: Editions are explicit per-stream forks
     Examples:
       | history                                                                      |
       | no fork event of edition "what-if" exists anywhere                           |
-      | edition "what-if" was forked and then deleted with DeleteEdition             |
 
   @editions
   @C-0634
@@ -204,15 +205,24 @@ Feature: Editions are explicit per-stream forks
     And it carries an EventMeta like any persisted page
 
   @editions @meta_events
-  @C-0655
-  Scenario: Policies and handlers never see a meta-event
+  @C-1052
+  Scenario: No business code is handed an EditionCreated
     Given a policy "PlayerToTable" with a handler for every "player" event
     And a projector with a handler for every "player" event
     When ForkStream forks "player" "p-1" into edition "what-if"
     And "player" "p-1" is loaded in edition "what-if" for a command
-    Then the system layer delivers the EditionCreated to no policy, process manager, aggregate or projector handler
-    And business code is handed only pages of the event arm
+    Then the EditionCreated is handed to no policy, process manager, aggregate or projector
     And the router is never given it
+
+  @editions @meta_events
+  @C-1053
+  Scenario: An event handler is handed the EditionEnded of each forked stream it follows
+    # It is how event handlers learn the edition is over (decision 14.129).
+    Given a projector "PlayerBoard" following "player" events
+    And "player" "p-1" is forked into edition "what-if"
+    When EndEdition ends "what-if"
+    Then "PlayerBoard" is handed the EditionEnded of "player" "p-1" in edition "what-if", in the page's meta_event arm
+    And no aggregate is handed it
 
   @editions @meta_events
   @C-0815
@@ -237,104 +247,39 @@ Feature: Editions are explicit per-stream forks
     Then the answer lists edition "what-if" with forks the EventRefs of "player" "p-1" at sequence 5 and "table" "t-1" at sequence 3, both in edition "what-if"
 
   # ---------------------------------------------------------------
-  # Deletion by enumeration (decision 14.107)
+  # Ending by enumeration (decision 14.129)
   # ---------------------------------------------------------------
 
-  # C-0637 (a delete recorded after the in-flight work before it) is
-  # retired: a deletion records no event and waits on nothing; work in
-  # flight that reaches a removed stream is refused (C-0647; decision
-  # 14.107).
-
   @editions
-  @C-0644
-  Scenario: DeleteEdition removes every forked stream's rows directly, appending nothing
-    Given "player" "p-1" is forked into edition "what-if"
-    And "table" "t-1" is forked into edition "what-if"
-    When DeleteEdition deletes "what-if"
-    Then it finds "player" "p-1" and "table" "t-1" by their EditionCreated events in edition "what-if"
-    And it removes each stream's rows of edition "what-if": its events, the fork event included, snapshots, projector output, outbox entries and positions
-    And no event is appended to any stream for the deletion
-    And no policy is called for the deletion
-    And DeleteEdition answers once both streams are removed
-    And ListEditions no longer lists edition "what-if"
-
-  @editions
-  @C-0646
-  Scenario: Every forked stream is removed, whether or not a policy flow leads to it
+  @C-1054
+  Scenario: EndEdition appends an EditionEnded to every forked stream, and removes nothing
     Given "player" "p-1" is forked into edition "what-if"
     And "table" "t-9" was forked into edition "what-if" with ForkStream, and no policy flow leads to it from "player"
-    When DeleteEdition deletes "what-if"
-    Then the rows of "player" "p-1" in edition "what-if" are removed
-    And the rows of "table" "t-9" in edition "what-if" are removed
-    And ListEditions no longer lists edition "what-if"
-
-  # C-0645 (a stream's rows never removed before its EditionDeleted has
-  # propagated onward) is retired: EditionDeleted is deleted and nothing
-  # propagates (decision 14.107).
+    When EndEdition ends "what-if"
+    Then it finds "player" "p-1" and "table" "t-9" by their EditionCreated events in edition "what-if"
+    And each stream in edition "what-if" gains one page whose meta_event arm holds an EditionEnded in its ended arm
+    And no row of either stream is removed
+    And no policy is called for the ending
 
   @editions
-  @C-0816
-  Scenario: Deleting an edition that does not exist is refused NOT_FOUND
+  @C-1055
+  Scenario: Ending an edition that does not exist is refused NOT_FOUND
     Given no fork event of edition "what-if" exists anywhere
-    When DeleteEdition deletes "what-if"
+    When EndEdition ends "what-if"
     Then the request is refused NOT_FOUND
-    And nothing is removed
+    And nothing is written
 
-  @editions
-  @C-0641
-  Scenario: A removal that fails is dead-lettered and alerted, and the delete still answers
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And the edition store keeps refusing to remove the rows of "player" "p-1" in edition "what-if"
-    When DeleteEdition deletes "what-if"
-    Then the removal of "player" "p-1" is retried under the retry cap
-    And it is then dead-lettered with failed_edition_removal the cover of "player" "p-1" in edition "what-if"
-    And the dead letter's reason is ANGZARR_REASON_EDITION_REMOVAL_FAILED with stream "player" "p-1" in edition "what-if", edition "what-if", attempts and cause
-    And its retry_count is the retries after the first attempt
-    And an alert is raised
-    And the rows of "table" "t-1" in edition "what-if" are removed
-    And DeleteEdition answers once every stream is removed or so dead-lettered
-
-  @editions
-  @C-0640
-  Scenario: After a delete, a later arrival in the edition is refused and re-creates nothing
-    Given edition "what-if" was deleted and no row of it remains
-    When a policy command in edition "what-if" arrives at "table" "t-1"
-    Then the command is refused before business code with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And it is dead-lettered as a rejected reaction with that reason, and an alert is raised
-    And "table" "t-1" holds no event in edition "what-if"
-    And ListEditions does not list edition "what-if"
-    And only ForkStream can bring the name "what-if" back
-
-  @editions
-  @C-0647
-  Scenario: Work in flight that reaches a removed stream is refused not-forked
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And "player" "p-1" recorded PlayerReady in edition "what-if", and its SeatPlayer is still in the policy's outbox
-    When DeleteEdition deletes "what-if", removing "table" "t-1" in edition "what-if"
-    And the SeatPlayer command then arrives at "table" "t-1" in edition "what-if"
-    Then it is refused before business code with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And it is dead-lettered as a rejected reaction with that reason, and an alert is raised
-    And "table" "t-1" holds no event in edition "what-if"
-
-  # C-0652 (the system layer creating a stream in the edition when a
-  # policy's command arrives) is retired: there is no automatic fork; an
-  # arrival at an unforked stream is refused (C-0630; decision 14.107).
-
-  # C-0653 (the system layer propagating a deletion along the streams the
-  # policies reached) is retired: deletion is by enumeration and
-  # propagates nothing (C-0644; decision 14.107).
-
-  # ---------------------------------------------------------------
+    # ---------------------------------------------------------------
   # Main knows nothing (decision 14.32)
   # ---------------------------------------------------------------
 
   @editions
-  @C-0642
-  Scenario Outline: Creating and deleting an edition leaves main byte-for-byte unchanged
+  @C-1056
+  Scenario Outline: Creating and ending an edition leaves main byte-for-byte unchanged
     Given a snapshot of main's <part> for "player" "p-1" and "table" "t-1"
     When ForkStream forks "player" "p-1" and "table" "t-1" into edition "what-if"
     And "player" "p-1" records PlayerReady in edition "what-if", and "table" "t-1" handles its SeatPlayer there
-    And DeleteEdition deletes "what-if" and the deletion completes
+    And EndEdition ends "what-if"
     Then main's <part> are byte-for-byte unchanged
 
     Examples:
@@ -345,12 +290,12 @@ Feature: Editions are explicit per-stream forks
       | projections                     |
 
   @editions
-  @C-0643
+  @C-1057
   Scenario: Edition lifecycle is never written to, or read from, main
     When ForkStream forks "player" "p-1" into edition "what-if"
     And ListEditions is called
-    And DeleteEdition deletes "what-if"
-    Then no EditionCreated event exists on any main stream
+    And EndEdition ends "what-if"
+    Then no EditionCreated or EditionEnded event exists on any main stream
     And no main stream gained any event
     And ListEditions and the existence check read only the edition store
     And main's coordinators, projectors and readers received nothing about edition "what-if"

@@ -7,11 +7,12 @@ Feature: Executing commands against aggregates
   14.107); these are named after the coordinator RPCs HandleAsync, Handle
   and HandleSync. No mode waits for policies or process managers.
 
-  "At sequence N" sets the command's expected sequence (Handling): the
-  coordinator refuses a set expected sequence other than the stream's head,
-  behind or ahead alike, before business code runs, with its typed refusal
-  ExpectedSequenceMismatch, FAILED_PRECONDITION (decision 14.94). There is
-  no conflict resolution (decision 14.92).
+  "At sequence N" sets the command's expected sequence (Handling). Under
+  the default conflict mode, STRICT, the coordinator answers a set expected
+  sequence other than the stream's head, behind or ahead alike, ABORTED
+  ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, before business code runs
+  (decision 14.122): a status, so the client re-reads and decides again. A
+  refusal, by contrast, is the business's answer, OK (decision 14.124).
 
   Without command execution, the system cannot accept user actions or
   change aggregate state.
@@ -52,29 +53,36 @@ Feature: Executing commands against aggregates
   # ==========================================================================
 
   # docs:start:client_concurrency
-  @C-0194
-  Scenario: Sending a command at the wrong sequence is refused
+  @C-1023
+  Scenario: Sending a command at the wrong sequence fails with the mismatch
     Given an aggregate "orders" with root "order-002" at sequence 5
     When I send a command at sequence 3
-    Then the command is refused FAILED_PRECONDITION with an ExpectedSequenceMismatch naming expected 3 and head 5
+    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "3" and actual "5"
 
-  @C-0195
+  @C-1024
   Scenario: Only one of two concurrent writes can land
     Given an aggregate "orders" with root "order-003" at sequence 0
     When two commands are sent concurrently at sequence 0
     Then one command is accepted
-    And the other is refused FAILED_PRECONDITION with an ExpectedSequenceMismatch naming expected 0 and head 1
+    And the other fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "0" and actual "1"
 
-  @C-0196
+  @C-1025
   Scenario: Retrying at the current sequence after a stale write succeeds
-    # The first attempt is refused by the coordinator, never by business
-    # code (decision 14.94).
+    # The first attempt fails at the coordinator, never in business code.
     Given an aggregate "orders" with root "order-004" at sequence 5
     When I send a command at sequence 3
-    Then the command is refused FAILED_PRECONDITION with an ExpectedSequenceMismatch naming expected 3 and head 5
+    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "3" and actual "5"
     When I look up the current sequence for "orders" root "order-004"
     And I retry the command at that sequence
     Then the command is accepted
+
+  @C-1026
+  Scenario: A refused command is an answer, not an error
+    # Decision 14.124: the business answered, so the call succeeds.
+    Given an aggregate "orders" with root "order-008" that is closed
+    When I send an "AddItem" command
+    Then the call succeeds with the command refused, carrying the typed refusal OrderClosed
+    And no event is recorded
   # docs:end:client_concurrency
 
   # ==========================================================================
@@ -162,8 +170,8 @@ Feature: Executing commands against aggregates
     Then the command is accepted
     And the aggregate now exists with one event
 
-  @C-0208
+  @C-1027
   Scenario: The first command on an aggregate must start at sequence 0
     Given no aggregate exists for domain "orders" root "order-new2"
     When I send a command at sequence 5
-    Then the command is refused FAILED_PRECONDITION with an ExpectedSequenceMismatch naming expected 5 and head 0
+    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "5" and actual "0"

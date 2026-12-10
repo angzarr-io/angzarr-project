@@ -73,12 +73,12 @@ Feature: Edition propagation across cross-domain emissions
   # ---------------------------------------------------------------
 
   @C-0144
-  Scenario: A PM's events land in its input's edition
+  Scenario: A PM's events land in its triggering event's edition
     Given a process manager "Fulfillment" owning domain "fulfillment"
-    And the PM records an OrderTracked event on a StartFulfillment command
+    And the PM records an OrderTracked event on an OrderPlaced event
     And the PM's stream is forked in edition "speculative"
-    And the command's cover has edition "speculative"
-    When the StartFulfillment command is delivered to the PM
+    And the OrderPlaced event's cover has edition "speculative"
+    When the OrderPlaced event is handed to the PM
     Then the OrderTracked event is persisted on the PM's stream in edition "speculative"
     And the PM's stream on the main timeline is unchanged
 
@@ -118,9 +118,9 @@ Feature: Edition propagation across cross-domain emissions
       | ""        | the command fails INVALID_ARGUMENT and nothing is persisted                                                          |
       | "angzarr" | the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "order-1", edition "angzarr" |
 
-  @C-0410
-  Scenario: The main timeline cannot be deleted
+  @C-1058
+  Scenario: The main timeline cannot be ended
     Given an "order" aggregate "order-1" with 2 events on the main timeline
-    When DeleteEdition is requested with an empty name
-    Then the request is refused INVALID_ARGUMENT because main is unnamed and cannot be deleted
+    When EndEdition is requested with an empty name
+    Then the request is refused INVALID_ARGUMENT because main is unnamed and cannot be ended
     And the aggregate still has 2 events

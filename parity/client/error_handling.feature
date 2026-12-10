@@ -9,9 +9,11 @@ Feature: Error Handling - Client Error Introspection
   - User-friendly text, rendered where it is displayed from a catalog
     keyed by the error's code (decision 14.37: an error is a code and an
     argument map, never rendered English)
-  - Re-reading and deciding again after a stale expected sequence (the
-    coordinator's ExpectedSequenceMismatch refusal; there is no conflict
-    resolution, decisions 14.92 and 14.94)
+  - Re-reading and deciding again after a stale expected sequence (ABORTED
+    ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, decision 14.122)
+
+  A refusal is not an error: it is the business's answer, OK (decision
+  14.124), so nothing here inspects one.
   - Debugging and logging
 # docs:end:error_handling_contract
 
@@ -65,16 +67,15 @@ Feature: Error Handling - Client Error Introspection
     Then is_not_found should return true
     And code should return NOT_FOUND
 
-  @C-0347
-  Scenario: FAILED_PRECONDITION error is identifiable
-    # A set expected sequence other than the head is refused by the
-    # coordinator before business code, as a typed refusal (decision 14.94).
+  @C-1028
+  Scenario: An expected-sequence mismatch is identifiable
+    # A set expected sequence other than the head fails at the coordinator
+    # before business code, a status (decision 14.122).
     Given the server stream's head is next_sequence 5
     When I execute a mock command with expected sequence 3
-    Then is_precondition_failed should return true
-    And code should return FAILED_PRECONDITION
-    And the error's reason is ANGZARR_REASON_COMMAND_REFUSED with refusal_type "io.angzarr.v1.ExpectedSequenceMismatch"
-    And the status details carry an ExpectedSequenceMismatch with expected 3 and head 5
+    Then is_aborted should return true
+    And code should return ABORTED
+    And the error's reason is ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH with expected "3" and actual "5"
 
   @C-0348
   Scenario: INVALID_ARGUMENT error from server
@@ -209,22 +210,7 @@ Feature: Error Handling - Client Error Introspection
       | key                                          | enum              | package                             | status           |
       | ANGZARR_REASON_HANDLER_UNAVAILABLE           | AngzarrReason     | io.angzarr.v1                       | UNAVAILABLE      |
       | EMBEDDED_REASON_PROBE_INPUT                  | EmbeddedReason    | io.angzarr.transport.embedded.v1    | INVALID_ARGUMENT |
-      | DISTRIBUTED_REASON_DEAD_LETTER_NOT_FOUND     | DistributedReason | io.angzarr.transport.distributed.v1 | NOT_FOUND        |
-
-  @C-0873
-  Scenario Outline: A key has one string whichever component raises it
-    # Who raises a key is in its comment, never in its string (decision
-    # 14.104): the router raises ANGZARR_REASON_COMMAND_REFUSED for a
-    # handler's refusal, the coordinator for its ExpectedSequenceMismatch.
-    Given a command refused by <raiser> with the typed refusal "<refusal>"
-    When I inspect the error
-    Then its reason key is ANGZARR_REASON_COMMAND_REFUSED with refusal_type "<refusal>"
-    And code should return FAILED_PRECONDITION
-
-    Examples:
-      | raiser                 | refusal                                 |
-      | the handler's router   | orders.v1.OrderClosed                   |
-      | the coordinator        | io.angzarr.v1.ExpectedSequenceMismatch  |
+      | DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW       | DistributedReason | io.angzarr.transport.distributed.v1 | RESOURCE_EXHAUSTED |
 
   @C-0874
   Scenario: A key's number is never what identifies it

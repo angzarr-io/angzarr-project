@@ -2,10 +2,14 @@ Feature: The generated component descriptor
   angzarr-cli generates a component's whole ComponentDescriptor at build
   time from its protos: its name and, in the arm of its kind (the
   descriptor's kind oneof, decision 14.78), what that kind has: an
-  aggregate's domain and state, a process manager's domain, state and
-  starting types, a policy's derived input domain and its output domain, a
-  projector's derived input domains; with the build's baked-in version as
-  its rules version. Types are named by their fully-qualified NAME, never a
+  aggregate's domain, state, commands (each with its conflict mode and
+  refusals) and events (each with the events it commutes with); a process
+  manager's domain, state, derived input domains, starting events and
+  sends; a policy's derived input domains, its output domain and its sends;
+  a projector's derived input domains; with the build's baked-in version as
+  its rules version. The coordinator checks answers against it: a refusal
+  a command does not list, an output a handler's sends does not list, a
+  stale command by its conflict mode (decisions 14.122, 14.124, 14.126). Types are named by their fully-qualified NAME, never a
   type URL (StateDescriptor.type_name; decision 14.101). The business
   process answers ComponentService.Describe with it unchanged; the router
   neither builds nor checks it, and the coordinator validates it (decision
@@ -33,14 +37,16 @@ Feature: The generated component descriptor
     And business code is not invoked
 
   @descriptor
-  @C-0715
-  Scenario: A policy's descriptor names its one derived input domain and its one output domain
-    # The input domain is derived from the events the policy names
-    # (decision 14.78); the output domain is PolicyDecl.output_domain.
+  @C-1033
+  Scenario: A policy's descriptor names its derived input domains, its one output domain and what it sends
+    # Every event handler may have several sources (decision 14.118); sends
+    # is declared (decision 14.126).
     Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
-    And a policy "order-to-inventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced"
+    And an aggregate "ReturnsState" owning domain "returns" that folds "returns.ReturnReceived"
+    And a policy "to-inventory" with output_domain "inventory" whose (event) entries name "order.OrderPlaced" and "returns.ReturnReceived"
+    And its sends lists "inventory.ReserveStock"
     When the component's descriptor is generated
-    Then the descriptor's policy arm carries input_domain "order" and output_domain "inventory"
+    Then the descriptor's policy arm carries input_domains "order" and "returns", output_domain "inventory" and sends "inventory.ReserveStock"
     And the descriptor has no aggregate, process_manager or projector arm
 
   @descriptor
@@ -58,22 +64,37 @@ Feature: The generated component descriptor
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | domain and state                 |
-      | a process manager | fulfillment          |                                                | process_manager | domain, state and starting_types |
+      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | domain, state, input_domains, starting_types and sends |
       | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_domains only               |
 
   @descriptor
-  @C-0866
-  Scenario: A process manager's descriptor names its own domain and its state type's name
-    # A required domain, copied from the declaration: after the one
-    # component name the name no longer implies it (decisions 14.87, 14.101).
-    # A starting type is one of the process manager's own inputs (C-0860).
-    Given a process manager "fulfillment" owning domain "fulfillment" whose state message is "fulfillment.v1.FulfillmentState" with input "fulfillment.v1.StartFulfillment"
-    And the message "fulfillment.v1.StartFulfillment" carries (command) naming "fulfillment"
-    And "fulfillment" declares starting_types "fulfillment.v1.StartFulfillment"
+  @C-1034
+  Scenario: A process manager's descriptor names its own domain, its sources, its starting events and what it sends
+    # A process manager takes events only (decision 14.118): its starting
+    # types are events it handles, and its sources are derived from them.
+    Given an aggregate "OrderState" owning domain "order" that folds "order.OrderPlaced"
+    And a process manager "fulfillment" owning domain "fulfillment" whose state message is "fulfillment.v1.FulfillmentState"
+    And an (event) entry for "order.OrderPlaced" naming "fulfillment"
+    And "fulfillment" declares starting_types "order.OrderPlaced" and sends "inventory.ReserveStock"
     When the component's descriptor is generated
-    Then its process_manager arm carries domain "fulfillment"
+    Then its process_manager arm carries domain "fulfillment" and input_domains "order"
     And its state type_name is "fulfillment.v1.FulfillmentState"
-    And its starting_types are "fulfillment.v1.StartFulfillment", a name with no type URL prefix
+    And its starting_types are "order.OrderPlaced", a name with no type URL prefix
+    And its sends are "inventory.ReserveStock"
+
+  @descriptor
+  @C-1035
+  Scenario: An aggregate's descriptor names each command's conflict mode and refusals, and each event's commuting events
+    # The coordinator judges a stale command and checks a refusal from
+    # these (decisions 14.122, 14.124).
+    Given an aggregate "OrderState" owning domain "order"
+    And a command "order.AddItem" for "OrderState" naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
+    And a command "order.CloseOrder" for "OrderState" naming no conflict mode
+    And the event "order.ItemAdded", folded by "OrderState", declaring it commutes with "order.OrderNoteAdded"
+    When the component's descriptor is generated
+    Then its aggregate arm lists command "order.AddItem" with conflict mode COMMUTATIVE and refuses "order.OrderClosed"
+    And command "order.CloseOrder" with conflict mode STRICT and no refuses
+    And event "order.ItemAdded" commuting with "order.OrderNoteAdded"
 
   @descriptor
   @C-0867
