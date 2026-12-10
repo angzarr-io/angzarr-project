@@ -19,7 +19,7 @@ angzarr-router's own `conformance/`, which this replaces.
 - [`order.proto`](order.proto): the order vocabulary of `handling.feature`.
   `OrderState` keeps a quantity per item, a shipping address and notes.
   `AddItem(item)` records `ItemAdded(item)`, or is refused with the
-  typed refusal `ItemOutOfStock`; the fact `ItemDelivered` is recorded as
+  typed refusals `ItemOutOfStock` or `PriceMoved`; the fact `ItemDelivered` is recorded as
   received. The fulfillment process manager handles `OrderPlaced` (14.118)
   and records `FulfillmentStarted` (or nothing). The order-fulfillment policy
   reacts to `OrderPlaced` with `ReserveStock` (and the fact

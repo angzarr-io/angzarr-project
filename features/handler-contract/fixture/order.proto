@@ -72,6 +72,12 @@ message ItemOutOfStock {
   uint32 on_hand = 2;
 }
 
+// A typed refusal of AddItem: the item's price moved since the caller
+// looked (C-1060). Re-read and decide again is a refusal, never ABORTED.
+message PriceMoved {
+  string item = 1;
+}
+
 // The order-fulfillment policy's command for "inventory" (C-0968 to
 // C-0971), and the "inventory" fact it may emit beside it (C-0970).
 message ReserveStock {

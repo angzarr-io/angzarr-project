@@ -30,7 +30,8 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
 
   The order aggregate keeps a quantity per item, a shipping address and
   free-form notes (fixture/order.proto). AddItem(item) records
-  ItemAdded(item), or is refused with its typed refusal ItemOutOfStock, and
+  ItemAdded(item), or is refused with its typed refusals ItemOutOfStock or
+  PriceMoved, and
   the fact ItemDelivered(item) is recorded as received. Nothing handles
   RemoveEverything.
 
@@ -241,15 +242,17 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | DEADLINE_EXCEEDED  |
       | RESOURCE_EXHAUSTED |
 
-  @error_keys
-  @C-0679
-  Scenario: A handler's immediate-return business error crosses as ABORTED under its own code
-    # Decision 14.37 (owner's rulings, 2026-10-29, latest): re-read and
-    # re-decide. Returned at once to the caller; never a policy's Translate.
-    Given business code rejects AddItem for immediate return with code PRICE_MOVED and arg item "apple", and logs "the price moved" for itself
+  @outcomes
+  @C-1060
+  Scenario: A price that moved since the caller looked is a typed refusal, never ABORTED
+    # ABORTED is the coordinator's alone (its three keys); a handler that
+    # wants its caller to re-read and decide again refuses with a refusal
+    # its command declares (the owner's ruling Q1, 2026-12-09).
+    Given AddItem declares the refusal PriceMoved
+    And business code refuses AddItem with the refusal object PriceMoved with item "apple", and logs "the price moved" for itself
     When AddItem "apple" is handled over no prior events
-    Then the command is refused ABORTED with reason PRICE_MOVED, which is also its status message
-    And the refusal's error info carries item "apple"
+    Then the answer is refused, carrying the PriceMoved with item "apple"
+    And the call does not fail
     And no part of the answer carries the text "the price moved"
 
   @error_keys
