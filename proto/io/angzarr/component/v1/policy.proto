@@ -12,17 +12,17 @@ option ruby_package = "Angzarr::Component";
 
 // PolicyService: a policy's business logic, the one service its business
 // process serves for it. One event-handler interface (decision 14.118):
-// React to one stream's book of events, and Translate one refusal of a
-// command it sent. docs/design/policies.md.
+// React to one stream's book of events, and ReactToRefusal to one refusal
+// of a command it sent. docs/design/policies.md.
 service PolicyService {
   // React to a book of one source stream's events: the commands and facts
   // for the policy's destination, each naming its cause.
   // docs/design/policies.md §1 and §6.
   rpc React(ReactRequest) returns (ReactResponse);
 
-  // Translate one refusal of the policy's command into one fact of the
+  // React to one refusal of the policy's command with one fact of the
   // trigger's domain (the one refusal path). docs/design/policies.md §3.
-  rpc Translate(TranslateRequest) returns (TranslateResponse);
+  rpc ReactToRefusal(ReactToRefusalRequest) returns (ReactToRefusalResponse);
 }
 
 // What React is handed: one stream's book of one or more events, upcast.
@@ -52,9 +52,9 @@ message Output {
   io.angzarr.v1.Sequence cause = 4;
 }
 
-// What Translate is handed: one refusal of a command the handler sent, and
-// what caused it. When it is called: docs/design/policies.md §3.
-message TranslateRequest {
+// What ReactToRefusal is handed: one refusal of a command the handler
+// sent, and what caused it. When it is called: docs/design/policies.md §3.
+message ReactToRefusalRequest {
   // A book of the source stream holding the event that caused the command.
   io.angzarr.v1.EventBook trigger = 1;
   // The refused command, as it was sent.
@@ -63,7 +63,7 @@ message TranslateRequest {
   google.protobuf.Any refusal = 3;
 }
 
-// What Translate answers: one fact of the trigger's domain, payload only.
-message TranslateResponse {
+// What ReactToRefusal answers: one fact of the trigger's domain, payload only.
+message ReactToRefusalResponse {
   google.protobuf.Any fact = 1;
 }

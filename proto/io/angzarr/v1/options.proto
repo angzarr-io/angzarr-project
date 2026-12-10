@@ -161,6 +161,6 @@ extend google.protobuf.MessageOptions {
 // messages in CommandOptions.refuses, one message per refusal. A refusal is
 // an OK answer in the refused arm, never a status; one the command does not
 // list is a bug (ANGZARR_REASON_UNDECLARED_REFUSAL). A refused command an
-// event handler sent comes back to its one refusal callback, Translate.
+// event handler sent comes back to its one refusal callback, ReactToRefusal.
 // docs/design/component-options.md §11 and §12; docs/design/policies.md §3.
 // endregion

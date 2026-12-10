@@ -185,7 +185,7 @@ message EmailRequired {
 // The wallet's typed refusal of HoldFunds when available funds fall short
 // (HoldFunds' refuses): a refusal object,
 // never an event; packed as an Any into the refusal, which the issuing
-// policy's Translate reads (decision 14.78).
+// policy's ReactToRefusal reads (decision 14.78).
 message InsufficientFunds {
   int64 available = 1; // Funds available to hold
   int64 requested = 2; // The amount asked for
