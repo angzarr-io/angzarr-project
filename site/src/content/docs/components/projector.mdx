@@ -67,20 +67,20 @@ One class per projector: state lives on the instance, handlers call into instanc
 
 ---
 
-## Multi-Domain Projectors
+## Multi-Aggregate Projectors
 
 :::caution
-**Multi-domain projectors should be rare.** They are not substitutes for process managers or business logic: the capability exists for system capabilities such as the timekeeping module, global logging and the like (decision 14.96).
+**Multi-aggregate projectors should be rare.** They are not substitutes for process managers or business logic: the capability exists for system capabilities such as the timekeeping module, global logging and the like (decision 14.96).
 :::
 
-A multi-domain projector receives each stream's run of events independently, in any order across streams: there is no cross-stream order (decision 14.96).
+A multi-aggregate projector receives each stream's run of events independently, in any order across streams: there is no cross-stream order (decision 14.96).
 
-Projectors **can** subscribe to events from multiple domains, but **should not** unless absolutely required:
+Projectors **can** subscribe to events from multiple aggregates, but **should not** unless absolutely required:
 
 ```python title="illustrative"
 # Avoid this pattern when possible
 class OutputProjector(Projector):
-    domains = ["player", "table", "hand"]
+    aggregates = ["player", "table", "hand"]
 
     @projects(PlayerRegistered)
     def on_player_registered(self, event): ...
@@ -89,9 +89,9 @@ class OutputProjector(Projector):
     def on_hand_started(self, event): ...
 ```
 
-**If you need multi-domain subscription, check your domain boundaries first.** Needing to join events across domains often indicates the domains are incorrectly partitioned. Consider whether those events belong in the same domain.
+**If you need multi-aggregate subscription, check your aggregate boundaries first.** Needing to join events across aggregates often indicates the aggregates are incorrectly partitioned. Consider whether those events belong in the same aggregate.
 
-When multi-domain is truly necessary (a system capability, such as the timekeeping module or global logging), it's technically safe because projectors only observe—but prefer single-domain projectors where possible for simpler reasoning and deployment.
+When multi-aggregate is truly necessary (a system capability, such as the timekeeping module or global logging), it's technically safe because projectors only observe—but prefer single-aggregate projectors where possible for simpler reasoning and deployment.
 
 ---
 
@@ -133,5 +133,5 @@ See **[Framework Projectors](/components/framework-projectors)** for details.
 ## Next Steps
 
 - **[Framework Projectors](/components/framework-projectors)** — Built-in operational projectors
-- **[Process Managers](/components/process-manager)** — Stateful multi-domain coordination
+- **[Process Managers](/components/process-manager)** — Stateful multi-aggregate coordination
 - **[Testing](/operations/testing)** — Testing projectors with Gherkin

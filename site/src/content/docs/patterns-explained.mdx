@@ -239,7 +239,7 @@ flowchart LR
 - Should never write to external systems—leave that to projectors
 - Is deterministic: a pure function of its input and state; time and randomness come in as inputs
 - Emits events as immutable facts
-- An angzarr domain is one aggregate type; a bounded context may hold several domains
+- An angzarr aggregate is one aggregate type (DDD's); a bounded context holds several aggregates
 
 [Learn more →](/components/aggregate)
 
@@ -264,17 +264,17 @@ flowchart LR
 
 ### Policies
 
-The **domain translator**. Subscribes to events of one or more source domains and sends commands or facts to one destination domain.
+The **aggregate translator**. Subscribes to events of one or more source aggregates and sends commands or facts to one destination aggregate.
 
 ```mermaid
 flowchart LR
-    A[Domain A Events] --> S[Policy] --> B[Domain B Commands and Facts]
+    A[Aggregate A Events] --> S[Policy] --> B[Aggregate B Commands and Facts]
 ```
 
-- Inside angzarr, domains talk through policies; across bounded contexts a policy is the anti-corruption layer
+- Inside angzarr, aggregates talk through policies; across bounded contexts a policy is the anti-corruption layer
 - Stateless—each event processed independently
 - Any number of sources, one destination; anything needing several destinations or state is a process manager
-- Handles cross-domain workflows (order completed → start fulfillment)
+- Handles cross-aggregate workflows (order completed → start fulfillment)
 - Contains minimal logic—just field mapping
 - A refused command comes back to its refusal callback, which answers a fact of its source
 
@@ -282,16 +282,16 @@ flowchart LR
 
 ### Process Managers
 
-The **stateful orchestrator**. Tracks long-running workflows across multiple domains.
+The **stateful orchestrator**. Tracks long-running workflows across multiple aggregates.
 
 ```mermaid
 flowchart LR
-    E["Events<br/>(several domains)"] --> PM[Process Manager]
+    E["Events<br/>(several aggregates)"] --> PM[Process Manager]
     PM --> P["Its own events<br/>(its own stream)"]
     PM --> O["Commands and facts<br/>(through the outbox)"]
 ```
 
-- Takes events only, from one or more domains; it never takes a command or a fact
+- Takes events only, from one or more aggregates; it never takes a command or a fact
 - Keeps its own stream, keyed by the correlation ID, and records its own events there
 - Sends commands and facts through a transactional outbox: they are written with its events, then sent, so a re-run after a crash sends what was decided and does not decide again
 - A refusal of a command it sent comes back to its refusal callback, which answers as it does for an event
@@ -330,7 +330,7 @@ Order is guaranteed within one stream and nowhere else: there is no global posit
 
 ### Messages leaving the system
 
-No raw domain event ever leaves the system. What goes outside is produced by a projector (or another internal event reader) whose business code maps events to the integration events the system publishes: its own versioned types, each carrying resulting state plus a version. CloudEvents is one transport such business logic may use, not the only one: it may publish integration events however, and through whatever systems, it needs. Inside angzarr, domains talk through policies.
+No raw domain event ever leaves the system. What goes outside is produced by a projector (or another internal event reader) whose business code maps events to the integration events the system publishes: its own versioned types, each carrying resulting state plus a version. CloudEvents is one transport such business logic may use, not the only one: it may publish integration events however, and through whatever systems, it needs. Inside angzarr, aggregates talk through policies.
 
 ### Causation and correlation
 
@@ -344,16 +344,16 @@ Every event names its direct cause (the command, fact or event that produced it)
 |------|------------|
 | **Event** | Immutable fact that something happened. Past tense: `OrderCreated`, `FundsDeposited`. Carries its intent and the resulting value of what it changed. |
 | **Command** | Request for a business intent. Imperative: `CreateOrder`, `DepositFunds`. May be rejected. |
-| **Fact** | Something that already happened outside the domain. Recorded, never refused. |
+| **Fact** | Something that already happened outside the aggregate. Recorded, never refused. |
 | **Aggregate** | Cluster of domain objects treated as a unit. Enforces business rules. |
 | **Aggregate Root** | Entry point entity. All external references go through the root. Identified by ID. |
 | **Event Store** | Append-only database of events. The source of truth. |
 | **Projection** | Read-optimized view derived from events. Eventually consistent. |
 | **Projector** | Component that builds projections from event streams. |
-| **Policy** | Stateless translator from events of any number of source domains to commands and facts for one destination domain; when a command is refused, it delivers a fact of the refusal to its source. |
-| **Process Manager** | Stateful workflow coordinator across multiple domains: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts through an outbox. |
+| **Policy** | Stateless translator from events of any number of source aggregates to commands and facts for one destination aggregate; when a command is refused, it delivers a fact of the refusal to its source. |
+| **Process Manager** | Stateful workflow coordinator across multiple aggregates: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts through an outbox. |
 | **Snapshot** | Cached aggregate state for replay optimization. |
-| **Correlation ID** | Identifier linking related events across domains. |
+| **Correlation ID** | Identifier linking related events across aggregates. |
 | **Causation** | The direct cause every event names: the command, fact or event that produced it. |
 
 [Full Glossary →](./glossary)

@@ -9,7 +9,7 @@ Poker was chosen as the example domain for ⍼ Angzarr because it exercises **ev
 
 Poker has a small vocabulary of event types but generates them as fast as they can be processed. A single hand produces 20+ events in rapid succession: cards dealt, blinds posted, actions taken, community cards revealed, pot awarded. This creates a **challenging scenario** that stress-tests the framework—the kind of rapid-fire event processing that may be sustained in real-world systems during peak load. If ⍼ Angzarr handles poker's pace, it handles production traffic.
 
-A poker application isn't artificially complex—it's exactly as complex as real business software. The patterns that make poker work (fund reservation, refusals across domains, state machines, cross-domain coordination) are the same patterns that power airlines, billing systems, and claims processing.
+A poker application isn't artificially complex—it's exactly as complex as real business software. The patterns that make poker work (fund reservation, refusals across aggregates, state machines, cross-aggregate coordination) are the same patterns that power airlines, billing systems, and claims processing.
 
 **When you understand how poker works in ⍼ Angzarr, you understand how to build any event-sourced system.**
 
@@ -35,23 +35,23 @@ Domains that benefit most from ⍼ Angzarr share these traits:
 |----------------|---------|
 | **Audit requirements** | Financial, healthcare, regulated industries |
 | **State machine workflows** | Claims, approvals, fulfillment |
-| **Cross-domain coordination** | Booking + inventory + payment |
+| **Cross-aggregate coordination** | Booking + inventory + payment |
 | **Temporal queries** | "What was the balance on March 15?" |
 | **Eventual consistency acceptable** | Async processing, read model updates |
 
 ---
 
-## Domain Boundaries
+## Aggregate Boundaries
 
 Poker decomposes cleanly into three bounded contexts:
 
-| Domain | Responsibility | Key Events |
+| Aggregate | Responsibility | Key Events |
 |--------|---------------|------------|
 | **Player** | Bankroll, fund reservation | FundsDeposited, FundsReserved, FundsReleased |
 | **Table** | Seating, hand orchestration | PlayerJoined, HandStarted, HandEnded |
 | **Hand** | Gameplay state machine | CardsDealt, ActionTaken, PotAwarded |
 
-These domains mirror real business separations:
+These aggregates mirror real business separations:
 - Player = Accounts/Wallet (financial state)
 - Table = Session/Order (coordination layer)
 - Hand = Transaction/Workflow (business process)
@@ -66,7 +66,7 @@ These domains mirror real business separations:
 
 **Same pattern applies to**: inventory holds, payment authorizations, hotel bookings, ticket reservations.
 
-### 2. Refusals Across Domains
+### 2. Refusals Across Aggregates
 
 **Poker**: Player emits `FundsReserved` → policy issues `JoinTable` → table refuses (full) and records nothing → the refusal comes back to the player as a refusal fact → player emits `FundsReleased` to restore available balance.
 
@@ -78,7 +78,7 @@ These domains mirror real business separations:
 
 **Same pattern applies to**: order fulfillment, insurance claims, approval workflows, onboarding flows.
 
-### 4. Cross-Domain Coordination (Policies)
+### 4. Cross-Aggregate Coordination (Policies)
 
 **Poker policies**:
 - `policy-table-hand`: HandStarted → DealCards
@@ -89,7 +89,7 @@ These domains mirror real business separations:
 
 ### 5. Process Manager Orchestration
 
-**Poker PM**: HandFlowPM coordinates the full hand lifecycle across table and hand domains, tracking phase, betting state, and player status.
+**Poker PM**: HandFlowPM coordinates the full hand lifecycle across table and hand aggregates, tracking phase, betting state, and player status.
 
 **Same pattern applies to**: order+payment+shipping coordination, approval chains, multi-step onboarding.
 
@@ -158,9 +158,9 @@ The author is developing a board game with ⍼ Angzarr—but primarily because *
 Every feature file in ⍼ Angzarr's test suite uses poker examples not because poker is special, but because it requires every pattern the framework provides. Understanding the poker domain means understanding:
 
 - How aggregates maintain consistency boundaries
-- How policies translate between domains
+- How policies translate between aggregates
 - How process managers coordinate long-running workflows
-- How refusals come back to the domain that asked
+- How refusals come back to the aggregate that asked
 - How projectors build read models
 - How snapshots optimize performance
 - How concurrency is managed at scale
@@ -172,5 +172,5 @@ Every feature file in ⍼ Angzarr's test suite uses poker examples not because p
 ## Next Steps
 
 - **[Aggregates](/examples/aggregates)** — Handler examples in all languages
-- **[Policies](/examples/policies)** — Cross-domain coordination examples
+- **[Policies](/examples/policies)** — Cross-aggregate coordination examples
 - **[Testing](/operations/testing)** — Gherkin specifications

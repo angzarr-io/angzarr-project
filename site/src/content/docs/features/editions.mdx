@@ -44,10 +44,10 @@ An edition is a set of **per-stream forks** (decision 14.32). There is no editio
 **Forking a stream.** Forking a stream into edition `X` (the first fork creates `X`): an `EditionCreated` meta-event is appended to the stream's `X` version at the sequence it states, its `fork_sequence`. `ForkStream` always states it: any sequence up to main's head (the sequence main would use next; 0 forks at the start) is taken, and one above main's head is refused `ABORTED` as a conflict (decision 14.36). That event is the first event of `X`'s version of the stream, and its sequence marks main's end and `X`'s start for that stream.
 
 ```python title="illustrative - create an edition by forking a stream"
-admin.fork_stream(Cover(domain="orders", root=order_id, edition="pricing-experiment"))
+admin.fork_stream(Cover(aggregate="orders", root=order_id, edition="pricing-experiment"))
 
 # Commands on the edition write to the branch, not main
-send(Cover(domain="orders", root=order_id, edition="pricing-experiment"),
+send(Cover(aggregate="orders", root=order_id, edition="pricing-experiment"),
      ApplyDiscount(order_id=order_id, percent=20))
 ```
 
@@ -55,7 +55,7 @@ send(Cover(domain="orders", root=order_id, edition="pricing-experiment"),
 
 **Every stream is forked explicitly.** An edition is a deliberately crafted system: you decide which streams it holds, and fork each with `ForkStream`. Nothing forks a stream for you. A command or fact in the edition, whether you send it or a policy does, addressed to a stream that isn't forked is an error: refused `FAILED_PRECONDITION`, `ANGZARR_REASON_EDITION_NOT_FORKED`, before any business code runs. A policy's reaction so refused is dead-lettered like any failed delivery, so a policy that works in an edition needs every stream it reaches forked first. A query of an unforked stream reads main's version and forks nothing.
 
-**Every fork is per stream.** angzarr orders events per stream only and has no global position, so an edition's streams diverge at their own points, never at one store-wide moment. The fork point is per aggregate (one domain and root): no consistent snapshot across streams is promised.
+**Every fork is per stream.** angzarr orders events per stream only and has no global position, so an edition's streams diverge at their own points, never at one store-wide moment. The fork point is per aggregate (one aggregate and root): no consistent snapshot across streams is promised.
 
 ---
 
@@ -78,7 +78,7 @@ Everything about an edition lives in the edition's own streams and store. The ma
 ```python title="illustrative - backtesting"
 # Create the edition by forking the trading stream
 edition = f"backtest-{strategy_id}-{date}"
-admin.fork_stream(Cover(domain="trading", root=book_id, edition=edition))
+admin.fork_stream(Cover(aggregate="trading", root=book_id, edition=edition))
 
 # Replay historical market data through new strategy
 for market_event in historical_feed(start_date, end_date):
@@ -108,7 +108,7 @@ admin.end_edition(edition)
 for hand_id in sample_hands(n=10000):
     for alternate_action in possible_actions(hand_id):
         edition = f"train-{hand_id}-{alternate_action}"
-        admin.fork_stream(Cover(domain="hand", root=hand_id, edition=edition))
+        admin.fork_stream(Cover(aggregate="hand", root=hand_id, edition=edition))
 
         result = speculate(
             command=PlayerAction(

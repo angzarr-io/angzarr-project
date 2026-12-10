@@ -11,9 +11,9 @@ This document covers ⍼ Angzarr's core architectural concepts: event sourcing d
 
 | Component | Purpose |
 |-----------|---------|
-| **Cover** | Stream identity only: domain, root, and edition (unset for main) |
+| **Cover** | Stream identity only: aggregate, root, and edition (unset for main) |
 | **Snapshot** | Point-in-time state for replay optimization |
-| **EventPages** | Ordered sequence of events: each a domain `event`, or a framework `meta_event` (an edition's fork), with its sequence and `EventMeta` (causation, correlation, `recorded_at`, rules version) |
+| **EventPages** | Ordered sequence of events: each an aggregate's `event`, or a framework `meta_event` (an edition's fork), with its sequence and `EventMeta` (causation, correlation, `recorded_at`, rules version) |
 
 ```protobuf file=proto/io/angzarr/v1/types.proto region=cover
 ```
@@ -49,8 +49,8 @@ Commands use a similar envelope, but a **CommandBook** carries exactly one comma
 |-------------|--------|---------|
 | **CommandHandlerCoordinator** | Commands → Aggregates | Command handling, event persistence |
 | **ProjectorCoordinator** | Events → Projectors | Read model updates, side effects |
-| **PolicyCoordinator** | Events → Policies | Cross-domain command orchestration |
-| **CommandHandlerCoordinator**, for a PM's domain | Commands and facts → Process managers | Stateful multi-domain workflows: a PM is a domain, fed by policies |
+| **PolicyCoordinator** | Events → Policies | Cross-aggregate command orchestration |
+| **Process manager coordinator** | Events → Process managers | Stateful multi-aggregate workflows: events in; its own events, commands and facts out, through an outbox |
 
 ```mermaid
 flowchart TB

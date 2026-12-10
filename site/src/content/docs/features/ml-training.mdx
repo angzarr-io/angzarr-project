@@ -27,12 +27,12 @@ import torch
 from torch.utils.data import IterableDataset
 
 class EventDataset(IterableDataset):
-    def __init__(self, domain: str, event_types: list[str]):
-        self.domain = domain
+    def __init__(self, aggregate: str, event_types: list[str]):
+        self.aggregate = aggregate
         self.event_types = event_types
 
     def __iter__(self):
-        for event_book in stream_events(self.domain, self.event_types):
+        for event_book in stream_events(self.aggregate, self.event_types):
             # Extract features from state + event
             features = extract_features(event_book)
             label = extract_label(event_book)
@@ -131,11 +131,11 @@ Event history as experience buffer:
 
 ```python title="illustrative - RL experience buffer"
 class PokerExperienceBuffer:
-    def __init__(self, domain: str):
-        self.domain = domain
+    def __init__(self, aggregate: str):
+        self.aggregate = aggregate
 
     def sample(self, batch_size: int):
-        hands = sample_hands(self.domain, batch_size)
+        hands = sample_hands(self.aggregate, batch_size)
         experiences = []
         for hand in hands:
             state = extract_state(hand)
@@ -225,7 +225,7 @@ Start by training directly against the event store. When load becomes a concern,
 
 ### Replay from External Sources
 
-Events stored in your data warehouse can flow back through Angzarr. Replay them through the same domains to rebuild state, or route them through entirely different domains to test new aggregate logic, run backtests, or generate derived datasets.
+Events stored in your data warehouse can flow back through Angzarr. Replay them through the same aggregates to rebuild state, or route them through entirely different aggregates to test new aggregate logic, run backtests, or generate derived datasets.
 
 The event store doesn't have to be the origin. Any source that produces valid proto messages can feed the system.
 

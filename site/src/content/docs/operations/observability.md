@@ -65,15 +65,15 @@ export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod,service.version=1.0.
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `angzarr.command.duration` | Histogram | domain, outcome | Command handling latency |
-| `angzarr.command.total` | Counter | domain, outcome | Total commands processed |
+| `angzarr.command.duration` | Histogram | aggregate, outcome | Command handling latency |
+| `angzarr.command.total` | Counter | aggregate, outcome | Total commands processed |
 
 ### Event Bus
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `angzarr.bus.publish.duration` | Histogram | bus_type, domain | Publish operation latency |
-| `angzarr.bus.publish.total` | Counter | bus_type, domain | Total publish operations |
+| `angzarr.bus.publish.duration` | Histogram | bus_type, aggregate | Publish operation latency |
+| `angzarr.bus.publish.total` | Counter | bus_type, aggregate | Total publish operations |
 
 ### Orchestration
 
@@ -88,7 +88,7 @@ export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod,service.version=1.0.
 
 | Label | Values |
 |-------|--------|
-| `domain` | Aggregate domain (e.g., `player`, `table`) |
+| `aggregate` | Aggregate name (e.g., `player`, `table`) |
 | `outcome` | `success`, `rejected`, `error` |
 | `bus_type` | `amqp`, `kafka`, `channel`, `ipc` |
 | `component` | `aggregate`, `policy`, `projector`, `process_manager` |
@@ -105,7 +105,7 @@ Angzarr propagates W3C TraceContext headers across gRPC boundaries, enabling dis
 - Policy → Target Aggregate
 
 Each span includes:
-- `domain` attribute
+- `aggregate` attribute
 - `correlation_id` (if present)
 - Event/command type URLs
 
@@ -166,7 +166,7 @@ groups:
         labels:
           severity: warning
         annotations:
-          summary: "High command latency on {{ $labels.domain }}"
+          summary: "High command latency on {{ $labels.aggregate }}"
 
       - alert: PolicyRetrySpike
         expr: rate(angzarr_policy_retry_total[5m]) > 0.1

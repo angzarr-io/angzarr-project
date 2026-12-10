@@ -32,7 +32,7 @@ Events evolve by adding fields; a field's meaning never changes, and readers ign
 ## In Angzarr
 
 Events are wrapped in an [EventPage](/glossary/event-page) containing:
-- Its body: the domain's `event` (an `Any`), or a framework `meta_event` (an edition's fork), which business code never sees
+- Its body: the aggregate's `event` (an `Any`), or a framework `meta_event` (an edition's fork), which business code never sees
 - Sequence number (position in the stream)
 - `EventMeta`: its causation, correlation, `recorded_at` and rules version
 

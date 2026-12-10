@@ -3,7 +3,7 @@ title: Correlation ID
 ---
 # Correlation ID
 
-Identifies a cross-domain business process. Not a domain entity ID (like `order_id` or `game_id`) - it's the identifier for the workflow/transaction that spans domains. Stable across all events in that process.
+Identifies a cross-aggregate business process. Not an aggregate entity ID (like `order_id` or `game_id`) - it's the identifier for the workflow/transaction that spans aggregates. Stable across all events in that process.
 
 **Propagation rules** (`docs/design/identity-and-streams.md` §6):
 - It rides each command page (`CommandPage.correlation_id`) and is copied onto every event (`EventMeta.correlation_id`); a cover never carries one

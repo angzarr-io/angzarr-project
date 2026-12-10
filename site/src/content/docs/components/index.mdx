@@ -13,9 +13,9 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 | Component | Input | Output | State | Use Case |
 |-----------|-------|--------|-------|----------|
 | **[Aggregate](/components/aggregate)** | Commands | Events | Via events | Domain logic, consistency boundary |
-| **[Policy](/components/policy)** | Events (one or more domains) | Commands and facts (one destination) | Stateless | Cross-domain translation |
-| **[Projector](/components/projector)** | Events (single domain preferred) | Side effects | Local only | Read models, external systems |
-| **[Process Manager](/components/process-manager)** | Events only (multi-domain) | Its own events; commands and facts through an outbox | Own event stream | Stateful multi-domain workflows |
+| **[Policy](/components/policy)** | Events (one or more aggregates) | Commands and facts (one destination) | Stateless | Cross-aggregate translation |
+| **[Projector](/components/projector)** | Events (single aggregate preferred) | Side effects | Local only | Read models, external systems |
+| **[Process Manager](/components/process-manager)** | Events only (multi-aggregate) | Its own events; commands and facts through an outbox | Own event stream | Stateful multi-aggregate workflows |
 | **[Upcaster](#upcaster)** | Old events | New events | None | Schema evolution |
 
 ---
@@ -28,26 +28,26 @@ Use when you need to:
 - Enforce business invariants
 - Maintain a consistency boundary
 
-**Every domain has exactly one aggregate.**
+**Every aggregate has exactly one command handler.**
 
 ### Policy
 Use when you need to:
-- Translate events from domain A into commands for domain B
+- Translate events from aggregate A into commands for aggregate B
 - React to events without maintaining state
-- Keep cross-domain coordination simple
+- Keep cross-aggregate coordination simple
 
-**Policies are stateless, with one destination.** They may subscribe to several domains; for state or several destinations, use a Process Manager.
+**Policies are stateless, with one destination.** They may subscribe to several aggregates; for state or several destinations, use a Process Manager.
 
 ### Projector
 Use when you need to:
 - Build read models (query-optimized views)
 - Write to external systems (search, cache, analytics)
 
-**Projectors never emit commands.** They only observe. Prefer single-domain projectors; multi-domain is possible but often signals incorrect domain boundaries.
+**Projectors never emit commands.** They only observe. Prefer single-aggregate projectors; multi-aggregate is possible but often signals incorrect aggregate boundaries.
 
 ### Process Manager
 Use when you need to:
-- Coordinate workflows spanning multiple domains
+- Coordinate workflows spanning multiple aggregates
 - Maintain workflow state across events
 - Implement state machines with deadlines (through the scheduler)
 - Enforce a rule across streams
@@ -68,12 +68,12 @@ Use when you need to:
 |--------|------|-----------|-----------------|
 | **Output** | Commands | Side effects | Commands |
 | **State** | None | Local (in-memory) | Own event stream |
-| **Domain subscription** | Single | Single (prefer) | Multiple |
+| **Aggregate subscription** | Single | Single (prefer) | Multiple |
 | **Receives correlation ID** | Yes (propagates) | Yes (observes) | Yes (aggregate root) |
 | **Failure impact** | Workflow incomplete | Stale read models | Workflow incomplete |
 | **Timeouts** | No | No | Yes |
 
-**Rule of thumb:** Start with policies. Upgrade to Process Manager when you need state tracking or multi-domain input. Use projectors for read models.
+**Rule of thumb:** Start with policies. Upgrade to Process Manager when you need state tracking or multi-aggregate input. Use projectors for read models.
 
 ---
 
@@ -154,7 +154,7 @@ Or via environment variables:
 ## Next Steps
 
 - **[Aggregates](/components/aggregate)** — Command handling and event emission
-- **[Policies](/components/policy)** — Cross-domain coordination
+- **[Policies](/components/policy)** — Cross-aggregate coordination
 - **[Projectors](/components/projector)** — Building read models
 - **[Process Managers](/components/process-manager)** — Stateful orchestration
 - **[Framework Projectors](/components/framework-projectors)** — Built-in operational projectors

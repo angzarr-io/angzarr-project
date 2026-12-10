@@ -22,7 +22,7 @@ flowchart LR
 - Easier to understand/debug
 - Single point of failure
 
-**In Angzarr:** [Process Managers](/glossary/process-manager) implement orchestration: a PM records each next step as its own event, and [policies](/glossary/policy) from its domain turn those events into commands.
+**In Angzarr:** [Process Managers](/glossary/process-manager) implement orchestration: a PM records each next step as its own event, and [policies](/glossary/policy) from its aggregate turn those events into commands.
 
 ## Choreography
 
@@ -48,7 +48,7 @@ flowchart LR
 | Scenario | Pattern |
 |----------|---------|
 | Complex multi-step workflow | Orchestration (PM) |
-| Simple domain translation | Choreography (Policy) |
+| Simple translation between aggregates | Choreography (Policy) |
 | Independent reactions | Choreography |
 | Need central monitoring | Orchestration |
 | Maximum decoupling | Choreography |
@@ -56,6 +56,6 @@ flowchart LR
 ## Hybrid Approach
 
 Angzarr supports combining both:
-- Policies for explicit domain translation
+- Policies for explicit translation between aggregates
 - Multiple policies reacting to same events (choreography)
 - Process managers for complex orchestration

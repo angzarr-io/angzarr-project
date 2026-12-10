@@ -12,7 +12,7 @@ An identifier for diverged timelines. Editions enable branching scenarios like s
 
 ## Forks
 
-Forking a stream into an edition (the first fork creates it): an `EditionCreated` meta-event is appended to the stream's edition version at the sequence `ForkStream` states (`fork_sequence`), at most main's next sequence; one above main's head is a conflict. That stream reads main's events below its fork sequence, then the edition's own. Every stream is forked explicitly, since an edition is a deliberately crafted system: a command or fact in the edition (a client's or a policy's) addressed to a stream not forked is refused `ANGZARR_REASON_EDITION_NOT_FORKED`. Every fork is per stream (one domain and root): there is no global position to fork at, and no cross-stream snapshot is promised. There is no edition registry: listing editions queries the fork events.
+Forking a stream into an edition (the first fork creates it): an `EditionCreated` meta-event is appended to the stream's edition version at the sequence `ForkStream` states (`fork_sequence`), at most main's next sequence; one above main's head is a conflict. That stream reads main's events below its fork sequence, then the edition's own. Every stream is forked explicitly, since an edition is a deliberately crafted system: a command or fact in the edition (a client's or a policy's) addressed to a stream not forked is refused `ANGZARR_REASON_EDITION_NOT_FORKED`. Every fork is per stream (one aggregate and root): there is no global position to fork at, and no cross-stream snapshot is promised. There is no edition registry: listing editions queries the fork events.
 
 ## Use Cases
 

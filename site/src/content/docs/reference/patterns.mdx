@@ -146,7 +146,7 @@ Reconstruct state at any point in history:
 ```python
 # Get player balance as of yesterday
 events = event_store.get_events(
-    domain="player",
+    aggregate="player",
     root=player_id,
     up_to_timestamp=yesterday,
 )
@@ -178,7 +178,7 @@ print(f"Balance at {yesterday}: {state.bankroll}")
 
 ```python
 # Create a what-if branch by forking the player's stream
-cover = Cover(domain="player", root=player_id, edition="bonus-scenario")
+cover = Cover(aggregate="player", root=player_id, edition="bonus-scenario")
 admin.fork_stream(ForkStreamRequest(stream=cover, fork_sequence=head))
 
 # Commands on this cover write to the branch, not main timeline
@@ -187,7 +187,7 @@ cmd = CommandBook(cover=cover, page=...)  # exactly one command per book
 
 ### Snapshots
 
-Snapshots are the framework's optimisation, never business data: every handler answer carries its state, and the coordinator keeps it as a snapshot per the domain's storage policy (by default only the newest is kept). Which snapshot may be offered (the registered state type, a compatible rules version) and which may start a temporal query: `docs/design/snapshots.md`.
+Snapshots are the framework's optimisation, never business data: every handler answer carries its state, and the coordinator keeps it as a snapshot per the aggregate's storage policy (by default only the newest is kept). Which snapshot may be offered (the registered state type, a compatible rules version) and which may start a temporal query: `docs/design/snapshots.md`.
 
 ---
 
@@ -198,10 +198,10 @@ Snapshots are the framework's optimisation, never business data: every handler a
 | Aspect | Policy | Process Manager |
 |--------|------|-----------------|
 | **State** | Stateless | Own event stream |
-| **Input** | Events of one or more domains | Events of one or more domains (never a command or a fact) |
-| **Output** | Commands and facts for one destination domain | Its own events, and commands and facts to any domain, through a transactional outbox |
+| **Input** | Events of one or more aggregates | Events of one or more aggregates (never a command or a fact) |
+| **Output** | Commands and facts for one destination aggregate | Its own events, and commands and facts to any aggregate, through a transactional outbox |
 | **Identity** | None | Its own stream's root: the trigger's correlation_id |
-| **Deadlines** | No | Through the scheduler: a deadline is an event of a domain the scheduler fired a fact into |
+| **Deadlines** | No | Through the scheduler: a deadline is an event of an aggregate the scheduler fired a fact into |
 
 **Rule of thumb:** Start with policies. Upgrade to PM when you need state across steps or several destinations.
 
@@ -210,5 +210,5 @@ Snapshots are the framework's optimisation, never business data: every handler a
 ## Next Steps
 
 - **[Aggregates](/components/aggregate)** — Command handling
-- **[Policies](/components/policy)** — Cross-domain coordination
+- **[Policies](/components/policy)** — Cross-aggregate coordination
 - **[Process Managers](/components/process-manager)** — Stateful orchestration

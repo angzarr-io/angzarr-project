@@ -4,9 +4,9 @@ title: Process Managers
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 
-A **process manager** coordinates multi-domain workflows with state tracking. Unlike stateless policies, process managers maintain their own event stream keyed by correlation ID, enabling complex orchestration patterns.
+A **process manager** coordinates multi-aggregate workflows with state tracking. Unlike stateless policies, process managers maintain their own event stream keyed by correlation ID, enabling complex orchestration patterns.
 
-A process manager is an **event handler with its own state and its own stream** (decision 14.118). It takes **events only**, from one or more domains, and never a command or a fact. It answers with its own events, recorded on its own stream, and with the **commands and facts it sends**, to any domain its `sends` lists. Its outputs go through a **transactional outbox**: written in the same write as its events and its position, then sent, so a re-run after a crash sends what was decided and does not decide again. The rules are `docs/design/process-managers.md`.
+A process manager is an **event handler with its own state and its own stream** (decision 14.118). It takes **events only**, from one or more aggregates, and never a command or a fact. It answers with its own events, recorded on its own stream, and with the **commands and facts it sends**, to any aggregate its `sends` lists. Its outputs go through a **transactional outbox**: written in the same write as its events and its position, then sent, so a re-run after a crash sends what was decided and does not decide again. The rules are `docs/design/process-managers.md`.
 
 ---
 
@@ -15,9 +15,9 @@ A process manager is an **event handler with its own state and its own stream** 
 | Use Case | Policy | Process Manager |
 |----------|------|-----------------|
 | Single event → single command | ✓ | |
-| Fan-out to multiple domains | ✓ (one policy per destination) | ✓ (one PM) |
+| Fan-out to multiple aggregates | ✓ (one policy per destination) | ✓ (one PM) |
 | Multi-step workflow with state | | ✓ |
-| Gathers what happened in several domains (their events) | ✓ (stateless) | ✓ (with state) |
+| Gathers what happened in several aggregates (their events) | ✓ (stateless) | ✓ (with state) |
 | State machine transitions | | ✓ |
 | A rule across streams (a unique username) | | ✓ |
 | Deadlines | | ✓ (through the scheduler) |
@@ -28,19 +28,19 @@ A process manager is an **event handler with its own state and its own stream** 
 
 - Putting significant business logic in a PM
 - Building PMs with large, complex state
-- Creating PMs for workflows within a single domain
+- Creating PMs for workflows within a single aggregate
 - Reaching for PMs as a first solution
 
 **Your domain factoring is probably wrong.**
 
-Process managers should be **lightweight state machines** coordinating across domains—not business logic containers. They answer "what phase are we in?" and "what happens next?", not "how do we calculate X?"
+Process managers should be **lightweight state machines** coordinating across aggregates—not business logic containers. They answer "what phase are we in?" and "what happens next?", not "how do we calculate X?"
 
 | Symptom | Likely Problem |
 |---------|----------------|
-| PM has complex validation logic | Logic belongs in domain aggregate |
+| PM has complex validation logic | Logic belongs in an aggregate |
 | PM state mirrors aggregate state | Redundant—query the aggregate |
-| PM handles single-domain workflow | Use policy or aggregate instead |
-| PM event stream grows large | Too much responsibility—split domains |
+| PM handles single-aggregate workflow | Use policy or aggregate instead |
+| PM event stream grows large | Too much responsibility—split aggregates |
 
 **Rule of thumb:** If a PM does more than track phases and record what should happen next, reconsider your architecture. The PM's job is orchestration, not computation.
 
@@ -48,7 +48,7 @@ Process managers should be **lightweight state machines** coordinating across do
 
 ## Example: Hand Flow PM
 
-The HandFlowPM orchestrates poker hand phases across table and hand domains. It handles their events, records each step as its own event, and sends the next command:
+The HandFlowPM orchestrates poker hand phases across table and hand aggregates. It handles their events, records each step as its own event, and sends the next command:
 
 ```mermaid
 sequenceDiagram
@@ -139,8 +139,8 @@ Process managers use the **correlation ID** as their stream's root:
 ```protobuf file=proto/io/angzarr/v1/types.proto region=cover
 ```
 
-A PM instance's stream is the PM's domain, the triggering event's edition, and the triggering event's correlation ID as root, unchanged. All events in a workflow share the same correlation ID, so every event of the workflow reaches the same instance, allowing the PM to:
-- Hear what happened in several domains, from their events
+A PM instance's stream is the PM's aggregate, the triggering event's edition, and the triggering event's correlation ID as root, unchanged. All events in a workflow share the same correlation ID, so every event of the workflow reaches the same instance, allowing the PM to:
+- Hear what happened in several aggregates, from their events
 - Maintain workflow state across them
 - Track progress through the state machine
 - Send each next step's command or fact
@@ -149,7 +149,7 @@ A PM's stream, its root and its start rule: `docs/design/process-managers.md` §
 
 ### Which events start an instance
 
-A PM declares which event types are **starting** events, by name (`ProcessManagerDecl.starting_types`). An event for a correlation with no instance starts one only if its type is a starting event; it is then handed over with an empty state. An event of another type for a correlation with no instance is not handed over: the coordinator skips it, logs it at debug under `ANGZARR_REASON_PM_NO_INSTANCE`, counts it, and moves the PM's position past it. It is never dead-lettered. Declare as starting every event that can arrive first: events from different domains arrive in no guaranteed order.
+A PM declares which event types are **starting** events, by name (`ProcessManagerDecl.starting_types`). An event for a correlation with no instance starts one only if its type is a starting event; it is then handed over with an empty state. An event of another type for a correlation with no instance is not handed over: the coordinator skips it, logs it at debug under `ANGZARR_REASON_PM_NO_INSTANCE`, counts it, and moves the PM's position past it. It is never dead-lettered. Declare as starting every event that can arrive first: events from different aggregates arrive in no guaranteed order.
 
 ---
 
@@ -157,9 +157,9 @@ A PM declares which event types are **starting** events, by name (`ProcessManage
 
 | | What it is |
 |-|-----------|
-| **Input: events** | One source stream's events of the types it names, from any domain, handed as a book |
+| **Input: events** | One source stream's events of the types it names, from any aggregate, handed as a book |
 | **Output: its own events** | What the PM decided, appended to its own stream, each naming the handed event that caused it |
-| **Output: commands and facts** | The next steps, to any domain its `sends` lists, through the outbox |
+| **Output: commands and facts** | The next steps, to any aggregate its `sends` lists, through the outbox |
 
 ```python title="illustrative"
 # The PM records what happened and sends the next step.
@@ -170,7 +170,7 @@ def on_hand_complete(event: HandComplete, state: WorkflowState):
     ]
 ```
 
-The coordinator stamps each output as a policy's: the destination domain named by its type's declaration, the trigger's edition, a derived id, the trigger's correlation, and the event that caused it. A re-run therefore sends the same ids, and each destination answers the repeat as a duplicate. An output whose type the PM's `sends` does not list is a bug (`INTERNAL`, `ANGZARR_REASON_UNDECLARED_OUTPUT`): nothing is appended, nothing is sent, and the book is dead-lettered and alerted.
+The coordinator stamps each output as a policy's: the destination aggregate named by its type's declaration, the trigger's edition, a derived id, the trigger's correlation, and the event that caused it. A re-run therefore sends the same ids, and each destination answers the repeat as a duplicate. An output whose type the PM's `sends` does not list is a bug (`INTERNAL`, `ANGZARR_REASON_UNDECLARED_OUTPUT`): nothing is appended, nothing is sent, and the book is dead-lettered and alerted.
 
 ---
 
@@ -194,7 +194,7 @@ On restart, the PM rebuilds state by replaying its own events.
 
 A PM tracks the replies to the steps it starts by handling the events its destinations record: its command carries the instance's correlation ID, so the destination's events carry it too, and reach the same instance.
 
-A destination that **refuses** a PM's command records nothing, and answers a **typed refusal** of its own domain (e.g. the wallet's `InsufficientFunds { available, requested }`; every refusal is typed, decision 14.95). The refusal comes back to the PM's refusal callback, `ReactToRefusal`, with the event that caused the command, the command as sent, the refusal and the instance's state. It answers as it does for an event: its own events, its state and its outputs, written in one outbox write. It never writes a fact to its own stream.
+A destination that **refuses** a PM's command records nothing, and answers a **typed refusal** of its own aggregate (e.g. the wallet's `InsufficientFunds { available, requested }`; every refusal is typed, decision 14.95). The refusal comes back to the PM's refusal callback, `ReactToRefusal`, with the event that caused the command, the command as sent, the refusal and the instance's state. It answers as it does for an event: its own events, its state and its outputs, written in one outbox write. It never writes a fact to its own stream.
 
 There is no compensation or notification channel. Compensation is the PM's decision: a rollback starts from an event meaning the work cannot finish, or from a refusal of a command it sent, and it sends each undo as a fact, which is never refused. A hard failure of a PM's command (anything but a business rejection) is retried when retryable and otherwise dead-lettered.
 
@@ -202,7 +202,7 @@ There is no compensation or notification channel. Compensation is the PM's decis
 
 ## Deadlines
 
-A deadline reaches a PM as an event: a domain asks the scheduler for an instant, the scheduler fires a fact into that domain when it is reached, and the PM handles the event the domain records (`docs/design/scheduler.md`).
+A deadline reaches a PM as an event: an aggregate asks the scheduler for an instant, the scheduler fires a fact into that aggregate when it is reached, and the PM handles the event the aggregate records (`docs/design/scheduler.md`).
 
 ---
 
@@ -212,14 +212,14 @@ A deadline reaches a PM as an event: a domain asks the scheduler for an instant,
 |--------|------|-----------------|
 | **State** | Stateless | Stateful (own event stream) |
 | **Identity** | None | correlation_id |
-| **Input** | Events of one or more source domains | Events of one or more domains (never a command or a fact) |
-| **Output** | Commands and facts for its one destination domain; a refusal fact for its source when one is refused | Its own events, and commands and facts to any domain its `sends` lists, through the outbox |
-| **Owned stream** | None (`domain` must be empty) | Its own workflow domain (`domain` required) |
+| **Input** | Events of one or more source aggregates | Events of one or more aggregates (never a command or a fact) |
+| **Output** | Commands and facts for its one destination aggregate; a refusal fact for its source when one is refused | Its own events, and commands and facts to any aggregate its `sends` lists, through the outbox |
+| **Owned stream** | None (`aggregate` must be empty) | Its own workflow aggregate (`aggregate` required) |
 | **Persistence** | No | Yes (workflow events and the outbox) |
 | **Deadlines** | No | Through the scheduler |
 | **Complexity** | Low | Higher |
 
-A component declares separate domain roles in `ComponentOptions`: `domain` is the stream it owns, its sources are derived from the events it names, and `output_domain` is the one domain a policy sends to. A process manager declares `domain`, and its `sends` lists the commands and facts it sends, each type naming its domain.
+A component declares separate aggregate roles in `ComponentOptions`: `aggregate` is the stream it owns, its sources are derived from the events it names, and `output_aggregate` is the one aggregate a policy sends to. A process manager declares `aggregate`, and its `sends` lists the commands and facts it sends, each type naming its aggregate.
 
 **Rule of thumb**: Start with policies. Upgrade to PM when you need state tracking across steps, several destinations, or a rule across streams.
 

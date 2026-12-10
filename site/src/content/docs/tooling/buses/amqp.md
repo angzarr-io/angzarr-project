@@ -52,7 +52,7 @@ flowchart LR
 
 ### Routing Keys
 
-Events are published with routing keys: `{domain}.{event_type}`
+Events are published with routing keys: `{aggregate}.{event_type}`
 
 ```text
 player.PlayerRegistered

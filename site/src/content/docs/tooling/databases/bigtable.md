@@ -54,7 +54,7 @@ Angzarr creates tables with this structure:
 
 ```
 Table: events
-Row key: {domain}#{edition}#{root}#{sequence_padded}
+Row key: {aggregate}#{edition}#{root}#{sequence_padded}
 Column family: e
   - type: event type name
   - payload: serialized event
@@ -62,12 +62,12 @@ Column family: e
   - created_at: timestamp
 
 Table: positions
-Row key: {handler}#{domain}#{edition}#{root}
+Row key: {handler}#{aggregate}#{edition}#{root}
 Column family: p
   - sequence: last processed sequence
 
 Table: snapshots
-Row key: {domain}#{edition}#{root}
+Row key: {aggregate}#{edition}#{root}
 Column family: s
   - sequence: snapshot sequence
   - state: serialized state

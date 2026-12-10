@@ -66,7 +66,7 @@ Topic: angzarr.events.hand
 
 ### Partitioning Strategy
 
-Events partition by `hash(domain + root) % partitions`. All events for the same aggregate land in the same partition, preserving order.
+Events partition by `hash(aggregate + root) % partitions`. All events for the same aggregate land in the same partition, preserving order.
 
 ---
 

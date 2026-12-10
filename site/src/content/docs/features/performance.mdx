@@ -35,7 +35,7 @@ Without: replay 100,000 events. With: replay 999 events.
 
 ### Snapshots Are the Framework's
 
-Business code never decides whether or when to snapshot. Every answer a handler gives carries the state with its events folded in (`HandleResponse.state`), filled by the client library, never by business code; the coordinator persists it as a snapshot per the domain's storage policy, stamped with the answer's rules version (`docs/design/handler-contract.md` §7). A snapshot is offered back only when its state type is the one the component registered and its rules version is compatible (`docs/design/snapshots.md` §3).
+Business code never decides whether or when to snapshot. Every answer a handler gives carries the state with its events folded in (`HandleResponse.state`), filled by the client library, never by business code; the coordinator persists it as a snapshot per the aggregate's storage policy, stamped with the answer's rules version (`docs/design/handler-contract.md` §7). A snapshot is offered back only when its state type is the one the component registered and its rules version is compatible (`docs/design/snapshots.md` §3).
 
 ### On Command Arrival
 
@@ -60,7 +60,7 @@ Trade consistency for throughput with three modes, one RPC each:
 |------|----------|----------|
 | **Async** (`HandleAsync`) | Validated and enqueued; returns before the decision | High throughput, eventual consistency |
 | **Decision** (`Handle`) | Returns the decision and the persisted events | Accept or reject synchronously |
-| **Simple** (`HandleSync`) | Also waits for the projectors the call names | Read-after-write for the local domain |
+| **Simple** (`HandleSync`) | Also waits for the projectors the call names | Read-after-write for the local aggregate |
 
 ```mermaid
 flowchart LR
@@ -82,7 +82,7 @@ flowchart LR
     end
 ```
 
-No mode waits for reactions: policies always run asynchronously, and the commands they send are separate commands with their own outcomes. Synchronous cascades across domains were removed (decision 2.1); a caller that needs to see downstream effects follows the command's `correlation_id` on the event stream.
+No mode waits for reactions: policies always run asynchronously, and the commands they send are separate commands with their own outcomes. Synchronous cascades across aggregates were removed (decision 2.1); a caller that needs to see downstream effects follows the command's `correlation_id` on the event stream.
 
 ### When to Use Each
 
@@ -220,11 +220,11 @@ Scale by adding coordinator instances. The event store becomes the bottleneck at
 
 ## Process Managers and Correlation IDs
 
-When workflows span multiple domains, **correlation IDs become aggregate roots** in process managers. The PM is itself an aggregate—its root is the correlation ID identifying the cross-domain process.
+When workflows span multiple aggregates, **correlation IDs become aggregate roots** in process managers. The PM keeps its own stream—its root is the correlation ID identifying the cross-aggregate process.
 
 ```mermaid
 flowchart LR
-    subgraph order["Order Domain"]
+    subgraph order["Order Aggregate"]
         o1["OrderCreated<br/>correlation: abc-123"]
     end
 
@@ -232,7 +232,7 @@ flowchart LR
         pm1["PM State<br/>root: abc-123"]
     end
 
-    subgraph fulfillment["Fulfillment Domain"]
+    subgraph fulfillment["Fulfillment Aggregate"]
         f1["FulfillmentRequested<br/>correlation: abc-123"]
     end
 
@@ -242,18 +242,18 @@ flowchart LR
 
 The correlation ID (`abc-123`) flows through all events in the workflow. The PM:
 
-1. Handles events from several domains, keyed by correlation ID
+1. Handles events from several aggregates, keyed by correlation ID
 2. Maintains its own event-sourced state (keyed by correlation ID)
-3. Records each step as its own event, and sends the next commands and facts to other domains through its outbox, preserving the correlation ID
+3. Records each step as its own event, and sends the next commands and facts to other aggregates through its outbox, preserving the correlation ID
 
 ### Commands vs Facts
 
-A domain takes two kinds of input:
+An aggregate takes two kinds of input:
 
 | Input | Validation | Can Reject | Use Case |
 |-------|------------|------------|----------|
 | **Command** | Decided by the handler | Yes | Request an action that may fail |
-| **Fact** | Recorded by its handler, never refused | No | Assert external reality the domain must accept |
+| **Fact** | Recorded by its handler, never refused | No | Assert external reality the aggregate must accept |
 
 Facts represent things that have already happened—the aggregate cannot reject reality. Examples:
 
@@ -274,14 +274,14 @@ This enables complex orchestration patterns:
 
 | Pattern | Description |
 |---------|-------------|
-| **Policy** | Stateless domain translation (no PM needed) |
-| **Choreography** | Domains react to events independently |
+| **Policy** | Stateless translation between aggregates (no PM needed) |
+| **Choreography** | Aggregates react to events independently |
 | **Orchestration** | PM coordinates sequence, handles failures |
 
 PMs scale the same way as aggregates—each correlation ID is independent. A PM instance can handle any correlation ID; the event store partitions by root.
 
 :::note
-Policies are stateless translators (one domain → one domain). When you need to correlate events across multiple domains or maintain workflow state, use a process manager. The correlation ID is your aggregate root.
+Policies are stateless translators (one aggregate → one aggregate). When you need to correlate events across multiple aggregates or maintain workflow state, use a process manager. The correlation ID is your aggregate root.
 :::
 
 ---

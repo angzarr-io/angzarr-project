@@ -122,7 +122,7 @@ Feature: Player Aggregate
 
 | Tag | Purpose |
 |-----|---------|
-| `@player`, `@table`, `@hand` | Filter by domain |
+| `@player`, `@table`, `@hand` | Filter by aggregate |
 | `@aggregate`, `@policy`, `@pm` | Filter by component type |
 | `@reservation`, `@policy_refusal` | Filter by pattern |
 | `@wip` | Work in progress (skip in CI) |

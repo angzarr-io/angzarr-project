@@ -139,7 +139,7 @@ The framework tracks each projector's position in the event stream:
 
 ```text title="illustrative - position tracking"
 Projector: projector-hand-history
-Domain: hand
+Aggregate: hand
 Last processed: sequence 45,832
 Status: caught up
 ```
@@ -151,7 +151,7 @@ On restart, the projector resumes from its last position. No events missed, no d
 ## Example: Hand History for Poker
 
 ```python title="illustrative - hand history projector"
-@domain("hand")
+@aggregate("hand")
 class HandHistoryProjector(Projector):
     name = "projector-hand-history"
 
@@ -175,24 +175,24 @@ The read model is a plain domain object — `HandHistoryStore` exposes business-
 
 ---
 
-## Multi-Domain Projectors
+## Multi-Aggregate Projectors
 
-Projectors can subscribe to multiple domains when necessary. Use `input_domain` on each `@handles` decorator to specify which domain the handler subscribes to:
+Projectors can subscribe to multiple aggregates when necessary. Use `input_aggregate` on each `@handles` decorator to specify which aggregate the handler subscribes to:
 
-```python title="illustrative - multi-domain projector"
+```python title="illustrative - multi-aggregate projector"
 class LeaderboardProjector(Projector):
     name = "projector-leaderboard"
 
-    @handles(PlayerRegistered, input_domain="player")
+    @handles(PlayerRegistered, input_aggregate="player")
     def on_player_registered(self, event: PlayerRegistered):
         self.create_player_entry(event.player_id)
 
-    @handles(HandComplete, input_domain="hand")
+    @handles(HandComplete, input_aggregate="hand")
     def on_hand_complete(self, event: HandComplete):
         self.update_player_stats(event.winner_id, event.pot)
 ```
 
-Use sparingly. Multi-domain projectors often indicate a domain boundary issue.
+Use sparingly. Multi-aggregate projectors often indicate an aggregate boundary issue.
 
 ---
 

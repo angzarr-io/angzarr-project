@@ -17,18 +17,20 @@ Key characteristics:
 
 ## Not Directly Modeled in Angzarr
 
-Angzarr does **not** model bounded contexts. Instead, Angzarr models [domains](/glossary/domain)—aggregate namespaces and deployment units.
+Angzarr does **not** model bounded contexts. It models [aggregates](/glossary/aggregate): an angzarr aggregate is DDD's aggregate type (`player`, `table`), with its own streams, one per [root](/glossary/aggregate-root) (an aggregate instance).
 
 **The relationship:**
+- **Domain → Bounded Contexts**: the DDD domain is the whole business; it is split into bounded contexts.
 - **Team → Bounded Context**: 1:many possible, but **discouraged**. Language shifts between related contexts cause confusion—a team context-switching between "Order" (e-commerce) and "Order" (fulfillment) will make mistakes.
-- **Bounded Context → Domains**: 1:many. Each context owns one or more Angzarr domains.
-- **Domain → Aggregate**: 1:1. Each domain contains exactly one aggregate type.
+- **Bounded Context → Aggregates**: 1:many. A bounded context is one model's boundary and holds several aggregates.
+- **Aggregate → Roots**: 1:many. Each root is one instance of the aggregate, with its own stream.
 
 ```mermaid
 flowchart LR
-    Team --"1:many<br/>(discouraged)"--> BC[Bounded Context]
-    BC <--"1:many"--> Domains
-    Domains <--"1:1"--> Aggregates
+    Domain --"1:many"--> BC[Bounded Context]
+    Team --"1:many<br/>(discouraged)"--> BC
+    BC --"1:many"--> Aggregates
+    Aggregates --"1:many"--> Roots
 ```
 
 Prefer one team per bounded context. When a team must own multiple contexts, make the language boundaries explicit and minimize context-switching.
@@ -36,17 +38,17 @@ Prefer one team per bounded context. When a team must own multiple contexts, mak
 Teams track bounded context membership via K8s labels, not framework enforcement.
 
 **Example:** In a poker system, a "Game Operations" bounded context (one team, shared language) might contain:
-- `player` domain (Player aggregate)
-- `table` domain (Table aggregate)
-- `hand` domain (Hand aggregate)
+- the `player` aggregate
+- the `table` aggregate
+- the `hand` aggregate
 
-These are three Angzarr domains within one bounded context.
+These are three Angzarr aggregates within one bounded context.
 
 ## Implications
 
 ### For Policies
 
-Policies connect Angzarr domains. Whether a policy is an ACL depends on whether it crosses bounded context boundaries:
+Policies connect Angzarr aggregates. Whether a policy is an ACL depends on whether it crosses bounded context boundaries:
 
 | Policy Type | Crosses BC? | Translation? | Example |
 |-----------|-------------|--------------|---------|
@@ -71,7 +73,7 @@ This enables:
 
 Bounded contexts should align with team ownership. When planning Angzarr deployments:
 1. Identify your bounded contexts (team/language boundaries)
-2. Map Angzarr domains to contexts
+2. Map Angzarr aggregates to contexts
 3. Policies within a context = internal; across contexts = ACLs
 4. Thick ACLs suggest misaligned boundaries
 
@@ -79,4 +81,4 @@ Bounded contexts should align with team ownership. When planning Angzarr deploym
 
 - Martin Fowler, "[BoundedContext](https://martinfowler.com/bliki/BoundedContext.html)"
 - Eric Evans at DDD Europe 2019, "[Defining Bounded Contexts](https://www.infoq.com/news/2019/06/bounded-context-eric-evans/)"
-- [Domain glossary entry](/glossary/domain) for Angzarr's concept
+- [Aggregate glossary entry](/glossary/aggregate) for Angzarr's concept

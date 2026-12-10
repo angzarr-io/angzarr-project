@@ -112,7 +112,7 @@ Where a fact came from rides on `Fact.origin` (`FactOrigin { external_id, descri
 
 ### Flow Comparison
 
-**Policy flow (a command for another domain):**
+**Policy flow (a command for another aggregate):**
 ```text title="illustrative - policy command flow"
 Policy receives: OrderCompleted
 Policy emits:    Output { root, command: StartFulfillment } (no ids, no Handling)
@@ -183,7 +183,7 @@ A policy emits, for each type, the arm its destination declares: a **Command** f
 
 - [Command](/glossary/command) — Requests that may be rejected
 - [Event](/glossary/event) — Immutable records of what happened
-- [Policy](/glossary/policy) — Domain bridges that emit commands and facts
+- [Policy](/glossary/policy) — Aggregate bridges that emit commands and facts
 - [Sequence](/glossary/sequence) — Optimistic concurrency for commands
 
 ---

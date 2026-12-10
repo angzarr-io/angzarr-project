@@ -4,7 +4,7 @@ title: Policy Examples
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 
-Cross-domain coordination examples from the poker domain.
+Cross-aggregate coordination examples from the poker domain.
 
 :::note[Example code predates the rename]
 The example repositories still name this component a saga and still carry a compensation handler; they follow the contract (policies, refusal facts) when they are reworked.
@@ -14,7 +14,7 @@ The example repositories still name this component a saga and still carry a comp
 
 ## Policy: Table → Hand
 
-When a table starts a hand, the **table-hand policy** translates the table domain's `HandStarted` event into a hand domain `DealCards` command.
+When a table starts a hand, the **table-hand policy** translates the table aggregate's `HandStarted` event into a hand aggregate `DealCards` command.
 
 Policies are classes with handler decorators — the same OO pattern as aggregates. All six languages use this.
 
@@ -33,9 +33,9 @@ When a policy's command is refused, the target records nothing, and the policy's
 ## Policy Principles
 
 1. **Stateless** — Each event processed independently
-2. **Minimal logic** — Just translate fields between domains
-3. **Single source** — Events from one domain only
-4. **Single destination** — Commands to one domain only
+2. **Minimal logic** — Just translate fields between aggregates
+3. **Any sources** — Events from one or more aggregates
+4. **Single destination** — Commands to one aggregate only
 5. **No destination state** — The coordinator stamps each command's identity; the destination appends it at its head
 
 ---
@@ -44,5 +44,5 @@ When a policy's command is refused, the target records nothing, and the policy's
 ## Next Steps
 
 - **[Aggregates](/examples/aggregates)** — Handler examples
-- **[Process Managers](/components/process-manager)** — Multi-domain orchestration
+- **[Process Managers](/components/process-manager)** — Multi-aggregate orchestration
 - **[Testing](/operations/testing)** — Policy testing with Gherkin

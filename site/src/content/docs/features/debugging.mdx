@@ -80,7 +80,7 @@ except CommandRejectedError as e:
     logger.error(
         "Command failed",
         aggregate_root=command.cover.root.value,
-        domain=command.cover.domain,
+        aggregate=command.cover.aggregate,
         sequence=e.sequence,
         error=str(e),
     )
@@ -101,7 +101,7 @@ client = QueryClient.connect(PRODUCTION_ENDPOINT)
 
 # Fetch the exact event history
 query = EventQuery(
-    cover=Cover(domain="player", root=Uuid(value=aggregate_root)),
+    cover=Cover(aggregate="player", root=Uuid(value=aggregate_root)),
 )
 event_book = client.get_event_book(query)
 
@@ -171,7 +171,7 @@ No database resets. No re-seeding. No cleanup.
 
 ## Debugging Policies
 
-Same pattern works for policy issues. Fetch events from the source domain, replay through your policy logic:
+Same pattern works for policy issues. Fetch events from the source aggregate, replay through your policy logic:
 
 ```python title="illustrative - policy debugging"
 # Fetch events that triggered the policy
@@ -186,7 +186,7 @@ request = SpeculatePolicyRequest(
 response = client.policy(request)
 
 for cmd in response.commands:
-    print(f"Policy would emit: {cmd.cover.domain}/{cmd}")
+    print(f"Policy would emit: {cmd.cover.aggregate}/{cmd}")
 ```
 
 ---
@@ -198,16 +198,16 @@ For stateful process managers, fetch both the PM's own event stream and the doma
 ```python title="illustrative - PM debugging"
 # Fetch PM's state (its own events keyed by correlation_id)
 pm_events = query_client.get_event_book(
-    EventQuery(cover=Cover(domain="pm-hand-flow", root=correlation_id))
+    EventQuery(cover=Cover(aggregate="pm-hand-flow", root=correlation_id))
 )
 
 # Fetch domain events the PM received
-domain_events = query_client.get_event_book(domain_query)
+aggregate_events = query_client.get_event_book(aggregate_query)
 
 # Replay through PM
 request = SpeculatePMRequest(
     pm_events=pm_events.pages,
-    domain_events=domain_events.pages,
+    aggregate_events=aggregate_events.pages,
     edition=debug_edition,
 )
 
@@ -216,11 +216,11 @@ response = client.process_manager(request)
 
 ---
 
-## Cross-Domain Debugging
+## Cross-Aggregate Debugging
 
-For bugs that span multiple domains, replay the entire flow:
+For bugs that span multiple aggregates, replay the entire flow:
 
-```python title="illustrative - cross-domain debugging"
+```python title="illustrative - cross-aggregate debugging"
 # 1. Fetch Player aggregate events
 player_events = query_client.get_event_book(player_query)
 
@@ -250,7 +250,7 @@ table_result = speculative_client.aggregate(
     )
 )
 
-# Now you can see exactly where the cross-domain flow broke
+# Now you can see exactly where the cross-aggregate flow broke
 ```
 
 ---
@@ -281,7 +281,7 @@ Log enough to fetch the event history later:
 def on_command_rejected(error, command, context):
     logger.error(
         "command_rejected",
-        domain=command.cover.domain,
+        aggregate=command.cover.aggregate,
         root=command.cover.root.value.hex(),
         sequence=context.sequence,
         correlation_id=context.correlation_id,

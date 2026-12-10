@@ -67,7 +67,7 @@ Enable ordering with ordering keys:
 // Publish with ordering key (aggregate root)
 publisher.publish_with_ordering_key(
     event_bytes,
-    &format!("{}#{}", domain, root),
+    &format!("{}#{}", aggregate, root),
 ).await?;
 ```
 

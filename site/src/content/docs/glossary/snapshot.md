@@ -7,7 +7,7 @@ Cached aggregate state at a point in time. Snapshots optimize [replay](/glossary
 
 ## When to Snapshot
 
-Snapshots are a framework optimisation, never business data. The client library returns the post-command state on every answer (`HandleResponse.state`); business code never decides when. The coordinator persists it per the domain's storage policy (by default only the newest snapshot of a stream is kept), anchored at the sequence of the last event folded in and stamped with the answer's rules version. A failed snapshot write only means the next load replays more events. Business milestones are domain events, never retained snapshots.
+Snapshots are a framework optimisation, never business data. The client library returns the post-command state on every answer (`HandleResponse.state`); business code never decides when. The coordinator persists it per the aggregate's storage policy (by default only the newest snapshot of a stream is kept), anchored at the sequence of the last event folded in and stamped with the answer's rules version. A failed snapshot write only means the next load replays more events. Business milestones are domain events, never retained snapshots.
 
 ## When One Is Offered
 

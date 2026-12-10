@@ -3,7 +3,7 @@ title: Error Recovery
 ---
 
 
-Angzarr's error recovery follows from one rule: the gRPC status alone decides an error's class (decision 14.37), and the class decides what happens next. A business error goes back to its caller; a retryable bug is retried with backoff up to a cap; anything that cannot be finished is dead-lettered and alerted for an operator. A refused policy command becomes a refusal fact for the policy's source domain (see Policy Refusals, below).
+Angzarr's error recovery follows from one rule: the gRPC status alone decides an error's class (decision 14.37), and the class decides what happens next. A business error goes back to its caller; a retryable bug is retried with backoff up to a cap; anything that cannot be finished is dead-lettered and alerted for an operator. A refused policy command becomes a refusal fact for the policy's source aggregate (see Policy Refusals, below).
 
 ---
 
@@ -126,16 +126,16 @@ Every dead letter records exactly one why (`AngzarrDeadLetter.why`, decisions 14
 
 ### Topic Naming
 
-DLQ topics are per-domain for isolation:
+DLQ topics are per-aggregate for isolation:
 
 ```
-angzarr.dlq.{domain}
+angzarr.dlq.{aggregate}
 ```
 
 Examples:
-- `angzarr.dlq.player` — Player domain failures
-- `angzarr.dlq.hand` — Hand domain failures
-- `angzarr.dlq.table` — Table domain failures
+- `angzarr.dlq.player` — Player aggregate failures
+- `angzarr.dlq.hand` — Hand aggregate failures
+- `angzarr.dlq.table` — Table aggregate failures
 
 ### Dead Letter Structure
 
@@ -150,9 +150,9 @@ What each failure records, and how each payload is replayed: `docs/design/dead-l
 |---------|--------------|----------|
 | Channel | In-memory | Standalone mode, testing |
 | AMQP | `angzarr.dlq` exchange | RabbitMQ production |
-| Kafka | `angzarr-dlq-{domain}` | Kafka production |
-| Pub/Sub | `angzarr-dlq-{domain}` | GCP production |
-| SNS/SQS | `angzarr-dlq-{domain}` | AWS production |
+| Kafka | `angzarr-dlq-{aggregate}` | Kafka production |
+| Pub/Sub | `angzarr-dlq-{aggregate}` | GCP production |
+| SNS/SQS | `angzarr-dlq-{aggregate}` | AWS production |
 
 ### Configuration
 
@@ -180,7 +180,7 @@ Dead letters require manual review. Common actions:
 
 ## Policy Refusals
 
-A target that refuses a policy's command (a business rejection: a business status carrying a typed refusal object) records nothing. There is one refusal path (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers a domestic fact of its own source domain. The coordinator delivers it to the trigger's exact stream, with the refused command's id; it writes it to the outbox in the same transaction that clears the command's entry. The source records the fact and decides what it means. The rules are `docs/design/policies.md` §2 to §4.
+A target that refuses a policy's command (a business rejection: a business status carrying a typed refusal object) records nothing. There is one refusal path (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers a domestic fact of its own source aggregate. The coordinator delivers it to the trigger's exact stream, with the refused command's id; it writes it to the outbox in the same transaction that clears the command's entry. The source records the fact and decides what it means. The rules are `docs/design/policies.md` §2 to §4.
 
 | What happened | What happens |
 |---------------|--------------|
@@ -190,9 +190,9 @@ A target that refuses a policy's command (a business rejection: a business statu
 | `ABORTED` | The step is reloaded and re-run under the capped backoff, then dead-lettered |
 | A retryable failure | The delivery is retried, then dead-lettered at its cap |
 | Any other terminal failure | Dead-lettered and alerted: a bug |
-| A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `domain` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
+| A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
 | A policy's output addresses its trigger's own stream | `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`; the trigger dead-lettered, nothing delivered |
-| A policy's output to a domain its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN`; the trigger dead-lettered, nothing delivered |
+| A policy's output to an aggregate its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`; the trigger dead-lettered, nothing delivered |
 | A policy's reaction in an edition, to a stream not forked there | `ANGZARR_REASON_EDITION_NOT_FORKED`: dead-lettered as any failed delivery, never `ReactToRefusal` |
 | A policy's fact whose handler fails at its destination | Dead-lettered and alerted there, answered `INTERNAL` `ANGZARR_REASON_FACT_DEAD_LETTERED`; the policy's step completes |
 | A policy's command or fact of an arm its destination does not declare | Refused `INTERNAL` by the destination (`ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, `ANGZARR_REASON_NO_FACT_HANDLER`); dead-lettered and alerted |
@@ -238,7 +238,7 @@ A command decided against what its client saw sets `Handling.expected_sequence`;
 
 ### 3. React to Refusals Explicitly
 
-A refused policy command comes back through the policy's one refusal callback, which answers a domestic fact of its source domain. Handle the refusals of the commands the policy sends, and answer every other arm with a bug:
+A refused policy command comes back through the policy's one refusal callback, which answers a domestic fact of its source aggregate. Handle the refusals of the commands the policy sends, and answer every other arm with a bug:
 
 ```python title="illustrative - refusal callback"
 def refused(self, command, refusal, ctx):
@@ -270,5 +270,5 @@ Set up alerts for DLQ message accumulation:
 ## Next Steps
 
 - **[Patterns Reference](/reference/patterns)** — Concurrency, command modes
-- **[Policies](/components/policy)** — Cross-domain coordination
+- **[Policies](/components/policy)** — Cross-aggregate coordination
 - **[Payload Offloading](/operations/payload-offloading)** — Large message handling

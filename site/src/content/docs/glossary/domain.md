@@ -3,88 +3,40 @@ title: Domain
 ---
 # Domain
 
-**In Angzarr:** A namespace for a single aggregate type. Each domain is a deployment unit with its own event stream, identified by name (e.g., `order`, `inventory`, `player`). Events and commands are namespaced by domain (`order:OrderCreated`).
+**In DDD:** the whole business: the subject area the software serves (a casino, an airline, an insurer). It is the problem space, not a code construct. Angzarr does not model it.
 
-## Not a Bounded Context
+## The DDD Terms and Angzarr
 
-Angzarr's "domain" is **not** equivalent to DDD's "bounded context." This is a critical distinction:
-
-| Concept | Angzarr Domain | DDD Bounded Context |
-|---------|----------------|---------------------|
-| **Scope** | Single aggregate type | Multiple aggregates sharing language |
-| **Purpose** | Namespace, deployment unit, routing | Semantic/linguistic boundary, team ownership |
-| **Relationship** | One domain = one aggregate | One context = many aggregates |
-| **Modeled by** | Angzarr directly | Organizational, not directly modeled |
-
-**The ownership model:**
+| DDD term | What it is | In Angzarr |
+|----------|------------|------------|
+| **Domain** | The whole business | Not modeled |
+| **Subdomain** | A business capability within it (core, supporting, generic) | Not modeled |
+| **Bounded context** | One model's boundary, with its own ubiquitous language; it holds several aggregates | Not modeled; tracked by labels |
+| **Aggregate** (type) | A consistency boundary: one kind of thing whose invariants hold in one transaction | An angzarr [aggregate](/glossary/aggregate) (`player`, `table`) |
+| **Aggregate root** (instance) | One instance of an aggregate | A [root](/glossary/aggregate-root): one stream of that aggregate |
 
 ```mermaid
 flowchart LR
-    Team --"1:many<br/>(discouraged)"--> BC[Bounded Context]
-    BC --"1:many"--> Domains
-    Domains --"1:1"--> Aggregates
+    Domain --"1:many"--> BC[Bounded Context]
+    BC --"1:many"--> Aggregates
+    Aggregates --"1:many"--> Roots
 ```
 
-- **Team → Bounded Context**: 1:many possible, but discouraged—language shifts between contexts cause confusion
-- **Bounded Context → Domains**: Each context owns 1..many Angzarr domains
-- **Domain → Aggregate**: Each domain contains exactly one aggregate type
+**Example:** a poker business (the domain) might have a "Game Operations" bounded context, owned by one team with one language, holding the `player`, `table` and `hand` aggregates; each table in play is one root of the `table` aggregate.
 
-Domain and bounded context are different concepts:
+## Why Angzarr Models Only Aggregates
 
-| | Domain | Bounded Context |
-|---|--------|-----------------|
-| **Type** | Infrastructure boundary | Organizational boundary |
-| **Scope** | One aggregate | Many aggregates (many domains) |
-| **Defines** | Deployment, routing, event streams | Team ownership, ubiquitous language |
-
-**Example:** In a poker system, a "Game Operations" team might own:
-- `player` domain (Player aggregate)
-- `table` domain (Table aggregate)
-- `hand` domain (Hand aggregate)
-
-All three domains belong to one bounded context because one team owns them with shared language.
-
-**Why multiple domains per team is common:**
-- Aggregates split for scaling/deployment, not semantic reasons
-- Anemic aggregates—intentionally simple (like Angzarr's demo examples) or accidentally under-designed. Anemic aggregates multiply because decision logic lives elsewhere.
-- Early system evolution before aggregates absorb the decisions they should own
-
-## Implications for Policies
-
-Because Angzarr domains aren't bounded contexts:
-
-- **Policies within a bounded context**: Internal coordination. The aggregates share ubiquitous language—no translation needed. These are *not* ACLs.
-- **Policies crossing bounded contexts**: True ACLs. They translate between different ubiquitous languages. A thick translation layer here signals modeling problems.
-
-The policy's *code* looks the same either way. The difference is semantic—whether translation is happening or just routing.
-
-## Why This Design?
-
-Angzarr models what it can enforce: aggregate boundaries, event streams, deployment units. It deliberately does *not* model bounded contexts because:
+Angzarr models what it can enforce: aggregate boundaries, event streams, deployment units. It deliberately does *not* model domains or bounded contexts because:
 
 1. Bounded contexts are organizational/team constructs
 2. They're defined by shared language, not code structure
 3. They change as organizations evolve
 4. Enforcing them in infrastructure would be overly rigid
 
-Teams should track which Angzarr domains belong to which bounded contexts via infrastructure tagging:
-
-```yaml
-# K8s labels on domain deployments
-labels:
-  angzarr.io/bounded-context: "game-ops"
-  angzarr.io/domain: "player"
-
-# On policies, also indicate type
-labels:
-  angzarr.io/policy-type: "acl"      # crosses BC boundary
-  # or
-  angzarr.io/policy-type: "internal" # within BC
-```
-
-This makes bounded context membership queryable and enables policy enforcement without framework-level modeling.
+Track which aggregates belong to which bounded context with infrastructure labels; see [Aggregate](/glossary/aggregate#bounded-context-membership).
 
 ## References
 
+- Eric Evans, *Domain-Driven Design* (2003)
 - Martin Fowler, "[BoundedContext](https://martinfowler.com/bliki/BoundedContext.html)"
-- [Bounded Context glossary entry](/glossary/bounded-context) for the DDD concept
+- [Bounded Context glossary entry](/glossary/bounded-context)

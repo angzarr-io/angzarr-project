@@ -81,7 +81,7 @@ For event sourcing, FIFO queues with message group ID = aggregate root:
 sqs.send_message()
     .queue_url(&fifo_queue_url)
     .message_body(&event_json)
-    .message_group_id(&format!("{}#{}", domain, root))
+    .message_group_id(&format!("{}#{}", aggregate, root))
     .message_deduplication_id(&event_id)
     .send()
     .await?;

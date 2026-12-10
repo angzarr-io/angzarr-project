@@ -168,7 +168,7 @@ Feature: AggregateClient - Command Execution
 
   # docs:start:client_command
   Scenario: Execute command on new aggregate
-    Given a new aggregate root in domain "orders"
+    Given a new root of aggregate "orders"
     When I execute a "CreateOrder" command with data "customer-123"
     Then the command should succeed
     And the response should contain 1 event
@@ -208,15 +208,15 @@ Feature: CommandBuilder - Fluent Command Construction
 # docs:end:command_builder_contract
 
   Scenario: Build command with all required fields
-    When I build a command for domain "orders" root "order-001"
+    When I build a command for aggregate "orders" root "order-001"
       And I set the command type to "CreateOrder"
       And I set the command payload
-    Then the built command should have domain "orders"
+    Then the built command should have aggregate "orders"
     And the built command should have root "order-001"
     And the built command should have type URL containing "CreateOrder"
 
   Scenario: Build with explicit correlation ID
-    When I build a command for domain "orders"
+    When I build a command for aggregate "orders"
       And I set correlation ID to "trace-123"
       And I set the command type and payload
     Then the built command should have correlation ID "trace-123"
@@ -384,10 +384,10 @@ Test Angzarr **framework internals** using synthetic aggregates (`EchoAggregate`
 
 **What they cover:**
 - Event persistence and sequence numbering
-- IPC event bus (named pipes, domain filtering)
+- IPC event bus (named pipes, aggregate filtering)
 - gRPC over UDS transport
 - Channel bus pub/sub delivery
-- Policy activation and cross-domain command routing
+- Policy activation and cross-aggregate command routing
 - Snapshot/recovery, lossy bus resilience
 
 ### Gherkin Example
@@ -401,15 +401,15 @@ Feature: EventBus interface
   Background:
     Given an EventBus backend
 
-  Scenario: Handlers only receive events from their subscribed domain
-    Given the player-projector subscribes only to the player domain
-    When events are published to player and table domains
+  Scenario: Handlers only receive events from their subscribed aggregate
+    Given the player-projector subscribes only to the player aggregate
+    When events are published to player and table aggregates
     Then the player-projector receives only player events
     And never sees table events which are filtered out by the bus
 
-  Scenario: Cross-domain handlers can subscribe to multiple domains
-    Given the output-projector subscribed to player and table domains
-    When events are published to player, table, and hand domains
+  Scenario: Cross-aggregate handlers can subscribe to multiple aggregates
+    Given the output-projector subscribed to player and table aggregates
+    When events are published to player, table, and hand aggregates
     Then the output-projector receives player events because it subscribed
     And the output-projector receives table events because it subscribed
     And the output-projector does NOT receive hand events because it did not subscribe
@@ -596,7 +596,7 @@ Scenario: Cannot reserve more than available balance
   And Alice's available balance remains $500
 ```
 
-#### Cross-Domain Scenarios
+#### Cross-Aggregate Scenarios
 
 Show policy/PM translations explicitly without exposing implementation:
 

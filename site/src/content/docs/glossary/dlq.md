@@ -32,7 +32,7 @@ The distributed transport wraps each entry in a `DeadLetterEnvelope` (decision 1
 
 ## Topic Structure
 
-Per-domain DLQ topics: `angzarr.dlq.{domain}`
+Per-aggregate DLQ topics: `angzarr.dlq.{aggregate}`
 
 ## Resolution
 

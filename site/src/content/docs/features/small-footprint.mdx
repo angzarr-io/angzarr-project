@@ -26,11 +26,11 @@ Angzarr draws a surgical line between your code and framework code:
 | | Retry and backoff |
 | | Dead letter queues |
 | | Schema evolution |
-| | Cross-domain routing |
+| | Cross-aggregate routing |
 
 Your aggregate focuses on one job: given state and command, decide the outcome and produce events. No message bus configuration. No retry logic. No infrastructure concerns leaking into business decisions.
 
-Aggregates *may* read outside systems when they need additional context to decide on a command—checking inventory availability, validating with a payment provider, or fetching current exchange rates. This is one of the integration points where your DDD/CQRS-ES system connects with non-DDD systems, legacy applications, or third-party services. Each read is bounded by a timeout with a fast fallback (refuse, or answer `UNAVAILABLE`). An aggregate never reads a projection: what the angzarr system knows reaches it as events, facts or the command's context. The core responsibility remains: your aggregate decides the disposition of commands within its domain.
+Aggregates *may* read outside systems when they need additional context to decide on a command—checking inventory availability, validating with a payment provider, or fetching current exchange rates. This is one of the integration points where your DDD/CQRS-ES system connects with non-DDD systems, legacy applications, or third-party services. Each read is bounded by a timeout with a fast fallback (refuse, or answer `UNAVAILABLE`). An aggregate never reads a projection: what the angzarr system knows reaches it as events, facts or the command's context. The core responsibility remains: your aggregate decides the disposition of commands within its aggregate.
 
 Note that aggregates should *read* outside systems, not *mutate* them. Side effects to external systems belong in projectors, which react to committed events.
 
@@ -64,7 +64,7 @@ Every aggregate is a class with `@handles` methods. The base class handles persi
 
 ```python title="illustrative - handler pattern"
 class Player(CommandHandler[PlayerState]):
-    domain = "player"
+    aggregate = "player"
 
     @handles(DepositFunds)
     def handle_deposit_funds(self, cmd: DepositFunds) -> FundsDeposited:

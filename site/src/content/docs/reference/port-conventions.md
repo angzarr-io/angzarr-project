@@ -11,9 +11,9 @@ Core framework services use fixed ports. In Kind clusters used for acceptance te
 
 | Service | Port | Description |
 |---------|------|-------------|
-| Player Aggregate Coordinator | 1310 | Player domain command handling |
-| Table Aggregate Coordinator | 1311 | Table domain command handling |
-| Hand Aggregate Coordinator | 1312 | Hand domain command handling |
+| Player Aggregate Coordinator | 1310 | Player aggregate command handling |
+| Table Aggregate Coordinator | 1311 | Table aggregate command handling |
+| Hand Aggregate Coordinator | 1312 | Hand aggregate command handling |
 | Stream gRPC | 1340 | Event streaming |
 
 Acceptance tests reach these via `kubectl port-forward` rather than NodePort — NodePort conflicted under parallel CI runs. See [Testing](/operations/testing#acceptance-tests) for the wiring.

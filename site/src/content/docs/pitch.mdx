@@ -26,7 +26,7 @@ The Angzarr project uses Gherkin feature files to specify behavior—these are *
 
 Your acceptance testing strategy is your own. Use whatever works for your team—unit tests, integration tests, property-based testing, or yes, Cucumber/Gherkin if that fits your workflow.
 
-The complexity that remains is inherent to distributed systems: synchronous versus asynchronous operations. When should a command wait for projections to update before responding? When should a policy fire-and-forget versus block for completion? These are domain decisions that no framework can make for you. Angzarr provides the mechanisms—synchronous projectors, blocking policy coordination—but choosing when to use them requires understanding your consistency requirements.
+The complexity that remains is inherent to distributed systems: synchronous versus asynchronous operations. When should a command wait for projections to update before responding? When should a policy fire-and-forget versus block for completion? These are aggregate decisions that no framework can make for you. Angzarr provides the mechanisms—synchronous projectors, blocking policy coordination—but choosing when to use them requires understanding your consistency requirements.
 
 Raw performance for single operations will also be poor compared to direct database writes. The gRPC roundtrip, event history loading, and persistence overhead add latency that a simple INSERT cannot match. The framework pays for itself in throughput under load (burst handling, independent scaling) and in reduced development time—not in single-request latency benchmarks.
 
@@ -276,7 +276,7 @@ Angzarr uses coordinators to route messages between external clients and your bu
 
 ```protobuf
 service CommandHandlerCoordinatorService {
-  // Route commands (and facts) to the domain's business logic, persist its events
+  // Route commands (and facts) to the aggregate's business logic, persist its events
   rpc Handle(CommandBook) returns (CommandResult);
   // As Handle, and wait for the projectors the call names
   rpc HandleSync(HandleSyncRequest) returns (CommandSyncResult);
@@ -328,7 +328,7 @@ Synchronous projections enable CQRS patterns where commands must return updated 
 
 ## Policy Coordination
 
-Business processes span several domains. A **policy** translates events of its one source domain into commands and facts for its one destination domain; its coordinator stamps each output's identity, delivers it through a transactional outbox, and retries retryable failures, so the policy's own logic handles neither persistence nor delivery.
+Business processes span several aggregates. A **policy** translates events of its source aggregates into commands and facts for its one destination aggregate; its coordinator stamps each output's identity, delivers it through a transactional outbox, and retries retryable failures, so the policy's own logic handles neither persistence nor delivery.
 
 ```protobuf title="abridged from io/angzarr/component/v1/policy.proto"
 service PolicyService {
@@ -351,9 +351,9 @@ How much of a command's processing the caller waits for is a call-level choice, 
 |-----|------|------------|----------|----------|
 | `HandleAsync` | ASYNC | Async | Async | Fire-and-forget, eventual consistency |
 | `Handle` | DECISION | Async | Async | Accept or reject synchronously |
-| `HandleSync` | SIMPLE | The named ones | Async | Read-after-write for this domain |
+| `HandleSync` | SIMPLE | The named ones | Async | Read-after-write for this aggregate |
 
-No mode waits for reactions. Synchronous cascades across domains were removed (decision 2.1): they coupled one aggregate's availability to every aggregate downstream of it and hid partial failure. Policies always run asynchronously; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's source as a refusal fact.
+No mode waits for reactions. Synchronous cascades across aggregates were removed (decision 2.1): they coupled one aggregate's availability to every aggregate downstream of it and hid partial failure. Policies always run asynchronously; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's source as a refusal fact.
 
 ### Observing Effects: the Event Stream
 
@@ -376,7 +376,7 @@ Every command or fact a policy sends carries its trigger's `correlation_id` unch
 | Requirement | HandleAsync | Handle | HandleSync | Event stream |
 |-------------|-------------|--------|------------|--------------|
 | Know the decision | No | Yes | Yes | Yes (as events) |
-| Return updated read model | No | No | Yes (this domain) | No (raw events) |
+| Return updated read model | No | No | Yes (this aggregate) | No (raw events) |
 | See downstream effects | No | No | No | Yes (as they occur) |
 | Latency | Minimal | + decision | + projectors | Minimal |
 
@@ -392,12 +392,12 @@ The EventQuery service provides direct access to the event store for replay, deb
 service EventQueryService {
   rpc GetEventBook(Query) returns (EventBook);                       // one book
   rpc GetEvents(Query) returns (stream EventBook);                   // bulk retrieval
-  rpc GetCorrelatedEvents(CorrelationQuery) returns (stream EventBook); // one workflow, every domain
+  rpc GetCorrelatedEvents(CorrelationQuery) returns (stream EventBook); // one workflow, every aggregate
   rpc ListStreams(google.protobuf.Empty) returns (stream Cover);     // every stream
 }
 
 message Query {
-  Cover cover = 1;              // one domain: by root, or with correlation_id
+  Cover cover = 1;              // one aggregate: by root, or with correlation_id
   oneof selection {
     SequenceRange range = 2;    // Partial replay
     SequenceSet sequences = 3;  // Specific sequences
@@ -440,7 +440,7 @@ bus:
   url: amqp://user:pass@rabbitmq:5672
 
 business_logic:
-  - domain: inventory
+  - aggregate: inventory
     address: localhost:50051
 
 projectors:
@@ -463,7 +463,7 @@ bus:
   type: direct  # gRPC calls, no message broker
 
 business_logic:
-  - domain: inventory
+  - aggregate: inventory
     address: localhost:50051
 ```
 
@@ -557,7 +557,7 @@ Every span carries the `correlation_id` as a field, so distributed traces follow
 
 Angzarr layers observability at three levels:
 
-**1. Structured tracing (always on).** Every orchestration function is annotated with `#[tracing::instrument]`. Spans are named by pipeline phase (`aggregate.execute`, `policy.orchestrate`, etc.) and carry domain, root, and correlation_id as structured fields. These work with any `tracing` subscriber—console output, JSON, or OpenTelemetry.
+**1. Structured tracing (always on).** Every orchestration function is annotated with `#[tracing::instrument]`. Spans are named by pipeline phase (`aggregate.execute`, `policy.orchestrate`, etc.) and carry aggregate, root, and correlation_id as structured fields. These work with any `tracing` subscriber—console output, JSON, or OpenTelemetry.
 
 **2. Storage metrics (always on).** An aspect-oriented `Instrumented` wrapper decorates all storage implementations (event store, snapshot store, position store) with counters and latency histograms. This is applied at service composition time, not inside implementations—storage code stays clean:
 
@@ -569,7 +569,7 @@ let store = Instrumented::new(store, "sqlite");
 
 **3. OpenTelemetry export (opt-in via `otel` feature).** When built with `--features otel`, the sidecar exports all three telemetry signals via OTLP:
 - **Traces** — Every pipeline span (`aggregate.execute`, `policy.orchestrate`, etc.) is exported as OTLP spans. W3C TraceContext propagation from inbound gRPC headers means traces from your client through the sidecar to your business logic appear as a single distributed trace.
-- **Metrics** — Command duration, policy duration, bus publish latency, storage operation counters, and all other instruments are exported as OTLP metrics with domain and outcome labels.
+- **Metrics** — Command duration, policy duration, bus publish latency, storage operation counters, and all other instruments are exported as OTLP metrics with aggregate and outcome labels.
 - **Logs** — Structured tracing events are exported as OTLP logs, correlated with traces via trace/span IDs.
 
 All three signals flow through a single OTLP endpoint (gRPC or HTTP), making the observability backend a deployment choice rather than a code change.
@@ -596,7 +596,7 @@ On Kubernetes, the included observability stack deploys alongside your applicati
 - **Loki** — Log aggregation
 - **Grafana** — Pre-configured dashboards for command pipeline, policy execution, and projector throughput
 
-Grafana is available immediately after deployment with no additional setup. Dashboards visualize the full command lifecycle across domains.
+Grafana is available immediately after deployment with no additional setup. Dashboards visualize the full command lifecycle across aggregates.
 
 ### Cloud Provider Integration
 
@@ -682,7 +682,7 @@ For detailed comparison against AWS Lambda + Step Functions, GCP Cloud Run, Axon
 
 ## Next Steps
 
-- **[Getting Started](/getting-started)** — Prerequisites, installation, and your first domain
+- **[Getting Started](/getting-started)** — Prerequisites, installation, and your first aggregate
 - **[Architecture](/architecture)** — Core concepts and data flow
 - **[Components](/components)** — Aggregates, policies, projectors, process managers
 

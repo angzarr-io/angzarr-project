@@ -52,7 +52,7 @@ flowchart LR
         GW[Gateway]
     end
 
-    subgraph AggPod[Domain A - Aggregate]
+    subgraph AggPod[Aggregate A]
         AGG_COORD[⍼ Sidecar]
         AGG[Your Aggregate]
         UPC[Your Upcaster]
@@ -81,7 +81,7 @@ flowchart LR
         end
     end
 
-    subgraph AggPod2[Domain B - Aggregate]
+    subgraph AggPod2[Aggregate B]
         AGG_COORD2[⍼ Sidecar]
         AGG2[Another Aggregate]
         AGG_COORD2 <--> AGG2
@@ -100,7 +100,7 @@ flowchart LR
     style AGG2 stroke-dasharray: 5 5
 ```
 
-*The dashed Domain B represents any additional domain(s)—policies bridge events from one domain to commands in another. Real systems have multiple domains, each with its own aggregate.*
+*The dashed Aggregate B represents any additional aggregate(s)—policies bridge events from one aggregate to commands in another. Real systems have multiple aggregates.*
 
 Each component type runs in its own pod with an ⍼ Angzarr sidecar. Your code handles business logic; the sidecar handles persistence, messaging, and coordination.
 

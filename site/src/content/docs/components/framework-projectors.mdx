@@ -74,10 +74,10 @@ Stores all events as JSON in a SQL database for querying, debugging, and audit t
 
 ### Features
 
-- Stores events keyed by `(domain, root_id, sequence)`
+- Stores events keyed by `(aggregate, root_id, sequence)`
 - JSON decoding via prost-reflect
 - Base64 fallback for unknown types
-- Indexes for efficient querying by domain, type, correlation, time
+- Indexes for efficient querying by aggregate, type, correlation, time
 
 ### Database Support
 
@@ -88,18 +88,18 @@ Stores all events as JSON in a SQL database for querying, debugging, and audit t
 
 ```sql title="illustrative - EventService schema"
 CREATE TABLE events (
-    domain TEXT NOT NULL,
+    aggregate TEXT NOT NULL,
     root_id TEXT NOT NULL,
     sequence INTEGER NOT NULL,
     event_type TEXT NOT NULL,
     event_json TEXT NOT NULL,
     correlation_id TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    PRIMARY KEY (domain, root_id, sequence)
+    PRIMARY KEY (aggregate, root_id, sequence)
 );
 
 -- Indexes
-CREATE INDEX idx_events_domain_type ON events(domain, event_type);
+CREATE INDEX idx_events_aggregate_type ON events(aggregate, event_type);
 CREATE INDEX idx_events_correlation ON events(correlation_id);
 CREATE INDEX idx_events_created ON events(created_at);
 ```
@@ -110,10 +110,10 @@ EventService exposes its reads over gRPC (and the REST gateway). Use the generat
 
 ```python title="illustrative - EventService queries"
 # All events for an aggregate
-events = event_service.by_root(domain="orders", root_id="abc123")
+events = event_service.by_root(aggregate="orders", root_id="abc123")
 
 # Events by type, newest first
-recent = event_service.by_type(domain="orders", event_type="OrderCreated", limit=100)
+recent = event_service.by_type(aggregate="orders", event_type="OrderCreated", limit=100)
 
 # Trace a correlation flow
 trace = event_service.by_correlation("corr-xyz-789")
@@ -214,7 +214,7 @@ async def stream_events(correlation_id: str):
         request = SubscribeRequest(correlation=CorrelationFrom(correlation_id=correlation_id))
 
         async for event_book in stub.Subscribe(request):
-            print(f"Received: {event_book.cover.domain}")
+            print(f"Received: {event_book.cover.aggregate}")
             for page in event_book.pages:
                 print(f"  Event: {page.payload}")
 ```
@@ -225,8 +225,8 @@ A projector publishes by returning an `io.angzarr.transport.distributed.v1.Cloud
 
 | Attribute | Default |
 |-------|-------|
-| `id` | `{domain}:{root}:{sequence}`, or `{domain}:{edition}:{root}:{sequence}` in an edition |
-| `source` | `angzarr/{domain}`, or `angzarr/{domain}/editions/{edition}` in an edition |
+| `id` | `{aggregate}:{root}:{sequence}`, or `{aggregate}:{edition}:{root}:{sequence}` in an edition |
+| `source` | `angzarr/{aggregate}`, or `angzarr/{aggregate}/editions/{edition}` in an edition |
 | `subject` | the stream's root, as canonical UUID text |
 | `type` | the projected event's fully-qualified message name |
 | `time` | the event's `recorded_at` |
@@ -249,4 +249,4 @@ A projector publishes by returning an `io.angzarr.transport.distributed.v1.Cloud
 ## Next Steps
 
 - **[Projectors](/components/projector)** — Custom projector patterns
-- **[Process Managers](/components/process-manager)** — Cross-domain orchestration
+- **[Process Managers](/components/process-manager)** — Cross-aggregate orchestration

@@ -12,7 +12,7 @@ Projectors subscribe to events and produce read-optimized views: text logs, data
 
 ## Output Projector
 
-The **Output Projector** subscribes to events from multiple domains (player, table, hand) and writes formatted game logs to a file. This demonstrates a **multi-domain projector**.
+The **Output Projector** subscribes to events from multiple aggregates (player, table, hand) and writes formatted game logs to a file. This demonstrates a **multi-aggregate projector**.
 
 **[`examples/cpp/prj-output/src/main.cpp`](https://github.com/angzarr-io/angzarr-examples-cpp/blob/main/prj-output/src/main.cpp)**
 
@@ -20,19 +20,19 @@ Projectors are classes with `@projects` / `[Projects]` decorators on event-handl
 
 ---
 
-## Multi-Domain Subscription
+## Multi-Aggregate Subscription
 
-Projectors can subscribe to events from multiple domains. The `Output` projector subscribes to **player**, **table**, and **hand** domains:
+Projectors can subscribe to events from multiple aggregates. The `Output` projector subscribes to **player**, **table**, and **hand** aggregates:
 
 ```mermaid
 flowchart LR
-    P[player domain] --> O[Output Projector]
-    T[table domain] --> O
-    H[hand domain] --> O
+    P[player aggregate] --> O[Output Projector]
+    T[table aggregate] --> O
+    H[hand aggregate] --> O
     O --> F[hand_log.txt]
 ```
 
-Each language's `ProjectorHandler`/`ProjectorBase` accepts multiple domain names:
+Each language's `ProjectorHandler`/`ProjectorBase` accepts multiple aggregate names:
 
 <Tabs>
 <TabItem label="Python">
@@ -52,7 +52,7 @@ handler = ProjectorHandler("output", "player", "table", "hand")
 2. **Idempotent** — Delivery is at least once: deduplicate by (stream, sequence) in the same write as the read model, or apply an event's result only if its sequence is newer
 3. **Never a source of truth** — Never queries the write side; the read model is generally disposable
 4. **Catchup safe** — Can replay full event history to rebuild state
-5. **Domain aware** — Subscribe to specific domains, filter unwanted events
+5. **Aggregate aware** — Subscribe to specific aggregates, filter unwanted events
 6. **Stateful OK** — Can maintain local state (caches, maps) for rendering
 
 ---
@@ -86,4 +86,4 @@ cd examples/cpp && ./build/prj-output
 ## Next Steps
 
 - **[Aggregates](/examples/aggregates)** — Command handling examples
-- **[Policies](/examples/policies)** — Cross-domain coordination
+- **[Policies](/examples/policies)** — Cross-aggregate coordination

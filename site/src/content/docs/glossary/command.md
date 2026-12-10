@@ -31,7 +31,7 @@ Commands are wrapped in a [CommandBook](/glossary/command-book) containing exact
 
 A policy's reaction command is not a CommandBook: its coordinator delivers it as a `ReactionDelivery`, with its derived id, its trigger's correlation and its trigger as causation, and no Handling.
 
-Reaction commands come from policies and process managers. A process manager takes events only, never a command; its commands go through its transactional outbox. A target that refuses a reaction command records nothing. A policy's one refusal callback translates the refusal into an unrefusable fact of its own source domain, with the refused command's id (see [Policies](/components/policy)); a process manager's refusal callback answers as it does for an event. There is no compensation channel: compensation is the sender's decision, sent as facts.
+Reaction commands come from policies and process managers. A process manager takes events only, never a command; its commands go through its transactional outbox. A target that refuses a reaction command records nothing. A policy's one refusal callback translates the refusal into an unrefusable fact of its own source aggregate, with the refused command's id (see [Policies](/components/policy)); a process manager's refusal callback answers as it does for an event. There is no compensation channel: compensation is the sender's decision, sent as facts.
 
 A command names a business intent (`RelocateCustomer`), not a field edit (`UpdateCustomer`).
 

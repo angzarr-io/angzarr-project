@@ -17,7 +17,7 @@ flowchart LR
 
 ## Type Discovery
 
-The gateway patches its OpenAPI spec with your domain types (events, commands) by reading a proto descriptor file at startup.
+The gateway patches its OpenAPI spec with your aggregate types (events, commands) by reading a proto descriptor file at startup.
 
 ### Generating the Descriptor File
 
@@ -31,7 +31,7 @@ just examples descriptor   # Generates examples/types.bin
 cd proto && buf build -o types.bin --path your-domain/
 ```
 
-The `--path` flag filters to specific directories. For multiple domains:
+The `--path` flag filters to specific directories. For multiple aggregates:
 
 ```bash
 buf build -o types.bin --path player/ --path table/ --path hand/
@@ -141,7 +141,7 @@ DESCRIPTOR_PATH=./examples/types.bin \
 
 ## Collision Detection
 
-When multiple domains define types with the same short name, the gateway detects collisions:
+When multiple aggregates define types with the same short name, the gateway detects collisions:
 
 ```json
 {

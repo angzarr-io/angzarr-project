@@ -12,23 +12,24 @@ This glossary defines key terms used throughout the Angzarr documentation, organ
 
 | Term | Abbr | Description |
 |------|------|-------------|
-| [Aggregate](/glossary/aggregate) | agg | Domain logic. Commands in, events out. Single domain source of truth. |
-| [Policy](/glossary/policy) | - | Domain bridge. Events from one domain, commands to another. Stateless. |
+| [Aggregate](/glossary/aggregate) | agg | Domain logic. Commands in, events out. Single aggregate source of truth. |
+| [Policy](/glossary/policy) | - | Bridge between aggregates. Events from one or more aggregates, commands and facts to one. Stateless. |
 | [Projector](/glossary/projector) | prj | Read model builder. Events in, external output. |
-| [Process Manager](/glossary/process-manager) | pmg | Multi-domain orchestrator. Stateful correlation via correlation ID. |
+| [Process Manager](/glossary/process-manager) | pmg | Multi-aggregate orchestrator. Stateful correlation via correlation ID. |
 | [Coordinator](/glossary/coordinator) | - | Angzarr sidecar handling infrastructure concerns. |
 
 ## DDD & Angzarr Mapping
 
 :::caution[Important Distinction]
-Angzarr "domain" ≠ DDD "bounded context". Multiple Angzarr domains may exist within one bounded context.
+A DDD domain is the whole business; a bounded context is one model's boundary and holds several aggregates; an angzarr aggregate is DDD's aggregate type; a root is an aggregate instance.
 :::
 
 | Term | Description |
 |------|-------------|
-| [Domain](/glossary/domain) | Angzarr: aggregate namespace and deployment unit. One domain = one aggregate type. |
-| [Bounded Context](/glossary/bounded-context) | DDD: semantic/team boundary. Not directly modeled by Angzarr. May contain multiple domains. |
-| [Aggregate Root](/glossary/aggregate-root) | Entry point entity. All external references go through the root. |
+| [Domain](/glossary/domain) | DDD: the whole business. Not modeled by Angzarr. |
+| [Bounded Context](/glossary/bounded-context) | DDD: one model's boundary, with its own language. Not directly modeled by Angzarr. Holds several aggregates. |
+| [Aggregate](/glossary/aggregate) | DDD's aggregate type; in Angzarr, a named type (`player`) with its own streams, and the unit of deployment and routing. |
+| [Aggregate Root](/glossary/aggregate-root) | An aggregate instance: one stream. All external references go through the root. |
 
 ## Commands & Events
 
@@ -64,14 +65,14 @@ Understanding the differences is critical:
 | [EventBook](/glossary/event-book) | Collection of events for an aggregate root. |
 | [EventPage](/glossary/event-page) | Individual event with sequence and timestamp. |
 | [CommandBook](/glossary/command-book) | Collection of commands with concurrency metadata. |
-| [Cover](/glossary/cover) | Identity/routing: domain, root, correlation, edition. |
-| [Target](/glossary/target) | Subscription filter: domain + event types. |
+| [Cover](/glossary/cover) | Identity/routing: aggregate, root, correlation, edition. |
+| [Target](/glossary/target) | Subscription filter: aggregate + event types. |
 
 ## Concurrency & Consistency
 
 | Term | Description |
 |------|-------------|
-| [Correlation ID](/glossary/correlation-id) | Identifier for cross-domain workflows. |
+| [Correlation ID](/glossary/correlation-id) | Identifier for cross-aggregate workflows. |
 | [Edition](/glossary/edition) | Timeline branching for speculative execution. |
 
 ## Patterns & Architecture
@@ -95,15 +96,14 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 
 | Concept | DDD (Evans) | CQRS/ES | Angzarr | Key Differences |
 |---------|-------------|---------|---------|-----------------|
-| **Problem space** | Domain | - | - | DDD's "domain" is the business problem, not a code construct |
+| **Problem space** | Domain | - | - | DDD's "domain" is the whole business, not a code construct |
 | **Problem partition** | Subdomain (core/supporting/generic) | - | - | Business capability analysis; no direct Angzarr equivalent |
 | **Semantic boundary** | Bounded Context | - | *(not modeled)* | Angzarr doesn't model bounded contexts; they're organizational |
-| **Aggregate namespace** | *(within BC)* | - | Domain | Angzarr domain = one aggregate type; multiple domains may share a BC |
-| **Consistency unit** | Aggregate | Aggregate | Aggregate | All three: cluster of objects, single transaction, invariant enforcement |
-| **Entry point** | Aggregate Root | Aggregate Root | Root (in Cover) | Angzarr uses UUID; DDD allows domain-specific IDs |
+| **Consistency unit** | Aggregate (type) | Aggregate | Aggregate | All three: cluster of objects, single transaction, invariant enforcement; Angzarr names the type (`player`) and gives it its own streams; a bounded context holds several |
+| **Entry point** | Aggregate Root (instance) | Aggregate Root | Root (in Cover) | One aggregate instance, one stream; Angzarr uses UUID; DDD allows domain-specific IDs |
 | **Request to change** | - | Command | Command | Imperative, can be rejected |
 | **Record of change** | Domain Event | Event | Event | Past tense, immutable, persisted |
-| **Cross-domain translation** | Anti-Corruption Layer | Saga / Policy | Policy | Angzarr policy = ACL when crossing BC boundaries; internal coordination otherwise |
+| **Cross-aggregate translation** | Anti-Corruption Layer | Saga / Policy | Policy | Angzarr policy = ACL when crossing BC boundaries; internal coordination otherwise |
 | **Stateful workflow** | - | Saga / Process Manager | Process Manager | Angzarr distinguishes: PM has state, correlation ID as root |
 | **Read model** | - | Projection / Read Model | Projection | Query-optimized view built from events |
 | **Read model builder** | - | Projector / Denormalizer | Projector | Angzarr: events in, external output |
@@ -117,7 +117,7 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 | State reconstruction | Replay / Rehydration | Replay | Derive state by applying events |
 | Performance optimization | Snapshot | Snapshot | Cached state checkpoint |
 | Schema evolution | Upcasting / Versioning | Upcasting | Transform old events at read time |
-| Event envelope | - | Cover | Angzarr-specific: domain, root, correlation, edition |
+| Event envelope | - | Cover | Angzarr-specific: aggregate, root, correlation, edition |
 | Event collection | Event Stream | EventBook | Angzarr: all events for one aggregate root |
 | Individual event | Event | EventPage | Angzarr: event + metadata (sequence, timestamp) |
 
@@ -125,17 +125,16 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 
 | Angzarr Term | Closest Equivalent | Description |
 |--------------|-------------------|-------------|
-| **Domain** | *(none—see note)* | Aggregate namespace and deployment unit; one domain = one aggregate type |
-| **Cover** | - | Identity envelope: domain + root + correlation + edition |
+| **Cover** | - | Identity envelope: aggregate + root + correlation + edition |
 | **Edition** | - | Timeline branching for speculative execution |
 | **Fact** | Event | Something that already happened outside the system, delivered like a command but never refused; its handler records it; its origin is kept on every event it produces |
 | **Refusal fact** | - | The one fact a policy delivers: a refusal of its command, recorded in the stream of the triggering event |
 | **Coordinator** | - | Sidecar handling infrastructure (routing, storage, bus) |
-| **Target** | - | Subscription filter: domain + event types |
+| **Target** | - | Subscription filter: aggregate + event types |
 | **CommandBook** | - | Command collection with concurrency metadata |
 
-:::note[Domain ≠ Bounded Context]
-Angzarr "domain" is **not** equivalent to DDD "bounded context." A bounded context may contain multiple Angzarr domains. See [Domain](/glossary/domain) and [Bounded Context](/glossary/bounded-context) for details.
+:::note[Aggregate ≠ Bounded Context]
+An angzarr aggregate is DDD's aggregate type, **not** a bounded context: a bounded context holds several aggregates. See [Domain](/glossary/domain), [Aggregate](/glossary/aggregate) and [Bounded Context](/glossary/bounded-context) for details.
 :::
 
 ### Where Terminology Diverges
@@ -145,15 +144,16 @@ Angzarr "domain" is **not** equivalent to DDD "bounded context." A bounded conte
 | **Policy output** | N/A | Events (typically) | The commands and facts its destination declares (each a root and a payload, addressed and stamped by the policy's coordinator; a refused command comes back to the source as a refusal fact) |
 | **Cross-context calls** | Avoid synchronous | Avoid synchronous | Supported but discouraged; indicates boundary debt |
 | **Aggregate size** | "Just big enough" | Small, enforce one invariant | Decision-containing; can be larger if cohesive |
-| **Domain events** | Stay in context | May cross contexts | Never leave the system raw: a projector's (or other event reader's) business code maps them to the system's own versioned integration events, each carrying state plus a version, over whatever transport it chooses (CloudEvents is one). Inside angzarr, domains talk through policies |
+| **Domain events** | Stay in context | May cross contexts | Never leave the system raw: a projector's (or other event reader's) business code maps them to the system's own versioned integration events, each carrying state plus a version, over whatever transport it chooses (CloudEvents is one). Inside angzarr, aggregates talk through policies |
 | **Correlation** | N/A | Correlation ID | Correlation ID + PM uses it as aggregate root |
 
 ### Translation Guide
 
 When reading DDD literature:
-- **"Domain"** → the overall problem space (no Angzarr equivalent)
-- **"Subdomain"** → business capability; may map to one or more Angzarr domains
-- **"Bounded Context"** → organizational/team boundary; may contain multiple Angzarr domains; not directly modeled
+- **"Domain"** → the whole business (no Angzarr equivalent)
+- **"Subdomain"** → business capability; may map to one or more Angzarr aggregates
+- **"Bounded Context"** → one model's boundary; holds several Angzarr aggregates; not directly modeled
+- **"Aggregate"** → an Angzarr aggregate (the type); **"Aggregate root"** → an Angzarr root (one instance, one stream)
 - **"Anti-Corruption Layer"** → policy that crosses bounded context boundaries (vs. internal coordination policy)
 
 When reading CQRS/ES articles:
@@ -162,7 +162,7 @@ When reading CQRS/ES articles:
 - **"Event Stream"** → Angzarr EventBook
 
 When reading Angzarr docs:
-- **"Domain"** → aggregate namespace/deployment unit; NOT equivalent to DDD bounded context
+- **"Aggregate"** → DDD's aggregate type, with its own streams; the unit of deployment and routing; NOT a bounded context
 - **"Policy"** → may be internal coordination (within BC) or ACL (crossing BC)—depends on organizational boundaries
 - **"Fact"** → something that already happened outside the system; never refused; its origin is kept on the events it produces
 - **"Edition"** → unique to Angzarr, enables speculative execution

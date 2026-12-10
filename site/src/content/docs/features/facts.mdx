@@ -82,7 +82,7 @@ Here's how you send a fact with proper idempotency:
 
 ```python title="illustrative - fact delivery"
 book = CommandBook(
-    cover=Cover(domain="payments", root=payment_id),
+    cover=Cover(aggregate="payments", root=payment_id),
     page=CommandPage(
         fact=Fact(
             payload=Any.pack(PaymentConfirmed(
@@ -151,7 +151,7 @@ Your implementation will vary based on your webhook provider and domain.
 def handle_stripe_webhook(event: StripeEvent):
     if event.type == "payment_intent.succeeded":
         emit_fact(
-            domain="orders",
+            aggregate="orders",
             root=order_id_from_metadata(event),
             external_id=event.id,  # Idempotency key
             description="Stripe payment intent succeeded",
@@ -167,7 +167,7 @@ def handle_stripe_webhook(event: StripeEvent):
 ```python title="illustrative - IoT sensor fact"
 # Temperature reading from sensor
 emit_fact(
-    domain="warehouse",
+    aggregate="warehouse",
     root=zone_id,
     external_id=f"{sensor_id}:{timestamp}",  # Idempotency key
     description="Sensor reading",
@@ -183,7 +183,7 @@ emit_fact(
 ```python title="illustrative - external ruling"
 # Floor manager ruling in poker
 emit_fact(
-    domain="hand",
+    aggregate="hand",
     root=hand_id,
     external_id=f"ruling:{ruling_id}",  # Idempotency key
     description="Floor manager ruling",
