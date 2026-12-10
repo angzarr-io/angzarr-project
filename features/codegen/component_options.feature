@@ -357,31 +357,31 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with a non-zero status
 
   @C-0648
-  Scenario Outline: The message's option, command or fact, shapes the handler's attribute and signature
-    # Two attributes, #[handles_cmd] and #[handles_fact] (decision 14.110):
-    # the generator writes the one the message's option calls for. A
-    # command's handler returns Emit and may refuse; a fact's returns
-    # FactEmit and fails only with a Bug (decisions 14.91, 14.95).
+  Scenario Outline: The message's option, command or fact, shapes how its handler is routed and its signature
+    # The message's option says what its handler is (decision 14.110): a
+    # command's handler is routed as a command handler, returns Emit and
+    # may refuse; a fact's is routed as a fact handler, returns FactEmit
+    # and fails only with a Bug (decisions 14.91, 14.95).
     Given an aggregate component "WalletState" owning aggregate "wallet" with input "wallet.<input>"
     And the message "wallet.<input>" carries <option> naming "WalletState"
     When angzarr-cli scaffolds the component
-    Then its handler for "wallet.<input>" is marked <attribute>
+    Then its handler for "wallet.<input>" is routed as a <kind> handler
     And its generated signature returns <returns>
 
     Examples:
-      | input        | option    | attribute       | returns                         |
-      | HoldFunds    | (command) | #[handles_cmd]  | Result<Emit<Self>, Refuses<..>> |
-      | FundsCredited| (fact)    | #[handles_fact] | Result<FactEmit<Self>, Bug>     |
+      | input        | option    | kind    | returns                         |
+      | HoldFunds    | (command) | command | Result<Emit<Self>, Refuses<..>> |
+      | FundsCredited| (fact)    | fact    | Result<FactEmit<Self>, Bug>     |
 
   @C-0864
-  Scenario: Converting a message from a command to a fact changes its option, its attribute and its signature
-    # Decision 14.110: the generated attribute and return type follow the
-    # option. The conversion is a change of meaning (decision 14.121): its
+  Scenario: Converting a message from a command to a fact changes its option, how its handler is routed and its signature
+    # Decision 14.110: how the handler is routed and what it returns
+    # follow the option. The conversion is a change of meaning (decision 14.121): its
     # senders change verb, from Handle to Record.
     Given an aggregate component "WalletState" owning aggregate "wallet" with input "wallet.CreditFunds" carrying (command)
     When "wallet.CreditFunds"'s option is changed to (fact) with the same component and emits
     And the handler interfaces are generated again
-    Then its handler is marked #[handles_fact]
+    Then its handler is routed as a fact handler
     And its generated signature returns Result<FactEmit<Self>, Bug>
 
   @C-0865
