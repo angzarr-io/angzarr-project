@@ -5,10 +5,11 @@ title: Dead Letter Queue (DLQ)
 
 A destination for messages that cannot be processed automatically. Messages are routed to the DLQ when:
 
-1. **Lost races**: work with no caller waiting (a `HandleAsync` command, a reaction), or a fact, that lost a race at every write until the race re-run cap (`ANGZARR_REASON_RETRY_CAP_EXHAUSTED`; decisions 14.46 and 14.85). A command whose caller waits is answered the key instead and not dead-lettered.
+1. **Lost races**: a command with no caller waiting (a `HandleAsync` command, one a policy sent) that lost a race at every write until the race re-run cap (`ANGZARR_REASON_RETRY_CAP_EXHAUSTED`; decisions 14.46 and 14.85). A caller that waits is answered the key instead, and a fact is retried, never dead-lettered for a race.
 2. **Refusals with no caller**: a `HandleAsync` command refused (by its handler, or by the coordinator's `ExpectedSequenceMismatch`)
 3. **Processing failures** after retry exhaustion, and fatal bugs at once
 4. **Payload retrieval failures** (external storage unavailable)
+5. **Stalled facts**: a fact a policy or process manager sent that its destination could not record because of the destination's own bug, at the retry cap; parked as `rejected_fact` on the destination's side and recorded when redriven after the fix (decision 14.147). No other fact is dead-lettered.
 
 ## What an Entry Holds
 

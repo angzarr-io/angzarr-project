@@ -51,7 +51,9 @@ edition created should be an error").
   refusal: decision 14.124); the client forks the stream and resends.
 - An event handler's command in X to a stream not forked in X is
   dead-lettered with this key as its reason, and alerted; its fact is
-  retried and logged, never dead-lettered (decision 14.120). It is a
+  retried and logged, never dead-lettered (decision 14.120): an unforked
+  stream is no bug of the destination's, so the fact-stall dead letter
+  (decision 14.147) does not apply. It is a
   status, not a typed refusal, so it never reaches ReactToRefusal. An event
   handler that works in an edition needs every stream it reaches forked
   first.

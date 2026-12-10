@@ -122,7 +122,7 @@ exponential backoff and jitter between them
 persisted; a waiting caller is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 and nothing is dead-lettered; a command no caller waits for is
 dead-lettered and alerted; a fact's sender is answered and retries, and
-the fact is never dead-lettered (decision 14.120).
+the fact is not dead-lettered for a lost race (decision 14.120).
 
 ## 5. The expected sequence
 
@@ -223,13 +223,16 @@ events that flag it, e.g. a payment received for an unknown order). A fact
 that is not recorded (its handler failed, or the store or the handler was
 unavailable, or the race re-run cap was reached) is answered a status:
 its sender SHOULD retry, and the coordinator logs enough to diagnose each
-failure. Angzarr never dead-letters a fact and keeps no state about one it
-did not record (decision 14.120). A fact an event handler sent is skipped
-only when answered ANGZARR_REASON_EDITION_ENDED, the one ruled exception,
-and one rejected as malformed is the handler's bug
-([command-handling.md](command-handling.md) §3); otherwise it is retried
-by that handler's coordinator without end, holding the source stream's
-position. The framework deduplicates on the fact_id, per addressed stream,
+failure. Angzarr dead-letters no fact a caller sends and keeps no state
+about one it did not record (decision 14.120). A fact an event handler
+sent is retried by that handler's coordinator, holding the source
+stream's position, with two ruled exceptions
+([command-handling.md](command-handling.md) §3): one answered
+ANGZARR_REASON_EDITION_ENDED is skipped, and one its destination cannot
+record because of the destination's own bug is retried under the retry
+policy, then dead-lettered on the destination's side and alerted, and
+the position moves on (decision 14.147). One rejected as malformed is
+the handler's bug. The framework deduplicates on the fact_id, per addressed stream,
 before the handler runs, so a resent fact is recorded once.
 
 A fact has no Handling: it is appended at the head the coordinator

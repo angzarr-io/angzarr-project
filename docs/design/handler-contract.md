@@ -133,8 +133,11 @@ The coordinator counts refusals per command type and refusal type, since
 no status shows them.
 
 A status answered to Record is not a refusal: the fact was not recorded.
-Its sender retries; the coordinator logs the failure and never
-dead-letters a fact (decision 14.120).
+Its sender retries, and the coordinator logs the failure (decision
+14.120). A fact is dead-lettered only when an event handler sent it and
+its destination could not record it because of its own bug until the
+retries ran out ([command-handling.md](command-handling.md) §3; decision
+14.147).
 
 ## 7. What the coordinator builds from an answer
 

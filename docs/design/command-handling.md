@@ -110,12 +110,39 @@ four (decision 14.37):
 ```
 A fact is not dropped (decision 14.120): whatever the status, the fact
 was not recorded, its sender retries, and the coordinator logs the
-failure; a fact an event handler sent is retried by its coordinator
-without end. The one ruled exception (the owner's ruling Q4, 2026-12-09):
-a fact an event handler sent that is answered FAILED_PRECONDITION
-ANGZARR_REASON_EDITION_ENDED is logged and skipped, neither retried nor
-dead-lettered, since the edition is over, and the position moves past its
-trigger.
+failure; a fact an event handler sent is retried by its coordinator,
+holding the handler's position. Two ruled exceptions, both for a fact an
+event handler sent:
+
+```text
+  Ended edition  answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED
+                 (the owner's ruling Q4, 2026-12-09): logged and skipped,
+                 neither retried nor dead-lettered, since the edition is
+                 over; the position moves past its trigger.
+  Fact stall     a well-formed fact its destination cannot record because
+                 of the destination's own bug: answered a fatal bug
+                 status (INTERNAL, UNKNOWN, DATA_LOSS) under any key but
+                 the fact's own badness below, such as
+                 ANGZARR_REASON_UNDECLARED_EVENT,
+                 ANGZARR_REASON_FOLD_FAILED_EMITTED or
+                 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (decision 14.147).
+                 Retried under the retry policy (backoff and jitter up to
+                 the configured cap), then dead-lettered on the
+                 destination's side, to angzarr.dlq.{the destination's
+                 aggregate}: payload rejected_fact, the fact as sent, its
+                 fact_id and provenance kept; reason the key as last
+                 answered; source_component the destination aggregate.
+                 An alert is raised, and the handler's position moves
+                 past the trigger: the trigger is not dead-lettered and
+                 the bug setting does not apply, since the sender did
+                 nothing wrong. The fact is parked, not lost: redriven
+                 after the fix ([dead-letters.md](dead-letters.md) §7),
+                 it is recorded, as any fact is.
+```
+
+Any other status (infrastructure trouble, a stream not forked in the
+edition, the race re-run cap) leaves the fact retried without end, since
+nothing in the destination is broken that a redeploy must fix.
 
 A fact Record rejects because the fact itself is bad, as malformed
 (INVALID_ARGUMENT) or as one no handler takes (INTERNAL
@@ -156,7 +183,7 @@ delivery mode (decision 14.120):
   - a command no caller waits for (HandleAsync, or one an event handler
     sent) is dead-lettered and alerted, its reason this key;
   - a fact an event handler sent is retried again by that handler's
-    coordinator; a fact is never dead-lettered.
+    coordinator, never dead-lettered: a lost race is no bug.
 ```
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).

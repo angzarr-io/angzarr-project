@@ -118,6 +118,13 @@ Event entries (rejected_events). Re-delivered to the one component that
 failed (AngzarrDeadLetter.source_component), never re-published to every
 subscriber.
 
+Fact entries (rejected_fact; decision 14.147). Re-sent to the
+destination's coordinator through Record, as it was, its fact_id and
+provenance kept, and the replay's outcome is Record's answer: APPLIED
+once recorded, DUPLICATE if the fact was recorded already (deduplication
+by fact_id is permanent, so an entry of any age replays safely), or
+FAILED with the key as answered, the entry kept for another replay.
+
 What ReplayDeadLetter answers: a replay was requested. The dead-letter
 row stays in `dlq_entries` (the operator can `Delete` it explicitly once
 the outcome is confirmed; operators delete explicitly after confirming

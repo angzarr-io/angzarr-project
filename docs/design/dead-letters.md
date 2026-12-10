@@ -7,12 +7,17 @@
 A dead letter is a dead letter queue entry for a failed message requiring
 manual intervention. Per-aggregate topics: angzarr.dlq.{aggregate}.
 
-A fact is never dead-lettered (decision 14.120): one that is not recorded
-is answered a status, its sender retries, and the coordinator logs the
-failure ([pipeline.md](pipeline.md) §7.2). An event handler's fact its
-destination rejects as malformed (INVALID_ARGUMENT) is the handler's bug:
-its trigger, not the fact, is dead-lettered as rejected_events under the
-bug rule ([command-handling.md](command-handling.md) §3).
+A fact is dead-lettered in one case only (decision 14.147): an event
+handler sent it, well-formed, and its destination could not record it
+because of the destination's own bug until the retries ran out. It is
+then parked on the destination's side as rejected_fact, alerted, and
+recorded when redriven after the fix; the sender's position moves on.
+Every other fact that is not recorded is answered a status, its sender
+retries, and the coordinator logs the failure (decision 14.120;
+[pipeline.md](pipeline.md) §7.2). An event handler's fact its destination
+rejects as malformed (INVALID_ARGUMENT) is the handler's bug: its trigger,
+not the fact, is dead-lettered as rejected_events under the bug rule
+([command-handling.md](command-handling.md) §3).
 
 A dead letter is its payload and why: a typed refusal, a reason, or a
 transport's own why (decisions 14.78, 14.101 and 14.107). Everything else about why is read
@@ -21,8 +26,9 @@ key's declared status (its (reason) option;
 [reason-keys.md](reason-keys.md) §5). Stores from before the rewrite
 cross it by export and import (decision 14.100).
 
-The stream concerned is the payload's own cover (rejected_command.cover or
-rejected_events.cover); the entry does not repeat it.
+The stream concerned is the payload's own cover (rejected_command.cover,
+rejected_events.cover or rejected_fact.cover); the entry does not repeat
+it.
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -42,6 +48,12 @@ bare.
   rejected_events         the book of events an event handler failed on
                           (a policy's, a process manager's or a
                           projector's).
+  rejected_fact           a fact an event handler sent that its
+                          destination could not record because of its own
+                          bug, at the retry cap: the ReferenceBook as
+                          sent, its fact_id and produced provenance kept
+                          (decision 14.147). Its source_component is the
+                          destination aggregate, whose bug it is.
 ```
 
 A command refused at validation never reaches the DLQ with a minted id:
@@ -112,7 +124,8 @@ statuses are transient, every other status is not.
 ## 6. retry_count
 
 The retries after the first attempt (0 when it was tried once): of a
-retryable bug, or of a race lost at the race re-run cap.
+retryable bug, of a race lost at the race re-run cap, or of a stalled
+fact (decision 14.147).
 
 ## 7. Replay
 
@@ -132,5 +145,13 @@ the original did apply after all.
   rejected_events         re-delivered to the one component that failed
                           (source_component), never re-published to every
                           subscriber.
+  rejected_fact           re-sent to the destination's coordinator through
+                          Record, as it was, its fact_id and provenance
+                          kept. A fact is never refused, so once the
+                          destination is fixed it is recorded (APPLIED),
+                          or answered DUPLICATE if it already was; one
+                          that fails again ends the replay FAILED, its
+                          key the why, and the entry stays (decision
+                          14.147).
 ```
 

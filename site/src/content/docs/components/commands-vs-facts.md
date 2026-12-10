@@ -99,9 +99,9 @@ When the coordinator receives a fact:
 1. **Validation** — a `Fact` requires an `origin` with a non-empty `external_id` (it has no `Handling` to set)
 2. **Idempotency** — its `command_id` is derived from `origin.external_id`, so a redelivery to the same stream is answered `DUPLICATE`, like any command
 3. **Handle** — the fact's handler records it (possibly with events that flag it, e.g. a payment for an unknown order) and never refuses it
-4. **Append** — at the head the coordinator loaded, like any input; a lost race re-runs it on the new head, and at the race re-run cap it is dead-lettered
+4. **Append** — at the head the coordinator loaded, like any input; a lost race re-runs it on the new head, and at the race re-run cap its sender is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and retries
 
-A failing fact handler is a bug, not a refusal: the fact is dead-lettered and alerted, and the sender is answered `INTERNAL` `ANGZARR_REASON_FACT_DEAD_LETTERED`, which it does not retry (decision 14.100).
+A failing fact handler is a bug, not a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. A fact an event handler sent is retried by that handler's coordinator, holding its position, with two ruled exceptions: one to an edition that has ended is logged and skipped, and one its destination cannot record because of the destination's own bug (an undeclared event, a fold that fails) is retried under the retry policy, then dead-lettered on the destination's side and alerted, and the sender's position moves on. That fact is parked, not lost: redriven from the dead letter queue after the fix, it is recorded (decision 14.147). A fact rejected as malformed is its sender's bug.
 
 ### Protocol Structure
 

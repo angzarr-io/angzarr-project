@@ -70,14 +70,16 @@ and a re-run across the change is answered DUPLICATE.
 
 ```text
   - A fact is never refused. One that is not recorded is answered a
-    status; the policy's coordinator retries it without end, with
-    backoff, logs each failure, and holds the policy's position on the
-    trigger's stream until it is recorded. It is never dead-lettered
-    (decision 14.120). One answered ANGZARR_REASON_EDITION_ENDED is
-    logged and skipped, the one ruled exception; one rejected as
-    malformed, or as a fact no handler takes, is the policy's bug, its
-    trigger handled by the bug setting
-    ([command-handling.md](command-handling.md) §3).
+    status; the policy's coordinator retries it with backoff, logs each
+    failure, and holds the policy's position on the trigger's stream
+    until it is recorded (decision 14.120). Two ruled exceptions: one
+    answered ANGZARR_REASON_EDITION_ENDED is logged and skipped; one its
+    destination cannot record because of the destination's own bug is
+    retried under the retry policy, then dead-lettered on the
+    destination's side as rejected_fact and alerted, and the policy's
+    position moves on (decision 14.147). One rejected as malformed, or as
+    a fact no handler takes, is the policy's bug, its trigger handled by
+    the bug setting ([command-handling.md](command-handling.md) §3).
   - A command or fact of a type the destination does not declare (a fact
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router
@@ -165,7 +167,7 @@ answers it as it answers events: with outputs (decision 14.140).
     a retryable bug, retried with exponential backoff and jitter up to a
     configured cap, then dead-lettered and alerted. Past the cap, or on a
     fatal bug, the policy's position follows its bug setting
-    (on_policy_bug). A fact is never dead-lettered (§2).
+    (on_policy_bug). A fact is dead-lettered only as §2 says.
   - A ReactToRefusal that fails (an error status), or whose answer fails
     a check of §2, is a policy bug, dead-lettered and alerted; the trigger
     follows the bug setting.
