@@ -429,7 +429,7 @@ angzarr-embedded runs a policy one of two ways, never both:
 A policy step on the bus is an inline step's: the kernel runs the one
 policy on the one trigger (upcast first), routes its outputs as a chain
 does (the same `react`, `check_outputs`, ids, retries, Translate, dead
-letters, `OnPolicyBug` and depth limit), and then settles what those
+letters, `OnPolicyBug` and the depth measure), and then settles what those
 outputs wrote: the targets' inline policies and the inline projectors
 run, exactly as after `Kernel::handle`. Its sampled instant is the bus's
 clock's at the step.

@@ -48,7 +48,6 @@ ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
     }, each losing its write to another write to stream { $stream }, at the cap of { $cap }: nothing persisted
 ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN = a policy sent a { $command_type } to domain { $domain }, which this coordinator cannot route: a bug in the deployment
 ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of domain { $domain } could not be reached for { $stream }: run it again
-ANGZARR_REASON_CHAIN_TOO_DEEP = the command chain went deeper than its limit of { $limit }
 ANGZARR_REASON_STORE_UNAVAILABLE = the event store did not answer: send it again
 ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster sidecar of domain { $domain } is not serving: send it again
 ANGZARR_REASON_RULES_VERSION_MISMATCH = component "{ $component }" answered as rules version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the component; nothing was kept

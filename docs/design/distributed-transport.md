@@ -46,7 +46,7 @@ the data ([identity-and-streams.md](identity-and-streams.md) §8).
 PolicyCoordinatorService orchestrates policy execution. It hands the
 policy's PolicyService.React one source stream's book at a time, checks
 each answer's outputs (a listed type, a root, not the trigger's own
-stream, a routable destination, the chain depth;
+stream, a routable destination;
 [policies.md](policies.md) §2), and addresses and stamps each one: the
 destination (PolicyDescriptor.output_domain), the trigger's edition, the
 derived id ([identity-and-streams.md](identity-and-streams.md) §3.2), the

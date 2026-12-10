@@ -297,21 +297,7 @@ and answers a retryable bug of its own answers
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. (Decision
 14.49.)
 
-### 10.9 `ANGZARR_REASON_CHAIN_TOO_DEEP`
-
-A limit a coordinator may enforce: where it follows a chain of reactions
-from the input a caller sent (the input at depth 0, a policy's reaction to
-its events at depth 1, and so on), a reaction that would go deeper than
-its chain depth limit (`limit`, configuration): a policy cycle that never
-settles, or a cascade longer than allowed. The reaction is not delivered;
-the trigger whose reaction it was is dead-lettered with this key as its
-AngzarrDeadLetter.reason (retry_count 0), and alerted. Bug, fatal
-(decision 14.37): the same chain runs as deep again, so a retry cannot
-help, and a business status would reach Translate, whose reaction deepens
-the chain. A coordinator that does not follow chains never answers it.
-(Decision 14.49.)
-
-### 10.10 `ANGZARR_REASON_STORE_UNAVAILABLE`
+### 10.9 `ANGZARR_REASON_STORE_UNAVAILABLE`
 
 The coordinator's event store failed to answer (I/O, a timeout, a dropped
 connection, a busy or locked database: `cause`, the store's failure, a
@@ -325,7 +311,7 @@ waiting caller is answered this key. A write that lost a race is never
 this: the store was sure, and the coordinator re-runs it. (Decision
 14.51.)
 
-### 10.11 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
+### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
 The upcaster sidecar `domain`'s coordinator upcasts through (decision
 14.39) is configured but could not be reached, or answered under a
@@ -337,7 +323,7 @@ a dead letter's reason. A rule that fails (an error status from Upcast) is
 a handler bug, never this. Class: by its status, UNAVAILABLE, bug,
 retryable. (Decision 14.51.)
 
-### 10.12 `ANGZARR_REASON_RULES_VERSION_MISMATCH`
+### 10.11 `ANGZARR_REASON_RULES_VERSION_MISMATCH`
 
 A handler's answer (io.angzarr.component.v1.HandleResponse) whose
 rules_version (`reported`, an empty one included) is not the version the
@@ -348,7 +334,7 @@ dead-lettered with it as its AngzarrDeadLetter.reason and alerted
 (`docs/design/command-handling.md`; C-0558, C-0559, C-0748). (Decision
 14.56.)
 
-### 10.13 `ANGZARR_REASON_EDITION_NOT_FORKED`
+### 10.12 `ANGZARR_REASON_EDITION_NOT_FORKED`
 
 An input (a client's command or fact, or a policy's reaction) to a stream
 in an edition (`edition`) that is not forked there (`stream`, the input's
@@ -361,7 +347,7 @@ policy's reaction is dead-lettered with this key, as any failed delivery,
 and alerted. There is no automatic fork (decision 14.107). (C-0633;
 decision 14.65.)
 
-### 10.14 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
+### 10.13 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
 
 A policy's reaction, a command or a fact, addressed to its trigger's own
 stream (`stream`: the trigger's domain and root, and its edition, which
@@ -374,7 +360,7 @@ with this key as its AngzarrDeadLetter.reason (retry_count 0), and
 alerted. Bug, fatal (decision 14.37): the same policy answers the same way
 again. (C-0784; decision 14.71.)
 
-### 10.15 `ANGZARR_REASON_NO_INPUT_DOMAIN`
+### 10.14 `ANGZARR_REASON_NO_INPUT_DOMAIN`
 
 An event handler's descriptor (a policy's, a process manager's, a
 projector's) that names no source: empty input_domains (`component_kind`
@@ -384,18 +370,18 @@ says which). Its sources are derived from the events it names (decision 14.78;
 coordinator's, for both kinds (decision 14.101): readiness, as
 every descriptor rule's (decision 14.65).
 
-### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_KIND`
+### 10.15 `ANGZARR_REASON_DESCRIPTOR_NO_KIND`
 
 A descriptor whose kind (the ComponentDescriptor.kind oneof) is unset, or
 an arm this coordinator does not know. Readiness (decision 14.65, 14.78).
 
-### 10.17 `ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`
+### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_DOMAIN`
 
 An aggregate's or a process manager's descriptor with no domain: after the
 one component name (decision 14.87) the name no longer implies it.
 Readiness (decisions 14.65, 14.101).
 
-### 10.18 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
+### 10.17 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
 
 A handler's answer whose state (`state_type`, the name its type URL ends
 in) is not the type the component registered (`registered`, its
@@ -407,7 +393,7 @@ it and alerted. The coordinator's equivalent of the retired host check
 beside ANGZARR_REASON_RULES_VERSION_MISMATCH, which is the equivalent for
 the rules version.
 
-### 10.19 `ANGZARR_REASON_SYNC_PROJECTION_FAILED`
+### 10.18 `ANGZARR_REASON_SYNC_PROJECTION_FAILED`
 
 HandleSync only ([command-handling.md](command-handling.md) §10): the
 decision committed, and a projector the call named (`projector`, its
@@ -419,48 +405,48 @@ named projectors again. Never a dead letter's reason: a caller waits, and
 nothing is undone. There is no partial answer (decision 14.105,
 deleting ProjectorFailure).
 
-### 10.20 `ANGZARR_REASON_SYNC_NO_PROJECTORS`
+### 10.19 `ANGZARR_REASON_SYNC_NO_PROJECTORS`
 
 HandleSync with no projector named (HandleSyncRequest.projectors empty): a
 caller that waits for no projector calls Handle. Business, fatal (decision
 14.37): nothing runs. (Decision 14.107.)
 
-### 10.21 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
+### 10.20 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
 
 HandleSync naming a projector (`projector`) that is not subscribed to the
 command's domain (`domain`), a name no projector is registered under
 included. Business, fatal (decision 14.37): nothing runs. (Decision
 14.107.)
 
-### 10.22 `ANGZARR_REASON_UNDECLARED_REFUSAL`
+### 10.21 `ANGZARR_REASON_UNDECLARED_REFUSAL`
 
 A command's handler answered refused with a refusal (`refusal_type`) that the command (`command_type`) does not list in its refuses (decision 14.124): the command's refuses is the whole set it may answer, so this is a bug in the component. INTERNAL, fatal. The coordinator checks it against the aggregate's descriptor; nothing is recorded, and the refusal is not passed on.
 
-### 10.23 `ANGZARR_REASON_UNDECLARED_OUTPUT`
+### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
 An event handler (`component`, a policy or a process manager) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
-### 10.24 `ANGZARR_REASON_SPLIT_INCOMPLETE`
+### 10.23 `ANGZARR_REASON_SPLIT_INCOMPLETE`
 
 A book holding part 0 of a split event (`stream`, `sequence`), which says it has `sub_count` parts, without all of them, consecutive and in part order (decision 14.123; [upcasting.md](upcasting.md) §7): malformed. INVALID_ARGUMENT; no handler is called with the book.
 
-### 10.25 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
+### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
 A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
 
-### 10.26 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
+### 10.25 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
 
 A stale COMMUTATIVE command (decision 14.122): the coordinator called Handle once, at the head, and some pair of a window event's type and an event type of the answer is not declared commuting (the events' (commutes_with) options). `window_event_types` are the window's event types, `command_event_types` the answer's. ABORTED: a genuine conflict, not a transient race; nothing is recorded, and the caller re-reads and decides again. Never re-run by the coordinator.
 
-### 10.27 `ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE`
+### 10.26 `ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE`
 
 DlqAdminService's dead-letter store could not be reached or failed to answer, on any method ([dlq-admin.md](dlq-admin.md)). UNAVAILABLE, `cause` the store's failure. Core's, since every runtime that keeps dead letters serves the admin (decision 14.132). Never a dead letter's reason.
 
-### 10.28 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
+### 10.27 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
 
 GetDeadLetter or ReplayDeadLetter given an id (`id`) with no entry. NOT_FOUND. Never a dead letter's reason.
 
-### 10.29 `ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID`
+### 10.28 `ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID`
 
 ListDeadLetters given a filter or page token (`field`, "filter" or "page_token") that does not parse. INVALID_ARGUMENT. Never a dead letter's reason.
 

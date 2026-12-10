@@ -81,8 +81,7 @@ and a re-run across the change is answered DUPLICATE.
     own stream, the same domain and root in the trigger's edition
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
     destination it cannot route
-    (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN); a chain too deep
-    (ANGZARR_REASON_CHAIN_TOO_DEEP). Any failed check refuses the whole
+    (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_DOMAIN). Any failed check refuses the whole
     answer INTERNAL: nothing is sent, and the book is dead-lettered and
     alerted (decisions 14.24, 14.36).
 ```
