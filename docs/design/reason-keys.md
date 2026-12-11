@@ -376,12 +376,17 @@ every descriptor rule's (decision 14.65).
 ### 10.15 `ANGZARR_REASON_DESCRIPTOR_NO_KIND`
 
 A descriptor whose kind (the ComponentDescriptor.kind oneof) is unset, or
-an arm this coordinator does not know. Readiness (decision 14.65, 14.78).
+an arm this coordinator does not take from the peer that answered: a
+business process answers its component's kind, never
+COMPONENT_KIND_UPCASTER, and an upcaster sidecar answers
+COMPONENT_KIND_UPCASTER only (decision 14.155). Readiness (decisions
+14.65, 14.78).
 
 ### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`
 
-An aggregate's or a process manager's descriptor with no aggregate: after the
-one component name (decision 14.87) the name no longer implies it.
+An aggregate's, a process manager's or an upcaster's descriptor with no
+aggregate: after the one component name (decision 14.87) the name no longer
+implies it.
 Readiness (decisions 14.65, 14.101).
 
 ### 10.17 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
@@ -468,6 +473,37 @@ A component (`component`) answered an input (`input_type`: a command, a fact, or
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
 An input (`input_type`, a command or a fact) whose type marks a (root) field, addressed to a stream (`stream`) other than the one that field names (decision 14.150; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; a command no caller waits for is dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
+
+### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
+
+An upcaster descriptor answered by the upcaster sidecar of `component` (of
+`aggregate`) that names another component (`described_component`) or
+aggregate (`described_aggregate`): the sidecar of some other component.
+An upcaster naming no aggregate is ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE,
+and another kind ANGZARR_REASON_DESCRIPTOR_NO_KIND. Readiness: the
+coordinator does not hold it, and the sidecar counts as unreachable
+(`docs/design/upcasting.md` §5 and §8; decision 14.155).
+
+### 10.34 `ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE`
+
+An upcaster of `component` with a rule taking one of the component's
+current types (`from_type`): it would rewrite what business code reads in
+the current shape. Readiness (`docs/design/upcasting.md` §8; decision
+14.155).
+
+### 10.35 `ANGZARR_REASON_UPCAST_RULE_DUPLICATE`
+
+An upcaster of `component` with two rules taking one type (`from_type`):
+which one runs would be the sidecar's secret. Readiness
+(`docs/design/upcasting.md` §8; decision 14.155).
+
+### 10.36 `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`
+
+An upcaster of `component` whose chain from `from_type` does not end in
+the component's current types: a rule producing nothing, a produced type
+(`to_type`, empty for a rule producing nothing) that is neither current
+nor taken by another rule, or a chain coming back to a type it has
+passed. Readiness (`docs/design/upcasting.md` §8; decision 14.155).
 
 ## 11. The local-process transport's keys
 

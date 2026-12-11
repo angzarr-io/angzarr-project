@@ -1,6 +1,6 @@
 # Component registration: Describe, the descriptor and readiness
 
-**Status:** normative (decisions 14.39, 14.42 as amended, 14.51). Moved from `proto/io/angzarr/component/v1/component.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ComponentService` (`Describe`, `DescribeRequest`); the descriptor is `io/angzarr/v1/types.proto`'s `ComponentDescriptor`, whose validation by the coordinator is [component-descriptors.md](component-descriptors.md) §4.
+**Status:** normative (decisions 14.39, 14.42 as amended, 14.51, 14.155). Moved from `proto/io/angzarr/component/v1/component.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ComponentService` (`Describe`, `DescribeRequest`); the descriptor is `io/angzarr/v1/types.proto`'s `ComponentDescriptor`, whose validation by the coordinator is [component-descriptors.md](component-descriptors.md) §4.
 
 How a coordinator learns which component its business process is, and
 what "registered" means.
@@ -15,13 +15,20 @@ of several aggregates; that is still one component.)
 A component's upcasters are part of it, not components of their own: they
 run in the component's upcaster sidecar, which serves UpcasterService to
 the component's coordinator and is not a business process (see
-docs/design/upcasting.md; decision 14.39).
+docs/design/upcasting.md; decision 14.39). The sidecar serves
+ComponentService too, describing the rules it upcasts by with the
+descriptor's upcaster arm, COMPONENT_KIND_UPCASTER; the coordinator describes it as it describes
+its business process (§4, §6 to §8) and routes by its rules
+([upcasting.md](upcasting.md) §8; decision 14.155). That descriptor
+registers nothing: the component is its business process's.
 
 ## 2. ComponentService and the descriptor
 
 Every business process serves ComponentService beside its kind service
 (CommandHandlerService for an aggregate, ProcessManagerService for a
-process manager, PolicyService or ProjectorService). It never serves UpcasterService.
+process manager, PolicyService or ProjectorService). It never serves
+UpcasterService, and never answers COMPONENT_KIND_UPCASTER, the upcaster
+sidecar's kind (ANGZARR_REASON_DESCRIPTOR_NO_KIND).
 
 It answers Describe with its component's descriptor, unchanged: always
 the one angzarr-cli generated at build time from the component's protos,
@@ -65,7 +72,7 @@ reaction deliveries stay queued.
 A descriptor that fails the coordinator's validation (see
 [component-descriptors.md](component-descriptors.md) §4: an empty
 rules_version, no kind, an aggregate or process manager with no state, a
-policy with no input or no output aggregate) is refused. The coordinator
+policy with no input or no output aggregate, COMPONENT_KIND_UPCASTER) is refused. The coordinator
 does not hold it, delivers nothing, logs an error naming the business
 process and the component, and raises an alert.
 It answers the business process nothing (the coordinator is the caller):
@@ -85,4 +92,6 @@ business process that is merely restarting does not page anyone.
 
 The coordinator reports itself SERVING (gRPC health checking,
 grpc.health.v1, and its readiness probe) only after a successful
-Describe, and NOT_SERVING while it holds no descriptor.
+Describe, and NOT_SERVING while it holds no descriptor. With an upcaster
+sidecar configured, it also needs the sidecar's descriptor, checked
+([upcasting.md](upcasting.md) §5 and §8).

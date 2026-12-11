@@ -20,7 +20,8 @@ Feature: Dead letter queue routing
   - retry_count (the retries after the first attempt), occurred_at, and
     the producing component's name and kind (source_component,
     source_component_kind: COMPONENT_KIND_AGGREGATE, _POLICY,
-    _PROCESS_MANAGER or _PROJECTOR).
+    _PROCESS_MANAGER or _PROJECTOR; never _UPCASTER, whose rule bug is its
+    component's, decision 14.155).
 
   Whether a failure was transient is read from the reason key's declared
   status, never stored. The distributed transport's DeadLetterEnvelope

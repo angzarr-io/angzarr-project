@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126 and 14.146). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146 and 14.155). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -10,11 +10,17 @@ business process is. The coordinator pulls it from the business process
 §3); holding it is what makes the component registered
 ([component-registration.md](component-registration.md) §4). Never stored.
 
-ComponentKind names a kind of dispatch component as a bare tag: in a dead
+ComponentKind names a kind of component as a bare tag: in a dead
 letter (AngzarrDeadLetter.source_component_kind, stored), in the DLQ
 admin's StoredDeadLetter, and as a reason's component_kind arg. A
 declaration and a descriptor say their kind by the case of their `kind`
-oneof (decision 14.78), and each language derives this tag from it.
+oneof (decision 14.78), and each language derives this tag from it, one
+value per arm. COMPONENT_KIND_UPCASTER is the upcaster arm's, which only
+an upcaster sidecar answers (decision 14.155;
+[upcasting.md](upcasting.md) §8): an upcaster is part of its component,
+with no coordinator of its own, so it registers nothing and is never a
+dead letter's source (its rule bug is its component's;
+[upcasting.md](upcasting.md) §5).
 
 ## 2. Always generated
 
@@ -84,6 +90,13 @@ state's type_name, a process manager's starting_types), never a type URL
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
+- **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
+  process's. Its name is its component's; its aggregate is the one it
+  upcasts for; its rules are each the type it takes and the types it may
+  produce. Built from the rules registered with the upcaster, not
+  generated from protos: an upcaster's rules are code, and no option
+  declares them. Its checks and the routing it drives:
+  [upcasting.md](upcasting.md) §8.
 
 A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
@@ -105,7 +118,13 @@ that has:
   14.101, one rule, the coordinator's; for a projector also decision
   14.55);
 - a policy with no output_aggregate
-  (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`).
+  (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`);
+- a kind its coordinator does not take from the peer that answered: from
+  a business process, COMPONENT_KIND_UPCASTER; from an upcaster sidecar,
+  any other (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`, as an unset kind);
+- an upcaster with no aggregate (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`),
+  or not its component's, or whose rules do not end in its component's
+  current types ([upcasting.md](upcasting.md) §8).
 
 The coordinator owns every descriptor check.
 

@@ -10,12 +10,15 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
-// UpcasterService: the upcaster sidecar's one service (decision 14.39).
-// What an upcaster is, where it runs and who calls it:
+// UpcasterService: the upcaster sidecar's service (decision 14.39),
+// beside ComponentService, whose Describe answers the rules it upcasts by
+// (decision 14.155). What an upcaster is, where it runs and who calls it:
 // docs/design/upcasting.md.
 service UpcasterService {
   // Bring payloads to their current shape, keyed by sequence or
-  // no_sequence, splitting a page into parts where a rule says so.
+  // no_sequence, splitting a page into parts where a rule says so. Handed
+  // only payloads whose type one of its described rules takes, and
+  // answering only types those rules produce (docs/design/upcasting.md §8).
   rpc Upcast(UpcastRequest) returns (UpcastResponse);
 }
 
