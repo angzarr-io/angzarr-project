@@ -469,6 +469,42 @@ A component (`component`) answered an input (`input_type`: a command, a fact, or
 
 An input (`input_type`, a command or a fact) whose type marks a (root) field, addressed to a stream (`stream`) other than the one that field names (decision 14.150; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; a command no caller waits for is dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
 
+### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
+
+The descriptor the upcaster sidecar of `component` (of `aggregate`)
+answered is not an upcaster of it: another arm than upcaster, or an
+upcaster naming another component (`described_component`) or aggregate
+(`described_aggregate`, empty when the descriptor names none). Readiness:
+the coordinator does not hold it, and the sidecar counts as unreachable
+(`docs/design/upcasting.md` §5 and §8; decision 14.155).
+
+### 10.34 `ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND`
+
+A business process described its component (`component`) with the
+upcaster arm: an upcaster is part of a component, served by its sidecar,
+never a business process (decision 14.155). Readiness.
+
+### 10.35 `ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE`
+
+An upcaster of `component` with a rule taking one of the component's
+current types (`from_type`): it would rewrite what business code reads in
+the current shape. Readiness (`docs/design/upcasting.md` §8; decision
+14.155).
+
+### 10.36 `ANGZARR_REASON_UPCAST_RULE_DUPLICATE`
+
+An upcaster of `component` with two rules taking one type (`from_type`):
+which one runs would be the sidecar's secret. Readiness
+(`docs/design/upcasting.md` §8; decision 14.155).
+
+### 10.37 `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`
+
+An upcaster of `component` whose chain from `from_type` does not end in
+the component's current types: a rule producing nothing, a produced type
+(`to_type`, empty for a rule producing nothing) that is neither current
+nor taken by another rule, or a chain coming back to a type it has
+passed. Readiness (`docs/design/upcasting.md` §8; decision 14.155).
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

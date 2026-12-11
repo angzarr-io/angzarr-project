@@ -15,7 +15,10 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   It does all of this by asking the component's upcaster sidecar: a
   process of its own, beside the business process, whose upcasters know
-  the old shapes. The business process never upcasts.
+  the old shapes. The business process never upcasts. The sidecar
+  describes which old types it takes and what it makes of each; the
+  coordinator holds that description to the component's current types,
+  and asks the sidecar only about the payloads it takes (decision 14.155).
 
   Background:
     Given an "order" aggregate whose upcaster sidecar upcasts OrderPlacedV1 to OrderPlaced
@@ -77,7 +80,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting @input_upcasting
   @C-0539
   Scenario: A type that upcasts to something no handler claims is refused naming both types
-    Given the "order" upcaster sidecar upcasts AddLine to AddLineItem, which business code does not handle
+    Given the "order" upcaster sidecar upcasts AddLine to AddLineItem, a command of "order" that business code does not handle
     When a client sends AddLine "apple" to order "order-1"
     Then the client is refused INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, which is also its status message
     And the refusal's error info carries type_url "/orders.v1.AddLine"
@@ -143,6 +146,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     # docs/design/upcasting.md §5 and §6: a handler bug, with no key of
     # its own (guide §6: none was added).
     Given order "order-1" also has a stored OrderNotedV1 event at sequence 1
+    And the "order" upcaster sidecar upcasts OrderNotedV1 to OrderNoted
     And the "order" upcaster sidecar answers the pages of order "order-1" <answer>
     When a client sends AddItem "apple" to order "order-1" and waits for the answer
     Then the client is answered with an error status
@@ -204,3 +208,106 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     When the book is handed to a coordinator
     Then it is refused INVALID_ARGUMENT with reason ANGZARR_REASON_SPLIT_INCOMPLETE, naming the stream, sequence 0 and the part count 2
     And no handler is called with it
+
+  # ===========================================================================
+  # The sidecar describes its rules; the coordinator routes by them
+  # (decision 14.155)
+  # ===========================================================================
+
+  @upcasting @upcaster_descriptor
+  @C-1112
+  Scenario: The coordinator is ready only once it holds the sidecar's checked description
+    # The owner, 2026-12-11: "upcaster should have a description rpc,
+    # coordinator calls it on startup and then routes appropriately".
+    Given the "order" aggregate is registered
+    And a coordinator that has not yet connected to the "order" upcaster sidecar
+    Then the "order" coordinator reports itself not ready
+    When the coordinator connects to the "order" upcaster sidecar
+    Then the coordinator asks the sidecar to describe the rules it upcasts by
+    And the coordinator holds the sidecar's rules for the "order" aggregate
+    And the "order" coordinator reports itself ready
+
+  @upcasting @upcaster_descriptor
+  @C-1113
+  Scenario: A reconnected sidecar is described again before it is asked to upcast
+    # A sidecar restarted on a new build may take other types.
+    Given the coordinator holds the "order" upcaster sidecar's rules
+    And the "order" upcaster sidecar restarts on a build that also upcasts OrderNotedV1 to OrderNoted
+    When the coordinator's connection to the "order" upcaster sidecar comes back up
+    Then the coordinator asks the sidecar to describe its rules again
+    And the coordinator holds rules for OrderPlacedV1 and OrderNotedV1
+    And the sidecar is asked to upcast nothing before that answer
+
+  @upcasting @upcaster_descriptor
+  @C-1114
+  Scenario Outline: The coordinator refuses a sidecar's description that fails its checks
+    # A refused description is a readiness refusal, as a business
+    # process's is (component_discovery.feature, C-0687): the sidecar counts
+    # as unreachable, so what may need upcasting waits.
+    Given the "order" upcaster sidecar's description <fault>
+    When the coordinator connects to the "order" upcaster sidecar
+    Then the sidecar's description is refused, for reason <reason>
+    And the "order" coordinator reports itself not ready
+    And the coordinator logs an error naming the sidecar and the "order" aggregate
+    And an alert is raised
+    And no command for the "order" aggregate reaches business code
+
+    Examples:
+      | fault                                                         | reason                                     |
+      | has an empty rules version                                    | ANGZARR_REASON_MISSING_RULES_VERSION       |
+      | is not an upcaster's                                          | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |
+      | is an upcaster of another aggregate                           | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |
+      | has a rule taking one of "order"'s current types              | ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE    |
+      | has two rules taking one type                                 | ANGZARR_REASON_UPCAST_RULE_DUPLICATE       |
+      | has a rule producing nothing                                  | ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT    |
+      | has a rule producing a type "order" neither has nor upcasts   | ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT    |
+      | has rules that upcast in a cycle                              | ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT    |
+
+  @upcasting @upcaster_descriptor
+  @C-1115
+  Scenario: Only pages of a type the sidecar's rules take are sent to it
+    Given order "order-1" also has a stored OrderNoted event at sequence 1, which no rule takes
+    When the coordinator delivers an AddItem command for order "order-1"
+    Then the sidecar is asked to upcast the page at sequence 0 only
+    And business code receives an OrderPlaced event at sequence 0, then the OrderNoted event at sequence 1
+
+  @upcasting @upcaster_descriptor
+  @C-1116
+  Scenario Outline: Work whose types no rule takes is done without the sidecar
+    Given order "order-2" holds only events of types no rule takes
+    When <work>
+    Then <outcome>
+    And the "order" upcaster sidecar is not called
+
+    Examples:
+      | work                                                                      | outcome                                    |
+      | a client sends AddItem "apple" to order "order-2"                         | the command is accepted                    |
+      | a client queries the events of order "order-2" through the "order" coordinator | the result carries order "order-2"'s events as stored |
+
+  @upcasting @upcaster_descriptor
+  @C-1117
+  Scenario Outline: A sidecar answer of a type its rules do not produce is a rule bug
+    # docs/design/upcasting.md §5 and §8: the upcaster's bug, with no key
+    # of its own, as a mis-keyed answer is (C-0821).
+    Given the "order" upcaster sidecar answers the OrderPlacedV1 of order "order-1" with <answer>
+    When a client sends AddItem "apple" to order "order-1" and waits for the answer
+    Then the client is answered with an error status
+    And business code is not invoked
+    And nothing is recorded on order "order-1"
+
+    Examples:
+      | answer                                              |
+      | an OrderNoted, which its rules do not produce from it |
+      | the OrderPlacedV1 unchanged                         |
+
+  @upcasting @upcaster_descriptor
+  @C-1118
+  Scenario: A business process described again is checked against the sidecar's rules
+    # Each description is checked against the other whenever either is
+    # described: a new build may drop a type the sidecar's chain ends in.
+    Given the coordinator holds the "order" upcaster sidecar's rules
+    And the "order" business binary restarts on a build whose aggregate no longer has OrderPlaced
+    When the coordinator's connection to the "order" business binary comes back up
+    Then the sidecar's description is refused, for reason ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT
+    And the "order" coordinator reports itself not ready
+    And an alert is raised

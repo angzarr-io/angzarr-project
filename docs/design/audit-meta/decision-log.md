@@ -3006,6 +3006,8 @@ with a Rust table and a Python player.
 > action) row for the model to learn from. Cost: the hand is recorded
 > twice, on the table's `TurnStarted` and on the player's `MoveDecided`.
 
+> **Amended by 14.155 (ruled 2026-12-11):** the sidecar describes its rules: it serves `ComponentService.Describe` beside `UpcasterService`, answering the descriptor's upcaster arm, and its coordinator checks that description and routes by it. It still has no `ComponentKind` and no coordinator of its own, and is still part of its component; "no descriptor" below no longer holds.
+
 **14.39 The coordinator upcasts, through an upcaster sidecar; the router
 never sees an old shape.** Owner ruling, 2026-10-29 (plan
 `router-call-model`, later rulings). Amends 12.11, 14.1, 14.2, 14.8, 14.22,
@@ -7108,3 +7110,67 @@ own package.** The owner's ruling, 2026-12-11. Applies 14.91 and 14.95.
   guidance to keep a bounded context's core API (its commands, events and
   queries) in one module of its own.
 - Scenario C-1111; `component-options.md` §6, §7, §11 and §14.
+
+**14.155 An upcaster describes its rules; the coordinator checks them and
+routes by them.** The owner's ruling, 2026-12-11: "upcaster should have a
+description rpc, coordinator calls it on startup and then routes
+appropriately." Amends 14.39 (the sidecar's "no descriptor"), 14.78 (the
+descriptor's kinds) and 14.146 (the descriptor is always generated).
+- **The description.** The upcaster sidecar serves
+  `ComponentService.Describe` beside `UpcasterService`, answering a
+  `ComponentDescriptor` whose kind is a new arm, `UpcasterDescriptor
+  upcaster = 7`: its component's name, its own build's rules_version, the
+  aggregate it upcasts for and its rules, each an `UpcastRule { from_type;
+  repeated to_types }` (to_types several for a split, 14.123), every type
+  a fully-qualified name (14.101). What serves the upcaster (the client
+  library's host, or the embedded kernel for a Rust upcaster) builds it from
+  the rules registered with it; nothing generates it from protos, because
+  an upcaster's rules are code and no option declares them, so 14.146's
+  "always generated" is of the dispatch kinds only.
+- **At start-up and on every reconnect,** the coordinator describes the
+  sidecar as it does its business process, and checks the description
+  against the component's registered descriptor whenever either is
+  described. Refused, as readiness keys: another arm, or an upcaster of
+  another component or aggregate (`ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`);
+  a rule taking a current type (`ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE`);
+  two rules taking one type (`ANGZARR_REASON_UPCAST_RULE_DUPLICATE`); a
+  chain not ending in current types: a rule producing nothing, a produced
+  type neither current nor taken by a rule, or a cycle
+  (`ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`). A business process answering
+  the upcaster arm is refused `ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND`.
+  Current types: an aggregate's events, commands and facts; a process
+  manager's own events. Until it holds a checked description, the sidecar
+  counts as unreachable (14.39, 14.51).
+- **Routing.** Only payloads whose type a rule takes are sent; every other
+  page passes as stored and every other input as sent, without a call.
+  14.96's keying by sequence is what lets a request carry a subset of a
+  book's pages.
+- **At run time,** an answer of a type the requested type's chain does not
+  end in (the type sent unchanged among them) is a rule bug, the
+  upcaster's, as a mis-keyed answer is (upcasting.md §5): no key of its
+  own.
+- **The upcaster arm derives no `ComponentKind`.** An upcaster is part of
+  its component and never dispatched to, so it never names a dead letter's
+  source or a reason's component_kind; it registers nothing.
+- **Not a new rpc on `UpcasterService`:** Describe is already the one way a
+  coordinator learns what it talks to, with its whole lifecycle (pulled
+  on connect and reconnect, checked by the coordinator alone, a readiness
+  refusal, logged, alerted after the grace period), served by the client
+  library's host. A second rpc would repeat that lifecycle for one kind.
+  The cost is an arm that is not a dispatch component, held by the
+  coordinator's peer check (a business process never answers it, a
+  sidecar only it).
+- **Why.** Without it the coordinator cannot know which types a sidecar
+  takes, so every page went to it, and nothing could check a sidecar's
+  chain against the aggregate's current types: an in-process registry
+  could, a sidecar could not.
+- Aligns with: Axon Framework's upcaster chain, whose each upcaster says
+  whether it can upcast a given type (`canUpcast`) before it is asked, so
+  only matching entries pass through it; and Marten's upcasters, each
+  registered for the one old event type it transforms and the type it
+  produces.
+- Scenarios C-1112 to C-1118, and C-0687's new example;
+  `upcasting.md` §1, §2, §3, §5, §6 and §8,
+  `component-descriptors.md` §1, §3 and §4,
+  `component-registration.md` §1, §2, §6 and §8, `reason-keys.md` §10.33
+  to §10.37.
