@@ -16,7 +16,7 @@ A destination for messages that cannot be processed automatically. Messages are 
 
 An entry (`AngzarrDeadLetter`) is its payload and exactly one statement of why (decisions 14.101 and 14.107):
 
-- **Payload**: the rejected client command or fact, a policy's rejected reaction (`ReactionDelivery`), or the events a policy or projector failed on, or the refused command an event handler's refusal callback failed on.
+- **Payload**, one of: the rejected command (`rejected_command`, a `CommandBook`, a client's or one an event handler sent, its provenance saying which), the events a policy or projector failed on (`rejected_events`), a stalled fact an event handler sent (`rejected_fact`, a `ReferenceBook`), or the refusal an event handler's refusal callback failed on (`rejected_refusal`).
 - **Why**, one of:
   - **refusal** — a typed business refusal of an asynchronous command, packed; its key is implied (`ANGZARR_REASON_COMMAND_REFUSED`) and its type is the `Any`'s type URL.
   - **reason** — every other failure: a key and its args (a `Diagnostic`), never text.

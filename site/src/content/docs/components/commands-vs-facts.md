@@ -83,21 +83,22 @@ Many systems use an [ACL](https://learn.microsoft.com/en-us/azure/architecture/p
 
 ## Angzarr's Solution
 
-Angzarr delivers a fact through the same command coordinator as a command (`Handle`, `HandleAsync` or `HandleSync`), and tells them apart by the page's body: `CommandPage.body` is a `Command` or a `Fact`.
+Angzarr gives a fact its own book and its own verb (decisions 14.119 and 14.121). A command travels in a `CommandBook` through the coordinator's `Handle`, `HandleAsync` or `HandleSync`, which answer accepted or refused; a fact travels in a `ReferenceBook` through `Record` or `RecordSync`, which answer accepted only, so a refused fact cannot be represented. Each page carries a provenance oneof: a command's is `client` (with its `Handling`) or `produced`; a fact's is `external` (its `FactOrigin`) or `produced`.
 
 ### Commands vs Facts
 
-| Message | Body | Declared by | Can be refused | Sequence |
+| Message | Book and provenance | Declared by | Can be refused | Sequence |
 |---------|------|-------------|----------------|----------|
-| Command (client) | `CommandPage.body` `Command` | `(command)` | Yes, typed refusals only | Optional expected sequence (`ExpectedSequenceMismatch` when the stream moved) |
-| Command (policy) | `ReactionDelivery.body` `command` | `(command)` | Yes, back through the policy's `ReactToRefusal` | None: appended at the head the destination loaded |
-| Fact (external) | `CommandPage.body` `Fact`, with its `origin` | `(fact)` | No | None: appended at the head the coordinator loaded |
+| Command (client) | `CommandBook`, provenance `client` | `(command)` | Yes, typed refusals only | Optional expected sequence, judged by the command's conflict mode |
+| Command (policy) | `CommandBook`, provenance `produced` | `(command)` | Yes, back through the policy's `ReactToRefusal` | None: appended at the head the destination loaded |
+| Fact (external) | `ReferenceBook`, provenance `external` (its `FactOrigin`) | `(fact)` | No | None: appended at the head the coordinator loaded |
+| Fact (policy) | `ReferenceBook`, provenance `produced` | `(fact)` | No | None: appended at the head the coordinator loaded |
 
-Both kinds reach the same handler call, `CommandHandlerService.Handle` (decision 14.98), and the generated code uses `#[handles_cmd]` for a command, returning `Result<Emit<S>, Refuses<..>>`, and `#[handles_fact]` for a fact, returning `Result<FactEmit<S>, Bug>`: the message's option decides which. A fact's failure is a `Bug` only, so it holds no refusal. Converting a message between `(command)` and `(fact)` changes its option, its attribute and its signature.
+Each kind reaches its own handler call, `CommandHandlerService.Handle` for a command and `CommandHandlerService.Record` for a fact (decision 14.121), and the generated code uses `#[handles_cmd]` for a command, returning `Result<Emit<S>, Refuses<..>>`, and `#[handles_fact]` for a fact, returning `Result<FactEmit<S>, Bug>`: the message's option decides which. A fact's failure is a `Bug` only, so it holds no refusal. Converting a message between `(command)` and `(fact)` changes its option, its attribute and its signature.
 
 When the coordinator receives a fact:
-1. **Validation** — a `Fact` requires an `origin` with a non-empty `external_id` (it has no `Handling` to set)
-2. **Idempotency** — its `command_id` is derived from `origin.external_id`, so a redelivery to the same stream is answered `DUPLICATE`, like any command
+1. **Validation** — an `external` provenance requires a non-empty `external_id` (a fact has no `Handling` to set)
+2. **Idempotency** — its `fact_id` is derived from its provenance, so a redelivery to the same stream is answered `DUPLICATE`, like any command
 3. **Handle** — the fact's handler records it (possibly with events that flag it, e.g. a payment for an unknown order) and never refuses it
 4. **Append** — at the head the coordinator loaded, like any input; a lost race re-runs it on the new head, and at the race re-run cap its sender is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and retries
 
@@ -108,24 +109,27 @@ A failing fact handler is a bug, not a refusal. A fact is never refused, and a f
 ```protobuf file=proto/io/angzarr/v1/types.proto region=command_page
 ```
 
-Where a fact came from rides on `Fact.origin` (`FactOrigin { external_id, description }`) and is copied onto every event the fact produces (`EventMeta.causation`'s fact arm), so the audit trail shows which events were externally sourced. The rules are `docs/design/pipeline.md` §6 and §7.
+```protobuf file=proto/io/angzarr/v1/types.proto region=fact_page
+```
+
+Where a fact came from rides on its page's provenance (`external`, a `FactOrigin { external_id, description }`, or `produced`) and is copied onto every event the fact produces (`EventMeta.causation`'s fact arm), so the audit trail shows which events were externally sourced. The rules are `docs/design/pipeline.md` §6 and §7.
 
 ### Flow Comparison
 
 **Policy flow (a command for another aggregate):**
 ```text title="illustrative - policy command flow"
 Policy receives: OrderCompleted
-Policy emits:    Output { root, command: StartFulfillment } (no ids, no Handling)
-Coordinator:     Stamps causation, command_id, correlation → Deliver (a ReactionDelivery)
+Policy emits:    Output { root, command: StartFulfillment, cause } (no ids, no Handling)
+Coordinator:     Stamps command_id, correlation, produced provenance → Handle (a CommandBook)
 Destination:     Handle → Accept (events at its head) / Refuse (ReactToRefusal: outputs, a compensation fact back to the source among them)
 ```
 
 **External fact flow (webhook):**
 ```text title="illustrative - fact flow"
 Stripe webhook: PaymentReceived fact
-               - origin.external_id = "pi_xxx"
-               - origin.description = "Stripe webhook"
-Coordinator:   Derive command_id → deduplicate → Handle → append at head → publish
+               - external.external_id = "pi_xxx"
+               - external.description = "Stripe webhook"
+Coordinator:   Record (a ReferenceBook) → derive fact_id → deduplicate → append at head → publish
 ```
 
 Downstream consumers (policies, projectors, process managers) see the events a fact produces like any other events, with ordinary sequence numbers.
@@ -175,7 +179,7 @@ Downstream consumers (policies, projectors, process managers) see the events a f
 
 ## Policies Send What the Destination Declares
 
-A policy emits, for each type, the arm its destination declares: a **Command** for a type declared `(command)`, which the destination may refuse, and a **Fact** for a type declared `(fact)` (its own option, decision 14.91), which the destination records and never refuses. The policy's generated code picks the arm (`Output.body`); business code never does. An output is only a root, a payload and its cause, so its coordinator stamps either arm the same identity (the reaction's derived id, commands and facts counted together), and the destination derives a fact's origin: a policy cannot set either. When a target refuses one of its commands, the refusal comes back to the policy's refusal callback, which answers with outputs as `React` does; a compensation back to the source is a fact among them (see [Policies: Refusals](/components/policy#refusals)).
+A policy emits, for each type, the arm its destination declares: a **Command** for a type declared `(command)`, which the destination may refuse, and a **Fact** for a type declared `(fact)` (its own option, decision 14.91), which the destination records and never refuses. The policy's generated code picks the arm (`Output.body`); business code never does. An output is only a root, a payload and its cause, so its coordinator stamps either arm the same identity (the reaction's derived id, commands and facts counted together, and the `produced` provenance naming the trigger) and sends a command as a `CommandBook` through `Handle`, a fact as a `ReferenceBook` through `Record`: a policy sets neither the id nor the provenance. When a target refuses one of its commands, the refusal comes back to the policy's refusal callback, which answers with outputs as `React` does; a compensation back to the source is a fact among them (see [Policies: Refusals](/components/policy#refusals)).
 
 ---
 

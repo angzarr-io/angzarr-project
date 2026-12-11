@@ -49,10 +49,10 @@ Use sequence for state reconstruction; use timestamp for temporal queries.
 
 ## Facts
 
-Not every event comes from a decision. A **fact** (payment confirmed, delivery updated) is something that already happened outside the system. It is delivered through the command coordinator like any command, its `CommandPage.body` a `Fact` rather than a `Command`, and its handler records it and never refuses it.
+Not every event comes from a decision. A **fact** (payment confirmed, delivery updated) is something that already happened outside the system. It travels to the aggregate's coordinator in a `ReferenceBook` through `Record`, not a `CommandBook` through `Handle`, and its handler records it and never refuses it.
 
-A fact carries no sequence of its own and is never checked against one: a `Fact` has no `Handling` to set. It is appended at the head the coordinator loaded, like any input, so the events the fact's handler records get ordinary sequence numbers, and downstream consumers (policies, projectors, process managers) see them like any other events.
+A fact carries no sequence of its own and is never checked against one: a `FactPage` has no `Handling` to set. It is appended at the head the coordinator loaded, like any input, so the events the fact's handler records get ordinary sequence numbers, and downstream consumers (policies, projectors, process managers) see them like any other events.
 
-Its origin rides on `Fact.origin` (`FactOrigin { external_id, description }`) and is copied onto every event the fact produces (`EventMeta.causation`'s fact arm). The fact's `command_id` is derived from `origin.external_id`, so a redelivery of the same external id to the same stream is deduplicated, like any command.
+Its provenance rides on its page (`external`, a `FactOrigin { external_id, description }`, or `produced`) and is copied onto every event the fact produces (`EventMeta.causation`'s fact arm). The fact's `fact_id` is derived from that provenance, so a redelivery of the same external id to the same stream is deduplicated, like any command.
 
-See [Commands vs Facts](/components/commands-vs-facts) and the `Fact` and `FactOrigin` messages in `io/angzarr/v1/types.proto`.
+See [Commands vs Facts](/components/commands-vs-facts) and the `ReferenceBook`, `FactPage` and `FactOrigin` messages in `io/angzarr/v1/types.proto`.

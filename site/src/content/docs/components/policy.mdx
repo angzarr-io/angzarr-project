@@ -100,18 +100,24 @@ A command whose `refuses` names nothing cannot refuse, so every command a policy
 
 ## Identity and Sequences
 
-**Policies do not set ids or sequences.** The policy's coordinator stamps each output's identity, and delivers it as a `ReactionDelivery` through the framework-only `Deliver`:
+**Policies do not set ids or sequences.** The policy's coordinator stamps each output's identity and sends it through the same coordinator RPCs a client uses: a command as a `CommandBook` through the destination's `Handle`, a fact as a `ReferenceBook` through its `Record` (decisions 14.119 and 14.121). The page's provenance is its `produced` arm:
 
 ```text title="reaction identity"
-causation      — the triggering event (its EventRef)
+provenance     — produced: the triggering event (its EventRef, as
+                 causation), the policy's registered name, and the
+                 causation depth (the trigger's + 1)
 command_id     — UUIDv5 of (trigger, the policy's registered name,
-                 the command's index in the reaction's output)
+  or fact_id     the output's index among those naming that trigger,
+                 commands and facts counted together)
 correlation_id — the trigger's, unchanged
 ```
 
-A redelivered trigger therefore yields the same command ids, and the destination deduplicates them.
+A redelivered trigger therefore yields the same ids, and the destination deduplicates them.
 
-A reaction carries no `Handling` at all: there is no expected sequence to check, and the destination appends at the head it loaded, like any input (`docs/design/pipeline.md` §1 and §10). The destination's own command handler is the business guard: if the command no longer makes sense for the current state, it refuses it, and the refusal comes back as above.
+```protobuf file=proto/io/angzarr/v1/types.proto region=command_page
+```
+
+A reaction carries no `Handling` at all, since `Handling` exists only in a client's provenance: there is no expected sequence to check, and the destination appends at the head it loaded, like any input (`docs/design/pipeline.md` §1 and §10). The destination's own command handler is the business guard: if the command no longer makes sense for the current state, it refuses it, and the refusal comes back as above.
 
 Policies never load target state or sequences: the coordinator invokes a policy with its one trigger event only. In an edition, every stream a policy reaches must already be forked there: a reaction to an unforked stream is refused `ANGZARR_REASON_EDITION_NOT_FORKED` and dead-lettered (decision 14.107).
 

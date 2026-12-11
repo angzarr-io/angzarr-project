@@ -3,12 +3,13 @@ title: CommandBook
 ---
 # CommandBook
 
-Exactly one client command or fact, addressed to one stream. A CommandBook is
-the request itself: the coordinator's `Handle` and `HandleAsync` take it
-directly, and `HandleSync` takes it inside a `HandleSyncRequest` beside the
-projectors to wait for. A policy's outputs are not CommandBooks: its
-coordinator delivers each as a `ReactionDelivery` (decision 14.79), and so
-are a process manager's, sent from its outbox.
+Exactly one command, addressed to one stream. A CommandBook is the request
+itself: the coordinator's `Handle` and `HandleAsync` take it directly, and
+`HandleSync` takes it inside a `HandleSyncRequest` beside the projectors to
+wait for. A fact travels in its own book, a `ReferenceBook`, through `Record`
+or `RecordSync` (decisions 14.119 and 14.121). Every command travels in a
+CommandBook, whoever sent it: a client's, a policy's, and a process
+manager's, sent from its outbox. The page's provenance says which.
 
 ## Structure
 
@@ -26,17 +27,33 @@ rules are `docs/design/pipeline.md` §9.
 ```
 
 The page is the one command:
-- **Body:** a `Command` (decided, may be refused) carrying its payload and its
-  `Handling`, or a `Fact` (recorded, never refused) carrying its payload and
-  its `origin`.
-- **Identity:** `command_id` (client-supplied or minted for a command,
-  derived from the origin for a fact) and `correlation_id` (set by the
-  coordinator when absent).
+- **Payload:** the command, an `Any` whose type URL picks the handler.
+- **Provenance**, exactly one arm:
+  - `client`: a client's command, carrying its `Handling`.
+  - `produced`: a command an event handler sent: the event that caused it
+    (`causation`, an `EventRef`), the sending component's registered name,
+    and its causation depth. Its coordinator stamps it; the handler never
+    does.
+- **Identity:** `command_id` (client-supplied or minted for a client's
+  command, derived from the cause, the component and the output's index for
+  a produced one) and `correlation_id` (set by the coordinator when absent,
+  the cause's for a produced command).
 
 ## Handling
 
-`Handling` is the Command arm's alone: one field, `expected_sequence`
-(optional; set and not the head the coordinator loaded, the command is
-refused `ExpectedSequenceMismatch`; the coordinator never stamps it). There is
-no conflict resolution (decision 14.92). Facts and reactions carry no
-Handling.
+`Handling` lives only in the `client` arm, so a produced command cannot carry
+one: a shape, not a run-time check. Its one field is `expected_sequence`
+(optional; the coordinator never stamps it). Unset, the command is decided at
+the head; set and not the head, the command is judged by its conflict mode,
+STRICT answering `ABORTED` `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
+(decision 14.122).
+
+## ReferenceBook
+
+```protobuf file=proto/io/angzarr/v1/types.proto region=fact_page
+```
+
+A fact's book has the same shape: a cover and one `FactPage`, whose
+provenance is `external` (a `FactOrigin`, the outside system's id) or
+`produced`, and never a `Handling`. Its `fact_id` is derived from whichever
+arm is set, so a redelivery is deduplicated.

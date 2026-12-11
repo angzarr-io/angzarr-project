@@ -44,7 +44,7 @@ Events can originate from:
 - **Internal decisions**: Aggregate processed a command and decided to emit events
 - **External facts**: An external system reporting something that already happened (or a compensation a policy or process manager sends after a refusal)
 
-An external fact is delivered as a command whose body is a `Fact` (see [Commands vs Facts](/components/commands-vs-facts)). Its origin (`Fact.origin`) is copied onto every event it produces (`EventMeta.causation`'s fact arm), and its `command_id` is derived from `origin.external_id`, enabling:
+An external fact travels in a `ReferenceBook` through `Record`, its page's provenance the `external` arm, a `FactOrigin` (see [Commands vs Facts](/components/commands-vs-facts)). That provenance is copied onto every event it produces (`EventMeta.causation`'s fact arm), and its `fact_id` is derived from the origin's `external_id`, enabling:
 - Deduplication of redeliveries to the same stream
 - Traceability from the external system to the events it caused
 - Ordinary sequence numbers on those events, for every downstream consumer

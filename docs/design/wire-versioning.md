@@ -181,7 +181,7 @@ ALTER TABLE snapshots ADD COLUMN wire INTEGER NOT NULL DEFAULT 255;
   - *Existing stamped store, newer build:* nothing on open; `newest` rises
     with the first write.
 - **Transient rows.** `outbox` and `dead_letters` hold whole transient
-  messages (`Any` of `CommandBook`/`ReactionDelivery`, `AngzarrDeadLetter`),
+  messages (`Any` of `CommandBook`/`ReferenceBook`, `AngzarrDeadLetter`),
   rewritten wholesale between v0 and v1. The backfill refuses a legacy store
   (any row classified v0) with a non-empty `outbox` or `dead_letters`:
   `...wire-legacy-transient{outbox, dead_letters}` counts, untouched. This is

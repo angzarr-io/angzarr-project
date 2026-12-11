@@ -109,7 +109,7 @@ When a target refuses a policy's command, it records nothing, and the policy's c
 
 | What | Example Value |
 |------|---------------|
-| The refused command | `DeductFromPlayerStack`, as delivered (its `ReactionDelivery`, ids stamped) |
+| The refused command | `DeductFromPlayerStack`, as sent (its `CommandBook`, ids and `produced` provenance stamped) |
 | The refusal | the target's typed refusal object, `InsufficientBalance { available: 40, requested: 100 }`, and the status it travelled as |
 | The trigger | the triggering event's `EventRef`: `{aggregate: "hand", root: ..., sequence: 42}` |
 | An output | a fact of the source aggregate in the policy's `sends`, e.g. `StackDeductionRefused { requested: 100 }` to the trigger's root |
@@ -121,7 +121,7 @@ Its id is derived as any output's, and it carries the trigger's correlation and 
 
 The rules are `docs/design/policies.md` §3 and §4.
 
-```protobuf file=proto/io/angzarr/v1/types.proto region=reaction_delivery
+```protobuf file=proto/io/angzarr/v1/types.proto region=command_page
 ```
 
 ---
