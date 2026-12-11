@@ -76,7 +76,8 @@ Feature: Component discovery - the coordinator asks the business process what it
     # aggregate listing starting types, a policy with two input aggregates and
     # a process manager with an output aggregate cannot be described, and
     # their keys are gone. A rules version need not be SemVer (decision
-    # 14.104, C-0836). The upcaster arm is a sidecar's (decision 14.155).
+    # 14.104, C-0836). COMPONENT_KIND_UPCASTER is an upcaster sidecar's,
+    # never a business process's (decision 14.155).
     Given a business binary whose descriptor <fault>
     When the coordinator connects to it
     Then its component is not registered, for reason <reason>
@@ -95,7 +96,7 @@ Feature: Component discovery - the coordinator asks the business process what it
       | is a policy with no output aggregate                      | ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE |
       | is a policy with no input aggregate                       | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
       | is a projector with no input aggregates                   | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
-      | is an upcaster's, which only an upcaster sidecar answers   | ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND   |
+      | is of COMPONENT_KIND_UPCASTER, which only a sidecar answers | ANGZARR_REASON_DESCRIPTOR_NO_KIND         |
 
   @discovery
   @C-0836

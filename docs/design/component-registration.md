@@ -17,7 +17,7 @@ run in the component's upcaster sidecar, which serves UpcasterService to
 the component's coordinator and is not a business process (see
 docs/design/upcasting.md; decision 14.39). The sidecar serves
 ComponentService too, describing the rules it upcasts by with the
-descriptor's upcaster arm; the coordinator describes it as it describes
+descriptor's upcaster arm, COMPONENT_KIND_UPCASTER; the coordinator describes it as it describes
 its business process (§4, §6 to §8) and routes by its rules
 ([upcasting.md](upcasting.md) §8; decision 14.155). That descriptor
 registers nothing: the component is its business process's.
@@ -27,8 +27,8 @@ registers nothing: the component is its business process's.
 Every business process serves ComponentService beside its kind service
 (CommandHandlerService for an aggregate, ProcessManagerService for a
 process manager, PolicyService or ProjectorService). It never serves
-UpcasterService, and never answers the upcaster arm
-(ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND).
+UpcasterService, and never answers COMPONENT_KIND_UPCASTER, the upcaster
+sidecar's kind (ANGZARR_REASON_DESCRIPTOR_NO_KIND).
 
 It answers Describe with its component's descriptor, unchanged: always
 the one angzarr-cli generated at build time from the component's protos,
@@ -72,7 +72,7 @@ reaction deliveries stay queued.
 A descriptor that fails the coordinator's validation (see
 [component-descriptors.md](component-descriptors.md) §4: an empty
 rules_version, no kind, an aggregate or process manager with no state, a
-policy with no input or no output aggregate, the upcaster arm) is refused. The coordinator
+policy with no input or no output aggregate, COMPONENT_KIND_UPCASTER) is refused. The coordinator
 does not hold it, delivers nothing, logs an error naming the business
 process and the component, and raises an alert.
 It answers the business process nothing (the coordinator is the caller):

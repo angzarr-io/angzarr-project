@@ -516,18 +516,19 @@ message RefusedCommand {
 // Component Descriptors - Self-description for topology discovery
 // ============================================================================
 
-// ComponentKind names a kind of dispatch component as a bare tag (a dead
-// letter's source_component_kind, StoredDeadLetter, a reason's
-// component_kind arg), derived from a descriptor's `kind` oneof (decision
-// 14.78). The upcaster arm derives none: an upcaster is part of its
-// component, never dispatched to (decision 14.155).
-// docs/design/component-descriptors.md §1.
+// ComponentKind names a kind of component as a bare tag (a dead letter's
+// source_component_kind, StoredDeadLetter, a reason's component_kind arg),
+// derived from a descriptor's `kind` oneof (decision 14.78), one value per
+// arm. COMPONENT_KIND_UPCASTER is an upcaster sidecar's (decision 14.155):
+// part of its component, with no coordinator of its own, and never a dead
+// letter's source. docs/design/component-descriptors.md §1.
 enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;
   COMPONENT_KIND_AGGREGATE = 1;
   COMPONENT_KIND_POLICY = 2;
   COMPONENT_KIND_PROCESS_MANAGER = 3;
   COMPONENT_KIND_PROJECTOR = 4;
+  COMPONENT_KIND_UPCASTER = 5;
 }
 
 // Component self-description: the one component a business process is,
@@ -553,8 +554,9 @@ message ComponentDescriptor {
     ProcessManagerDescriptor process_manager = 4;
     PolicyDescriptor policy = 5;
     ProjectorDescriptor projector = 6;
-    // An upcaster sidecar's, never a business process's: the rules it
-    // upcasts by, which the coordinator routes by (decision 14.155).
+    // COMPONENT_KIND_UPCASTER: an upcaster sidecar's, never a business
+    // process's; the rules it upcasts by, which the coordinator routes by
+    // (decision 14.155).
     UpcasterDescriptor upcaster = 7;
   }
 }
@@ -692,7 +694,8 @@ message StateDescriptor {
 // the types the rules produce: docs/design/upcasting.md §8.
 message UpcasterDescriptor {
   // The aggregate whose streams, commands and facts it upcasts: its
-  // component's (ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT).
+  // component's. Required (ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE); another
+  // is ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT.
   string aggregate = 1;
   // Its rules, one per type it takes. Type identity is a fully-qualified
   // name, never a type URL (decision 14.101).

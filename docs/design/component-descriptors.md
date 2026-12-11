@@ -10,14 +10,17 @@ business process is. The coordinator pulls it from the business process
 §3); holding it is what makes the component registered
 ([component-registration.md](component-registration.md) §4). Never stored.
 
-ComponentKind names a kind of dispatch component as a bare tag: in a dead
+ComponentKind names a kind of component as a bare tag: in a dead
 letter (AngzarrDeadLetter.source_component_kind, stored), in the DLQ
 admin's StoredDeadLetter, and as a reason's component_kind arg. A
 declaration and a descriptor say their kind by the case of their `kind`
-oneof (decision 14.78), and each language derives this tag from it. The
-upcaster arm derives none: an upcaster sidecar describes itself with it,
-and an upcaster is part of its component, never dispatched to (decision
-14.155; [upcasting.md](upcasting.md) §8).
+oneof (decision 14.78), and each language derives this tag from it, one
+value per arm. COMPONENT_KIND_UPCASTER is the upcaster arm's, which only
+an upcaster sidecar answers (decision 14.155;
+[upcasting.md](upcasting.md) §8): an upcaster is part of its component,
+with no coordinator of its own, so it registers nothing and is never a
+dead letter's source (its rule bug is its component's;
+[upcasting.md](upcasting.md) §5).
 
 ## 2. Always generated
 
@@ -116,11 +119,12 @@ that has:
   14.55);
 - a policy with no output_aggregate
   (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`);
-- from a business process, the upcaster arm
-  (`ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND`); from an upcaster sidecar,
-  any other arm, or an upcaster that is not its component's, or whose
-  rules do not end in its component's current types
-  ([upcasting.md](upcasting.md) §8).
+- a kind its coordinator does not take from the peer that answered: from
+  a business process, COMPONENT_KIND_UPCASTER; from an upcaster sidecar,
+  any other (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`, as an unset kind);
+- an upcaster with no aggregate (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`),
+  or not its component's, or whose rules do not end in its component's
+  current types ([upcasting.md](upcasting.md) §8).
 
 The coordinator owns every descriptor check.
 

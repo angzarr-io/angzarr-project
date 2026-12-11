@@ -9,9 +9,10 @@ what follows is core's (decision 14.64).
 
 UpcasterService: transforms old event versions to current versions.
 An upcaster is PART of the component whose streams it upcasts, never a
-component of its own: it has no ComponentKind and no coordinator, and its
-one caller is that component's coordinator. It describes the rules it
-upcasts by, and its coordinator routes by them (§8; decision 14.155).
+component of its own: it has no coordinator, and its one caller is that
+component's coordinator. Its kind is COMPONENT_KIND_UPCASTER: it describes
+the rules it upcasts by, and its coordinator routes by them (§8; decision
+14.155).
 
 ## 1. Where it runs
 
@@ -160,8 +161,9 @@ rpc, coordinator calls it on startup and then routes appropriately").
 
 - **Describe.** The sidecar serves ComponentService beside
   UpcasterService, and answers Describe with a ComponentDescriptor whose
-  kind is the upcaster arm, UpcasterDescriptor: its component's name, its
-  own build's rules_version, the aggregate it upcasts for, and its rules.
+  kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
+  its component's name, its own build's rules_version, the aggregate it
+  upcasts for, and its rules.
   Each rule (UpcastRule) is a type it takes (from_type) and the types it
   may produce (to_types; several for a split, §7), every type by its
   fully-qualified name (decision 14.101). What serves the upcaster (the
@@ -180,10 +182,14 @@ rpc, coordinator calls it on startup and then routes appropriately").
   its component's registered descriptor, each time either is described,
   and refuses it, as a readiness refusal
   ([component-registration.md](component-registration.md) §6), for:
-  - the checks every descriptor has (an empty rules_version, no kind;
-    [component-descriptors.md](component-descriptors.md) §4);
-  - another kind than upcaster, or an upcaster of another component or
-    aggregate: `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`;
+  - the checks every descriptor has
+    ([component-descriptors.md](component-descriptors.md) §4): an empty
+    rules_version, `ANGZARR_REASON_MISSING_RULES_VERSION`; no kind, or a
+    kind other than COMPONENT_KIND_UPCASTER,
+    `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; no aggregate,
+    `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`;
+  - an upcaster of another component or aggregate:
+    `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`;
   - a rule taking one of the component's current types:
     `ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE`;
   - two rules taking one type: `ANGZARR_REASON_UPCAST_RULE_DUPLICATE`;
@@ -196,7 +202,8 @@ rpc, coordinator calls it on startup and then routes appropriately").
   facts, and a process manager's own events, as its registered descriptor
   lists them ([component-descriptors.md](component-descriptors.md) §3).
   A business process that describes itself as an upcaster is refused
-  `ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND`.
+  `ANGZARR_REASON_DESCRIPTOR_NO_KIND`: a kind its coordinator does not take
+  from a business process.
 - **Routing.** The coordinator calls the sidecar ONLY for payloads whose
   type (the name its type URL ends in, as for starting_types; decision
   14.41) a rule casts from (the owner: "so coordinator only uses it when
