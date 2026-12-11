@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146 and 14.150). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150 and 14.153). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -242,6 +242,8 @@ name (decision 14.99): "consumer <component> of <event> is outside
 this generation and was skipped; cross-aggregate references, which generally
 should not exist, are flagged this way: check it". `angzarr lint app`
 reports a consumer an application lists but does not have.
+A policy whose end is outside the generation is generated where both
+ends are references (decision 14.153).
 
 EventConsumer.aggregate is an OVERRIDE ONLY (decision 14.78): the event's
 source aggregate, for an event whose owner is outside the descriptor set (a
@@ -438,7 +440,10 @@ gathered; each is stated in its section.
     - a (root) mark on a message that is neither a command nor a fact,
       on a field that is not a string or an io.angzarr.v1.UUID, on a
       repeated or map field or a oneof member, or on two fields of one
-      message (§15).
+      message (§15);
+    - in a generation of policies alone, a policy whose source or
+      output_aggregate no aggregate or process manager of the descriptor
+      set owns (§8).
   The order in which several applicable errors are reported is
   unspecified: a test must not depend on which of them is reported first
   when more than one applies.
