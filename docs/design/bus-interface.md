@@ -390,7 +390,7 @@ last divergence of its policy path, closed by the owner.
 
 A purge is a write like another (decision 14.68: it never touches
 positions): the stream's events below its head are deleted and a
-tombstone event (`angzarr_ports::tombstone`) is appended at the next
+tombstone event (`io.angzarr.v1.StreamClosed`) is appended at the next
 sequence. Sequences never restart, so a subscription's mark stays valid
 across a purge, a restart included. There is no special delivery for it,
 and no `Body::Gone`: a `Body` is an event or a reference to one.

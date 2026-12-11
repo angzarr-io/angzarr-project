@@ -188,6 +188,20 @@ message EditionCreated {
 message EditionEnded {}
 // endregion
 
+// region tombstone
+// What a purge leaves of a stream (decision 14.68, as amended): its
+// events are deleted and ONE StreamClosed is appended at its next
+// sequence, an ordinary event in the EventPage's event arm, with no meta.
+// Sequences never restart; a stream is dense from 0 or from its latest
+// tombstone, and a reader folding it restarts from its default state
+// there. A message of the spec's, so a store holding one is carried across
+// a proto generation like any other row (decision 14.130).
+message StreamClosed {
+  // Why the events were deleted: "purged" for a purge.
+  string reason = 1;
+}
+// endregion
+
 // region diagnostic
 // An error in a message: a key and typed args, never rendered English
 // (decision 14.37). Keys, typed refusals, flattening and ext_err_txt:
