@@ -7033,3 +7033,31 @@ was handed, one core message.** The owner's rulings, 2026-12-10. Amends
 - Scenarios C-1108 and C-1109; `dead-letters.md` §2, §4 and §7,
   `dlq-admin.md` §4, `policies.md` §3, §4 and §6, `process-managers.md`
   §5 and §6, `reason-keys.md` §8.9 and §10.30.
+
+**14.152 A process manager's instance stream not forked in the trigger's
+edition is a transient cause.** The owner's ruling, 2026-12-10. Amends
+14.107 and 14.136 for process managers; applies 14.148.
+- A process manager's instance stream is in the trigger's edition
+  (`process-managers.md` §3). In a named edition it must be forked there,
+  as any stream an event handler reaches: the step for a trigger in an
+  edition the instance's stream has no EditionCreated in is refused
+  FAILED_PRECONDITION ANGZARR_REASON_EDITION_NOT_FORKED before business
+  code runs. Nothing is appended and nothing is sent.
+- Not a new instance in the edition, which would start one the edition's
+  owner never forked; not the bug path, because the stream may yet be
+  forked. It is the transient cause 14.148 gives a fact sent to a stream
+  not forked: the step is retried with backoff, holding the process
+  manager's position on the source stream, and at the longer bound the
+  trigger is dead-lettered as rejected_events with that reason, alerted,
+  and the position moves past it. A redrive hands the trigger back once
+  the stream is forked.
+- Why: one rule for every stream an event handler reaches in an edition
+  (14.107), and one treatment of a cause that heals when an operator
+  acts (14.148).
+- Cost: a process manager's step can hold its position for the length of
+  the fact retry window (14.149), delaying that source stream's later
+  events for it.
+- Aligns with: 14.148's NServiceBus delayed retries, applied to the
+  process manager's own step.
+- Scenario C-1110; `process-managers.md` §3 and §6,
+  `edition-meta-events.md` §2.

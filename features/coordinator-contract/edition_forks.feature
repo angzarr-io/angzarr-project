@@ -163,6 +163,26 @@ Feature: Editions are explicit per-stream forks
     Then the process manager handles it in edition "what-if"
     And "buy-in" "0192a6b0-0000-7000-8000-000000000030" in edition "what-if" holds exactly one EditionCreated event, the one ForkStream wrote
 
+  @editions @fact_stall
+  @C-1110
+  Scenario: A process manager whose instance stream is not forked in the trigger's edition is held within the transient bound
+    # The owner's ruling of 2026-12-10 (decision 14.152): the instance
+    # stream may yet be forked, so the cause is transient, as for a fact
+    # (decision 14.148): the step is retried with backoff, holding the
+    # process manager's position, and only at the longer bound is the
+    # trigger dead-lettered and the position moved on.
+    Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000031"
+    And "player" "p-1" is forked into edition "what-if"
+    And "buy-in" "0192a6b0-0000-7000-8000-000000000031" has no fork in edition "what-if"
+    When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000031"
+    Then the process manager's step is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "buy-in" "0192a6b0-0000-7000-8000-000000000031" and edition "what-if"
+    And the process manager's coordinator logs the failure and retries the step
+    And nothing is dead-lettered while the transient bound is not reached
+    And "BuyIn"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
+    And once the transient bound is reached, the PlayerReady trigger is dead-lettered as rejected_events with that reason, and an alert is raised
+    And "BuyIn"'s position then moves past PlayerReady
+    And "buy-in" "0192a6b0-0000-7000-8000-000000000031" holds no event in edition "what-if"
+
   @editions
   @C-0654
   Scenario Outline: An input in an edition is refused not-forked before the router is called

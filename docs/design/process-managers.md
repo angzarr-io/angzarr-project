@@ -1,6 +1,6 @@
 # Process managers
 
-**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132). The service is `io.angzarr.component.v1.ProcessManagerService` (`proto/io/angzarr/component/v1/process_manager.proto`).
+**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152). The service is `io.angzarr.component.v1.ProcessManagerService` (`proto/io/angzarr/component/v1/process_manager.proto`).
 
 A PROCESS MANAGER IS AN EVENT HANDLER WITH ITS OWN STATE AND ITS OWN
 STREAM (decision 14.118). It handles events only, from one or more source
@@ -89,6 +89,17 @@ triggering event's, and the root is the triggering event's correlation_id,
 unchanged: a correlation_id is always a 16-byte UUID and so a valid root
 as it stands. Its events carry that correlation.
 
+In a named edition the instance's stream must be forked there, as any
+stream an event handler reaches ([edition-meta-events.md](edition-meta-events.md)
+§2): the PM's step for a trigger in an edition its stream has no
+EditionCreated in is refused FAILED_PRECONDITION
+ANGZARR_REASON_EDITION_NOT_FORKED before business code runs, and nothing
+is appended or sent. The stream may yet be forked, so the cause is
+transient, as for a fact (decision 14.148): the step is retried with
+backoff, holding the PM's position on the source stream, and at the
+longer bound the trigger is dead-lettered as rejected_events with that
+reason and alerted, and the position moves past it (decision 14.152).
+
 ## 4. Starting an instance
 
 A PM instance exists once its stream holds an event (in the trigger's
@@ -140,7 +151,8 @@ rollback is recorded and undone at once by the same tooling.
 
 A PM whose handler fails is an event handler that fails
 ([projectors.md](projectors.md)): a retryable status is retried up to its
-cap; then, or at once for a fatal bug, the book is dead-lettered as
+cap (an instance stream not forked in the trigger's edition at the
+longer, transient bound instead, §3); then, or at once for a fatal bug, the book is dead-lettered as
 rejected_events, its reason the failure's key, and alerted, and nothing is
 appended. A fact it sent that is not recorded is retried, holding its
 position (decision 14.120), within the bound its cause sets, then

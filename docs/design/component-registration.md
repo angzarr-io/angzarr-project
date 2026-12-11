@@ -20,8 +20,8 @@ docs/design/upcasting.md; decision 14.39).
 ## 2. ComponentService and the descriptor
 
 Every business process serves ComponentService beside its kind service
-(CommandHandlerService for an aggregate or a process manager,
-PolicyService or ProjectorService). It never serves UpcasterService.
+(CommandHandlerService for an aggregate, ProcessManagerService for a
+process manager, PolicyService or ProjectorService). It never serves UpcasterService.
 
 It answers Describe with its component's descriptor, unchanged: always
 the one angzarr-cli generated at build time from the component's protos,

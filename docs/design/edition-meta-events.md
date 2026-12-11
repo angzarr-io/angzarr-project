@@ -1,6 +1,6 @@
 # Editions: forks, the not-forked rule and ending
 
-**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107, 14.129, 14.142, 14.143 and 14.144). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
+**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107, 14.129, 14.142, 14.143, 14.144 and 14.152). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
 
 **What editions are for.** An edition's main use is operations research
 and experimenting: a what-if run of real commands against a fork of real
@@ -57,6 +57,12 @@ edition created should be an error").
   status, not a typed refusal, so it never reaches ReactToRefusal. An event
   handler that works in an edition needs every stream it reaches forked
   first.
+- A process manager's step for a trigger in X whose instance stream is
+  not forked in X is refused the same, before business code runs, and
+  held as a fact is: retried with backoff, the position held, and at the
+  longer, transient bound the trigger dead-lettered with this key and the
+  position moved on (decision 14.152;
+  [process-managers.md](process-managers.md) §3).
 - The same rule refuses an input in an edition that was never created:
   no stream of it holds an `EditionCreated`.
 
