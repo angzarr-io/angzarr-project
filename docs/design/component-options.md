@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150 and 14.153). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153 and 14.154). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -167,7 +167,9 @@ two, never both (generation fails on both).
 
 CommandOptions.component, the anchor message of the aggregate that
 handles the command, is resolved against the compiled descriptor set;
-generation fails on an unknown or ambiguous reference.
+generation fails on an unknown or ambiguous reference. A command is
+declared in its aggregate's own package, the anchor's: generation fails
+on one declared in any other (decision 14.154).
 
 emits. The whole set of events the command may record, required as
 refuses and sends are: an empty emits means the command records no events
@@ -214,7 +216,8 @@ only its commands have a refusal path (`docs/design/policies.md` §2).
 
 FactOptions.component and FactOptions.emits mean what CommandOptions'
 do (§6): an empty emits means the fact records no events, and an answered
-event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT.
+event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT. A fact, like a command, is declared in its aggregate's own package
+(decision 14.154).
 
 Why its own option, not one message with a kind (a oneof of
 CommandOptions and FactOptions under one extension): the two share only
@@ -331,8 +334,8 @@ a type the command does not list is a bug, answered
 ANGZARR_REASON_UNDECLARED_REFUSAL.
 
 Generator diagnostics, mirroring emits': a refuses type that does not
-resolve, or that is not a message of the command's own aggregate, fails
-generation. A command may name several refuses types (decision 14.50).
+resolve, or that is not a message of the command's own aggregate,
+declared in its package (decision 14.154), fails generation. A command may name several refuses types (decision 14.50).
 One message per refusal (decision 14.82; the owner's ruling F3 of
 2026-11-02, amending 14.50). An aggregate whose commands refuse for several
 reasons declares one message per reason, its args its fields, and names
@@ -429,6 +432,8 @@ gathered; each is stated in its section.
     - a message carrying both (command) and (fact); a command or fact
       naming a process manager (§6, §7);
     - a command's component unknown or ambiguous (§6);
+    - a command, a fact or a refusal declared outside its aggregate's own
+      package (§6, §7, §11);
     - a refuses type that does not resolve, or is not a message of the
       command's own aggregate (§11);
     - a starting_types entry that is not an event the PM handles (§9);

@@ -195,6 +195,22 @@ Feature: Component declarations - lint warnings and errors
       | StartFulfillment | (command) | command |
       | StockReserved    | (fact)    | fact    |
 
+  @C-1111
+  Scenario Outline: A command, a fact or a refusal declared outside its aggregate's package fails generation
+    # An aggregate's commands, facts and refusals are its own contract,
+    # generated in its own package (decision 14.154).
+    Given an aggregate component "WalletState" owning aggregate "wallet" in package "wallet"
+    And the <kind> "ledger.<message>" of "WalletState" is declared in package "ledger"
+    When the protos are linted
+    Then lint reports an error naming "ledger.<message>", its package "ledger" and its aggregate's package "wallet"
+    And lint exits with a non-zero status
+
+    Examples:
+      | kind    | message           |
+      | command | HoldFunds         |
+      | fact    | FundsDeposited    |
+      | refusal | InsufficientFunds |
+
   @C-0879
   Scenario: A policy naming an event that no component folds and no override covers fails generation
     # Section 4 of component-options.md: an event's owner is the aggregate

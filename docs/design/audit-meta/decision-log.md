@@ -7084,3 +7084,27 @@ and must resolve.** The owner's ruling, 2026-12-11 (scant-fang). Applies
   from an allow list. In both, reactors live outside the aggregates'
   modules and are coupled to them through message contracts only.
 - `component-options.md` §8 and §14.
+
+**14.154 A command, a fact and a refusal are declared in their aggregate's
+own package.** The owner's ruling, 2026-12-11. Applies 14.91 and 14.95.
+- A message carrying (command) or (fact), and every message a command's
+  refuses names, is declared in the .proto package of the anchor message
+  of the aggregate it belongs to. Generation fails on one declared in any
+  other package, naming the message, its package and its aggregate's
+  package.
+- Why: an aggregate's commands, facts and refusals are its own contract,
+  and a language that maps a package to a module generates them, with the
+  aggregate's command and refusal choices that name them, in that
+  aggregate's module. One declared elsewhere would split one aggregate's
+  contract across modules that version and break separately (14.113).
+- It makes §11's "a message of the command's own aggregate" precise: a
+  refusal of the aggregate's own package.
+- Not resolving such a message across packages: generation would then
+  emit an aggregate's own choices naming types of a module that depends on
+  the aggregate's, a cycle in a language whose modules may not have one.
+- Aligns with: buf's PACKAGE_DIRECTORY_MATCH and PACKAGE_SAME_* lint
+  rules, which hold one package to one directory and one set of options,
+  so a package is a unit generated together; and Axon Framework's
+  guidance to keep a bounded context's core API (its commands, events and
+  queries) in one module of its own.
+- Scenario C-1111; `component-options.md` §6, §7, §11 and §14.
