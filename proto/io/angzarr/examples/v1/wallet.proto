@@ -128,15 +128,15 @@ message EnrollLoyalty {
 }
 
 // -----------------------------------------------------------------------------
-// Commands — the buy-in (reaction commands from policy-buy-in-wallet)
+// Commands — the buy-in (pmg-buy-in's outputs)
 // -----------------------------------------------------------------------------
 
 // Earmark funds for a buy-in. hold_id is the buy_in_id. A hold the wallet
 // cannot fund is refused
 // (FAILED_PRECONDITION) with its typed InsufficientFunds, and the wallet
-// records nothing; policy-buy-in-wallet translates the refusal into the
-// buy-in's FundsHoldRefused fact, and the buy-in rolls back (decision
-// 14.76; the refusal flows in buy_in.proto). A hold that reuses a hold id
+// records nothing; the refusal comes back to pmg-buy-in's refusal
+// callback, and the buy-in rolls back (decisions 14.140 and 14.151; the
+// refusal flows in buy_in.proto). A hold that reuses a hold id
 // for another amount (HOLD_CONFLICT) is the buy-in's bug; whether it is a
 // refusal instead is still the buy-in refusal ruling (R2).
 message HoldFunds {
@@ -185,7 +185,7 @@ message EmailRequired {
 // The wallet's typed refusal of HoldFunds when available funds fall short
 // (HoldFunds' refuses): a refusal object,
 // never an event; packed as an Any into the refusal, which the issuing
-// policy's ReactToRefusal reads (decision 14.78).
+// component's refusal callback reads (decision 14.78).
 message InsufficientFunds {
   int64 available = 1; // Funds available to hold
   int64 requested = 2; // The amount asked for
@@ -205,8 +205,8 @@ message CaptureFunds {
 
 // Close an open hold without spending it. A fact (decision 14.69): the
 // buy-in's compensation of its held funds, which the wallet records and
-// never refuses. policy-buy-in-wallet sends it on HoldReleaseDue, the
-// buy-in's undo of its held funds when it rolls back (decision 14.74; see
+// never refuses. pmg-buy-in sends it as its undo of the held funds when it
+// rolls back, or at once for a late hold (decision 14.74; see
 // buy_in.proto). A hold that is not open records nothing (decision 14.75).
 message ReleaseHold {
   option (io.angzarr.v1.fact) = {
@@ -311,7 +311,7 @@ message FundsWithdrawn {
 message FundsHeld {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
   option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletBuyInPolicy"
+    component: "io.angzarr.examples.v1.BuyInState"
   };
   option (io.angzarr.v1.event) = {
     component: "io.angzarr.examples.v1.WalletLedgerProjection"
@@ -325,7 +325,7 @@ message FundsHeld {
 message FundsCaptured {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
   option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletBuyInPolicy"
+    component: "io.angzarr.examples.v1.BuyInState"
   };
   option (io.angzarr.v1.event) = {
     component: "io.angzarr.examples.v1.WalletLedgerProjection"

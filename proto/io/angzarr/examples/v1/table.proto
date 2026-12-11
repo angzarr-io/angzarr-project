@@ -57,9 +57,8 @@ option ruby_package = "Angzarr::Examples";
 //                         the second is decided on the state the first left,
 //                         and refused by the rules when it no longer fits
 //                         (NotYourTurn, NoRoundInProgress).
-// ConfirmSeat (a command) and ReleaseSeat (a fact) are policy-buy-in-table's
-// reaction outputs, built from pmg-buy-in's events (a PM sends nothing
-// itself): they carry no Handling, the table appends at the head it loaded, and
+// ConfirmSeat (a command) and ReleaseSeat (a fact) are pmg-buy-in's
+// outputs: they carry no Handling, the table appends at the head it loaded, and
 // redelivery is deduplicated on their derived id. A driver with no buy-in
 // deployed (the angzarr-embedded demo) sends ConfirmSeat itself, as a
 // client command, after RequestSeat; nothing then holds or captures the
@@ -94,8 +93,7 @@ message CreateTable {
   uint64 shoe_seed = 8;
 }
 
-// Hold a seat for a buy-in (SeatHeld), which starts pmg-buy-in through
-// policy-table-buy-in's StartBuyIn fact.
+// Hold a seat for a buy-in (SeatHeld), the event that starts pmg-buy-in.
 // buy_in_id = request_id. Refused when the seat is seated or held, the player
 // is already seated at this table, or amount is outside
 // [min_buy_in, max_buy_in]. A player may have buy-ins pending for several
@@ -219,15 +217,14 @@ message DoubleDown {
 }
 
 // -----------------------------------------------------------------------------
-// Commands — the buy-in (reaction commands from policy-buy-in-table)
+// Commands — the buy-in (pmg-buy-in's outputs)
 // -----------------------------------------------------------------------------
 
 // Seat the player on a held seat with the buy-in as stack (PlayerSeated).
 // Repeating a confirmation already applied succeeds with no events. When
 // the hold is gone or the player took another seat meanwhile, the table
-// refuses it with SeatNotConfirmable and records nothing, and
-// policy-buy-in-table translates the refusal into the buy-in's
-// SeatConfirmationRefused fact (decision 14.31;
+// refuses it with SeatNotConfirmable and records nothing, and the refusal
+// comes back to pmg-buy-in's refusal callback (decisions 14.140 and 14.151;
 // the refusal flows in buy_in.proto). Which of these refusals are
 // business refusals is still the buy-in refusal ruling (R2).
 message ConfirmSeat {
@@ -249,8 +246,8 @@ message SeatNotConfirmable {
 // Free a held seat (SeatReleased). A fact (decision 14.69): the buy-in's
 // compensation of its held seat, which the table records and never
 // refuses. Releasing a hold that no longer exists records nothing.
-// policy-buy-in-table sends it on SeatReleaseDue, the buy-in's undo of its
-// held seat when it rolls back (decision 14.74; buy_in.proto).
+// pmg-buy-in sends it as its undo of the held seat when it rolls back
+// (decision 14.74; buy_in.proto).
 message ReleaseSeat {
   option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.TableState"
@@ -383,12 +380,12 @@ message ShoeShuffled {
   repeated Card cards = 4;
 }
 
-// A seat is held for a buy-in. policy-table-buy-in turns it into the
-// StartBuyIn fact that starts pmg-buy-in (see buy_in.proto).
+// A seat is held for a buy-in: the event that starts pmg-buy-in (see
+// buy_in.proto).
 message SeatHeld {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableBuyInPolicy"
+    component: "io.angzarr.examples.v1.BuyInState"
   };
   bytes buy_in_id = 1;
   bytes player_root = 2;
@@ -408,7 +405,7 @@ message SeatReleased {
 message PlayerSeated {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableBuyInPolicy"
+    component: "io.angzarr.examples.v1.BuyInState"
   };
   option (io.angzarr.v1.event) = {
     component: "io.angzarr.examples.v1.TableLedgerProjection"

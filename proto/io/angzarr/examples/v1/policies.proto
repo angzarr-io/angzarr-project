@@ -25,12 +25,9 @@ option ruby_package = "Angzarr::Examples";
 // sends has a refusal path (decision 14.76): the policy translates its
 // refusal into a fact of its source.
 //
-// The buy-in's four policies are declared beside the PM, in buy_in.proto:
-// policy-buy-in-wallet and policy-buy-in-table (from the PM's "buy-in"
-// aggregate, emitting commands and facts) and policy-table-buy-in and
-// policy-wallet-buy-in (into "buy-in", emitting facts to the PM, which is a
-// aggregate and subscribes to nothing; decision 14.31). Each emits what its
-// destination declares (decision 14.69).
+// The buy-in needs no policy: pmg-buy-in, a process manager, handles the
+// table's and the wallet's events itself and sends their commands and
+// facts (buy_in.proto; decision 14.136).
 //
 // Two reactions of the earlier spec are not part of this port:
 // policy-wallet-table (top-ups, whose refusal was compensated back to the

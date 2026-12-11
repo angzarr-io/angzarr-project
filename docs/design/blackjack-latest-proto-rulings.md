@@ -17,29 +17,22 @@ blackjack spec ported from `feat/blackjack-spec`. Context:
 `docs/design/blackjack-mvp.plan.md` (on the blackjack-plan worktree), Stage 0.
 
 
-> **A process manager is an aggregate and sends no commands (decision
-> 14.31).** pmg-buy-in subscribes to nothing: `TableBuyInSaga`
-> (saga-table-buy-in) and `PlayerBuyInSaga` (saga-player-buy-in) turn the
-> table's and the wallet's events into commands to it (`StartBuyIn`, its
-> one starting input, `RecordPlayerSeated`, `RecordFundsHeld`,
-> `RecordFundsCaptured`). It records each step as a buy-in event carrying
-> the next command's data, and two sagas from "buy-in" build the commands:
-> `BuyInPlayerSaga` (`HoldFunds`, `CaptureFunds`) and `BuyInTableSaga`
-> (`ConfirmSeat`, `ReleaseSeat`). Refusals are ruled (14.31, amending
-> 2.2): the refusing aggregate records nothing, and the saga delivers a
-> refusal fact to its own source aggregate, translated into a domestic fact
-> (a generated policy always translates, decision 14.76). That settles R2's
-> mechanism, and both branches are ported: the wallet refuses `HoldFunds`
-> with the typed refusal object `InsufficientFunds`, which
-> policy-buy-in-wallet's callback translates into `FundsHoldRefused`; the
-> buy-in rolls back, recording `BuyInFailed` and `SeatReleaseDue`, and the
-> seat is released (EU-1562); the table refuses `ConfirmSeat` with
-> `SeatNotConfirmable`, which policy-buy-in-table's callback translates
-> into `SeatConfirmationRefused`; the buy-in rolls back, recording
-> `BuyInSeatLost`, `HoldReleaseDue` and `SeatReleaseDue`, and the hold and
-> the seat are released (EU-1563, EU-1610; decision 14.77). R2 still decides
-> which refusals the table and the wallet answer that way and which are
-> bugs.
+> **A process manager takes events only and sends its own outputs
+> (decision 14.136).** pmg-buy-in handles the table's `SeatHeld` (its one
+> starting type) and `PlayerSeated` and the wallet's `FundsHeld` and
+> `FundsCaptured`, under the correlation the client's `RequestSeat`
+> started; no policy sends it anything. For each it records a buy-in event
+> and sends the next step itself: `HoldFunds` and `CaptureFunds` to the
+> wallet, `ConfirmSeat` to the table, and the undo facts `ReleaseHold` and
+> `ReleaseSeat`. Refusals come back to its own refusal callback (decisions
+> 14.140 and 14.151): the refusing aggregate records nothing. Both branches
+> are ported: the wallet refuses `HoldFunds` with the typed refusal object
+> `InsufficientFunds`; the buy-in rolls back, recording `BuyInFailed` and
+> sending `ReleaseSeat` (EU-1562); the table refuses `ConfirmSeat` with
+> `SeatNotConfirmable`; the buy-in rolls back, recording `BuyInSeatLost`
+> and sending `ReleaseHold`, then `ReleaseSeat` (EU-1563, EU-1610;
+> decision 14.77). R2 still decides which refusals the table and the
+> wallet answer that way and which are bugs.
 
 > **One saga per (source, destination) pair (decision 14.23).** The
 > table -> player reactions (round history and loyalty, and settlement if
@@ -146,20 +139,21 @@ confirm the seat (the hold is gone, or the player took another seat
 meanwhile), the PM heard the rejection through compensation. It then failed
 the buy-in and released whichever half had gone through.
 
-**Why it cannot port.** A PM learns of a refusal only when the target records
-it from the saga whose command was refused, as a refusal fact
-(`process_manager.proto`, "Replies and refusals"; decision 14.31). A hard rejection
-of a buy-in saga's command (the PM sends none; decision 14.31) is
-dead-lettered, and the seat or the hold would stay held.
+**Why it cannot port as it was.** A refused command the buy-in sent comes
+back to its refusal callback with the destination's typed refusal object
+(decisions 14.140 and 14.151); an answer that is no refusal (a bug) is
+dead-lettered, and the seat or the hold would stay held. Which refusals are
+answered as typed refusals is the question.
 
 **Candidates.**
 - **(a) Refusal events.** The wallet records `FundsHoldRefused{hold_id,
   code}` instead of rejecting `HoldFunds`, and the table records
-  `SeatConfirmationRefused{buy_in_id, code}`. Superseded by 14.31: the
-  refusing aggregate records nothing, and the buy-in sagas deliver each
-  refusal to pmg-buy-in as a fact. The failure branch then runs as before (`BuyInFailed`,
-  with `ReleaseSeat` and `ReleaseHold` built by the buy-in sagas from it). EU-1414, EU-1416, EU-1451 and EU-1452 turn
-  into recorded refusals.
+  `SeatConfirmationRefused{buy_in_id, code}`. Superseded: the refusing
+  aggregate records nothing, and each typed refusal comes back to
+  pmg-buy-in's refusal callback, which runs the failure branch
+  (`BuyInFailed` or `BuyInSeatLost`, sending `ReleaseSeat` and
+  `ReleaseHold`). EU-1414, EU-1416, EU-1451 and EU-1452 turn into typed
+  refusals.
 - **(b) As (a), but only for the refusals the flow must answer**
   (`INSUFFICIENT_AVAILABLE_FUNDS`, `PLAYER_ALREADY_SEATED`). The rest
   (`HOLD_CONFLICT`, `SEAT_HOLD_NOT_FOUND`) stay hard rejections, so they

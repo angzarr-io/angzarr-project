@@ -18,9 +18,9 @@ Feature: Buying in
   be spent, then completed. Every step it asks for is decided before it
   moves on.
 
-  A refusal reaches the buy-in as a fact: the side that refuses records
-  nothing, and the buy-in hears of it from the policy that asked (decision
-  14.31). Two failures are specified: the wallet cannot fund the buy-in,
+  The buy-in follows what the table and the wallet record, and asks each
+  for the next step itself. A refusal comes back to the buy-in, which
+  asked: the side that refuses records nothing. Two failures are specified: the wallet cannot fund the buy-in,
   so the buy-in fails and the held seat is released; and the table cannot
   confirm the seat, so the buy-in fails and the held money is released.
 
@@ -28,12 +28,11 @@ Feature: Buying in
   completed, newest first, and each undo is news its side records and
   cannot refuse, so undoing can never fail or loop. A step that completes
   after the buy-in failed is recorded apart and undone at once, so nothing
-  further is asked for it (decision 14.77). The buy-in hears of each
-  refusal through the policy that asked, whose one refusal callback
-  (PolicyService.ReactToRefusal) turns it into news of the buy-in's own: the one
-  refusal path (decision 46 #5; decisions 14.76 and 14.89). What the buy-in hears from
-  the table and the wallet is news too: neither refuses a buy-in's
-  report, and the buy-in never refuses one (decision 14.69).
+  further is asked for it (decision 14.77). Each refusal of what the
+  buy-in asked comes back to its one refusal callback
+  (ProcessManagerService.ReactToRefusal): the one refusal path (decisions
+  14.140 and 14.151). What the buy-in hears from the table and the wallet
+  is what they recorded: the buy-in never refuses it (decision 14.136).
   Which refusals are business refusals, and which are bugs, waits on the
   buy-in refusal ruling in docs/design/blackjack-latest-proto-rulings.md.
 
