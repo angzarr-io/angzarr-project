@@ -197,9 +197,10 @@ rpc, coordinator calls it on startup and then routes appropriately").
   lists them ([component-descriptors.md](component-descriptors.md) §3).
   A business process that describes itself as an upcaster is refused
   `ANGZARR_REASON_DESCRIPTOR_UPCASTER_KIND`.
-- **Routing.** The coordinator sends the sidecar only payloads whose type
-  (the name its type URL ends in, as for starting_types; decision 14.41) a
-  rule takes. Every other page passes through as stored, and every other
+- **Routing.** The coordinator calls the sidecar ONLY for payloads whose
+  type (the name its type URL ends in, as for starting_types; decision
+  14.41) a rule casts from (the owner: "so coordinator only uses it when
+  it's valuable"). Every other page passes through as stored, and every other
   input as sent, without a call: a read whose pages are all current calls
   nothing. A request holds only the pages routed to the sidecar, and their
   answers are matched back by key (§6), so the book keeps its order.

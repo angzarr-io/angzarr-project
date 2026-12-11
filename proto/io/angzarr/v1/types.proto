@@ -681,7 +681,11 @@ message StateDescriptor {
 }
 
 // An upcaster sidecar's descriptor: what it upcasts, for which aggregate
-// (decision 14.155). Built by what serves the upcaster from the rules
+// (decision 14.155): each rule states the type it casts FROM and the types
+// it casts TO, so the coordinator calls the sidecar only for a page or
+// input whose type is a declared from_type, and every other page skips the
+// call entirely (the owner: "so coordinator only uses it when it's
+// valuable"). Built by what serves the upcaster from the rules
 // registered with it, never written by business code. The coordinator
 // checks it against its component's registered descriptor, sends the
 // sidecar only payloads whose type a rule takes, and holds each answer to
@@ -695,7 +699,8 @@ message UpcasterDescriptor {
   repeated UpcastRule rules = 2;
 }
 
-// One rule of an upcaster: the type it takes and the types it produces.
+// One rule of an upcaster: the type it casts from and the types it casts
+// to. A type no rule casts from is never sent to the sidecar.
 message UpcastRule {
   // The fully-qualified name of the stored or sent type it takes, an old
   // shape: never one of the component's current types

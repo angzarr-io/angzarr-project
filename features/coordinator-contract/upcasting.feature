@@ -265,7 +265,9 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   @upcasting @upcaster_descriptor
   @C-1115
-  Scenario: Only pages of a type the sidecar's rules take are sent to it
+  Scenario: A page of a type no rule casts from is never sent to the upcaster
+    # The owner, 2026-12-11: "so coordinator only uses it when it's
+    # valuable".
     Given order "order-1" also has a stored OrderNoted event at sequence 1, which no rule takes
     When the coordinator delivers an AddItem command for order "order-1"
     Then the sidecar is asked to upcast the page at sequence 0 only

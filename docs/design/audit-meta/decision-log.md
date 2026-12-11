@@ -7141,8 +7141,14 @@ descriptor's kinds) and 14.146 (the descriptor is always generated).
   Current types: an aggregate's events, commands and facts; a process
   manager's own events. Until it holds a checked description, the sidecar
   counts as unreachable (14.39, 14.51).
-- **Routing.** Only payloads whose type a rule takes are sent; every other
-  page passes as stored and every other input as sent, without a call.
+- **Routing.** The owner, adding to the ruling the same day: "we'll need
+  it to be able to state what it can cast to and from, so coordinator
+  only uses it when it's valuable." Each rule states the type it casts
+  FROM and the types it casts TO. The coordinator calls the sidecar ONLY
+  for a page or input whose type is a declared from_type; every other page
+  skips the call entirely, passing as stored, and every other input as
+  sent. One from_type per rule: several old types are several rules, and
+  a rule taking several (a merge) is deferred with merges (14.123).
   14.96's keying by sequence is what lets a request carry a subset of a
   book's pages.
 - **At run time,** an answer of a type the requested type's chain does not
