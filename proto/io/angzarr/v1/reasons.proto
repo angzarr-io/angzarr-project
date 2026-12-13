@@ -446,4 +446,27 @@ enum AngzarrReason {
     args: ["component", "from_type", "to_type"]
     readiness: {}
   }];
+  // Raised by the coordinator.
+  // A call that found the inbox of `component` full: shed at once, never
+  // queued or blocked; nothing ran. docs/design/reason-keys.md §10.37.
+  ANGZARR_REASON_COMPONENT_BUSY = 54 [(reason) = {
+    args: ["component"]
+    grpc_status: UNAVAILABLE
+  }];
+  // Raised by the coordinator.
+  // A call to `component` arriving once it has stopped, or after its stop
+  // was requested; the calls it had accepted are served. Nothing ran.
+  // docs/design/reason-keys.md §10.38.
+  ANGZARR_REASON_COMPONENT_STOPPED = 55 [(reason) = {
+    args: ["component"]
+    grpc_status: UNAVAILABLE
+  }];
+  // Raised by the coordinator (its gRPC server, cutting a call at its
+  // grpc-timeout), and by the client library for its own timeout.
+  // A call whose caller's deadline (`deadline`) passed before it was
+  // answered. docs/design/reason-keys.md §10.39.
+  ANGZARR_REASON_DEADLINE_PASSED = 56 [(reason) = {
+    args: ["deadline"]
+    grpc_status: DEADLINE_EXCEEDED
+  }];
 }

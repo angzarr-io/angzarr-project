@@ -7196,3 +7196,90 @@ is always generated).
   `component-descriptors.md` §1, §3 and §4,
   `component-registration.md` §1, §2, §6 and §8, `reason-keys.md` §10.15,
   §10.16 and §10.33 to §10.36.
+
+**14.156 A component sheds a call it has no room for and takes none once
+stopping; a passed deadline is keyed.** The owner's rulings of
+2026-12-10 (shed, not block), 2026-12-11 (the busy key) and 2026-12-12
+(the stopped and deadline keys; Q11, cancellation; Q16, stopping).
+Follows 14.37, 14.49 and 14.51. Three core keys, appended to
+AngzarrReason as 54 to 56, so the embedded runtime's component tasks fail
+exactly as a distributed coordinator does.
+- **A component whose inbox is full sheds the call:
+  `ANGZARR_REASON_COMPONENT_BUSY`.** A component's coordinator holds a
+  bounded number of calls waiting to start. A call that finds no room is
+  answered at once, never queued and never blocked:
+  `ANGZARR_REASON_COMPONENT_BUSY` (54; UNAVAILABLE; args `component`, the
+  component's registered name). Nothing ran and nothing was written. Bug,
+  retryable (decision 14.37): the caller resends under its retry cap with
+  backoff and jitter; at the cap a policy's or a process manager's input
+  is dead-lettered with this key and its args (decision 14.51), never
+  `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`. The embedded runtime answers it
+  from a component task's inbox; a distributed coordinator answers it
+  when its concurrency limit sheds a call, so a client sees the same
+  failure whichever runtime serves it. Event delivery from the bus never
+  answers it: a full subscription does not pull. en-US: `{ $component }
+  is busy; try again`.
+- **A component that has stopped, or is stopping, takes no new call:
+  `ANGZARR_REASON_COMPONENT_STOPPED`** (55; UNAVAILABLE; args
+  `component`, the component's registered name). The owner's ruling Q16:
+  the calls already accepted into the inbox when stop is requested are
+  served before the component stops; only a call arriving after stop was
+  requested is answered this key. Nothing ran and nothing was written.
+  Bug, retryable (decision 14.37), resent and dead-lettered as
+  `ANGZARR_REASON_COMPONENT_BUSY` is. The embedded runtime answers it from
+  a component task that is stopping or has stopped; a distributed
+  coordinator, to a call arriving once its own stop is requested. A
+  running coordinator that cannot reach its business process answers
+  `ANGZARR_REASON_HANDLER_UNAVAILABLE`, never this. en-US: `{ $component }
+  has stopped taking calls; try again`.
+- **A caller whose own deadline passed before an answer:
+  `ANGZARR_REASON_DEADLINE_PASSED`** (56; DEADLINE_EXCEEDED; args
+  `deadline`, the instant the deadline fell, as RFC 3339 text in UTC with
+  a trailing `Z`). The gRPC server answers it when it cuts a call at its
+  `grpc-timeout`, and a client library maps its own timeout to it, so
+  every runtime gives the same keyed answer, never a bare
+  DEADLINE_EXCEEDED (decision 14.51). en-US: `the call's deadline,
+  { $deadline }, passed before it was answered`.
+- **Cancellation, the owner's ruling Q11.** A call dropped or timed out
+  cancels its handler only before its store write begins, and then
+  nothing is written. Once the write has begun, the step completes and
+  its answer is discarded: the input may be applied although its caller
+  was answered `ANGZARR_REASON_DEADLINE_PASSED`, or nothing at all.
+- **Not `ANGZARR_REASON_HANDLER_UNAVAILABLE`.** That key is the
+  coordinator's own timeout on business code (or a business process it
+  cannot reach), and travels UNAVAILABLE: the coordinator gave up on what
+  it called. `ANGZARR_REASON_DEADLINE_PASSED` is the caller's own
+  deadline, wherever the call was when it passed (waiting in an inbox,
+  loading, in business code or writing), and travels DEADLINE_EXCEEDED:
+  the caller gave up. Whichever comes first is the answer.
+- **`ANGZARR_REASON_DEADLINE_PASSED` is retryable, by its status.** 14.37:
+  the status alone decides the class, and DEADLINE_EXCEEDED is a
+  retryable bug; its rule that DEADLINE_EXCEEDED means resend only if the
+  call is idempotent, since the work may have happened, is what Q11 makes
+  exact (the write never began, or it completed). An input is idempotent
+  by its id: a resend under the same command_id (a client's own, reused)
+  or fact_id (always derived) is answered DUPLICATE when the write landed
+  and decided afresh when it did not (`command-handling.md` §2). 14.51:
+  it is a key of its own, so whoever gives up when the retries are spent
+  reports it, a caller that owns its retries as its last answer, a
+  coordinator as the dead letter's reason.
+- **Why.** Shed, not block: a blocked caller holds its connection and
+  spends its own deadline waiting on a queue it cannot see, and blocked
+  callers pile up behind a full component without bound; answered at
+  once, the caller decides when to resend. Serve what was accepted (Q16): a stop loses no call it took.
+  Complete a begun write (Q11): no store promises a write abandoned
+  half-way, and the deduplicated resend recovers the discarded answer.
+  One key per condition: a client of either runtime sees the same key,
+  never a bare status or a runtime's own code.
+- Aligns with: gRPC, whose server's graceful shutdown lets the calls in
+  progress finish and rejects new ones (grpc-java's `Server.shutdown()`),
+  and whose deadline is the caller's, sent as `grpc-timeout` and ended
+  DEADLINE_EXCEEDED on both sides; Netflix's concurrency-limits library,
+  whose gRPC server interceptor rejects a call over its limit at once,
+  UNAVAILABLE, rather than queue it; and idempotency keys (Stripe's API),
+  where a client that timed out resends under the same key and is given
+  the first result.
+- Scenarios C-1119 to C-1125, with C-0206 amended (a client's own
+  timeout); `reason-keys.md` §10.8 and §10.37 to §10.39, `pipeline.md`
+  §2; `scripts/check_reason_keys.py` pins the three keys, their statuses
+  and their args.

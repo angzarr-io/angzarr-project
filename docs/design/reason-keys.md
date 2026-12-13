@@ -297,7 +297,9 @@ its AngzarrDeadLetter.reason (transient, by its status), never
 ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only
 (decision 14.48, amended), and alerted. A business process that is reached
 and answers a retryable bug of its own answers
-ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. (Decision
+ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout
+here is the coordinator's own, on business code: a caller's own deadline
+that passes first is ANGZARR_REASON_DEADLINE_PASSED (§10.39). (Decision
 14.49.)
 
 ### 10.9 `ANGZARR_REASON_STORE_UNAVAILABLE`
@@ -504,6 +506,69 @@ the component's current types: a rule producing nothing, a produced type
 (`to_type`, empty for a rule producing nothing) that is neither current
 nor taken by another rule, or a chain coming back to a type it has
 passed. Readiness (`docs/design/upcasting.md` §8; decision 14.155).
+
+### 10.37 `ANGZARR_REASON_COMPONENT_BUSY`
+
+A call that finds the inbox of a component (`component`, its registered
+name) full. A component's coordinator holds a bounded number of calls
+waiting to start, and a call that finds no room is answered at once,
+never queued and never blocked. Nothing ran and nothing was written.
+UNAVAILABLE, bug, retryable (decision 14.37): the caller resends under its
+retry cap with backoff and jitter. At the cap a policy's or a process
+manager's input is dead-lettered with this key and its args, as last
+answered (decision 14.51), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which
+is for write races only, and alerted; a fact an event handler sent is
+dead-lettered so at the longer, transient bound instead
+([command-handling.md](command-handling.md) §3; decision 14.148). The
+embedded runtime answers it from a component task's inbox; a distributed
+coordinator answers it when its concurrency limit sheds a call, so a
+client sees the same failure whichever runtime serves it. Event delivery
+from the bus never answers it: a full subscription does not pull, and its
+events wait on the bus. (Decision 14.156.)
+
+### 10.38 `ANGZARR_REASON_COMPONENT_STOPPED`
+
+A call to a component (`component`, its registered name) that has
+stopped, or whose stop has been requested. The calls already accepted
+into its inbox when the stop is requested are served before it stops
+(the owner's ruling Q16, 2026-12-12); only a call arriving after the
+request is answered this key. Nothing ran and nothing was written.
+UNAVAILABLE, bug, retryable (decision 14.37): resent, and dead-lettered at
+the cap, as ANGZARR_REASON_COMPONENT_BUSY is (§10.37). The embedded
+runtime answers it from a component task that is stopping or has
+stopped; a distributed coordinator, to a call arriving once its own stop
+is requested. A running coordinator that cannot reach its business
+process answers ANGZARR_REASON_HANDLER_UNAVAILABLE (§10.8), never this.
+(Decision 14.156.)
+
+### 10.39 `ANGZARR_REASON_DEADLINE_PASSED`
+
+A call whose caller's own deadline (`deadline`, the instant it fell, as
+RFC 3339 text in UTC with a trailing `Z`) passed before it was answered.
+The gRPC server answers it when it cuts a call at its `grpc-timeout`, and
+a client library maps its own timeout to it, so every runtime gives the
+same keyed answer, never a bare DEADLINE_EXCEEDED (decision 14.51).
+
+A call cut so, or dropped by its caller, cancels its handler only before
+its store write begins, and then nothing is written; once the write has
+begun, the step completes and its answer is discarded (the owner's ruling
+Q11, 2026-12-12; [pipeline.md](pipeline.md) §2). The input may therefore
+be applied although its caller was answered this key.
+
+DEADLINE_EXCEEDED, bug, retryable (decision 14.37: the status alone
+decides the class). DEADLINE_EXCEEDED means resend only if the call is
+idempotent ([command-handling.md](command-handling.md) §3), and an input
+is, by its id: a resend under the same command_id (a client's own,
+reused) or fact_id (always derived) is answered DUPLICATE when the write
+landed, and decided afresh when it did not. Whoever gives up when the
+retries are spent reports this key (§7): a caller that owns its retries
+as its last answer, a coordinator as the dead letter's reason.
+
+Not ANGZARR_REASON_HANDLER_UNAVAILABLE (§10.8), the coordinator's own
+timeout on business code, which travels UNAVAILABLE: this key is the
+caller's deadline, wherever the call was when it passed (waiting in an
+inbox, loading, in business code or writing). Whichever comes first is
+the answer. (Decision 14.156.)
 
 ## 11. The local-process transport's keys
 

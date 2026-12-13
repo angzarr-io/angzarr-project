@@ -155,9 +155,13 @@ Feature: Executing commands against aggregates
 
   @C-0206
   Scenario: The client surfaces a timeout when the service is slow
+    # Decision 14.156: a client keys its own timeout as a server keys a
+    # deadline it cuts, so the caller reads one answer whichever clock
+    # ended the call, never a bare DEADLINE_EXCEEDED (decision 14.51).
     Given the aggregate service does not respond in time
     When I send a command with a short timeout
     Then the call fails because the deadline was exceeded
+    And the failure is DEADLINE_EXCEEDED with reason ANGZARR_REASON_DEADLINE_PASSED and arg deadline
 
   # ==========================================================================
   # New Aggregate Creation
