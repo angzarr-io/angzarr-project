@@ -486,10 +486,14 @@ sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; the three
 commuting rules, `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`,
 `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` and
 `ANGZARR_REASON_COMMUTING_ONE_SIDED`; a (root) mark no root derives from,
-`ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; and, in a generation of policies
-alone, a source or output aggregate no component owns,
+`ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; in a generation of policies alone,
+a source or output aggregate no component owns,
 `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
-`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`.
+`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`; and a hand-written handler
+routed as the other kind than its message's option (§7; decision
+14.110), `ANGZARR_REASON_HANDLER_KIND_MISMATCH`. The names and types the
+generated code derives from the protos are refused under keys too
+([reason-keys.md](reason-keys.md) §13.16 to §13.22).
 
 `angzarr lint app` answers each lint under the reason key a runtime's
 host answers for the same condition at start (decision 14.157;

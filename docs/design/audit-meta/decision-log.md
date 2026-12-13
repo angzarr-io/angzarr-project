@@ -7294,7 +7294,7 @@ owner's rulings on its escalations, the same day. Follows 14.64 (a key
 lives in the package whose code raises it), 14.65 (one misconfiguration
 validator, on the spec's keys; amended here) and 14.155 (a kind a
 coordinator does not take is `ANGZARR_REASON_DESCRIPTOR_NO_KIND`).
-Thirty-five core keys, appended to AngzarrReason as 57 to 91, and four of
+Forty-two core keys, appended to AngzarrReason as 57 to 98, and four of
 the local-process transport's, appended to EmbeddedReason as 5 to 8;
 existing keys answer the cases they already name.
 - **What a misconfiguration is** (ruled). Something wrong in what a host,
@@ -7548,10 +7548,42 @@ existing keys answer the cases they already name.
     `other_type`, `declaration`) and
     `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` (91; `event_type`,
     `component`): the commuting rules (14.122; Q8).
-  The generator's other refusals are not ruled here: a descriptor set
-  protoc could not have written, the rules of one language's domain
-  layer (its names and the shapes it maps) and a build's or scaffold's
-  inputs keep their codes until a decision keys them.
+- **The generator's proto-shape refusals, keyed** (ruled). A refusal of
+  the names and types the generated code derives from the protos is a
+  refusal of what was declared, so each is keyed as the markup's are
+  (`reason-keys.md` §13.16 to §13.22; each INTERNAL):
+  - `ANGZARR_REASON_GENERATED_NAME_TAKEN` (92; `name`, `first`,
+    `second`): two declarations for which the generated code takes one
+    name: two types, a type and a name generated for another (a oneof's
+    choice, an id type, a command's refusal choice, a component's
+    interface), or two policies' generated items. One condition however
+    the name arises, so one key.
+  - `ANGZARR_REASON_NAME_RESERVED` (93; `message`, `name`): a generated
+    name the runtime's own types hold. Not GENERATED_NAME_TAKEN: no
+    second declaration takes it.
+  - `ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE` (94; `message`, `field`): a
+    flattened JSON field that is no singular message field written as an
+    object (angzarr-build's io.angzarr.codegen.v1 json_flatten).
+  - `ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED` (95; `message`, `field`,
+    `type_name`): a well-known type the generated code does not map.
+  - `ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED` (96; `enum_name`,
+    `value`).
+  - `ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX` (97; `message`,
+    `suggested_name`): a state message not ending in State, whose
+    interface would take its name.
+  - `ANGZARR_REASON_HANDLER_KIND_MISMATCH` (98; `message`, `input_kind`,
+    `handler_kind`): a hand-written handler routed as the other kind than
+    its message's option (14.110), found by the scaffold completing it
+    (C-0877).
+  What the generator refuses that is no declaration keeps its
+  implementation's code: a descriptor set protoc could not have written
+  (protoc's or the tool's failure, not the protos'); a build script's or
+  scaffold's request (a file not in the set, a package with no Rust path
+  mapped, a component to scaffold the protos do not declare, snapshots
+  asked of a component with no state), which is the request's fault, the
+  declarations being as they are; and a hand-written file with no
+  implementation for the scaffold to complete, which is the code's
+  state.
 - **A refusal that wraps another** (a host's descriptor refused by the
   registry; a build that failed for its lints) is answered under the key
   it wraps, each lint under its own, never a code of the wrapper's own:
@@ -7575,11 +7607,11 @@ existing keys answer the cases they already name.
   process's new routing) and C-1128 (an embedded host refuses a restarted
   child describing another component); the codegen tier's refusals name
   their keys (C-0582, C-0626, C-0627, C-0855, C-0857, C-0859, C-0865,
-  C-0879, C-1037, C-1039 to C-1041, C-1043, C-1049, C-1050, C-1070,
-  C-1102, C-1111); 14.65 amended (the boundary); `reason-keys.md` §1, §2,
+  C-0877, C-0879, C-1037, C-1039 to C-1041, C-1043, C-1049, C-1050,
+  C-1070, C-1102, C-1111); 14.65 amended (the boundary); `reason-keys.md` §1, §2,
   §8.12, §9.3, §9.6, §10, §10.5, §10.15, §10.16, §10.40 to §10.58, §11,
   §11.5 to §11.8 and §13, `child-protocol.md` §1, §7 and §8,
   `bus-interface.md` §17, `component-descriptors.md` §4,
   `component-options.md` §14; `scripts/check_reason_keys.py` pins the
-  thirty-nine keys, their statuses and args, and EmbeddedReason's eight
+  forty-six keys, their statuses and args, and EmbeddedReason's eight
   exactly.

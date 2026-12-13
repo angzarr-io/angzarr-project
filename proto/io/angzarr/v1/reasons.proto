@@ -761,4 +761,70 @@ enum AngzarrReason {
     args: ["event_type", "component"]
     grpc_status: INTERNAL
   }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // Two declarations (`first`, `second`) for which the generated code
+  // takes one name (`name`): two types, a type and a name generated for
+  // another (a oneof's choice, an id type, a command's refusal choice, a
+  // component's interface), or two policies' generated items.
+  // docs/design/reason-keys.md §13.16.
+  ANGZARR_REASON_GENERATED_NAME_TAKEN = 92 [(reason) = {
+    args: ["name", "first", "second"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A message or enum (`message`) whose generated name (`name`) is one the
+  // generated code gives the runtime's own types.
+  // docs/design/reason-keys.md §13.17.
+  ANGZARR_REASON_NAME_RESERVED = 93 [(reason) = {
+    args: ["message", "name"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A field (`field`) of `message` marked to be written flattened into its
+  // parent's JSON object, that is not a singular message field written as
+  // an object.
+  // docs/design/reason-keys.md §13.18.
+  ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE = 94 [(reason) = {
+    args: ["message", "field"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A field (`field`) of `message` of a well-known type (`type_name`) the
+  // generated code does not map.
+  // docs/design/reason-keys.md §13.19.
+  ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED = 95 [(reason) = {
+    args: ["message", "field", "type_name"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An enum (`enum_name`) whose zero value (`value`) is not named
+  // *_UNSPECIFIED.
+  // docs/design/reason-keys.md §13.20.
+  ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED = 96 [(reason) = {
+    args: ["enum_name", "value"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An aggregate's or process manager's state message (`message`) whose
+  // name does not end in State; `suggested_name` is the name to give it.
+  // docs/design/reason-keys.md §13.21.
+  ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX = 97 [(reason) = {
+    args: ["message", "suggested_name"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator's scaffold (completing a hand-written
+  // component), as a refusal to generate.
+  // A handler of a message (`message`; its `input_kind`, command or fact)
+  // routed as the other kind's handler (`handler_kind`).
+  // docs/design/reason-keys.md §13.22.
+  ANGZARR_REASON_HANDLER_KIND_MISMATCH = 98 [(reason) = {
+    args: ["message", "input_kind", "handler_kind"]
+    grpc_status: INTERNAL
+  }];
 }

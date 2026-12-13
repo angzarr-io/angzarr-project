@@ -432,7 +432,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "OrderState" owning aggregate "order" with the message "order.<message>" carrying <option> naming "OrderState"
     And its handler is routed as a <kind> handler
     When the handler interfaces are generated
-    Then generation fails naming "order.<message>", its option <option> and its handler's kind <kind>
+    Then generation fails with reason ANGZARR_REASON_HANDLER_KIND_MISMATCH naming "order.<message>", its option <option> and its handler's kind <kind>
     And generation exits with a non-zero status
 
     Examples:

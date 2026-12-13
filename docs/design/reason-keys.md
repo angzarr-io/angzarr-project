@@ -966,9 +966,20 @@ condition, the generator answers that key: a policy with no output
 aggregate (§10.5), one component_name for two components (§8.12), a
 component with no kind arm (§10.15), and in a generation of policies
 alone a policy's input or output aggregate that no component owns
-(§10.57, §10.58). The keys below are the conditions only the generator
-sees, each in its section of component-options.md; their scenarios are
-features/codegen/component_options.feature.
+(§10.57, §10.58). §13.1 to §13.15 are the conditions only the generator
+sees in the component options, each in its section of
+component-options.md; their scenarios are
+features/codegen/component_options.feature. §13.16 to §13.22 refuse a
+shape the generated code cannot take: the names and types the generator's
+domain layer and JSON writer derive from the protos (in every language it
+writes, under the options angzarr-build holds in io.angzarr.codegen.v1:
+options.proto), and a hand-written handler that contradicts its message's
+option. The generator's other refusals are no declaration's: a descriptor
+set protoc could not have written is protoc's or the tool's failure, and
+a build script's or scaffold's request (a file or a Rust path it asks
+for, what to scaffold, which components take snapshots) and the state of
+hand-written code it completes are the request's, so each keeps its
+implementation's code (decision 14.157).
 
 ### 13.1 `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`
 
@@ -1072,3 +1083,54 @@ ruling Q8). C-1070.
 A commuting pair declared on an event (`event_type`) that a process
 manager (`component`) folds: conflict modes are an aggregate's (§13;
 decision 14.122). C-1050.
+
+### 13.16 `ANGZARR_REASON_GENERATED_NAME_TAKEN`
+
+Two declarations (`first`, `second`, each by its full name) for which the
+generated code would take one name (`name`): two of a package's types (a
+nested one named after its enclosing messages), a type and a name the
+generator gives another (a oneof's choice, an id type, a command's
+refusal choice, a component's interface or its facts' choice), or two
+policies of one generation, in two packages, whose generated items take
+one name. Nothing is renamed silently: one of them is renamed in the
+protos.
+
+### 13.17 `ANGZARR_REASON_NAME_RESERVED`
+
+A message or enum (`message`) whose generated name (`name`) is one the
+generated code gives the runtime's own types (its context, refusal,
+failure and retryable-status types): the code would collide, and nothing
+is renamed silently.
+
+### 13.18 `ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE`
+
+A field (`field`) of `message` marked to be written flattened into its
+parent's JSON object (io.angzarr.codegen.v1's json_flatten) that is not a
+singular message field of a type written as an object.
+
+### 13.19 `ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED`
+
+A field (`field`) of `message` of a well-known type (`type_name`) the
+generated domain layer or JSON writer does not map: every one but
+google.protobuf.Timestamp and google.protobuf.Duration.
+
+### 13.20 `ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED`
+
+An enum (`enum_name`) whose zero value (`value`) is not named
+*_UNSPECIFIED: zero is the wire's absence, never a domain value, so the
+enum says so (as reasons.proto's own enums do, §3).
+
+### 13.21 `ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX`
+
+An aggregate's or process manager's state message (`message`) whose name
+does not end in State: its component's generated interface, named for it
+less that suffix, would take the state's own name. `suggested_name` is
+the name to give it.
+
+### 13.22 `ANGZARR_REASON_HANDLER_KIND_MISMATCH`
+
+A handler of a message (`message`; its `input_kind`, command or fact)
+routed as the other kind's handler (`handler_kind`): how a handler is
+routed follows its message's option (decision 14.110). Raised where the
+generator's scaffold completes a hand-written component and finds its
+handler taking the input as the other kind. C-0877.
