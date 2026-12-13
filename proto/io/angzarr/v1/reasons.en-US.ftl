@@ -25,7 +25,7 @@ ANGZARR_REASON_NO_FACT_HANDLER = no handler takes the fact type { $type_url }: r
 ANGZARR_REASON_NO_REFUSAL_HANDLER = the policy has no refusal callback for a { $command_type }: give it one
 ANGZARR_REASON_NO_COMPONENT_OF_KIND = the business process hosts no component of the kind dispatched to
 ANGZARR_REASON_NO_HANDLERS_REGISTERED = no component is registered: register one
-ANGZARR_REASON_DUPLICATE_COMPONENT = a router hosts one component: register the other in its own
+ANGZARR_REASON_DUPLICATE_COMPONENT = component "{ $refused }" cannot be registered beside "{ $registered }": a router hosts one component, and a runtime one component of a name
 
 ## Raised by the component host.
 
@@ -34,6 +34,7 @@ ANGZARR_REASON_NO_COMPONENTS_REGISTERED = no component is registered with the ho
 ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = an upcaster is given for aggregate { $aggregate }, which no component here handles
 ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = the upcaster registered for aggregate { $aggregate } upcasts { $upcaster }'s payloads
 ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of aggregate { $aggregate }, which a coordinator elsewhere handles: they are never written or read here
+ANGZARR_REASON_UNDO_TARGETS_COMMAND = the undo of step "{ $step }" sends { $command_type }, a command its destination may refuse: an undo sends a fact
 
 ## Raised by the coordinator.
 
@@ -82,3 +83,24 @@ ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT = the upcaster of component "{ $componen
 ANGZARR_REASON_COMPONENT_BUSY = { $component } is busy; try again
 ANGZARR_REASON_COMPONENT_STOPPED = { $component } has stopped taking calls; try again
 ANGZARR_REASON_DEADLINE_PASSED = the call's deadline, { $deadline }, passed before it was answered
+
+## Raised for a misconfiguration (decision 14.157): the coordinator's
+## registry, its bus, the runtime's host and its gRPC server.
+
+ANGZARR_REASON_COMPONENT_NOT_DECLARED = no generated descriptor declares component "{ $component }": declare it in its protos, or register it by its declared name
+ANGZARR_REASON_DESCRIPTOR_UNDECODABLE = the generated descriptor of component "{ $component }" does not decode ({ $ext_err_txt }): generate it again
+ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT = component "{ $component }", a { $component_kind }, is given the descriptor of another component: register it by its own
+ANGZARR_REASON_POSITIONS_NOT_ATOMIC = component "{ $component }" sends, and its positions cannot be written with what it sends: keep them where its outputs are written
+ANGZARR_REASON_STORE_NO_OUTBOX = component "{ $component }" sends through an outbox, and its store keeps none: give it a store that does
+ANGZARR_REASON_AGGREGATE_NOT_REGISTERED = aggregate { $aggregate } is not registered here: register it
+ANGZARR_REASON_NO_EXECUTOR = the runtime was given no executor to run its tasks on: give it one
+ANGZARR_REASON_CONFIG_INVALID = the configuration at { $path } does not load
+ANGZARR_REASON_CONFIGURED_NOT_REGISTERED = component "{ $component }", a { $component_kind } the configuration lists, is not registered: register it, or take it out of the configuration
+ANGZARR_REASON_REGISTERED_NOT_CONFIGURED = component "{ $component }", a { $component_kind } registered here, is not listed in the configuration: list it
+ANGZARR_REASON_EXPOSED_NOT_AGGREGATE = component "{ $component }", a { $component_kind }, is exposed to callers: only an aggregate takes calls
+ANGZARR_REASON_LISTENER_NOT_LOOPBACK = a listener declared loopback is bound to { $address }, which is not a loopback address
+ANGZARR_REASON_LISTENER_TLS_ON_UNIX_SOCKET = TLS is asked of the Unix socket listener at { $path }: a Unix socket is kept private by its directory, not by TLS
+ANGZARR_REASON_LISTENER_TLS_INVALID = the listener's TLS configuration is refused ({ $ext_err_txt })
+ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO = a listener's maximum connection age has a grace of zero: give it a grace
+ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY = the socket path { $path } names no directory to put the socket in
+ANGZARR_REASON_BEARER_NOT_TEXT = a bearer secret that is not visible ASCII cannot be carried in a header

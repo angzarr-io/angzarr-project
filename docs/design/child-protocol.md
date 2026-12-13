@@ -38,7 +38,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   (103 usable), Linux 108 (107 usable), so 103 is the longest path every
   platform a host or child may run on accepts (decision 14.108); a
   host refuses a socket directory too long to hold the names it
-  gives.
+  gives (`EMBEDDED_REASON_SOCKET_DIR_TOO_LONG`, section 7; decision
+  14.157).
 - Before launching, the host removes any file already at that path (a stale
   socket from an earlier child).
 - The child MUST listen on exactly that path. The host chose it, so the
@@ -108,12 +109,21 @@ the child's name in the host's configuration.
 | `EMBEDDED_REASON_CHILD_EXIT_STATUS` | INTERNAL | `component`, `exit_code` | it exited on its stdin's end with a status other than 0 (section 5) |
 | `EMBEDDED_REASON_CHILD_NOT_EXITED` | INTERNAL | `component`, `ended` | it did not exit by itself on its stdin's end within its grace (section 5); `ended` how it did: `signalled`, `terminated`, `killed` or `not-running` |
 | `EMBEDDED_REASON_PROBE_INPUT` | INVALID_ARGUMENT | `component`, `kind` | a probe given an input a child of its kind (`aggregate`, `policy`, `projector`) does not handle; nothing is sent |
+| `EMBEDDED_REASON_LANGUAGE_NOT_LOADED` | INTERNAL | `component`, `language`, `loaded` | its configuration names a language the host has not loaded (`loaded`, the languages it has, comma-separated) |
+| `EMBEDDED_REASON_NO_LAUNCH` | INTERNAL | `component`, `language` | its language has no default launch command, and its configuration gives none |
+| `EMBEDDED_REASON_LAUNCH_EMPTY` | INTERNAL | `component` | its configuration gives a launch command with no program in it |
+| `EMBEDDED_REASON_SOCKET_DIR_TOO_LONG` | INTERNAL | `socket_dir`, `max_bytes` | the host's socket directory is too long for a socket name in it to fit the path limit (section 1): at most `max_bytes` bytes |
 
 The first fails a host's start of the child, which then stops it
 (section 5). The two shutdown keys are a probe's: a host stopping its
-children reports how each ended rather than refusing one. A host's other
-failures (a launch command that cannot start, a socket it cannot connect
-to) are its own, under codes of its own.
+children reports how each ended rather than refusing one. The last four
+are misconfigurations, refused before any child starts (decision 14.157),
+as are core's a host meets: a child described as another kind than its
+configuration names (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
+component of its kind (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`). A
+host's failures that are no misconfiguration (a launch command whose
+program cannot start, a socket it cannot connect to) are its own, under
+codes of its own.
 
 ## 8. Supervision
 

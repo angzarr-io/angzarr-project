@@ -38,6 +38,15 @@ another component comes to raise it. Each key's comment opens with who
 raises it. A key's string is unique across every package: it is what
 travels.
 
+Every misconfiguration a runtime refuses (wrong wiring, registration or
+configuration, found when a component is registered or subscribed, a
+listener bound, a runtime started, or a host calls its coordinator for
+what it did not register) is refused under a key, in every runtime alike,
+so a host, a tool or an alert keys off one name whichever runtime refused
+it (decisions 14.65 and 14.157). A runtime keeps a code of its own only
+for a failure that is no misconfiguration and has no key: a program that
+cannot be spawned, a file that cannot be read, a socket already in use.
+
 ## 3. The wire form
 
 The key on the wire is the VALUE'S FULL NAME, its enum's prefix included:
@@ -198,7 +207,10 @@ hosts one component. ONE owner and one arg set (decision 14.88):
 the router answers it, naming the component already registered
 (`registered`) and the one refused (`refused`), each by its component
 name. The component host does not check it again: it registers through
-the router (C-0579; decision 14.44, amended).
+the router (C-0579; decision 14.44, amended). A runtime that holds many
+components (angzarr-embedded's registry, and its host's configuration)
+answers it for one name registered, or listed, twice, naming that name as
+both (decisions 14.65 and 14.157).
 
 ## 9. Core keys raised by the component host
 
@@ -218,7 +230,9 @@ A host with no component registered (C-0504).
 
 An upcaster given for `aggregate`, which no component of the host handles:
 there is nothing for it to upcast. Refused at registration, and nothing is
-registered (decision 14.65).
+registered (decision 14.65). A runtime's configuration listing an upcaster
+for an aggregate not registered there is refused so too, at start
+(decision 14.157).
 
 ### 9.4 `ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE`
 
@@ -233,9 +247,27 @@ which a coordinator elsewhere handles: its events are never written or
 read here, so the component would never run. Refused at registration, and
 nothing is registered (decision 14.65).
 
+### 9.6 `ANGZARR_REASON_UNDO_TARGETS_COMMAND`
+
+A process manager's step (`step`, the name it is registered under) whose
+undo sends a command (`command_type`, its full name) that its destination
+may refuse, where an undo is a fact its destination records, never
+refused (decisions 14.74 and 14.83). Which event undoes which step is
+known only in code, so the client library's process-manager tooling checks
+it when the step is registered, at start, and nothing is registered
+(C-0792; decision 14.157).
+
 ## 10. Core keys raised by the coordinator
 
 The coordinator is core's and the angzarr-embedded kernel's.
+
+§10.40 to §10.56 are misconfigurations (decision 14.157), raised by the
+coordinator and by what hosts it: its registry, its bus, the runtime's
+host (what starts a runtime in a process, hands it its executor and reads
+its configuration) and the coordinators' gRPC server. Each is a refusal
+to register, subscribe, bind or start, and nothing of what it refuses
+runs: INTERNAL, bug, fatal (decision 14.37), fixed by the operator or the
+application's author, never by a retry (as §10.7 is, decision 14.49).
 
 ### 10.1 `ANGZARR_REASON_PM_NO_INSTANCE`
 
@@ -384,12 +416,25 @@ COMPONENT_KIND_UPCASTER, and an upcaster sidecar answers
 COMPONENT_KIND_UPCASTER only (decision 14.155). Readiness (decisions
 14.65, 14.78).
 
+A registration that names its component's kind takes no other kind's
+descriptor, as a coordinator takes none from a peer that cannot answer it:
+a component registered in process as one kind and given another kind's
+descriptor (a policy by an aggregate's), and a host's child described as
+another kind than its configuration names, are refused this key, as a
+refusal to register (decision 14.157; with 14.155, a real kind that does
+not match is this key's, and has none of its own). A descriptor of the
+right kind and another component is
+ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT (§10.42).
+
 ### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`
 
 An aggregate's, a process manager's or an upcaster's descriptor with no
 aggregate: after the one component name (decision 14.87) the name no longer
 implies it.
-Readiness (decisions 14.65, 14.101).
+Readiness (decisions 14.65, 14.101). An upcaster a runtime's configuration
+lists with no aggregate to upcast is refused this key too
+(`component_kind` COMPONENT_KIND_UPCASTER), as a refusal to start
+(decision 14.157).
 
 ### 10.17 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
 
@@ -570,12 +615,183 @@ caller's deadline, wherever the call was when it passed (waiting in an
 inbox, loading, in business code or writing). Whichever comes first is
 the answer. (Decision 14.156.)
 
+### 10.40 `ANGZARR_REASON_COMPONENT_NOT_DECLARED`
+
+A component registered by a name (`component`) that no generated
+descriptor declares: the protos it was built from declare no component of
+that name, and a descriptor is always generated, never written by
+business code ([component-descriptors.md](component-descriptors.md) §2;
+decision 14.146). Raised where a component is registered in process by its
+generated descriptor, found by its component name (angzarr-embedded's
+escape hatch for a component written by hand; a client library's
+component host finding its component's descriptor). A distributed
+coordinator pulls its descriptor by Describe, and never raises it.
+Nothing is registered (decision 14.157).
+
+### 10.41 `ANGZARR_REASON_DESCRIPTOR_UNDECODABLE`
+
+The generated descriptor of `component`, found by its name, whose bytes do
+not decode as a ComponentDescriptor (`ext_err_txt`, the protobuf
+library's text): a table that is not the build's, or not this runtime's
+version. Raised where ANGZARR_REASON_COMPONENT_NOT_DECLARED is; a Describe
+answer that does not decode is a failed Describe
+([component-registration.md](component-registration.md) §7), never this.
+Not ANGZARR_REASON_ANY_DECODE_FAILED (§8.6), the router's, whose English
+sends the sender a payload of its type: this one is the build's to
+generate again. Nothing is registered (decision 14.157).
+
+### 10.42 `ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`
+
+A component (`component`, as it is registered or configured;
+`component_kind`, its kind) given, or answering, the descriptor of
+another component of its kind: one naming another aggregate, output
+aggregate or sources than the component's code reads or sends to; or, for
+a child its host registered by its first description, a restarted child
+describing another name or other routing than that one. Raised where a
+runtime knows its component before it reads the descriptor: a registration
+in process, by the component's type or by its name (angzarr-embedded's
+generated adapters and escape hatch), and a host's child, by its
+configuration and its first description. A descriptor of another kind is
+ANGZARR_REASON_DESCRIPTOR_NO_KIND (§10.15); the upcaster sidecar's
+counterpart is ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT (§10.33). A
+distributed coordinator learns its component from Describe and replaces
+the descriptor it holds on every reconnect
+([component-registration.md](component-registration.md) §4), so it raises
+neither for its business process. Nothing is registered; a restarted
+child's refusal keeps the first registration (decision 14.157).
+
+### 10.43 `ANGZARR_REASON_POSITIONS_NOT_ATOMIC`
+
+An event handler that sends (`component`: a policy or a process manager)
+subscribed with positions that cannot be written in the write of its
+outputs: kept in memory, or by any tracker that is not atomic with them
+([bus-interface.md](bus-interface.md) §17). A sender's position moves with
+its outputs through the outbox ([policies.md](policies.md) §5), so a
+position kept apart would send its outputs twice, or lose them, after a
+crash; a projector may keep its positions in memory. Refused when it is
+subscribed, before anything is served, and the runtime does not start
+with it. Every runtime that serves a bus subscription raises it, a
+distributed coordinator's as angzarr-embedded's (§17's distributed parity;
+decision 14.157).
+
+### 10.44 `ANGZARR_REASON_STORE_NO_OUTBOX`
+
+A component whose outputs go through the transactional outbox
+(`component`: a process manager, whose outputs are written with its
+events and its position, decision 14.118;
+[policies.md](policies.md) §5), hosted over a store that keeps no outbox.
+Refused before anything runs: when the runtime resumes the work its store
+owes at start, and at every call over that store (decision 14.157).
+
+### 10.45 `ANGZARR_REASON_AGGREGATE_NOT_REGISTERED`
+
+A read or step of an aggregate (`aggregate`) that its host's own code asks
+of the coordinator, by the aggregate's type (its stream folded, upcast or
+decoded, its typed step run), while the aggregate is not registered with
+it: the application did not register it. Not a caller's input for an
+unknown aggregate, which is that caller's malformed input, and not
+ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE (§10.7), a policy's
+output (decision 14.157).
+
+### 10.46 `ANGZARR_REASON_NO_EXECUTOR`
+
+A runtime started with no executor to run its tasks on (a bus's serve, a
+child's supervisor): angzarr is a library its host controls, and starts no
+runtime, thread or task of its own, so the host hands it the executor
+every task runs on. A runtime given none, and none around it to take, is
+refused before anything of it runs, what it opened closed again
+(decision 14.157). Every runtime's host meets it: angzarr-embedded's
+application and its child launcher, and a distributed coordinator's
+process.
+
+### 10.47 `ANGZARR_REASON_CONFIG_INVALID`
+
+A runtime's configuration (`path`, where it was read from) that does not
+load: text its reader does not take, a schema version newer than the
+build reads or older than the oldest it reads, an unknown key, a missing
+one, or a value outside its closed set or of the wrong type. `cause` is
+the reader's own error, naming for a value the key path where it goes
+wrong: it rides as a cause, as a store's own error rides
+ANGZARR_REASON_STORE_UNAVAILABLE (§4). A configuration that cannot be read
+at all (its file missing or unreadable) is an I/O failure, never this.
+Refused before anything starts (decision 14.157).
+
+### 10.48 `ANGZARR_REASON_CONFIGURED_NOT_REGISTERED`
+
+A component (`component`, of `component_kind`) that the runtime's
+configuration lists to run in process, and the application did not
+register. The configuration and the registry are held to each other at
+start, both ways (§10.49): no component runs that the configuration does
+not name, and none it names is missing. An upcaster it lists for an
+aggregate not registered here is ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE
+(§9.3). Decision 14.157.
+
+### 10.49 `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`
+
+A component (`component`, of `component_kind`) the application registered
+in process, which the runtime's configuration does not list as an
+in-process component of that kind: every component is listed (§10.48;
+decision 14.157).
+
+### 10.50 `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`
+
+A component (`component`, of `component_kind`) that the runtime's
+configuration exposes to callers through its listener, and is not an
+aggregate: only an aggregate takes calls from outside (its commands and
+facts), and a policy, a process manager, a projector or an upcaster takes
+none (decision 14.157).
+
+### 10.51 `ANGZARR_REASON_LISTENER_NOT_LOOPBACK`
+
+A listener declared loopback (its callers admitted as on this machine)
+bound to an address (`address`, as `host:port`) that is not a loopback
+one: refused at bind, so no request from the network arrives as loopback.
+The coordinators' gRPC server raises it in either runtime, as it does
+§10.52 to §10.55 (decision 14.157).
+
+### 10.52 `ANGZARR_REASON_LISTENER_TLS_ON_UNIX_SOCKET`
+
+TLS asked of a listener on a Unix socket (`path`): TLS is for TCP, and a
+Unix socket is kept private by its file's mode and its directory. Refused
+at bind (decision 14.157).
+
+### 10.53 `ANGZARR_REASON_LISTENER_TLS_INVALID`
+
+A listener's TLS configuration that the TLS library refuses: no identity,
+or a certificate or key that does not parse (`ext_err_txt`, the library's
+text). Refused at bind (decision 14.157).
+
+### 10.54 `ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO`
+
+A listener given a maximum connection age with a grace of zero: a
+connection at its age is closed once the calls in flight on it have had
+their grace, so a grace is required, and never zero. Refused at bind
+(decision 14.157).
+
+### 10.55 `ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY`
+
+A Unix socket listener whose path (`path`) names no directory to put the
+socket in. Refused at bind. A live listener already on the path, or a
+file there that is not a socket, is the system's state, not a
+misconfiguration, and not this key (decision 14.157).
+
+### 10.56 `ANGZARR_REASON_BEARER_NOT_TEXT`
+
+A bearer secret, given to whatever presents it to a coordinator
+(angzarr-embedded's client of a remote coordinator), that an
+`authorization` header cannot carry: it is not visible ASCII. Refused when
+the client is built, before any call. No args: a secret is never in a
+key (decision 14.157).
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
 component host) answers when the child breaks the launch protocol
 (`docs/design/child-protocol.md` §7): its readiness (health SERVING on the
-host's path), its exit, and a conformance probe's input.
+host's path), its exit, and a conformance probe's input; and when its
+configuration cannot launch a child (§11.5 to §11.8, decision 14.157):
+each of those a refusal to start, INTERNAL, before any child starts, as
+core's misconfigurations are (§10).
 
 ### 11.1 `EMBEDDED_REASON_CHILD_NOT_SERVING`
 
@@ -609,6 +825,33 @@ A host's conformance probe given an input a child of its kind (`kind`, as
 its configuration names it: `aggregate`, `policy`, `projector`) does not
 handle: a command for a policy, a book of events for an aggregate. Nothing is
 sent to the child (`docs/design/child-protocol.md` §7; decision 14.62).
+
+### 11.5 `EMBEDDED_REASON_LANGUAGE_NOT_LOADED`
+
+A component (`component`, its name in the host's configuration) written in
+a language (`language`) that is not one of the languages the host loaded
+(`loaded`, their names, in order, comma-separated). A component's
+language says where it runs, in the host's process or as a child, and how
+a child of it is launched (`docs/design/child-protocol.md` §9; decision
+14.157).
+
+### 11.6 `EMBEDDED_REASON_NO_LAUNCH`
+
+A component to run as a child (`component`), written in a language
+(`language`) with no default launch command, and given no launch command
+of its own (decision 14.157).
+
+### 11.7 `EMBEDDED_REASON_LAUNCH_EMPTY`
+
+A component (`component`) given a launch command with no program in it
+(decision 14.157).
+
+### 11.8 `EMBEDDED_REASON_SOCKET_DIR_TOO_LONG`
+
+A socket directory (`socket_dir`) too long to hold the socket names the
+host gives within the protocol's path limit
+(`docs/design/child-protocol.md` §1: 103 bytes): at most `max_bytes`
+bytes (decision 14.157).
 
 ## 12. The distributed transport's keys
 

@@ -82,14 +82,46 @@ PREFIXES = {
 }
 
 # The enums whose keys a decision pins exactly, in number order: whatever
-# runs a child's (decision 14.62).
+# runs a child's (decision 14.62; its configuration's, 14.157).
 EXACT_KEYS = {
     (EMBEDDED, "EmbeddedReason"): (
         "EMBEDDED_REASON_CHILD_NOT_SERVING",
         "EMBEDDED_REASON_CHILD_EXIT_STATUS",
         "EMBEDDED_REASON_CHILD_NOT_EXITED",
         "EMBEDDED_REASON_PROBE_INPUT",
+        "EMBEDDED_REASON_LANGUAGE_NOT_LOADED",
+        "EMBEDDED_REASON_NO_LAUNCH",
+        "EMBEDDED_REASON_LAUNCH_EMPTY",
+        "EMBEDDED_REASON_SOCKET_DIR_TOO_LONG",
     ),
+}
+
+# The misconfigurations decision 14.157 keys (the owner's ruling,
+# 2026-12-12: every misconfiguration under a spec key, as 14.65 says), each
+# a refusal to register, subscribe, bind or start, INTERNAL, with its args.
+MISCONFIGURATION_KEYS = {
+    "ANGZARR_REASON_UNDO_TARGETS_COMMAND": ["step", "command_type"],
+    "ANGZARR_REASON_COMPONENT_NOT_DECLARED": ["component"],
+    "ANGZARR_REASON_DESCRIPTOR_UNDECODABLE": ["component", "ext_err_txt"],
+    "ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT": ["component", "component_kind"],
+    "ANGZARR_REASON_POSITIONS_NOT_ATOMIC": ["component"],
+    "ANGZARR_REASON_STORE_NO_OUTBOX": ["component"],
+    "ANGZARR_REASON_AGGREGATE_NOT_REGISTERED": ["aggregate"],
+    "ANGZARR_REASON_NO_EXECUTOR": [],
+    "ANGZARR_REASON_CONFIG_INVALID": ["path", "cause"],
+    "ANGZARR_REASON_CONFIGURED_NOT_REGISTERED": ["component", "component_kind"],
+    "ANGZARR_REASON_REGISTERED_NOT_CONFIGURED": ["component", "component_kind"],
+    "ANGZARR_REASON_EXPOSED_NOT_AGGREGATE": ["component", "component_kind"],
+    "ANGZARR_REASON_LISTENER_NOT_LOOPBACK": ["address"],
+    "ANGZARR_REASON_LISTENER_TLS_ON_UNIX_SOCKET": ["path"],
+    "ANGZARR_REASON_LISTENER_TLS_INVALID": ["ext_err_txt"],
+    "ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO": [],
+    "ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY": ["path"],
+    "ANGZARR_REASON_BEARER_NOT_TEXT": [],
+    "EMBEDDED_REASON_LANGUAGE_NOT_LOADED": ["component", "language", "loaded"],
+    "EMBEDDED_REASON_NO_LAUNCH": ["component", "language"],
+    "EMBEDDED_REASON_LAUNCH_EMPTY": ["component"],
+    "EMBEDDED_REASON_SOCKET_DIR_TOO_LONG": ["socket_dir", "max_bytes"],
 }
 
 # Keys an owner's decision pinned; each must be live.
@@ -131,6 +163,8 @@ PINNED = (
     "ANGZARR_REASON_COMPONENT_BUSY",
     "ANGZARR_REASON_COMPONENT_STOPPED",
     "ANGZARR_REASON_DEADLINE_PASSED",
+    # 14.157: every misconfiguration under a key (MISCONFIGURATION_KEYS)
+    *MISCONFIGURATION_KEYS,
 )
 
 # The coordinator's keys that concern one stream, each declaring a `stream`
@@ -148,7 +182,7 @@ STREAM_KEYS = (
     "ANGZARR_REASON_EDITION_ENDED",
 )
 
-# The statuses and args a decision pins (14.65, 14.156).
+# The statuses and args a decision pins (14.65, 14.156, 14.157).
 PINNED_STATUS = {
     "ANGZARR_REASON_EDITION_NOT_FORKED": "FAILED_PRECONDITION",
     "ANGZARR_REASON_EDITION_ENDED": "FAILED_PRECONDITION",
@@ -156,6 +190,7 @@ PINNED_STATUS = {
     "ANGZARR_REASON_COMPONENT_BUSY": "UNAVAILABLE",
     "ANGZARR_REASON_COMPONENT_STOPPED": "UNAVAILABLE",
     "ANGZARR_REASON_DEADLINE_PASSED": "DEADLINE_EXCEEDED",
+    **{key: "INTERNAL" for key in MISCONFIGURATION_KEYS},
 }
 PINNED_ARGS = {
     "ANGZARR_REASON_EDITION_NOT_FORKED": ["stream", "edition"],
@@ -164,6 +199,7 @@ PINNED_ARGS = {
     "ANGZARR_REASON_COMPONENT_BUSY": ["component"],
     "ANGZARR_REASON_COMPONENT_STOPPED": ["component"],
     "ANGZARR_REASON_DEADLINE_PASSED": ["deadline"],
+    **MISCONFIGURATION_KEYS,
 }
 
 # google.rpc.Code's zero, a status no live key travels with; and what

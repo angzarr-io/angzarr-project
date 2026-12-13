@@ -11,7 +11,8 @@ option ruby_package = "Angzarr::Transport::Embedded";
 
 // The local-process transport's reason keys, EMBEDDED_REASON_* (decisions
 // 14.64 and 14.104): what whatever runs a child process answers when
-// the child breaks the launch protocol (docs/design/child-protocol.md §7).
+// the child breaks the launch protocol, or its configuration cannot launch
+// one (docs/design/child-protocol.md §7; decision 14.157).
 // The key rules (docs/design/reason-keys.md §1 to §7) hold here; its
 // English is reasons.en-US.ftl beside this file. Per-key behaviour:
 // docs/design/reason-keys.md §11.
@@ -44,5 +45,39 @@ enum EmbeddedReason {
   EMBEDDED_REASON_PROBE_INPUT = 4 [(io.angzarr.v1.reason) = {
     args: ["component", "kind"]
     grpc_status: INVALID_ARGUMENT
+  }];
+  // Raised by whatever runs a child process (the component host), as a
+  // refusal to start.
+  // A component (`component`) in a language (`language`) that is not one
+  // of the languages loaded (`loaded`). docs/design/reason-keys.md §11.5.
+  EMBEDDED_REASON_LANGUAGE_NOT_LOADED = 5 [(io.angzarr.v1.reason) = {
+    args: ["component", "language", "loaded"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by whatever runs a child process (the component host), as a
+  // refusal to start.
+  // A component (`component`) to run as a child, in a language
+  // (`language`) with no default launch command, given none.
+  // docs/design/reason-keys.md §11.6.
+  EMBEDDED_REASON_NO_LAUNCH = 6 [(io.angzarr.v1.reason) = {
+    args: ["component", "language"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by whatever runs a child process (the component host), as a
+  // refusal to start.
+  // A component (`component`) given a launch command with no program in
+  // it. docs/design/reason-keys.md §11.7.
+  EMBEDDED_REASON_LAUNCH_EMPTY = 7 [(io.angzarr.v1.reason) = {
+    args: ["component"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by whatever runs a child process (the component host), as a
+  // refusal to start.
+  // A socket directory (`socket_dir`) too long for a child's socket path
+  // to fit the protocol's path limit: at most `max_bytes` bytes.
+  // docs/design/reason-keys.md §11.8.
+  EMBEDDED_REASON_SOCKET_DIR_TOO_LONG = 8 [(io.angzarr.v1.reason) = {
+    args: ["socket_dir", "max_bytes"]
+    grpc_status: INTERNAL
   }];
 }

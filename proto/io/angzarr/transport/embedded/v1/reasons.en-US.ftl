@@ -14,3 +14,7 @@ EMBEDDED_REASON_CHILD_NOT_SERVING = component "{ $component }" did not report it
 EMBEDDED_REASON_CHILD_EXIT_STATUS = component "{ $component }" exited on its stdin's end with status { $exit_code }, not 0
 EMBEDDED_REASON_CHILD_NOT_EXITED = component "{ $component }" did not exit by itself on its stdin's end within its grace ({ $ended })
 EMBEDDED_REASON_PROBE_INPUT = the probe's input for component "{ $component }" is not one a { $kind } handles
+EMBEDDED_REASON_LANGUAGE_NOT_LOADED = component "{ $component }" is written in { $language }, which is not one of the languages loaded ({ $loaded })
+EMBEDDED_REASON_NO_LAUNCH = component "{ $component }" is written in { $language }, which has no default launch command, and is given none: give it one
+EMBEDDED_REASON_LAUNCH_EMPTY = component "{ $component }" is given a launch command with no program in it
+EMBEDDED_REASON_SOCKET_DIR_TOO_LONG = the socket directory { $socket_dir } is too long to hold the host's socket names: at most { $max_bytes } bytes

@@ -106,6 +106,20 @@ Feature: Child supervision - how a host keeps its children healthy
       | answers every health Check NOT_SERVING        | NOT_SERVING |
       | never listens on the path                     | none        |
 
+  @C-1126
+  Scenario: A child describing itself as another kind than its configuration names fails its start
+    # Decision 14.157: a host registers a child as the component its
+    # configuration names, so a child describing another kind is not that
+    # component. It is refused under the spec's key, as every runtime
+    # refuses a misconfiguration (decision 14.65), and nothing is
+    # delivered to it.
+    Given a host starting a child configured as an aggregate component for aggregate "order"
+    And the child describes itself as a policy
+    When the host starts the child
+    Then the host fails the start with reason ANGZARR_REASON_DESCRIPTOR_NO_KIND
+    And the failure's args are component "order"
+    And the host has stopped the child and removed the socket file at the path it chose
+
   @C-0870
   Scenario: A child that exits before it reports SERVING fails its start
     Given a host starting a child serving an aggregate component for aggregate "order"

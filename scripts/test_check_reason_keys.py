@@ -27,6 +27,35 @@ DISTRIBUTED_KEYS = (
 ANGZARR_KEY = "ANGZARR_REASON_UNDECLARED_REFUSAL"
 READINESS_KEY = "ANGZARR_REASON_MISSING_RULES_VERSION"
 
+# Decision 14.157, written out apart from the checker's table so a key
+# dropped from either is caught: every misconfiguration a runtime refuses
+# under a spec key (the owner's ruling, 2026-12-12), each INTERNAL, with
+# its args.
+MISCONFIGURATIONS_14_157 = {
+    "ANGZARR_REASON_UNDO_TARGETS_COMMAND": ["step", "command_type"],
+    "ANGZARR_REASON_COMPONENT_NOT_DECLARED": ["component"],
+    "ANGZARR_REASON_DESCRIPTOR_UNDECODABLE": ["component", "ext_err_txt"],
+    "ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT": ["component", "component_kind"],
+    "ANGZARR_REASON_POSITIONS_NOT_ATOMIC": ["component"],
+    "ANGZARR_REASON_STORE_NO_OUTBOX": ["component"],
+    "ANGZARR_REASON_AGGREGATE_NOT_REGISTERED": ["aggregate"],
+    "ANGZARR_REASON_NO_EXECUTOR": [],
+    "ANGZARR_REASON_CONFIG_INVALID": ["path", "cause"],
+    "ANGZARR_REASON_CONFIGURED_NOT_REGISTERED": ["component", "component_kind"],
+    "ANGZARR_REASON_REGISTERED_NOT_CONFIGURED": ["component", "component_kind"],
+    "ANGZARR_REASON_EXPOSED_NOT_AGGREGATE": ["component", "component_kind"],
+    "ANGZARR_REASON_LISTENER_NOT_LOOPBACK": ["address"],
+    "ANGZARR_REASON_LISTENER_TLS_ON_UNIX_SOCKET": ["path"],
+    "ANGZARR_REASON_LISTENER_TLS_INVALID": ["ext_err_txt"],
+    "ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO": [],
+    "ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY": ["path"],
+    "ANGZARR_REASON_BEARER_NOT_TEXT": [],
+    "EMBEDDED_REASON_LANGUAGE_NOT_LOADED": ["component", "language", "loaded"],
+    "EMBEDDED_REASON_NO_LAUNCH": ["component", "language"],
+    "EMBEDDED_REASON_LAUNCH_EMPTY": ["component"],
+    "EMBEDDED_REASON_SOCKET_DIR_TOO_LONG": ["socket_dir", "max_bytes"],
+}
+
 
 def _enum(name: str, keys: list[str]) -> dict[str, Any]:
     """A key enum of `keys`, numbered densely from 1."""
@@ -236,6 +265,19 @@ class CheckReasonKeysTest(unittest.TestCase):
                 self.assertIn(key, crk.PINNED)
                 self.assertIn(key, crk.EXACT_KEYS[(crk.EMBEDDED, "EmbeddedReason")])
 
+    def test_decision_14_157_keys_every_misconfiguration(self) -> None:
+        # The owner's ruling, 2026-12-12: a misconfiguration is refused
+        # under a spec key, never a runtime's own code; a child's launch
+        # configuration in the local-process transport's enum, pinned exactly
+        # after 14.62's four, and every other in core's.
+        self.assertEqual(crk.MISCONFIGURATION_KEYS, MISCONFIGURATIONS_14_157)
+        embedded = [k for k in MISCONFIGURATIONS_14_157 if k.startswith("EMBEDDED_REASON_")]
+        self.assertEqual(list(crk.EXACT_KEYS[(crk.EMBEDDED, "EmbeddedReason")][4:]), embedded)
+        for key in MISCONFIGURATIONS_14_157:
+            with self.subTest(key=key):
+                self.assertIn(key, crk.PINNED)
+                self.assertEqual(crk.PINNED_STATUS[key], "INTERNAL")
+
     def test_core_declares_angzarr_reason(self) -> None:
         self.assertEqual(crk.REASON_FILES[crk.CORE][0], "AngzarrReason")
         self.assertEqual(crk.PREFIXES["AngzarrReason"], "ANGZARR_REASON_")
@@ -350,6 +392,8 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_COMPONENT_BUSY": ("UNAVAILABLE", ["component"]),
             "ANGZARR_REASON_COMPONENT_STOPPED": ("UNAVAILABLE", ["component"]),
             "ANGZARR_REASON_DEADLINE_PASSED": ("DEADLINE_EXCEEDED", ["deadline"]),
+            # 14.157: every misconfiguration, keyed alike by every runtime
+            **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }
         self.assertEqual(sorted(crk.PINNED_STATUS), sorted(pinned))
         self.assertEqual(sorted(crk.PINNED_ARGS), sorted(pinned))
