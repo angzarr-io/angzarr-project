@@ -79,3 +79,6 @@ ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = the upcaster sidecar of component "{
 ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE = the upcaster of component "{ $component }" upcasts { $from_type }, one of its current types: a bug in the upcaster
 ANGZARR_REASON_UPCAST_RULE_DUPLICATE = the upcaster of component "{ $component }" has two rules taking { $from_type }: a bug in the upcaster
 ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT = the upcaster of component "{ $component }" upcasts { $from_type } along a chain that does not end in its current types: a bug in the upcaster
+ANGZARR_REASON_COMPONENT_BUSY = { $component } is busy; try again
+ANGZARR_REASON_COMPONENT_STOPPED = { $component } has stopped taking calls; try again
+ANGZARR_REASON_DEADLINE_PASSED = the call's deadline, { $deadline }, passed before it was answered

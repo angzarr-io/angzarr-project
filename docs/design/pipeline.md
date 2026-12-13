@@ -71,6 +71,15 @@ sent goes back to that handler's refusal callback instead
 retry of an applied input is answered DUPLICATE whatever its expected
 sequence.
 
+A call cut short, dropped by its caller or past its caller's deadline,
+cancels its handler only before its store write (step 5's append)
+begins, and then nothing is written. Once the write has begun, the step
+completes and its answer is discarded (the owner's ruling Q11,
+2026-12-12; decision 14.156): a caller past its deadline is answered
+DEADLINE_EXCEEDED ANGZARR_REASON_DEADLINE_PASSED
+([reason-keys.md](reason-keys.md) §10.39), and its resend under the same
+id is answered DUPLICATE if the write landed.
+
 ## 3. Validation
 
 Violations are refused loudly, never silently ignored. Each of these is

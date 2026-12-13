@@ -345,6 +345,11 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER": ("INTERNAL", ["stream", "command_type"]),
             # the owner's ruling Q4, 2026-12-09
             "ANGZARR_REASON_EDITION_ENDED": ("FAILED_PRECONDITION", ["stream", "edition"]),
+            # 14.156: a busy or stopped component, and a passed deadline,
+            # answered alike by every runtime
+            "ANGZARR_REASON_COMPONENT_BUSY": ("UNAVAILABLE", ["component"]),
+            "ANGZARR_REASON_COMPONENT_STOPPED": ("UNAVAILABLE", ["component"]),
+            "ANGZARR_REASON_DEADLINE_PASSED": ("DEADLINE_EXCEEDED", ["deadline"]),
         }
         self.assertEqual(sorted(crk.PINNED_STATUS), sorted(pinned))
         self.assertEqual(sorted(crk.PINNED_ARGS), sorted(pinned))

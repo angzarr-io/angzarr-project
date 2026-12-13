@@ -127,6 +127,10 @@ PINNED = (
     "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER",
     # the owner's ruling Q4, 2026-12-09
     "ANGZARR_REASON_EDITION_ENDED",
+    # 14.156
+    "ANGZARR_REASON_COMPONENT_BUSY",
+    "ANGZARR_REASON_COMPONENT_STOPPED",
+    "ANGZARR_REASON_DEADLINE_PASSED",
 )
 
 # The coordinator's keys that concern one stream, each declaring a `stream`
@@ -144,16 +148,22 @@ STREAM_KEYS = (
     "ANGZARR_REASON_EDITION_ENDED",
 )
 
-# The statuses and args a decision pins (14.65).
+# The statuses and args a decision pins (14.65, 14.156).
 PINNED_STATUS = {
     "ANGZARR_REASON_EDITION_NOT_FORKED": "FAILED_PRECONDITION",
     "ANGZARR_REASON_EDITION_ENDED": "FAILED_PRECONDITION",
     "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER": "INTERNAL",
+    "ANGZARR_REASON_COMPONENT_BUSY": "UNAVAILABLE",
+    "ANGZARR_REASON_COMPONENT_STOPPED": "UNAVAILABLE",
+    "ANGZARR_REASON_DEADLINE_PASSED": "DEADLINE_EXCEEDED",
 }
 PINNED_ARGS = {
     "ANGZARR_REASON_EDITION_NOT_FORKED": ["stream", "edition"],
     "ANGZARR_REASON_EDITION_ENDED": ["stream", "edition"],
     "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER": ["stream", "command_type"],
+    "ANGZARR_REASON_COMPONENT_BUSY": ["component"],
+    "ANGZARR_REASON_COMPONENT_STOPPED": ["component"],
+    "ANGZARR_REASON_DEADLINE_PASSED": ["deadline"],
 }
 
 # google.rpc.Code's zero, a status no live key travels with; and what
