@@ -1889,8 +1889,9 @@ impl<P> Subscription<P, Q> {
 - **Projectors only.** A policy's position must commit atomically with its
   outputs (§5), which a position in memory cannot: `subscribe` refuses a
   policy whose tracker is not `atomic_with_outputs`
-  (`Dispatch::non_atomic_policy`; angzarr-embedded:
-  `Misconfigured::EphemeralPolicy`, `angzarr-embedded-ephemeral-policy`).
+  (`Dispatch::non_atomic_policy`), under
+  `ANGZARR_REASON_POSITIONS_NOT_ATOMIC` (decision 14.157), the runtime not
+  started with it.
 - **Delivery is at least once, and the whole history again after a
   restart**, so an ephemeral projector's handler must be idempotent. Its
   use: a read model rebuilt in memory by every process (ctxloom's

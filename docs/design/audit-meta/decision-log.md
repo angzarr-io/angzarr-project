@@ -4668,6 +4668,8 @@ Amends 14.60.
 
 > **Amended by 14.104 (ruled 2026-11-02):** a key's status is `google.rpc.Code` itself (vendored `google/rpc/code.proto`); `ReasonStatus` is deleted. `RefusalStatus` stays, the business-only subset for refusals.
 
+> **Amended by 14.157 (ruled 2026-12-12):** the validator's reach is every misconfiguration, and only that: something wrong in what a host or its configuration declares, found before what it declares serves, refused under a spec key by every runtime, and by `angzarr lint app` for the same condition before the build. A start that fails for the machine around the host (a configuration file it cannot read, a launch program not found, a socket directory not private to its owner, a store whose migrations are pending or newer than the build) is no misconfiguration, and keeps its implementation's code.
+
 **14.66 The E2 divergences, settled.** Ruled by the owner, 2026-11-01, on
 the 2026-10-31 run's decision 26, group by group. Amends 14.32 (the main
 timeline's spellings), 14.40 (snapshot selection) and 14.42 (COMMUTATIVE's
@@ -7283,3 +7285,333 @@ exactly as a distributed coordinator does.
   timeout); `reason-keys.md` §10.8 and §10.37 to §10.39, `pipeline.md`
   §2; `scripts/check_reason_keys.py` pins the three keys, their statuses
   and their args.
+
+**14.157 Every misconfiguration is refused under a spec key.** The
+owner's ruling, 2026-12-12: every misconfiguration is refused under a
+spec reason key, as 14.65 already says; no runtime keeps a code of its
+own for one, a misconfiguration only a host meets included; and the
+owner's rulings on its escalations, the same day. Follows 14.64 (a key
+lives in the package whose code raises it), 14.65 (one misconfiguration
+validator, on the spec's keys; amended here) and 14.155 (a kind a
+coordinator does not take is `ANGZARR_REASON_DESCRIPTOR_NO_KIND`).
+Forty-two core keys, appended to AngzarrReason as 57 to 98, and four of
+the local-process transport's, appended to EmbeddedReason as 5 to 8;
+existing keys answer the cases they already name.
+- **What a misconfiguration is** (ruled). Something wrong in what a host,
+  or its configuration, DECLARES (its components and their wiring, its
+  registrations, its listeners, its executor, its children's launch),
+  found before what it declares serves: what the operator or the
+  application's author fixes, never a retry and never the caller. A
+  failure of the machine around the host is environment, not one, and
+  keeps its implementation's code unless a key is ruled for it: a
+  configuration file that cannot be read (I/O), a launch program that is
+  not found or cannot be spawned, a socket directory that is not private
+  to its owner, a socket already in use, a store whose migrations are
+  pending or newer than the build, a Describe that fails, an executor
+  that shuts down while the runtime starts. 14.65's validator is amended
+  to say so: it is not every start failure (`child-protocol.md` §7;
+  `reason-keys.md` §2).
+- **The same key at build as at start** (ruled). A build tool that finds
+  a condition in an application's configuration and protos before the
+  build (`angzarr lint app`, angzarr-codegen's application lint, and
+  angzarr-build, which reports what the generator refuses) answers the key
+  a runtime's host answers for the same condition at start, so a build
+  log, a host's refusal and an alert name it alike. A refusal that wraps
+  the lints answers each under its own key. A build tool's refusal of its
+  own invocation is not one: where it writes (Cargo's `OUT_DIR`), a file
+  it must not overwrite, which proto roots it reads or which packages it
+  takes from another crate are the build script's arguments to one
+  language's tool, which no host declares and no runtime meets, and they
+  keep that tool's codes; so do its compilers' refusals (protoc, prost,
+  buf, uv), which ride as their text.
+- **A key even where no wire caller sees one.** 14.65: every runtime
+  refuses a misconfiguration the same way, so a host, a deployment tool
+  or an operator's alert keys off one name whichever runtime, or
+  language, refused it, and reads its English from the spec's catalog.
+  Most of these never travel as a gRPC status: each is a refusal to
+  register, subscribe, bind, start or build, returned to the code that
+  asked.
+  The key is still the refusal's whole identity, its code and args
+  (decision 14.37), and a code of the crate's own would be one more name
+  for a tool to learn per runtime.
+- **The status: INTERNAL, bug, fatal** (decision 14.37), as the component
+  host's refusals to start are (`reason-keys.md` §9) and as
+  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` is (14.49: a
+  deployment is fixed by its operator, not by a retry). Nothing of what is
+  refused runs.
+- **The layer (14.64).** What a Rust-only application can hit is core's:
+  the registry, the bus, the executor, the configuration of in-process
+  components, the coordinators' gRPC server and a client's credential.
+  Launching a child is the local-process transport's, EmbeddedReason,
+  pinned exactly as 14.62's four were, now eight.
+- **Registration** (the coordinator's registry; where a runtime registers
+  a component in process by its generated descriptor, the component host
+  too):
+  - `ANGZARR_REASON_UNDO_TARGETS_COMMAND` (57; `step`, `command_type`): a
+    process manager's step whose undo sends a command its destination may
+    refuse, where an undo is a fact (14.74, 14.83), refused by the client
+    library's process-manager tooling when the step is registered (C-0792).
+  - `ANGZARR_REASON_COMPONENT_NOT_DECLARED` (58; `component`): a component
+    registered by a name no generated descriptor declares.
+  - `ANGZARR_REASON_DESCRIPTOR_UNDECODABLE` (59; `component`,
+    `ext_err_txt`): a generated descriptor whose bytes do not decode. Not
+    `ANGZARR_REASON_ANY_DECODE_FAILED`: that key is the router's, for a
+    payload, and its English sends the sender a payload of its type; this
+    one is the build's to generate again.
+  - `ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT` (60; `component`,
+    `component_kind`): a component known before its descriptor is read
+    (registered in process by its type or its name; a host's child, by
+    its configuration and its first description) given or answering the
+    descriptor of another component of its kind: another aggregate,
+    output aggregate or sources than its code reads or sends to, or a
+    restarted child's other name or routing. 14.155 kept
+    `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT` because "no existing key
+    compares a descriptor with another one's"; this is that comparison
+    for a business component.
+- **A restarted child is held to its first description** (ruled). The
+  embedded runtime takes a component's shape (its name, kind and routing)
+  only when it starts: its kernel routes by it for good. A restarted child
+  describing another kind is refused `ANGZARR_REASON_DESCRIPTOR_NO_KIND`,
+  and one describing another component of its kind (another name, or a
+  policy's, projector's or process manager's other routing)
+  `ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`; the child is stopped and
+  the component stays registered as its first child described it (C-1128).
+  A distributed coordinator instead takes a reconnected business process's
+  new description: "Each successful answer replaces the descriptor the
+  coordinator held, so a business process restarted on a new build is
+  re-described before it is delivered to" (`component-registration.md`
+  §4; 14.10: "each successful answer replaces the held descriptors";
+  C-0563). It holds the answer to `component-descriptors.md` §4's rules,
+  so an upcaster's kind from a business process is still refused
+  (14.155), but never compares it with the descriptor it held (C-1127).
+  That is a divergence, which the embedded runtime tags on C-1127.
+- **The coordinator** (AGGREGATE_NOT_REGISTERED ruled a misconfiguration:
+  the host's own code asks for an aggregate it never registered):
+  - `ANGZARR_REASON_POSITIONS_NOT_ATOMIC` (61; `component`): a policy or
+    process manager subscribed with positions not written in its outputs'
+    write (kept in memory): a position kept apart sends its outputs twice,
+    or loses them, after a crash (`bus-interface.md` §17). Every runtime
+    with a bus subscription: §17's distributed parity.
+  - `ANGZARR_REASON_STORE_NO_OUTBOX` (62; `component`): a component whose
+    outputs go through the outbox (a process manager, 14.118) over a store
+    that keeps none, refused at start and at every call over that store.
+  - `ANGZARR_REASON_AGGREGATE_NOT_REGISTERED` (63; `aggregate`): a read or
+    step of an aggregate the host's own code asks of its coordinator, by
+    the aggregate's type, while it is not registered. Not a caller's input
+    for an unknown aggregate (that caller's malformed input), and not
+    `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` (a policy's output).
+- **The runtime's host** (what starts a runtime in a process):
+  - `ANGZARR_REASON_NO_EXECUTOR` (64; no args): a runtime given no
+    executor for its tasks, and none around it to take (ruled: a launcher
+    started outside any runtime is this key too). angzarr starts no
+    runtime, thread or task of its own, so every runtime's host hands it
+    one: angzarr-embedded's application and child launcher, and a
+    distributed coordinator's process alike.
+  - `ANGZARR_REASON_CONFIG_INVALID` (65; `path`, `cause`): a configuration
+    that does not load. The reader's own error rides as the `cause`, as a
+    store's rides `ANGZARR_REASON_STORE_UNAVAILABLE`: the refusal is the
+    key; the reader names where. A file that cannot be read is an I/O
+    failure.
+  - `ANGZARR_REASON_CONFIGURED_NOT_REGISTERED` (66) and
+    `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED` (67; each `component`,
+    `component_kind`): the configuration and the registry held to each
+    other at start, both ways.
+  - `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE` (68; `component`,
+    `component_kind`): a component exposed to callers that is not an
+    aggregate, which alone takes calls from outside.
+  - `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` (75) and
+    `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT` (76; each `component`,
+    `aggregate`): a policy the configuration lists whose input aggregate,
+    or output aggregate, no component the configuration lists has (the
+    output also not declared elsewhere): it would never run, or nothing
+    could route its outputs. Found by `angzarr lint app` before the build,
+    and keyed for a host that checks so at start. No existing key fits:
+    `ANGZARR_REASON_REMOTE_SOURCE` is an input declared elsewhere, not
+    absent; `ANGZARR_REASON_NO_INPUT_AGGREGATE` a descriptor naming none;
+    and `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`, the same wiring
+    met at one reaction's output, names that output (`aggregate`,
+    `command_type`) as its dead letter needs, where this names the
+    declaration the operator fixes; one key keeps one arg set (14.88).
+- **The coordinators' gRPC server**, in either runtime, refusing to bind:
+  `ANGZARR_REASON_LISTENER_NOT_LOOPBACK` (69; `address`), a listener
+  declared loopback on an address that is not, so no request from the
+  network arrives as loopback; `ANGZARR_REASON_LISTENER_TLS_ON_UNIX_SOCKET`
+  (70; `path`); `ANGZARR_REASON_LISTENER_TLS_INVALID` (71; `ext_err_txt`),
+  a TLS configuration its library refuses;
+  `ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO` (72; no args), a maximum
+  connection age with no grace for the calls in flight;
+  `ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY` (73; `path`). A live
+  listener on the path, or a file there that is no socket, is the
+  system's state, not one of these.
+- **A client's credential:** `ANGZARR_REASON_BEARER_NOT_TEXT` (74; no
+  args: a secret is never in a key), a bearer secret an `authorization`
+  header cannot carry, refused when the client is built.
+- **Launching a child** (EmbeddedReason, whatever runs a child process,
+  before any child starts): `EMBEDDED_REASON_LANGUAGE_NOT_LOADED` (5;
+  `component`, `language`, `loaded`), `EMBEDDED_REASON_NO_LAUNCH` (6;
+  `component`, `language`), a language with no default launch command
+  and none given; `EMBEDDED_REASON_LAUNCH_EMPTY` (7; `component`), a
+  launch command with no program; `EMBEDDED_REASON_SOCKET_DIR_TOO_LONG`
+  (8; `socket_dir`, `max_bytes`), a socket directory too long for a
+  socket name in it to fit the protocol's 103-byte limit
+  (`child-protocol.md` §1). `child-protocol.md` §7's "a host's other
+  failures are its own" now holds for what is no misconfiguration only.
+- **Reused, the meaning the same:**
+  - `ANGZARR_REASON_DESCRIPTOR_NO_KIND` for a component registered in
+    process as one kind and given another kind's descriptor, for a child
+    described as another kind than its configuration names, and for a
+    restarted child described as another kind than its first: 14.155
+    made a real kind its coordinator does not take from what answered this
+    key's, keeping none of its own; a registration that names the kind is
+    what answered. The registered and described kinds are not args (ruled
+    acceptable, as 14.155 accepted it): the operator reads them from the
+    registration and the descriptor.
+  - `ANGZARR_REASON_DUPLICATE_COMPONENT` for two components listed under
+    one name in a runtime's configuration, naming it as both `registered`
+    and `refused`: 14.65 already keys a name registered twice so, and a
+    name listed twice is the same name for two components; `angzarr lint
+    app` answers it for a name the configuration lists twice. Its English
+    now reads for a runtime's name as well as a router's one component.
+  - `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE` for an upcaster a
+    configuration lists with no aggregate to upcast (`component_kind`
+    COMPONENT_KIND_UPCASTER): "a { $component_kind } names no aggregate",
+    whether a descriptor or a configuration says so.
+  - `ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE` for an upcaster a
+    configuration lists for an aggregate not registered there: §9.3's
+    condition exactly, "an upcaster given for an aggregate which no
+    component here handles".
+- **The build tools' lints, on the host's keys** (ruled; angzarr-codegen's
+  application lint, run by `angzarr lint app`, scaffolding and
+  angzarr-build): a component the configuration lists that no protos
+  declare is `ANGZARR_REASON_COMPONENT_NOT_DECLARED`; a name listed twice
+  `ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate or process manager
+  the protos declare that the configuration does not list
+  `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED` (the protos declare what the
+  host would register); an `expose` on what is not an aggregate
+  `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a language with no launch, and
+  none given, `EMBEDDED_REASON_NO_LAUNCH`; a launch with no program
+  `EMBEDDED_REASON_LAUNCH_EMPTY`; a configuration that does not load
+  `ANGZARR_REASON_CONFIG_INVALID` (the same reader the host loads it
+  with); a policy's absent input or output aggregate, the two keys above.
+  The kind a lint names beside a component that is not the key's arg is
+  dropped, as the kinds are for DESCRIPTOR_NO_KIND.
+- **The protos' own refusals, keyed** (ruled). The protos are a
+  component's declarations, so what the generator refuses in them
+  (`component-options.md` §14: angzarr-codegen's markup refusals, answered
+  by `angzarr lint`, generation and angzarr-build) is a misconfiguration,
+  under the key a runtime answers for the same condition: a policy
+  declaring no output_aggregate is
+  `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`; one component_name for two
+  components `ANGZARR_REASON_DUPLICATE_COMPONENT` (the name as both
+  args); a component with no kind arm `ANGZARR_REASON_DESCRIPTOR_NO_KIND`;
+  in a generation of policies alone, a source or output aggregate no
+  component owns `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
+  `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`. A condition no runtime meets,
+  or one only part of an existing key fits, has a key of its own for the
+  exact condition (`reason-keys.md` §13; each INTERNAL):
+  - `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED` (77; `message`,
+    `type_name`): a declaration naming a type the protos do not declare as
+    what it takes (an input's component, an emitted event, a refusal).
+    Not `ANGZARR_REASON_COMPONENT_NOT_DECLARED`, whose `component` is a
+    component name a registration or configuration gives; this names a
+    message by its type name, and the declaration that names it.
+  - `ANGZARR_REASON_ROOT_FIELD_UNUSABLE` (78; `message`, `field`): a
+    (root) mark no root derives from (C-1102's one condition: the field's
+    type, a second mark, a mark on what is no input).
+  - `ANGZARR_REASON_COMPONENT_NAME_INVALID` (79; `message`,
+    `component_name`): an empty or ill-formed component_name.
+  - `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT` (80; `component`,
+    `component_kind`): an event handler naming no event. Only part of
+    `ANGZARR_REASON_NO_INPUT_AGGREGATE` fits: that key is a descriptor's
+    empty sources, a policy's or a projector's only, where this is the
+    declaration they derive from, a process manager's too.
+  - `ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT` (81; `event_type`,
+    `component`, `aggregate`), `ANGZARR_REASON_EVENT_FOLDED_TWICE` (82;
+    `event_type`, `first`, `second`) and
+    `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN` (83; `component`, `event_type`):
+    an event's owner, which no descriptor names.
+  - `ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED` (84; `component`,
+    `starting_type`) and `ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER` (85;
+    `message`, `component`, `input_kind`): a process manager takes events
+    only.
+  - `ANGZARR_REASON_COMMAND_AND_FACT` (86; `message`).
+  - `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE` (87; `message`, `package`,
+    `aggregate_package`): a command, fact or refusal outside its
+    aggregate's package (14.154), a refusal of another aggregate
+    included, since another aggregate's message is in another package.
+  - `ANGZARR_REASON_SENDS_NOT_INPUT` (88; `component`, `output_type`): a
+    sends entry the handler may not send. Not
+    `ANGZARR_REASON_UNDECLARED_OUTPUT`, an answer's output missing from
+    the sends.
+  - `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT` (89; `event_type`,
+    `other_type`), `ANGZARR_REASON_COMMUTING_ONE_SIDED` (90; `event_type`,
+    `other_type`, `declaration`) and
+    `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` (91; `event_type`,
+    `component`): the commuting rules (14.122; Q8).
+- **The generator's proto-shape refusals, keyed** (ruled). A refusal of
+  the names and types the generated code derives from the protos is a
+  refusal of what was declared, so each is keyed as the markup's are
+  (`reason-keys.md` §13.16 to §13.22; each INTERNAL):
+  - `ANGZARR_REASON_GENERATED_NAME_TAKEN` (92; `name`, `first`,
+    `second`): two declarations for which the generated code takes one
+    name: two types, a type and a name generated for another (a oneof's
+    choice, an id type, a command's refusal choice, a component's
+    interface), or two policies' generated items. One condition however
+    the name arises, so one key.
+  - `ANGZARR_REASON_NAME_RESERVED` (93; `message`, `name`): a generated
+    name the runtime's own types hold. Not GENERATED_NAME_TAKEN: no
+    second declaration takes it.
+  - `ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE` (94; `message`, `field`): a
+    flattened JSON field that is no singular message field written as an
+    object (angzarr-build's io.angzarr.codegen.v1 json_flatten).
+  - `ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED` (95; `message`, `field`,
+    `type_name`): a well-known type the generated code does not map.
+  - `ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED` (96; `enum_name`,
+    `value`).
+  - `ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX` (97; `message`,
+    `suggested_name`): a state message not ending in State, whose
+    interface would take its name.
+  - `ANGZARR_REASON_HANDLER_KIND_MISMATCH` (98; `message`, `input_kind`,
+    `handler_kind`): a hand-written handler routed as the other kind than
+    its message's option (14.110), found by the scaffold completing it
+    (C-0877).
+  What the generator refuses that is no declaration keeps its
+  implementation's code: a descriptor set protoc could not have written
+  (protoc's or the tool's failure, not the protos'); a build script's or
+  scaffold's request (a file not in the set, a package with no Rust path
+  mapped, a component to scaffold the protos do not declare, snapshots
+  asked of a component with no state), which is the request's fault, the
+  declarations being as they are; and a hand-written file with no
+  implementation for the scaffold to complete, which is the code's
+  state.
+- **A refusal that wraps another** (a host's descriptor refused by the
+  registry; a build that failed for its lints) is answered under the key
+  it wraps, each lint under its own, never a code of the wrapper's own:
+  the key names the misconfiguration, and the wrapper only says where it
+  was met.
+- **Why.** The ruling. Under a crate's own code a misconfiguration had a
+  different name in each runtime and none in the spec, so a tool or an
+  alert could key off it in one runtime only, and some had no English in
+  any catalog.
+- Aligns with: Kubernetes' API server, which answers an object it will not
+  admit with one Status of reason `Invalid` whose causes each name a field
+  and a cause type (`FieldValueRequired`, `FieldValueNotSupported`), the
+  same for every client and every tool; and Spring Boot's failure
+  analysers, which turn a failed start (a port already bound, a bean it
+  cannot wire) into one described failure and the action that fixes it.
+- Cost: none on the wire (keys are added, none renamed or removed); every
+  runtime's misconfiguration codes move to these keys, and their args to
+  the keys' names.
+- Scenarios C-0792 amended (the key named), C-1126 (a child of another
+  kind), C-1127 (a distributed coordinator takes a reconnected business
+  process's new routing) and C-1128 (an embedded host refuses a restarted
+  child describing another component); the codegen tier's refusals name
+  their keys (C-0582, C-0626, C-0627, C-0855, C-0857, C-0859, C-0865,
+  C-0877, C-0879, C-1037, C-1039 to C-1041, C-1043, C-1049, C-1050,
+  C-1070, C-1102, C-1111); 14.65 amended (the boundary); `reason-keys.md` §1, §2,
+  §8.12, §9.3, §9.6, §10, §10.5, §10.15, §10.16, §10.40 to §10.58, §11,
+  §11.5 to §11.8 and §13, `child-protocol.md` §1, §7 and §8,
+  `bus-interface.md` §17, `component-descriptors.md` §4,
+  `component-options.md` §14; `scripts/check_reason_keys.py` pins the
+  forty-six keys, their statuses and args, and EmbeddedReason's eight
+  exactly.

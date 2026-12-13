@@ -38,7 +38,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   (103 usable), Linux 108 (107 usable), so 103 is the longest path every
   platform a host or child may run on accepts (decision 14.108); a
   host refuses a socket directory too long to hold the names it
-  gives.
+  gives (`EMBEDDED_REASON_SOCKET_DIR_TOO_LONG`, section 7; decision
+  14.157).
 - Before launching, the host removes any file already at that path (a stale
   socket from an earlier child).
 - The child MUST listen on exactly that path. The host chose it, so the
@@ -108,12 +109,24 @@ the child's name in the host's configuration.
 | `EMBEDDED_REASON_CHILD_EXIT_STATUS` | INTERNAL | `component`, `exit_code` | it exited on its stdin's end with a status other than 0 (section 5) |
 | `EMBEDDED_REASON_CHILD_NOT_EXITED` | INTERNAL | `component`, `ended` | it did not exit by itself on its stdin's end within its grace (section 5); `ended` how it did: `signalled`, `terminated`, `killed` or `not-running` |
 | `EMBEDDED_REASON_PROBE_INPUT` | INVALID_ARGUMENT | `component`, `kind` | a probe given an input a child of its kind (`aggregate`, `policy`, `projector`) does not handle; nothing is sent |
+| `EMBEDDED_REASON_LANGUAGE_NOT_LOADED` | INTERNAL | `component`, `language`, `loaded` | its configuration names a language the host has not loaded (`loaded`, the languages it has, comma-separated) |
+| `EMBEDDED_REASON_NO_LAUNCH` | INTERNAL | `component`, `language` | its language has no default launch command, and its configuration gives none |
+| `EMBEDDED_REASON_LAUNCH_EMPTY` | INTERNAL | `component` | its configuration gives a launch command with no program in it |
+| `EMBEDDED_REASON_SOCKET_DIR_TOO_LONG` | INTERNAL | `socket_dir`, `max_bytes` | the host's socket directory is too long for a socket name in it to fit the path limit (section 1): at most `max_bytes` bytes |
 
 The first fails a host's start of the child, which then stops it
 (section 5). The two shutdown keys are a probe's: a host stopping its
-children reports how each ended rather than refusing one. A host's other
-failures (a launch command that cannot start, a socket it cannot connect
-to) are its own, under codes of its own.
+children reports how each ended rather than refusing one. The last four
+are misconfigurations, refused before any child starts (decision 14.157),
+as are core's a host meets: a child described as another kind than its
+configuration names (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
+component of its kind (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
+`angzarr lint app` answers `EMBEDDED_REASON_NO_LAUNCH` and
+`EMBEDDED_REASON_LAUNCH_EMPTY` for the same configuration before the
+build. A host's failures of the machine around it, which are no
+misconfiguration (a launch program not found or that cannot start, a
+socket directory not private to its owner, a socket it cannot connect
+to), are its own, under codes of its own.
 
 ## 8. Supervision
 
@@ -135,7 +148,16 @@ Once a child has reported SERVING (section 2), its host supervises it
 - **The grace, and a restart.** A child unhealthy for its whole grace,
   unbroken, is restarted: the host stops it (section 5), launches a new
   child, and waits for it to report SERVING and describes it as it did the
-  first.
+  first. The host takes its component's shape only when it starts, so the
+  new child is held to the first child's description: one described as
+  another kind (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
+  component of its kind, another name or other routing
+  (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`), is refused and stopped,
+  and the component stays registered as the first child described it. A
+  distributed coordinator takes a reconnected business process's new
+  description instead ([component-registration.md](component-registration.md)
+  §4; C-1127), a divergence the embedded runtime tags on C-1127 (C-1128;
+  decision 14.157).
   The host judges the grace when it sees the child's health, so the
   restart comes at the first check, or watch report, at or after the
   grace's end.

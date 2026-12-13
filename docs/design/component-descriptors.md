@@ -126,7 +126,18 @@ that has:
   or not its component's, or whose rules do not end in its component's
   current types ([upcasting.md](upcasting.md) §8).
 
-The coordinator owns every descriptor check.
+The coordinator owns every descriptor check. Where a runtime knows its
+component before it reads the descriptor (a registration in process, by
+the component's type or by its generated descriptor's name; a host's
+child, by its configuration and its first description), it holds the
+descriptor to that component too, each refusal a refusal to register
+(decision 14.157): a name no generated descriptor declares
+(`ANGZARR_REASON_COMPONENT_NOT_DECLARED`), a generated descriptor that does
+not decode (`ANGZARR_REASON_DESCRIPTOR_UNDECODABLE`), another kind than
+the component's (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), and another
+component of its kind: another aggregate, output aggregate or sources, or
+a restarted child's other name or routing
+(`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
 
 rules_version is the business binary's full version, baked in when it is
 built: the same value the component reports on every answer. Because the

@@ -462,6 +462,55 @@ gathered; each is stated in its section.
     - a consumer an application lists but does not have (§8).
 ```
 
+Each generation failure is refused under a reason key, the protos being
+a component's declarations (decision 14.157;
+[reason-keys.md](reason-keys.md) §13): a type reference that names no
+message, or a command's component that is no component,
+`ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; an empty or ill-formed
+component_name, `ANGZARR_REASON_COMPONENT_NAME_INVALID`; two components
+with one name, `ANGZARR_REASON_DUPLICATE_COMPONENT`; a component with no
+kind arm, `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; a policy declaring no
+output_aggregate, `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`; an event
+handler naming no event, `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT`; a
+consumed event with no owner and no override,
+`ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`; an override on an owned event,
+`ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT`; an event folded twice,
+`ANGZARR_REASON_EVENT_FOLDED_TWICE`; both (command) and (fact),
+`ANGZARR_REASON_COMMAND_AND_FACT`; a command or fact naming a process
+manager, `ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER`; a command, fact or
+refusal outside its aggregate's package, a refusal of another aggregate
+included, `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE`; an unresolved
+refuses type, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; a starting type
+the PM does not handle, `ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED`; a
+sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; the three
+commuting rules, `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`,
+`ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` and
+`ANGZARR_REASON_COMMUTING_ONE_SIDED`; a (root) mark no root derives from,
+`ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; in a generation of policies alone,
+a source or output aggregate no component owns,
+`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
+`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`; and a hand-written handler
+routed as the other kind than its message's option (§7; decision
+14.110), `ANGZARR_REASON_HANDLER_KIND_MISMATCH`. The names and types the
+generated code derives from the protos are refused under keys too
+([reason-keys.md](reason-keys.md) §13.16 to §13.22).
+
+`angzarr lint app` answers each lint under the reason key a runtime's
+host answers for the same condition at start (decision 14.157;
+[reason-keys.md](reason-keys.md) §10): a component the configuration
+lists that the protos do not declare,
+`ANGZARR_REASON_COMPONENT_NOT_DECLARED`; one name listed twice,
+`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate or process manager the
+protos declare that the configuration does not list,
+`ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is not an
+aggregate, `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input
+or output aggregate no listed component has,
+`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
+`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`; a configuration that does not
+load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch and none
+given, `EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
+`EMBEDDED_REASON_LAUNCH_EMPTY`.
+
 ## 15. Root fields
 
 (io.angzarr.v1.root) marks the ONE field of a command or fact message

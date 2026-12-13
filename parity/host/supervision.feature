@@ -106,6 +106,39 @@ Feature: Child supervision - how a host keeps its children healthy
       | answers every health Check NOT_SERVING        | NOT_SERVING |
       | never listens on the path                     | none        |
 
+  @C-1126
+  Scenario: A child describing itself as another kind than its configuration names fails its start
+    # Decision 14.157: a host registers a child as the component its
+    # configuration names, so a child describing another kind is not that
+    # component. It is refused under the spec's key, as every runtime
+    # refuses a misconfiguration (decision 14.65), and nothing is
+    # delivered to it.
+    Given a host starting a child configured as an aggregate component for aggregate "order"
+    And the child describes itself as a policy
+    When the host starts the child
+    Then the host fails the start with reason ANGZARR_REASON_DESCRIPTOR_NO_KIND
+    And the failure's args are component "order"
+    And the host has stopped the child and removed the socket file at the path it chose
+
+  @C-1128
+  Scenario: A restarted child describing another component than the first child is refused
+    # Decision 14.157: a host takes its component's shape only when it
+    # starts, since everything it routes is routed by that shape, so a
+    # restarted child is held to the first child's description. One
+    # describing another component of its kind is refused under the spec's
+    # key and stopped, and the component stays registered as the first
+    # child described it. A distributed coordinator takes the new
+    # description instead (C-1127), a divergence the embedded runtime tags.
+    Given a host supervising a child serving an aggregate component for aggregate "order"
+    And the child's health reports NOT_SERVING
+    And every child launched after it describes itself as aggregate "invoice"
+    When the grace passes, a check at a time
+    Then the host has stopped the child and launched another
+    And the host refuses the new child with reason ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT
+    And the failure's args are component "order" and component_kind "COMPONENT_KIND_AGGREGATE"
+    And the host has stopped the new child
+    And aggregate "order" stays registered as the first child described it
+
   @C-0870
   Scenario: A child that exits before it reports SERVING fails its start
     Given a host starting a child serving an aggregate component for aggregate "order"

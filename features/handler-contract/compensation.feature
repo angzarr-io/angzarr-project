@@ -71,15 +71,16 @@ Feature: Compensation - a process manager's rollback, kept by the client library
     # Decision 14.74, the owner's rulings 6 and Q10: which event undoes which
     # step is known only in code, so the library checks at startup, when the
     # step is registered. An undo targeting a command is refused, not
-    # warned of (decision 14.83).
+    # warned of (decision 14.83), under the spec's key, as every
+    # misconfiguration is in every client library (decision 14.157).
     Given "reserve stock" is registered with an undo that sends <target>
     When the shipment process manager starts
     Then <outcome>
 
     Examples:
-      | target                           | outcome                                                                                                                      |
-      | "test.compensation.ReleaseStock" | registration succeeds                                                                                                        |
-      | "test.compensation.RestockItems" | registration is refused, naming the step "reserve stock" and its undo's target, the command "test.compensation.RestockItems" |
+      | target                           | outcome                                                                                                                                                                      |
+      | "test.compensation.ReleaseStock" | registration succeeds                                                                                                                                                        |
+      | "test.compensation.RestockItems" | registration is refused with reason ANGZARR_REASON_UNDO_TARGETS_COMMAND, naming the step "reserve stock" and its undo's target, the command "test.compensation.RestockItems" |
 
   # C-0793 (a refused undo recorded as CompensationFailed) and C-0796 (that
   # handling succeeding, nothing dead-lettered) are retired: an undo's target
