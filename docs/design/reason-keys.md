@@ -16,7 +16,8 @@ per layer, in the package of that layer.
   io.angzarr.v1.AngzarrReason (reasons.proto): core's keys,
       ANGZARR_REASON_*, whichever core component raises them: the client
       library's router and its component host (in every language), core's
-      coordinator and the angzarr-embedded kernel.
+      coordinator and the angzarr-embedded kernel, and the generator for
+      the protos' own declarations (§13).
   io.angzarr.transport.embedded.v1.EmbeddedReason
       (transport/embedded/v1/reasons.proto): EMBEDDED_REASON_*, the
       local-process transport's (decision 14.64).
@@ -41,11 +42,12 @@ travels.
 A misconfiguration is something wrong in what a host, or its
 configuration, declares (its components and their wiring, its
 registrations, its listeners, its executor, its children's launch), found
-before what it declares serves. Every one is refused under a key, in every
-runtime alike, and a build tool that finds the same condition before the
-build (`angzarr lint app`) answers the same key, so a host, a tool or an
-alert keys off one name wherever it was found (decisions 14.65 and
-14.157). A failure of the machine around the host is no misconfiguration:
+before what it declares serves. The protos are a component's
+declarations, so what is wrong in them is one too. Every one is refused
+under a key, in every runtime alike, and a build tool that finds the same
+condition before the build (the generator, `angzarr lint`,
+`angzarr lint app`) answers the same key, so a host, a tool or an alert
+keys off one name wherever it was found (decisions 14.65 and 14.157). A failure of the machine around the host is no misconfiguration:
 a configuration file that cannot be read, a launch program that is not
 found or cannot be spawned, a socket directory that is not private to its
 owner, a socket already in use, a store whose migrations are pending or
@@ -216,7 +218,8 @@ the router (C-0579; decision 14.44, amended). A runtime that holds many
 components (angzarr-embedded's registry, and its host's configuration)
 answers it for one name registered, or listed, twice, naming that name as
 both (decisions 14.65 and 14.157), as `angzarr lint app` does for a name
-an application's configuration lists twice.
+an application's configuration lists twice, and the generator for one
+component_name two components of the protos declare (C-1039).
 
 ## 9. Core keys raised by the component host
 
@@ -304,7 +307,9 @@ Readiness.
 
 ### 10.5 `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`
 
-A policy's descriptor with no output aggregate. Readiness.
+A policy's descriptor with no output aggregate. Readiness. The generator
+refuses a policy declaring none with it, before the descriptor is
+generated (C-0582; decision 14.157).
 
 ### 10.6 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 
@@ -430,9 +435,10 @@ a component registered in process as one kind and given another kind's
 descriptor (a policy by an aggregate's), and a host's child described as
 another kind than its configuration names, or a restarted child
 described as another kind than its first, are refused this key, as a
-refusal to register (decision 14.157; with 14.155, a real kind that does
-not match is this key's, and has none of its own). A descriptor of the
-right kind and another component is
+refusal to register; the generator refuses a component declaring no kind
+arm with it, before the build (decision 14.157; with 14.155, a real kind
+that does not match is this key's, and has none of its own). A
+descriptor of the right kind and another component is
 ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT (§10.42).
 
 ### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`
@@ -811,7 +817,11 @@ A policy (`component`) an application's configuration lists, whose input
 aggregate (`aggregate`) no component the configuration lists has: no
 event of it is ever written for the policy to react to, so the policy
 would never run. Raised by `angzarr lint app` before the build, and by a
-runtime's host that checks its configuration so at start. An input
+runtime's host that checks its configuration so at start; the generator
+raises it, and §10.58, for a generation of policies alone whose
+descriptor set has no aggregate or process manager owning the policy's
+input, or output, aggregate ([component-options.md](component-options.md)
+§14). An input
 aggregate the configuration declares elsewhere is
 ANGZARR_REASON_REMOTE_SOURCE (§9.5); a descriptor naming none is
 ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14). Decision 14.157.
@@ -943,3 +953,122 @@ for it filled and it was dropped. No args. The call ends
 RESOURCE_EXHAUSTED. Class: by its status. The drop is lossless: the
 subscriber subscribes again from its own cursors. Not a dead letter's
 reason: nothing is queued for a subscriber. (Decision 14.134.)
+
+## 13. Core keys raised by the generator
+
+The generator (angzarr-cli's `angzarr lint` and generation, angzarr-build
+in a build script) refuses the protos' own declarations that the
+contract forbids ([component-options.md](component-options.md) §14). The
+protos are a component's declarations, so each refusal is a
+misconfiguration under a key (decision 14.157): INTERNAL, before anything
+is generated, fixed in the protos. Where a runtime refuses the same
+condition, the generator answers that key: a policy with no output
+aggregate (§10.5), one component_name for two components (§8.12), a
+component with no kind arm (§10.15), and in a generation of policies
+alone a policy's input or output aggregate that no component owns
+(§10.57, §10.58). The keys below are the conditions only the generator
+sees, each in its section of component-options.md; their scenarios are
+features/codegen/component_options.feature.
+
+### 13.1 `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`
+
+A declaration on `message` naming a type (`type_name`) that the
+descriptor set does not declare as what the declaration takes: an
+input's component that is no component (§6), an emitted event or a
+refusal that is no message (§2, §11). An (event) entry's component
+outside the generation is a reference, skipped with a warning, never
+this (§8). C-0627.
+
+### 13.2 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`
+
+A (root) mark on a field (`field`) of `message` that no root derives from
+(§15): a field of another type than string or io.angzarr.v1.UUID, a
+repeated or map field, a oneof member, a second marked field of one
+message, or a mark on a message that is neither a command nor a fact.
+C-1102.
+
+### 13.3 `ANGZARR_REASON_COMPONENT_NAME_INVALID`
+
+A component anchored on `message` whose component_name
+(`component_name`) is empty or ill-formed: lower-case ASCII letters,
+digits and "-", starting with a letter (§3; decision 14.87). C-0859.
+
+### 13.4 `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT`
+
+An event handler (`component`; `component_kind`, a policy, a projector or
+a process manager) whose (event) entries name no event: its sources are
+derived from the events it names, so it would handle nothing (§4;
+decision 14.78). Not ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14), a
+descriptor's empty sources, which is a policy's or a projector's only.
+C-0855.
+
+### 13.5 `ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT`
+
+An (event) entry of `component` overriding the source aggregate
+(`aggregate`) of an event (`event_type`) whose owner is in the descriptor
+set: the override is for an owner outside it only (§8; decision 14.78).
+C-0857.
+
+### 13.6 `ANGZARR_REASON_EVENT_FOLDED_TWICE`
+
+An event (`event_type`) folded by two stateful components (`first`,
+`second`): two aggregates, or, when no aggregate folds it, two process
+managers each naming it as its own. An event has one owner (§4). C-1037.
+
+### 13.7 `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`
+
+An event (`event_type`) that a policy or projector (`component`) names,
+with no owner in the descriptor set and no aggregate override on its
+entry: its source is unknown (§4). C-0879.
+
+### 13.8 `ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED`
+
+A process manager (`component`) whose starting type (`starting_type`) is
+no event it handles: it takes events only, so it starts from one (§9;
+decision 14.118). C-1040.
+
+### 13.9 `ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER`
+
+A command or a fact (`message`; `input_kind`, `command` or `fact`) naming
+a process manager (`component`), which takes events only (§6, §7;
+decision 14.118). C-1041.
+
+### 13.10 `ANGZARR_REASON_COMMAND_AND_FACT`
+
+A message (`message`) carrying both (command) and (fact): a message is a
+command or a fact, never both (§7; decision 14.91). C-0865.
+
+### 13.11 `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE`
+
+A command, a fact or a refusal (`message`) declared in a package
+(`package`) other than its aggregate's (`aggregate_package`): an
+aggregate's inputs and refusals are its own contract, generated in its
+own package (§6, §7, §11; decision 14.154). A refusal of another
+aggregate is in another package, so it is this key. C-1111, C-0626.
+
+### 13.12 `ANGZARR_REASON_SENDS_NOT_INPUT`
+
+An event handler (`component`) whose sends lists a type (`output_type`)
+that is no command or fact it may send: no aggregate's, or, for a
+policy, not its output aggregate's nor its source's fact (§10; decisions
+14.126, 14.140). Not ANGZARR_REASON_UNDECLARED_OUTPUT (§10.22), an
+answer's output missing from the sends. C-1043.
+
+### 13.13 `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`
+
+An event (`event_type`) declared to commute with a type (`other_type`)
+that is no event of its own aggregate: a window holds the stream's own
+events (§13; decision 14.122). C-1049.
+
+### 13.14 `ANGZARR_REASON_COMMUTING_ONE_SIDED`
+
+An event (`event_type`) declared to commute with another (`other_type`)
+that does not name it back: commuting is symmetric, so both declare the
+pair; `declaration` is the option to add to the other (§13; the owner's
+ruling Q8). C-1070.
+
+### 13.15 `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER`
+
+A commuting pair declared on an event (`event_type`) that a process
+manager (`component`) folds: conflict modes are an aggregate's (§13;
+decision 14.122). C-1050.

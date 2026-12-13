@@ -7294,9 +7294,9 @@ owner's rulings on its escalations, the same day. Follows 14.64 (a key
 lives in the package whose code raises it), 14.65 (one misconfiguration
 validator, on the spec's keys; amended here) and 14.155 (a kind a
 coordinator does not take is `ANGZARR_REASON_DESCRIPTOR_NO_KIND`).
-Twenty core keys, appended to AngzarrReason as 57 to 76, and four of the
-local-process transport's, appended to EmbeddedReason as 5 to 8; four
-existing keys answer cases they already name.
+Thirty-five core keys, appended to AngzarrReason as 57 to 91, and four of
+the local-process transport's, appended to EmbeddedReason as 5 to 8;
+existing keys answer the cases they already name.
 - **What a misconfiguration is** (ruled). Something wrong in what a host,
   or its configuration, DECLARES (its components and their wiring, its
   registrations, its listeners, its executor, its children's launch),
@@ -7495,6 +7495,63 @@ existing keys answer cases they already name.
   with); a policy's absent input or output aggregate, the two keys above.
   The kind a lint names beside a component that is not the key's arg is
   dropped, as the kinds are for DESCRIPTOR_NO_KIND.
+- **The protos' own refusals, keyed** (ruled). The protos are a
+  component's declarations, so what the generator refuses in them
+  (`component-options.md` §14: angzarr-codegen's markup refusals, answered
+  by `angzarr lint`, generation and angzarr-build) is a misconfiguration,
+  under the key a runtime answers for the same condition: a policy
+  declaring no output_aggregate is
+  `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`; one component_name for two
+  components `ANGZARR_REASON_DUPLICATE_COMPONENT` (the name as both
+  args); a component with no kind arm `ANGZARR_REASON_DESCRIPTOR_NO_KIND`;
+  in a generation of policies alone, a source or output aggregate no
+  component owns `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
+  `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`. A condition no runtime meets,
+  or one only part of an existing key fits, has a key of its own for the
+  exact condition (`reason-keys.md` §13; each INTERNAL):
+  - `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED` (77; `message`,
+    `type_name`): a declaration naming a type the protos do not declare as
+    what it takes (an input's component, an emitted event, a refusal).
+    Not `ANGZARR_REASON_COMPONENT_NOT_DECLARED`, whose `component` is a
+    component name a registration or configuration gives; this names a
+    message by its type name, and the declaration that names it.
+  - `ANGZARR_REASON_ROOT_FIELD_UNUSABLE` (78; `message`, `field`): a
+    (root) mark no root derives from (C-1102's one condition: the field's
+    type, a second mark, a mark on what is no input).
+  - `ANGZARR_REASON_COMPONENT_NAME_INVALID` (79; `message`,
+    `component_name`): an empty or ill-formed component_name.
+  - `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT` (80; `component`,
+    `component_kind`): an event handler naming no event. Only part of
+    `ANGZARR_REASON_NO_INPUT_AGGREGATE` fits: that key is a descriptor's
+    empty sources, a policy's or a projector's only, where this is the
+    declaration they derive from, a process manager's too.
+  - `ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT` (81; `event_type`,
+    `component`, `aggregate`), `ANGZARR_REASON_EVENT_FOLDED_TWICE` (82;
+    `event_type`, `first`, `second`) and
+    `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN` (83; `component`, `event_type`):
+    an event's owner, which no descriptor names.
+  - `ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED` (84; `component`,
+    `starting_type`) and `ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER` (85;
+    `message`, `component`, `input_kind`): a process manager takes events
+    only.
+  - `ANGZARR_REASON_COMMAND_AND_FACT` (86; `message`).
+  - `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE` (87; `message`, `package`,
+    `aggregate_package`): a command, fact or refusal outside its
+    aggregate's package (14.154), a refusal of another aggregate
+    included, since another aggregate's message is in another package.
+  - `ANGZARR_REASON_SENDS_NOT_INPUT` (88; `component`, `output_type`): a
+    sends entry the handler may not send. Not
+    `ANGZARR_REASON_UNDECLARED_OUTPUT`, an answer's output missing from
+    the sends.
+  - `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT` (89; `event_type`,
+    `other_type`), `ANGZARR_REASON_COMMUTING_ONE_SIDED` (90; `event_type`,
+    `other_type`, `declaration`) and
+    `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` (91; `event_type`,
+    `component`): the commuting rules (14.122; Q8).
+  The generator's other refusals are not ruled here: a descriptor set
+  protoc could not have written, the rules of one language's domain
+  layer (its names and the shapes it maps) and a build's or scaffold's
+  inputs keep their codes until a decision keys them.
 - **A refusal that wraps another** (a host's descriptor refused by the
   registry; a build that failed for its lints) is answered under the key
   it wraps, each lint under its own, never a code of the wrapper's own:
@@ -7516,10 +7573,13 @@ existing keys answer cases they already name.
 - Scenarios C-0792 amended (the key named), C-1126 (a child of another
   kind), C-1127 (a distributed coordinator takes a reconnected business
   process's new routing) and C-1128 (an embedded host refuses a restarted
-  child describing another component); 14.65 amended (the boundary);
-  `reason-keys.md` §2, §8.12, §9.3, §9.6, §10, §10.15, §10.16, §10.40 to
-  §10.58, §11 and §11.5 to §11.8, `child-protocol.md` §1, §7 and §8,
+  child describing another component); the codegen tier's refusals name
+  their keys (C-0582, C-0626, C-0627, C-0855, C-0857, C-0859, C-0865,
+  C-0879, C-1037, C-1039 to C-1041, C-1043, C-1049, C-1050, C-1070,
+  C-1102, C-1111); 14.65 amended (the boundary); `reason-keys.md` §1, §2,
+  §8.12, §9.3, §9.6, §10, §10.5, §10.15, §10.16, §10.40 to §10.58, §11,
+  §11.5 to §11.8 and §13, `child-protocol.md` §1, §7 and §8,
   `bus-interface.md` §17, `component-descriptors.md` §4,
   `component-options.md` §14; `scripts/check_reason_keys.py` pins the
-  twenty-four keys, their statuses and args, and EmbeddedReason's eight
+  thirty-nine keys, their statuses and args, and EmbeddedReason's eight
   exactly.

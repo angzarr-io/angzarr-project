@@ -630,4 +630,135 @@ enum AngzarrReason {
     args: ["component", "aggregate"]
     grpc_status: INTERNAL
   }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A declaration on `message` naming a type (`type_name`) the descriptor
+  // set does not declare as one the declaration takes: a component, an
+  // emitted event, a refusal. docs/design/reason-keys.md §13.1.
+  ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED = 77 [(reason) = {
+    args: ["message", "type_name"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A (root) mark on a field (`field`) of `message` that no root derives
+  // from: of another type than string or io.angzarr.v1.UUID, repeated, a
+  // map or a oneof member, a second marked field, or on a message that is
+  // neither a command nor a fact. docs/design/reason-keys.md §13.2.
+  ANGZARR_REASON_ROOT_FIELD_UNUSABLE = 78 [(reason) = {
+    args: ["message", "field"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A component anchored on `message` whose component_name
+  // (`component_name`) is empty or ill-formed.
+  // docs/design/reason-keys.md §13.3.
+  ANGZARR_REASON_COMPONENT_NAME_INVALID = 79 [(reason) = {
+    args: ["message", "component_name"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An event handler (`component`, a `component_kind`) whose declarations
+  // name no event. docs/design/reason-keys.md §13.4.
+  ANGZARR_REASON_EVENT_HANDLER_NO_EVENT = 80 [(reason) = {
+    args: ["component", "component_kind"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An (event) entry of `component` overriding the source aggregate
+  // (`aggregate`) of an event (`event_type`) whose owner is in the set.
+  // docs/design/reason-keys.md §13.5.
+  ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT = 81 [(reason) = {
+    args: ["event_type", "component", "aggregate"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An event (`event_type`) folded by two stateful components (`first`,
+  // `second`). docs/design/reason-keys.md §13.6.
+  ANGZARR_REASON_EVENT_FOLDED_TWICE = 82 [(reason) = {
+    args: ["event_type", "first", "second"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An event (`event_type`) a policy or projector (`component`) names, with
+  // no owner in the set and no aggregate override.
+  // docs/design/reason-keys.md §13.7.
+  ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = 83 [(reason) = {
+    args: ["component", "event_type"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A process manager (`component`) whose starting type (`starting_type`)
+  // is no event it handles. docs/design/reason-keys.md §13.8.
+  ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED = 84 [(reason) = {
+    args: ["component", "starting_type"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A command or a fact (`message`, its `input_kind`) naming a process
+  // manager (`component`), which takes events only.
+  // docs/design/reason-keys.md §13.9.
+  ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER = 85 [(reason) = {
+    args: ["message", "component", "input_kind"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A message (`message`) declared both a command and a fact.
+  // docs/design/reason-keys.md §13.10.
+  ANGZARR_REASON_COMMAND_AND_FACT = 86 [(reason) = {
+    args: ["message"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A command, a fact or a refusal (`message`) declared in a package
+  // (`package`) other than its aggregate's (`aggregate_package`).
+  // docs/design/reason-keys.md §13.11.
+  ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE = 87 [(reason) = {
+    args: ["message", "package", "aggregate_package"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An event handler (`component`) whose sends lists a type (`output_type`)
+  // that is no command or fact it may send.
+  // docs/design/reason-keys.md §13.12.
+  ANGZARR_REASON_SENDS_NOT_INPUT = 88 [(reason) = {
+    args: ["component", "output_type"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An event (`event_type`) declared to commute with a type (`other_type`)
+  // that is no event of its own aggregate. docs/design/reason-keys.md §13.13.
+  ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT = 89 [(reason) = {
+    args: ["event_type", "other_type"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An event (`event_type`) declared to commute with another
+  // (`other_type`) that does not name it back; `declaration` is the option
+  // to add to the other. docs/design/reason-keys.md §13.14.
+  ANGZARR_REASON_COMMUTING_ONE_SIDED = 90 [(reason) = {
+    args: ["event_type", "other_type", "declaration"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // A commuting pair declared on an event (`event_type`) a process manager
+  // (`component`) folds: conflict modes are an aggregate's.
+  // docs/design/reason-keys.md §13.15.
+  ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER = 91 [(reason) = {
+    args: ["event_type", "component"]
+    grpc_status: INTERNAL
+  }];
 }

@@ -16,7 +16,8 @@ Feature: Component declarations - lint warnings and errors
   warnings for declarations that compile but are unlikely to work (a
   warning leaves the exit status unaffected), and errors for declarations
   the contract forbids, which are the generator's own failures (an error
-  fails the run; component-options.md §14).
+  fails the run; component-options.md §14), each under its reason key, as
+  every misconfiguration is (decision 14.157).
 
   @C-0514
   Scenario: A command emitting an event its aggregate has no applier for is a lint warning
@@ -66,7 +67,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And an aggregate component "AuditState" owning aggregate "audit" that folds "order.OrderPlaced"
     When the protos are linted
-    Then lint reports an error naming "order.OrderPlaced" and its two stateful consumers "OrderState" and "AuditState"
+    Then lint reports an error with reason ANGZARR_REASON_EVENT_FOLDED_TWICE naming "order.OrderPlaced" and its two stateful consumers "OrderState" and "AuditState"
     And lint exits with a non-zero status
 
   @C-0517
@@ -83,7 +84,7 @@ Feature: Component declarations - lint warnings and errors
     # one naming none would react to nothing.
     Given <kind> "Idle" that no (event) entry names
     When the protos are linted
-    Then lint reports an error naming "Idle": it names no event
+    Then lint reports an error with reason ANGZARR_REASON_EVENT_HANDLER_NO_EVENT naming "Idle": it names no event
     And lint exits with a non-zero status
 
     Examples:
@@ -112,7 +113,7 @@ Feature: Component declarations - lint warnings and errors
     And a policy "Fulfillment" with output_aggregate "inventory"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
     When the protos are linted
-    Then lint reports an error naming "order.OrderPlaced" and the override on its entry for "Fulfillment"
+    Then lint reports an error with reason ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT naming "order.OrderPlaced" and the override on its entry for "Fulfillment"
     And lint exits with a non-zero status
 
   @C-0858
@@ -133,7 +134,7 @@ Feature: Component declarations - lint warnings and errors
     Given aggregate components owning aggregates "order" and "inventory"
     And a policy "Fulfillment" with no output_aggregate whose (event) entries name "order.OrderPlaced"
     When the protos are linted
-    Then lint reports an error naming "Fulfillment" and its missing output_aggregate
+    Then lint reports an error with reason ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE naming "Fulfillment" and its missing output_aggregate
     And lint exits with a non-zero status
 
   @C-0859
@@ -142,7 +143,7 @@ Feature: Component declarations - lint warnings and errors
     # digits and "-", starting with a letter; no default (decision 14.87).
     Given an aggregate anchored on "order.OrderState" owning aggregate "order" whose component_name is <name>
     When the protos are linted
-    Then lint reports an error naming "order.OrderState" and its component_name
+    Then lint reports an error with reason ANGZARR_REASON_COMPONENT_NAME_INVALID naming "order.OrderState" and its component_name
     And lint exits with a non-zero status
 
     Examples:
@@ -154,11 +155,13 @@ Feature: Component declarations - lint warnings and errors
 
   @C-1039
   Scenario: Two components of one application with one name fail generation
-    # The name seeds derived ids and routing (decisions 14.87, 14.132).
+    # The name seeds derived ids and routing (decisions 14.87, 14.132). It
+    # is refused under the key a runtime answers for a name registered
+    # twice (decision 14.157).
     Given an aggregate anchored on "order.OrderState" whose component_name is "order"
     And a projector anchored on "order.OrderView" whose component_name is "order"
     When the protos are linted
-    Then lint reports an error naming "order.OrderState", "order.OrderView" and the component_name "order"
+    Then lint reports an error with reason ANGZARR_REASON_DUPLICATE_COMPONENT naming the component_name "order"
     And lint exits with a non-zero status
 
   @C-0611
@@ -178,7 +181,7 @@ Feature: Component declarations - lint warnings and errors
     And an aggregate component "OrderState" owning aggregate "order" with command "order.PlaceOrder"
     And "Fulfillment" declares starting_types "order.PlaceOrder"
     When the protos are linted
-    Then lint reports an error naming "Fulfillment" and its starting type "order.PlaceOrder"
+    Then lint reports an error with reason ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED naming "Fulfillment" and its starting type "order.PlaceOrder"
     And lint exits with a non-zero status
 
   @C-1041
@@ -187,7 +190,7 @@ Feature: Component declarations - lint warnings and errors
     Given a process manager "Fulfillment" owning aggregate "fulfillment"
     And the message "fulfillment.<message>" carries <option> naming "Fulfillment"
     When the protos are linted
-    Then lint reports an error naming "fulfillment.<message>" and "Fulfillment": a process manager takes no <kind>
+    Then lint reports an error with reason ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER naming "fulfillment.<message>" and "Fulfillment": a process manager takes no <kind>
     And lint exits with a non-zero status
 
     Examples:
@@ -202,7 +205,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "WalletState" owning aggregate "wallet" in package "wallet"
     And the <kind> "ledger.<message>" of "WalletState" is declared in package "ledger"
     When the protos are linted
-    Then lint reports an error naming "ledger.<message>", its package "ledger" and its aggregate's package "wallet"
+    Then lint reports an error with reason ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE naming "ledger.<message>", its package "ledger" and its aggregate's package "wallet"
     And lint exits with a non-zero status
 
     Examples:
@@ -221,7 +224,7 @@ Feature: Component declarations - lint warnings and errors
     And no aggregate or process manager folds "order.OrderPlaced"
     And the entry for "Fulfillment" has no aggregate override
     When the protos are linted
-    Then lint reports an error naming "Fulfillment" and the event "order.OrderPlaced": it has no owner
+    Then lint reports an error with reason ANGZARR_REASON_EVENT_SOURCE_UNKNOWN naming "Fulfillment" and the event "order.OrderPlaced": it has no owner
     And lint exits with a non-zero status
 
   @C-1042
@@ -247,7 +250,7 @@ Feature: Component declarations - lint warnings and errors
     And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "<type>"
     When the protos are linted
-    Then lint reports an error naming "OrderToInventory" and its sends entry "<type>"
+    Then lint reports an error with reason ANGZARR_REASON_SENDS_NOT_INPUT naming "OrderToInventory" and its sends entry "<type>"
     And lint exits with a non-zero status
 
     Examples:
@@ -326,7 +329,7 @@ Feature: Component declarations - lint warnings and errors
     And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
     And the event "order.ItemAdded" declares it commutes with "<other>"
     When the protos are linted
-    Then lint reports an error naming "order.ItemAdded" and its commuting event "<other>"
+    Then lint reports an error with reason ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT naming "order.ItemAdded" and its commuting event "<other>"
     And lint exits with a non-zero status
 
     Examples:
@@ -342,7 +345,7 @@ Feature: Component declarations - lint warnings and errors
     And the event "order.ItemAdded" declares it commutes with "order.OrderNoteAdded"
     And the event "order.OrderNoteAdded" declares no commuting event
     When the protos are linted
-    Then lint reports an error naming "order.ItemAdded" and "order.OrderNoteAdded": the pair is declared on one side only
+    Then lint reports an error with reason ANGZARR_REASON_COMMUTING_ONE_SIDED naming "order.ItemAdded" and "order.OrderNoteAdded": the pair is declared on one side only
     And the error gives the declaration to add to "order.OrderNoteAdded": option (io.angzarr.v1.commutes_with) = "order.ItemAdded";
     And lint exits with a non-zero status
 
@@ -352,16 +355,19 @@ Feature: Component declarations - lint warnings and errors
     Given a process manager "Fulfillment" owning aggregate "fulfillment" that folds "fulfillment.FulfillmentStarted" and "fulfillment.StockReserved"
     And the event "fulfillment.FulfillmentStarted" declares it commutes with "fulfillment.StockReserved"
     When the protos are linted
-    Then lint reports an error naming "fulfillment.FulfillmentStarted" and "Fulfillment": conflict modes are an aggregate's
+    Then lint reports an error with reason ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER naming "fulfillment.FulfillmentStarted" and "Fulfillment": conflict modes are an aggregate's
     And lint exits with a non-zero status
 
   @C-0626
   Scenario: A refuses type from another aggregate fails generation
+    # Another aggregate's message is in another package (decision 14.154),
+    # so it is a refusal declared outside its aggregate's package
+    # (decision 14.157).
     Given an aggregate component "WalletState" owning aggregate "wallet" with command "wallet.HoldFunds"
     And an aggregate component "TableState" owning aggregate "table" with message "table.SeatNotConfirmable"
     And a command "wallet.HoldFunds" for "WalletState" whose (command).refuses lists "table.SeatNotConfirmable"
     When the protos are linted
-    Then lint reports an error naming "wallet.HoldFunds" and its refuses type "table.SeatNotConfirmable"
+    Then lint reports an error with reason ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE naming the refuses type "table.SeatNotConfirmable", its package "table" and its aggregate's package "wallet"
     And lint exits with a non-zero status
 
   @C-0627
@@ -369,7 +375,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "WalletState" owning aggregate "wallet" with command "wallet.HoldFunds"
     And a command "wallet.HoldFunds" for "WalletState" whose (command).refuses lists "wallet.NoSuchRefusal"
     When the protos are linted
-    Then lint reports an error naming "wallet.HoldFunds" and the unresolved refuses type "wallet.NoSuchRefusal"
+    Then lint reports an error with reason ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED naming "wallet.HoldFunds" and the unresolved refuses type "wallet.NoSuchRefusal"
     And lint exits with a non-zero status
 
   @C-0648
@@ -406,7 +412,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "WalletState" owning aggregate "wallet"
     And the message "wallet.FundsCredited" carries (command) and (fact) naming "WalletState"
     When the protos are linted
-    Then lint reports an error naming "wallet.FundsCredited" and both its options
+    Then lint reports an error with reason ANGZARR_REASON_COMMAND_AND_FACT naming "wallet.FundsCredited" and both its options
     And lint exits with a non-zero status
 
   @C-0876
@@ -522,7 +528,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "InventoryState" owning aggregate "inventory"
     And <declaration>
     When the handler interfaces are generated
-    Then generation fails naming the message and the field
+    Then generation fails with reason ANGZARR_REASON_ROOT_FIELD_UNUSABLE naming the message and the field
 
     Examples:
       | declaration                                                                                     |

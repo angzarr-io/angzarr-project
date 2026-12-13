@@ -107,3 +107,22 @@ ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY = the socket path { $path } names no
 ANGZARR_REASON_BEARER_NOT_TEXT = a bearer secret that is not visible ASCII cannot be carried in a header
 ANGZARR_REASON_INPUT_AGGREGATE_ABSENT = policy "{ $component }" reads the events of aggregate "{ $aggregate }", which no component of the application has, so it would never run: list that aggregate, or unlist the policy
 ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT = policy "{ $component }" sends to aggregate "{ $aggregate }", which no component of the application has, here or declared elsewhere, so its outputs could never be routed: list that aggregate, or unlist the policy
+
+## Raised by the generator for the protos' own declarations (decision
+## 14.157): docs/design/component-options.md §14.
+
+ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED = a declaration on { $message } names { $type_name }, which the protos do not declare as what that declaration takes
+ANGZARR_REASON_ROOT_FIELD_UNUSABLE = field { $field } of { $message } is marked (root), but no root derives from it: mark one string or io.angzarr.v1.UUID field, singular and outside any oneof, of a command or a fact
+ANGZARR_REASON_COMPONENT_NAME_INVALID = the component anchored on { $message } has component_name "{ $component_name }": a name is lower-case ASCII letters, digits and "-", starting with a letter
+ANGZARR_REASON_EVENT_HANDLER_NO_EVENT = { $component_kind } "{ $component }" names no event, so it would handle nothing: name the events it handles
+ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT = the (event) entry for { $event_type } on "{ $component }" overrides its source with aggregate "{ $aggregate }", but its owner is in the protos: remove the override
+ANGZARR_REASON_EVENT_FOLDED_TWICE = event { $event_type } is folded by both "{ $first }" and "{ $second }": an event has one owner
+ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = "{ $component }" names event { $event_type }, which no component of the protos folds and no aggregate override sources
+ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED = process manager "{ $component }" starts from { $starting_type }, which is no event it handles
+ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER = { $message } is a { $input_kind } naming process manager "{ $component }", which takes events only
+ANGZARR_REASON_COMMAND_AND_FACT = { $message } is declared both a command and a fact: declare it one or the other
+ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE = { $message } is declared in package { $package }, not in its aggregate's package { $aggregate_package }
+ANGZARR_REASON_SENDS_NOT_INPUT = "{ $component }" lists { $output_type } in its sends, which is no command or fact it may send
+ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT = event { $event_type } is declared to commute with { $other_type }, which is no event of its own aggregate
+ANGZARR_REASON_COMMUTING_ONE_SIDED = event { $event_type } commutes with { $other_type }, which does not name it back: add { $declaration } to { $other_type }
+ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER = event { $event_type } of process manager "{ $component }" declares a commuting event, but conflict modes are an aggregate's
