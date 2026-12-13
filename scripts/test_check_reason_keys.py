@@ -50,6 +50,8 @@ MISCONFIGURATIONS_14_157 = {
     "ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO": [],
     "ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY": ["path"],
     "ANGZARR_REASON_BEARER_NOT_TEXT": [],
+    "ANGZARR_REASON_INPUT_AGGREGATE_ABSENT": ["component", "aggregate"],
+    "ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT": ["component", "aggregate"],
     "EMBEDDED_REASON_LANGUAGE_NOT_LOADED": ["component", "language", "loaded"],
     "EMBEDDED_REASON_NO_LAUNCH": ["component", "language"],
     "EMBEDDED_REASON_LAUNCH_EMPTY": ["component"],

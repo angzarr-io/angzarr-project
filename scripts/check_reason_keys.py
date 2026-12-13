@@ -98,7 +98,8 @@ EXACT_KEYS = {
 
 # The misconfigurations decision 14.157 keys (the owner's ruling,
 # 2026-12-12: every misconfiguration under a spec key, as 14.65 says), each
-# a refusal to register, subscribe, bind or start, INTERNAL, with its args.
+# a refusal to register, subscribe, bind, start or build, INTERNAL, with its
+# args.
 MISCONFIGURATION_KEYS = {
     "ANGZARR_REASON_UNDO_TARGETS_COMMAND": ["step", "command_type"],
     "ANGZARR_REASON_COMPONENT_NOT_DECLARED": ["component"],
@@ -118,6 +119,8 @@ MISCONFIGURATION_KEYS = {
     "ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO": [],
     "ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY": ["path"],
     "ANGZARR_REASON_BEARER_NOT_TEXT": [],
+    "ANGZARR_REASON_INPUT_AGGREGATE_ABSENT": ["component", "aggregate"],
+    "ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT": ["component", "aggregate"],
     "EMBEDDED_REASON_LANGUAGE_NOT_LOADED": ["component", "language", "loaded"],
     "EMBEDDED_REASON_NO_LAUNCH": ["component", "language"],
     "EMBEDDED_REASON_LAUNCH_EMPTY": ["component"],

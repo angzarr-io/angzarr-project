@@ -120,6 +120,25 @@ Feature: Child supervision - how a host keeps its children healthy
     And the failure's args are component "order"
     And the host has stopped the child and removed the socket file at the path it chose
 
+  @C-1128
+  Scenario: A restarted child describing another component than the first child is refused
+    # Decision 14.157: a host takes its component's shape only when it
+    # starts, since everything it routes is routed by that shape, so a
+    # restarted child is held to the first child's description. One
+    # describing another component of its kind is refused under the spec's
+    # key and stopped, and the component stays registered as the first
+    # child described it. A distributed coordinator takes the new
+    # description instead (C-1127), a divergence the embedded runtime tags.
+    Given a host supervising a child serving an aggregate component for aggregate "order"
+    And the child's health reports NOT_SERVING
+    And every child launched after it describes itself as aggregate "invoice"
+    When the grace passes, a check at a time
+    Then the host has stopped the child and launched another
+    And the host refuses the new child with reason ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT
+    And the failure's args are component "order" and component_kind "COMPONENT_KIND_AGGREGATE"
+    And the host has stopped the new child
+    And aggregate "order" stays registered as the first child described it
+
   @C-0870
   Scenario: A child that exits before it reports SERVING fails its start
     Given a host starting a child serving an aggregate component for aggregate "order"

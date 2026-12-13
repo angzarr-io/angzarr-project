@@ -137,7 +137,9 @@ enum AngzarrReason {
   ANGZARR_REASON_NO_HANDLERS_REGISTERED = 11 [(reason) = {
     grpc_status: INTERNAL
   }];
-  // Raised by the router.
+  // Raised by the router; by a runtime's registry and its host for a name
+  // registered or listed twice, and by `angzarr lint app` for a name its
+  // configuration lists twice (decision 14.157).
   // A second component registered where one (`registered`) already is
   // (`refused`). docs/design/reason-keys.md §8.12.
   ANGZARR_REASON_DUPLICATE_COMPONENT = 12 [(reason) = {
@@ -480,8 +482,9 @@ enum AngzarrReason {
   }];
   // Raised by whatever registers a component by its generated descriptor
   // (the coordinator's registry, the component host), as a refusal to
-  // register.
-  // A component registered by a name (`component`) no generated
+  // register; and by `angzarr lint app`, before the build, for a
+  // component a configuration lists.
+  // A component registered or listed by a name (`component`) no generated
   // descriptor declares. docs/design/reason-keys.md §10.40.
   ANGZARR_REASON_COMPONENT_NOT_DECLARED = 58 [(reason) = {
     args: ["component"]
@@ -534,7 +537,8 @@ enum AngzarrReason {
   ANGZARR_REASON_NO_EXECUTOR = 64 [(reason) = {
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start.
+  // Raised by the runtime's host, as a refusal to start; and by
+  // `angzarr lint app`, before the build.
   // A configuration (at `path`) that does not load; `cause` the reader's
   // error. docs/design/reason-keys.md §10.47.
   ANGZARR_REASON_CONFIG_INVALID = 65 [(reason) = {
@@ -549,15 +553,18 @@ enum AngzarrReason {
     args: ["component", "component_kind"]
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start.
+  // Raised by the runtime's host, as a refusal to start; and by
+  // `angzarr lint app`, before the build, for a stateful component the
+  // protos declare.
   // A component (`component`, a `component_kind`) the application
-  // registered, which its configuration does not list.
-  // docs/design/reason-keys.md §10.49.
+  // registered, or its protos declare, which its configuration does not
+  // list. docs/design/reason-keys.md §10.49.
   ANGZARR_REASON_REGISTERED_NOT_CONFIGURED = 67 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: INTERNAL
   }];
-  // Raised by the runtime's host, as a refusal to start.
+  // Raised by the runtime's host, as a refusal to start; and by
+  // `angzarr lint app`, before the build.
   // A component (`component`, a `component_kind`) exposed to callers that
   // is not an aggregate. docs/design/reason-keys.md §10.50.
   ANGZARR_REASON_EXPOSED_NOT_AGGREGATE = 68 [(reason) = {
@@ -603,6 +610,24 @@ enum AngzarrReason {
   // A bearer secret that an authorization header cannot carry.
   // docs/design/reason-keys.md §10.56.
   ANGZARR_REASON_BEARER_NOT_TEXT = 74 [(reason) = {
+    grpc_status: INTERNAL
+  }];
+  // Raised by `angzarr lint app`, before the build, and by a runtime's host
+  // that checks its configuration so at start.
+  // A policy (`component`) the configuration lists, whose input aggregate
+  // (`aggregate`) no component the configuration lists has.
+  // docs/design/reason-keys.md §10.57.
+  ANGZARR_REASON_INPUT_AGGREGATE_ABSENT = 75 [(reason) = {
+    args: ["component", "aggregate"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by `angzarr lint app`, before the build, and by a runtime's host
+  // that checks its configuration so at start.
+  // A policy (`component`) the configuration lists, whose output aggregate
+  // (`aggregate`) no component the configuration lists has, in process or
+  // declared elsewhere. docs/design/reason-keys.md §10.58.
+  ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT = 76 [(reason) = {
+    args: ["component", "aggregate"]
     grpc_status: INTERNAL
   }];
 }

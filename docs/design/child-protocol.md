@@ -120,10 +120,13 @@ children reports how each ended rather than refusing one. The last four
 are misconfigurations, refused before any child starts (decision 14.157),
 as are core's a host meets: a child described as another kind than its
 configuration names (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
-component of its kind (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`). A
-host's failures that are no misconfiguration (a launch command whose
-program cannot start, a socket it cannot connect to) are its own, under
-codes of its own.
+component of its kind (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
+`angzarr lint app` answers `EMBEDDED_REASON_NO_LAUNCH` and
+`EMBEDDED_REASON_LAUNCH_EMPTY` for the same configuration before the
+build. A host's failures of the machine around it, which are no
+misconfiguration (a launch program not found or that cannot start, a
+socket directory not private to its owner, a socket it cannot connect
+to), are its own, under codes of its own.
 
 ## 8. Supervision
 
@@ -145,7 +148,16 @@ Once a child has reported SERVING (section 2), its host supervises it
 - **The grace, and a restart.** A child unhealthy for its whole grace,
   unbroken, is restarted: the host stops it (section 5), launches a new
   child, and waits for it to report SERVING and describes it as it did the
-  first.
+  first. The host takes its component's shape only when it starts, so the
+  new child is held to the first child's description: one described as
+  another kind (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
+  component of its kind, another name or other routing
+  (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`), is refused and stopped,
+  and the component stays registered as the first child described it. A
+  distributed coordinator takes a reconnected business process's new
+  description instead ([component-registration.md](component-registration.md)
+  §4; C-1127), a divergence the embedded runtime tags on C-1127 (C-1128;
+  decision 14.157).
   The host judges the grace when it sees the child's health, so the
   restart comes at the first check, or watch report, at or after the
   grace's end.

@@ -38,14 +38,19 @@ another component comes to raise it. Each key's comment opens with who
 raises it. A key's string is unique across every package: it is what
 travels.
 
-Every misconfiguration a runtime refuses (wrong wiring, registration or
-configuration, found when a component is registered or subscribed, a
-listener bound, a runtime started, or a host calls its coordinator for
-what it did not register) is refused under a key, in every runtime alike,
-so a host, a tool or an alert keys off one name whichever runtime refused
-it (decisions 14.65 and 14.157). A runtime keeps a code of its own only
-for a failure that is no misconfiguration and has no key: a program that
-cannot be spawned, a file that cannot be read, a socket already in use.
+A misconfiguration is something wrong in what a host, or its
+configuration, declares (its components and their wiring, its
+registrations, its listeners, its executor, its children's launch), found
+before what it declares serves. Every one is refused under a key, in every
+runtime alike, and a build tool that finds the same condition before the
+build (`angzarr lint app`) answers the same key, so a host, a tool or an
+alert keys off one name wherever it was found (decisions 14.65 and
+14.157). A failure of the machine around the host is no misconfiguration:
+a configuration file that cannot be read, a launch program that is not
+found or cannot be spawned, a socket directory that is not private to its
+owner, a socket already in use, a store whose migrations are pending or
+newer than the build. Such a failure keeps its implementation's code,
+unless a key is ruled for it.
 
 ## 3. The wire form
 
@@ -210,7 +215,8 @@ name. The component host does not check it again: it registers through
 the router (C-0579; decision 14.44, amended). A runtime that holds many
 components (angzarr-embedded's registry, and its host's configuration)
 answers it for one name registered, or listed, twice, naming that name as
-both (decisions 14.65 and 14.157).
+both (decisions 14.65 and 14.157), as `angzarr lint app` does for a name
+an application's configuration lists twice.
 
 ## 9. Core keys raised by the component host
 
@@ -261,13 +267,15 @@ it when the step is registered, at start, and nothing is registered
 
 The coordinator is core's and the angzarr-embedded kernel's.
 
-§10.40 to §10.56 are misconfigurations (decision 14.157), raised by the
+§10.40 to §10.58 are misconfigurations (decision 14.157), raised by the
 coordinator and by what hosts it: its registry, its bus, the runtime's
 host (what starts a runtime in a process, hands it its executor and reads
 its configuration) and the coordinators' gRPC server. Each is a refusal
 to register, subscribe, bind or start, and nothing of what it refuses
 runs: INTERNAL, bug, fatal (decision 14.37), fixed by the operator or the
 application's author, never by a retry (as §10.7 is, decision 14.49).
+Where `angzarr lint app` finds the same condition in an application's
+configuration and protos before the build, it answers the same key.
 
 ### 10.1 `ANGZARR_REASON_PM_NO_INSTANCE`
 
@@ -420,7 +428,8 @@ A registration that names its component's kind takes no other kind's
 descriptor, as a coordinator takes none from a peer that cannot answer it:
 a component registered in process as one kind and given another kind's
 descriptor (a policy by an aggregate's), and a host's child described as
-another kind than its configuration names, are refused this key, as a
+another kind than its configuration names, or a restarted child
+described as another kind than its first, are refused this key, as a
 refusal to register (decision 14.157; with 14.155, a real kind that does
 not match is this key's, and has none of its own). A descriptor of the
 right kind and another component is
@@ -617,16 +626,18 @@ the answer. (Decision 14.156.)
 
 ### 10.40 `ANGZARR_REASON_COMPONENT_NOT_DECLARED`
 
-A component registered by a name (`component`) that no generated
-descriptor declares: the protos it was built from declare no component of
-that name, and a descriptor is always generated, never written by
-business code ([component-descriptors.md](component-descriptors.md) §2;
-decision 14.146). Raised where a component is registered in process by its
+A component registered, or listed in an application's configuration, by
+a name (`component`) that no generated descriptor declares: the protos it
+was built from declare no component of that name, and a descriptor is
+always generated, never written by business code
+([component-descriptors.md](component-descriptors.md) §2; decision
+14.146). Raised where a component is registered in process by its
 generated descriptor, found by its component name (angzarr-embedded's
 escape hatch for a component written by hand; a client library's
-component host finding its component's descriptor). A distributed
-coordinator pulls its descriptor by Describe, and never raises it.
-Nothing is registered (decision 14.157).
+component host finding its component's descriptor), and by
+`angzarr lint app` for a component the configuration lists. A
+distributed coordinator pulls its descriptor by Describe, and never
+raises it. Nothing is registered (decision 14.157).
 
 ### 10.41 `ANGZARR_REASON_DESCRIPTOR_UNDECODABLE`
 
@@ -653,12 +664,19 @@ in process, by the component's type or by its name (angzarr-embedded's
 generated adapters and escape hatch), and a host's child, by its
 configuration and its first description. A descriptor of another kind is
 ANGZARR_REASON_DESCRIPTOR_NO_KIND (§10.15); the upcaster sidecar's
-counterpart is ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT (§10.33). A
-distributed coordinator learns its component from Describe and replaces
-the descriptor it holds on every reconnect
-([component-registration.md](component-registration.md) §4), so it raises
-neither for its business process. Nothing is registered; a restarted
-child's refusal keeps the first registration (decision 14.157).
+counterpart is ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT (§10.33). Nothing
+is registered; a restarted child's refusal stops it and keeps the first
+registration (decision 14.157).
+
+The embedded runtime takes a component's shape (its name, kind and
+routing) only when it starts: its kernel routes by it for good. A
+distributed coordinator learns its component from Describe, and each
+successful answer replaces the descriptor it held
+([component-registration.md](component-registration.md) §4; decision
+14.10), so it takes a reconnected business process's new description
+(C-1127) and never raises this key. The embedded host refuses such a
+restarted child instead (C-1128): a divergence the embedded runtime tags
+on C-1127.
 
 ### 10.43 `ANGZARR_REASON_POSITIONS_NOT_ATOMIC`
 
@@ -706,8 +724,9 @@ process.
 
 ### 10.47 `ANGZARR_REASON_CONFIG_INVALID`
 
-A runtime's configuration (`path`, where it was read from) that does not
-load: text its reader does not take, a schema version newer than the
+A runtime's configuration (`path`, where it was read from; raised by
+the runtime's host, and by `angzarr lint app` reading the same
+configuration before the build) that does not load: text its reader does not take, a schema version newer than the
 build reads or older than the oldest it reads, an unknown key, a missing
 one, or a value outside its closed set or of the wrong type. `cause` is
 the reader's own error, naming for a value the key path where it goes
@@ -731,7 +750,9 @@ aggregate not registered here is ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE
 A component (`component`, of `component_kind`) the application registered
 in process, which the runtime's configuration does not list as an
 in-process component of that kind: every component is listed (§10.48;
-decision 14.157).
+decision 14.157). `angzarr lint app` answers it before the build for an
+aggregate or process manager the application's protos declare and its
+configuration does not list.
 
 ### 10.50 `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`
 
@@ -739,7 +760,8 @@ A component (`component`, of `component_kind`) that the runtime's
 configuration exposes to callers through its listener, and is not an
 aggregate: only an aggregate takes calls from outside (its commands and
 facts), and a policy, a process manager, a projector or an upcaster takes
-none (decision 14.157).
+none (decision 14.157). Raised by the runtime's host at start, and by
+`angzarr lint app` before the build.
 
 ### 10.51 `ANGZARR_REASON_LISTENER_NOT_LOOPBACK`
 
@@ -783,6 +805,28 @@ A bearer secret, given to whatever presents it to a coordinator
 the client is built, before any call. No args: a secret is never in a
 key (decision 14.157).
 
+### 10.57 `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`
+
+A policy (`component`) an application's configuration lists, whose input
+aggregate (`aggregate`) no component the configuration lists has: no
+event of it is ever written for the policy to react to, so the policy
+would never run. Raised by `angzarr lint app` before the build, and by a
+runtime's host that checks its configuration so at start. An input
+aggregate the configuration declares elsewhere is
+ANGZARR_REASON_REMOTE_SOURCE (§9.5); a descriptor naming none is
+ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14). Decision 14.157.
+
+### 10.58 `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`
+
+A policy (`component`) an application's configuration lists, whose output
+aggregate (`aggregate`) no component the configuration lists has, in
+process or declared elsewhere: nothing could route its outputs. Raised by
+`angzarr lint app` before the build, and by a runtime's host that checks
+its configuration so at start. It names the declaration the operator
+fixes; ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE (§10.7) is the same
+wiring met later, at one reaction's output, and names that output, as its
+dead letter needs (one key, one arg set: decision 14.88). Decision 14.157.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
@@ -791,7 +835,8 @@ component host) answers when the child breaks the launch protocol
 host's path), its exit, and a conformance probe's input; and when its
 configuration cannot launch a child (§11.5 to §11.8, decision 14.157):
 each of those a refusal to start, INTERNAL, before any child starts, as
-core's misconfigurations are (§10).
+core's misconfigurations are (§10). `angzarr lint app` answers §11.6 and
+§11.7 for the same configuration before the build.
 
 ### 11.1 `EMBEDDED_REASON_CHILD_NOT_SERVING`
 

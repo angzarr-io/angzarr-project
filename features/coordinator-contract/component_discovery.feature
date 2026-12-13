@@ -56,6 +56,22 @@ Feature: Component discovery - the coordinator asks the business process what it
     And the next AddItem command is delivered only after that answer
 
   @discovery
+  @C-1127
+  Scenario: A business process restarted on a build that routes otherwise is registered as it now describes itself
+    # Decision 14.10: each answer to a describe request replaces the
+    # description the coordinator held, so a new build's routing takes
+    # effect once its business process is described again; the coordinator
+    # checks the answer's own rules, never compares it with the one it
+    # held. The embedded runtime takes a component's shape only when it
+    # starts and refuses such a restart instead (C-1128): a divergence it
+    # tags (decision 14.157).
+    Given a "fulfillment" policy registered reacting to the "order" aggregate and sending to the "inventory" aggregate
+    And its business binary restarts on a build sending to the "shipping" aggregate
+    When the coordinator's connection to its business binary comes back up
+    Then the coordinator asks it to describe its component again
+    And the "fulfillment" policy is registered sending to the "shipping" aggregate
+
+  @discovery
   @C-0564
   Scenario: A business process that describes a component without a version is never delivered to
     Given an "order" business binary built without a version

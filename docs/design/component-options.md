@@ -462,6 +462,22 @@ gathered; each is stated in its section.
     - a consumer an application lists but does not have (§8).
 ```
 
+`angzarr lint app` answers each lint under the reason key a runtime's
+host answers for the same condition at start (decision 14.157;
+[reason-keys.md](reason-keys.md) §10): a component the configuration
+lists that the protos do not declare,
+`ANGZARR_REASON_COMPONENT_NOT_DECLARED`; one name listed twice,
+`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate or process manager the
+protos declare that the configuration does not list,
+`ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is not an
+aggregate, `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input
+or output aggregate no listed component has,
+`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
+`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`; a configuration that does not
+load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch and none
+given, `EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
+`EMBEDDED_REASON_LAUNCH_EMPTY`.
+
 ## 15. Root fields
 
 (io.angzarr.v1.root) marks the ONE field of a command or fact message
