@@ -7723,3 +7723,101 @@ the exact record of what is missing.
   (`readiness.feature`). angzarr core's `CaughtUp` takes the conditions,
   the counts and the held streams. A distributed RPC that answers a
   coordinator's `ComponentReadiness` is not part of this decision.
+
+**14.160 A payload that does not decode is one key, never retried; an
+undecodable outbox entry is dead-lettered and cleared.** The owner's
+ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
+`command-handling.md` §3 (which key is a fact's own badness).
+- **Bad parsing never retries.** A payload that does not decode is
+  never retried and, with no caller waiting, is dead-lettered at once,
+  under every bug setting (`on_policy_bug`, a process manager's like
+  setting, a projector's retry policy, a cap or none): a retry cannot
+  make bytes decode. The bug setting still moves or holds the position;
+  it never spares the letter. Already in force for a fact its
+  destination cannot parse, which is the sender's bad output, never a
+  stalled fact: a fact Record answers
+  `ANGZARR_REASON_PAYLOAD_UNDECODABLE` joins the malformed fact and the
+  fact no handler takes, its sender's trigger dead-lettered under the bug
+  rule, never retried under the short bound.
+- **One key, named for what failed.** `ANGZARR_REASON_PAYLOAD_UNDECODABLE`
+  (DATA_LOSS; args `kind`, `type_url`, `message_type`, `ext_err_txt`)
+  replaces `ANGZARR_REASON_PERSISTED_EVENT_CORRUPT` (a stored event or
+  snapshot; DATA_LOSS, `type_url`) and `ANGZARR_REASON_ANY_DECODE_FAILED`
+  (a handler's input; INTERNAL, `message_type`, `ext_err_txt`). Where the
+  payload sat is the `kind` arg: `event`, `snapshot`, `command` or `fact`,
+  never part of the key. `type_url` is the Any's type URL as held;
+  `message_type` the fully-qualified type it was decoded as;
+  `ext_err_txt` the protobuf library's text, verbatim. All three old
+  args are kept: each still names something the decoder knows. Its
+  status is DATA_LOSS for every kind: the bytes held, or sent, are not
+  what their type says, which no caller mends by resending. A clean
+  rename: no alias and no deprecated key. Per `reason-keys.md` §7 a
+  removed key is simply gone from its enum, and this entry records the
+  two names; neither is answered again, and neither string is reused.
+- **An undecodable outbox entry.** An outbox entry is a command or fact
+  a policy or process manager produced, held until relayed
+  (`policies.md` §5). One whose bytes do not decode has no typed book, so
+  no cover to locate its letter. It is dead-lettered, alerted, and
+  cleared from the outbox in the write that keeps the letter; it is
+  never relayed and never retried. The producing handler's position is
+  untouched: it already moved past the trigger when the entry was
+  written. `AngzarrDeadLetter` gains one payload arm, additive:
+  `UndecodablePayload undecodable`, holding the entry's bytes as held,
+  packed (`payload`, an Any under the type URL the outbox recorded), its
+  origin (`origin`, an EventRef: the stream and sequence of the
+  triggering event the entry was written past) and the producing
+  handler's registered name (`component`). The spec models no outbox
+  entry id (an entry is known by the ids stamped inside its bytes, which
+  do not decode), so the arm carries none.
+  - **Location:** the origin's stream: `undecodable.origin.stream`, its
+    topic `angzarr.dlq.{that stream's aggregate}`, as rejected_refusal's
+    is its trigger's.
+  - **Reason:** the reason arm, `ANGZARR_REASON_PAYLOAD_UNDECODABLE`,
+    `kind` the entry's (`command` or `fact`, as the outbox recorded it);
+    `retry_count` 0. `source_component` and `source_component_kind` are
+    the producing handler's.
+  - **Replay:** refused. ReplayDeadLetter of an undecodable entry fails
+    DATA_LOSS `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, the entry's `kind`
+    and `type_url`: there is no message to send. Nothing is replayed and
+    no replay is recorded. The entry is read (Get, List) and deleted
+    (Delete) as any entry is; inspect and delete are its only operations.
+  - **Readiness (14.159):** the letter is its sender's: it counts against
+    `undecodable.component`, the producing handler, as an undelivered
+    output, so that policy or process manager reports UNDELIVERED until
+    the entry is deleted (a replay never lands). The coordinator relaying
+    the outbox knows whose entry it relays, so it always names it; a
+    letter whose origin names no component counts against no component.
+- **Why the wire break is taken now, mid-review.** The rename removes
+  value 6 and renames value 5 of `AngzarrReason`; `buf breaking`
+  (WIRE_JSON) refuses both, and 14.100 and 14.130 hold no reservation and
+  keep the numbers contiguous, so keys 7 to 98 are renumbered 6 to 97.
+  The owner took this break deliberately, outside 14.130's one renumber
+  at the end of the review: reason keys travel by name (`reason-keys.md`
+  §3), and no message carries the enum as a field, so the renumber
+  changes nothing any store or peer holds. It crosses, per
+  `wire-versioning.md` §5, with a new dated draft:
+  `proto/WIRE_BASELINE` names the break's commit and the justfile's
+  `DRAFT_BRANCH` is `spec/20261214-draft`, cut from the commit that sets
+  them.
+- Cost: every runtime answers the one key where it answered either old
+  one, with `kind`; a handler's input that does not decode is answered
+  DATA_LOSS, not INTERNAL; a fact its destination cannot decode fails its
+  sender's trigger at once, not after the short bound; every generated
+  table of AngzarrReason's numbers moves; a DLQ console renders a fifth
+  payload arm, whose replay it does not offer.
+- Aligns with: Kafka Connect's `errors.tolerance` and Spring Kafka's
+  `DefaultErrorHandler`, which send a deserialization failure straight to
+  the dead-letter topic as a non-retryable exception, its raw bytes
+  kept; NServiceBus, whose message deserialization failures skip
+  immediate and delayed retries and go to the error queue; MassTransit's
+  `_skipped`/`_error` queues for a message that cannot be deserialized.
+- Consequences: `reasons.proto` (value 5 renamed, value 6 removed, 7 to
+  98 renumbered 6 to 97), `reasons.en-US.ftl`, `types.proto`'s
+  `dead_letter` region (`UndecodablePayload`, the arm `undecodable = 12`);
+  `reason-keys.md` §8.5 (the key), §8.6 removed and §8.7 to §8.12
+  renumbered §8.6 to §8.11 (entries above keep the numbers they cite);
+  `dead-letters.md` §1, §2, §4, §7 and §8; `dlq-admin.md` §4;
+  `command-handling.md` §3; `policies.md` §5; `bus-interface.md` §2.3;
+  `diagnostics.md` §7; `scripts/check_reason_keys.py` pins the key, its
+  status and args; scenarios C-0293 and C-0670 amended, C-1140 to C-1144
+  added.
