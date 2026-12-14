@@ -473,6 +473,9 @@ message AngzarrDeadLetter {
     // ReactToRefusal was handed, whole, so a redrive re-runs that callback
     // (decision 14.151).
     RefusedCommand rejected_refusal = 11;
+    // An outbox entry whose bytes do not decode: no typed book, so no
+    // cover; its origin locates it. Never replayed (decision 14.160).
+    UndecodablePayload undecodable = 12;
   }
   // Why: exactly one of a typed refusal, a reason or a transport's own why,
   // never text (decision 14.37). docs/design/dead-letters.md §3 to §5.
@@ -491,6 +494,21 @@ message AngzarrDeadLetter {
   google.protobuf.Timestamp occurred_at = 7;
   string source_component = 8; // Which component sent to DLQ
   ComponentKind source_component_kind = 9; // Its kind
+}
+
+// An outbox entry, a command or fact a policy or process manager produced
+// and held until relayed, whose bytes do not decode (decision 14.160): its
+// bytes as held and where it came from. The spec models no outbox entry id.
+// docs/design/dead-letters.md §2.
+message UndecodablePayload {
+  // The entry's bytes as held, packed under the type URL the outbox recorded.
+  google.protobuf.Any payload = 1;
+  // The triggering event the entry was written past: its stream and
+  // sequence. The letter's location.
+  EventRef origin = 2;
+  // The producing handler's registered name; the letter counts against it
+  // as undelivered (docs/design/dead-letters.md §8).
+  string component = 3;
 }
 
 // One refusal of a command an event handler sent, and what caused it: the
