@@ -359,10 +359,15 @@ last divergence of its policy path, closed by the owner.
 ## 6. Failures
 
 - **A projector's failure is classed by its status** (command-handling.md
-  §3), as every framework retry loop's is: a retryable one (UNAVAILABLE,
-  DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED, ABORTED) is retried with backoff
-  and jitter up to the retry cap, then dead-lettered; any other
-  (INTERNAL, UNKNOWN, a business status) is dead-lettered at once.
+  §3; decision 14.41), as every framework retry loop's is: a retryable
+  bug ("UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED ...,
+  UNIMPLEMENTED and every other code", command-handling.md §3), and
+  ABORTED, the runtime being the caller, is retried with backoff and
+  jitter up to the retry cap, then dead-lettered; a fatal bug
+  ("INTERNAL, UNKNOWN, DATA_LOSS"), or a status of the caller's class
+  ("INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS,
+  OUT_OF_RANGE, PERMISSION_DENIED"), which from a projector is its bug, is
+  dead-lettered at once.
   Dead-lettered, its letter kept, the event is passed and the position
   moves past it: the letter is the record to replay. A failure not yet
   dead-lettered (retries off, the letter not kept, an upcast that failed)
