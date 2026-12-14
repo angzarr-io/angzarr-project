@@ -241,6 +241,19 @@ Not decided. It would be one more adapter held to angzarr-ports' store contract,
 
 Settled by: a decision on layout and atomicity, then an adapter that passes the angzarr-ports store suite.
 
+## A transactional outbox for event publishing
+
+*A stream's last event waits for the next one when its publish fails.*
+
+Events are published after their write commits. A publish that fails is retried, then reported
+(decision 14.158), and nothing is lost: the events are in the store. But a stream's last unpublished event
+reaches its handlers only with that stream's next event, or at the next serve or restart.
+
+Expected shape: the planned direction, not yet specified. Events are queued in the commit's own
+transaction, and a relay drains them to the broker.
+
+Settled by: the owner's decision making it normative, then its specification.
+
 ## Already covered
 
 Not gaps, listed so they aren't rediscovered as missing:
