@@ -74,6 +74,7 @@ export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod,service.version=1.0.
 |--------|------|--------|-------------|
 | `angzarr.bus.publish.duration` | Histogram | bus_type, aggregate | Publish operation latency |
 | `angzarr.bus.publish.total` | Counter | bus_type, aggregate | Total publish operations |
+| `angzarr.publish_failed` | Counter | aggregate, reason | Publishes of committed events given up after their retries; each is also logged at error |
 
 ### Orchestration
 
@@ -90,6 +91,7 @@ export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod,service.version=1.0.
 |-------|--------|
 | `aggregate` | Aggregate name (e.g., `player`, `table`) |
 | `outcome` | `success`, `rejected`, `error` |
+| `reason` | Why a publish was given up: the broker error's code |
 | `bus_type` | `amqp`, `kafka`, `channel`, `ipc` |
 | `component` | `aggregate`, `policy`, `projector`, `process_manager` |
 | `name` | Component instance name |
