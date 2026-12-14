@@ -373,11 +373,12 @@ last divergence of its policy path, closed by the owner.
   inline and on the bus.
 - **A policy's failure is its router's.** In process the kernel's rules
   hold unchanged (command-handling.md, policies.md §4): a policy's own
-  error, a handler's bug in a step, or a retryable failure past its cap,
-  is dead-lettered, and the position moves past the trigger
-  (`OnPolicyBug::MovePast`, the default) or stays (`OnPolicyBug::Stay`);
-  a refused answer (`check_outputs`), a malformed reaction, a chain too
-  deep (`ChainTooDeep`) or a store failure holds the position. The bus
+  error, a handler's bug in a step, a retryable failure past its cap, an
+  answer `check_outputs` refuses or a malformed reaction is the policy's
+  bug: it is dead-lettered, and the position moves past the trigger
+  (`OnPolicyBug::MovePast`, the default) or stays (`OnPolicyBug::Stay`),
+  as policies.md §2 and process-managers.md §2 say. A chain too deep
+  (`ChainTooDeep`) or a store failure holds the position. The bus
   reads where the position ended: moved past, the trigger is done;
   held, it is handed again at the next poll. Every one is reported in
   `Served`'s failures. Distributed: the same rules, with on_policy_bug,
