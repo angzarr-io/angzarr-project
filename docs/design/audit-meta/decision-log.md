@@ -7635,49 +7635,51 @@ owner's ruling, 2026-12-13. Decides `bus-interface.md`'s Choice D.
 - No wire change. `bus-interface.md` §2.1, §15.2, §15.3, §15.6, §15.10,
   §16.4, §16.7 and §16.10; `cross-process-delivery.md` §3.
 
-**14.159 An event handler holding a letter it failed on is degraded,
-not caught up; readiness carries a second status.** Drafted from the
-owner's rulings of 2026-12-14; not yet ruled: the owner approves this
-text. Gives the hub's caught-up signal (angzarr core's
-`angzarr_bus::CaughtUp`) its spec backing, and amends 14.80 and
-`component-registration.md` §8 by a second status beside grpc.health,
-whose meaning is unchanged. A read model missing events must not look
-healthy: a stream whose event was dead-lettered and passed is current
-but incomplete, and its letters are the exact record of what is missing.
-- **Three states, per event handler.** Every projector, policy and
-  process manager is, at each moment, behind, degraded or caught up:
+**14.159 Readiness is a set of conditions beside health: behind,
+degraded, undelivered.** The owner's ruling, 2026-12-14. Gives the hub's
+caught-up signal (angzarr core's `angzarr_bus::CaughtUp`) its spec
+backing, and amends 14.80 and `component-registration.md` §8 by a second
+status beside grpc.health, whose meaning is unchanged. A read model
+missing events must not look healthy: a stream whose event was
+dead-lettered and passed is current but incomplete, and its letters are
+the exact record of what is missing.
+- **A set, not one state.** Every projector, policy and process manager
+  reports the set of the conditions that hold for it, each independent of
+  the others:
   - *behind*: its catch-up pass has not finished (a stream of its scope
     the store held past its position when its subscription attached is
     not yet handed up to that head), or one of its streams is held;
-  - *degraded*: not behind, and at least one letter it failed on as the
-    receiver is unreplayed;
-  - *caught up*: neither.
-  Behind wins over degraded, so caught up means current with no letters,
-  and degraded means current but with unreplayed letters. Live events
-  committed after the pass leave a handler where it is: no broker can say
-  a consumer is behind it (`bus-interface.md` §2.1).
+  - *degraded*: at least one letter it failed on as the receiver is
+    unreplayed;
+  - *undelivered*: at least one letter for a command or fact it sent,
+    which its destination could not take, is unreplayed.
+
+  An empty set is caught up: caught up is never a member. There is no
+  precedence: a handler behind and holding a letter it failed on reports
+  both, behind and degraded. Live events committed after the pass add no
+  condition: no broker can say a consumer is behind it
+  (`bus-interface.md` §2.1).
 - **What counts as unreplayed.** A letter counts from the moment it is
   kept, a letter written while its handler is still catching up
   included, until a replay of it is recorded APPLIED or DUPLICATE, or
   DeleteDeadLetter removes it. A replay PENDING or FAILED leaves it
-  counting. Replaying or deleting every one clears degraded.
+  counting. Replaying or deleting every one of a kind clears its
+  condition.
 - **Receiver and sender: degraded and undelivered.** Degraded is failing
   as a receiver: a rejected_events or rejected_refusal letter counts
-  against its source_component. A command or fact a policy or process
-  manager sent that its destination could not take is the sender's, a
-  different term: the handler is *undelivered* while such a letter is
-  unreplayed. A letter is attributed to its sender by what it records
-  (`dead-letters.md` §2): a rejected_command or rejected_fact whose page's
-  provenance is `produced` counts against `Produced.component`, the
-  sending handler's registered name, whatever its source_component (the
-  destination aggregate, for the destination's bug). Undelivered is a
-  count beside the state, never a state: the handler's own events are
-  handled. A client's command (`client` provenance) counts against no
+  against its source_component. Undelivered is failing as a sender, a
+  different term: a command or fact a policy or process manager sent that
+  its destination could not take. A letter is attributed to its sender by
+  what it records (`dead-letters.md` §2): a rejected_command or
+  rejected_fact whose page's provenance is `produced` counts against
+  `Produced.component`, the sending handler's registered name, whatever
+  its source_component (the destination aggregate, for the destination's
+  bug). A client's command (`client` provenance) counts against no
   component.
-- **Aggregates are never degraded or undelivered.** A refusal is an
-  answer, and a command's bug fails its caller (or, asynchronous, is the
-  sender's letter). An aggregate's readiness is caught up, its counts
-  zero, whatever letters name it.
+- **Aggregates report no condition.** A refusal is an answer, and a
+  command's bug fails its caller (or, asynchronous, is the sender's
+  letter). An aggregate's set is empty and its counts zero, whatever
+  letters name it.
 - **Held streams are behind, and named.** A stream whose position stays
   at a failure (a retryable failure under a retry policy with no cap, a
   letter under `OnPolicyBug::Stay` or a process manager's like setting, a
@@ -7685,35 +7687,39 @@ but incomplete, and its letters are the exact record of what is missing.
   readiness names the stream, so a host tells stuck from busy.
 - **The surface.** grpc.health.v1 stays the primary signal, unchanged in
   meaning: a component that is serving reports SERVING (§8 of
-  `component-registration.md`, §2 of `child-protocol.md`), degraded and
-  behind included. Beside it, each component has a second status of
-  angzarr's own, core's `ComponentReadiness` (`io/angzarr/v1/types.proto`,
-  additive): its name and kind, the state (`ReadinessState`: caught up,
-  degraded, behind), the count of unreplayed letters as receiver, the
-  count of undelivered outputs as sender, and the held streams. Both
-  counts travel in every state. The runtime hands its host each
-  component's `ComponentReadiness`, read now or woken at a change, as the
-  hub's caught-up signal is; how the host exposes it further is the
-  host's.
+  `component-registration.md`, §2 of `child-protocol.md`), whatever its
+  conditions, behind included. Beside it, each component has a second
+  status of angzarr's own, core's `ComponentReadiness`
+  (`io/angzarr/v1/types.proto`, additive): its name and kind, its
+  conditions (`repeated ReadinessCondition`: BEHIND, DEGRADED,
+  UNDELIVERED), the count of unreplayed letters as receiver, the count of
+  undelivered outputs as sender, and the held streams. The counts travel
+  whatever the conditions. The runtime hands its host each component's
+  `ComponentReadiness`, read now or woken at a change, as the hub's
+  caught-up signal is; how the host exposes it further is the host's.
 - **Replay and delete are the DLQ admin's in every runtime**: the
   service is served by every runtime that keeps dead letters,
   angzarr-embedded included (14.132; `dlq-admin.md` §1), so clearing
   degraded and undelivered is the same operation embedded and
   distributed.
-- Cost: every runtime keeps a per-component count of its unreplayed
+- Cost: a host deciding "current?" checks for the absence of BEHIND,
+  and "complete?" for the absence of DEGRADED; no one value answers
+  both. Every runtime keeps a per-component count of its unreplayed
   letters, by receiver and by sender, and the held streams; the hub's
   caught-up signal is no longer a set of names, and a stream given up at
-  the retry cap and held for an operator makes its handler behind, not
-  caught up.
-- Aligns with: Axon Framework's tracking event processors, whose status
-  per segment reports caught up and an error state apart; EventStoreDB's
-  persistent subscriptions, which report their parked messages beside
-  their position; Kafka's consumer lag, read beside the dead-letter
-  topic's depth.
+  the retry cap and held for an operator makes its handler behind. The
+  implementation's mapping of caught up onto SERVING changes: a behind
+  component reports SERVING, its BEHIND in its readiness.
+- Aligns with: Kubernetes' pod and node conditions, a set of independent
+  conditions rather than one phase; Axon Framework's tracking event
+  processors, whose status per segment reports caught up and an error
+  state apart; EventStoreDB's persistent subscriptions, which report their
+  parked messages beside their position; Kafka's consumer lag, read
+  beside the dead-letter topic's depth.
 - Consequences: no wire break (a message and an enum are added to core).
   `bus-interface.md` §2.3 (new), `component-registration.md` §8,
   `child-protocol.md` §2, `dead-letters.md` §8 (new), `diagnostics.md`
   §7, `projectors.md` §6; scenarios C-1129 to C-1139
-  (`readiness.feature`). angzarr core's `CaughtUp` takes the three states, the counts and the held streams. A
-  distributed RPC that answers a coordinator's `ComponentReadiness` is
-  not part of this decision.
+  (`readiness.feature`). angzarr core's `CaughtUp` takes the conditions,
+  the counts and the held streams. A distributed RPC that answers a
+  coordinator's `ComponentReadiness` is not part of this decision.

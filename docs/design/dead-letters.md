@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, drafted and not yet ruled). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the owner's ruling, 2026-12-14). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -193,15 +193,17 @@ leaves it counting.
 
 ```text
   rejected_events         its source_component's, the receiver's: the
-                          projector, policy or process manager is
-                          degraded while one is unreplayed (behind wins).
+                          projector, policy or process manager reports
+                          DEGRADED while one is unreplayed, whatever else
+                          it reports.
   rejected_refusal        its source_component's, the receiver's, as
                           rejected_events.
   rejected_command        with produced provenance, the sender's: it
   rejected_fact           counts against Produced.component, whatever the
                           letter's source_component, as an undelivered
-                          output, a count beside the state, never a state.
-                          With client provenance, no component's.
+                          output: the sender reports UNDELIVERED while one
+                          is unreplayed. With client provenance, no
+                          component's.
 ```
 
-An aggregate is never degraded or undelivered, whatever letters name it.
+An aggregate reports no condition, whatever letters name it.

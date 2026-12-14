@@ -1,6 +1,6 @@
 # Diagnostics: reason keys, arguments and typed refusals
 
-**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152, 14.158 and 14.159 (drafted, not yet ruled) from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
+**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152, 14.158 and 14.159 from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
 
 ## 1. A key and typed args
 
@@ -150,12 +150,12 @@ The rows, in full:
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **What a letter leaves visible**: an event handler that passed an
-  event it dead-lettered, or a refusal its callback failed on, is
-  degraded, not caught up, until the letter is replayed or deleted; a
-  policy or process manager whose sent command or fact was dead-lettered
-  is undelivered, a count beside its state; a stream held at a failure
-  makes its handler behind. An aggregate is neither. Health stays
-  SERVING; the second status, `ComponentReadiness`, says which
+  event it dead-lettered, or a refusal its callback failed on, reports
+  DEGRADED until the letter is replayed or deleted; a policy or process
+  manager whose sent command or fact was dead-lettered reports
+  UNDELIVERED; a stream held at a failure makes its handler report
+  BEHIND, the stream named. An aggregate reports none. Health stays
+  SERVING; the second status, `ComponentReadiness`, carries the set
   ([bus-interface.md](bus-interface.md) §2.3,
   [dead-letters.md](dead-letters.md) §8; decision 14.159).
 

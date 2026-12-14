@@ -723,37 +723,39 @@ message UpcastRule {
 // ============================================================================
 
 // region readiness
-// Whether an event handler is current and complete (decision 14.159;
-// docs/design/bus-interface.md §2.3). Behind wins over degraded, so caught
-// up means current with no unreplayed letter.
-enum ReadinessState {
-  READINESS_STATE_UNSPECIFIED = 0;
-  // Current, with no unreplayed letter it failed on as the receiver.
-  READINESS_STATE_CAUGHT_UP = 1;
-  // Current, with at least one unreplayed letter it failed on as the
-  // receiver.
-  READINESS_STATE_DEGRADED = 2;
+// One condition of an event handler's readiness (decision 14.159;
+// docs/design/bus-interface.md §2.3). A component reports the set of those
+// that hold; an empty set is caught up, which is never a member.
+enum ReadinessCondition {
+  READINESS_CONDITION_UNSPECIFIED = 0;
   // Its catch-up pass not finished, or a stream of its scope held.
-  READINESS_STATE_BEHIND = 3;
+  READINESS_CONDITION_BEHIND = 1;
+  // At least one unreplayed letter it failed on as the receiver.
+  READINESS_CONDITION_DEGRADED = 2;
+  // At least one unreplayed letter for a command or fact it sent that its
+  // destination could not take.
+  READINESS_CONDITION_UNDELIVERED = 3;
 }
 
 // One component's second status, beside grpc.health.v1, whose SERVING it
-// leaves unchanged: a degraded or behind component is SERVING
-// (decision 14.159; docs/design/bus-interface.md §2.3). An aggregate's is
-// always caught up, its counts zero. Never stored.
+// leaves unchanged: a component is SERVING whatever its conditions
+// (decision 14.159; docs/design/bus-interface.md §2.3). An aggregate's
+// conditions are empty and its counts zero. Never stored.
 message ComponentReadiness {
   string component = 1; // The component's registered name
   ComponentKind component_kind = 2; // Its kind
-  ReadinessState state = 3;
+  // The conditions that hold, each at most once, in any order; empty is
+  // caught up. Never READINESS_CONDITION_UNSPECIFIED.
+  repeated ReadinessCondition conditions = 3;
   // Its letters as the receiver (rejected_events, rejected_refusal) with no
-  // replay recorded APPLIED or DUPLICATE and not deleted. Set in every
-  // state.
+  // replay recorded APPLIED or DUPLICATE and not deleted. Set whatever the
+  // conditions.
   uint64 unreplayed_letters = 4;
   // Its letters as the sender: rejected_command and rejected_fact letters
-  // whose page's produced provenance names it, unreplayed as above. Set in
-  // every state; never a state of its own.
+  // whose page's produced provenance names it, unreplayed as above. Set
+  // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // The streams whose position stays at a failure; any makes it behind.
+  // The streams whose position stays at a failure; any makes it BEHIND.
   repeated Cover held_streams = 6;
 }
 // endregion

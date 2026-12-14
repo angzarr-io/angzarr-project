@@ -113,9 +113,9 @@ angzarr-embedded's inline projector with the kernel's retrying off
 dead-letters: its retryable failure is returned, its position stays, and
 the run is handed again by the stream's next commit or a resume.
 
-A projector that passed a run it dead-lettered is degraded, not caught up,
-until the letter is replayed or deleted, and one holding a stream at a
-failure is behind, naming the stream ([bus-interface.md](bus-interface.md)
+A projector that passed a run it dead-lettered reports DEGRADED until the
+letter is replayed or deleted, and one holding a stream at a failure
+reports BEHIND, naming the stream ([bus-interface.md](bus-interface.md)
 §2.3; decision 14.159).
 
 A projector a caller waits for (HandleSync, RecordSync) that fails after

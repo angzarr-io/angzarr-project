@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159, drafted and not yet ruled. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -295,71 +295,73 @@ a `nak` with no delay immediately).
 Decision 14.159. A host needs more than "serving": a projector whose event
 was dead-lettered and passed serves a read model that is current but
 incomplete, and must not look healthy. So every event handler (a
-projector, a policy, a process manager) has a readiness of its own, in
-one of three states:
+projector, a policy, a process manager) reports a readiness of its own:
+the set of the conditions that hold for it, each independent of the
+others.
 
 ```text
-  behind     its catch-up pass has not finished: a stream of its scope
-             that the store held past its position when its subscription
-             attached is not yet handed up to that head; or one of its
-             streams is held (below).
-  degraded   not behind, and at least one letter it failed on as the
-             receiver is unreplayed.
-  caught up  neither: current, with no unreplayed letter.
+  BEHIND       its catch-up pass has not finished: a stream of its scope
+               that the store held past its position when its
+               subscription attached is not yet handed up to that head;
+               or one of its streams is held (below).
+  DEGRADED     at least one letter it failed on as the receiver is
+               unreplayed.
+  UNDELIVERED  at least one letter for a command or fact it sent, which
+               its destination could not take, is unreplayed.
 ```
 
-**Behind wins.** A handler both behind and holding letters is behind, so
-caught up always means current with no letters, and degraded current
-with letters. Live events committed after the catch-up pass leave a
-handler in its state: no broker can say a consumer is behind it (§2.1),
-and the bus never asks. Each subscription is judged on its own: one
-still catching up holds back no other.
+**An empty set is caught up**: current, with no unreplayed letter. Caught
+up is never a member, and no condition hides another: a handler behind
+and holding a letter it failed on reports BEHIND and DEGRADED. A host
+deciding whether a handler is current checks for the absence of BEHIND;
+whether it is complete, for the absence of DEGRADED. Live events committed
+after the catch-up pass add no condition: no broker can say a consumer is
+behind it (§2.1), and the bus never asks. Each subscription is judged on
+its own: one still catching up holds back no other.
 
-**Its letters as receiver.** A letter counts against the handler that
-failed on it: a rejected_events or rejected_refusal letter, by its
-source_component (dead-letters.md §2). It counts from the moment it is
-kept, a letter written while its handler is still catching up included,
-and stops counting once a replay of it is recorded APPLIED or
+**Its letters as receiver: DEGRADED.** A letter counts against the
+handler that failed on it: a rejected_events or rejected_refusal letter,
+by its source_component (dead-letters.md §2). It counts from the moment it
+is kept, a letter written while its handler is still catching up
+included, and stops counting once a replay of it is recorded APPLIED or
 DUPLICATE, or DeleteDeadLetter removes it (dlq-admin.md §4 and §5); a
-replay PENDING or FAILED leaves it counting. Replaying or deleting
-every one clears degraded.
+replay PENDING or FAILED leaves it counting. Replaying or deleting every
+one clears DEGRADED.
 
-**Its letters as sender: undelivered.** A command or fact a policy or
-process manager sent that its destination could not take is dead-lettered
-as rejected_command or rejected_fact, and that letter is the sender's: it
-counts against `Produced.component`, the name its page's `produced`
-provenance records, whatever the letter's source_component. A handler
-with such a letter unreplayed is *undelivered*: a count beside its
-state, never a state, since its own events were handled. It clears as a
-receiver's letter does. A client's command (`client` provenance) counts
-against no component.
+**Its letters as sender: UNDELIVERED.** A command or fact a policy or
+process manager sent that its destination could not take is
+dead-lettered as rejected_command or rejected_fact, and that letter is the
+sender's: it counts against `Produced.component`, the name its page's
+`produced` provenance records, whatever the letter's source_component.
+It counts and clears as a receiver's letter does. A client's command
+(`client` provenance) counts against no component.
 
 **Held streams.** A stream whose position stays at a failure is held: a
 retryable failure under a retry policy with no cap (§6), a letter under
 `OnPolicyBug::Stay` or a process manager's like setting (§6), a missing
 sequence at the retry cap (§16.4). A held stream makes its handler
-behind, and its readiness names the stream, so a host tells a handler
+BEHIND, and its readiness names the stream, so a host tells a handler
 that is stuck from one that is busy. The stream stops being held when
 its position moves.
 
-**Aggregates.** An aggregate is never degraded or undelivered: a refusal
-is an answer, and a command's bug fails its caller, or, sent by an event
-handler, is that handler's undelivered letter. Its readiness is caught
-up, its counts zero, whatever letters name it.
+**Aggregates.** An aggregate reports no condition: a refusal is an
+answer, and a command's bug fails its caller, or, sent by an event
+handler, is that handler's undelivered letter. Its set is empty and its
+counts zero, whatever letters name it.
 
 **The surface.** grpc.health.v1 stays the primary signal, and its
 meaning is unchanged: a component that is serving reports SERVING
-(component-registration.md §8, child-protocol.md §2), whether it is
-caught up, degraded or behind. Beside it, each component has a second
+(component-registration.md §8, child-protocol.md §2), whatever its
+conditions, BEHIND included. Beside it, each component has a second
 status of angzarr's own, core's `ComponentReadiness`
-(`io/angzarr/v1/types.proto`): its name and kind, its `ReadinessState`,
-the count of its unreplayed letters as receiver, the count of its
-undelivered outputs as sender, and its held streams. Both counts travel
-in every state. The runtime hands its host each component's
-`ComponentReadiness` the two ways a health service answers, now and
-woken at a change, as the hub's caught-up signal does (angzarr core's
-`angzarr_bus::CaughtUp`); how the host exposes it further is the
-host's.
+(`io/angzarr/v1/types.proto`): its name and kind, its conditions
+(`repeated ReadinessCondition`), the count of its unreplayed letters as
+receiver, the count of its undelivered outputs as sender, and its held
+streams. The counts travel whatever the conditions. The runtime hands its
+host each component's `ComponentReadiness` the two ways a health service
+answers, now and woken at a change, as the hub's caught-up signal does
+(angzarr core's `angzarr_bus::CaughtUp`); how the host exposes it further
+is the host's.
 
 ## 3. Positions: one mark per stream
 
