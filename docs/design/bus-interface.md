@@ -727,7 +727,7 @@ The transport's own checks are §14's.
 The bus contract may assume only what every broker honours (§2.1), so the
 suite is run a second time under that assumption and no check ends on a
 quiet moment. `bus_contract!` stamps every check twice, exact and in a
-`broker_like` module beside it, the harness wrapped in `Brokered`: its
+`broker_like` module beside it, under `Carry::Broker`: its
 buses' transports are carried by `Brokerish::new(transport, Carry::Broker)`
 (the harness builds each bus over a `Brokerish`; `Carry::Exact` passes the
 transport through unchanged), which
