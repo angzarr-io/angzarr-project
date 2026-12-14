@@ -2,7 +2,7 @@
 
 **Status:** normative (decisions 14.128, 14.134 and 14.135, ruled
 2026-12-09; the position-tracker rulings of the same day for the publish
-seam). How committed events reach event handlers (policies, process
+seam; decision 14.158 for a publish that fails). How committed events reach event handlers (policies, process
 managers, projectors) in angzarr-embedded, in one process or across
 several, and how a client outside the application reads them live.
 
@@ -44,9 +44,19 @@ coordinator publishes through it today, and a database write log (a change
 feed) can drive it later without changing what is published or who
 consumes it. It is not powered by a database now.
 
-- **Accepted consequence.** A crash between the commit and the publish
-  leaves those events off the live feed. Nothing is lost: each handler
-  finds them the next time it is caught up from the store (§4).
+- **A failed publish is retried, then reported** (decision 14.158). The
+  commit stands whatever the publish answers. A publish that fails is
+  tried again a bounded number of times, each after the host's backoff,
+  waited out on the host's `Wait`; one that still fails is reported once:
+  an error log, and the metric `angzarr.publish_failed` with the
+  attributes `aggregate` and `reason`. It is never dead-lettered.
+- **Accepted consequence.** A publish given up, or a crash between the
+  commit and the publish, leaves those events off the live feed. Nothing
+  is lost: a stream's last unpublished event is published with that
+  stream's next event, or reaches each handler the next time it is caught
+  up from the store, at the next serve or restart (§4).
+- **No gap sweep.** Nothing reads the store on a timer for what was not
+  published ([bus-interface.md](bus-interface.md) §15.6).
 
 ## 4. Catch-up, then the bus
 

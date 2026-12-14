@@ -185,8 +185,8 @@ positions the event store owns, as event-sourcing systems on a broker do,
 never against the broker: `drain_to_heads` reads each stream's head once, at
 the start, and fires its `Stop` when every subscription has reported
 handling up to it. A transport that needs a caught-up moment of its own
-(the store transport's wake, a gap sweep's timer, §15.6) keeps it inside
-itself: it is never in `Transport`, `Sink` or `Feed`.
+(the store transport's wake) keeps it inside itself: it is never in
+`Transport`, `Sink` or `Feed`.
 
 **Stop and drain.** `serve` ends when its `Stop` fires, in this order:
 
@@ -1087,22 +1087,6 @@ attempts, parking and the order; the components below serve it.
    `Transport::ack_wait()` (`Option<Duration>`, `None` by default; on
    `PullTransport` too).
 
-6. **The gap sweep** (spec only): finds what no delivery will reveal (a
-   dropped last event of a stream).
-
-   ```rust
-   pub struct Sweep<'s, S> { store: &'s S, every: Duration }
-   impl<S: ReadStore + ListStreams> Sweep<'_, S> {
-       /// Each stream of `scope` whose head is past its mark and which
-       /// nothing delivered or waiting covers: (stream, mark, head).
-       pub async fn owed(&self, scope: &Scope, marks: &impl Fn(&Cover) -> u64)
-           -> Result<Vec<(Cover, u64, u64)>, StoreError>;
-   }
-   ```
-
-   Its trigger, cost and reads are §15.6. The store transport needs none
-   (its scan is the sweep).
-
 ### 15.3 The recovery flow
 
 *Superseded by the fill (§16.4).* The first draft parked an ahead
@@ -1111,8 +1095,7 @@ deliveries of the hub's own, and unparked it. Built instead: one fill per
 stream, driven by one delivery's call, which walks the stream from its
 mark, each sequence from an arrived delivery or from the `Recover`
 stream, handing each the same way; the late duplicates are below the mark
-and settled `Handled` without their handler. A sweep-detected gap (spec)
-enters the stream's lane as an arrival with no waiter.
+and settled `Handled` without their handler.
 
 ### 15.4 Attempts across sources
 
@@ -1153,19 +1136,27 @@ it (a position key `name+attempts`) was not chosen.
   with no handler having failed (§2.2). Conformance: ten events delivered
   last first at a credit of ten are all handled in order, none held.
 
-### 15.6 The gap sweep
+### 15.6 A lost publish, and no gap sweep
 
-- **Trigger**: on a timer (`every`) alone; never while a stream's recovery
-  runs. A sweep depends on no caught-up signal from the transport, which
-  has none to give (§2.1): a timer is what every broker leaves a consumer.
-- **Reads**: one read unit: the scope's streams (`covers` per aggregate, or
-  `ListStreams`) and each one's head; the marks are the hub's.
-- **Cost**: one listing and one head per stream per sweep, so `every`
-  bounds it. **Choice D, decided: a broker adapter beside a local store
-  sweeps every listed stream; the coordinator needs none** (its
-  transport, the bus envelope, delivers every stream's events, and a
-  dropped tail is the transport's redelivery). `Sweep` is spec only; the
-  store transport needs none (its scan is the sweep).
+**Choice D, decided: there is no gap sweep** (decision 14.158). The bus
+takes every event published after its commit
+([cross-process-delivery.md](cross-process-delivery.md) §3); nothing
+reads the store on a timer for what no transport delivered. The store
+transport publishes nothing: its scan reads the store, woken by the
+commit.
+
+- **A failed publish is retried, then reported.** A publish of committed
+  events that fails is tried again a bounded number of times, each after
+  the host's backoff, waited out on the host's `Wait`. One that still
+  fails at its last attempt is given up and reported once: an error log,
+  and the metric `angzarr.publish_failed` with the attributes `aggregate`
+  and `reason`. The commit stands; nothing is dead-lettered.
+- **Nothing is lost.** The events are in the store. A stream's last
+  unpublished event is published with that stream's next event, whose
+  delivery arrives ahead of the mark, so the fill reads what precedes it
+  from the store (§16.4); or at the next serve or restart, when the hub
+  catches up from the store. Until then it waits.
+- Not a periodic sweep, because it would end-run a slow or backed-up bus.
 
 ### 15.7 Recovery within credit
 
@@ -1208,15 +1199,15 @@ above it are below the hub's marks, settled without their handler.
 
 ### 15.10 The assemblies
 
-| Transport | Delivery and settle | Credit | Held, delay | Recovery | Gap sweep | Resolution | Gaps |
-|---|---|---|---|---|---|---|---|
-| **embedded store** (code) | a pull feed, pumped (§16.11, 1): its scan delivers owed sequences at the stored position as references, woken by the commit; settle `Handled` is the hub's position | `CreditGate`, one of a stream | `Delayed` on its timer | `StoreRead` (rarely used: it delivers in order) | none: its scan is the sweep | `StoreRead` | none |
-| **Kafka** | consumer group per subscription; settle marks the `Prefix`, commit cumulative | `max.poll.records`, pause/resume driven by `CreditGate`, one of a key | native: retry-topic tiers | borrowed: the store's read (**Choice F, decided: borrow**; no offset index is kept for a native seek), spec | required | `Body::Event`; claim checks by `Resolve` | no per-message nack (retry topic); offsets per partition (`Prefix`, Choice A) |
-| **RabbitMQ (AMQP 0-9-1)** | `basic.ack`; held `basic.nack` with requeue or the delay route | `basic.qos` prefetch; `CreditGate`, one of a key | delayed-message exchange or TTL queues | borrowed: the store's read (no replay) | required | as Kafka | no order across consumers (the hub's order from the store; single-active-consumer advised); no native delay |
-| **NATS JetStream** | durable consumer; `ack`, `nak`, `term` | `max_ack_pending`; `CreditGate`, one of a key | native: `nak` with delay | native if subjects are per stream and the sequence is a header (a filtered replay consumer from a start sequence); else borrowed | required | as Kafka | JetStream's sequence is the stream's, not angzarr's: a native re-send needs the subject per stream |
-| **SQS** (FIFO) | delete as handled; message group = ordering key | `MaxNumberOfMessages` and in-flight; `CreditGate`, one of a key | native: visibility timeout | borrowed (no replay) | required | as Kafka | visibility at most 12 h; in-flight limits per queue; a redrive policy unused (the bus dead-letters) |
-| **Google Pub/Sub** | ack; held `modifyAckDeadline` | flow control; `CreditGate`, one of a key | native: ack deadline | borrowed (seek is to a time or snapshot, coarse) | required | as Kafka | ordering keys pause a key on nack until acked or redelivered |
-| **distributed coordinator** (the `Hub`'s role) | the bus envelope; settle is its checkpoint | native, per projectors.md §4 | its relay's schedule | `EventQueryService.GetEvents` range, through `EventRead` over its client (§16.7) | none (Choice D) | claim checks | none beyond the transport's |
+| Transport | Delivery and settle | Credit | Held, delay | Recovery | Resolution | Gaps |
+|---|---|---|---|---|---|---|
+| **embedded store** (code) | a pull feed, pumped (§16.11, 1): its scan delivers owed sequences at the stored position as references, woken by the commit; settle `Handled` is the hub's position | `CreditGate`, one of a stream | `Delayed` on its timer | `StoreRead` (rarely used: it delivers in order) | `StoreRead` | none |
+| **Kafka** | consumer group per subscription; settle marks the `Prefix`, commit cumulative | `max.poll.records`, pause/resume driven by `CreditGate`, one of a key | native: retry-topic tiers | borrowed: the store's read (**Choice F, decided: borrow**; no offset index is kept for a native seek), spec | `Body::Event`; claim checks by `Resolve` | no per-message nack (retry topic); offsets per partition (`Prefix`, Choice A) |
+| **RabbitMQ (AMQP 0-9-1)** | `basic.ack`; held `basic.nack` with requeue or the delay route | `basic.qos` prefetch; `CreditGate`, one of a key | delayed-message exchange or TTL queues | borrowed: the store's read (no replay) | as Kafka | no order across consumers (the hub's order from the store; single-active-consumer advised); no native delay |
+| **NATS JetStream** | durable consumer; `ack`, `nak`, `term` | `max_ack_pending`; `CreditGate`, one of a key | native: `nak` with delay | native if subjects are per stream and the sequence is a header (a filtered replay consumer from a start sequence); else borrowed | as Kafka | JetStream's sequence is the stream's, not angzarr's: a native re-send needs the subject per stream |
+| **SQS** (FIFO) | delete as handled; message group = ordering key | `MaxNumberOfMessages` and in-flight; `CreditGate`, one of a key | native: visibility timeout | borrowed (no replay) | as Kafka | visibility at most 12 h; in-flight limits per queue; a redrive policy unused (the bus dead-letters) |
+| **Google Pub/Sub** | ack; held `modifyAckDeadline` | flow control; `CreditGate`, one of a key | native: ack deadline | borrowed (seek is to a time or snapshot, coarse) | as Kafka | ordering keys pause a key on nack until acked or redelivered |
+| **distributed coordinator** (the `Hub`'s role) | the bus envelope; settle is its checkpoint | native, per projectors.md §4 | its relay's schedule | `EventQueryService.GetEvents` range, through `EventRead` over its client (§16.7) | claim checks | none beyond the transport's |
 
 Every transport shares the hub's order, dedup, attempts and positions;
 what differs is only what it implements natively.
@@ -1227,13 +1218,12 @@ what differs is only what it implements natively.
 per stream through `Recover`, the miss hold and its dead letter at the
 cap, attempts (Choice B), and `Held { after }` from the retry policy;
 `StoreTransport` a pull feed over `CreditGate` and `Delayed`, pumped.
-`Prefix` and `Sweep` are specified, not built (no transport here needs
-them). The conformance cases built: a missing predecessor held and never
-skipped, dead-lettered at the cap; a poison event recovered from the
-store dead-lettered at the cap; a long gap recovered within credit; late
+`Prefix` is specified, not built (no transport here needs it). The
+conformance cases built: a missing predecessor held and never skipped,
+dead-lettered at the cap; a poison event recovered from the store
+dead-lettered at the cap; a long gap recovered within credit; late
 duplicates after recovery dropped; seventy delivered last first; a held
-delay honoured. A dropped tail recovered by a sweep stays spec, with
-`Sweep`.
+delay honoured.
 
 ## 16. A push-shaped transport, and one fill for catch-up and recovery
 
@@ -1412,8 +1402,8 @@ Step by step, in the push shape:
 8. **Initial catch-up** is the same call: a subscription at its mark whose
    first delivery is ahead fills `mark..k` first. A transport with no
    delivery ahead (the store's) delivers from the mark, so nothing is
-   filled; a broker's gap at the tail is the sweep's (§15.6), which enters
-   the lane as an arrival with no waiter.
+   filled; a broker's gap at the tail is filled when the stream's next
+   event arrives, or caught up at the next serve (§15.6).
 
 In the pull shape the same `Fill` runs inside the hub, but each waiting
 entry holds a transport token instead of a waiter, the hub's queue holds
@@ -1548,7 +1538,7 @@ each injected, each local or remote on its own:
 |---|---|---|---|
 | **event reads** | `Recover` (a stream's `from..to`, in bounded batches) and `Resolve` (the event at a sequence, for references) | `StoreRead` over the store's `EventRead` | `StoreRead` over `QueryClient: EventRead`, the `EventQueryService` client (below) |
 | **positions** | each subscription's mark per stream: read (`PositionStore`, `Processed` at open) and written (`Write::positions`); a policy's outbox written with it | the store's `PositionStore` and `Outbox` | wherever the coordinator keeps its checkpoints: its own store |
-| **listing and heads** | the scope's streams and each one's head: the store transport's scan, and the sweep (§15.6) | `ReadStore` (`covers`, `head`) | `EventQueryService.ListStreams` and a `GetEventBook` of the stream's tail |
+| **listing and heads** | the scope's streams and each one's head: the store transport's scan, and a serve's catch-up | `ReadStore` (`covers`, `head`) | `EventQueryService.ListStreams` and a `GetEventBook` of the stream's tail |
 | **wake** | what tells the bus something was committed | `CommitNotify`, `Watch` | none: the transport (a broker, the bus envelope) is the wake |
 
 ```rust
@@ -1583,7 +1573,7 @@ adapters are thin:
   its stream of books read as it comes.
 - **Resolve** `s`: `GetEventBook(Query { cover, selection: sequences:
   SequenceSet { values: [s] } })`.
-- **Listing** (the sweep): `ListStreams()`, filtered to the scope's
+- **Listing** (a serve's catch-up): `ListStreams()`, filtered to the scope's
   aggregates; **heads**: `GetEventBook(Query { cover })`'s
   `next_sequence` (or a range from the mark with no upper, read to its
   end).
@@ -1717,7 +1707,7 @@ their protos are in the Backlog (below), none committed.
 
 **`EventStreamService.Subscribe` is outside the bus** (the owner's
 ruling). The bus does not use it: not as a transport, not as a recovery
-source, and its catch-up is not a sweep or an acknowledgement. A hub
+source, and its catch-up is not an acknowledgement. A hub
 recovers through `Recover` (`GetEvents` remotely, through `EventRead` over
 the query client, 16.7) and is woken by its transport. Whether
 `Subscribe` is kept for client-facing use, narrowed, or removed is a
