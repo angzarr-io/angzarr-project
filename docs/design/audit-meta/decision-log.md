@@ -7615,3 +7615,22 @@ existing keys answer the cases they already name.
   `component-options.md` §14; `scripts/check_reason_keys.py` pins the
   forty-six keys, their statuses and args, and EmbeddedReason's eight
   exactly.
+
+**14.158 No gap sweep; a failed publish is retried, then reported.** The
+owner's ruling, 2026-12-13. Replaces `bus-interface.md`'s Choice D.
+- There is no gap sweep. The bus takes every event published after its
+  commit; nothing reads the store on a timer for what no transport
+  delivered, in any transport.
+- A publish of committed events that fails is retried a bounded number of
+  times, each after the host's backoff and waited out on the host's
+  `Wait`, then reported once: an error log, and the metric
+  `angzarr.publish_failed` with the attributes `aggregate` and `reason`.
+  The commit stands; nothing is dead-lettered.
+- A stream's last unpublished event is published with that stream's next
+  event, or at the next serve or restart, when the hub catches up from the
+  store. Nothing is lost: the events are in the store.
+- Not a periodic sweep, because it would end-run a slow or backed-up bus.
+- A transactional outbox for event publishing is the direction
+  (`FUTURE.md`), not decided.
+- No wire change. `bus-interface.md` §2.1, §15.2, §15.3, §15.6, §15.10,
+  §16.4, §16.7 and §16.10; `cross-process-delivery.md` §3.
