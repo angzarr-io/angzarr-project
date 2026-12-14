@@ -320,7 +320,7 @@ service ProjectorCoordinatorService {  // the framework's
 }
 ```
 
-A projector receives each stream's run on its own, in sequence order within the stream and no order across streams; the coordinator records its position only after the projector's affirmative answer, so a failed run is delivered again (`docs/design/projectors.md`).
+A projector receives each stream's run on its own, in sequence order within the stream and no order across streams; the coordinator records its position only after the projector's affirmative answer. A failed run is never marked: a retryable failure is delivered again, and at the retry cap, if one is set, or at once for a bug that is not retryable, the run is dead-lettered and the projector moves past it (`docs/design/projectors.md` §4 and §6).
 
 Synchronous projections enable CQRS patterns where commands must return updated read models—the coordinator orchestrates the command → event → projection pipeline and returns results atomically.
 
