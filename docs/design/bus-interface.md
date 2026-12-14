@@ -367,14 +367,21 @@ last divergence of its policy path, closed by the owner.
   ("INTERNAL, UNKNOWN, DATA_LOSS"), or a status of the caller's class
   ("INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS,
   OUT_OF_RANGE, PERMISSION_DENIED"), which from a projector is its bug, is
-  dead-lettered at once. The default `RetryPolicy` has no cap (§2.2), so
-  at the default a retryable failure is never dead-lettered: it holds its
-  stream, handed again after each delay, until it is mended.
+  dead-lettered at once. A `RetryPolicy` with no cap never dead-letters a
+  retryable failure: it holds its stream, handed again after each delay,
+  until it is mended. `RetryPolicy::default()` has no cap (§2.2);
+  angzarr-embedded's bus, given no retry policy by its host
+  (`Host::retrying`), takes its cap from the kernel's
+  `OnRetryable.max_retries` (3 by default; 0 gives no cap).
   Dead-lettered, its letter kept, the event is passed and the position
   moves past it: the letter is the record to replay. A failure not yet
-  dead-lettered (retries off, the letter not kept, an upcast that failed)
-  holds its event, handed again at the next poll; a stream with one item
-  in flight is held there, the others go on. Every failure is reported in
+  dead-lettered (a retryable one before its cap, a letter the store did
+  not keep, an upcast that failed) holds its event, handed again after
+  its delay; a stream with one item in flight is held there, the others
+  go on. An inline projector's retryable failure with the kernel's
+  retrying off (`OnRetryable.max_retries = 0`) is returned, not
+  dead-lettered: its position stays, and the book is handed again by the
+  stream's next commit or a resume. Every failure is reported in
   `Served`'s failures. In process the kernel's inline-projector retry
   loop does this (`Kernel::project_book`), so a projector fails alike
   inline and on the bus.

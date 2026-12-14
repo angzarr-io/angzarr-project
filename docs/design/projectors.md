@@ -83,11 +83,11 @@ as 14.41 applies it to a projector):
               status outside the other classes; ABORTED too, the runtime
               being the caller. Held and handed again after the retry
               policy's delay (exponential backoff and jitter), up to the
-              retry cap; at the cap, dead-lettered. The default retry
-              policy has no cap ([bus-interface.md](bus-interface.md)
-              §2.2): at the default a retryable failure is never
-              dead-lettered, and it holds its stream, handed again after
-              each delay, until it is mended.
+              retry cap; at the cap, dead-lettered. A retry policy with
+              no cap never dead-letters a retryable failure: it holds its
+              stream, handed again after each delay, until it is mended
+              ([bus-interface.md](bus-interface.md) §2.2 and §6 name
+              each runtime's default).
   Fatal       INTERNAL, UNKNOWN, DATA_LOSS, and a status of the caller's
               class (INVALID_ARGUMENT, FAILED_PRECONDITION and the
               others), which from a projector is its bug. Never retried:
@@ -103,11 +103,15 @@ run: the run is passed and the stream goes on
 replay: a replay re-delivers the book to this projector alone, never to
 every subscriber ([dead-letters.md](dead-letters.md) §7).
 
-A failure that is not dead-lettered holds its run: retries turned off, a
-letter that could not be kept, or an upcast that failed before the call
-([bus-interface.md](bus-interface.md) §6). The run is handed again at the
-next poll; its stream waits there, and the projector's other streams go
-on. Every failure is reported in `Served`'s failures.
+A failure that is not dead-lettered holds its run: a retryable one
+before its cap, a letter the store did not keep, or an upcast that failed
+before the call ([bus-interface.md](bus-interface.md) §6). The run is
+handed again after its delay; its stream waits there, and the projector's
+other streams go on. Every failure is reported in `Served`'s failures.
+angzarr-embedded's inline projector with the kernel's retrying off
+(`OnRetryable.max_retries = 0`) is the one case that neither retries nor
+dead-letters: its retryable failure is returned, its position stays, and
+the run is handed again by the stream's next commit or a resume.
 
 A projector a caller waits for (HandleSync, RecordSync) that fails after
 the decision commits fails that call with UNAVAILABLE

@@ -123,7 +123,7 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by its coordinator, holding the handler's position, within a short bound (the destination's bug) or a longer one (a transient cause) | a client's never; an event handler's as rejected_fact at its bound, and the handler's position moves on |
 | Policy (React, ReactToRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug to its cap | rejected_events (React) or rejected_refusal (ReactToRefusal), at once for a fatal bug, at the cap for the others; the position follows on_policy_bug |
 | Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug to its cap; an instance stream not forked, under the longer bound | rejected_events, nothing appended; rejected_refusal for its ReactToRefusal; the position follows its bug setting |
-| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug to its cap; the default retry policy has none, so at the default it holds its stream until mended | rejected_events, and the position moves past the run |
+| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug to its cap; with no cap set, it holds its stream until mended | rejected_events, and the position moves past the run |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
 
