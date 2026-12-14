@@ -7,9 +7,11 @@ Feature: Dead letter queue routing
 
   - the payload, one of: rejected_command (a command, a client's or one an
     event handler sent, its ids assigned), rejected_events (the events a
-    policy, process manager or projector failed on), or rejected_fact (a
+    policy, process manager or projector failed on), rejected_fact (a
     fact an event handler sent that could not be recorded within its
-    bound, as sent);
+    bound, as sent), rejected_refusal (the refused command a refusal
+    callback failed on), or undecodable (an outbox entry whose bytes do
+    not decode, with its origin and its producer; decision 14.160);
   - why, exactly one of: refusal (a typed refusal of a command no caller
     waited for, packed: its type is the Any's type URL, its args its
     fields), reason (every other failure: a Diagnostic, a key and its args,
@@ -39,6 +41,9 @@ Feature: Dead letter queue routing
     are exhausted or at once for a fatal bug;
   - claim-check payloads that cannot be retrieved, at the retry cap (the
     transport arm);
+  - a payload that does not decode, at once and never retried, under
+    every bug setting (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decision
+    14.160), an outbox entry as the undecodable arm;
   - a fact an event handler sent that could not be recorded: at the retry
     cap for the destination's bug, at the longer transient bound for an
     unreachable destination, a lost race or an unforked stream (the
@@ -193,3 +198,40 @@ Feature: Dead letter queue routing
     And the dead letter's why is the refusal arm, the InsufficientFunds refusal object packed, with available 200 and requested 500
     And the refusal's type URL names InsufficientFunds
     And the dead letter's why has no reason arm
+
+  @C-1140
+  Scenario: An outbox entry whose bytes do not decode is dead-lettered with its origin, and cleared
+    # Decision 14.160: the entry has no typed book, so no cover; its origin,
+    # the triggering event it was written past, locates the letter. It is
+    # never relayed and never retried, and the outbox keeps it no longer.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outbox holds a command it produced for the OrderPlaced event at sequence 3 of order "order-1"
+    And the outbox entry's bytes do not decode
+    When the outbox is relayed
+    Then nothing is sent to "inventory"
+    And a dead letter is published to "angzarr.dlq.order"
+    And the dead letter carries the entry's bytes as undecodable, its origin order "order-1" at sequence 3 and its component "OrderToInventory"
+    And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "command"
+    And the dead letter's retry_count is 0
+    And the dead letter's source_component is "OrderToInventory" with source_component_kind COMPONENT_KIND_POLICY
+    And the outbox no longer holds the entry
+    And an alert is raised
+
+  @C-1141
+  Scenario Outline: An event whose payload does not decode is never retried, and is dead-lettered under every bug setting
+    # Decision 14.160: a retry cannot make bytes decode. The bug setting
+    # moves or holds the position; it never spares the letter.
+    Given <handler> subscribed to "order" <setting>
+    When an OrderCreated event for "order-1" whose payload does not decode is delivered to it
+    Then the handler is attempted once
+    And a dead letter is published to "angzarr.dlq.order"
+    And the dead letter carries the OrderCreated event as rejected_events
+    And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "event"
+    And the dead letter's retry_count is 0
+    And an alert is raised
+
+    Examples:
+      | handler                         | setting                                         |
+      | a policy "OrderFulfillment"     | whose bug setting moves past a failed trigger   |
+      | a policy "OrderFulfillment"     | whose bug setting stays at a failed trigger     |
+      | a projector "OrderSummary"      | whose retry policy has a cap of 3 attempts      |
+      | a projector "OrderSummary"      | whose retry policy has no cap                   |

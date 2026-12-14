@@ -97,3 +97,22 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000097", which was dead-lettered
     When the readiness of "OrderToInventory" is asked
     Then "OrderToInventory" reports behind and degraded, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-000000000097" among its held streams
+
+  @readiness
+  @C-1143
+  Scenario: A policy whose outbox entry did not decode reports undelivered
+    # Decision 14.160: the undecodable letter is its producer's, a sent
+    # output its destination never received.
+    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is caught up
+    And an outbox entry "OrderToInventory" produced did not decode, and was dead-lettered and cleared
+    When the readiness of "OrderToInventory" is asked
+    Then "OrderToInventory" reports undelivered and no other condition, with 0 unreplayed letters and 1 undelivered output
+
+  @readiness
+  @C-1144
+  Scenario: Deleting an undecodable outbox letter clears undelivered
+    # Decision 14.160: its replay is refused, so deleting it is the only
+    # way the letter stops counting.
+    Given a policy "OrderToInventory" that reports undelivered for 1 outbox entry that did not decode
+    When the letter is deleted
+    Then "OrderToInventory" reports no condition, with 0 undelivered outputs

@@ -274,7 +274,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | a policy written by hand with no refusal callback is given a refusal of a ReserveStock it sent | INTERNAL      | ANGZARR_REASON_NO_REFUSAL_HANDLER   | command_type "/orders.v1.ReserveStock"   |
       | a policy is dispatched to the business process hosting the "order" aggregate                   | UNIMPLEMENTED | ANGZARR_REASON_NO_COMPONENT_OF_KIND | no other metadata                        |
       | the router is built with the "order" aggregate and then a "payment" aggregate                  | INTERNAL      | ANGZARR_REASON_DUPLICATE_COMPONENT  | registered "order" and refused "payment" |
-      | a fact ItemDelivered arrives whose payload does not decode                                     | INTERNAL      | ANGZARR_REASON_ANY_DECODE_FAILED    | message_type "orders.v1.ItemDelivered"   |
+      | a fact ItemDelivered arrives whose payload does not decode                                     | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.ItemDelivered" |
 
   # ===========================================================================
   # What a handler returns: Emit, with no step cap (decision 14.104;

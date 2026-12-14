@@ -166,6 +166,21 @@ Feature: Policy facts - a policy emits what its destination declares
     And the policy "OrderToInventory"'s position on order "order-1" follows its bug setting
 
   @policy_facts
+  @C-1145
+  Scenario: A policy's fact its destination cannot decode is the policy's bug, never retried
+    # Decision 14.160: bad parsing never retries. A fact that does not
+    # decode is the fact's own badness, as a malformed one is (C-1068):
+    # the policy produced bad output, and the fact is never dead-lettered.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a StockHoldRequested fact for "inventory" "inv-7"
+    And "inventory"'s router cannot decode the StockHoldRequested fact's payload
+    When an OrderPlaced event is recorded for order "order-1"
+    Then "inventory"'s coordinator answers the fact DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact", once
+    And the policy's step fails as a bug in the policy, and the fact is not sent again
+    And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
+    And no dead letter holds the StockHoldRequested fact
+    And the policy "OrderToInventory"'s position on order "order-1" follows its bug setting
+
+  @policy_facts
   @C-0978
   Scenario Outline: An output whose kind its destination does not take is refused there as a bug
     # Commands travel through Handle and facts through Record (decision

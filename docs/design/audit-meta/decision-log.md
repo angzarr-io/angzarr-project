@@ -7819,5 +7819,5 @@ ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
   `dead-letters.md` §1, §2, §4, §7 and §8; `dlq-admin.md` §4;
   `command-handling.md` §3; `policies.md` §5; `bus-interface.md` §2.3;
   `diagnostics.md` §7; `scripts/check_reason_keys.py` pins the key, its
-  status and args; scenarios C-0293 and C-0670 amended, C-1140 to C-1144
+  status and args; scenarios C-0293 and C-0670 amended, C-1140 to C-1145
   added.
