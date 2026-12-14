@@ -7617,7 +7617,7 @@ existing keys answer the cases they already name.
   exactly.
 
 **14.158 No gap sweep; a failed publish is retried, then reported.** The
-owner's ruling, 2026-12-13. Replaces `bus-interface.md`'s Choice D.
+owner's ruling, 2026-12-13. Decides `bus-interface.md`'s Choice D.
 - There is no gap sweep. The bus takes every event published after its
   commit; nothing reads the store on a timer for what no transport
   delivered, in any transport.
