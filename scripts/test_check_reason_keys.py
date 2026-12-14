@@ -264,6 +264,19 @@ class CheckReasonKeysTest(unittest.TestCase):
             with self.subTest(key=key):
                 self.assertIn(key, crk.PINNED)
 
+    def test_decision_14_160_one_key_for_an_undecodable_payload(self) -> None:
+        # The owner's ruling, 2026-12-14: a payload that does not decode is
+        # one key, named for what failed, never for where the payload sat;
+        # the two keys it replaces are gone, with no alias left behind.
+        self.assertIn("ANGZARR_REASON_PAYLOAD_UNDECODABLE", crk.PINNED)
+        for key in (
+            "ANGZARR_REASON_PERSISTED_EVENT_CORRUPT",
+            "ANGZARR_REASON_ANY_DECODE_FAILED",
+        ):
+            with self.subTest(key=key):
+                self.assertNotIn(key, crk.PINNED)
+                self.assertNotIn(key, crk.PINNED_STATUS)
+
     def test_decision_14_51_pins_its_retryable_keys(self) -> None:
         # Every retryable failure carries a key, for when the retry fails.
         for key in (
@@ -416,6 +429,12 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_COMPONENT_BUSY": ("UNAVAILABLE", ["component"]),
             "ANGZARR_REASON_COMPONENT_STOPPED": ("UNAVAILABLE", ["component"]),
             "ANGZARR_REASON_DEADLINE_PASSED": ("DEADLINE_EXCEEDED", ["deadline"]),
+            # 14.160: one key for a payload that does not decode, whatever
+            # held it, DATA_LOSS for every kind
+            "ANGZARR_REASON_PAYLOAD_UNDECODABLE": (
+                "DATA_LOSS",
+                ["kind", "type_url", "message_type", "ext_err_txt"],
+            ),
             # 14.157: every misconfiguration, keyed alike by every runtime
             **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }
