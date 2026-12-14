@@ -6,7 +6,8 @@
 //
 // Behaviour of these messages: docs/design/identity-and-streams.md,
 // pipeline.md, snapshots.md, diagnostics.md, dead-letters.md,
-// component-descriptors.md and edition-meta-events.md (decision 14.109).
+// component-descriptors.md, edition-meta-events.md (decision 14.109) and
+// bus-interface.md §2.3 (ComponentReadiness).
 
 syntax = "proto3";
 package io.angzarr.v1;
@@ -716,3 +717,43 @@ message UpcastRule {
   // ends in current types (ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT).
   repeated string to_types = 2;
 }
+
+// ============================================================================
+// Readiness - an event handler's second status, beside grpc.health
+// ============================================================================
+
+// region readiness
+// Whether an event handler is current and complete (decision 14.159;
+// docs/design/bus-interface.md §2.3). Behind wins over degraded, so caught
+// up means current with no unreplayed letter.
+enum ReadinessState {
+  READINESS_STATE_UNSPECIFIED = 0;
+  // Current, with no unreplayed letter it failed on as the receiver.
+  READINESS_STATE_CAUGHT_UP = 1;
+  // Current, with at least one unreplayed letter it failed on as the
+  // receiver.
+  READINESS_STATE_DEGRADED = 2;
+  // Its catch-up pass not finished, or a stream of its scope held.
+  READINESS_STATE_BEHIND = 3;
+}
+
+// One component's second status, beside grpc.health.v1, whose SERVING it
+// leaves unchanged: a degraded or behind component is SERVING
+// (decision 14.159; docs/design/bus-interface.md §2.3). An aggregate's is
+// always caught up, its counts zero. Never stored.
+message ComponentReadiness {
+  string component = 1; // The component's registered name
+  ComponentKind component_kind = 2; // Its kind
+  ReadinessState state = 3;
+  // Its letters as the receiver (rejected_events, rejected_refusal) with no
+  // replay recorded APPLIED or DUPLICATE and not deleted. Set in every
+  // state.
+  uint64 unreplayed_letters = 4;
+  // Its letters as the sender: rejected_command and rejected_fact letters
+  // whose page's produced provenance names it, unreplayed as above. Set in
+  // every state; never a state of its own.
+  uint64 undelivered_outputs = 5;
+  // The streams whose position stays at a failure; any makes it behind.
+  repeated Cover held_streams = 6;
+}
+// endregion
