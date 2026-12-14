@@ -57,7 +57,7 @@ Every distinct condition has its own reason key, so no two conditions share a ke
 | A dispatch to a kind the business process does not host | `ANGZARR_REASON_NO_COMPONENT_OF_KIND` | `UNIMPLEMENTED` |
 | A second component, built with or registered beside the one hosted | `ANGZARR_REASON_DUPLICATE_COMPONENT` (metadata `registered`, `refused`) | `INTERNAL` |
 | A command or fact in an edition, to a stream not forked there | `ANGZARR_REASON_EDITION_NOT_FORKED` (metadata `stream`, `edition`) | `FAILED_PRECONDITION` |
-| Bytes that do not decode as the message expected | `ANGZARR_REASON_ANY_DECODE_FAILED` (metadata `message_type`, and the decoder's own text as `ext_err_txt`) | `INTERNAL` |
+| A payload that does not decode: a stored event or snapshot, a command, a fact or an outbox entry; never retried, and with no caller waiting dead-lettered at once (decision 14.160) | `ANGZARR_REASON_PAYLOAD_UNDECODABLE` (metadata `kind`, `type_url`, `message_type`, and the decoder's own text as `ext_err_txt`) | `DATA_LOSS` |
 
 ---
 

@@ -11,12 +11,13 @@ A destination for messages that cannot be processed automatically. Messages are 
 4. **Payload retrieval failures** (external storage unavailable)
 5. **Stalled facts**: a fact a policy or process manager sent that could not be recorded within its bound: the retry cap for the destination's own bug, a longer window with backoff (by default 24 hours) for a transient cause (an unreachable destination, a lost race, an unforked stream). Parked as `rejected_fact` and recorded when redriven (decisions 14.147 and 14.148). A client's fact is never dead-lettered.
 6. **Failed refusal callbacks**: a policy's or process manager's `ReactToRefusal` that fails, or answers what its coordinator's checks refuse. Parked as `rejected_refusal`, the `RefusedCommand` it was handed (the trigger's book, the refused command as sent, the refusal, and a process manager's instance stream), so a redrive re-runs that callback (decision 14.151).
+7. **Undecodable outbox entries**: a command or fact a policy or process manager produced whose stored bytes do not decode. Never relayed and never retried: parked as `undecodable` (its bytes, the triggering event it came from, and its producer), cleared from the outbox, and counted as its producer's undelivered output. It cannot be replayed, only inspected and deleted (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`; decision 14.160).
 
 ## What an Entry Holds
 
 An entry (`AngzarrDeadLetter`) is its payload and exactly one statement of why (decisions 14.101 and 14.107):
 
-- **Payload**, one of: the rejected command (`rejected_command`, a `CommandBook`, a client's or one an event handler sent, its provenance saying which), the events a policy or projector failed on (`rejected_events`), a stalled fact an event handler sent (`rejected_fact`, a `ReferenceBook`), or the refusal an event handler's refusal callback failed on (`rejected_refusal`).
+- **Payload**, one of: the rejected command (`rejected_command`, a `CommandBook`, a client's or one an event handler sent, its provenance saying which), the events a policy or projector failed on (`rejected_events`), a stalled fact an event handler sent (`rejected_fact`, a `ReferenceBook`), the refusal an event handler's refusal callback failed on (`rejected_refusal`), or an outbox entry whose bytes do not decode (`undecodable`, an `UndecodablePayload`).
 - **Why**, one of:
   - **refusal** — a typed business refusal of an asynchronous command, packed; its key is implied (`ANGZARR_REASON_COMMAND_REFUSED`) and its type is the `Any`'s type URL.
   - **reason** — every other failure: a key and its args (a `Diagnostic`), never text.
