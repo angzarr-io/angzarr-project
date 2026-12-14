@@ -149,8 +149,9 @@ rollback is recorded and undone at once by the same tooling.
 
 ## 6. Failures
 
-A PM whose handler fails is an event handler that fails
-([projectors.md](projectors.md)): a retryable status is retried up to its
+A PM whose handler fails is an event handler that fails, its status
+classed as a projector's is ([projectors.md](projectors.md) §6;
+[command-handling.md](command-handling.md) §3): a retryable status is retried up to its
 cap (an instance stream not forked in the trigger's edition at the
 longer, transient bound instead, §3); then, or at once for a fatal bug, the book is dead-lettered as
 rejected_events, its reason the failure's key, and alerted, and nothing is
