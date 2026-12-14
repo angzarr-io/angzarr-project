@@ -367,7 +367,9 @@ last divergence of its policy path, closed by the owner.
   ("INTERNAL, UNKNOWN, DATA_LOSS"), or a status of the caller's class
   ("INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS,
   OUT_OF_RANGE, PERMISSION_DENIED"), which from a projector is its bug, is
-  dead-lettered at once.
+  dead-lettered at once. The default `RetryPolicy` has no cap (§2.2), so
+  at the default a retryable failure is never dead-lettered: it holds its
+  stream, handed again after each delay, until it is mended.
   Dead-lettered, its letter kept, the event is passed and the position
   moves past it: the letter is the record to replay. A failure not yet
   dead-lettered (retries off, the letter not kept, an upcast that failed)
@@ -1073,7 +1075,7 @@ attempts, parking and the order; the components below serve it.
 
    ```rust
    pub struct RetryPolicy { pub cap: Option<u32>, pub initial: Duration, pub multiplier: f64,
-                            pub max: Duration, pub jitter: f64 }   // cap None: no retries
+                            pub max: Duration, pub jitter: f64 }   // cap None: never given up
    impl RetryPolicy {
        pub fn last(&self, attempt: u32) -> bool;                   // at the cap: dead-letter
        pub fn after(&self, attempt: u32, draw: f64) -> Duration;   // the delay before the next

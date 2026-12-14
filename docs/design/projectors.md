@@ -44,8 +44,8 @@ as done until business logic responds with an affirmative"). The
 coordinator records a run's position (its processed state, decision
 14.68) ONLY after the projector's affirmative ProjectResponse. A run that
 fails is never marked as projected: a retryable failure is held and
-delivered again, up to the retry cap; at the cap, or at once for a fatal
-one, the run is dead-lettered and the position moves past it, the letter
+delivered again, up to the retry cap if one is set; at the cap, or at
+once for a fatal one, the run is dead-lettered and the position moves past it, the letter
 standing for the run (§6; [bus-interface.md](bus-interface.md) §6). No
 answer at all (a crash before it) leaves the run unmarked, and it is
 delivered again.
@@ -83,7 +83,11 @@ as 14.41 applies it to a projector):
               status outside the other classes; ABORTED too, the runtime
               being the caller. Held and handed again after the retry
               policy's delay (exponential backoff and jitter), up to the
-              retry cap; at the cap, dead-lettered.
+              retry cap; at the cap, dead-lettered. The default retry
+              policy has no cap ([bus-interface.md](bus-interface.md)
+              §2.2): at the default a retryable failure is never
+              dead-lettered, and it holds its stream, handed again after
+              each delay, until it is mended.
   Fatal       INTERNAL, UNKNOWN, DATA_LOSS, and a status of the caller's
               class (INVALID_ARGUMENT, FAILED_PRECONDITION and the
               others), which from a projector is its bug. Never retried:
