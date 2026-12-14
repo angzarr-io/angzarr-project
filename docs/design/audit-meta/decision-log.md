@@ -7702,9 +7702,9 @@ but incomplete, and its letters are the exact record of what is missing.
   distributed.
 - Cost: every runtime keeps a per-component count of its unreplayed
   letters, by receiver and by sender, and the held streams; the hub's
-  caught-up signal is no longer a set of names. A stream given up at the
-  retry cap and held for an operator, which the hub counts caught up
-  today, is behind.
+  caught-up signal is no longer a set of names, and a stream given up at
+  the retry cap and held for an operator makes its handler behind, not
+  caught up.
 - Aligns with: Axon Framework's tracking event processors, whose status
   per segment reports caught up and an error state apart; EventStoreDB's
   persistent subscriptions, which report their parked messages beside
@@ -7713,7 +7713,7 @@ but incomplete, and its letters are the exact record of what is missing.
 - Consequences: no wire break (a message and an enum are added to core).
   `bus-interface.md` §2.3 (new), `component-registration.md` §8,
   `child-protocol.md` §2, `dead-letters.md` §8 (new), `diagnostics.md`
-  §7, `projectors.md` §6; scenarios C-1129 to C-1139 (`readiness.feature`). angzarr core's
-  `CaughtUp` takes the three states, the counts and the held streams. A
+  §7, `projectors.md` §6; scenarios C-1129 to C-1139
+  (`readiness.feature`). angzarr core's `CaughtUp` takes the three states, the counts and the held streams. A
   distributed RPC that answers a coordinator's `ComponentReadiness` is
   not part of this decision.
