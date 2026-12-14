@@ -1,6 +1,6 @@
 # Component registration: Describe, the descriptor and readiness
 
-**Status:** normative (decisions 14.39, 14.42 as amended, 14.51, 14.155). Moved from `proto/io/angzarr/component/v1/component.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ComponentService` (`Describe`, `DescribeRequest`); the descriptor is `io/angzarr/v1/types.proto`'s `ComponentDescriptor`, whose validation by the coordinator is [component-descriptors.md](component-descriptors.md) §4.
+**Status:** normative (decisions 14.39, 14.42 as amended, 14.51, 14.155); §8's second status is decision 14.159, drafted and not yet ruled. Moved from `proto/io/angzarr/component/v1/component.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ComponentService` (`Describe`, `DescribeRequest`); the descriptor is `io/angzarr/v1/types.proto`'s `ComponentDescriptor`, whose validation by the coordinator is [component-descriptors.md](component-descriptors.md) §4.
 
 How a coordinator learns which component its business process is, and
 what "registered" means.
@@ -95,3 +95,10 @@ grpc.health.v1, and its readiness probe) only after a successful
 Describe, and NOT_SERVING while it holds no descriptor. With an upcaster
 sidecar configured, it also needs the sidecar's descriptor, checked
 ([upcasting.md](upcasting.md) §5 and §8).
+
+Health answers whether the component is serving, never whether it is
+current: an event handler that is caught up, degraded or behind reports
+SERVING all the same. Beside it, the component's second status,
+`ComponentReadiness`, says which of the three it is, with its unreplayed
+letters, its undelivered outputs and its held streams
+([bus-interface.md](bus-interface.md) §2.3; decision 14.159).

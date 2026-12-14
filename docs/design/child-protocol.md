@@ -1,7 +1,8 @@
 # The child-process launch protocol (v1)
 
 **Status:** normative, decisions 14.59 (2026-10-31), 14.62 and 14.63
-(2026-11-01), as amended by 14.80 (ruled 2026-11-02: no handshake line).
+(2026-11-01), as amended by 14.80 (ruled 2026-11-02: no handshake line);
+§2's second status is decision 14.159, drafted and not yet ruled.
 Scenarios:
 [`parity/client/child.feature`](../../parity/client/child.feature), run by
 every child shim, and
@@ -61,7 +62,11 @@ limit for a start; the moment it does, the host may call
 `ComponentService.Describe`. A path with no listener yet, or a check that
 answers otherwise, is not yet ready, and the host checks again. After
 that, health reports the child's readiness as anywhere else:
-`NOT_SERVING` once shutdown begins.
+`NOT_SERVING` once shutdown begins. Health never says whether the
+child's component is current: that is its second status,
+`ComponentReadiness` (caught up, degraded or behind;
+[bus-interface.md](bus-interface.md) §2.3; decision 14.159), and a
+degraded or behind component is `SERVING`.
 
 ## 3. Stdout and stderr
 
