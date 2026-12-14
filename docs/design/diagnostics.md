@@ -1,6 +1,6 @@
 # Diagnostics: reason keys, arguments and typed refusals
 
-**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; and how a wrapped cause is held in a message and flattened for a status. The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
+**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152 and 14.158 from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
 
 ## 1. A key and typed args
 
@@ -89,3 +89,130 @@ error), that library's own text, verbatim, as the arg "ext_err_txt",
 beside its numeric code where it has one ("cause.errno" = "5",
 "cause.ext_err_txt" = "database is locked"). angzarr's own errors and a
 handler's text never travel (decision 14.37).
+
+## 7. Failures by component kind
+
+What follows gathers what the documents it links decide; they are
+normative, and this section adds nothing to them. Every failure is a
+status, and the status alone decides its class, one of four
+([command-handling.md](command-handling.md) §3; decision 14.37):
+
+```text
+  Fatal, the caller's  INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND,
+                       ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED:
+                       never retried.
+  Immediate return     ABORTED, the coordinator's alone: re-read and
+                       decide again.
+  Bug, fatal           INTERNAL, UNKNOWN, DATA_LOSS: never retried;
+                       alerted and dead-lettered at once.
+  Bug, retryable       UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED,
+                       UNIMPLEMENTED and every other code: retried with
+                       exponential backoff and jitter up to the cap, then
+                       dead-lettered and alerted.
+```
+
+A handler chooses between the two bug classes by the status it answers
+([command-handling.md](command-handling.md) §3; §3 above): a bug a retry
+may mend answers a retryable status, any other INTERNAL. A business refusal is none of these: it is an OK answer
+(§2).
+
+| Kind | Its business answers | A failure | Retried | Dead-lettered |
+|---|---|---|---|---|
+| Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
+| Aggregate, a command no caller waits for (HandleAsync, an event handler's output) | accepted, or refused; a HandleAsync refusal is dead-lettered with its refusal, an event handler's goes to that handler's ReactToRefusal | a status | a retryable bug to its cap; a lost race to the race re-run cap | rejected_command: at once for a fatal status, a HandleAsync command's failed expected sequence or a conflict; at its cap for a retryable bug or a lost race; the sending event handler's position then follows its bug setting |
+| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by its coordinator, holding the handler's position, within a short bound (the destination's bug) or a longer one (a transient cause) | a client's never; an event handler's as rejected_fact at its bound, and the handler's position moves on |
+| Policy (React, ReactToRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug to its cap | rejected_events (React) or rejected_refusal (ReactToRefusal), at once for a fatal bug, at the cap for the others; the position follows on_policy_bug |
+| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug to its cap; an instance stream not forked, under the longer bound | rejected_events, nothing appended; rejected_refusal for its ReactToRefusal; the position follows its bug setting |
+| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug to its cap | rejected_events, and the position moves past the run |
+
+There is no saga: the stateless translator is a policy (decision 14.33).
+
+The rows, in full:
+
+- **A command**: [handler-contract.md](handler-contract.md) §6 (what an
+  aggregate answers, and where a refusal goes),
+  [command-handling.md](command-handling.md) §3 and §4 (the classes, the
+  race re-run cap) and [dead-letters.md](dead-letters.md) §4 (the reason
+  each failure records). A HandleAsync command whose expected sequence
+  does not hold, or in conflict, is dead-lettered with that key.
+- **A fact**: [command-handling.md](command-handling.md) §3 (the two
+  bounds; decisions 14.120, 14.147 and 14.148) and
+  [handler-contract.md](handler-contract.md) §3 (Record answers accepted
+  only; decision 14.121). A fact that is itself bad (malformed, or one no
+  handler takes) is never dead-lettered: an event handler that sent it
+  produced bad output, and its trigger is dead-lettered under the bug
+  rule.
+- **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
+  callback, decision 14.151. The bug setting is `OnPolicyBug::MovePast`
+  (the default) or `Stay` ([bus-interface.md](bus-interface.md) §6).
+- **A process manager**: [process-managers.md](process-managers.md) §2,
+  §3 (an instance stream not forked; decision 14.152) and §6.
+- **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
+  [bus-interface.md](bus-interface.md) §6.
+
+Every dead letter is its payload and one statement of why, a typed
+refusal, a reason or a transport's own why, on its aggregate's topic,
+angzarr.dlq.{aggregate} ([dead-letters.md](dead-letters.md) §1 to §3).
+Where an event handler's position moves past what failed, the letter is
+kept in the same write, so the event is passed and its stream goes on;
+one stream's or one subscription's failure holds no other
+([bus-interface.md](bus-interface.md) §4 and §6). A replay re-delivers to the one
+component that failed, never to every subscriber
+([dead-letters.md](dead-letters.md) §7).
+
+Not every failure is recorded as a dead letter. These are logged,
+answered or reported instead, each by decision:
+
+- a fact to an ended edition (FAILED_PRECONDITION
+  ANGZARR_REASON_EDITION_ENDED) is logged and skipped, neither retried
+  nor dead-lettered: the edition is over
+  ([command-handling.md](command-handling.md) §3);
+- a process manager's non-starting event for a correlation with no
+  instance is skipped, logged and counted under
+  ANGZARR_REASON_PM_NO_INSTANCE
+  ([process-managers.md](process-managers.md) §4);
+- a synchronous projector that fails after the decision commits fails
+  its caller's call, UNAVAILABLE ANGZARR_REASON_SYNC_PROJECTION_FAILED,
+  and the caller retries; the key is never a dead letter's reason
+  (decision 14.105);
+- a publish of committed events that fails is retried a bounded number
+  of times, then reported (an error log and the metric
+  `angzarr.publish_failed`), never dead-lettered: the events are in the
+  store (decision 14.158;
+  [cross-process-delivery.md](cross-process-delivery.md) §3);
+- the bus's own failures (a store read, a position written, a letter
+  kept) are retried in place, never counted as the handler's
+  ([bus-interface.md](bus-interface.md) §2.2);
+- the keys [dead-letters.md](dead-letters.md) §5 lists are never a dead
+  letter's reason.
+
+### Why a refusal is an answer, and a bug is a status
+
+A status means "no business answer": handled generically, and a retry
+may apply. An OK body means "the business answered": a refusal is final,
+never retried (decision 14.124). So the one signal that a retry is
+pointless travels where no retry loop reads it, and every loop
+(asynchronous commands, event handlers' outputs, projectors) needs only
+the status to know what to do. AIP-193's status model fits resource
+APIs, not deciding on current state, and the split is Wlaschin's: domain
+errors apart from infrastructure errors.
+
+A refusal is typed (decision 14.95): one of the command's refuses
+messages, packed, its type the key and its fields the args (§2). It
+reaches the caller as the handler answered it
+([handler-contract.md](handler-contract.md) §6), so a client that wants
+an error in its own language can raise exactly that object, matched
+exhaustively against the command's refusal union. Inside angzarr it stays
+data: a policy or a process manager reacts to it through ReactToRefusal,
+with outputs.
+
+Only an aggregate refuses, because only it decides on current state. A
+policy translates and a process manager coordinates; a projector records
+what has happened, and the events it is handed are committed (decision
+14.41). Their failures are bugs, which a fix and a replay mend, so each
+is dead-lettered as the record to replay, and its position moves on so
+that one bad event does not stall its stream. A fact is never refused
+(decision 14.121): its failure is infrastructure's or the destination's,
+so it is retried, and parked as a dead letter only when an event handler
+sent it and the bound its cause sets has passed, since a client holds
+its own (decisions 14.120, 14.147 and 14.148).
