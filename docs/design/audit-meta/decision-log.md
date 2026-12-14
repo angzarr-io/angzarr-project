@@ -7713,7 +7713,7 @@ but incomplete, and its letters are the exact record of what is missing.
 - Consequences: no wire break (a message and an enum are added to core).
   `bus-interface.md` §2.3 (new), `component-registration.md` §8,
   `child-protocol.md` §2, `dead-letters.md` §8 (new), `diagnostics.md`
-  §7; scenarios C-1129 to C-1138 (`readiness.feature`). angzarr core's
+  §7; scenarios C-1129 to C-1139 (`readiness.feature`). angzarr core's
   `CaughtUp` takes the three states, the counts and the held streams. A
   distributed RPC that answers a coordinator's `ComponentReadiness` is
   not part of this decision.
