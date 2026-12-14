@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.68, 14.96, 14.97, 14.107, 14.118). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -42,8 +42,13 @@ Its CloudEvents publish to the configured sinks like main's (decision
 Delivery (decision 14.97; the owner: "coordinator should not mark
 as done until business logic responds with an affirmative"). The
 coordinator records a run's position (its processed state, decision
-14.68) ONLY after the projector's affirmative ProjectResponse. An error
-status, or no answer, leaves the run unmarked, and it is delivered again.
+14.68) ONLY after the projector's affirmative ProjectResponse. A run that
+fails is never marked as projected: a retryable failure is held and
+delivered again, up to the retry cap; at the cap, or at once for a fatal
+one, the run is dead-lettered and the position moves past it, the letter
+standing for the run (§6; [bus-interface.md](bus-interface.md) §6). No
+answer at all (a crash before it) leaves the run unmarked, and it is
+delivered again.
 
 So a run whose read-model write landed but whose mark did not (a crash
 between them) is delivered again: the projector skips what it has already
@@ -62,3 +67,47 @@ projector the component's registered name, next_sequence the last page's
 sequence + 1. That is what HandleSync answers its caller
 (io.angzarr.transport.distributed.v1.CommandSyncResult.projections) and
 what the projector's position records.
+
+## 6. Failures
+
+A projector never refuses (decision 14.41): it records what happened,
+`ProjectorService` declares no refusals, and the events it is handed are
+committed. A run it cannot fold is its own bug, never a business answer.
+
+Its failure is classed by its status alone, as every framework retry
+loop's is ([command-handling.md](command-handling.md) §3; decision 14.37,
+as 14.41 applies it to a projector):
+
+```text
+  Retryable   UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and every
+              status outside the other classes; ABORTED too, the runtime
+              being the caller. Held and handed again after the retry
+              policy's delay (exponential backoff and jitter), up to the
+              retry cap; at the cap, dead-lettered.
+  Fatal       INTERNAL, UNKNOWN, DATA_LOSS, and a status of the caller's
+              class (INVALID_ARGUMENT, FAILED_PRECONDITION and the
+              others), which from a projector is its bug. Never retried:
+              dead-lettered at once.
+```
+
+Dead-lettered, the run's book is the letter's payload (rejected_events),
+its reason the failure's key as last answered, its source_component the
+projector ([dead-letters.md](dead-letters.md) §2 and §4), and it is
+alerted. The letter is kept in the write that moves the position past the
+run: the run is passed and the stream goes on
+([bus-interface.md](bus-interface.md) §6). The letter is the record to
+replay: a replay re-delivers the book to this projector alone, never to
+every subscriber ([dead-letters.md](dead-letters.md) §7).
+
+A failure that is not dead-lettered holds its run: retries turned off, a
+letter that could not be kept, or an upcast that failed before the call
+([bus-interface.md](bus-interface.md) §6). The run is handed again at the
+next poll; its stream waits there, and the projector's other streams go
+on. Every failure is reported in `Served`'s failures.
+
+A projector a caller waits for (HandleSync, RecordSync) that fails after
+the decision commits fails that call with UNAVAILABLE
+ANGZARR_REASON_SYNC_PROJECTION_FAILED: the decision stays committed, and
+the caller's retry with the same id is answered DUPLICATE and waits on the
+projectors again. That key is never a dead letter's reason (decision
+14.105; [command-handling.md](command-handling.md) §1).
