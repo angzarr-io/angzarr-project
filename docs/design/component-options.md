@@ -380,7 +380,7 @@ command that can refuse has no refusal callback. The callback is required
 in every language the generator writes (a missing one does not compile in
 Rust, and is an abstract method of the Python base class). A policy
 written by hand whose router has no refusal callback answers
-ANGZARR_REASON_NO_REFUSAL_HANDLER (`docs/design/reason-keys.md` §8.9).
+ANGZARR_REASON_NO_REFUSAL_HANDLER (`docs/design/reason-keys.md` §8.8).
 
 ## 13. Conflict modes and commuting events
 

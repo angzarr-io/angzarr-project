@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the owner's ruling, 2026-12-14). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, and the undecodable arm and the decode-failure class decision 14.160, the owner's rulings, 2026-12-14). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -29,7 +29,17 @@ cross it by export and import (decision 14.100).
 
 The stream concerned is the payload's own cover (rejected_command.cover,
 rejected_events.cover, rejected_fact.cover, or rejected_refusal's
-trigger.cover); the entry does not repeat it.
+trigger.cover); the entry does not repeat it. An undecodable outbox entry
+has no typed book and so no cover: its stream is its origin's
+(undecodable.origin.stream, the triggering event's; decision 14.160).
+
+A payload that does not decode (ANGZARR_REASON_PAYLOAD_UNDECODABLE: a
+stored event or snapshot, a command, a fact or an outbox entry) is never
+retried: a retry cannot make bytes decode. With no caller waiting it is
+dead-lettered at once, under every bug setting (on_policy_bug, a process
+manager's like setting, a projector's retry policy, with a cap or
+none), which still moves or holds the position but never spares the
+letter ([command-handling.md](command-handling.md) §3; decision 14.160).
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -65,6 +75,19 @@ bare.
                           manager its instance's stream (decision 14.151).
                           Its source_component is the policy or the
                           process manager.
+  undecodable             an outbox entry (a command or fact a policy or
+                          process manager produced, held until relayed;
+                          policies.md §5) whose bytes do not decode
+                          (UndecodablePayload; decision 14.160): its
+                          bytes as held, packed under the type URL the
+                          outbox recorded; its origin, the stream and
+                          sequence of the triggering event it was written
+                          past; and the producing handler's registered
+                          name. The spec models no outbox entry id. The
+                          entry is cleared from the outbox in the write
+                          that keeps the letter, never relayed and never
+                          retried; the producer's position is untouched.
+                          Its source_component is the producing handler.
 ```
 
 A command refused at validation never reaches the DLQ with a minted id:
@@ -111,6 +134,16 @@ why (decisions 14.78, 14.101 and 14.107).
   `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`,
   `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` or
   a handler's bug.
+- A payload that does not decode records
+  `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, its `kind` what the payload is
+  (`event`, `snapshot`, `command` or `fact`), at once, retry_count 0,
+  whatever the payload arm: rejected_events for an event handler's
+  input or the state it loads, rejected_command for a command no caller
+  waits for, and undecodable for an outbox entry (`kind` the entry's,
+  `command` or `fact`). A fact its destination cannot decode is its
+  sender's bad output: the sender's trigger is dead-lettered as
+  rejected_events under this key, never the fact as rejected_fact
+  (decision 14.160).
 - An event handler's refusal (rejected_refusal) records its refusal callback's
   failure: `ANGZARR_REASON_NO_REFUSAL_HANDLER`, the key of a check its
   answer failed (`ANGZARR_REASON_UNDECLARED_OUTPUT`,
@@ -178,6 +211,12 @@ the original did apply after all.
                           failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
                           so a replay sends nothing twice.
+  undecodable             never replayed: there is no message to send.
+                          ReplayDeadLetter of it fails DATA_LOSS
+                          ANGZARR_REASON_PAYLOAD_UNDECODABLE (its kind
+                          and type_url), and no replay is recorded. It is
+                          read and deleted as any entry is; deleting it
+                          is the only way to clear it (decision 14.160).
 ```
 
 
@@ -204,6 +243,13 @@ leaves it counting.
                           output: the sender reports UNDELIVERED while one
                           is unreplayed. With client provenance, no
                           component's.
+  undecodable             its sender's, the producing handler named by
+                          undecodable.component, as an undelivered
+                          output, until it is deleted (its replay is
+                          refused, §7). A letter whose origin names no
+                          component counts against no component; the
+                          coordinator relaying the outbox always names
+                          the entry's producer (decision 14.160).
 ```
 
 An aggregate reports no condition, whatever letters name it.

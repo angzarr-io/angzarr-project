@@ -334,7 +334,11 @@ dead-lettered as rejected_command or rejected_fact, and that letter is the
 sender's: it counts against `Produced.component`, the name its page's
 `produced` provenance records, whatever the letter's source_component.
 It counts and clears as a receiver's letter does. A client's command
-(`client` provenance) counts against no component.
+(`client` provenance) counts against no component. An outbox entry
+whose bytes do not decode is dead-lettered as `undecodable`, and that
+letter is the sender's too: it counts against `undecodable.component`,
+the producing handler, until it is deleted, since its replay is refused
+(dead-letters.md §7 and §8; decision 14.160).
 
 **Held streams.** A stream whose position stays at a failure is held: a
 retryable failure under a retry policy with no cap (§6), a letter under

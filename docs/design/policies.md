@@ -198,6 +198,14 @@ refused command's entry (§4), and sent and retried the same way. A
 process manager writes its outputs into its own outbox with its own
 events ([process-managers.md](process-managers.md) §2).
 
+An entry whose stored bytes do not decode has no typed book to send. It
+is never relayed and never retried: it is dead-lettered as `undecodable`
+(its bytes, its origin and its producer; ANGZARR_REASON_PAYLOAD_UNDECODABLE),
+alerted, and cleared from the outbox in the write that keeps the letter
+([dead-letters.md](dead-letters.md) §2; decision 14.160). Its producer's
+position is untouched, and the producer reports UNDELIVERED until the
+letter is deleted.
+
 ## 6. React and ReactToRefusal
 
 A policy's business logic has two calls: React to one source stream's

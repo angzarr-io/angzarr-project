@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106 and 14.107). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107 and 14.160). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
 The Dead Letter Queue admin service serves the `angzarr-status`
 operations console. It reads, replays and deletes the dead letters the
@@ -132,6 +132,13 @@ provenance kept, and the replay's outcome is Record's answer: APPLIED
 once recorded, DUPLICATE if the fact was recorded already (deduplication
 by fact_id is permanent, so an entry of any age replays safely), or
 FAILED with the key as answered, the entry kept for another replay.
+
+Undecodable entries (undecodable; decision 14.160). Never replayed: an
+outbox entry whose bytes do not decode has no message to send.
+ReplayDeadLetter of one fails DATA_LOSS
+ANGZARR_REASON_PAYLOAD_UNDECODABLE, with the entry's kind and type_url;
+nothing is replayed and no replay is recorded. Get, List and Delete take
+it as any entry: inspecting and deleting it are its only operations.
 
 What ReplayDeadLetter answers: a replay was requested. The dead-letter
 row stays in `dlq_entries` (the operator can `Delete` it explicitly once

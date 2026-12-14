@@ -1,6 +1,6 @@
 # Command handling: modes, the pipeline's outcomes and status codes
 
-**Status:** normative (decisions 14.37, 14.45 to 14.47, 14.51, 14.64, 14.104 to 14.107, 14.119 to 14.121, 14.124). The services are `io.angzarr.component.v1.CommandHandlerService` ([handler-contract.md](handler-contract.md)) and `io.angzarr.transport.distributed.v1.CommandHandlerCoordinatorService`; the pipeline is [pipeline.md](pipeline.md).
+**Status:** normative (decisions 14.37, 14.45 to 14.47, 14.51, 14.64, 14.104 to 14.107, 14.119 to 14.121, 14.124, 14.160). The services are `io.angzarr.component.v1.CommandHandlerService` ([handler-contract.md](handler-contract.md)) and `io.angzarr.transport.distributed.v1.CommandHandlerCoordinatorService`; the pipeline is [pipeline.md](pipeline.md).
 
 How every runtime handles a command or a fact: the coordinator's RPCs
 (the distributed transport's CommandHandlerCoordinatorService, and the
@@ -94,8 +94,15 @@ four (decision 14.37):
   Bug, fatal: INTERNAL, UNKNOWN, DATA_LOSS (a handler bug is INTERNAL
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
               cause; an undeclared event, refusal or output is INTERNAL too,
-              decision 14.146).
-              Never retried; alerted and dead-lettered at once.
+              decision 14.146; a payload that does not decode is
+              DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision
+              14.160).
+              Never retried; alerted and dead-lettered at once. A
+              payload that does not decode is never retried and is
+              dead-lettered under every bug setting (on_policy_bug, a
+              process manager's like setting, a projector's retry
+              policy, a cap or none): the setting moves or holds the
+              position, never spares the letter.
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
@@ -168,9 +175,11 @@ the time the short bound takes is a configuration error, refused when
 the coordinator starts.
 
 A fact Record rejects because the fact itself is bad, as malformed
-(INVALID_ARGUMENT) or as one no handler takes (INTERNAL
-ANGZARR_REASON_NO_FACT_HANDLER, a fact with no payload included), is
-never dead-lettered either. When an event handler sent it, the handler
+(INVALID_ARGUMENT), as one no handler takes (INTERNAL
+ANGZARR_REASON_NO_FACT_HANDLER, a fact with no payload included) or as
+one whose payload does not decode (DATA_LOSS
+ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is never
+dead-lettered either, and never retried under the short bound. When an event handler sent it, the handler
 produced bad output: its step fails as the handler's bug, and its trigger
 follows the bug rule (dead-lettered as rejected_events with the
 destination's reason, alerted, the position as on_policy_bug says), as

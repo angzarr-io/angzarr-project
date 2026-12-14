@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -161,17 +161,25 @@ by its status, INTERNAL, bug, fatal.
 An event the command emitted could not be folded into the state. Class: by
 its status, INTERNAL, bug, fatal.
 
-### 8.5 `ANGZARR_REASON_PERSISTED_EVENT_CORRUPT`
+### 8.5 `ANGZARR_REASON_PAYLOAD_UNDECODABLE`
 
-A stored event or snapshot (`type_url`) does not decode. Class: by its
-status, DATA_LOSS, bug, fatal.
+A payload does not decode (decision 14.160): `kind` says what it is
+(`event` or `snapshot`, stored; `command` or `fact`, an input or an
+outbox entry), `type_url` its Any's type URL as held, `message_type` the
+type it was decoded as and `ext_err_txt` the protobuf library's text.
+Raised by the router for an input, a stored event or a snapshot it is
+handed, and by the coordinator for a stored event, a snapshot or an
+outbox entry it reads. The key is named for what failed, never for
+where the payload sat. Class: by its status, DATA_LOSS, bug, fatal, for
+every kind: never retried, and with no caller waiting, dead-lettered at
+once under every bug setting, which still moves or holds the position
+but never spares the letter (`docs/design/command-handling.md` §3). A
+fact Record answers it is the fact's own badness, its sender's bug, as a
+malformed one is (command-handling.md §3). An outbox entry is
+dead-lettered as `undecodable` and cleared, and its replay is refused
+under this key ([dead-letters.md](dead-letters.md) §2 and §7).
 
-### 8.6 `ANGZARR_REASON_ANY_DECODE_FAILED`
-
-A payload did not decode as its type (`message_type`, the library's text
-`ext_err_txt`). Class: by its status, INTERNAL, bug, fatal.
-
-### 8.7 `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`
+### 8.6 `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`
 
 No handler takes the command type, after upcasting. The router sends
 type_url only; the coordinator relays it with upcast_type_url (14.39).
@@ -179,13 +187,13 @@ Class: by its status, INTERNAL, bug, fatal. A policy's command of a type
 its destination declares a fact is one case (`docs/design/policies.md`
 §2).
 
-### 8.8 `ANGZARR_REASON_NO_FACT_HANDLER`
+### 8.7 `ANGZARR_REASON_NO_FACT_HANDLER`
 
 No handler takes the fact type. Relayed as
-ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is (§8.7). Class: by its status,
+ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is (§8.6). Class: by its status,
 INTERNAL, bug, fatal.
 
-### 8.9 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
+### 8.8 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
 A POLICY's router handed a refusal (PolicyService.ReactToRefusal), of a command
 type (`command_type`), with no refusal callback: only a policy written by
@@ -197,17 +205,17 @@ dispatches refusals (the one refusal path). Bug, fatal (decision 14.37):
 the request it was handed is dead-lettered (rejected_refusal; decision
 14.151) and alerted.
 
-### 8.10 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
+### 8.9 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
 
 The business process hosts no component of the kind dispatched to. Class:
 by its status, UNIMPLEMENTED.
 
-### 8.11 `ANGZARR_REASON_NO_HANDLERS_REGISTERED`
+### 8.10 `ANGZARR_REASON_NO_HANDLERS_REGISTERED`
 
 No component is registered with the router. Class: by its status,
 INTERNAL, bug, fatal.
 
-### 8.12 `ANGZARR_REASON_DUPLICATE_COMPONENT`
+### 8.11 `ANGZARR_REASON_DUPLICATE_COMPONENT`
 
 A second component registered where one already is: one business process
 hosts one component. ONE owner and one arg set (decision 14.88):
@@ -653,9 +661,9 @@ library's text): a table that is not the build's, or not this runtime's
 version. Raised where ANGZARR_REASON_COMPONENT_NOT_DECLARED is; a Describe
 answer that does not decode is a failed Describe
 ([component-registration.md](component-registration.md) §7), never this.
-Not ANGZARR_REASON_ANY_DECODE_FAILED (§8.6), the router's, whose English
-sends the sender a payload of its type: this one is the build's to
-generate again. Nothing is registered (decision 14.157).
+Not ANGZARR_REASON_PAYLOAD_UNDECODABLE (§8.5), a payload's (an event,
+snapshot, command or fact): this one is the build's to generate
+again. Nothing is registered (decision 14.157).
 
 ### 10.42 `ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`
 
@@ -963,7 +971,7 @@ protos are a component's declarations, so each refusal is a
 misconfiguration under a key (decision 14.157): INTERNAL, before anything
 is generated, fixed in the protos. Where a runtime refuses the same
 condition, the generator answers that key: a policy with no output
-aggregate (§10.5), one component_name for two components (§8.12), a
+aggregate (§10.5), one component_name for two components (§8.11), a
 component with no kind arm (§10.15), and in a generation of policies
 alone a policy's input or output aggregate that no component owns
 (§10.57, §10.58). §13.1 to §13.15 are the conditions only the generator
