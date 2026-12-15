@@ -741,22 +741,27 @@ message UpcastRule {
 // ============================================================================
 
 // region readiness
-// One condition of an event handler's readiness (decisions 14.159 and
-// 14.161; docs/design/bus-interface.md §2.3). A component reports the set of
-// those that hold; an empty set is caught up, which is never a member. A
+// One condition of an event handler's readiness (decisions 14.159, 14.161
+// and 14.163; docs/design/bus-interface.md §2.3). A component reports the set
+// of those that hold; an empty set is caught up, which is never a member. A
 // condition is added only where the handler's mode can have it: a handler
 // run inline is never BEHIND.
 enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
   // Served only: its catch-up pass not finished, or a stream of its scope
-  // held.
+  // held (a parked stream among them), or the handler halted.
   READINESS_CONDITION_BEHIND = 1;
   // At least one unreplayed letter it failed on as the receiver; or, run
-  // inline, a stream of its own held at a failure.
+  // inline, a stream of its own held at a failure, or the handler halted.
   READINESS_CONDITION_DEGRADED = 2;
   // At least one unreplayed letter for a command or fact it sent that its
   // destination could not take.
   READINESS_CONDITION_UNDELIVERED = 3;
+  // Served or inline: the handler is halted, every stream of it stopped,
+  // by a failure under its failure setting's HALT or by one past its park
+  // bound, until every letter holding it is replayed or deleted. Never
+  // without BEHIND (served) or DEGRADED (inline).
+  READINESS_CONDITION_HALTED = 4;
 }
 
 // One component's second status, beside grpc.health.v1, whose SERVING it
@@ -777,9 +782,10 @@ message ComponentReadiness {
   // whose page's produced provenance names it, unreplayed as above. Set
   // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // The streams whose position stays at a failure; any makes a served
-  // handler BEHIND and an inline one DEGRADED. Never counted in
-  // unreplayed_letters.
+  // The streams whose position stays at a failure, a parked stream among
+  // them; any makes a served handler BEHIND and an inline one DEGRADED.
+  // Halted, the stream whose failure halted it and every parked stream.
+  // Never counted in unreplayed_letters.
   repeated Cover held_streams = 6;
 }
 // endregion

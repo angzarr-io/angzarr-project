@@ -60,7 +60,9 @@ extend google.protobuf.EnumValueOptions {
 // Per-key behaviour: docs/design/reason-keys.md §8 to §10.
 enum AngzarrReason {
   ANGZARR_REASON_UNSPECIFIED = 0;
-  // Raised by the router.
+  // Raised by the router; and by the coordinator for a component's own
+  // INVALID_ARGUMENT or ABORTED, which only the runtime answers: its key the
+  // cause, its status's name the cause arg `status` (decision 14.163).
   // A handler failed with an error it does not classify, its key the cause;
   // or a retryable status the handler picks (C-0678).
   // docs/design/reason-keys.md §8.1.
