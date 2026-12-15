@@ -16,7 +16,7 @@ Feature: Recording facts
   SHOULD retry (decision 14.120). angzarr dead-letters no fact a caller
   sends and keeps no state about one that failed; the sender keeps the
   state and notices. (An event handler's fact rejected as malformed is the
-  handler's bug, handled by its bug setting; any other an event handler
+  handler's bug, handled by its failure setting; any other an event handler
   sent is retried within a bound, short for the destination's bug and
   longer for a transient cause, then dead-lettered as rejected_fact:
   policy_facts.feature.) The coordinator logs enough to diagnose each failure.

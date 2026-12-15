@@ -11,8 +11,8 @@ Feature: Answer declarations - every answer is checked against what its componen
   ANGZARR_REASON_UNDECLARED_OUTPUT. It takes the component's existing
   fatal-bug path: a waiting caller is answered the status, and an input
   nobody waits for is dead-lettered and alerted, as for
-  ANGZARR_REASON_FOLD_FAILED_EMITTED. An event handler's follows the bug
-  rule (C-0978). An empty emits means the input records no events, as an
+  ANGZARR_REASON_FOLD_FAILED_EMITTED. An event handler's follows its
+  failure setting (C-0978; handler_failure.feature). An empty emits means the input records no events, as an
   empty refuses means it cannot refuse. The coordinator compares the
   answer's rules version first, so the declarations an answer is checked
   against are always those of the build that answered.
@@ -61,14 +61,14 @@ Feature: Answer declarations - every answer is checked against what its componen
   @C-1092
   Scenario: A process manager answered with an event of its own it does not declare is refused as a bug
     # A process manager's own events are the events it folds; its
-    # descriptor lists them. Its bug follows the bug rule (C-0978).
+    # descriptor lists them. Its bug follows its failure setting (C-0978).
     Given a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced of "order", whose own events are FulfillmentStarted and FulfillmentStalled
     And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ShipmentBooked event, each caused by the OrderPlaced event
     When order "order-1" records OrderPlaced
     Then "Fulfillment"'s answer fails INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, component "Fulfillment", input_type OrderPlaced and event_type ShipmentBooked
     And nothing is appended to stream "fulfillment" and nothing is sent
     And the OrderPlaced event is dead-lettered with that reason as rejected_events, and an alert is raised
-    And "Fulfillment"'s position on order "order-1" follows its bug setting
+    And "Fulfillment"'s position on order "order-1" follows its failure setting
 
   @answer_declarations @rules_version
   @C-1093

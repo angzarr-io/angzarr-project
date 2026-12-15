@@ -90,8 +90,10 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
   @write_race
   @C-1012
   Scenario: A command an event handler sent that loses a race at every write until the cap is dead-lettered
-    # No caller waits for it (decision 14.120); the policy step that sent it
-    # then follows on_policy_bug (docs/design/command-handling.md §4).
+    # No caller waits for it (decision 14.120). The lost race is the
+    # destination's, so the policy that sent it moves past its trigger
+    # whatever its failure setting, and reports undelivered (decision
+    # 14.163; docs/design/command-handling.md §4).
     Given the race re-run cap is 3
     And a policy "PaymentToOrder" translating from "payment" to "order" whose reaction to a PaymentReceived event is an AddItem command for this "order" stream
     And another write to the "order" stream lands after each run's load and before the command is written
@@ -99,7 +101,7 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
     Then business code is invoked 3 times, each time against a newer head
     And the command persists nothing
     And the command is dead-lettered as rejected_command with reason ANGZARR_REASON_RETRY_CAP_EXHAUSTED, attempts "3" and cap "3", and an alert is raised
-    And the policy step follows its on_policy_bug setting
+    And the policy "PaymentToOrder"'s position passes the PaymentReceived event, and it reports undelivered
 
   @write_race
   @C-0720

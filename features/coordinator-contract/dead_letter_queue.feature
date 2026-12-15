@@ -42,8 +42,9 @@ Feature: Dead letter queue routing
   - claim-check payloads that cannot be retrieved, at the retry cap (the
     transport arm);
   - a payload that does not decode, at once and never retried, under
-    every bug setting (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decision
-    14.160), an outbox entry as the undecodable arm;
+    every failure setting, its position moved past it, never held
+    (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.163),
+    an outbox entry as the undecodable arm;
   - a fact an event handler sent that could not be recorded: at the retry
     cap for the destination's bug, at the longer transient bound for an
     unreachable destination, a lost race or an unforked stream (the
@@ -52,8 +53,8 @@ Feature: Dead letter queue routing
 
   A client's fact is never dead-lettered: its caller holds it (decision
   14.120; fact_flow.feature). An event handler's fact its destination rejects as
-  malformed is the handler's bug: its trigger follows the bug rule
-  (policy_facts.feature).
+  malformed is the handler's bug: its trigger follows the handler's
+  failure setting (policy_facts.feature; handler_failure.feature).
 
   @C-0996
   Scenario Outline: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch key
@@ -217,9 +218,10 @@ Feature: Dead letter queue routing
     And an alert is raised
 
   @C-1141
-  Scenario Outline: An event whose payload does not decode is never retried, and is dead-lettered under every bug setting
-    # Decision 14.160: a retry cannot make bytes decode. The bug setting
-    # moves or holds the position; it never spares the letter.
+  Scenario Outline: An event whose payload does not decode is never retried, and is dead-lettered and moved past under every setting
+    # Decisions 14.160 and 14.163: a retry cannot make bytes decode, and a
+    # held event would be handed again and fail again for ever, so no
+    # failure setting and no retry policy holds it.
     Given <handler> subscribed to "order" <setting>
     When an OrderCreated event for "order-1" whose payload does not decode is delivered to it
     Then the handler is attempted once
@@ -228,21 +230,23 @@ Feature: Dead letter queue routing
     And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "event"
     And the dead letter's retry_count is 0
     And an alert is raised
+    And the handler's position on "order-1" passes the OrderCreated event, and the handler has no parked stream and is not halted
 
     Examples:
       | handler                         | setting                                         |
-      | a policy "OrderFulfillment"     | whose bug setting moves past a failed trigger   |
-      | a policy "OrderFulfillment"     | whose bug setting stays at a failed trigger     |
+      | a policy "OrderFulfillment"     | whose failure setting is SKIP                   |
+      | a policy "OrderFulfillment"     | whose failure setting is PARK                   |
+      | a policy "OrderFulfillment"     | whose failure setting is HALT                   |
       | a projector "OrderSummary"      | whose retry policy has a cap of 3 attempts      |
       | a projector "OrderSummary"      | whose retry policy has no cap                   |
 
   @C-1156
   Scenario: A failure raised again with no replay behind it leaves the kept letter unchanged
-    # Decision 14.162 (A4): keep-first. A trigger held under Stay is re-run,
-    # and its failure, raised again under the key already kept, changes
-    # nothing.
-    Given a policy "OrderToInventory" whose bug setting stays at a failed trigger
+    # Decision 14.162 (A4): keep-first. An event already dead-lettered,
+    # delivered again (a broker's redelivery), fails again under the key
+    # already kept, and changes nothing.
+    Given a policy "OrderToInventory" whose failure setting is PARK
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered
-    When "OrderToInventory" is re-run on that event and fails again
+    When that event is delivered to "OrderToInventory" again and fails again
     Then exactly one dead letter is kept for "OrderToInventory" at that event
     And it is the letter first kept: its why, its retry count and its time unchanged

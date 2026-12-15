@@ -131,18 +131,19 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
 
   @policy_refusal
   @C-1076
-  Scenario: A ReactToRefusal output with no payload is the policy's bug, handled by its bug setting
+  Scenario: A ReactToRefusal output with no payload is the policy's bug, handled by its failure setting
     # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
     # C-0978 and C-1068): the source's router answers the fact as one no
-    # handler takes, and the trigger follows the bug rule. C-0982 (retried,
-    # never dead-lettered) is retired.
+    # handler takes, and the trigger follows the policy's failure setting,
+    # as far as the outbox write lets it (decision 14.163). C-0982
+    # (retried, never dead-lettered) is retired.
     Given "BuyInToWallet"'s ReactToRefusal answers a fact output with no payload for "buy-in"
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then recording that fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
     And the fact is not sent again, and no dead letter holds it
     And the BuyInStarted trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And "BuyInToWallet"'s position follows its bug setting
+    And "BuyInToWallet"'s position follows its failure setting
     And nothing is recorded in "buy-in"
 
   @policy_refusal
