@@ -292,20 +292,21 @@ a `nak` with no delay immediately).
 
 ### 2.3 Caught up, degraded, behind
 
-Decision 14.159. A host needs more than "serving": a projector whose event
-was dead-lettered and passed serves a read model that is current but
-incomplete, and must not look healthy. So every event handler (a
-projector, a policy, a process manager) reports a readiness of its own:
-the set of the conditions that hold for it, each independent of the
-others.
+Decisions 14.159 and 14.161. A host needs more than "serving": a
+projector whose event was dead-lettered and passed serves a read model
+that is current but incomplete, and must not look healthy. So every event
+handler (a projector, a policy, a process manager) reports a readiness of
+its own: the set of the conditions that hold for it, each independent of
+the others.
 
 ```text
-  BEHIND       its catch-up pass has not finished: a stream of its scope
-               that the store held past its position when its
-               subscription attached is not yet handed up to that head;
-               or one of its streams is held (below).
+  BEHIND       served only: its catch-up pass has not finished: a stream
+               of its scope that the store held past its position when
+               its subscription attached is not yet handed up to that
+               head; or one of its streams is held (below).
   DEGRADED     at least one letter it failed on as the receiver is
-               unreplayed.
+               unreplayed; or, inline only, one of its streams is held
+               (below).
   UNDELIVERED  at least one letter for a command or fact it sent, which
                its destination could not take, is unreplayed.
 ```
@@ -318,6 +319,15 @@ whether it is complete, for the absence of DEGRADED. Live events committed
 after the catch-up pass add no condition: no broker can say a consumer is
 behind it (§2.1), and the bus never asks. Each subscription is judged on
 its own: one still catching up holds back no other.
+
+**A condition belongs to the handler's mode.** The runtime adds a
+condition only where the handler's mode can have it. A served handler
+(a subscription of a bus, angzarr-embedded's or a multi-process
+runtime's) can be BEHIND, DEGRADED and UNDELIVERED. **A handler run
+inline (§8) never reports BEHIND**: it has no subscription, so no
+catch-up pass, and only DEGRADED and UNDELIVERED apply to it. What an
+inline handler is owed between a crash and `Kernel::resume` reports
+nothing more on it: it is the kernel's to run, and resume runs it.
 
 **Its letters as receiver: DEGRADED.** A letter counts against the
 handler that failed on it: a rejected_events or rejected_refusal letter,
@@ -343,10 +353,17 @@ the producing handler, until it is deleted, since its replay is refused
 **Held streams.** A stream whose position stays at a failure is held: a
 retryable failure under a retry policy with no cap (§6), a letter under
 `OnPolicyBug::Stay` or a process manager's like setting (§6), a missing
-sequence at the retry cap (§16.4). A held stream makes its handler
+sequence at the retry cap (§16.4). A held stream makes a served handler
 BEHIND, and its readiness names the stream, so a host tells a handler
-that is stuck from one that is busy. The stream stops being held when
-its position moves.
+that is stuck from one that is busy. **An inline handler's held stream
+makes it DEGRADED, not BEHIND**: the error trumps behind, whatever held
+its position (a trigger dead-lettered under `OnPolicyBug::Stay` or a
+process manager's like setting, a message an aggregate rejected
+included; a projector's retryable failure with the kernel's retrying
+off; `ChainTooDeep`; a store failure; §6), and its readiness names the
+stream in its held streams. DEGRADED's count is still its letters
+alone: a held inline stream adds to the held streams, never to the
+count. The stream stops being held when its position moves.
 
 **Aggregates.** An aggregate reports no condition: a refusal is an
 answer, and a command's bug fails its caller, or, sent by an event
@@ -458,7 +475,8 @@ last divergence of its policy path, closed by the owner.
   go on. An inline projector's retryable failure with the kernel's
   retrying off (`OnRetryable.max_retries = 0`) is returned, not
   dead-lettered: its position stays, and the book is handed again by the
-  stream's next commit or a resume. Every failure is reported in
+  stream's next commit or a resume; until then the projector reports
+  DEGRADED, the stream held (§2.3). Every failure is reported in
   `Served`'s failures. In process the kernel's inline-projector retry
   loop does this (`Kernel::project_book`), so a projector fails alike
   inline and on the bus.
@@ -469,7 +487,9 @@ last divergence of its policy path, closed by the owner.
   bug: it is dead-lettered, and the position moves past the trigger
   (`OnPolicyBug::MovePast`, the default) or stays (`OnPolicyBug::Stay`),
   as policies.md §2 and process-managers.md §2 say. A chain too deep
-  (`ChainTooDeep`) or a store failure holds the position. The bus
+  (`ChainTooDeep`) or a store failure holds the position. An inline
+  policy or process manager whose position stays reports DEGRADED, the
+  stream held; a served one, BEHIND (§2.3). The bus
   reads where the position ended: moved past, the trigger is done;
   held, it is handed again at the next poll. Every one is reported in
   `Served`'s failures. Distributed: the same rules, with on_policy_bug,
@@ -534,6 +554,14 @@ ids deduplicate anything in between.
 
 Nothing about an inline policy changes: `Kernel::handle`, the chain, its
 failures and `Kernel::resume` are as they were.
+
+**An inline handler is never behind** (decision 14.161). A policy,
+process manager or projector run inline has no subscription and no
+catch-up pass, so its readiness never holds BEHIND; only DEGRADED and
+UNDELIVERED apply to it. Its position held at a failure, `OnPolicyBug::Stay`
+or a process manager's like setting included, reports DEGRADED, naming
+the stream (§2.3). The same handler served by a bus reports BEHIND for
+the same hold.
 
 ## 9. The distributed implementation
 
