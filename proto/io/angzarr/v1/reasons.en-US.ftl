@@ -135,7 +135,6 @@ ANGZARR_REASON_HANDLER_KIND_MISMATCH = the handler of { $message }, a { $input_k
 ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = no running component is the { $component_kind } "{ $component }" the letter is replayed to: nothing was delivered; replay it once that component runs, or delete it
 ANGZARR_REASON_COMPONENT_NOT_FOUND = this runtime runs no component "{ $component }"
 ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = the page token does not parse: list again from the first page
-ANGZARR_REASON_HANDLER_NOT_HALTED = "{ $component }" is not halted: there is no failure halt to resume
 ANGZARR_REASON_SUSPENSION_NOT_FOUND = no suspension of "{ $aggregate }" root "{ $root }" for "{ $component }" is in place: there is nothing to resume
 ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to suspend
 ANGZARR_REASON_STORE_LOST = the event store's connection is lost for good: the runtime must be restarted; send it again once it is

@@ -846,39 +846,32 @@ enum AngzarrReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the runtime's admin operations.
-  // A resume of a failure halt for a handler (`component`) that is not
-  // halted. docs/design/reason-keys.md §10.62.
-  ANGZARR_REASON_HANDLER_NOT_HALTED = 101 [(reason) = {
-    args: ["component"]
-    grpc_status: FAILED_PRECONDITION
-  }];
-  // Raised by the runtime's admin operations.
   // A resume of a suspension that is not in place: for `component` (empty:
   // every event handler), of `aggregate`, at `root` (empty: the whole
-  // aggregate). docs/design/reason-keys.md §10.63.
-  ANGZARR_REASON_SUSPENSION_NOT_FOUND = 102 [(reason) = {
+  // aggregate). docs/design/reason-keys.md §10.62.
+  ANGZARR_REASON_SUSPENSION_NOT_FOUND = 101 [(reason) = {
     args: ["component", "aggregate", "root"]
     grpc_status: NOT_FOUND
   }];
   // Raised by the runtime's admin operations.
   // A suspension of an aggregate (`aggregate`) that the handler
   // (`component`; empty: every event handler) does not read.
-  // docs/design/reason-keys.md §10.64.
-  ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = 103 [(reason) = {
+  // docs/design/reason-keys.md §10.63.
+  ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = 102 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the coordinator.
   // The event store's connection is lost for good (`cause`): only a restart
-  // of the runtime mends it. docs/design/reason-keys.md §10.65.
-  ANGZARR_REASON_STORE_LOST = 104 [(reason) = {
+  // of the runtime mends it. docs/design/reason-keys.md §10.64.
+  ANGZARR_REASON_STORE_LOST = 103 [(reason) = {
     args: ["cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
   // The event store is damaged (`cause`): a corrupt page, a file that is
-  // not a store. docs/design/reason-keys.md §10.66.
-  ANGZARR_REASON_STORE_DAMAGED = 105 [(reason) = {
+  // not a store. docs/design/reason-keys.md §10.65.
+  ANGZARR_REASON_STORE_DAMAGED = 104 [(reason) = {
     args: ["cause"]
     grpc_status: DATA_LOSS
   }];

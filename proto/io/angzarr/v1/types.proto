@@ -759,7 +759,8 @@ enum ReadinessCondition {
   READINESS_CONDITION_UNDELIVERED = 3;
   // Served or inline: the handler is halted, every stream of it stopped,
   // by a failure under its failure setting's HALT or by one past its park
-  // bound, until every letter holding it is replayed or deleted. Never
+  // bound, until every letter holding it is replayed or deleted. Held in
+  // the runtime's memory, re-derived from its letters at a restart. Never
   // without BEHIND (served) or DEGRADED (inline).
   READINESS_CONDITION_HALTED = 4;
   // Served or inline: an operator suspended it, at one stream or a whole
