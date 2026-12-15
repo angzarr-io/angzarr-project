@@ -137,11 +137,24 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
   @C-1147
   Scenario: A projector run inline whose position stays at a failure reports degraded, naming the stream, never behind
     # Decision 14.161: inline, the error trumps behind; the held stream
-    # is named but adds no letter to the count.
+    # is named but adds no letter to the count. A transient failure writes
+    # no letter: the hold is the runtime's memory (decision 14.165).
     Given a projector "OrderSummary" of aggregate "order" that is run inline, whose retryable failures are not retried
     And "OrderSummary" failed with a retryable status on an event of order "0192a6b0-0000-7000-8000-000000000099", and its position stayed
     When the readiness of "OrderSummary" is asked
     Then "OrderSummary" reports degraded and no other condition, with 0 unreplayed letters and order "0192a6b0-0000-7000-8000-000000000099" among its held streams
+
+  @readiness
+  @C-1208
+  Scenario: A projector run inline held by a retryable failure is owed the event after a restart, with no letter
+    # Decision 14.165: a transient failure is never dead-lettered; the hold
+    # was the runtime's memory, so after a restart the stream is work owed.
+    Given a projector "OrderSummary" of aggregate "order" that is run inline, whose retryable failures are not retried
+    And "OrderSummary" failed with a retryable status on an event of order "0192a6b0-0000-7000-8000-0000000000a4", and its position stayed
+    And "OrderSummary"'s business code no longer fails
+    When the runtime restarts and resumes
+    Then "OrderSummary" projects the event of order "0192a6b0-0000-7000-8000-0000000000a4"
+    And no dead letter was written for it, and "OrderSummary" reports no condition
 
   @readiness
   @C-1148

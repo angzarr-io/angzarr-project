@@ -1,49 +1,17 @@
-Feature: Handler suspension - an operator resumes a halt, and suspends a stream or an aggregate
+Feature: Handler suspension - an operator suspends a stream or an aggregate
   An operator commands what a failure does not (the owner's ruling of
-  2026-12-14, decision 14.163). ResumeHalt lifts a failure halt without
-  waiting for every letter to clear: parked streams stay parked, each
-  until its own letter clears, and the park bound gets no fresh
-  allowance. SuspendStream and SuspendAggregate suspend one event handler,
+  2026-12-14, decision 14.163). A failure halt clears itself once every
+  letter holding it is cleared, and has no resume of its own (decision
+  14.165). SuspendStream and SuspendAggregate suspend one event handler,
   or every handler reading the scope, at one aggregate root or a whole
   aggregate: a state apart from a halt, commanded, lifted only by its
   explicit ResumeSuspension, never by clearing letters. It takes effect at
   once on everything of the scope not yet handled, events already queued,
   read ahead or waiting in a catch-up pass included; a step already in
   flight finishes, atomically. A suspension keeps no letter: the events
-  wait. See docs/design/bus-interface.md §6.1.
-
-  @handler_suspension
-  @C-1173
-  Scenario: Resuming a halt lets the handler run again while its parked streams stay parked
-    # A resume is for the operator who has mended the cause and need not
-    # clear every letter first; each parked stream still waits for its own.
-    Given a projector "OrderSummary" of aggregate "order" whose failure setting is PARK and whose park bound is 1
-    And "OrderSummary" has stream order "order-1" parked by a letter
-    And "OrderSummary" was halted by a failure on order "order-2" past its park bound, kept as a letter
-    And order "order-3" recorded OrderPlaced while it was halted
-    When an operator resumes the halt of "OrderSummary"
-    Then "OrderSummary" is not halted
-    And "OrderSummary" projects the OrderPlaced event of order "order-3"
-    And the streams order "order-1" and order "order-2" stay parked, each until its own letter is cleared
-
-  @handler_suspension
-  @C-1174
-  Scenario: A handler resumed with as many streams parked as its bound halts again at its next failure
-    # The bound measures systemic failure; a resume is no fresh allowance,
-    # or parked streams would grow without limit across resumes.
-    Given a projector "OrderSummary" of aggregate "order" whose failure setting is PARK and whose park bound is 1
-    And "OrderSummary" was halted past its park bound and then resumed, with streams order "order-1" and order "order-2" parked
-    And "OrderSummary"'s business code fails INTERNAL on the OrderPlaced event of order "order-3"
-    When "OrderSummary" is handed the OrderPlaced event of order "order-3"
-    Then "OrderSummary" is halted, and an alert is raised naming the park bound
-
-  @handler_suspension
-  @C-1175
-  Scenario: Resuming a handler that is not halted is refused
-    # There is no halt to lift: the operator is told so, by key.
-    Given a projector "OrderSummary" of aggregate "order" that is not halted
-    When an operator resumes the halt of "OrderSummary"
-    Then the operation fails FAILED_PRECONDITION with reason ANGZARR_REASON_HANDLER_NOT_HALTED and arg component "OrderSummary"
+  wait. It is kept in the runtime's operational store, beside its
+  positions, so a restart keeps it and an export and import carry it
+  (decision 14.165). See docs/design/bus-interface.md §6.1.
 
   @handler_suspension
   @C-1176
@@ -99,7 +67,7 @@ Feature: Handler suspension - an operator resumes a halt, and suspends a stream 
 
   @handler_suspension
   @C-1180
-  Scenario Outline: A suspension is not lifted by clearing letters or by resuming a halt
+  Scenario Outline: A suspension is not lifted by clearing letters
     # A suspension is commanded, and only its explicit resume revokes it.
     Given a projector "OrderSummary" of aggregate "order" whose stream order "order-1" is parked at its OrderPlaced event, its letter unreplayed
     And order "order-1" recorded OrderConfirmed after OrderPlaced
@@ -150,3 +118,25 @@ Feature: Handler suspension - an operator resumes a halt, and suspends a stream 
       | command                                                     | status              | reason                                  |
       | resumes the suspension of "OrderSummary" at order "order-1"  | NOT_FOUND           | ANGZARR_REASON_SUSPENSION_NOT_FOUND     |
       | suspends "OrderSummary" at aggregate "payment"               | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD  |
+
+  @handler_suspension
+  @C-1209
+  Scenario: A suspension survives a restart of the runtime
+    # A suspension is the operator's command, kept with the positions in
+    # the runtime's operational store; only its explicit resume lifts it.
+    Given a projector "OrderSummary" of aggregate "order"
+    And an operator suspended "OrderSummary" at order "order-1"
+    And order "order-1" recorded OrderPlaced while it was suspended
+    When the runtime restarts
+    Then "OrderSummary" is still suspended at order "order-1", and OrderPlaced is not handed to it
+
+  @handler_suspension
+  @C-1210
+  Scenario: A store exported and imported keeps its suspensions
+    # A suspension is operational state, never an aggregate's event: an
+    # export carries it with the positions, and an import restores it.
+    Given a projector "OrderSummary" of aggregate "order"
+    And an operator suspended "OrderSummary" at order "order-1"
+    And order "order-1" recorded OrderPlaced while it was suspended
+    When the store is exported and imported into another runtime
+    Then "OrderSummary" is suspended at order "order-1" in that runtime, and OrderPlaced is not handed to it

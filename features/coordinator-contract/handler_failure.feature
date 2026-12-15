@@ -11,11 +11,14 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
     failed one, in order, while the handler's other streams flow, until a
     replay of the letter lands or the letter is deleted;
   - HALT stops the whole handler until every letter holding it is
-    replayed or deleted.
+    replayed or deleted: a halt clears itself, and no operator resumes
+    it.
 
   A handler may park at most its park bound of streams (100 by default);
   a failure past it halts the handler, since so many failures at once are
-  systemic. Two failures are never held, whatever the setting: an input
+  systemic. A halt is held in the runtime's memory: after a restart it is
+  re-derived from the letters that still hold the handler (decision
+  14.165). Two failures are never held, whatever the setting: an input
   that does not decode, because bad parsing never retries, and a failure
   of the destination of a command or fact the handler sent, which is the
   destination's and moves the sender past while it reports undelivered.
@@ -107,6 +110,35 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
       | the letter for order "order-1" is replayed and the replay is recorded applied | "OrderToInventory" stays halted, and the OrderPlaced event of order "order-2" is not handed to it |
       | both letters are replayed and each replay is recorded applied            | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
       | both letters are deleted                                                 | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
+
+  @handler_failure
+  @C-1206
+  Scenario Outline: After a restart a handler is halted again while its letters still call for it
+    # The halt is the runtime's memory, never stored: a restart re-derives
+    # it from the letters that hold the handler, so a halt the letters
+    # still justify survives the restart.
+    Given a policy "OrderToInventory" whose failure setting is <setting> and whose park bound is 1
+    And "OrderToInventory" was halted, with <letters> still holding it
+    And order "order-9" recorded OrderPlaced while it was halted
+    When the runtime restarts
+    Then "OrderToInventory" is halted, and the OrderPlaced event of order "order-9" is not handed to it
+
+    Examples:
+      | setting | letters                                                    |
+      | HALT    | the letter of order "order-1"                              |
+      | PARK    | the letters of order "order-1" and order "order-2"         |
+
+  @handler_failure
+  @C-1207
+  Scenario: A restart lifts a park-bound halt once the letters left are within the bound
+    # The owner accepts it: the bound measures failures at once, and the
+    # letters left are within it, each still parking its own stream.
+    Given a policy "OrderToInventory" whose failure setting is PARK and whose park bound is 1
+    And "OrderToInventory" was halted past its park bound, with only the letter of order "order-1" still holding it
+    And order "order-9" recorded OrderPlaced while it was halted
+    When the runtime restarts
+    Then "OrderToInventory" is not halted, and it is handed the OrderPlaced event of order "order-9"
+    And the stream order "order-1" stays parked until its letter is cleared
 
   @handler_failure
   @C-1163
