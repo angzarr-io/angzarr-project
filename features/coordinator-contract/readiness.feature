@@ -9,8 +9,12 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
   commands or facts it sent), with its unreplayed letters, its undelivered
   outputs and its held streams. No condition is caught up, and none hides
   another. A letter stops counting once a replay of it lands or it is
-  deleted. A sender's letter is never the aggregate's. See
-  docs/design/bus-interface.md §2.3.
+  deleted. A sender's letter is never the aggregate's. A condition belongs
+  to the mode a handler runs in (decision 14.161): a handler served by a
+  subscription can be behind; one run inline, in the write of the command
+  that triggered it, never is, and a stream it holds at a failure is its
+  error, reported degraded with the stream named. See
+  docs/design/bus-interface.md §2.3 and §8.
 
   @readiness
   @C-1129
@@ -76,7 +80,7 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
   @readiness
   @C-1137
   Scenario: A handler still catching up that dead-lettered an event reports behind and degraded both
-    Given a projector "OrderSummary" of aggregate "order" whose catch-up has not finished
+    Given a projector "OrderSummary" of aggregate "order" that is served, whose catch-up has not finished
     And "OrderSummary" failed during its catch-up on an event of order "0192a6b0-0000-7000-8000-000000000095", which was dead-lettered and passed
     When the readiness of "OrderSummary" is asked
     Then "OrderSummary" reports behind and degraded, with 1 unreplayed letter
@@ -84,7 +88,7 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
   @readiness
   @C-1138
   Scenario: A handler holding a stream at a failure reports behind, naming the stream
-    Given a projector "OrderSummary" of aggregate "order" whose retry policy has no cap
+    Given a projector "OrderSummary" of aggregate "order" that is served, whose retry policy has no cap
     And "OrderSummary" keeps failing with a retryable status on an event of order "0192a6b0-0000-7000-8000-000000000096"
     When the readiness of "OrderSummary" is asked
     Then "OrderSummary" reports behind and no other condition, with order "0192a6b0-0000-7000-8000-000000000096" among its held streams
@@ -93,7 +97,7 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
   @readiness
   @C-1139
   Scenario: A policy that keeps its position at a dead-lettered trigger reports behind and degraded
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" whose bug setting stays at a failed trigger
+    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is served, whose bug setting stays at a failed trigger
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000097", which was dead-lettered
     When the readiness of "OrderToInventory" is asked
     Then "OrderToInventory" reports behind and degraded, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-000000000097" among its held streams
@@ -116,3 +120,33 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     Given a policy "OrderToInventory" that reports undelivered for 1 outbox entry that did not decode
     When the letter is deleted
     Then "OrderToInventory" reports no condition, with 0 undelivered outputs
+
+  @readiness
+  @C-1146
+  Scenario: A handler run inline reports no behind after the command that triggered it
+    # Decision 14.161: an inline handler has no subscription and no
+    # catch-up pass, so behind is not a condition it can have.
+    Given a projector "OrderSummary" of aggregate "order" that is run inline
+    And a command to order "0192a6b0-0000-7000-8000-000000000098" was handled, and "OrderSummary" projected the events it wrote
+    When the readiness of "OrderSummary" is asked
+    Then "OrderSummary" reports no condition, with 0 unreplayed letters and no held streams
+
+  @readiness
+  @C-1147
+  Scenario: A projector run inline whose position stays at a failure reports degraded, naming the stream, never behind
+    # Decision 14.161: inline, the error trumps behind; the held stream
+    # is named but adds no letter to the count.
+    Given a projector "OrderSummary" of aggregate "order" that is run inline, whose retryable failures are not retried
+    And "OrderSummary" failed with a retryable status on an event of order "0192a6b0-0000-7000-8000-000000000099", and its position stayed
+    When the readiness of "OrderSummary" is asked
+    Then "OrderSummary" reports degraded and no other condition, with 0 unreplayed letters and order "0192a6b0-0000-7000-8000-000000000099" among its held streams
+
+  @readiness
+  @C-1148
+  Scenario: A policy run inline that keeps its position at a dead-lettered trigger reports degraded, not behind
+    # Decision 14.161: the same hold served reports behind and degraded
+    # (C-1139); inline it is the error alone.
+    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is run inline, whose bug setting stays at a failed trigger
+    And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a0", which was dead-lettered
+    When the readiness of "OrderToInventory" is asked
+    Then "OrderToInventory" reports degraded and no other condition, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-0000000000a0" among its held streams
