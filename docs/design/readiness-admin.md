@@ -1,6 +1,6 @@
 # Readiness administration
 
-**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
+**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers each component's second status, beside
 grpc.health.v1: the set of conditions that hold for it (BEHIND, DEGRADED,
@@ -11,7 +11,10 @@ It only reads: resuming a halt and suspending or resuming a scope are
 admin operations of their own, whose RPCs the admin design will place
 ([bus-interface.md](bus-interface.md) §6.1). It
 lists them, gets one, and watches them change, so an operations console
-or a deployment's probe reads the same status in every runtime.
+or a deployment's probe reads the same status in every runtime. It also
+gets and watches the runtime's own readiness, `RuntimeReadiness`, the
+process's conditions that drain it ([health.md](health.md) §3; decision
+14.164), beside its components'.
 
 ## 1. The service and its failures
 
@@ -93,3 +96,20 @@ each time it changes, until the caller cancels it or the server stops.
   intermediate value, never the latest, so a watcher always ends on the
   component's current readiness and never holds the server's memory.
   The watch is never dropped for reading slowly.
+
+## 4. The runtime's own readiness
+
+GetRuntimeReadiness answers the runtime's `RuntimeReadiness`
+([health.md](health.md) §3): the set of its `RuntimeCondition`s, empty
+when it is ready, and for each condition a failure set, that failure.
+WatchRuntimeReadiness has Health/Watch's semantics, as
+WatchComponentReadiness has (§3): its current readiness first, then its
+readiness at each change, the latest never skipped. Both take nothing:
+a runtime has one readiness. Their HTTP paths are `GET
+/v1/admin/runtime-readiness` and `GET /v1/admin/runtime-readiness:watch`.
+A caller not allowed either is PERMISSION_DENIED, as for every method.
+
+`RuntimeReadiness` is the detail behind the runtime's readiness status,
+grpc.health service `angzarr-readiness`, which is SERVING exactly when
+its conditions are empty ([health.md](health.md) §2). A
+component's conditions never appear in it: they never drain the runtime.

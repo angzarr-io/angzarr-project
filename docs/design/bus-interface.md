@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's resume and suspension, are decision 14.163. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's resume and suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -226,6 +226,25 @@ cannot go on after (a subscription that cannot be opened, a transport that
 fails) ends the serve at once with nothing drained, the same crash. A store
 that fails inside a delivery is not one: §2.2.
 
+**A dead serve rejoins** (decision 14.164; [health.md](health.md) §6).
+A serve the bus ended on a failure is started again by the runtime that
+started it (angzarr-embedded's App, the distributed coordinator), on
+gRPC's connection backoff (1 s initial, 1.6 multiplier, 0.2 jitter, at
+most 120 s; the host's to override, waited out on the host's timer),
+reset once the rejoined serve receives its first message; never by the
+host's code, and never by restarting the process. Meanwhile every
+handler it served reports BEHIND (§2.3) and the runtime's readiness
+stays SERVING: the broker coming back mends it, not a drain. Each
+failure is reported to the host's `report`, logged and counted
+(`angzarr.serve_failed`), never discarded. The rejoined serve catches up
+from the stored positions, as any next serve does.
+
+**No new delivery while the store is unwritable.** While the runtime's
+`RUNTIME_CONDITION_UNWRITABLE` holds ([health.md](health.md) §4), every
+serve takes no new delivery (step 1 above, without closing): nothing it
+took could be recorded. It takes deliveries again when the condition
+clears.
+
 **Reports.** `report` is called as each delivery settles, one call at a time
 from whichever task settled it, never batched and never at a quiet moment:
 `Handled` once the position is recorded (so a callback that fires the
@@ -397,10 +416,17 @@ answer, and a command's bug fails its caller, or, sent by an event
 handler, is that handler's undelivered letter. Its set is empty and its
 counts zero, whatever letters name it.
 
-**The surface.** grpc.health.v1 stays the primary signal, and its
-meaning is unchanged: a component that is serving reports SERVING
+**The surface.** grpc.health.v1 says whether to restart the runtime
+(liveness, `angzarr-liveness`) and whether to send it calls (readiness,
+`angzarr-readiness`, the runtime's own conditions, and the overall
+status `""`, NOT_SERVING when either is;
+[health.md](health.md); decision 14.164). No condition of a component
+touches either: a component that is serving reports SERVING
 (component-registration.md §8, child-protocol.md §2), whatever its
-conditions, BEHIND included. Beside it, each component has a second
+conditions, BEHIND and HALTED included, so one halted handler never
+stops the runtime's commands. A halted handler is alerted, and kept as
+the gauge `angzarr.handler_halted` while it lasts ([health.md](health.md)
+§7), since no probe shows it. Beside it, each component has a second
 status of angzarr's own, core's `ComponentReadiness`
 (`io/angzarr/v1/types.proto`): its name and kind, its conditions
 (`repeated ReadinessCondition`), the count of its unreplayed letters as
@@ -551,8 +577,9 @@ last divergence of its policy path, closed by the owner.
   - *HALT*: dead-letter, alert, and stop the whole handler: no stream of
     it is handed anything until every letter holding it (the one that
     halted it, and its parked streams' letters) has a replay recorded
-    APPLIED or DUPLICATE or is deleted; its streams then go on from
-    their positions. There is no resume call.
+    APPLIED or DUPLICATE or is deleted, or an operator resumes the halt
+    (`ResumeHalt`, §6.1); its streams then go on from their positions,
+    each parked stream staying parked until its own letter clears.
   - *The park bound*: at most `park_bound` streams of one handler parked,
     configurable, 100 by default, at least 1 (0 is refused when the
     configuration is loaded). A failure that would park one more halts
@@ -568,8 +595,6 @@ last divergence of its policy path, closed by the owner.
   - Where outputs go through the outbox (§5), the position moved past
     the trigger in the write that stored them, so the setting holds only
     a failure found before that write.
-  - An operator may also resume a halt without clearing its letters
-    (§6.1).
 
 ### 6.1 Resume and suspension: the operator's commands
 
@@ -641,6 +666,16 @@ Everything that waited then runs in order from each stream's position,
 pending replays first. One not in place: NOT_FOUND
 `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `root`,
 each empty where the suspension names none).
+
+**Operational state, never an aggregate's.** A halt, a resume of one, a
+suspension and its resume, and a replay's record are the runtime's
+operational state (decision 14.164). The runtime keeps them durably
+beside its positions and its dead letters, never as events in any
+aggregate's stream: no aggregate decided them, no handler folds them,
+and an operator's act on a handler is no business fact. An export of
+the store carries them with the positions and the letters, and an import
+restores them, so a store moved keeps what halted, resumed and suspended
+it.
 - **Dead letters** are the router's: the kernel keeps each in the store
   with the write that moves the position past it, as for an inline
   policy.

@@ -2,7 +2,9 @@
 
 **Status:** normative, decisions 14.59 (2026-10-31), 14.62 and 14.63
 (2026-11-01), as amended by 14.80 (ruled 2026-11-02: no handshake line);
-§2's second status is decision 14.159 (the owner's ruling, 2026-12-14).
+§2's second status is decision 14.159 (the owner's ruling, 2026-12-14);
+the split of liveness from readiness in §2, §5 and §8 is decision 14.164
+(the owner's ruling, 2026-12-15).
 Scenarios:
 [`parity/client/child.feature`](../../parity/client/child.feature), run by
 every child shim, and
@@ -50,20 +52,31 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
   3).
 - The host connects to the path it chose.
 
-## 2. Readiness: health SERVING on the host's path
+## 2. Liveness and readiness: health on the host's path
 
 There is no handshake line (decision 14.80; the owner's ruling F1 of
-2026-11-02). The child MUST serve `grpc.health.v1.Health` on the socket,
-and its overall server (service `""`) reports `SERVING` there once it is
-ready: listening, its component's services registered, and its readiness
-probes passing. The host connects to the path it chose and sends
-`Health/Check` for service `""` until it answers `SERVING`, within its time
-limit for a start; the moment it does, the host may call
-`ComponentService.Describe`. A path with no listener yet, or a check that
-answers otherwise, is not yet ready, and the host checks again. After
-that, health reports the child's readiness as anywhere else:
-`NOT_SERVING` once shutdown begins. Health never says whether the
-child's component is current: that is its second status,
+2026-11-02). The child MUST serve `grpc.health.v1.Health` on the socket
+with two named statuses ([health.md](health.md) §1 and §2; decision
+14.164), both registered before it serves, and the overall status:
+
+- **Liveness**, `angzarr-liveness` (this protocol's `liveness_service`,
+  section 10): `SERVING` from the start, `NOT_SERVING` only for a failure
+  a restart of the child mends.
+- **Readiness**, `angzarr-readiness` (`readiness_service`):
+  `NOT_SERVING` until it is ready (its component's services registered
+  and its readiness probes passing), `SERVING` then, and `NOT_SERVING`
+  again while it cannot take calls and once shutdown begins (section 5).
+- **The overall status**, service `""`: `NOT_SERVING` whenever either is.
+
+The host connects to the path it chose and asks the child's readiness,
+with a deadline, until it answers `SERVING`, within its time limit for a
+start; the moment it does, the host may call `ComponentService.Describe`.
+A path with no listener yet, or readiness answered `NOT_SERVING`, is not
+yet ready, and the host asks again. A health service that answers either
+name `NOT_FOUND`, or `UNIMPLEMENTED` (no health service), is a child that
+breaks this protocol, not one still starting: its start fails at once
+(`EMBEDDED_REASON_CHILD_NOT_SERVING`, section 7). Health never says
+whether the child's component is current: that is its second status,
 `ComponentReadiness`, the set of its conditions (BEHIND, DEGRADED, HALTED, SUSPENDED,
 UNDELIVERED; empty is caught up; [bus-interface.md](bus-interface.md)
 §2.3; decision 14.159), and a component is `SERVING` whatever its
@@ -75,8 +88,8 @@ conditions.
   so the child never blocks on a full pipe, and passes it on to its own
   stderr. Whatever the child writes there is its own output.
 - **Stderr** is the child's log. The host passes it through (inherits it).
-- A child that exits before its health reports `SERVING` failed to start;
-  its stderr says why.
+- A child that exits before its readiness reports `SERVING` failed to
+  start; its stderr says why.
 
 ## 4. (Merged into section 2.)
 
@@ -86,9 +99,11 @@ conditions.
   child is to run. A child reads and discards anything it is given there.
 - The child MUST shut down when its stdin reaches end of file (the host
   closed it, or exited) and when it receives SIGTERM. It MAY also shut down
-  on SIGINT. Shutting down, it reports `NOT_SERVING`, refuses new calls,
-  lets the calls in flight finish within its grace, removes its socket file
-  (section 6), and exits with status 0.
+  on SIGINT. Shutting down, it first reports its readiness `NOT_SERVING`,
+  then refuses new calls, lets the calls in flight finish within its
+  grace (its liveness still `SERVING`, its overall status `""` following
+  readiness), reports its liveness `NOT_SERVING` as its server stops, removes its socket file (section 6),
+  and exits with status 0.
 - A host stops a child in three steps: it closes the child's stdin and
   waits a grace for it to exit; then it sends SIGTERM and waits a second
   grace; then it kills it (SIGKILL).
@@ -111,7 +126,7 @@ the child's name in the host's configuration.
 
 | Key | Status | Args | When |
 |---|---|---|---|
-| `EMBEDDED_REASON_CHILD_NOT_SERVING` | INTERNAL | `component`, `status`, `timeout_ms` | its overall server did not report SERVING on the host's path within the host's time limit for a start (`timeout_ms`), or it exited first (section 2); `status` the last health status it answered, by its name, or its number when it has none, or `none` when no check was answered |
+| `EMBEDDED_REASON_CHILD_NOT_SERVING` | INTERNAL | `component`, `status`, `timeout_ms` | its readiness did not report SERVING on the host's path within the host's time limit for a start (`timeout_ms`), or it exited first, or its health answered a name `NOT_FOUND` or `UNIMPLEMENTED` (sections 2 and 8); `status` the last readiness status it answered, by its name, or its number when it has none, or `none` when no check was answered |
 | `EMBEDDED_REASON_CHILD_EXIT_STATUS` | INTERNAL | `component`, `exit_code` | it exited on its stdin's end with a status other than 0 (section 5) |
 | `EMBEDDED_REASON_CHILD_NOT_EXITED` | INTERNAL | `component`, `ended` | it did not exit by itself on its stdin's end within its grace (section 5); `ended` how it did: `signalled`, `terminated`, `killed` or `not-running` |
 | `EMBEDDED_REASON_PROBE_INPUT` | INVALID_ARGUMENT | `component`, `kind` | a probe given an input a child of its kind (`aggregate`, `policy`, `projector`) does not handle; nothing is sent |
@@ -136,25 +151,44 @@ to), are its own, under codes of its own.
 
 ## 8. Supervision
 
-Once a child has reported SERVING (section 2), its host supervises it
-(decision 14.63):
+Once a child's readiness has reported SERVING (section 2), its host
+supervises it by its two named statuses, never by `""` (decisions 14.63
+and 14.164): readiness withdraws calls, liveness restarts.
 
-- **The check.** Every check interval, the host sends the child a
-  `grpc.health.v1.Health/Check` for the overall server (service `""`),
-  with a deadline. A host MAY also watch the child's health
-  (`Health/Watch`); the periodic check is what finds a child that is
-  wedged, its watch still reporting SERVING while it answers nothing.
-- **Healthy, unhealthy.** A child is unhealthy from the first moment its
-  health is seen other than SERVING, by a check answering otherwise, a
-  check failing or passing its deadline unanswered, or its watch
-  reporting otherwise or ending; and healthy again once a check or its
-  watch reports SERVING. While it is unhealthy, the host sends it no new
-  call: a call to it fails retryably, as a call to a child that is not
-  running does (`ANGZARR_REASON_HANDLER_UNAVAILABLE`).
+- **Watch, and the wedge check.** The host watches both
+  (`Health/Watch`), acting on each status as it arrives rather than
+  polling for it. Every check interval it also sends a `Health/Check`
+  for `angzarr-liveness` with a deadline: the one probe a watch cannot
+  replace, since a wedged child's watch stays open, still reporting
+  SERVING, while it answers nothing. Every call the host makes to the
+  health service has a deadline.
+- **The failure threshold.** One failed observation is not acted on: a
+  status is taken as failed only once the failure threshold of
+  consecutive failed observations is reached (a status other than
+  SERVING, a check failing or passing its deadline, a watch ending), and
+  as SERVING again at the first observation of SERVING.
+- **Ready, unready.** A child is unready once its readiness is failed by
+  the threshold, and while it is unhealthy (below); ready again once its
+  readiness is SERVING and it is healthy. While it is unready, the host
+  sends it no new call: a call to it fails retryably, as a call to a
+  child that is not running does (`ANGZARR_REASON_HANDLER_UNAVAILABLE`).
+  Unready alone never restarts a child: a dependency it waits for is not
+  mended by a restart.
+- **Healthy, unhealthy.** A child is unhealthy once its liveness is
+  failed by the threshold, and healthy again once its liveness is seen
+  SERVING. During a stop the host itself started (section 5, and a
+  restart's stop), its liveness is ignored: a child stopping reports it
+  `NOT_SERVING` as its server stops.
+- **A name not served.** A child whose health answers either name
+  `NOT_FOUND`, or `UNIMPLEMENTED`, after its start is misconfigured, not
+  unhealthy: the host logs `EMBEDDED_REASON_CHILD_NOT_SERVING` (its
+  `status` the answer's name), stops it, and starts no other; the
+  component stays down, every call to it failing retryably, as past the
+  restart limit.
 - **The grace, and a restart.** A child unhealthy for its whole grace,
   unbroken, is restarted: the host stops it (section 5), launches a new
-  child, and waits for it to report SERVING and describes it as it did the
-  first. The host takes its component's shape only when it starts, so the
+  child, waits for its readiness to report SERVING, and describes it as
+  it did the first. The host takes its component's shape only when it starts, so the
   new child is held to the first child's description: one described as
   another kind (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), or as another
   component of its kind, another name or other routing
@@ -164,11 +198,15 @@ Once a child has reported SERVING (section 2), its host supervises it
   description instead ([component-registration.md](component-registration.md)
   §4; C-1127), a divergence the embedded runtime tags on C-1127 (C-1128;
   decision 14.157).
-  The host judges the grace when it sees the child's health, so the
+  The host judges the grace when it sees the child's liveness, so the
   restart comes at the first check, or watch report, at or after the
   grace's end.
+- **The restart backoff.** Each restart for liveness waits out a delay
+  first, growing exponentially, on gRPC's connection backoff (1 s
+  initial, 1.6 multiplier, 0.2 jitter, at most 120 s; the host's to
+  override); the delay resets with the reset window (below).
 - **The restart limit.** A host restarts a component's child for its
-  health at most its restart limit of times. Past the limit the host
+  liveness at most its restart limit of times. Past the limit the host
   stops the child once its grace has passed again and starts no other:
   the component stays down, and every call to it fails retryably, until
   the host itself is restarted.
@@ -176,14 +214,15 @@ Once a child has reported SERVING (section 2), its host supervises it
   its child has been healthy for the whole reset window, unbroken: a child
   that wedges only now and then is never given up for restarts long past
   (decision 14.67). The host judges the window when it sees the child's
-  health, as it judges the grace; a child seen unhealthy within it starts
+  liveness, as it judges the grace; a child seen unhealthy within it starts
   it over the next time it is healthy.
 - **In flight.** A call in flight on a child the host stops fails
   retryably; the host never sends it again by itself, to that child or the
   next. Whether it is retried is its caller's to decide.
 
-The interval, the deadline, the grace, the limit and the reset window are
-the host's configuration (angzarr-embedded: `angzarr.yaml`'s `supervision`,
+The interval, the deadline, the failure threshold (3 by default, at
+least 1), the grace, the restart backoff, the limit and the reset window
+are the host's configuration (angzarr-embedded: `angzarr.yaml`'s `supervision`,
 the window `unhealthy_reset_ms`, 10 minutes by default). A child
 that exits by itself is the host's to restart as it chooses
 (angzarr-embedded: at once, then with a backoff while restarts fail); its
@@ -197,8 +236,10 @@ restarts are not counted against the restart limit.
 ## 10. The constants' declaration
 
 The protocol's declared constants (decision 14.64) are the words both
-sides of the protocol must spell alike: `ANGZARR_SOCKET` (section 1) and
-the 103-byte socket path limit (section 1). They are stated once, as the
+sides of the protocol must spell alike: `ANGZARR_SOCKET` (section 1),
+the 103-byte socket path limit (section 1) and the two health service
+names, `angzarr-liveness` and `angzarr-readiness` (section 2; decision
+14.164). They are stated once, as the
 `(child_protocol)` file option of
 `proto/io/angzarr/transport/embedded/v1/child_protocol.proto`, for every
 language's code generator to read, as each reads the

@@ -1,6 +1,6 @@
 # Upcasting
 
-**Status:** normative (decisions 14.39, 14.96, 14.97, 14.123, 14.155). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
+**Status:** normative (decisions 14.39, 14.96, 14.97, 14.123, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
 
 The upcaster's service is the component contract's
 (io.angzarr.component.v1.UpcasterService,
@@ -89,8 +89,10 @@ away, so their upcasters are permanent.
 
 A sidecar that is configured but unreachable, or whose descriptor
 the coordinator does not hold (§8), stalls what needs it: the
-coordinator delivers nothing it would have to upcast and reports
-NOT_SERVING; a synchronous caller and a query are answered
+coordinator delivers nothing it would have to upcast and reports its
+readiness NOT_SERVING, `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
+([health.md](health.md) §3), its liveness still SERVING, since a restart
+of the coordinator mends no sidecar; a synchronous caller and a query are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
 aggregate, cause; decision 14.51); queued and reaction deliveries stay
 queued. A
@@ -177,7 +179,8 @@ rpc, coordinator calls it on startup and then routes appropriately").
   ([component-registration.md](component-registration.md) §4). Until it
   holds a descriptor it has checked, the sidecar counts as unreachable
   (§5): nothing that may need upcasting is delivered, and the coordinator
-  reports NOT_SERVING.
+  reports its readiness NOT_SERVING
+  (`RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`), never its liveness.
 - **The checks.** The coordinator checks the sidecar's descriptor against
   its component's registered descriptor, each time either is described,
   and refuses it, as a readiness refusal

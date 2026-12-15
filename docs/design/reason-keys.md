@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -363,24 +363,32 @@ that passes first is ANGZARR_REASON_DEADLINE_PASSED (§10.39). (Decision
 
 ### 10.9 `ANGZARR_REASON_STORE_UNAVAILABLE`
 
-The coordinator's event store failed to answer (I/O, a timeout, a dropped
-connection, a busy or locked database: `cause`, the store's failure, a
-third-party driver's text as `cause.ext_err_txt`); a write may or may not
-have landed. Bug, retryable (decision 14.37): resent under the retry cap
+The coordinator's event store failed to answer, transiently: its
+medium refused (full, an I/O error, read-only, cannot be opened), it was
+busy or locked, or a request timed out or was dropped (`cause`, the
+store's `StoreError::Unavailable`, its `class` (`transient` or
+`unwritable`) and the driver's whole extended code among its args, a third-party driver's text as
+`cause.ext_err_txt`; [health.md](health.md) §5); a write may or may not
+have landed. A connection lost for good is §10.65 and a damaged store
+§10.66, never this. Bug, retryable (decision 14.37): resent under the retry cap
 with backoff and jitter, safe because a resend starts at deduplication (a
 write that landed after all is answered DUPLICATE). At the cap the input
 is dead-lettered with this key and its args, as last answered, as its
 AngzarrDeadLetter.reason (transient, by its status), and alerted; a
 waiting caller is answered this key. A write that lost a race is never
-this: the store was sure, and the coordinator re-runs it. (Decision
-14.51.)
+this: the store was sure, and the coordinator re-runs it. Its `unwritable`
+class sets the runtime's UNWRITABLE or STORE_UNREADABLE condition,
+readiness, never liveness ([health.md](health.md) §4). (Decisions 14.51
+and 14.164.)
 
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
 The upcaster sidecar `aggregate`'s coordinator upcasts through (decision
 14.39) is configured but could not be reached, or answered under a
 retryable status (`cause`): the coordinator delivers nothing it would have
-to upcast and reports NOT_SERVING (`docs/design/upcasting.md` §5). A
+to upcast and reports its readiness NOT_SERVING
+(`RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`; `docs/design/upcasting.md` §5;
+decision 14.164). A
 waiting caller and a query are answered this key, to resend; queued and
 reaction deliveries stay queued until the sidecar is back, so it is never
 a dead letter's reason. A rule that fails (an error status from Upcast) is
@@ -899,12 +907,39 @@ handler (`component`; empty: every event handler) does not read, so
 there is nothing to suspend ([bus-interface.md](bus-interface.md) §6.1).
 FAILED_PRECONDITION. Never a dead letter's reason. Decision 14.163.
 
+### 10.65 `ANGZARR_REASON_STORE_LOST`
+
+The coordinator's event store connection is lost for good, or must be
+reopened (the file moved, an fsync failed) (`cause`, the store's
+`StoreError::Lost`): a store's pool never reconnects, so only a restart
+of the runtime mends it ([health.md](health.md) §5). UNAVAILABLE:
+the caller resends, and the resend reaches the restarted runtime. The
+runtime never retries it in place and never dead-letters for it: a
+delivery that met it is left unsettled and handed again after the
+restart, and the runtime reports `RUNTIME_CONDITION_STORE_LOST`, its
+liveness, `angzarr-liveness`, NOT_SERVING. Never a dead letter's reason. Decision 14.164.
+
+### 10.66 `ANGZARR_REASON_STORE_DAMAGED`
+
+The coordinator's event store is damaged (`cause`, the store's
+`StoreError::Damaged`: a corrupt page or file, a truncated file, a
+corrupt filesystem): its content is not what it wrote
+([health.md](health.md) §5). DATA_LOSS, a fatal bug: no resend mends it,
+an operator repairs or restores the store. Found while running, the
+runtime reports `RUNTIME_CONDITION_STORE_DAMAGED`, readiness NOT_SERVING,
+and alerts, its liveness still SERVING; a delivery that met it is held as any store failure inside
+a delivery is, never dead-lettered for it. Found at open, the open
+refuses it and the runtime never starts. One event that does not decode
+is not this: it is that event's `StoreError::Unreadable`
+(ANGZARR_REASON_PAYLOAD_UNDECODABLE, §8.5). Never a dead letter's
+reason. Decision 14.164.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
 component host) answers when the child breaks the launch protocol
-(`docs/design/child-protocol.md` §7): its readiness (health SERVING on the
-host's path), its exit, and a conformance probe's input; and when its
+(`docs/design/child-protocol.md` §7): its readiness (its readiness
+service SERVING on the host's path), its exit, and a conformance probe's input; and when its
 configuration cannot launch a child (§11.5 to §11.8, decision 14.157):
 each of those a refusal to start, INTERNAL, before any child starts, as
 core's misconfigurations are (§10). `angzarr lint app` answers §11.6 and
@@ -912,14 +947,17 @@ core's misconfigurations are (§10). `angzarr lint app` answers §11.6 and
 
 ### 11.1 `EMBEDDED_REASON_CHILD_NOT_SERVING`
 
-A child whose overall server (service `""`) did not report SERVING on
-grpc.health.v1, on the socket path the host chose, within the host's time
-limit for a start (`timeout_ms`, in milliseconds), or that exited first:
-`component` its name in the host's configuration, `status` the last health
-status it answered by its name (`NOT_SERVING`, `SERVICE_UNKNOWN`), or its
-number when it has none, or `none` when no check was answered. The host
-fails to start the child (`docs/design/child-protocol.md` §2 and §7;
-decisions 14.62 and 14.80).
+A child whose readiness (grpc.health.v1 service `angzarr-readiness`) did
+not report SERVING on the socket path the host chose, within the host's
+time limit for a start (`timeout_ms`, in milliseconds), or that exited
+first, or whose health answered a name NOT_FOUND or UNIMPLEMENTED (at
+its start, or later, when the host stops it and starts no other): `component` its
+name in the host's configuration, `status` the last readiness status it
+answered by its name (`NOT_SERVING`, `SERVICE_UNKNOWN`, `NOT_FOUND`,
+`UNIMPLEMENTED`), or its number when it has none, or `none` when no
+check was answered. The host fails to start the child, or, later, stops
+it for good (`docs/design/child-protocol.md` §2, §7 and §8;
+decisions 14.62, 14.80 and 14.164).
 
 ### 11.2 `EMBEDDED_REASON_CHILD_EXIT_STATUS`
 

@@ -1,6 +1,6 @@
 # Component registration: Describe, the descriptor and readiness
 
-**Status:** normative (decisions 14.39, 14.42 as amended, 14.51, 14.155); §8's second status is decision 14.159 (the owner's ruling, 2026-12-14). Moved from `proto/io/angzarr/component/v1/component.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ComponentService` (`Describe`, `DescribeRequest`); the descriptor is `io/angzarr/v1/types.proto`'s `ComponentDescriptor`, whose validation by the coordinator is [component-descriptors.md](component-descriptors.md) §4.
+**Status:** normative (decisions 14.39, 14.42 as amended, 14.51, 14.155); §8's second status is decision 14.159 (the owner's ruling, 2026-12-14); §7 and §8's readiness, rather than liveness, is decision 14.164 (the owner's ruling, 2026-12-15). Moved from `proto/io/angzarr/component/v1/component.proto`'s comments (decision 14.109). The service is `io.angzarr.component.v1.ComponentService` (`Describe`, `DescribeRequest`); the descriptor is `io/angzarr/v1/types.proto`'s `ComponentDescriptor`, whose validation by the coordinator is [component-descriptors.md](component-descriptors.md) §4.
 
 How a coordinator learns which component its business process is, and
 what "registered" means.
@@ -65,7 +65,8 @@ descriptor (no command, fact, trigger or event). Until it holds one,
 deliveries wait: a synchronous caller is answered UNAVAILABLE
 DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED (retryable, arg aggregate; see
 docs/design/command-handling.md §3; decision 14.51), and queued and
-reaction deliveries stay queued.
+reaction deliveries stay queued. Meanwhile the coordinator reports
+`RUNTIME_CONDITION_UNREGISTERED` ([health.md](health.md) §3).
 
 ## 6. Refusal
 
@@ -82,23 +83,28 @@ the refusal is visible as the coordinator's readiness (§8).
 
 A failed Describe call (the business process unreachable, or an error
 status) leaves the coordinator holding no descriptor, delivering nothing
-and NOT_SERVING, until a later Describe on a re-established channel
-succeeds. Every failed call is logged. An alert is raised only once
+and its readiness NOT_SERVING (§8), until a later Describe on a
+re-established channel succeeds. Its liveness stays SERVING: a restart of
+the coordinator mends no business process. Every failed call is logged. An alert is raised only once
 Describe has kept failing for longer than the coordinator's
 describe_alert_grace_period (configuration; default 2 minutes), so a
 business process that is merely restarting does not page anyone.
 
 ## 8. Readiness
 
-The coordinator reports itself SERVING (gRPC health checking,
-grpc.health.v1, and its readiness probe) only after a successful
-Describe, and NOT_SERVING while it holds no descriptor. With an upcaster
-sidecar configured, it also needs the sidecar's descriptor, checked
-([upcasting.md](upcasting.md) §5 and §8).
+The coordinator's readiness, grpc.health service `angzarr-readiness`
+([health.md](health.md) §2), and with it its overall status `""`, is SERVING
+only after a successful Describe, and NOT_SERVING while it holds no
+descriptor (`RUNTIME_CONDITION_UNREGISTERED`). With an upcaster sidecar
+configured, it also needs the sidecar's descriptor, checked
+([upcasting.md](upcasting.md) §5 and §8). A missing descriptor drains the
+coordinator and never restarts it: its liveness, `angzarr-liveness`,
+stays SERVING, since the business process, not the
+coordinator, is what is missing.
 
 Health answers whether the component is serving, never whether it is
 current or complete: an event handler reports SERVING whatever its
-conditions, BEHIND included. Beside it, the component's second status,
+conditions, BEHIND included, and no condition of a component drains it. Beside it, the component's second status,
 `ComponentReadiness`, carries the set of conditions that hold (BEHIND,
 DEGRADED, UNDELIVERED, HALTED, SUSPENDED; empty is caught up), with its unreplayed letters,
 its undelivered outputs and its held streams

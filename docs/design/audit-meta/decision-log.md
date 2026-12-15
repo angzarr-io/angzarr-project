@@ -4105,6 +4105,8 @@ the event that the retry fails."
 
 > **Amended by 14.105 (ruled 2026-11-02):** a synchronous projector's failure (C-0677) is answered as `ANGZARR_REASON_SYNC_PROJECTION_FAILED` (UNAVAILABLE), its own key the cause, never a `ProjectorFailure` entry.
 
+> **Amended by 14.164 (ruled 2026-12-15):** `ANGZARR_REASON_STORE_UNAVAILABLE` is the store's transient and unwritable failures only; a connection lost for good is `ANGZARR_REASON_STORE_LOST` (UNAVAILABLE, liveness) and a damaged store `ANGZARR_REASON_STORE_DAMAGED` (DATA_LOSS).
+
 **14.52 A refusal code's status is marked on its Reason value.** Owner
 ruling, 2026-10-31 (morning). Settles 14.50's Open point; follows 14.37.
 - **The option.** `options.proto` adds
@@ -4478,6 +4480,8 @@ handshake.
   unhealthy child's calls left it down for good.
 - Cost: none on the wire; a host keeps a timer per child, and a child's
   health service answers a `Check` every interval.
+
+> **Amended by 14.164 (ruled 2026-12-15):** a host supervises a child by its named statuses, never `""`: it watches `angzarr-liveness` and `angzarr-readiness`, keeping the periodic Check of liveness as the wedge probe; readiness failed withdraws calls and never restarts; liveness failed for the grace restarts, after a failure threshold of consecutive failures and with an exponential restart backoff; liveness is ignored during a stop the host started; NOT_FOUND or UNIMPLEMENTED is a misconfiguration.
 
 **14.64 The protos are four packages: core, the component contract, and a
 package per transport.** Ruled by the owner, 2026-11-01: "split the angzarr
@@ -5205,6 +5209,8 @@ constants are reserved. `docs/design/child-protocol.md` follows. Amends
 > **Superseded by 14.92 (ruled 2026-11-02):** there is no resolution for a state to declare.
 
 > **Amended by 14.122 (ruled 2026-12-09):** the modes are restored, chosen per command in its `(command)` option, STRICT when unset; the `(state)` option is dropped.
+
+> **Amended by 14.164 (ruled 2026-12-15):** a child's readiness is its `angzarr-readiness` service SERVING on the host's path, not its overall server; `HOST_REASON_CHILD_NOT_SERVING`, `EMBEDDED_REASON_CHILD_NOT_SERVING` by 14.104, reports that status.
 
 **14.81 The state declares the conflict resolution.** The owner's
 ruling F2. COMMUTATIVE where the state's `(state)` option lists it, STRICT
@@ -7741,6 +7747,8 @@ the exact record of what is missing.
 
 > **Amended by 14.163 (ruled 2026-12-14):** a fourth condition, HALTED (`READINESS_CONDITION_HALTED`), for a handler halted under its failure setting or past its park bound, beside BEHIND when served and DEGRADED when inline; a stream parked under PARK is a held stream.
 
+> **Amended by 14.164 (ruled 2026-12-15):** grpc.health.v1 is two named statuses, `angzarr-liveness` (restart) and `angzarr-readiness` (drain, on the runtime's own conditions, core's `RuntimeReadiness`), and `""`, NOT_SERVING when either is; a component's conditions touch none of them.
+
 **14.160 A payload that does not decode is one key, never retried; an
 undecodable outbox entry is dead-lettered and cleared.** The owner's
 ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
@@ -8262,3 +8270,213 @@ and a process manager's like setting.
   renamed ("its failure setting"), unchanged in substance.
   angzarr-embedded's `OnPolicyBug` becomes `OnHandlerFailure`, and every
   runtime gains the park and halt marks, the park bound, and the remap.
+
+> **Amended by 14.164 (ruled 2026-12-15):** halts, their resumes, suspensions and their resumes, and replay records are operational runtime state, kept beside positions and dead letters, never events in an aggregate's stream; export and import carry them. `bus-interface.md` §6's HALT names ResumeHalt as a release, with §6.1.
+
+**14.164 The owner's ruling, 2026-12-15: liveness and readiness are
+named statuses, the overall one down when either is; the runtime's own
+conditions drain it, a component's never do; the store's failures split
+by recovery; a dead serve rejoins.** Given after a review of research on
+what angzarr reports and a validation of it against Kubernetes' probe
+documentation, gRPC's health checking, connection backoff and gRFC A17,
+SQLite's result codes and transactions, Spring Boot's availability
+states and ASP.NET Core's health checks. Amends 14.51 (the store's key
+narrowed to its transient failures), 14.63 (supervision by the named
+statuses), 14.80 (a child's readiness is its readiness service, not
+`""`), 14.159 (the surface), 14.163 (operational state), and
+`component-registration.md` §5, §7 and §8, `child-protocol.md` §2, §5,
+§7, §8 and §10, and `upcasting.md` §5 and §8, which put a missing
+descriptor and an unreachable sidecar on `""`, so a supervisor restarted
+a process for a dependency that was down.
+- **Two named statuses, and the overall one.** Every runtime (an
+  angzarr-embedded application, a distributed coordinator, a child)
+  serves grpc.health.v1 with:
+  - `angzarr-liveness`: NOT_SERVING only for a failure a restart mends:
+    the store's connection lost for good or needing a reopen, and a
+    wedged writer of this process (below). A wedged server is found by
+    its prober's deadline.
+  - `angzarr-readiness`: NOT_SERVING while any of the runtime's own
+    conditions holds (below); the runtime is drained and not restarted.
+    A liveness failure is a readiness failure too.
+  - `""`, gRPC's overall status: NOT_SERVING whenever either is, SERVING
+    when both are, so a client or load balancer on its default
+    (`grpc_health_probe`, Envoy, a Kubernetes gRPC probe with no
+    `service`) stops sending to a drained runtime.
+
+  The names follow Kubernetes' recommendation of separate liveness and
+  readiness services, prefixed for a health server shared with an
+  application's own services, and are stated once as
+  `ChildProtocol.liveness_service` and `readiness_service`. Both are
+  registered before the server serves, readiness NOT_SERVING, since an
+  unknown name answers NOT_FOUND, which every probe counts a failure.
+  Readiness becomes SERVING once the runtime is started and resumed and
+  no condition holds.
+- **The deployer's rules** (normative, `health.md` §2): a Kubernetes
+  livenessProbe MUST name `angzarr-liveness`, since one left on `""`
+  restarts the pod on any drain, a full disk among them; a readinessProbe
+  names `angzarr-readiness` or leaves `""`; nothing that routes calls
+  names `angzarr-liveness`; every probe call has a deadline.
+- **The runtime's conditions: core's `RuntimeReadiness`.** The process's
+  conditions, beside its components': STARTING, STOPPING, UNWRITABLE,
+  STORE_UNREADABLE, STORE_DAMAGED (alerted), STORE_LOCKED (another
+  process holds the write lock), STORE_LOST and WRITER_WEDGED (both
+  liveness), UNREGISTERED (a descriptor not held) and
+  UPCASTER_UNAVAILABLE (`RuntimeCondition`, with each failure set as a
+  `RuntimeFailure`; additive). `angzarr-readiness` is SERVING exactly when
+  the set is empty. The runtime hands it to its host now and at a change,
+  and ReadinessAdminService gains GetRuntimeReadiness and
+  WatchRuntimeReadiness (`/v1/admin/runtime-readiness`, `:watch`).
+  Not a field of `ComponentReadiness`: a runtime has one readiness, and
+  its components several.
+- **A component's conditions never drain.** BEHIND, DEGRADED,
+  UNDELIVERED, HALTED and SUSPENDED stay in `ComponentReadiness` and
+  touch no status: one halted handler must not stop the runtime's
+  commands. Since no probe shows a halt, a halted handler is alerted when
+  it halts and kept as the gauge `angzarr.handler_halted` (attribute
+  `component`) while it lasts.
+- **UNWRITABLE.** Set only by a write failing in the store's unwritable
+  class (the medium refuses: full, an I/O error, read-only, cannot be
+  opened); contention (busy, locked) never sets it. No heartbeat row:
+  the owner, "heartbeat write will be the first unsuccessful write. when
+  it writes correctly, the unwriteable should be cleared, and it should
+  resume normally". The failed write is kept and retried, each retry
+  rolling back what the failure left and redoing the whole transaction,
+  never a bare second COMMIT (SQLite's lang_transaction: after FULL or
+  IOERR the transaction "may or may not" have rolled back; respond "by
+  explicitly issuing a ROLLBACK"), on gRPC's connection backoff (1 s
+  initial, 1.6 multiplier, 0.2 jitter, at most 120 s), the host's timer
+  and overridable parameters. Its commit clears the condition, as does a
+  refusal the store is sure of or any other write's commit. While it
+  holds, every bus serve takes no new delivery. Readiness, never
+  liveness: a restart frees no disk.
+- **The wedge bound.** k times the store's lock wait, k the runtime's
+  `wedged_write_factor`, by default 3, at least 2 (below 2 refused at
+  load, `ANGZARR_REASON_CONFIG_INVALID`); measured from holding the
+  write lock to commit or rollback, never the wait for it. A write of
+  this process past it is WRITER_WEDGED, liveness, on that in-process
+  signal alone; this process's writes answered contention for longer,
+  none of its own holding the lock, is STORE_LOCKED, readiness. Why 3:
+  past it, every other writer has given up on the lock at least twice,
+  and a configurable k lets a store with long writes widen it.
+- **The store's failures, by recovery.** `StoreError::Unavailable` is
+  split, each class's own variant or arg, its code
+  `angzarr-ports-store-...`:
+  - *transient* (`Unavailable`, `class: transient`): contention, a
+    timeout; retried; UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE`;
+  - *unwritable* (`Unavailable`, `class: unwritable`): retried; the same
+    key; sets UNWRITABLE on a write, STORE_UNREADABLE on a read;
+  - *damaged* (`Damaged`): a bug's class, never retried in hope; DATA_LOSS
+    `ANGZARR_REASON_STORE_DAMAGED` (105, new); at open the start fails;
+    running, STORE_DAMAGED and an alert, readiness, since a restart mends
+    no damage;
+  - *lost* (`Lost`): never retried in place or dead-lettered; UNAVAILABLE
+    `ANGZARR_REASON_STORE_LOST` (104, new), resent by the caller to the
+    restarted runtime; STORE_LOST, liveness;
+  - *refused at open* (`MigrationsPending`, `BackupUncreatable`): invalid;
+    the start fails; no reason key, being the machine's.
+
+  The normative text is adapter-neutral; SQLite, the reference adapter,
+  maps its extended result codes: BUSY and LOCKED transient; FULL, the
+  other IOERR codes, READONLY and CANTOPEN at runtime unwritable;
+  READONLY_DBMOVED ("the database file has been moved since it was
+  opened") and IOERR_FSYNC lost, a reopen being the only mend, and a
+  success after a failed fsync not to be trusted; IOERR_SHORT_READ ("might
+  be due to a truncated file"), IOERR_CORRUPTFS, CORRUPT and NOTADB
+  damaged. A cause keeps the driver's whole extended code, never only its
+  primary byte.
+- **A dead serve rejoins; it never drains.** The runtime that started a
+  serve starts it again when it ends on a failure, never the host's code
+  and never a process restart, on the connection backoff above, reset on
+  the first message the rejoined serve receives (as gRFC A17 resets its
+  own). Meanwhile its handlers report BEHIND and readiness stays
+  SERVING: the broker coming back mends it. Every failure is reported to
+  the host's report callback, logged and counted (`angzarr.serve_failed`,
+  `subscription`, `reason`), never discarded.
+- **Startup.** A runtime binds and registers its names as early as its
+  host lets it; its start and resume run with readiness NOT_SERVING and
+  liveness SERVING. Whatever comes before the bind (the store's open, the
+  migration check, the lock) is bounded by the host's deadline;
+  otherwise the deployer needs a startupProbe on `angzarr-liveness`,
+  `failureThreshold` times `periodSeconds` above the longest pre-bind
+  work (`health.md` §2 gives the recipe). Catch-up is BEHIND, never a
+  startup probe: it recurs at every serve and rejoin.
+- **Shutdown.** Readiness, and `""` with it, go NOT_SERVING first; then
+  in-flight calls and deliveries finish; liveness stays SERVING through
+  the drain and goes NOT_SERVING as the server stops. Kubernetes already
+  marks a terminating pod's endpoints not ready ("Terminating endpoints
+  always have their `ready` status as `false`"); the order matters for
+  gRPC clients and proxies that watch health, and a deployer behind a
+  Service adds a preStop delay.
+- **Supervision (14.63).** A host probes a child's named statuses, never
+  `""`: it watches both (Health/Watch) rather than polling, and keeps a
+  periodic, deadline-bound Check of `angzarr-liveness` only as the wedge
+  probe, the one thing a watch held open by a wedged child cannot show.
+  A status counts as failed only after its failure threshold of
+  consecutive failed observations (3 by default). Readiness failed
+  withdraws the child's calls and never restarts it; liveness failed for
+  the whole grace restarts it, each restart after an exponentially
+  growing delay on the connection backoff, still within the restart
+  limit. Liveness is ignored during a stop the host itself started. A
+  child answering either name NOT_FOUND or UNIMPLEMENTED is
+  misconfigured: refused at its start, or, later, stopped and not
+  restarted, under `EMBEDDED_REASON_CHILD_NOT_SERVING`.
+- **Operational state (14.163).** The owner: "note that these are
+  operational, not in an aggregate". Halts, their resumes, suspensions
+  and their resumes, and replay records are the runtime's operational
+  state, kept durably beside positions and dead letters, never events in
+  any aggregate's stream; an export carries them and an import restores
+  them.
+- **`bus-interface.md` §6's HALT** said a halted handler has no resume
+  call, against §6.1 and 14.163's ResumeHalt; it now names ResumeHalt.
+- Not liveness on `""`, because gRPC defines `""` as the overall status
+  and every default client reads it: a load balancer on its default would
+  keep routing to a drained runtime. Not readiness only on `""` with
+  liveness on `""` too, the arrangement this replaces, because a
+  dependency outage then restart-looped a supervised child up to its
+  limit.
+- Cost: every runtime registers three statuses and keeps its
+  `RuntimeReadiness`; every adapter classes its driver's codes and keeps
+  the whole code; the ports' `StoreError` gains `Damaged`, `Lost`,
+  `MigrationsPending` and `BackupUncreatable` and `Unavailable` a class,
+  and the conformance suite changes with every adapter; the bus pauses on
+  UNWRITABLE and rejoins a dead serve; a host's supervisor watches,
+  thresholds and backs off; a deployer's probes must name their services,
+  and one on the old `""` liveness restarts on a drain.
+- Aligns with: Kubernetes' liveness, readiness and startup probes and
+  their recommendation of `liveness` and `readiness` service names
+  ([concepts](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/),
+  [task](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/),
+  [pod termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/),
+  `GRPCAction` in kubernetes/api `core/v1/types.go`); gRPC's
+  [health checking](https://github.com/grpc/grpc/blob/master/doc/health-checking.md)
+  (`""` overall, NOT_FOUND for an unregistered name, a deadline on the
+  rpc), [connection backoff](https://github.com/grpc/grpc/blob/master/doc/connection-backoff.md)
+  and [gRFC A17](https://github.com/grpc/proposal/blob/master/A17-client-side-health-checking.md);
+  grpc-go's `health/server.go` and tonic-health's `server.rs` (a
+  reporter that registers `""` SERVING at creation is set before serving);
+  `grpc_health_probe` and Envoy's `HealthCheck.GrpcHealthCheck`, which
+  default to `""`; SQLite's [result codes](https://www.sqlite.org/rescode.html)
+  and [transactions](https://www.sqlite.org/lang_transaction.html);
+  Spring Boot's liveness and readiness states (liveness never based on
+  external checks; a shared dependency in readiness "a judgement call")
+  and ASP.NET Core's health checks, whose Degraded still serves, as a
+  component's conditions do here. Diverges from grpc-go's `Shutdown()`,
+  which flips every status at once: liveness stays SERVING through the
+  drain, as Spring keeps its liveness CORRECT. Sources as collected
+  in the owner's validation of 2026-12-15.
+- Consequences: additive, no wire break: `types.proto`
+  (`RuntimeCondition`, `RuntimeFailure`, `RuntimeReadiness`; comments of
+  `ComponentReadiness`), `readiness_admin.proto` (two RPCs, two
+  requests), `child_protocol.proto` (`readiness_service` = 3,
+  `liveness_service` = 4, set), `reasons.proto` (keys 104 and 105
+  appended, with their en-US messages, pinned by
+  `scripts/check_reason_keys.py`; `EMBEDDED_REASON_CHILD_NOT_SERVING`'s
+  comment and message). `health.md` (new), `readiness-admin.md` §4
+  (new), `bus-interface.md` §2.1, §2.3, §6 and §6.1,
+  `component-registration.md` §5, §7 and §8, `child-protocol.md` §2, §5,
+  §7, §8 and §10, `upcasting.md` §5 and §8, `reason-keys.md` §10.9,
+  §10.10, §10.65 and §10.66 (new), §11 and §11.1. 14.51, 14.63, 14.80,
+  14.159 and 14.163 marked amended. Scenarios C-1185 to C-1200
+  (`runtime_health.feature`) and C-1201 to C-1205
+  (`parity/host/supervision.feature`) added; C-0763, C-0764 and C-0765
+  amended to name the child's liveness.
