@@ -845,4 +845,27 @@ enum AngzarrReason {
   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = 100 [(reason) = {
     grpc_status: INVALID_ARGUMENT
   }];
+  // Raised by the runtime's admin operations.
+  // A resume of a failure halt for a handler (`component`) that is not
+  // halted. docs/design/reason-keys.md §10.62.
+  ANGZARR_REASON_HANDLER_NOT_HALTED = 101 [(reason) = {
+    args: ["component"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by the runtime's admin operations.
+  // A resume of a suspension that is not in place: for `component` (empty:
+  // every event handler), of `aggregate`, at `root` (empty: the whole
+  // aggregate). docs/design/reason-keys.md §10.63.
+  ANGZARR_REASON_SUSPENSION_NOT_FOUND = 102 [(reason) = {
+    args: ["component", "aggregate", "root"]
+    grpc_status: NOT_FOUND
+  }];
+  // Raised by the runtime's admin operations.
+  // A suspension of an aggregate (`aggregate`) that the handler
+  // (`component`; empty: every event handler) does not read.
+  // docs/design/reason-keys.md §10.64.
+  ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = 103 [(reason) = {
+    args: ["component", "aggregate"]
+    grpc_status: FAILED_PRECONDITION
+  }];
 }

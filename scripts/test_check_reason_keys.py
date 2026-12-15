@@ -444,6 +444,17 @@ class CheckReasonKeysTest(unittest.TestCase):
             ),
             "ANGZARR_REASON_COMPONENT_NOT_FOUND": ("NOT_FOUND", ["component"]),
             "ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID": ("INVALID_ARGUMENT", []),
+            # 14.163: an admin resume of a handler not halted or of a
+            # suspension not in place, and a suspension of a scope unread
+            "ANGZARR_REASON_HANDLER_NOT_HALTED": ("FAILED_PRECONDITION", ["component"]),
+            "ANGZARR_REASON_SUSPENSION_NOT_FOUND": (
+                "NOT_FOUND",
+                ["component", "aggregate", "root"],
+            ),
+            "ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD": (
+                "FAILED_PRECONDITION",
+                ["component", "aggregate"],
+            ),
             # 14.157: every misconfiguration, keyed alike by every runtime
             **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }

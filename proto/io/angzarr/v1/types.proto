@@ -762,6 +762,12 @@ enum ReadinessCondition {
   // bound, until every letter holding it is replayed or deleted. Never
   // without BEHIND (served) or DEGRADED (inline).
   READINESS_CONDITION_HALTED = 4;
+  // Served or inline: an operator suspended it, at one stream or a whole
+  // aggregate it reads, until an explicit resume of that suspension.
+  // Everything of the scope not yet handled waits, events already queued
+  // or read ahead included, and no letter is kept. Never lifted by a
+  // replay or a delete; independent of HALTED, and reported beside it.
+  READINESS_CONDITION_SUSPENDED = 5;
 }
 
 // One component's second status, beside grpc.health.v1, whose SERVING it
@@ -787,5 +793,11 @@ message ComponentReadiness {
   // Halted, the stream whose failure halted it and every parked stream.
   // Never counted in unreplayed_letters.
   repeated Cover held_streams = 6;
+  // The streams an operator suspended for it, one root each; never in
+  // held_streams (decision 14.163).
+  repeated Cover suspended_streams = 7;
+  // The aggregates an operator suspended for it whole, every stream of
+  // each (decision 14.163).
+  repeated string suspended_aggregates = 8;
 }
 // endregion
