@@ -235,3 +235,14 @@ Feature: Dead letter queue routing
       | a policy "OrderFulfillment"     | whose bug setting stays at a failed trigger     |
       | a projector "OrderSummary"      | whose retry policy has a cap of 3 attempts      |
       | a projector "OrderSummary"      | whose retry policy has no cap                   |
+
+  @C-1153
+  Scenario: A failure raised again with no replay behind it leaves the kept letter unchanged
+    # Decision 14.162 (A4): keep-first. A trigger held under Stay is re-run,
+    # and its failure, raised again under the key already kept, changes
+    # nothing.
+    Given a policy "OrderToInventory" whose bug setting stays at a failed trigger
+    And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered
+    When "OrderToInventory" is re-run on that event and fails again
+    Then exactly one dead letter is kept for "OrderToInventory" at that event
+    And it is the letter first kept: its why, its retry count and its time unchanged

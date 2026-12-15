@@ -99,3 +99,41 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
     Then the call fails DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE, arg kind "command" and arg type_url "/inventory.v1.ReserveStock"
     And nothing is replayed, and dead letter 9 records no replay
     And the operator can get dead letter 9 and delete it
+
+  @C-1150
+  Scenario: A letter whose component no longer runs is replayed to nowhere, the replay recorded failed
+    # Decision 14.162: the call succeeds, answering the replay; the replay's
+    # why names the component it could not reach.
+    Given the admin store also holds dead letter 10, events the projector "OrderSummary" failed on
+    And no running component is the projector "OrderSummary"
+    When the operator replays dead letter 10
+    Then the call succeeds, answering a replay recorded failed
+    And the replay's why is reason ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN with arg component "OrderSummary" and arg component_kind "COMPONENT_KIND_PROJECTOR"
+    And nothing is delivered, and dead letter 10 is kept as it was
+
+  @C-1151
+  Scenario Outline: A caller not allowed an admin call is refused PERMISSION_DENIED
+    # Decision 14.162 (A3): denied as EndEdition is, every denied call
+    # alike (decision 14.143).
+    Given the caller is not allowed to administer dead letters
+    When the caller <action>
+    Then the request is refused PERMISSION_DENIED
+    And nothing is changed
+
+    Examples:
+      | action                     |
+      | lists dead letters         |
+      | gets dead letter 7         |
+      | replays dead letter 7      |
+      | deletes dead letter 7      |
+
+  @C-1152
+  Scenario: A replay that fails again keeps the first letter, its new failure the replay's why
+    # Decision 14.162 (A4): keep-first; the letter's payload and why never
+    # change, so the later failure is recorded only on the replay.
+    Given the admin store also holds dead letter 11, events the projector "OrderSummary" failed on with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
+    And "OrderSummary" now fails on those events with reason ANGZARR_REASON_HANDLER_UNAVAILABLE
+    When the operator replays dead letter 11
+    Then the replay is recorded failed, its why reason ANGZARR_REASON_HANDLER_UNAVAILABLE
+    And dead letter 11 is unchanged: its why still reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its retry count and time as first kept
+    And no other dead letter is kept
