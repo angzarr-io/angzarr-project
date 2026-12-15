@@ -7724,6 +7724,8 @@ the exact record of what is missing.
   the counts and the held streams. A distributed RPC that answers a
   coordinator's `ComponentReadiness` is not part of this decision.
 
+> **Amended by 14.161 (ruled 2026-12-14):** BEHIND is a condition of a served handler only; a handler run inline never reports it, and its position held at a failure reports DEGRADED, the stream named.
+
 **14.160 A payload that does not decode is one key, never retried; an
 undecodable outbox entry is dead-lettered and cleared.** The owner's
 ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
@@ -7821,3 +7823,63 @@ ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
   `diagnostics.md` §7; `scripts/check_reason_keys.py` pins the key, its
   status and args; scenarios C-0293 and C-0670 amended, C-1140 to C-1145
   added.
+
+**14.161 A condition belongs to the mode a handler runs in: an inline
+handler is never behind, and its held position is degraded.** The owner's
+ruling, 2026-12-14. Amends 14.159 (behind, degraded and held streams) and
+`projectors.md` §6 (an inline projector with retrying off). The owner:
+"we probably need those layers in the multiprocess/non-in-process
+systems, but not direct. lets make sure we polymorphically add them in
+when things, for example, can be behind. in the case of inline and a
+rejected message for an aggregate in a projector, the error (message
+rejection) should trump behind".
+- **By mode, polymorphically.** The runtime adds a condition to a
+  handler's readiness only where the handler's mode can have it. A
+  handler is served or inline (`bus-interface.md` §8):
+  - *served*: it has a subscription, a catch-up pass and positions the
+    bus holds: a handler on angzarr-embedded's bus, or any handler of a
+    multi-process runtime. It contributes BEHIND (its catch-up pass not
+    finished, or one of its streams held), DEGRADED and UNDELIVERED, as
+    14.159 says.
+  - *inline*: a policy, process manager or projector the embedded kernel
+    runs direct, in `Kernel::handle`'s chain, with no bus. It never
+    reports BEHIND: it has no subscription, so no catch-up pass to
+    finish. It contributes DEGRADED and UNDELIVERED.
+- **An inline handler's held position is DEGRADED.** When an inline
+  handler's position stays at a failure, whatever held it (its trigger
+  dead-lettered under `OnPolicyBug::Stay` or a process manager's like
+  setting, a message an aggregate rejected included; a projector's
+  retryable failure with the kernel's retrying off,
+  `OnRetryable.max_retries = 0`; a chain too deep, `ChainTooDeep`; a
+  store failure), it reports the error, as DEGRADED, and the readiness
+  names the stream in `held_streams`. The error trumps behind. So for an
+  inline handler DEGRADED holds while it has an unreplayed letter it
+  failed on as the receiver, or a position of its own held at a failure.
+  The count is unchanged: `unreplayed_letters` counts letters only; a
+  held inline stream adds to `held_streams`, never to the count. The
+  stream stops being held, and adds nothing, when its position moves.
+- **Work owed after a crash is the kernel's.** What an inline handler is
+  owed between a crash and `Kernel::resume` reports nothing more on it:
+  it is the kernel's to run, and resume runs it.
+- **A served handler is unchanged.** One held at a failure still reports
+  BEHIND, the stream named, and DEGRADED for its letter (C-1138, C-1139);
+  one still catching up, BEHIND (C-1137).
+- Not "current by construction" as the reason: an inline projector a
+  caller waits for can fail after the decision commits (14.105), and an
+  inline position can stay at a failure. The rule is stated by mode.
+- Cost: a host reading an inline handler's readiness cannot tell a held
+  position from a passed letter by the conditions alone; it reads
+  `held_streams` beside the count. Every runtime decides each handler's
+  mode when it assembles its readiness. Not a wire change: the comments
+  on core's `ReadinessCondition` and `ComponentReadiness.held_streams`
+  say which mode has which condition.
+- Aligns with: Kubernetes, whose conditions are per resource type (a
+  node's `MemoryPressure` is never a pod's); Axon Framework, whose
+  subscribing event processors, run in the publishing thread, report no
+  tracking status or lag, only the tracking processors do; and a
+  synchronous handler's failure surfacing as an error, never as lag.
+- Consequences: no wire break (proto comments only). `bus-interface.md`
+  §2.3, §6 and §8, `projectors.md` §6, `diagnostics.md` §7,
+  `types.proto`'s `readiness` region (comments); 14.159 marked amended;
+  scenarios C-1146 to C-1148 (`readiness.feature`), and C-1137 to C-1139
+  amended to name their handler served.
