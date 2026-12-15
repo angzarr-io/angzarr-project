@@ -1,0 +1,151 @@
+Feature: Runtime health - restart for what a restart mends, drain for what it does not
+  A runtime tells whoever probes it two things apart (decision 14.164):
+  its liveness, whether a restart would mend it, and its readiness,
+  whether it should be sent calls now. Its overall status is down when
+  either is. A restart frees no disk and brings back no dependency, so a
+  store that cannot be written, a damaged store, a missing descriptor or
+  an unreachable sidecar drain the runtime and never restart it; only a
+  store connection lost for good, or a writer of its own wedged, does. A
+  component's own conditions, behind or halted among them, never drain
+  the runtime: one handler in trouble must not stop every command. The
+  runtime's own conditions are reported beside its components'. See
+  docs/design/health.md.
+
+  @C-1185
+  Scenario: A runtime not yet started is alive but not ready
+    Given a runtime that has bound its listener and has not yet started
+    When its health is asked
+    Then its liveness is serving
+    And its readiness and its overall status are not serving
+    And its runtime readiness reports starting
+
+  @C-1186
+  Scenario: A started runtime is ready
+    Given a runtime that has started and resumed, with no condition of its own
+    When its health is asked
+    Then its liveness, its readiness and its overall status are serving
+    And its runtime readiness reports no condition
+
+  @C-1187
+  Scenario: A store that refuses a write for its medium drains the runtime and never restarts it
+    # A restart frees no disk: readiness, never liveness.
+    Given a started runtime whose store's medium has become full
+    When a command's write fails for the store's medium
+    Then the caller is answered UNAVAILABLE ANGZARR_REASON_STORE_UNAVAILABLE
+    And the runtime's readiness and overall status are not serving
+    And its liveness is still serving
+    And its runtime readiness reports unwritable, with the store's failure
+
+  @C-1188
+  Scenario: The failed write, once it commits, clears unwritable and the runtime resumes
+    # No heartbeat row: the first write that failed is the probe.
+    Given a runtime that reports unwritable after a command's write failed
+    When the store's medium has room again and the retried write commits
+    Then the runtime reports no condition and its readiness is serving
+    And the caller's resend of that command is answered as a duplicate
+
+  @C-1189
+  Scenario: Lock contention never makes the runtime unwritable
+    Given a started runtime whose store another writer keeps busy
+    When a command's write fails because the store is busy
+    Then the caller is answered UNAVAILABLE ANGZARR_REASON_STORE_UNAVAILABLE
+    And the runtime reports no unwritable condition and its readiness is serving
+
+  @C-1190
+  Scenario: While the store cannot be written, the bus hands no handler a new event
+    Given a projector "OrderSummary" of aggregate "order" that is served
+    And a runtime that reports unwritable
+    When an event of order "0192a6b0-0000-7000-8000-0000000000b0" is committed by another writer
+    Then "OrderSummary" is handed nothing until unwritable clears
+    And it is handed that event once unwritable clears
+
+  @C-1191
+  Scenario Outline: A store failure drains or restarts as its class says
+    Given a started runtime
+    When the store fails a call in the <class> class
+    Then the caller is answered <status> <key>
+    And the runtime's liveness is <liveness> and its readiness is <readiness>
+    And its runtime readiness reports <condition>
+
+    Examples:
+      | class     | status      | key                              | liveness    | readiness   | condition      |
+      | transient | UNAVAILABLE | ANGZARR_REASON_STORE_UNAVAILABLE | serving     | serving     | no condition   |
+      | lost      | UNAVAILABLE | ANGZARR_REASON_STORE_LOST        | not serving | not serving | store lost     |
+      | damaged   | DATA_LOSS   | ANGZARR_REASON_STORE_DAMAGED     | serving     | not serving | store damaged  |
+
+  @C-1192
+  Scenario: Damage found while running is alerted
+    Given a started runtime
+    When the store reports damage on a read
+    Then an alert is raised naming the store's failure
+    And no dead letter is kept for it
+
+  @C-1193
+  Scenario: A store lost for good leaves a delivery to be handed again, never dead-lettered
+    Given a projector "OrderSummary" of aggregate "order" that is served
+    When the store's connection is lost for good while "OrderSummary" is handed an event
+    Then no dead letter is kept for that event
+    And the event is handed again once the runtime has restarted
+
+  @C-1194
+  Scenario Outline: A store that refuses its open fails the start
+    Given a store that <refusal>
+    When a runtime is started on it
+    Then the start fails and the runtime never reports ready
+
+    Examples:
+      | refusal                                        |
+      | has migrations pending that the open does not run |
+      | needs a backup before its open that cannot be created |
+      | is damaged                                     |
+
+  @C-1195
+  Scenario: A halted handler never drains the runtime
+    # One handler in trouble must not stop every command (decision 14.164).
+    Given a projector "OrderSummary" of aggregate "order" that is served, whose failure setting is HALT
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000b1", which was dead-lettered and halted it
+    When a command for aggregate "order" is sent
+    Then the command is answered
+    And the runtime's readiness is serving
+    And the gauge of halted handlers counts "OrderSummary" as halted
+
+  @C-1196
+  Scenario: A dead serve rejoins, its handlers behind meanwhile, the runtime still ready
+    Given a projector "OrderSummary" of aggregate "order" that is served
+    And the bus serving it has ended on a failure of its transport
+    When the transport comes back
+    Then the serve has rejoined by itself and "OrderSummary" is handed what it is owed
+    And while it was rejoining "OrderSummary" reported behind and the runtime's readiness was serving
+    And the serve's failure was reported to the host and counted
+
+  @C-1197
+  Scenario: A missing descriptor drains the coordinator and never restarts it
+    Given a coordinator whose business process has not answered Describe
+    When its health is asked
+    Then its readiness and its overall status are not serving
+    And its liveness is serving
+    And its runtime readiness reports unregistered
+
+  @C-1198
+  Scenario: An unreachable upcaster sidecar drains the coordinator and never restarts it
+    Given a coordinator whose configured upcaster sidecar cannot be reached
+    When its health is asked
+    Then its readiness and its overall status are not serving
+    And its liveness is serving
+    And its runtime readiness reports the upcaster unavailable
+
+  @C-1199
+  Scenario: A runtime shutting down stops being ready before it refuses a call
+    Given a started runtime with a command in flight
+    When the runtime is asked to stop
+    Then its readiness and its overall status are not serving at once
+    And its liveness is serving while the command in flight finishes
+    And the command in flight is answered
+
+  @C-1200
+  Scenario: The runtime's own readiness is read and watched through the readiness admin
+    Given a started runtime that reports no condition
+    And a watch of its runtime readiness
+    When a command's write fails for the store's medium
+    Then GetRuntimeReadiness answers unwritable
+    And the watch has sent no condition first, then unwritable
