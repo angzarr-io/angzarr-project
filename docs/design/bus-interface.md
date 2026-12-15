@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -364,8 +364,10 @@ receiver, the count of its undelivered outputs as sender, and its held
 streams. The counts travel whatever the conditions. The runtime hands its
 host each component's `ComponentReadiness` the two ways a health service
 answers, now and woken at a change, as the hub's caught-up signal does
-(angzarr core's `angzarr_bus::CaughtUp`); how the host exposes it further
-is the host's.
+(angzarr core's `angzarr_bus::CaughtUp`). Every runtime that reports
+readiness also provides ReadinessAdminService, which lists, gets and
+watches it, for the host to serve on a listener of its own
+([readiness-admin.md](readiness-admin.md); decision 14.162).
 
 ## 3. Positions: one mark per stream
 

@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, and the undecodable arm and the decode-failure class decision 14.160, the owner's rulings, 2026-12-14). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -167,7 +167,10 @@ statuses are transient, every other status is not.
 - `ANGZARR_REASON_SYNC_PROJECTION_FAILED`, whose decision committed and
   whose caller retries (decision 14.105);
 - the dead-letter admin's own keys (`ANGZARR_REASON_DEAD_LETTER_*`;
-  decision 14.106).
+  decision 14.106), `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
+  included, which is a replay's why, never a letter's (decision 14.162);
+- the readiness admin's keys, `ANGZARR_REASON_COMPONENT_NOT_FOUND` and
+  `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (decision 14.162).
 
 ## 6. retry_count
 
@@ -180,7 +183,18 @@ fact, immediate and delayed retries together (decisions 14.147 and
 
 Replay is the DLQ admin's ([dlq-admin.md](dlq-admin.md) §4). An entry is
 immutable once written; replays of it are recorded beside it in the
-admin store (StoredDeadLetter.replays). A replay keeps the original
+admin store (StoredDeadLetter.replays).
+
+Keep-first (decision 14.162). A letter is kept under its key: the stream
+it concerns (§1), where on that stream (the event it is about, by its
+sequence, or the input, by its command_id or fact_id) and its
+source_component. A letter raised again under a key already kept leaves
+the kept letter unchanged, payload, why, retry_count and occurred_at
+alike, and adds no entry. The new failure is recorded only as a replay's
+why, when a replay caused it (that replay ends FAILED); a re-raise with
+no replay behind it, such as a re-run of a trigger held under
+`OnPolicyBug::Stay`, changes nothing. Once a letter is deleted its key
+is free, and the same failure raised again is kept anew. A replay keeps the original
 id, correlation_id and provenance: it is a redelivery of the same
 message, never a new command, so deduplication answers it DUPLICATE if
 the original did apply after all.
@@ -193,7 +207,11 @@ the original did apply after all.
                           the mismatch again (decision 14.101).
   rejected_events         re-delivered to the one component that failed
                           (source_component), never re-published to every
-                          subscriber.
+                          subscriber. A source_component no running
+                          component is gets nothing: the replay is
+                          recorded FAILED,
+                          ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN its
+                          why (decision 14.162).
   rejected_fact           re-sent to the destination's coordinator through
                           Record, as it was, its fact_id and provenance
                           kept. A fact is never refused, so once the
@@ -210,7 +228,9 @@ the original did apply after all.
                           history loaded afresh), so the callback that
                           failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
-                          so a replay sends nothing twice.
+                          so a replay sends nothing twice. One whose
+                          source_component is not running is recorded
+                          FAILED as rejected_events' is.
   undecodable             never replayed: there is no message to send.
                           ReplayDeadLetter of it fails DATA_LOSS
                           ANGZARR_REASON_PAYLOAD_UNDECODABLE (its kind

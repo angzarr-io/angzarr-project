@@ -7821,3 +7821,87 @@ ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
   `diagnostics.md` §7; `scripts/check_reason_keys.py` pins the key, its
   status and args; scenarios C-0293 and C-0670 amended, C-1140 to C-1145
   added.
+
+**14.162 The owner's ruling, 2026-12-14: the readiness admin, a replay
+to a receiver not running, the admin's denial, keep-first, and one
+admin path.** Follows 14.161. Amends 14.159 (its last line: a
+distributed RPC now answers a component's `ComponentReadiness`) and the
+DLQ admin's paths.
+- **A1, the readiness admin.** `ReadinessAdminService`, in
+  `io.angzarr.transport.distributed.v1` beside `DlqAdminService` (14.64:
+  admin RPCs in the transport, the messages core's), answers core's
+  `ComponentReadiness`: `ListComponentReadiness` (AIP-158 `page_size` and
+  `page_token`, ordered by component name), `GetComponentReadiness` (by
+  registered name, the resource itself) and `WatchComponentReadiness`, a
+  server stream with `grpc.health.v1.Health/Watch`'s semantics: the
+  current readiness first, then the readiness at each change, the latest
+  never skipped; an empty component watches every one. Every runtime that
+  reports readiness serves it, angzarr-embedded included, as every
+  runtime that keeps dead letters serves the DLQ admin (14.132), so its
+  keys are core's: `ANGZARR_REASON_COMPONENT_NOT_FOUND` (NOT_FOUND,
+  `component`) for Get or Watch of a component the runtime does not run,
+  and `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (INVALID_ARGUMENT, no
+  args) for a page token that does not parse. A Watch of an unknown
+  component fails NOT_FOUND rather than streaming Health's
+  SERVICE_UNKNOWN: readiness has no such value, and a runtime's
+  components are fixed when it starts.
+- **A2, a replay to a receiver not running.** An event or refusal letter
+  whose `source_component` no running component is (removed or renamed
+  since it was kept) is replayed to nowhere: nothing is delivered, the
+  replay is recorded FAILED with
+  `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` (`component`,
+  `component_kind`, the letter's; FAILED_PRECONDITION) as its why, and
+  ReplayDeadLetter succeeds, answering that replay. The entry stays.
+- **A3, the admin's denial.** A DLQ admin call the caller is not allowed
+  is PERMISSION_DENIED, on every method, as EndEdition's is (14.143); the
+  readiness admin's too. EndEdition's denial carries no reason key, so
+  neither does the admin's: 14.143's denial is the status alone.
+- **A4, keep-first on re-raise.** A letter is kept under its key: its
+  stream, where on it (the event, by sequence, or the input, by
+  command_id or fact_id) and its `source_component`. A letter raised again
+  under a key already kept leaves the kept letter unchanged (payload,
+  why, `retry_count` and `occurred_at`; "payload itself never changes",
+  `dlq-admin.md` §2) and adds no entry. The new failure is recorded only
+  as the replay's why when a replay caused it; a re-raise with no replay
+  (a re-run of a trigger held under `OnPolicyBug::Stay`) changes nothing.
+  A deleted letter frees its key.
+- **A5, one admin path.** Every admin service's HTTP paths sit under
+  `/v1/admin/`: the DLQ moves from `/api/dlq...` to
+  `/v1/admin/dead-letters` (List), `/v1/admin/dead-letters/{id}` (Get,
+  Delete) and `/v1/admin/dead-letters/{id}:replay` (Replay); readiness is
+  `/v1/admin/readiness`, `/v1/admin/readiness/{component}` and
+  `/v1/admin/readiness:watch`. Replay takes AIP-136's custom-method
+  colon, not a `/replay` segment, because EndEdition's
+  `/v1/admin/editions/{name}:end` already does: the one admin custom
+  method the spec had sets the style. These are `google.api.http`
+  annotations only; `buf breaking` (WIRE_JSON) does not compare them.
+- Cost: a new service in every runtime; a DLQ console and any gateway
+  route move to the new paths (no alias is kept); a store keeping its
+  letters by key keeps the first and drops the re-raise, where it
+  replaced the kept letter; the replayer checks the receiver is running
+  before it delivers.
+- Aligns with: `grpc.health.v1.Health/Watch` (current value first, then
+  changes, coalesced for a slow reader); Kubernetes' `watch`, which sends
+  the current state and then each change; Google's AIP-131, AIP-136 and
+  AIP-158 for get, custom methods and pagination. Keep-first diverges
+  knowingly from Kafka Connect's dead-letter topic, which writes each
+  failure as a record of its own: here one letter per key, and a
+  replay's later failure is that replay's why.
+- Consequences: no wire break (a service and three keys added, 98 to
+  100, appended; annotations changed). `readiness_admin.proto` (new),
+  `dlq_admin.proto` (paths; the FAILED outcome's comment), `reasons.proto`
+  and `reasons.en-US.ftl`; `readiness-admin.md` (new), `dlq-admin.md`
+  §1, §2 and §4, `dead-letters.md` §5 and §7, `reason-keys.md` §10.59 to
+  §10.61, `bus-interface.md` §2.3, `distributed-transport.md`;
+  `scripts/check_reason_keys.py` pins the three keys, their statuses and
+  args; scenarios C-1146 to C-1153. Two rulings bear on the admin API to
+  come, recorded here, not yet normative (no admin authorization section
+  exists to hold them; edition-meta-events.md §5 says only that an
+  operation is authorised from the call's credentials): an admin
+  permission (`AdminOp`) is an open name, so an application adds
+  capabilities of its own; and an admin server authenticates every
+  caller with a token gate, with no trusted-by-network mode, so a
+  listener declared loopback (`reason-keys.md` §10.51) admits no admin
+  call without the token. The owner judges a letter's mutable fields
+  (`retry_count`, `occurred_at`) probably not data to persist at all: a
+  candidate future change, already filed as a task.

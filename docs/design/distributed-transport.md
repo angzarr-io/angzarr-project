@@ -8,7 +8,8 @@ per call, how the message bus carries books (and oversized payloads), and
 how a dead letter is published and stored. The command RPCs' per-RPC
 behaviour is docs/design/command-handling.md §10; queries and
 subscriptions are docs/design/queries-and-subscriptions.md; the DLQ admin
-service is docs/design/dlq-admin.md; CloudEvents publishing is
+service is docs/design/dlq-admin.md, the readiness admin service
+docs/design/readiness-admin.md; CloudEvents publishing is
 docs/design/cloudevents.md.
 
 ## 1. Entry points and framework identity

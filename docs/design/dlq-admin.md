@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107 and 14.160). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160 and 14.162). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
 The Dead Letter Queue admin service serves the `angzarr-status`
 operations console. It reads, replays and deletes the dead letters the
@@ -27,13 +27,25 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
                     an id with no entry (GetDeadLetter, ReplayDeadLetter)
   INVALID_ARGUMENT  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID
                     a filter or page token that does not parse
+  PERMISSION_DENIED a caller not allowed the call, on any method, as
+                    every denied call is answered (decision 14.143;
+                    EndEdition's, edition-meta-events.md §5)
 ```
 
 (io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md)
-§10.27 to §10.29). A console renders a failed
+§10.26 to §10.28). A console renders a failed
 call as that panel's error. An HTTP gateway may map gRPC statuses to
 `application/problem+json` (RFC 9457) at the edge; that is the gateway's
 concern, and no proto message carries it.
+
+The HTTP paths (google.api.http) sit under `/v1/admin/`, as every admin
+service's do (EditionAdminService's `/v1/admin/editions`, the readiness
+admin's `/v1/admin/readiness`; [readiness-admin.md](readiness-admin.md)
+§1): `GET /v1/admin/dead-letters` lists, `GET` and `DELETE
+/v1/admin/dead-letters/{id}` get and delete, and `POST
+/v1/admin/dead-letters/{id}:replay` replays. Replay is an AIP-136 custom
+method, its verb after a colon, as EndEdition's `:end` is: it is no
+resource of its own, so it is not a path segment.
 
 ## 2. Stored entries
 
@@ -50,6 +62,18 @@ record of when it was replayed and with what result (who replayed it is
 in the security log, not here). A DeadLetterReplay is recorded in the
 entry when the replay is requested and updated when its result is known;
 its outcome is PENDING until the replayed delivery is decided.
+
+Keep-first (decision 14.162). A letter is kept under its key: the stream
+it concerns ([dead-letters.md](dead-letters.md) §1), where on that stream
+(the event it is about, by its sequence, or the input, by its
+command_id or fact_id) and its source_component. A letter raised again
+under a key already kept leaves the kept letter unchanged: its payload,
+its why, its retry_count and its occurred_at stay as first written, and
+no second entry is made. The new failure is recorded only as a replay's
+why, when a replay caused it: the replay ends FAILED, the failure its
+why. A re-raise with no replay behind it (a re-run of a trigger held
+under `OnPolicyBug::Stay`, say) changes nothing. A letter deleted is no
+longer kept, so the same failure raised after it is kept anew.
 
 ## 3. Listing: the filter and pagination
 
@@ -108,8 +132,10 @@ command (the coordinator's HandleAsync): the call returns once the
 command is enqueued, not when it is decided; the recorded replay's
 outcome is PENDING until then. There is no hardcoded or per-replay sync
 mode. A replayed command that fails again is retried or dead-lettered
-like any asynchronous command; one refused ends the replay FAILED, the
-refusal its why.
+like any asynchronous command, and its letter, raised again under the key
+already kept, leaves the entry as it was and ends the replay FAILED, the
+failure its why (§2); one refused ends the replay FAILED, the refusal its
+why.
 
 There is no age limit: deduplication by command_id is permanent, so an
 entry of any age replays safely.
@@ -132,6 +158,16 @@ provenance kept, and the replay's outcome is Record's answer: APPLIED
 once recorded, DUPLICATE if the fact was recorded already (deduplication
 by fact_id is permanent, so an entry of any age replays safely), or
 FAILED with the key as answered, the entry kept for another replay.
+
+A receiver that is not running (decision 14.162). An event or refusal
+entry whose source_component (with its source_component_kind) no
+running component is, a component removed or renamed since the letter
+was kept, has nowhere to go: nothing is delivered, and the replay is
+recorded FAILED with ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN as its
+why (args `component` and `component_kind`, the letter's). The call
+itself succeeds, answering that replay: the request was taken, and its
+outcome is the record. The entry stays, for a replay once the component
+runs again, or for a Delete.
 
 Undecodable entries (undecodable; decision 14.160). Never replayed: an
 outbox entry whose bytes do not decode has no message to send.

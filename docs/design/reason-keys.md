@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -844,6 +844,34 @@ its configuration so at start. It names the declaration the operator
 fixes; ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE (§10.7) is the same
 wiring met later, at one reaction's output, and names that output, as its
 dead letter needs (one key, one arg set: decision 14.88). Decision 14.157.
+
+### 10.59 `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
+
+ReplayDeadLetter of an event or refusal letter (rejected_events,
+rejected_refusal) whose source_component (`component`, of
+`component_kind`, both the letter's) no running component is: there is
+nowhere to re-deliver it. Raised by the dead-letter admin as the replay's
+why, never as the call's status: the replay is recorded FAILED with it,
+and the call succeeds, answering that replay; nothing is delivered and
+the entry stays ([dlq-admin.md](dlq-admin.md) §4). FAILED_PRECONDITION
+is its declared class: the replay waits on the component running again,
+which no resend of the replay mends. Never a dead letter's reason.
+Decision 14.162.
+
+### 10.60 `ANGZARR_REASON_COMPONENT_NOT_FOUND`
+
+GetComponentReadiness or WatchComponentReadiness given a component
+(`component`, the name asked for) the runtime does not run
+([readiness-admin.md](readiness-admin.md) §2 and §3). NOT_FOUND. Core's,
+since every runtime that reports readiness serves the readiness admin.
+Never a dead letter's reason. Decision 14.162.
+
+### 10.61 `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID`
+
+ListComponentReadiness given a page token that does not parse
+([readiness-admin.md](readiness-admin.md) §2). No args: the token is
+the server's own opaque text. INVALID_ARGUMENT. Never a dead letter's
+reason. Decision 14.162.
 
 ## 11. The local-process transport's keys
 
