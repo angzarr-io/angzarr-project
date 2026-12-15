@@ -8256,7 +8256,7 @@ and a process manager's like setting.
   and the site's error-recovery page and DLQ glossary. 14.37, 14.46,
   14.159 and 14.160 marked amended; a rename note heads this log.
   Scenarios C-1157 to C-1170 (`handler_failure.feature`), C-1171 and
-  C-1172 (`readiness.feature`), and C-1173 to C-1182
+  C-1172 and C-1184 (`readiness.feature`), and C-1173 to C-1183
   (`handler_suspension.feature`) added; C-1012, C-1139, C-1141, C-1145,
   C-1148 and C-1156 amended; C-1068, C-1076, C-1079, C-1080 and C-1092
   renamed ("its failure setting"), unchanged in substance.
