@@ -7,7 +7,7 @@
 // Behaviour of these messages: docs/design/identity-and-streams.md,
 // pipeline.md, snapshots.md, diagnostics.md, dead-letters.md,
 // component-descriptors.md, edition-meta-events.md (decision 14.109) and
-// bus-interface.md §2.3 (ComponentReadiness).
+// bus-interface.md §2.3 (ComponentReadiness) and health.md (RuntimeReadiness).
 
 syntax = "proto3";
 package io.angzarr.v1;
@@ -771,8 +771,9 @@ enum ReadinessCondition {
 }
 
 // One component's second status, beside grpc.health.v1, whose SERVING it
-// leaves unchanged: a component is SERVING whatever its conditions
-// (decision 14.159; docs/design/bus-interface.md §2.3). An aggregate's
+// leaves unchanged: a component is SERVING whatever its conditions, and
+// none of them drains the runtime (decisions 14.159 and 14.164;
+// docs/design/bus-interface.md §2.3). An aggregate's
 // conditions are empty and its counts zero. Never stored.
 message ComponentReadiness {
   string component = 1; // The component's registered name
@@ -799,5 +800,66 @@ message ComponentReadiness {
   // The aggregates an operator suspended for it whole, every stream of
   // each (decision 14.163).
   repeated string suspended_aggregates = 8;
+}
+
+// One condition of a runtime's own readiness, the process's rather than a
+// component's (decision 14.164; docs/design/health.md §3): an
+// angzarr-embedded application, a distributed coordinator, a child. Any
+// condition that holds makes the runtime's readiness, grpc.health service
+// "io.angzarr.v1.RuntimeReadiness", NOT_SERVING; the two marked liveness
+// make its overall server, service "", NOT_SERVING too.
+enum RuntimeCondition {
+  RUNTIME_CONDITION_UNSPECIFIED = 0;
+  // Bound, and not yet started and resumed.
+  RUNTIME_CONDITION_STARTING = 1;
+  // Its shutdown has begun.
+  RUNTIME_CONDITION_STOPPING = 2;
+  // A write failed for the store's medium (full, an I/O error, read-only,
+  // cannot be opened), and no write has committed since. Never set by lock
+  // contention. While it holds the bus takes no new delivery.
+  RUNTIME_CONDITION_UNWRITABLE = 3;
+  // A read failed for the store's medium, and no read has succeeded since.
+  RUNTIME_CONDITION_STORE_UNREADABLE = 4;
+  // Damage found in the store while running (a corrupt page, a file that
+  // is not a store); alerted. Cleared only by an operator's repair and a
+  // restart.
+  RUNTIME_CONDITION_STORE_DAMAGED = 5;
+  // Another process holds the store's write lock past the wedge bound.
+  RUNTIME_CONDITION_STORE_LOCKED = 6;
+  // Liveness: the store's connection is lost for good; only a restart
+  // mends it.
+  RUNTIME_CONDITION_STORE_LOST = 7;
+  // Liveness: a write of this process has held the store's write lock past
+  // the wedge bound.
+  RUNTIME_CONDITION_WRITER_WEDGED = 8;
+  // A bus serve has ended on a failure and has not yet rejoined.
+  RUNTIME_CONDITION_SERVE_DOWN = 9;
+  // A component's descriptor is not held (docs/design/component-registration.md
+  // §5 to §8).
+  RUNTIME_CONDITION_UNREGISTERED = 10;
+  // A configured upcaster sidecar is unreachable, or its descriptor not
+  // held (docs/design/upcasting.md §5 and §8).
+  RUNTIME_CONDITION_UPCASTER_UNAVAILABLE = 11;
+}
+
+// A runtime condition with the failure that set it.
+message RuntimeFailure {
+  RuntimeCondition condition = 1;
+  // The last failure seen that set or kept the condition: a store's own
+  // error, the serve's, the Describe call's, by its code and args.
+  Diagnostic cause = 2;
+}
+
+// A runtime's own readiness, beside its components' ComponentReadiness
+// (decision 14.164; docs/design/health.md §3). Its grpc.health service
+// "io.angzarr.v1.RuntimeReadiness" is SERVING exactly when `conditions` is
+// empty. Never stored.
+message RuntimeReadiness {
+  // The conditions that hold, each at most once, in any order; empty is
+  // ready. Never RUNTIME_CONDITION_UNSPECIFIED.
+  repeated RuntimeCondition conditions = 1;
+  // For each condition a failure set, that failure; none for STARTING or
+  // STOPPING.
+  repeated RuntimeFailure failures = 2;
 }
 // endregion

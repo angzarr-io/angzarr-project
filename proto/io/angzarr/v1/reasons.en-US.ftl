@@ -138,3 +138,5 @@ ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = the page token does not parse: lis
 ANGZARR_REASON_HANDLER_NOT_HALTED = "{ $component }" is not halted: there is no failure halt to resume
 ANGZARR_REASON_SUSPENSION_NOT_FOUND = no suspension of "{ $aggregate }" root "{ $root }" for "{ $component }" is in place: there is nothing to resume
 ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to suspend
+ANGZARR_REASON_STORE_LOST = the event store's connection is lost for good: the runtime must be restarted; send it again once it is
+ANGZARR_REASON_STORE_DAMAGED = the event store is damaged: an operator must repair or restore it

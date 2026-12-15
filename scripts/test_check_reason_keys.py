@@ -135,7 +135,9 @@ def _catalog(d: dict[str, Any], path: str = crk.CORE) -> str:
     for e in _file(d, path)["enumType"]:
         for v in e["value"][1:]:
             args = v.get("options", {}).get(crk.REASON_OPTION, {}).get("args", [])
-            body = f"a {{ ${args[0]} }} failed" if args else "it failed"
+            # A `cause` renders as its own key, so a message never names it.
+            named = [a for a in args if a != "cause"]
+            body = f"a {{ ${named[0]} }} failed" if named else "it failed"
             lines.append(f"{v['name']} = {body}")
     return "\n".join(lines) + "\n"
 
@@ -455,6 +457,10 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "FAILED_PRECONDITION",
                 ["component", "aggregate"],
             ),
+            # 14.164: the store's failures split by recovery: lost for good
+            # (a restart mends it) and damaged (an operator must act)
+            "ANGZARR_REASON_STORE_LOST": ("UNAVAILABLE", ["cause"]),
+            "ANGZARR_REASON_STORE_DAMAGED": ("DATA_LOSS", ["cause"]),
             # 14.157: every misconfiguration, keyed alike by every runtime
             **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }
@@ -549,7 +555,7 @@ class CheckReasonKeysTest(unittest.TestCase):
         d = _good()
         _value(d, "ANGZARR_REASON_STORE_UNAVAILABLE")["options"] = {crk.REASON_OPTION: {"args": ["cause"]}}
         text = _catalog(d).replace(
-            "ANGZARR_REASON_STORE_UNAVAILABLE = a { $cause } failed",
+            "ANGZARR_REASON_STORE_UNAVAILABLE = it failed",
             "ANGZARR_REASON_STORE_UNAVAILABLE = failed: { $cause }",
         )
         problems = crk.check_catalog(d, text)

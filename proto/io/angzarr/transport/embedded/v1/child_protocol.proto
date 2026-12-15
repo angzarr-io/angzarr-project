@@ -22,6 +22,11 @@ message ChildProtocol {
   // portable minimum of a Unix socket address's `sun_path`, less its NUL
   // (macOS and the BSDs: 104, so 103).
   uint32 max_socket_path_bytes = 2;
+  // The grpc.health service name of the child's readiness (section 2;
+  // decision 14.164): registered at bind, NOT_SERVING until the child is
+  // ready. Its overall server, service "", is its liveness. Every runtime
+  // reports its readiness under this name (docs/design/health.md §2).
+  string readiness_service = 3;
 }
 
 extend google.protobuf.FileOptions {
@@ -33,5 +38,6 @@ extend google.protobuf.FileOptions {
 option (child_protocol) = {
   socket_env: "ANGZARR_SOCKET"
   max_socket_path_bytes: 103
+  readiness_service: "io.angzarr.v1.RuntimeReadiness"
 };
 // endregion
