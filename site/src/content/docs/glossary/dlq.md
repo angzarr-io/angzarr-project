@@ -41,6 +41,10 @@ A letter replayed to a component that no longer runs is delivered nowhere: the r
 
 The admin API (`DlqAdminService`) is served at `/v1/admin/dead-letters` over HTTP, replay at `/v1/admin/dead-letters/{id}:replay`; a caller not allowed a call is refused `PERMISSION_DENIED`. Which of a component's letters keep it degraded or undelivered is its readiness, served at `/v1/admin/readiness` (`ReadinessAdminService`).
 
+### A letter that holds its handler
+
+An event handler's own failure is dead-lettered, and then skipped, parked or halted as its `on_handler_failure` setting says (decision 14.163). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once every letter holding it is cleared. A payload that does not decode is never held: it is dead-lettered and moved past.
+
 ## Topic Structure
 
 Per-aggregate DLQ topics: `angzarr.dlq.{aggregate}`
@@ -50,5 +54,5 @@ Per-aggregate DLQ topics: `angzarr.dlq.{aggregate}`
 DLQ messages require manual intervention:
 1. Inspect the failed message and context
 2. Fix the underlying issue
-3. Resubmit or discard the message
+3. Resubmit (replay) or discard (delete) the message; either releases a stream or handler the letter holds
 4. Update monitoring/alerting as needed
