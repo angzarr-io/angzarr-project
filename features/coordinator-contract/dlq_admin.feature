@@ -100,7 +100,7 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
     And nothing is replayed, and dead letter 9 records no replay
     And the operator can get dead letter 9 and delete it
 
-  @C-1150
+  @C-1153
   Scenario: A letter whose component no longer runs is replayed to nowhere, the replay recorded failed
     # Decision 14.162: the call succeeds, answering the replay; the replay's
     # why names the component it could not reach.
@@ -111,7 +111,7 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
     And the replay's why is reason ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN with arg component "OrderSummary" and arg component_kind "COMPONENT_KIND_PROJECTOR"
     And nothing is delivered, and dead letter 10 is kept as it was
 
-  @C-1151
+  @C-1154
   Scenario Outline: A caller not allowed an admin call is refused PERMISSION_DENIED
     # Decision 14.162 (A3): denied as EndEdition is, every denied call
     # alike (decision 14.143).
@@ -127,7 +127,7 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
       | replays dead letter 7      |
       | deletes dead letter 7      |
 
-  @C-1152
+  @C-1155
   Scenario: A replay that fails again keeps the first letter, its new failure the replay's why
     # Decision 14.162 (A4): keep-first; the letter's payload and why never
     # change, so the later failure is recorded only on the replay.

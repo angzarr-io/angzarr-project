@@ -236,7 +236,7 @@ Feature: Dead letter queue routing
       | a projector "OrderSummary"      | whose retry policy has a cap of 3 attempts      |
       | a projector "OrderSummary"      | whose retry policy has no cap                   |
 
-  @C-1153
+  @C-1156
   Scenario: A failure raised again with no replay behind it leaves the kept letter unchanged
     # Decision 14.162 (A4): keep-first. A trigger held under Stay is re-run,
     # and its failure, raised again under the key already kept, changes

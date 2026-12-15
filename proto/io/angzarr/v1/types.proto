@@ -741,14 +741,18 @@ message UpcastRule {
 // ============================================================================
 
 // region readiness
-// One condition of an event handler's readiness (decision 14.159;
-// docs/design/bus-interface.md §2.3). A component reports the set of those
-// that hold; an empty set is caught up, which is never a member.
+// One condition of an event handler's readiness (decisions 14.159 and
+// 14.161; docs/design/bus-interface.md §2.3). A component reports the set of
+// those that hold; an empty set is caught up, which is never a member. A
+// condition is added only where the handler's mode can have it: a handler
+// run inline is never BEHIND.
 enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
-  // Its catch-up pass not finished, or a stream of its scope held.
+  // Served only: its catch-up pass not finished, or a stream of its scope
+  // held.
   READINESS_CONDITION_BEHIND = 1;
-  // At least one unreplayed letter it failed on as the receiver.
+  // At least one unreplayed letter it failed on as the receiver; or, run
+  // inline, a stream of its own held at a failure.
   READINESS_CONDITION_DEGRADED = 2;
   // At least one unreplayed letter for a command or fact it sent that its
   // destination could not take.
@@ -773,7 +777,9 @@ message ComponentReadiness {
   // whose page's produced provenance names it, unreplayed as above. Set
   // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // The streams whose position stays at a failure; any makes it BEHIND.
+  // The streams whose position stays at a failure; any makes a served
+  // handler BEHIND and an inline one DEGRADED. Never counted in
+  // unreplayed_letters.
   repeated Cover held_streams = 6;
 }
 // endregion

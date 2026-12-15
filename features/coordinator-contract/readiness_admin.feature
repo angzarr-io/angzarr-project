@@ -15,7 +15,7 @@ Feature: Readiness administration - list, get and watch each component's readine
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000098", which was dead-lettered and passed
 
   @readiness
-  @C-1146
+  @C-1149
   Scenario: Listing answers the readiness of every component the runtime runs
     When the operator lists the components' readiness
     Then the answer holds exactly the readiness of "order" and of "OrderSummary", by component name
@@ -23,13 +23,13 @@ Feature: Readiness administration - list, get and watch each component's readine
     And the answer's next page token is empty
 
   @readiness
-  @C-1147
+  @C-1150
   Scenario: Getting one component answers its readiness itself
     When the operator gets the readiness of "OrderSummary"
     Then the answer is the readiness of "OrderSummary": degraded and no other condition, with 1 unreplayed letter
 
   @readiness
-  @C-1148
+  @C-1151
   Scenario: Watching a component sends its current readiness, then its readiness once it changes
     Given the operator is watching the readiness of "OrderSummary"
     When the letter "OrderSummary" failed on is deleted
@@ -37,7 +37,7 @@ Feature: Readiness administration - list, get and watch each component's readine
     And the watch is still open
 
   @readiness
-  @C-1149
+  @C-1152
   Scenario Outline: A component the runtime does not run is NOT_FOUND, naming it
     When the operator <action> the readiness of "Shipping"
     Then the call fails NOT_FOUND with reason ANGZARR_REASON_COMPONENT_NOT_FOUND and arg component "Shipping"

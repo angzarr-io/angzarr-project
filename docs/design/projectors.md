@@ -115,8 +115,11 @@ the run is handed again by the stream's next commit or a resume.
 
 A projector that passed a run it dead-lettered reports DEGRADED until the
 letter is replayed or deleted, and one holding a stream at a failure
-reports BEHIND, naming the stream ([bus-interface.md](bus-interface.md)
-§2.3; decision 14.159).
+reports BEHIND, naming the stream, when it is served. Run inline, it
+never reports BEHIND: the error trumps behind, and it reports DEGRADED,
+naming the stream. So an inline projector with the kernel's retrying off
+whose position stays reports DEGRADED, the stream held
+([bus-interface.md](bus-interface.md) §2.3; decisions 14.159 and 14.161).
 
 A projector a caller waits for (HandleSync, RecordSync) that fails after
 the decision commits fails that call with UNAVAILABLE
