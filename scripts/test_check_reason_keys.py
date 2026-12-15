@@ -435,6 +435,15 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "DATA_LOSS",
                 ["kind", "type_url", "message_type", "ext_err_txt"],
             ),
+            # 14.162: a replay to a component no runtime runs, recorded
+            # FAILED under its own key; the readiness admin's unknown
+            # component and bad page token
+            "ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN": (
+                "FAILED_PRECONDITION",
+                ["component", "component_kind"],
+            ),
+            "ANGZARR_REASON_COMPONENT_NOT_FOUND": ("NOT_FOUND", ["component"]),
+            "ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID": ("INVALID_ARGUMENT", []),
             # 14.157: every misconfiguration, keyed alike by every runtime
             **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }

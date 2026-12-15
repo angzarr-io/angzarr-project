@@ -1,0 +1,73 @@
+// Readiness admin service: lists, gets and watches the second status of
+// the components a runtime runs, core's ComponentReadiness (decision
+// 14.162; the message is core's, the RPCs the transport's, decision
+// 14.64). Failures and their keys, paging and the watch:
+// docs/design/readiness-admin.md.
+
+syntax = "proto3";
+
+package io.angzarr.transport.distributed.v1;
+
+import "google/api/annotations.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// ----- ListComponentReadiness -------------------------------------------
+
+message ListComponentReadinessRequest {
+  // AIP-158 pagination: 0 is the server's default, values above the
+  // server cap are clamped; a page token that does not parse is
+  // INVALID_ARGUMENT ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
+  // (docs/design/readiness-admin.md §2).
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+// A page of the runtime's components' readiness, by component name.
+message ListComponentReadinessResponse {
+  repeated io.angzarr.v1.ComponentReadiness components = 1;
+  // AIP-158: empty on the last page.
+  string next_page_token = 2;
+}
+
+// ----- GetComponentReadiness --------------------------------------------
+
+// The component, by its registered name; one the runtime does not run is
+// NOT_FOUND ANGZARR_REASON_COMPONENT_NOT_FOUND.
+message GetComponentReadinessRequest {
+  string component = 1;
+}
+
+// ----- WatchComponentReadiness ------------------------------------------
+
+// The component to watch, by its registered name; empty watches every
+// component the runtime runs (docs/design/readiness-admin.md §3).
+message WatchComponentReadinessRequest {
+  string component = 1;
+}
+
+// ----- Service ----------------------------------------------------------
+
+service ReadinessAdminService {
+  // The readiness of every component the runtime runs, paginated.
+  rpc ListComponentReadiness(ListComponentReadinessRequest) returns (ListComponentReadinessResponse) {
+    option (google.api.http) = {get: "/v1/admin/readiness"};
+  }
+
+  // One component's readiness (AIP-131: the resource itself).
+  rpc GetComponentReadiness(GetComponentReadinessRequest) returns (io.angzarr.v1.ComponentReadiness) {
+    option (google.api.http) = {get: "/v1/admin/readiness/{component}"};
+  }
+
+  // grpc.health.v1.Health/Watch's semantics: each watched component's
+  // current readiness first, then its readiness at each change, the
+  // latest always sent (docs/design/readiness-admin.md §3).
+  rpc WatchComponentReadiness(WatchComponentReadinessRequest) returns (stream io.angzarr.v1.ComponentReadiness) {
+    option (google.api.http) = {get: "/v1/admin/readiness:watch"};
+  }
+}

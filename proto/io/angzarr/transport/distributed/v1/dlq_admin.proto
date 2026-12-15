@@ -1,7 +1,7 @@
 // Dead Letter Queue admin service for the `angzarr-status` operations
 // console: reads, replays and deletes the distributed transport's stored
 // dead letters (decision 14.64). Failures and their keys, filtering,
-// pagination and replay: docs/design/dlq-admin.md.
+// pagination, replay and the admin paths: docs/design/dlq-admin.md.
 
 syntax = "proto3";
 
@@ -67,7 +67,9 @@ enum ReplayOutcome {
   REPLAY_OUTCOME_PENDING = 1; // Enqueued; not yet decided
   REPLAY_OUTCOME_APPLIED = 2; // Business code ran and committed (or the component processed the events)
   REPLAY_OUTCOME_DUPLICATE = 3; // The stream already held the command's command_id or the fact's fact_id: the original did apply
-  REPLAY_OUTCOME_FAILED = 4; // Refused, or failed again and re-dead-lettered (see why)
+  // Refused, failed again (the letter kept unchanged; docs/design/dlq-admin.md
+  // §2), or not delivered (see why)
+  REPLAY_OUTCOME_FAILED = 4;
 }
 
 // ----- ListDeadLetters --------------------------------------------------
@@ -145,29 +147,30 @@ service DlqAdminService {
   // List dead letters matching `filter`, paginated.
   rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse) {
     option (google.api.http) = {
-      get: "/api/dlq"
+      get: "/v1/admin/dead-letters"
     };
   }
 
   // Fetch a single entry by primary key (AIP-131: the resource itself).
   rpc GetDeadLetter(GetDeadLetterRequest) returns (StoredDeadLetter) {
     option (google.api.http) = {
-      get: "/api/dlq/{id}"
+      get: "/v1/admin/dead-letters/{id}"
     };
   }
 
   // Delete a single entry. Idempotent.
   rpc DeleteDeadLetter(DeleteDeadLetterRequest) returns (DeleteDeadLetterResponse) {
     option (google.api.http) = {
-      delete: "/api/dlq/{id}"
+      delete: "/v1/admin/dead-letters/{id}"
     };
   }
 
   // Replay a dead-letter entry: a command through HandleAsync, an event
-  // book to the component that failed (docs/design/dlq-admin.md §4).
+  // book to the component that failed; one whose component is not running
+  // is recorded FAILED, the call answered (docs/design/dlq-admin.md §4).
   rpc ReplayDeadLetter(ReplayDeadLetterRequest) returns (ReplayDeadLetterResponse) {
     option (google.api.http) = {
-      post: "/api/dlq/{id}/replay"
+      post: "/v1/admin/dead-letters/{id}:replay"
       body: "*"
     };
   }

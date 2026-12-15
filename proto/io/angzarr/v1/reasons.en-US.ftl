@@ -132,3 +132,6 @@ ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED = field { $field } of { $message } has t
 ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED = enum { $enum_name } has the zero value { $value }: zero is the wire's absence, so name it *_UNSPECIFIED
 ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX = state message { $message } does not end in State: name it { $suggested_name }
 ANGZARR_REASON_HANDLER_KIND_MISMATCH = the handler of { $message }, a { $input_kind }, is routed as a { $handler_kind } handler: route it as its message's option says
+ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = no running component is the { $component_kind } "{ $component }" the letter is replayed to: nothing was delivered; replay it once that component runs, or delete it
+ANGZARR_REASON_COMPONENT_NOT_FOUND = this runtime runs no component "{ $component }"
+ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = the page token does not parse: list again from the first page

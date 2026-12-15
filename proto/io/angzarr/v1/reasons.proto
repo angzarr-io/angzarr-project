@@ -821,4 +821,26 @@ enum AngzarrReason {
     args: ["message", "input_kind", "handler_kind"]
     grpc_status: INTERNAL
   }];
+  // Raised by the dead-letter admin, as a replay's why; the call succeeds.
+  // A letter replayed to its source_component (`component`, of
+  // `component_kind`), which no running component is: the replay is
+  // recorded FAILED. docs/design/reason-keys.md §10.59.
+  ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = 98 [(reason) = {
+    args: ["component", "component_kind"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by the readiness admin.
+  // GetComponentReadiness or WatchComponentReadiness given a component
+  // (`component`) the runtime does not run.
+  // docs/design/reason-keys.md §10.60.
+  ANGZARR_REASON_COMPONENT_NOT_FOUND = 99 [(reason) = {
+    args: ["component"]
+    grpc_status: NOT_FOUND
+  }];
+  // Raised by the readiness admin.
+  // ListComponentReadiness given a page token that does not parse.
+  // docs/design/reason-keys.md §10.61.
+  ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = 100 [(reason) = {
+    grpc_status: INVALID_ARGUMENT
+  }];
 }
