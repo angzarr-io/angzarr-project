@@ -19,8 +19,8 @@ option ruby_package = "Angzarr::Transport::Embedded";
 enum EmbeddedReason {
   EMBEDDED_REASON_UNSPECIFIED = 0;
   // Raised by whatever runs a child process (the component host).
-  // A child that did not report health SERVING on the host's path within
-  // `timeout_ms`, or exited first. docs/design/reason-keys.md §11.1.
+  // A child whose readiness did not report SERVING on the host's path
+  // within `timeout_ms`, or exited first. docs/design/reason-keys.md §11.1.
   EMBEDDED_REASON_CHILD_NOT_SERVING = 1 [(io.angzarr.v1.reason) = {
     args: ["component", "status", "timeout_ms"]
     grpc_status: INTERNAL

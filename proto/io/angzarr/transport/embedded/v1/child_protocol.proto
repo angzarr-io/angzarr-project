@@ -23,10 +23,15 @@ message ChildProtocol {
   // (macOS and the BSDs: 104, so 103).
   uint32 max_socket_path_bytes = 2;
   // The grpc.health service name of the child's readiness (section 2;
-  // decision 14.164): registered at bind, NOT_SERVING until the child is
-  // ready. Its overall server, service "", is its liveness. Every runtime
-  // reports its readiness under this name (docs/design/health.md §2).
+  // decision 14.164): registered before it serves, NOT_SERVING until the
+  // child is ready. Every runtime reports its readiness under this name
+  // (docs/design/health.md §2).
   string readiness_service = 3;
+  // The grpc.health service name of the child's liveness (section 2;
+  // decision 14.164): registered before it serves; NOT_SERVING only for a
+  // failure a restart mends. Every runtime reports its liveness under this
+  // name; "" is the overall status, NOT_SERVING when either is.
+  string liveness_service = 4;
 }
 
 extend google.protobuf.FileOptions {
@@ -38,6 +43,7 @@ extend google.protobuf.FileOptions {
 option (child_protocol) = {
   socket_env: "ANGZARR_SOCKET"
   max_socket_path_bytes: 103
-  readiness_service: "io.angzarr.v1.RuntimeReadiness"
+  readiness_service: "angzarr-readiness"
+  liveness_service: "angzarr-liveness"
 };
 // endregion
