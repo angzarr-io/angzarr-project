@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting is decision 14.163. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's resume and suspension, are decision 14.163. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -311,15 +311,22 @@ the others.
                its destination could not take, is unreplayed.
   HALTED       served or inline: the handler is halted (§6), every
                stream of it stopped until every letter holding it is
-               cleared; never alone: BEHIND beside it when served,
-               DEGRADED when inline.
+               cleared or an operator resumes it; never alone: BEHIND
+               beside it when served, DEGRADED when inline.
+  SUSPENDED    served or inline: an operator suspended it at a stream or
+               a whole aggregate it reads (§6.1), until that
+               suspension's explicit resume; no failure, so it adds
+               neither BEHIND nor DEGRADED, and it is reported beside
+               HALTED when both hold.
 ```
 
 **An empty set is caught up**: current, with no unreplayed letter. Caught
 up is never a member, and no condition hides another: a handler behind
 and holding a letter it failed on reports BEHIND and DEGRADED. A host
 deciding whether a handler is current checks for the absence of BEHIND;
-whether it is complete, for the absence of DEGRADED. Live events committed
+whether it is complete, for the absence of DEGRADED; a suspended handler
+is not current either, so "current" also asks for the absence of
+SUSPENDED. Live events committed
 after the catch-up pass add no condition: no broker can say a consumer is
 behind it (§2.1), and the bus never asks. Each subscription is judged on
 its own: one still catching up holds back no other.
@@ -375,7 +382,15 @@ inline (the error trumps behind). Its held streams name the stream whose
 failure halted it and every parked stream; HALTED says every other
 stream waits too, so the list stays bounded by the park bound. A host
 tells a halted handler from one with parked streams by HALTED alone. It
-clears when every letter holding the handler is replayed or deleted.
+clears when every letter holding the handler is replayed or deleted, or
+when an operator resumes the halt (§6.1).
+
+**Suspended: SUSPENDED** (decision 14.163). A handler an operator
+suspended (§6.1) reports SUSPENDED, in either mode, and names what is
+suspended in `suspended_streams` (one Cover per root) and
+`suspended_aggregates` (an aggregate suspended whole), never in its held
+streams: a suspension is commanded, not a failure, and takes no letter.
+A handler both halted and suspended reports HALTED and SUSPENDED.
 
 **Aggregates.** An aggregate reports no condition: a refusal is an
 answer, and a command's bug fails its caller, or, sent by an event
@@ -553,6 +568,79 @@ last divergence of its policy path, closed by the owner.
   - Where outputs go through the outbox (§5), the position moved past
     the trigger in the write that stored them, so the setting holds only
     a failure found before that write.
+  - An operator may also resume a halt without clearing its letters
+    (§6.1).
+
+### 6.1 Resume and suspension: the operator's commands
+
+Decision 14.163. Four admin operations every runtime provides. Their
+semantics, permissions and keys are normative here; the RPC that carries
+each, and the admin service it joins, are the admin API's design, which
+is deferred. A caller not allowed one is answered PERMISSION_DENIED, the
+status alone (decision 14.162, A3); a component the runtime does not run,
+NOT_FOUND `ANGZARR_REASON_COMPONENT_NOT_FOUND`.
+
+```text
+  ResumeHalt(component)                   permission resume-halt
+  SuspendStream(component?, aggregate, root)
+                                          permission suspend-stream
+  SuspendAggregate(component?, aggregate) permission suspend-aggregate
+  ResumeSuspension(component?, aggregate, root?)
+                                          permission resume-suspension
+```
+
+**ResumeHalt** lifts a failure halt (§6) at once, whatever letters
+remain. Every parked stream stays parked, each until its own letter
+clears, and the stream whose failure halted the handler is one of them,
+parked by its letter; every other stream goes on from its position, in
+order. The park bound gets no fresh allowance: the count of parked
+streams stays as it is, so a handler resumed with as many streams parked
+as its bound, or more, halts again at its next failure that would park
+another; clearing letters restores room. A handler not halted:
+FAILED_PRECONDITION `ANGZARR_REASON_HANDLER_NOT_HALTED` (`component`).
+
+**SuspendStream and SuspendAggregate** put a suspension in place: one
+stream (an aggregate's root, in every edition) or a whole aggregate
+(every stream of the domain), for one event handler, named, or, with no
+component, for every event handler that reads it. A handler is
+suspended on a stream while any suspension covers it. A suspension
+already in place is answered success, unchanged. An aggregate the
+handler (or, with no component, any event handler) does not read:
+FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
+(`component`, `aggregate`).
+
+- **At once, on everything not yet handled.** Nothing of the scope is
+  handed to the handler from the moment the suspension is in place:
+  events already queued, events read ahead (prefetched or buffered),
+  events waiting in a catch-up pass, the handler's outbox entries
+  written for a trigger in the scope (they are not relayed), and a
+  parked stream's waiting events once its letter's replay lands.
+- **A step in flight finishes, atomically.** A step already running when
+  the suspension lands is not cancelled: its outputs, its position and
+  any letter land in its one write, or none of them does. The
+  suspension's answer comes once no step of its scope is in flight, so
+  after it nothing of the scope runs.
+- **A replay into it is PENDING.** A replay of a letter whose stream is
+  suspended for its source_component is taken and recorded PENDING, and
+  delivered at the resume, first, ahead of the stream's waiting events
+  ([dlq-admin.md](dlq-admin.md) §4). A delete is done at once and
+  releases a parked stream, whose events still wait for the resume.
+- **No letter, no alert.** The events wait in the store, the queue or
+  the outbox; the aggregate itself is not suspended, and its commands
+  and facts are still handled and their events written.
+- **Durable.** A restart keeps the suspension; clearing letters, a
+  replay and ResumeHalt never lift it.
+- **Inline.** An inline handler suspended on a stream is not run for it
+  in `Kernel::handle`'s chain; what it owes there is run at the resume,
+  as `Kernel::resume` runs owed work.
+
+**ResumeSuspension** lifts exactly the suspension it names (the same
+component or every handler, aggregate, and root or the whole aggregate),
+and nothing else: a stream another suspension covers stays suspended.
+Everything that waited then runs in order from each stream's position,
+pending replays first. One not in place: NOT_FOUND
+`ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `root`,
+each empty where the suspension names none).
 - **Dead letters** are the router's: the kernel keeps each in the store
   with the write that moves the position past it, as for an inline
   policy.

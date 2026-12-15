@@ -179,7 +179,11 @@ statuses are transient, every other status is not.
   decision 14.106), `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
   included, which is a replay's why, never a letter's (decision 14.162);
 - the readiness admin's keys, `ANGZARR_REASON_COMPONENT_NOT_FOUND` and
-  `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (decision 14.162).
+  `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (decision 14.162);
+- the admin operations' keys, `ANGZARR_REASON_HANDLER_NOT_HALTED`,
+  `ANGZARR_REASON_SUSPENSION_NOT_FOUND` and
+  `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD` (decision 14.163): a
+  suspension keeps no letter at all.
 
 ## 6. retry_count
 

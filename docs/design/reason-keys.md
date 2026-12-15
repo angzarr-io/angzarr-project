@@ -879,6 +879,26 @@ ListComponentReadiness given a page token that does not parse
 the server's own opaque text. INVALID_ARGUMENT. Never a dead letter's
 reason. Decision 14.162.
 
+### 10.62 `ANGZARR_REASON_HANDLER_NOT_HALTED`
+
+ResumeHalt given a handler (`component`) that is not halted
+([bus-interface.md](bus-interface.md) §6.1). FAILED_PRECONDITION. Never a
+dead letter's reason. Decision 14.163.
+
+### 10.63 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
+
+ResumeSuspension given a suspension not in place: for `component`
+(empty: every event handler), of `aggregate`, at `root` (empty: the
+whole aggregate) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
+Never a dead letter's reason. Decision 14.163.
+
+### 10.64 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
+
+SuspendStream or SuspendAggregate given an aggregate (`aggregate`) the
+handler (`component`; empty: every event handler) does not read, so
+there is nothing to suspend ([bus-interface.md](bus-interface.md) §6.1).
+FAILED_PRECONDITION. Never a dead letter's reason. Decision 14.163.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

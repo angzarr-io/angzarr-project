@@ -7987,8 +7987,9 @@ DLQ admin's paths.
 
 **14.163 The owner's ruling, 2026-12-14: a handler's own failure is
 skipped, parked or halted; bad parsing and a destination's failure always
-move past; only the runtime answers INVALID_ARGUMENT and ABORTED.** Given
-on 2026-12-14 and 2026-12-15, after a review of research on Axon
+move past; only the runtime answers INVALID_ARGUMENT and ABORTED; an
+explicit resume, and an operator's suspension.** Given on 2026-12-14 and
+2026-12-15, after a review of research on Axon
 Framework's sequenced dead-letter queue, Marten 10's Park, Skip and Pause,
 KurrentDB's parked messages, Akka's recovery strategies, NServiceBus,
 MassTransit and Spring Kafka. Amends 14.37 (the late rulings' "at the
@@ -8041,16 +8042,27 @@ and a process manager's like setting.
     0 is refused when it is loaded). A failure that would park one stream
     past the bound halts the handler instead, and alerts: so many streams
     failing at once is systemic, a bad deploy, not bad data.
-  - **What releases a halt: every letter holding the handler cleared.** A
-    halted handler is held by the letter that halted it and by the
-    letters of its parked streams. It runs again once each of them has a
-    replay recorded APPLIED or DUPLICATE or is deleted; its streams then
-    go on from their positions, in order. There is no resume call: the
-    letters are the exact record of what stopped it, and the DLQ admin's
-    replay and delete (14.132), served by every runtime that keeps
-    letters, are already the operator's tools. A replay is delivered to a
-    parked stream and to a halted handler alike: it is the operator
-    acting.
+  - **What releases a halt: every letter cleared, or an explicit
+    resume.** A halted handler is held by the letter that halted it and
+    by the letters of its parked streams. It runs again once each of them
+    has a replay recorded APPLIED or DUPLICATE or is deleted (the DLQ
+    admin's replay and delete, 14.132), or at once when an operator
+    resumes the halt (the admin operation `ResumeHalt`, below), whatever
+    letters remain. Resumed, every parked stream stays parked, each until
+    its own letter clears, and the stream whose failure halted the
+    handler is one of them, parked by its letter; every other stream goes
+    on from its position, in order. A replay is delivered to a parked
+    stream and to a halted handler alike: it is the operator acting.
+  - **The park bound after a resume: no fresh allowance.** A resume
+    leaves the count of parked streams as it is, the halting stream
+    included, and the bound is judged against it: a handler resumed with
+    as many streams parked as its bound, or more, halts again at its next
+    failure that would park another. Not a new baseline counted from the
+    resume, because the bound measures systemic failure: a resume says
+    the cause is mended, and one more failure while that many streams
+    still wait says it is not; a baseline would let parked streams grow
+    without limit across resumes. Clearing letters lowers the count, and
+    so restores room under the bound.
   - **Retry comes first.** The retry policy (backoff, jitter, its cap)
     applies before the mode: a retryable failure reaches the mode only at
     the cap, a fatal one at once. A retry policy with no cap retries for
@@ -8079,7 +8091,90 @@ and a process manager's like setting.
   as 14.161 says). Its `held_streams` name the stream whose failure
   halted it and every parked stream; HALTED says that every other stream
   waits too, so the list stays bounded by the park bound. A host tells a
-  halted handler from a parked one by HALTED alone.
+  halted handler from a parked one by HALTED alone. A suspended handler
+  (below) reports SUSPENDED (`READINESS_CONDITION_SUSPENDED`, 5;
+  additive), in either mode, beside HALTED when both hold, and names what
+  is suspended in two new fields, `suspended_streams` (7, one Cover per
+  root) and `suspended_aggregates` (8, an aggregate suspended whole),
+  never in `held_streams`. SUSPENDED adds neither BEHIND nor DEGRADED: it
+  is no failure; a host deciding whether a handler is current checks for
+  the absence of BEHIND and of SUSPENDED.
+- **An operator's suspension: commanded, a state apart from HALTED.** The
+  owner: "admin api allows halts on an aggregate root or aggregate as
+  well (manual). this is a separate state from HALTED, as its commanded
+  and only revokeable by the explicit resume", and "explicit halt should
+  prevent queued/backlogged events from processing as well".
+  - **Scope.** An operator suspends one stream (an aggregate root, in
+    every edition), or a whole aggregate (every stream of the domain),
+    for one event handler, named, or for every event handler that reads
+    it (no component named: one suspension, covering each). A handler is
+    suspended on a stream while any suspension covers it. Per handler,
+    with the every-handler form, because a handler is the unit that
+    holds positions, readiness and letters, and the every-handler form
+    covers an aggregate that must be frozen whole without listing its
+    readers.
+  - **What it stops: everything not yet handled, at once.** From the
+    moment it is in place nothing of the scope is handed to the handler:
+    events already queued, events read ahead (prefetched or buffered),
+    events waiting in a catch-up pass, the handler's outbox entries
+    written for a trigger in the scope (not relayed), and a parked
+    stream's waiting events once its letter's replay lands. A step
+    already in flight when the suspension lands is allowed to finish,
+    atomically: its outputs, its position and any letter land in its one
+    write, or none of them does. It is not cancelled, because a cancelled
+    step would only run again at the resume, and its business code may
+    already have acted. The suspension's answer comes once no step of its
+    scope is in flight, so after it nothing of the scope runs.
+  - **A replay into a suspended scope is recorded PENDING.** A replay of
+    a letter whose stream is suspended for its source_component is taken
+    and recorded PENDING; it is delivered when the suspension is
+    resumed, first, ahead of the stream's waiting events, and its
+    outcome recorded then. Not refused: the operator's request is kept,
+    and PENDING already means a replay not yet decided (`dlq-admin.md`
+    §2). A delete is done at once, and releases a parked stream, whose
+    events still wait for the resume.
+  - **What lifts it: its explicit resume, alone.** `ResumeSuspension`,
+    naming the same scope (component or every handler, aggregate, and
+    root or the whole aggregate). Clearing letters never lifts it, nor a
+    replay, nor `ResumeHalt`, nor a restart: the suspension is kept by
+    the runtime, durably. Resumed, everything that waited runs in order
+    from each stream's position, the pending replays first.
+  - **No letter.** A suspension writes no dead letter and raises no
+    alert; the events wait in the store, the queue or the outbox.
+  - **The aggregate is not suspended.** Commands and facts to a
+    suspended aggregate are still handled and their events written; only
+    the event handlers reading the scope wait.
+  - **Inline.** An inline handler suspended on a stream is not run for
+    it in `Kernel::handle`'s chain; what it owes there is run at the
+    resume, as `Kernel::resume` runs owed work.
+- **The admin operations: normative operations, the RPCs left to the
+  admin design.** The owner has deferred the admin API's shape, and
+  14.162 left its permissions (`AdminOp`) and its authentication
+  unnormative, so these are operations every runtime provides, with
+  their semantics, permissions and keys; the RPC that carries each, and
+  the service it joins, are the admin design's. Not RPCs on
+  `ReadinessAdminService`: that service reads, and these change what
+  runs.
+  - `ResumeHalt(component)`, permission `resume-halt`: lifts a failure
+    halt as above. A handler not halted:
+    `ANGZARR_REASON_HANDLER_NOT_HALTED` (101; FAILED_PRECONDITION;
+    `component`).
+  - `SuspendStream(component?, aggregate, root)`, permission
+    `suspend-stream`, and `SuspendAggregate(component?, aggregate)`,
+    permission `suspend-aggregate`: put a suspension in place, an
+    existing one answered as success, unchanged (idempotent). An
+    aggregate the handler (or, with no component, any event handler)
+    does not read: `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD` (103;
+    FAILED_PRECONDITION; `component`, `aggregate`).
+  - `ResumeSuspension(component?, aggregate, root?)`, permission
+    `resume-suspension`: lifts exactly that suspension. One not in place:
+    `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (102; NOT_FOUND; `component`,
+    `aggregate`, `root`, empty where the suspension names none).
+  - A component the runtime does not run:
+    `ANGZARR_REASON_COMPONENT_NOT_FOUND` (14.162). A caller not allowed
+    the operation: PERMISSION_DENIED, the status alone (14.162 A3).
+    None of the three keys is ever a dead letter's reason. The keys are
+    appended (101 to 103), none renumbered.
 - **A destination's failure moves the sender past, whatever its
   setting.** A command or fact a policy or process manager sent, which
   its destination fails as its own bug, keeps failing to the retry cap,
@@ -8112,7 +8207,9 @@ and a process manager's like setting.
   refuses with a typed refusal its command declares.
 - Cost: every runtime keeps a parked mark per stream and a halted mark per
   handler, read from its letters at start, and delivers a replay past
-  them; the default moves from moving past to holding, so a projector or
+  them; it keeps its suspensions durably, stops its prefetch, catch-up
+  and outbox relay at a suspension's scope, waits out a step in flight
+  before answering a suspension, and holds a replay PENDING across one; the default moves from moving past to holding, so a projector or
   policy configured nowhere now waits at its first failure, by stream,
   and a host must watch BEHIND, DEGRADED and HALTED; one operator act
   (replay or delete) per held letter, a hundred after a bad deploy that
@@ -8132,14 +8229,24 @@ and a process manager's like setting.
   delayed retries before the error queue, and a deserialization failure
   sent there with no retry; Spring Kafka's `DefaultErrorHandler`, a
   backoff then the dead-letter recoverer, a `DeserializationException`
-  never retried, and its container-stopping handler (HALT). The remap
+  never retried, and its container-stopping handler (HALT). The
+  suspension follows Kafka's consumer `pause` and `resume` of chosen
+  partitions, which stop fetching at once and resume where they were,
+  Kubernetes' `suspend` on a Job or CronJob, commanded and lifted only
+  by clearing it, and Axon's `shutDown` and `start` of a processor,
+  which lets an event in hand finish. The remap
   follows Google's AIP-193, which keeps a dependency's error from passing
   through unchanged as the server's own (knowledge, not re-verified).
-- Consequences: `types.proto` (`READINESS_CONDITION_HALTED` = 4; the
-  readiness region's comments) and `reasons.proto`
+- Consequences: `types.proto` (`READINESS_CONDITION_HALTED` = 4,
+  `READINESS_CONDITION_SUSPENDED` = 5, `ComponentReadiness`'s
+  `suspended_streams` = 7 and `suspended_aggregates` = 8; the readiness
+  region's comments) and `reasons.proto`
   (`ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`'s comment: the coordinator's
-  remap, `cause.status`); additive, no wire break, no field renamed (no proto carried
-  `on_policy_bug`). `command-handling.md` §3 and §4, `policies.md` §2, §4,
+  remap, `cause.status`; keys 101 to 103 appended, with their en-US
+  messages, pinned by `scripts/check_reason_keys.py`); additive, no wire
+  break, no field renamed (no proto carried `on_policy_bug`).
+  `bus-interface.md` §6.1 (new: resume and suspension), `readiness-admin.md`,
+  `reason-keys.md` §10.62 to §10.64, `dead-letters.md` §5, `command-handling.md` §3 and §4, `policies.md` §2, §4,
   §5 and §6, `process-managers.md` §2 and §6, `projectors.md` §6,
   `bus-interface.md` §2.3, §6 and §8, `dead-letters.md` §1, §7 and §8,
   `dlq-admin.md` §2, §4 and §5, `handler-contract.md` §6, `diagnostics.md`
@@ -8148,8 +8255,9 @@ and a process manager's like setting.
   §8.1, §8.5, §10.6, §10.30 and §10.31, `docs/guide/state-and-conflicts.md`,
   and the site's error-recovery page and DLQ glossary. 14.37, 14.46,
   14.159 and 14.160 marked amended; a rename note heads this log.
-  Scenarios C-1157 to C-1170 (`handler_failure.feature`) and C-1171 and
-  C-1172 (`readiness.feature`) added; C-1012, C-1139, C-1141, C-1145,
+  Scenarios C-1157 to C-1170 (`handler_failure.feature`), C-1171 and
+  C-1172 (`readiness.feature`), and C-1173 to C-1182
+  (`handler_suspension.feature`) added; C-1012, C-1139, C-1141, C-1145,
   C-1148 and C-1156 amended; C-1068, C-1076, C-1079, C-1080 and C-1092
   renamed ("its failure setting"), unchanged in substance.
   angzarr-embedded's `OnPolicyBug` becomes `OnHandlerFailure`, and every

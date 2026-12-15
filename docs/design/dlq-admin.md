@@ -153,6 +153,13 @@ stream's position moves past the event and its waiting events run in
 order, and a halted handler runs again once no letter holding it is
 left. A replay FAILED or PENDING releases nothing.
 
+A letter in a suspended scope (decision 14.163;
+[bus-interface.md](bus-interface.md) §6.1): a replay of an event or
+refusal entry whose stream an operator suspended for its
+source_component is taken and recorded PENDING, delivered when that
+suspension is resumed, ahead of the stream's waiting events, and its
+outcome recorded then. A delete of it is done at once.
+
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
 one policy or process manager that failed
 (AngzarrDeadLetter.source_component) through its ReactToRefusal, handed
