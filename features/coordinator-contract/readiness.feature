@@ -178,3 +178,15 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a2", which was dead-lettered and its stream parked
     When the readiness of "OrderSummary" is asked
     Then "OrderSummary" reports behind and degraded and not halted, with order "0192a6b0-0000-7000-8000-0000000000a2" among its held streams
+
+  @readiness
+  @C-1184
+  Scenario: A handler both suspended and halted reports suspended beside halted, naming the suspended stream
+    # Decision 14.163: a suspension is commanded, a halt is a failure's;
+    # each is its own condition, and both show when both hold.
+    Given a projector "OrderSummary" of aggregate "order" that is served, whose failure setting is HALT
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a3", which was dead-lettered and halted it
+    And an operator suspended "OrderSummary" at order "0192a6b0-0000-7000-8000-0000000000a4"
+    When the readiness of "OrderSummary" is asked
+    Then "OrderSummary" reports behind, degraded, halted and suspended
+    And order "0192a6b0-0000-7000-8000-0000000000a4" is among its suspended streams and not among its held streams
