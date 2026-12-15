@@ -33,6 +33,14 @@ The distributed transport wraps each entry in a `DeadLetterEnvelope` (decision 1
 
 `DeadLetterEnvelope.stack_trace` (the distributed transport's) carries a Sentry-compatible structured capture from the [sererr](https://sererr.fyi) schema: per-frame function/file/line, optional source context, and an `ExceptionMechanism` that links chain entries. The array is the cause chain, most-causal-first; the originating caught error is the last element. Producers capture it at the originating failure site, not at the DLQ-publish layer, and operators read it from the status console's DLQ detail view. See [Stack-trace Proto](/reference/stack-trace-proto) for the shape and producer/consumer conventions.
 
+### One letter per failure, kept first
+
+A letter is kept under its key: its stream, where on it (the event, or the command or fact), and the component that failed. The same failure raised again under that key leaves the kept letter as it was first written; a replay that fails again is recorded `FAILED` with the new failure as the replay's why, and a re-run with no replay behind it changes nothing (decision 14.162).
+
+A letter replayed to a component that no longer runs is delivered nowhere: the replay is recorded `FAILED` with `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`, and the entry stays for a later replay or a delete.
+
+The admin API (`DlqAdminService`) is served at `/v1/admin/dead-letters` over HTTP, replay at `/v1/admin/dead-letters/{id}:replay`; a caller not allowed a call is refused `PERMISSION_DENIED`. Which of a component's letters keep it degraded or undelivered is its readiness, served at `/v1/admin/readiness` (`ReadinessAdminService`).
+
 ## Topic Structure
 
 Per-aggregate DLQ topics: `angzarr.dlq.{aggregate}`
