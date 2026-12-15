@@ -7909,6 +7909,8 @@ rejection) should trump behind".
   scenarios C-1146 to C-1148 (`readiness.feature`), and C-1137 to C-1139
   amended to name their handler served.
 
+> **Amended by 14.165 (ruled 2026-12-15):** an inline handler's position held by a retryable failure that is not retried is held in the runtime's memory and writes no letter (a transient is never dead-lettered); readiness reports it DEGRADED, the stream named, with 0 letters, and after a restart the stream is work owed, run by `Kernel::resume`.
+
 **14.162 The owner's ruling, 2026-12-14: the readiness admin, a replay
 to a receiver not running, the admin's denial, keep-first, and one
 admin path.** Follows 14.161. Amends 14.159 (its last line: a
@@ -8273,6 +8275,8 @@ and a process manager's like setting.
 
 > **Amended by 14.164 (ruled 2026-12-15):** halts, their resumes, suspensions and their resumes, and replay records are operational runtime state, kept beside positions and dead letters, never events in an aggregate's stream; export and import carry them. `bus-interface.md` §6's HALT names ResumeHalt as a release, with §6.1.
 
+> **Amended by 14.165 (ruled 2026-12-15):** ResumeHalt is dropped, with `ANGZARR_REASON_HANDLER_NOT_HALTED` (101) and "The park bound after a resume": a halt clears itself once every letter holding it is cleared, and no operator resumes it. "What releases a halt" is the letters alone. The halted mark is the runtime's memory, re-derived at a restart from the letters that hold the handler (under PARK, halted if they number more than the park bound; under HALT, if any remains), so a restart with 1 to `park_bound` letters left lifts a park-bound halt early. The admin operations are three; the keys after 101 are renumbered 101 to 103. "Clearing letters never lifts it, nor a replay, nor `ResumeHalt`" reads without `ResumeHalt`. A suspension is kept in the runtime's operational store, beside positions.
+
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
 conditions drain it, a component's never do; the store's failures split
@@ -8480,3 +8484,92 @@ a process for a dependency that was down.
   (`runtime_health.feature`) and C-1201 to C-1205
   (`parity/host/supervision.feature`) added; C-0763, C-0764 and C-0765
   amended to name the child's liveness.
+
+> **Amended by 14.165 (ruled 2026-12-15):** "Operational state" no longer lists halts or their resumes: a halt is held in the runtime's memory and re-derived from the letters at a restart or an import. Suspensions and their resumes, and replay records, stay operational state, kept in the runtime's operational store beside positions and carried by export and import. `bus-interface.md` §6's HALT names no resume call: a halt clears itself. `reason-keys.md` §10.65 and §10.66 are now §10.64 and §10.65, and keys 104 and 105 are 103 and 104.
+
+**14.165 The owner's ruling, 2026-12-15: a halt clears itself and is
+the runtime's memory; an inline transient hold is memory too; a
+suspension is durable operational state.** Amends 14.161 (an inline
+handler's held position under a retryable failure not retried), 14.163
+(ResumeHalt, what releases a halt, the park bound after a resume, the
+halted mark, the admin operations and their keys) and 14.164
+(operational state, and `bus-interface.md` §6's HALT). The owner:
+"retry or other transients should not dead letter. anything permanent
+should".
+- **A halt clears itself; ResumeHalt is dropped.** A handler halted by
+  HALT, or by a failure past its park bound, stays halted until every
+  letter holding it is cleared, by a replay recorded APPLIED or DUPLICATE
+  or by a delete (C-1162); then it runs again. With halts clearing
+  themselves there is no operator resume of a halt: the operation
+  `ResumeHalt` and its permission `resume-halt` are gone, and so is the
+  key that answered a handler not halted. Nothing of "the park bound
+  after a resume" remains: the only way out of a halt is clearing its
+  letters, which lowers the count of parked streams as it goes.
+- **A letter holding a handler** is one it failed on as the receiver at
+  which its position stays: the letter that halted it and each parked
+  stream's letter. A letter whose position moved past it (SKIP's, bad
+  parsing's, a sender's undelivered letter) holds nothing.
+- **The halt bit is the runtime's memory.** Whether a handler is halted
+  is held in the runtime's memory, never stored. After a restart the
+  runtime re-derives it from the letters: under PARK the handler is
+  halted again if the letters holding it number more than its park
+  bound; under HALT, if any remains. An import re-derives it the same
+  way. So a restart while 1 to `park_bound` letters remain lifts a
+  PARK-bound halt early, each of those streams still parked by its
+  letter. Accepted: the bound measures failures at once, and what is left
+  is within it; a parked stream is held by its letter across the restart
+  as before (14.163).
+- **An inline transient hold is the runtime's memory.** An inline
+  handler whose retryable failure is not retried (angzarr-embedded's
+  kernel with retrying off) holds its stream in the runtime's memory:
+  readiness reports DEGRADED and names the stream in `held_streams`,
+  with 0 unreplayed letters (14.161). Transients write no letter; only a
+  permanent failure is dead-lettered. After a restart the stream is
+  simply owed work, run by `Kernel::resume` (14.161's "work owed after a
+  crash is the kernel's").
+- **Suspensions stay durable operational state.** A suspension and its
+  resume are never aggregate events (14.163, 14.164); they are kept in
+  the runtime's operational store, beside its positions and its dead
+  letters, and an export carries them and an import restores them. Which
+  table or record holds them is the adapter's. Replay records stay
+  operational state as 14.164 has it. Halts and their resumes leave that
+  list: a halt is memory, and has no resume.
+- **The key.** `ANGZARR_REASON_HANDLER_NOT_HALTED` (101) is removed. As
+  14.100 and `reason-keys.md` §7 have it before 1.0, a removed key is
+  simply gone from its enum, with no reservation, and the live keys stay
+  numbered densely: `ANGZARR_REASON_SUSPENSION_NOT_FOUND` is 101,
+  `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD` 102,
+  `ANGZARR_REASON_STORE_LOST` 103 and `ANGZARR_REASON_STORE_DAMAGED` 104.
+  Not a wire break against the draft's baseline: all five were added
+  after it (14.163, 14.164), so `buf breaking` against the merge base
+  passes; JSON carries names. Its name is not given to another key.
+- Not a durable halt, because the letters already record what holds the
+  handler: a halt kept beside them would be a second record of one fact,
+  free to disagree with it after a crash or an import.
+- Cost: an operator who has mended the cause must still clear each
+  letter (replay or delete) to lift a halt, a hundred after a bad deploy
+  that halted at the bound; a restart part-way through clearing can lift
+  a park-bound halt before the last letter is cleared; every runtime
+  re-derives its halts from its letters at start, as it already does its
+  parked streams; a runtime pinned to 14.163's numbering reads keys 102
+  to 105 one lower.
+- Aligns with: Axon Framework's sequenced dead-letter queue, which
+  decides whether a sequence is held by asking the queue whether it holds
+  a letter for it, never from a flag kept beside it; Kafka's consumer
+  `pause`, held in the consumer's memory and gone at a restart; Spring
+  Kafka's container stop, likewise in memory; and Kubernetes' `suspend`,
+  a field of the stored object, as a suspension is kept here (knowledge,
+  not re-verified).
+- Consequences: `reasons.proto` (101 removed, 102 to 105 renumbered 101
+  to 104, comments' sections), `reasons.en-US.ftl`, `types.proto`
+  (HALTED's comment), `scripts/check_reason_keys.py` and its test.
+  `bus-interface.md` §2.3, §6 and §6.1 (now "Suspension", three
+  operations), `dead-letters.md` §1 and §5, `dlq-admin.md` §4,
+  `readiness-admin.md`, `projectors.md` §6, `reason-keys.md` §10.62
+  removed and §10.63 to §10.66 renumbered §10.62 to §10.65, and the
+  site's error-recovery page. 14.161, 14.163 and 14.164 marked amended.
+  Scenarios C-1173, C-1174 and C-1175 (`handler_suspension.feature`)
+  retired, their ids never reused; C-1206 and C-1207
+  (`handler_failure.feature`), C-1208 (`readiness.feature`), C-1209 and
+  C-1210 (`handler_suspension.feature`) added; C-1180 retitled (no
+  resume of a halt), C-1147's comment amended.

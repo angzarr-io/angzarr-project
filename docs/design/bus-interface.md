@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's resume and suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -330,8 +330,8 @@ the others.
                its destination could not take, is unreplayed.
   HALTED       served or inline: the handler is halted (§6), every
                stream of it stopped until every letter holding it is
-               cleared or an operator resumes it; never alone: BEHIND
-               beside it when served, DEGRADED when inline.
+               cleared; never alone: BEHIND beside it when served,
+               DEGRADED when inline.
   SUSPENDED    served or inline: an operator suspended it at a stream or
                a whole aggregate it reads (§6.1), until that
                suspension's explicit resume; no failure, so it adds
@@ -393,6 +393,11 @@ kernel's retrying off; `ChainTooDeep`; a store failure; §6), and its
 readiness names the stream in its held streams. DEGRADED's count is
 still its letters alone: a held inline stream adds to the held streams,
 never to the count. The stream stops being held when its position moves.
+An inline handler whose retryable failure is not retried writes no
+letter, since a transient failure is never dead-lettered: the hold is
+kept in the runtime's memory, its readiness DEGRADED with the stream
+named and 0 letters, and after a restart the stream is simply work owed,
+run by `Kernel::resume` (decision 14.165).
 
 **Halted: HALTED** (decision 14.163). A handler halted under the failure
 setting's HALT, or by a failure past its park bound (§6), reports
@@ -401,8 +406,8 @@ inline (the error trumps behind). Its held streams name the stream whose
 failure halted it and every parked stream; HALTED says every other
 stream waits too, so the list stays bounded by the park bound. A host
 tells a halted handler from one with parked streams by HALTED alone. It
-clears when every letter holding the handler is replayed or deleted, or
-when an operator resumes the halt (§6.1).
+clears when every letter holding the handler is replayed or deleted: a
+halt clears itself, and no operator resumes it (§6; decision 14.165).
 
 **Suspended: SUSPENDED** (decision 14.163). A handler an operator
 suspended (§6.1) reports SUSPENDED, in either mode, and names what is
@@ -577,9 +582,9 @@ last divergence of its policy path, closed by the owner.
   - *HALT*: dead-letter, alert, and stop the whole handler: no stream of
     it is handed anything until every letter holding it (the one that
     halted it, and its parked streams' letters) has a replay recorded
-    APPLIED or DUPLICATE or is deleted, or an operator resumes the halt
-    (`ResumeHalt`, §6.1); its streams then go on from their positions,
-    each parked stream staying parked until its own letter clears.
+    APPLIED or DUPLICATE or is deleted. A halt clears itself: there is
+    no operator resume of it. Its streams then go on from their
+    positions.
   - *The park bound*: at most `park_bound` streams of one handler parked,
     configurable, 100 by default, at least 1 (0 is refused when the
     configuration is loaded). A failure that would park one more halts
@@ -587,6 +592,17 @@ last divergence of its policy path, closed by the owner.
     deploy, not bad data.
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
+  - **A halt is held in the runtime's memory** (decision 14.165), never
+    stored. A letter holding the handler is one it failed on as the
+    receiver at which its position stays (not one whose position moved
+    past it: SKIP's, bad parsing's, or a sender's undelivered letter).
+    After a restart the runtime re-derives the halt from those letters:
+    under PARK the handler is halted again if they number more than its
+    park bound; under HALT, if any remains. So a restart while 1 to
+    `park_bound` letters still hold a handler that PARK's bound halted
+    lifts the halt early, each of those streams still parked by its
+    letter. That is accepted: the bound measures failures at once, and
+    what remains is within it.
   - **Bad parsing always moves past.** A trigger that does not decode
     (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is dead-lettered and the
     position moves past it under every mode: it parks nothing and halts
@@ -596,9 +612,9 @@ last divergence of its policy path, closed by the owner.
     the trigger in the write that stored them, so the setting holds only
     a failure found before that write.
 
-### 6.1 Resume and suspension: the operator's commands
+### 6.1 Suspension: the operator's commands
 
-Decision 14.163. Four admin operations every runtime provides. Their
+Decision 14.163. Three admin operations every runtime provides. Their
 semantics, permissions and keys are normative here; the RPC that carries
 each, and the admin service it joins, are the admin API's design, which
 is deferred. A caller not allowed one is answered PERMISSION_DENIED, the
@@ -606,23 +622,12 @@ status alone (decision 14.162, A3); a component the runtime does not run,
 NOT_FOUND `ANGZARR_REASON_COMPONENT_NOT_FOUND`.
 
 ```text
-  ResumeHalt(component)                   permission resume-halt
   SuspendStream(component?, aggregate, root)
                                           permission suspend-stream
   SuspendAggregate(component?, aggregate) permission suspend-aggregate
   ResumeSuspension(component?, aggregate, root?)
                                           permission resume-suspension
 ```
-
-**ResumeHalt** lifts a failure halt (§6) at once, whatever letters
-remain. Every parked stream stays parked, each until its own letter
-clears, and the stream whose failure halted the handler is one of them,
-parked by its letter; every other stream goes on from its position, in
-order. The park bound gets no fresh allowance: the count of parked
-streams stays as it is, so a handler resumed with as many streams parked
-as its bound, or more, halts again at its next failure that would park
-another; clearing letters restores room. A handler not halted:
-FAILED_PRECONDITION `ANGZARR_REASON_HANDLER_NOT_HALTED` (`component`).
 
 **SuspendStream and SuspendAggregate** put a suspension in place: one
 stream (an aggregate's root, in every edition) or a whole aggregate
@@ -653,8 +658,8 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 - **No letter, no alert.** The events wait in the store, the queue or
   the outbox; the aggregate itself is not suspended, and its commands
   and facts are still handled and their events written.
-- **Durable.** A restart keeps the suspension; clearing letters, a
-  replay and ResumeHalt never lift it.
+- **Durable.** A restart keeps the suspension; clearing letters and a
+  replay never lift it.
 - **Inline.** An inline handler suspended on a stream is not run for it
   in `Kernel::handle`'s chain; what it owes there is run at the resume,
   as `Kernel::resume` runs owed work.
@@ -667,15 +672,17 @@ pending replays first. One not in place: NOT_FOUND
 `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `root`,
 each empty where the suspension names none).
 
-**Operational state, never an aggregate's.** A halt, a resume of one, a
-suspension and its resume, and a replay's record are the runtime's
-operational state (decision 14.164). The runtime keeps them durably
-beside its positions and its dead letters, never as events in any
-aggregate's stream: no aggregate decided them, no handler folds them,
-and an operator's act on a handler is no business fact. An export of
-the store carries them with the positions and the letters, and an import
-restores them, so a store moved keeps what halted, resumed and suspended
-it.
+**Operational state, never an aggregate's.** A suspension and its
+resume, and a replay's record, are the runtime's operational state
+(decisions 14.164 and 14.165). The runtime keeps them durably in its
+operational store, beside its positions and its dead letters, never as
+events in any aggregate's stream: no aggregate decided them, no handler
+folds them, and an operator's act on a handler is no business fact. An
+export of the store carries them with the positions and the letters, and
+an import restores them, so a store moved keeps what suspended it. A
+halt is not among them: it is held in the runtime's memory and
+re-derived from the letters (§6), so an import re-derives it as a
+restart does.
 - **Dead letters** are the router's: the kernel keeps each in the store
   with the write that moves the position past it, as for an inline
   policy.

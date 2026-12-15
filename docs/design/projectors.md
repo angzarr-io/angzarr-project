@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -123,7 +123,10 @@ other streams go on. Every failure is reported in `Served`'s failures.
 angzarr-embedded's inline projector with the kernel's retrying off
 (`OnRetryable.max_retries = 0`) is the one case that neither retries nor
 dead-letters: its retryable failure is returned, its position stays, and
-the run is handed again by the stream's next commit or a resume.
+the run is handed again by the stream's next commit or a resume. A
+transient failure writes no letter: the hold is kept in the runtime's
+memory, and after a restart the run is simply owed work (decision
+14.165).
 
 A projector that dead-lettered a run reports DEGRADED until the letter is
 replayed or deleted, and one holding a stream at a failure (a parked

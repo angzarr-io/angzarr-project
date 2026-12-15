@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163; the halt re-derived from its letters, decision 14.165). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -49,6 +49,9 @@ its failure setting says ([bus-interface.md](bus-interface.md) §6;
 decision 14.163): under PARK it parks the stream it concerns, and under
 HALT, or past the park bound, it halts the handler. A replay of it
 recorded APPLIED or DUPLICATE, or its deletion, releases what it holds.
+The letters are the halt's only record: the halt itself is held in the
+runtime's memory and re-derived from them at a restart (decision
+14.165).
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -180,9 +183,8 @@ statuses are transient, every other status is not.
   included, which is a replay's why, never a letter's (decision 14.162);
 - the readiness admin's keys, `ANGZARR_REASON_COMPONENT_NOT_FOUND` and
   `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (decision 14.162);
-- the admin operations' keys, `ANGZARR_REASON_HANDLER_NOT_HALTED`,
-  `ANGZARR_REASON_SUSPENSION_NOT_FOUND` and
-  `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD` (decision 14.163): a
+- the admin operations' keys, `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
+  and `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD` (decision 14.163): a
   suspension keeps no letter at all.
 
 ## 6. retry_count

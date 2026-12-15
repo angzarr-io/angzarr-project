@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162 and 14.163). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163 and 14.165). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
 The Dead Letter Queue admin service serves the `angzarr-status`
 operations console. It reads, replays and deletes the dead letters the
@@ -151,7 +151,8 @@ it all the same, since the replay is the operator acting. A replay
 recorded APPLIED or DUPLICATE releases what the letter holds: the parked
 stream's position moves past the event and its waiting events run in
 order, and a halted handler runs again once no letter holding it is
-left. A replay FAILED or PENDING releases nothing.
+left: a halt clears itself, and has no resume of its own (decision
+14.165). A replay FAILED or PENDING releases nothing.
 
 A letter in a suspended scope (decision 14.163;
 [bus-interface.md](bus-interface.md) §6.1): a replay of an event or

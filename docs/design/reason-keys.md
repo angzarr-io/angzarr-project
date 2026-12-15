@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164, 14.165). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -369,8 +369,8 @@ busy or locked, or a request timed out or was dropped (`cause`, the
 store's `StoreError::Unavailable`, its `class` (`transient` or
 `unwritable`) and the driver's whole extended code among its args, a third-party driver's text as
 `cause.ext_err_txt`; [health.md](health.md) §5); a write may or may not
-have landed. A connection lost for good is §10.65 and a damaged store
-§10.66, never this. Bug, retryable (decision 14.37): resent under the retry cap
+have landed. A connection lost for good is §10.64 and a damaged store
+§10.65, never this. Bug, retryable (decision 14.37): resent under the retry cap
 with backoff and jitter, safe because a resend starts at deduplication (a
 write that landed after all is answered DUPLICATE). At the cap the input
 is dead-lettered with this key and its args, as last answered, as its
@@ -887,27 +887,21 @@ ListComponentReadiness given a page token that does not parse
 the server's own opaque text. INVALID_ARGUMENT. Never a dead letter's
 reason. Decision 14.162.
 
-### 10.62 `ANGZARR_REASON_HANDLER_NOT_HALTED`
-
-ResumeHalt given a handler (`component`) that is not halted
-([bus-interface.md](bus-interface.md) §6.1). FAILED_PRECONDITION. Never a
-dead letter's reason. Decision 14.163.
-
-### 10.63 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
+### 10.62 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
 
 ResumeSuspension given a suspension not in place: for `component`
 (empty: every event handler), of `aggregate`, at `root` (empty: the
 whole aggregate) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
 Never a dead letter's reason. Decision 14.163.
 
-### 10.64 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
+### 10.63 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 
 SuspendStream or SuspendAggregate given an aggregate (`aggregate`) the
 handler (`component`; empty: every event handler) does not read, so
 there is nothing to suspend ([bus-interface.md](bus-interface.md) §6.1).
 FAILED_PRECONDITION. Never a dead letter's reason. Decision 14.163.
 
-### 10.65 `ANGZARR_REASON_STORE_LOST`
+### 10.64 `ANGZARR_REASON_STORE_LOST`
 
 The coordinator's event store connection is lost for good, or must be
 reopened (the file moved, an fsync failed) (`cause`, the store's
@@ -919,7 +913,7 @@ delivery that met it is left unsettled and handed again after the
 restart, and the runtime reports `RUNTIME_CONDITION_STORE_LOST`, its
 liveness, `angzarr-liveness`, NOT_SERVING. Never a dead letter's reason. Decision 14.164.
 
-### 10.66 `ANGZARR_REASON_STORE_DAMAGED`
+### 10.65 `ANGZARR_REASON_STORE_DAMAGED`
 
 The coordinator's event store is damaged (`cause`, the store's
 `StoreError::Damaged`: a corrupt page or file, a truncated file, a

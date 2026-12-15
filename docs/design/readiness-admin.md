@@ -7,8 +7,8 @@ grpc.health.v1: the set of conditions that hold for it (BEHIND, DEGRADED,
 UNDELIVERED, HALTED, SUSPENDED), its unreplayed letters, its undelivered
 outputs, its held streams and what an operator suspended
 ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159 and 14.163).
-It only reads: resuming a halt and suspending or resuming a scope are
-admin operations of their own, whose RPCs the admin design will place
+It only reads: suspending a scope and resuming it are admin operations
+of their own, whose RPCs the admin design will place
 ([bus-interface.md](bus-interface.md) §6.1). It
 lists them, gets one, and watches them change, so an operations console
 or a deployment's probe reads the same status in every runtime. It also
