@@ -3,7 +3,7 @@
 **Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers each component's second status, beside
-grpc.health.v1: the set of conditions that hold for it (BEHIND, DEGRADED,
+grpc.health.v1: the set of conditions that hold for it (BEHIND, DEGRADED, HALTED,
 UNDELIVERED), its unreplayed letters, its undelivered outputs and its held
 streams ([bus-interface.md](bus-interface.md) §2.3; decision 14.159). It
 lists them, gets one, and watches them change, so an operations console

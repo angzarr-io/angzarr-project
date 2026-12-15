@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -17,7 +17,8 @@ moves on. A client's fact is never dead-lettered: it is answered a
 status, the client retries, and the coordinator logs the failure
 (decision 14.120; [pipeline.md](pipeline.md) §7.2). An event handler's fact its destination
 rejects as malformed (INVALID_ARGUMENT) is the handler's bug: its trigger,
-not the fact, is dead-lettered as rejected_events under the bug rule
+not the fact, is dead-lettered as rejected_events, its position following
+the handler's failure setting
 ([command-handling.md](command-handling.md) §3).
 
 A dead letter is its payload and why: a typed refusal, a reason, or a
@@ -36,10 +37,18 @@ has no typed book and so no cover: its stream is its origin's
 A payload that does not decode (ANGZARR_REASON_PAYLOAD_UNDECODABLE: a
 stored event or snapshot, a command, a fact or an outbox entry) is never
 retried: a retry cannot make bytes decode. With no caller waiting it is
-dead-lettered at once, under every bug setting (on_policy_bug, a process
-manager's like setting, a projector's retry policy, with a cap or
-none), which still moves or holds the position but never spares the
-letter ([command-handling.md](command-handling.md) §3; decision 14.160).
+dead-lettered at once, and it is never held: under every failure setting
+(on_handler_failure's SKIP, PARK and HALT) and every retry policy, with a
+cap or none, the position moves past it, and it parks no stream and
+halts no handler, since a held input is handed again and fails again for
+ever ([command-handling.md](command-handling.md) §3; decisions 14.160 and
+14.163).
+
+A letter an event handler's own failure wrote may hold its handler, as
+its failure setting says ([bus-interface.md](bus-interface.md) §6;
+decision 14.163): under PARK it parks the stream it concerns, and under
+HALT, or past the park bound, it halts the handler. A replay of it
+recorded APPLIED or DUPLICATE, or its deletion, releases what it holds.
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -192,8 +201,8 @@ source_component. A letter raised again under a key already kept leaves
 the kept letter unchanged, payload, why, retry_count and occurred_at
 alike, and adds no entry. The new failure is recorded only as a replay's
 why, when a replay caused it (that replay ends FAILED); a re-raise with
-no replay behind it, such as a re-run of a trigger held under
-`OnPolicyBug::Stay`, changes nothing. Once a letter is deleted its key
+no replay behind it, such as a broker's redelivery of an event already
+dead-lettered, changes nothing. Once a letter is deleted its key
 is free, and the same failure raised again is kept anew. A replay keeps the original
 id, correlation_id and provenance: it is a redelivery of the same
 message, never a new command, so deduplication answers it DUPLICATE if
@@ -271,5 +280,9 @@ leaves it counting.
                           coordinator relaying the outbox always names
                           the entry's producer (decision 14.160).
 ```
+
+A letter that parks a stream or halts its handler (§1) stops holding it
+when it stops counting: a stream is released, and a halted handler runs
+again once no letter holding it counts (decision 14.163).
 
 An aggregate reports no condition, whatever letters name it.

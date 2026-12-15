@@ -1,6 +1,6 @@
 # Command handling: modes, the pipeline's outcomes and status codes
 
-**Status:** normative (decisions 14.37, 14.45 to 14.47, 14.51, 14.64, 14.104 to 14.107, 14.119 to 14.121, 14.124, 14.160). The services are `io.angzarr.component.v1.CommandHandlerService` ([handler-contract.md](handler-contract.md)) and `io.angzarr.transport.distributed.v1.CommandHandlerCoordinatorService`; the pipeline is [pipeline.md](pipeline.md).
+**Status:** normative (decisions 14.37, 14.45 to 14.47, 14.51, 14.64, 14.104 to 14.107, 14.119 to 14.121, 14.124, 14.160, 14.163). The services are `io.angzarr.component.v1.CommandHandlerService` ([handler-contract.md](handler-contract.md)) and `io.angzarr.transport.distributed.v1.CommandHandlerCoordinatorService`; the pipeline is [pipeline.md](pipeline.md).
 
 How every runtime handles a command or a fact: the coordinator's RPCs
 (the distributed transport's CommandHandlerCoordinatorService, and the
@@ -80,7 +80,9 @@ four (decision 14.37):
               ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED: a
               malformed request or one the runtime cannot serve as sent.
               Never retried; with no caller to answer, dead-lettered and
-              alerted.
+              alerted. INVALID_ARGUMENT is the runtime's alone: it means
+              the sender's malformed input, so a component never answers
+              it (below).
   Immediate return: ABORTED, "re-read and re-decide", the
               coordinator's alone: ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH,
               ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE or
@@ -98,11 +100,11 @@ four (decision 14.37):
               DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision
               14.160).
               Never retried; alerted and dead-lettered at once. A
-              payload that does not decode is never retried and is
-              dead-lettered under every bug setting (on_policy_bug, a
-              process manager's like setting, a projector's retry
-              policy, a cap or none): the setting moves or holds the
-              position, never spares the letter.
+              payload that does not decode is never retried, and never
+              held: under every failure setting (on_handler_failure's
+              SKIP, PARK and HALT) and every retry policy, a cap or
+              none, it is dead-lettered and the position moves past it
+              (decision 14.163).
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
@@ -115,6 +117,17 @@ four (decision 14.37):
               whoever gives up when the retries are spent reports it: the
               dead letter's reason, or a caller's last answer.
 ```
+
+Only the runtime answers INVALID_ARGUMENT and ABORTED (decision 14.163).
+A component's own INVALID_ARGUMENT or ABORTED is remapped by the runtime
+that receives it to INTERNAL ANGZARR_REASON_UNHANDLED_HANDLER_ERROR: its
+`cause` the component's key (the status's name when it carries none),
+its args under `cause.<arg>` ([diagnostics.md](diagnostics.md) §5), and
+the cause arg `status` the original status's name. It is the component's
+bug, fatal. From a destination INVALID_ARGUMENT means the sender's
+malformed output, so a handler answering it would blame its caller; a
+handler that means "bad input" refuses with a typed refusal its command
+declares ([handler-contract.md](handler-contract.md) §6).
 A fact is not dropped (decision 14.120): whatever the status, the fact
 was not recorded, and its sender retries. A client's fact is the
 client's to hold: the coordinator logs the failure and keeps nothing. A
@@ -159,14 +172,14 @@ At its bound the fact is dead-lettered to angzarr.dlq.{the destination's
 aggregate}: payload rejected_fact, the fact as sent, its fact_id and
 provenance kept; reason the key as last answered; retry_count the retries
 made. An alert is raised, and the handler's position moves past the
-trigger: the trigger is not dead-lettered and the bug setting does not
+trigger: the trigger is not dead-lettered and the failure setting does not
 apply, since the sender did nothing wrong. The fact is parked, not lost:
 redriven ([dead-letters.md](dead-letters.md) §7), it is recorded, as any
 fact is. An outage that ends within the bound costs only the delay: the
 fact is recorded once, and nothing is dead-lettered.
 
 The two bounds are the sending event handler's configuration in its
-coordinator, beside its bug setting (on_policy_bug), never a wire field:
+coordinator, beside its failure setting (on_handler_failure), never a wire field:
 the short bound is the retry policy's (the scale, the jitter factor and
 the cap above); the longer one is the fact retry window (the window's
 length, default 24 hours, and the maximum delay between attempts,
@@ -181,10 +194,25 @@ one whose payload does not decode (DATA_LOSS
 ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is never
 dead-lettered either, and never retried under the short bound. When an event handler sent it, the handler
 produced bad output: its step fails as the handler's bug, and its trigger
-follows the bug rule (dead-lettered as rejected_events with the
-destination's reason, alerted, the position as on_policy_bug says), as
-for any output its destination refuses as a bug (the owner's ruling Q9,
-reframed; C-0978, C-1068, C-1076).
+is dead-lettered as rejected_events with the destination's reason and
+alerted, as for any output its destination refuses as a bug (the owner's
+ruling Q9, reframed; C-0978, C-1068, C-1076). The position then follows
+the handler's failure setting (on_handler_failure), except for a fact
+that does not decode: bad parsing always moves past, so its sender's
+position moves past the trigger under every setting (decision 14.163;
+C-1145).
+
+Whose failure an output's is decides what its sender's position does
+(decision 14.163). The sender's own failures, which follow its failure
+setting: a status of the caller's class (INVALID_ARGUMENT,
+FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS, OUT_OF_RANGE,
+PERMISSION_DENIED), ANGZARR_REASON_UNKNOWN_COMMAND_TYPE,
+ANGZARR_REASON_NO_FACT_HANDLER and ANGZARR_REASON_NOT_ITS_STREAM.
+Everything else at the cap or fatal (the destination's own bug, a
+retryable failure at the retry cap, the race re-run cap) is the
+destination's: its letter is for the destination's operators, the sender
+reports UNDELIVERED for it, and the sender's position moves past the
+trigger whatever its setting, as for a fact parked at its bound.
 
 None of these statuses reaches an event handler's ReactToRefusal, which
 receives refusals only.
@@ -192,9 +220,12 @@ receives refusals only.
 The retryable statuses are not interchangeable: UNAVAILABLE means resend;
 DEADLINE_EXCEEDED means resend only if the call is idempotent (an input
 is, by its id); RESOURCE_EXHAUSTED means wait longer before resending;
-and ABORTED, the coordinator's, means re-read and re-decide. An event handler's step that reaches
-the cap, or fails as a fatal bug, moves or keeps the handler's position
-as its bug setting says (on_policy_bug).
+and ABORTED, the coordinator's, means re-read and re-decide. An event
+handler's own step that reaches the cap, or fails as a fatal bug, is
+dead-lettered, and the handler's failure setting (on_handler_failure:
+SKIP, PARK by default, or HALT) says what its position does
+([bus-interface.md](bus-interface.md) §6); an output its destination
+fails on is the destination's, and moves the sender past (above).
 
 ## 4. The race re-run cap
 
@@ -213,7 +244,10 @@ delivery mode (decision 14.120):
     cap), a transient race the caller re-reads and resends; its input
     is not dead-lettered: the caller holds it;
   - a command no caller waits for (HandleAsync, or one an event handler
-    sent) is dead-lettered and alerted, its reason this key;
+    sent) is dead-lettered and alerted, its reason this key; an event
+    handler that sent it reports it UNDELIVERED, and its position moves
+    past the trigger whatever its failure setting: the lost race is the
+    destination's (§3; decision 14.163);
   - a fact an event handler sent is retried again by that handler's
     coordinator, a transient cause under the longer bound of §3, and
     dead-lettered when that bound is reached.

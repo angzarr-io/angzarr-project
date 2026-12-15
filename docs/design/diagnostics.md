@@ -1,6 +1,6 @@
 # Diagnostics: reason keys, arguments and typed refusals
 
-**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152, 14.158, 14.159 and 14.160 from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
+**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152, 14.158, 14.159, 14.160 and 14.163 from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
 
 ## 1. A key and typed args
 
@@ -46,7 +46,13 @@ arm, never as a status (decision 14.124).
 
 A handler never answers ABORTED, which is the coordinator's alone (the
 owner's ruling Q1, 2026-12-09): "re-read and decide again" is a typed
-refusal. Every handler bug carries a diagnostic code and its args: its
+refusal. Nor INVALID_ARGUMENT, the runtime's alone: "bad input" is a
+typed refusal too. A component's own INVALID_ARGUMENT or ABORTED is
+remapped by the runtime that receives it to INTERNAL
+`ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`: its `cause` the component's
+key (the status's name when it carries none), its args `cause.<arg>`
+(flattened as in §5), and `cause.status` the original status's name
+(decision 14.163; [handler-contract.md](handler-contract.md) §6). Every handler bug carries a diagnostic code and its args: its
 reason is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, with the handler's own
 code and args as its cause (flattened as in §5; a panic's cause is
 `ANGZARR_REASON_HANDLER_PANICKED`), and what escaped stays in the
@@ -100,7 +106,8 @@ status, and the status alone decides its class, one of four
 ```text
   Fatal, the caller's  INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND,
                        ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED:
-                       never retried.
+                       never retried. INVALID_ARGUMENT is the runtime's
+                       alone (§3).
   Immediate return     ABORTED, the coordinator's alone: re-read and
                        decide again.
   Bug, fatal           INTERNAL, UNKNOWN, DATA_LOSS: never retried;
@@ -119,11 +126,11 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Kind | Its business answers | A failure | Retried | Dead-lettered |
 |---|---|---|---|---|
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
-| Aggregate, a command no caller waits for (HandleAsync, an event handler's output) | accepted, or refused; a HandleAsync refusal is dead-lettered with its refusal, an event handler's goes to that handler's ReactToRefusal | a status | a retryable bug to its cap; a lost race to the race re-run cap | rejected_command: at once for a fatal status, a HandleAsync command's failed expected sequence or a conflict; at its cap for a retryable bug or a lost race; the sending event handler's position then follows its bug setting |
+| Aggregate, a command no caller waits for (HandleAsync, an event handler's output) | accepted, or refused; a HandleAsync refusal is dead-lettered with its refusal, an event handler's goes to that handler's ReactToRefusal | a status | a retryable bug to its cap; a lost race to the race re-run cap | rejected_command: at once for a fatal status, a HandleAsync command's failed expected sequence or a conflict; at its cap for a retryable bug or a lost race; a sending event handler reports it UNDELIVERED, and its position moves past the trigger for the destination's failure, or follows its failure setting for its own (a status of the caller's class, an unknown command type, not its stream) |
 | Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by its coordinator, holding the handler's position, within a short bound (the destination's bug) or a longer one (a transient cause) | a client's never; an event handler's as rejected_fact at its bound, and the handler's position moves on |
-| Policy (React, ReactToRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug to its cap | rejected_events (React) or rejected_refusal (ReactToRefusal), at once for a fatal bug, at the cap for the others; the position follows on_policy_bug |
-| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug to its cap; an instance stream not forked, under the longer bound | rejected_events, nothing appended; rejected_refusal for its ReactToRefusal; the position follows its bug setting |
-| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug to its cap; with no cap set, it holds its stream until mended | rejected_events, and the position moves past the run |
+| Policy (React, ReactToRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug to its cap | rejected_events (React) or rejected_refusal (ReactToRefusal), at once for a fatal bug, at the cap for the others; the position follows on_handler_failure (SKIP, PARK by default, HALT) |
+| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug to its cap; an instance stream not forked, under the longer bound | rejected_events, nothing appended; rejected_refusal for its ReactToRefusal; the position follows on_handler_failure |
+| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug to its cap; with no cap set, it holds its stream until mended | rejected_events; the position follows on_handler_failure |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
 
@@ -143,15 +150,24 @@ The rows, in full:
   produced bad output, and its trigger is dead-lettered under the bug
   rule.
 - **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
-  callback, decision 14.151. The bug setting is `OnPolicyBug::MovePast`
-  (the default) or `Stay` ([bus-interface.md](bus-interface.md) §6).
+  callback, decision 14.151.
+- **The failure setting**, every event handler's (decision 14.163;
+  [bus-interface.md](bus-interface.md) §6): `on_handler_failure`, for the
+  handler's own failures only, after its retry policy. SKIP
+  dead-letters and moves past; PARK, the default, dead-letters, alerts
+  and holds that stream, its other streams flowing, until the letter is
+  replayed or deleted; HALT dead-letters, alerts and stops the whole
+  handler until every letter holding it is cleared; past the park bound
+  (100 streams by default) PARK halts. A destination's failure never
+  reaches it: the sender moves past and reports UNDELIVERED.
 - **A process manager**: [process-managers.md](process-managers.md) §2,
   §3 (an instance stream not forked; decision 14.152) and §6.
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried, whatever the
-  kind or the retry policy, and dead-lettered at once under every bug
-  setting, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE; an outbox entry
+  kind or the retry policy, and dead-lettered at once, the position
+  moving past it under every failure setting, DATA_LOSS
+  ANGZARR_REASON_PAYLOAD_UNDECODABLE; an outbox entry
   as `undecodable`, cleared from the outbox, its replay refused
   ([dead-letters.md](dead-letters.md) §1, §2 and §7; decision 14.160).
 - **What a letter leaves visible**: an event handler that passed an
@@ -159,18 +175,22 @@ The rows, in full:
   DEGRADED until the letter is replayed or deleted; a policy or process
   manager whose sent command or fact was dead-lettered reports
   UNDELIVERED; a stream held at a failure makes a served handler report
-  BEHIND, and an inline one DEGRADED, the stream named either way; an
-  inline handler never reports BEHIND. An aggregate reports none. Health
-  stays SERVING; the second status, `ComponentReadiness`, carries the set
-  ([bus-interface.md](bus-interface.md) §2.3,
-  [dead-letters.md](dead-letters.md) §8; decisions 14.159 and 14.161).
+  BEHIND, and an inline one DEGRADED, the stream named either way (a
+  parked stream among them); an inline handler never reports BEHIND; a
+  halted handler reports HALTED besides. An aggregate reports none.
+  Health stays SERVING; the second status, `ComponentReadiness`, carries
+  the set ([bus-interface.md](bus-interface.md) §2.3,
+  [dead-letters.md](dead-letters.md) §8; decisions 14.159, 14.161 and
+  14.163).
 
 Every dead letter is its payload and one statement of why, a typed
 refusal, a reason or a transport's own why, on its aggregate's topic,
 angzarr.dlq.{aggregate} ([dead-letters.md](dead-letters.md) §1 to §3).
-Where an event handler's position moves past what failed, the letter is
+Where an event handler's position moves past what failed (SKIP, a
+destination's failure, a payload that does not decode), the letter is
 kept in the same write, so the event is passed and its stream goes on;
-one stream's or one subscription's failure holds no other
+under PARK only that stream waits, and one stream's or one
+subscription's failure holds no other unless the handler halts
 ([bus-interface.md](bus-interface.md) §4 and §6). A replay re-delivers to the one
 component that failed, never to every subscriber
 ([dead-letters.md](dead-letters.md) §7).
@@ -225,8 +245,11 @@ Only an aggregate refuses, because only it decides on current state. A
 policy translates and a process manager coordinates; a projector records
 what has happened, and the events it is handed are committed (decision
 14.41). Their failures are bugs, which a fix and a replay mend, so each
-is dead-lettered as the record to replay, and its position moves on so
-that one bad event does not stall its stream. A fact is never refused
+is dead-lettered as the record to replay. By default its stream then
+waits for that replay (PARK), so the events behind it are handled in
+order once the fix is in, while its other streams go on; a handler set
+to SKIP moves on at once, and one set to HALT stops whole (decision
+14.163). A fact is never refused
 (decision 14.121): its failure is infrastructure's or the destination's,
 so it is retried, and parked as a dead letter only when an event handler
 sent it and the bound its cause sets has passed, since a client holds

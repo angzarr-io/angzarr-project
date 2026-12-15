@@ -1,6 +1,6 @@
 # Process managers
 
-**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152). The service is `io.angzarr.component.v1.ProcessManagerService` (`proto/io/angzarr/component/v1/process_manager.proto`).
+**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163). The service is `io.angzarr.component.v1.ProcessManagerService` (`proto/io/angzarr/component/v1/process_manager.proto`).
 
 A PROCESS MANAGER IS AN EVENT HANDLER WITH ITS OWN STATE AND ITS OWN
 STREAM (decision 14.118). It handles events only, from one or more source
@@ -66,8 +66,8 @@ cause is unset, or names a page the handed book does not hold, is a bug
 too, INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream
 and sequence; decision 14.141), handled the same way: nothing appended,
 nothing sent, the book dead-lettered and alerted, and the PM's position
-following its bug setting, as for any malformed answer of an event
-handler. Conflict modes are an
+following its failure setting, as for any malformed answer of an event
+handler (§6). Conflict modes are an
 aggregate's only; the generator refuses them on a PM.
 
 Its events are ordinary stored events, published like an aggregate's.
@@ -164,6 +164,21 @@ ReactToRefusal that fails, or whose answer fails a check, dead-letters
 the RefusedCommand it was handed as rejected_refusal, as a policy's does,
 and is alerted; the history is not kept, and a redrive loads it afresh
 (decision 14.151; [policies.md](policies.md) §4).
+
+What its position does then is its failure setting's, the one every
+event handler has (on_handler_failure; decision 14.163;
+[bus-interface.md](bus-interface.md) §6): SKIP moves past the trigger;
+PARK, the default, holds the trigger's stream until its letter is
+replayed or deleted, its other streams flowing; HALT stops the whole PM
+until every letter holding it is cleared; past the park bound PARK
+halts. The setting governs only the PM's own failures. A trigger that
+does not decode moves past under every setting. A command or fact it
+sent that its destination fails as its own bug, keeps failing to the
+cap, or loses at the race re-run cap is the destination's failure: the
+PM reports UNDELIVERED for its letter and moves past, whatever its
+setting ([policies.md](policies.md) §4). Its outputs go through the
+outbox, so the setting holds only a failure found before the outbox
+write ([policies.md](policies.md) §5).
 
 ## 7. Deduplication
 

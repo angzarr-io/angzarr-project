@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160 and 14.162). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162 and 14.163). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
 The Dead Letter Queue admin service serves the `angzarr-status`
 operations console. It reads, replays and deletes the dead letters the
@@ -71,8 +71,8 @@ under a key already kept leaves the kept letter unchanged: its payload,
 its why, its retry_count and its occurred_at stay as first written, and
 no second entry is made. The new failure is recorded only as a replay's
 why, when a replay caused it: the replay ends FAILED, the failure its
-why. A re-raise with no replay behind it (a re-run of a trigger held
-under `OnPolicyBug::Stay`, say) changes nothing. A letter deleted is no
+why. A re-raise with no replay behind it (a broker's redelivery of an
+event already dead-lettered, say) changes nothing. A letter deleted is no
 longer kept, so the same failure raised after it is kept anew.
 
 ## 3. Listing: the filter and pagination
@@ -144,6 +144,15 @@ Event entries (rejected_events). Re-delivered to the one component that
 failed (AngzarrDeadLetter.source_component), never re-published to every
 subscriber.
 
+A letter that holds its handler (decision 14.163;
+[bus-interface.md](bus-interface.md) §6): an event or refusal entry
+whose failure parked its stream, or halted its handler, is replayed to
+it all the same, since the replay is the operator acting. A replay
+recorded APPLIED or DUPLICATE releases what the letter holds: the parked
+stream's position moves past the event and its waiting events run in
+order, and a halted handler runs again once no letter holding it is
+left. A replay FAILED or PENDING releases nothing.
+
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
 one policy or process manager that failed
 (AngzarrDeadLetter.source_component) through its ReactToRefusal, handed
@@ -190,4 +199,6 @@ published.
 
 DeleteDeadLetter deletes a single entry and is idempotent: a row was
 removed, or none matched; either is a success, and the response's arm
-says which (decision 14.91: no flag).
+says which (decision 14.91: no flag). Deleting a letter that holds its
+handler releases what it holds, as a replay that lands does (§4): a
+parked stream moves past the event without it (decision 14.163).

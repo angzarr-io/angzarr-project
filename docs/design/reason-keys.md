@@ -144,6 +144,11 @@ A handler failed with an error it does not classify, its own key the
 `cause`. INTERNAL, or, in its status's place, the retryable status a
 handler picks (C-0678). Class: bug, fatal under INTERNAL; bug, retryable
 under the status the handler picks (`docs/design/command-handling.md` §3).
+The coordinator answers it too for a component's own INVALID_ARGUMENT or
+ABORTED, statuses only the runtime answers (decision 14.163): INTERNAL,
+`cause` the component's key (the status's name when it carried none),
+its args `cause.<arg>`, and `cause.status` the original status's name
+(`docs/design/handler-contract.md` §6).
 
 ### 8.2 `ANGZARR_REASON_HANDLER_PANICKED`
 
@@ -172,10 +177,11 @@ handed, and by the coordinator for a stored event, a snapshot or an
 outbox entry it reads. The key is named for what failed, never for
 where the payload sat. Class: by its status, DATA_LOSS, bug, fatal, for
 every kind: never retried, and with no caller waiting, dead-lettered at
-once under every bug setting, which still moves or holds the position
-but never spares the letter (`docs/design/command-handling.md` §3). A
-fact Record answers it is the fact's own badness, its sender's bug, as a
-malformed one is (command-handling.md §3). An outbox entry is
+once, the position moving past it under every failure setting: bad
+parsing is never held (`docs/design/command-handling.md` §3; decision
+14.163). A fact Record answers it is the fact's own badness, its
+sender's bug, as a malformed one is, whose trigger is dead-lettered and
+moved past whatever the sender's setting (command-handling.md §3). An outbox entry is
 dead-lettered as `undecodable` and cleared, and its replay is refused
 under this key ([dead-letters.md](dead-letters.md) §2 and §7).
 
@@ -323,7 +329,7 @@ generated (C-0582; decision 14.157).
 
 The race re-run cap, whose rules are `docs/design/command-handling.md` §4: every run of an input with no expected sequence lost a race at the write to another write to the same stream, until the cap. `attempts` is how many times business code ran, `cap` the configured limit reached. Nothing is persisted. ABORTED, a transient race (the conflict-modes review, g2): the caller re-reads and sends again.
 
-What happens at the cap follows the delivery mode (decision 14.120): a waiting caller (Handle, HandleSync, Record, RecordSync) is answered this key and its input is not dead-lettered, since the caller holds it; a command no caller waits for (HandleAsync, or one an event handler sent) is dead-lettered and alerted with this key as its AngzarrDeadLetter.reason, and a policy step that sent it follows on_policy_bug; a fact an event handler sent is retried again under the longer, transient bound, and dead-lettered with this key when that bound is reached (decision 14.148). The key is for write races only: a retryable bug dead-lettered at its cap records its own key, as last answered. The race re-run cap is at least 1 (decision 14.84).
+What happens at the cap follows the delivery mode (decision 14.120): a waiting caller (Handle, HandleSync, Record, RecordSync) is answered this key and its input is not dead-lettered, since the caller holds it; a command no caller waits for (HandleAsync, or one an event handler sent) is dead-lettered and alerted with this key as its AngzarrDeadLetter.reason, and an event handler that sent it reports it UNDELIVERED and moves past its trigger whatever its failure setting: the lost race is the destination's (decision 14.163); a fact an event handler sent is retried again under the longer, transient bound, and dead-lettered with this key when that bound is reached (decision 14.148). The key is for write races only: a retryable bug dead-lettered at its cap records its own key, as last answered. The race re-run cap is at least 1 (decision 14.84).
 
 ### 10.7 `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`
 
@@ -534,11 +540,11 @@ An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is 
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its bug setting. For ReactToRefusal the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
+An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For ReactToRefusal the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
-A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's book is dead-lettered as rejected_events, alerted, its position following its bug setting.
+A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's book is dead-lettered as rejected_events, alerted, its position following its failure setting (on_handler_failure; decision 14.163).
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 

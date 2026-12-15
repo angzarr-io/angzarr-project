@@ -19,6 +19,15 @@
 > `reasons.proto`), and the entries below are rewritten to name the keys so.
 > 14.37's old reasons and the retired keys stay bare, as they were answered.
 
+> **Renamed by 14.163 (2026-12-14):** where an entry below says
+> `on_policy_bug`, `OnPolicyBug`, "the bug setting" or "the bug rule", or
+> a process manager's "like setting", read the failure setting every
+> event handler has, `on_handler_failure`: `OnPolicyBug::MovePast` is
+> SKIP; `OnPolicyBug::Stay`, which handed the held trigger again, is
+> replaced by PARK (the default), which holds the stream until its
+> letter is replayed or deleted; HALT is new. The entries keep their
+> text.
+
 Part of the [audit-meta design record](../audit-meta-followups.md).
 
 Each entry gives the decision, why it was made, the cost accepted with it,
@@ -2928,6 +2937,8 @@ carry the full english text, but the key and the map".
   key) and Project Fluent's message ids with named arguments (knowledge,
   not re-verified).
 
+> **Amended by 14.163 (ruled 2026-12-14):** at the cap a policy step's position no longer follows its bug setting for every failure. A command or fact whose destination fails it as its own bug, at the retry cap or at the race re-run cap is the destination's failure: the sender moves past its trigger and reports UNDELIVERED. The failure setting, `on_handler_failure` (SKIP, PARK, HALT), governs only the handler's own failures. A component's own INVALID_ARGUMENT or ABORTED is remapped to INTERNAL `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, `cause.status` the status: only the runtime answers them.
+
 **14.38 The blackjack example: a wallet, and a player that decides.**
 Owner rulings, 2026-10-28, for the example protos
 (`proto/io/angzarr/examples/v1/`), so angzarr-embedded can run blackjack
@@ -3713,6 +3724,8 @@ has its own cap.** Owner rulings, 2026-10-30. Follows 14.37 and 14.45.
   (14.51).
 
 > **Superseded by 14.92 (ruled 2026-11-02; the owner's decision 47):** the coordinator has no conflict-resolution concept. The coordinator does not interpret an expected sequence; `COORDINATOR_REASON_EXPECTED_SEQUENCE_AHEAD` is retired.
+
+> **Amended by 14.163 (ruled 2026-12-14):** "Why INTERNAL" no longer holds for a policy step: a command an event handler sent that reaches the race re-run cap is the destination's failure, so the sender moves past its trigger whatever its failure setting and reports UNDELIVERED, never following `on_policy_bug`.
 
 **14.47 An expected sequence ahead of the head is malformed, under every
 resolution.** Owner ruling, 2026-10-30. Amends 14.45; follows 14.37 and
@@ -7726,6 +7739,8 @@ the exact record of what is missing.
 
 > **Amended by 14.161 (ruled 2026-12-14):** BEHIND is a condition of a served handler only; a handler run inline never reports it, and its position held at a failure reports DEGRADED, the stream named.
 
+> **Amended by 14.163 (ruled 2026-12-14):** a fourth condition, HALTED (`READINESS_CONDITION_HALTED`), for a handler halted under its failure setting or past its park bound, beside BEHIND when served and DEGRADED when inline; a stream parked under PARK is a held stream.
+
 **14.160 A payload that does not decode is one key, never retried; an
 undecodable outbox entry is dead-lettered and cleared.** The owner's
 ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
@@ -7823,6 +7838,8 @@ ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
   `diagnostics.md` §7; `scripts/check_reason_keys.py` pins the key, its
   status and args; scenarios C-0293 and C-0670 amended, C-1140 to C-1145
   added.
+
+> **Amended by 14.163 (ruled 2026-12-14):** bad parsing always moves past. "The bug setting still moves or holds the position; it never spares the letter" no longer holds: an input that does not decode, a fact its destination cannot decode included, is dead-lettered and its position moves past under every failure setting (SKIP, PARK, HALT) and every retry policy; it parks no stream and halts no handler.
 
 **14.161 A condition belongs to the mode a handler runs in: an inline
 handler is never behind, and its held position is degraded.** The owner's
@@ -7967,3 +7984,173 @@ DLQ admin's paths.
   call without the token. The owner judges a letter's mutable fields
   (`retry_count`, `occurred_at`) probably not data to persist at all: a
   candidate future change, already filed as a task.
+
+**14.163 The owner's ruling, 2026-12-14: a handler's own failure is
+skipped, parked or halted; bad parsing and a destination's failure always
+move past; only the runtime answers INVALID_ARGUMENT and ABORTED.** Given
+on 2026-12-14 and 2026-12-15, after a review of research on Axon
+Framework's sequenced dead-letter queue, Marten 10's Park, Skip and Pause,
+KurrentDB's parked messages, Akka's recovery strategies, NServiceBus,
+MassTransit and Spring Kafka. Amends 14.37 (the late rulings' "at the
+cap" sentence), 14.46 ("Why INTERNAL"), 14.159 (a fourth condition,
+HALTED), 14.160 ("The bug setting still moves or holds the position"),
+14.161 (its `OnPolicyBug::Stay`, read as PARK), 14.162 (A4's example of
+a re-raise with no replay, now a broker's redelivery, since a parked
+event is not handed again), and `projectors.md` §6 (a projector's letter
+always moved its position past, and its ABORTED was retried).
+Replaces `on_policy_bug` (`OnPolicyBug::MovePast`, `OnPolicyBug::Stay`)
+and a process manager's like setting.
+- **Bad parsing always moves past.** An input that does not decode
+  (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is never held, under any setting:
+  SKIP, PARK and HALT alike, and any retry policy, with a cap or none. It
+  is dead-lettered, alerted, and the position moves past it; it parks no
+  stream and halts no handler. This covers an event handler's trigger
+  that does not decode (its letter rejected_events), an input a
+  component cannot decode, and a fact its destination cannot decode,
+  whose sender's trigger is the letter (rejected_events, as 14.160 has
+  it) and whose sender moves past. Not held, because a held input is
+  handed again and fails again for ever: bad parsing never retries. A
+  fact Record rejects as malformed (INVALID_ARGUMENT) is not parsing: it
+  is its sender's own output and follows the sender's setting (C-1068,
+  unchanged).
+- **One failure setting for every event handler.** A projector, a policy
+  and a process manager each have one setting, `on_handler_failure`,
+  configuration of the handler in its runtime (the coordinator, or
+  angzarr-embedded's host) beside its retry policy and its fact bounds,
+  never a wire field. It governs the handler's OWN failures only: its
+  fatal bug, its retryable failure at the retry cap, its malformed output
+  (an answer the coordinator's checks refuse, and an output its
+  destination rejects as the sender's, below) and its refusal callback's
+  failure. Three modes:
+  - **SKIP**: dead-letter, alert, and move the position past the failed
+    event. The stream goes on.
+  - **PARK**, the default: dead-letter, alert, and hold THAT stream: its
+    position stays at the failed event, and its later events wait behind
+    it, in order, while every other stream of the handler keeps flowing.
+    The parked event is not handed again on its own: a re-run fails
+    again. A replay of its letter recorded APPLIED or DUPLICATE releases
+    the stream (the replay handled the event, and the position moves
+    past it), and so does deleting the letter (the position moves past
+    without it); the waiting events then run in order. A replay PENDING
+    or FAILED leaves it parked. The letter is what parks the stream, so a
+    restart finds it parked still.
+  - **HALT**: dead-letter, alert, and stop the whole handler: no stream of
+    it is handed anything until an operator acts.
+  - **The park bound.** A handler may have at most `park_bound` streams
+    parked, configurable, by default 100 (at least 1; a configuration of
+    0 is refused when it is loaded). A failure that would park one stream
+    past the bound halts the handler instead, and alerts: so many streams
+    failing at once is systemic, a bad deploy, not bad data.
+  - **What releases a halt: every letter holding the handler cleared.** A
+    halted handler is held by the letter that halted it and by the
+    letters of its parked streams. It runs again once each of them has a
+    replay recorded APPLIED or DUPLICATE or is deleted; its streams then
+    go on from their positions, in order. There is no resume call: the
+    letters are the exact record of what stopped it, and the DLQ admin's
+    replay and delete (14.132), served by every runtime that keeps
+    letters, are already the operator's tools. A replay is delivered to a
+    parked stream and to a halted handler alike: it is the operator
+    acting.
+  - **Retry comes first.** The retry policy (backoff, jitter, its cap)
+    applies before the mode: a retryable failure reaches the mode only at
+    the cap, a fatal one at once. A retry policy with no cap retries for
+    ever, holding its stream, and never reaches the mode for a retryable
+    failure.
+  - **The relayed path.** Where an output goes through the
+    transactional outbox, the position moved past its trigger in the
+    write that stored it (`policies.md` §5). So the setting holds only a
+    failure found before that write: the reaction's, and an answer the
+    coordinator's checks refuse. A failure found after it (an output its
+    destination rejects as the sender's own, a refusal callback's
+    failure) is dead-lettered and alerted, and the position, already
+    past, stays past, whatever the mode.
+  - **The name.** `on_handler_failure`, with SKIP, PARK and HALT
+    (angzarr-embedded's `OnHandlerFailure::{Skip, Park, Halt}`): it is
+    every event handler's, not a policy's; it covers failures that are
+    not bugs (a retryable failure at the cap); and "handler" marks it the
+    handler's own, never its destination's. Pre-release, so a clean
+    rename: no alias of `on_policy_bug` is kept.
+- **Readiness.** A parked stream is a held stream (14.159): a served
+  handler reports it BEHIND and an inline one DEGRADED (14.161), the
+  stream named in `held_streams`, and its letter DEGRADED as any
+  receiver's. A halted handler reports a fourth condition, HALTED
+  (`READINESS_CONDITION_HALTED`, 4; additive), in either mode, beside
+  BEHIND when served and DEGRADED when inline (the error trumps behind,
+  as 14.161 says). Its `held_streams` name the stream whose failure
+  halted it and every parked stream; HALTED says that every other stream
+  waits too, so the list stays bounded by the park bound. A host tells a
+  halted handler from a parked one by HALTED alone.
+- **A destination's failure moves the sender past, whatever its
+  setting.** A command or fact a policy or process manager sent, which
+  its destination fails as its own bug, keeps failing to the retry cap,
+  or loses at the race re-run cap (`ANGZARR_REASON_RETRY_CAP_EXHAUSTED`),
+  is the destination's failure, never the sender's. Its letter
+  (rejected_command, or rejected_fact at the fact's bound, 14.148) is for
+  the destination's operators; the sender reports UNDELIVERED (14.159),
+  and its position moves past the trigger, inline or relayed, as for a
+  fact parked at its bound: the sender did nothing wrong. The split:
+  - the sender's own: a status of the caller's class (INVALID_ARGUMENT,
+    FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS, OUT_OF_RANGE,
+    PERMISSION_DENIED), `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE` and its
+    fact twin `ANGZARR_REASON_NO_FACT_HANDLER`, and
+    `ANGZARR_REASON_NOT_ITS_STREAM`. These follow the sender's setting;
+  - everything else, at the cap or fatal, is the destination's.
+  So the setting governs only the sender's own failures: its reaction,
+  its malformed output, an answer the checks refuse, its refusal
+  callback's failure.
+- **Only the runtime answers INVALID_ARGUMENT and ABORTED.** A
+  component's own INVALID_ARGUMENT or ABORTED is remapped by the runtime
+  that receives it to INTERNAL `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`:
+  `cause` the component's key (the status's name when it carries none),
+  its args as `cause.<arg>` (`diagnostics.md` §5), and the cause arg
+  `status` the original status's name (`cause.status` =
+  `INVALID_ARGUMENT`). It is then the component's bug, fatal, as any
+  INTERNAL. INVALID_ARGUMENT from a destination means the sender's
+  malformed output (`command-handling.md` §3), so a handler answering it
+  would wrongly blame its caller; ABORTED means "re-read and decide
+  again", the coordinator's alone. A handler that means "bad input"
+  refuses with a typed refusal its command declares.
+- Cost: every runtime keeps a parked mark per stream and a halted mark per
+  handler, read from its letters at start, and delivers a replay past
+  them; the default moves from moving past to holding, so a projector or
+  policy configured nowhere now waits at its first failure, by stream,
+  and a host must watch BEHIND, DEGRADED and HALTED; one operator act
+  (replay or delete) per held letter, a hundred after a bad deploy that
+  halted at the bound; a component that answered INVALID_ARGUMENT for
+  bad input is now a bug to its caller until it refuses instead; a
+  policy no longer waits at a trigger whose output its destination
+  failed on.
+- Aligns with: Axon Framework's sequenced dead-letter queue, which parks
+  a failed event's sequence and queues that sequence's later events
+  behind it while other sequences flow, released when the letters are
+  processed (PARK); Marten 10's async-daemon error policies, skip, park
+  as a dead letter, or pause the projection (SKIP, PARK, HALT);
+  KurrentDB's persistent subscriptions, which park a message after its
+  retries and replay it on an operator's request; Akka Projections'
+  recovery strategies (retry and then fail, skip or keep failing), retry
+  first and a mode after; NServiceBus and MassTransit, immediate and
+  delayed retries before the error queue, and a deserialization failure
+  sent there with no retry; Spring Kafka's `DefaultErrorHandler`, a
+  backoff then the dead-letter recoverer, a `DeserializationException`
+  never retried, and its container-stopping handler (HALT). The remap
+  follows Google's AIP-193, which keeps a dependency's error from passing
+  through unchanged as the server's own (knowledge, not re-verified).
+- Consequences: `types.proto` (`READINESS_CONDITION_HALTED` = 4; the
+  readiness region's comments) and `reasons.proto`
+  (`ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`'s comment: the coordinator's
+  remap, `cause.status`); additive, no wire break, no field renamed (no proto carried
+  `on_policy_bug`). `command-handling.md` §3 and §4, `policies.md` §2, §4,
+  §5 and §6, `process-managers.md` §2 and §6, `projectors.md` §6,
+  `bus-interface.md` §2.3, §6 and §8, `dead-letters.md` §1, §7 and §8,
+  `dlq-admin.md` §2, §4 and §5, `handler-contract.md` §6, `diagnostics.md`
+  §3 and §7, `component-descriptors.md` §4, `component-registration.md`
+  §8, `child-protocol.md` §2, `readiness-admin.md`, `reason-keys.md`
+  §8.1, §8.5, §10.6, §10.30 and §10.31, `docs/guide/state-and-conflicts.md`,
+  and the site's error-recovery page and DLQ glossary. 14.37, 14.46,
+  14.159 and 14.160 marked amended; a rename note heads this log.
+  Scenarios C-1157 to C-1170 (`handler_failure.feature`) and C-1171 and
+  C-1172 (`readiness.feature`) added; C-1012, C-1139, C-1141, C-1145,
+  C-1148 and C-1156 amended; C-1068, C-1076, C-1079, C-1080 and C-1092
+  renamed ("its failure setting"), unchanged in substance.
+  angzarr-embedded's `OnPolicyBug` becomes `OnHandlerFailure`, and every
+  runtime gains the park and halt marks, the park bound, and the remap.

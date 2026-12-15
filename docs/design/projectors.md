@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -80,8 +80,7 @@ as 14.41 applies it to a projector):
 
 ```text
   Retryable   UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and every
-              status outside the other classes; ABORTED too, the runtime
-              being the caller. Held and handed again after the retry
+              status outside the other classes. Held and handed again after the retry
               policy's delay (exponential backoff and jitter), up to the
               retry cap; at the cap, dead-lettered. A retry policy with
               no cap never dead-letters a retryable failure: it holds its
@@ -89,19 +88,32 @@ as 14.41 applies it to a projector):
               ([bus-interface.md](bus-interface.md) §2.2 and §6 name
               each runtime's default).
   Fatal       INTERNAL, UNKNOWN, DATA_LOSS, and a status of the caller's
-              class (INVALID_ARGUMENT, FAILED_PRECONDITION and the
-              others), which from a projector is its bug. Never retried:
-              dead-lettered at once.
+              class (FAILED_PRECONDITION and the others), which from a
+              projector is its bug. A projector's own INVALID_ARGUMENT or
+              ABORTED is remapped by the runtime to INTERNAL
+              ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, the status kept as
+              the cause arg `status` (decision 14.163;
+              command-handling.md §3). Never retried: dead-lettered at
+              once.
 ```
 
 Dead-lettered, the run's book is the letter's payload (rejected_events),
 its reason the failure's key as last answered, its source_component the
 projector ([dead-letters.md](dead-letters.md) §2 and §4), and it is
-alerted. The letter is kept in the write that moves the position past the
-run: the run is passed and the stream goes on
-([bus-interface.md](bus-interface.md) §6). The letter is the record to
-replay: a replay re-delivers the book to this projector alone, never to
-every subscriber ([dead-letters.md](dead-letters.md) §7).
+alerted. What the position does then is the projector's failure setting,
+the one every event handler has (on_handler_failure; decision 14.163;
+[bus-interface.md](bus-interface.md) §6): SKIP keeps the letter in the
+write that moves the position past the run, and the stream goes on;
+PARK, the default, keeps it and holds that stream at the run, its later
+events waiting behind it while the projector's other streams flow, until
+the letter's replay lands or the letter is deleted; HALT keeps it and
+stops the whole projector until every letter holding it is cleared; past
+the park bound (100 streams by default) PARK halts. A run that does not
+decode moves past under every setting: bad parsing is never held. The
+letter is the record to replay: a replay re-delivers the book to this
+projector alone, never to every subscriber, and is delivered to a parked
+stream or a halted projector alike
+([dead-letters.md](dead-letters.md) §7).
 
 A failure that is not dead-lettered holds its run: a retryable one
 before its cap, a letter the store did not keep, or an upcast that failed
@@ -113,13 +125,15 @@ angzarr-embedded's inline projector with the kernel's retrying off
 dead-letters: its retryable failure is returned, its position stays, and
 the run is handed again by the stream's next commit or a resume.
 
-A projector that passed a run it dead-lettered reports DEGRADED until the
-letter is replayed or deleted, and one holding a stream at a failure
-reports BEHIND, naming the stream, when it is served. Run inline, it
-never reports BEHIND: the error trumps behind, and it reports DEGRADED,
-naming the stream. So an inline projector with the kernel's retrying off
-whose position stays reports DEGRADED, the stream held
-([bus-interface.md](bus-interface.md) §2.3; decisions 14.159 and 14.161).
+A projector that dead-lettered a run reports DEGRADED until the letter is
+replayed or deleted, and one holding a stream at a failure (a parked
+stream among them) reports BEHIND, naming the stream, when it is served.
+Run inline, it never reports BEHIND: the error trumps behind, and it
+reports DEGRADED, naming the stream. So an inline projector with the
+kernel's retrying off whose position stays reports DEGRADED, the stream
+held. A halted projector reports HALTED besides
+([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.161 and
+14.163).
 
 A projector a caller waits for (HandleSync, RecordSync) that fails after
 the decision commits fails that call with UNAVAILABLE

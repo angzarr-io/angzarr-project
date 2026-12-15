@@ -100,6 +100,6 @@ Health answers whether the component is serving, never whether it is
 current or complete: an event handler reports SERVING whatever its
 conditions, BEHIND included. Beside it, the component's second status,
 `ComponentReadiness`, carries the set of conditions that hold (BEHIND,
-DEGRADED, UNDELIVERED; empty is caught up), with its unreplayed letters,
+DEGRADED, UNDELIVERED, HALTED; empty is caught up), with its unreplayed letters,
 its undelivered outputs and its held streams
 ([bus-interface.md](bus-interface.md) §2.3; decision 14.159).

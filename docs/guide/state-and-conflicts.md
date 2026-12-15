@@ -104,7 +104,7 @@ what happens next depends on who is waiting:
 | Input | Caller | At the cap |
 |---|---|---|
 | A command or fact | waiting (`Handle`, `HandleSync`, `Record`, `RecordSync`) | answered ABORTED `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), a transient race: re-read and send again. **Not** dead-lettered, because the caller holds it |
-| A command | none (`HandleAsync`, an event handler's output) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted; a policy step then follows its `on_policy_bug` setting |
+| A command | none (`HandleAsync`, an event handler's output) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted; an event handler that sent it reports it UNDELIVERED and moves past its trigger, whatever its failure setting: the lost race is the destination's (decision 14.163) |
 | A fact | an event handler's output | retried again by that handler's coordinator, each failure logged, holding the handler's position: a lost race is a transient cause, so the retries continue under the longer bound (delays growing to at most 15 minutes, for 24 hours by default). Then dead-lettered as `rejected_fact` with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted, and the handler's position moves on; a redrive records it (decisions 14.120, 14.147 and 14.148; `docs/design/command-handling.md` §3). A client's fact is never dead-lettered: the client is the waiting caller above |
 
 A race at the cap is rare. If you see it often, one stream is too hot:

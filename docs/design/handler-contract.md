@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `process_manager.proto` ([process-managers.md](process-managers.md)), `projector.proto` ([projectors.md](projectors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `process_manager.proto` ([process-managers.md](process-managers.md)), `projector.proto` ([projectors.md](projectors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -109,8 +109,33 @@ answer (decision 14.124):
     bug (ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and the router's other bug
     keys; [command-handling.md](command-handling.md) §3). A handler never
     answers ABORTED, which is the coordinator's alone; "re-read and
-    decide again" is a typed refusal.
+    decide again" is a typed refusal. Nor INVALID_ARGUMENT, which is the
+    runtime's alone; "bad input" is a typed refusal too.
 ```
+
+Only the runtime answers INVALID_ARGUMENT and ABORTED (decision 14.163).
+A component's own INVALID_ARGUMENT or ABORTED, from a hand-written
+server or a binding that passes a status through, is remapped by the
+runtime that receives it to INTERNAL
+ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, a bug like any other handler
+bug, never answered as sent:
+
+```text
+  cause         the component's key, as its ErrorInfo reason carried it;
+                the status's name when it carried none
+  cause.<arg>   each of the key's args (diagnostics.md §5)
+  cause.status  the original status's name: INVALID_ARGUMENT or ABORTED
+```
+
+INVALID_ARGUMENT from a destination means the sender's malformed output
+([command-handling.md](command-handling.md) §3), so a handler answering
+it would blame its caller for its own decision; ABORTED means "re-read
+and decide again", which only the coordinator knows to say. A command
+handler that means "bad input" refuses with a typed refusal its command
+declares; a fact, a policy, a process manager or a projector has no
+refusal, and its "bad input" is its bug. angzarr-router gives business
+code no way to pick either status: a bug is INTERNAL or one of the three
+retryable statuses ([diagnostics.md](diagnostics.md) §3).
 
 A refusal is final, never retried. A refusal of a type the command does
 not list is a bug in the component: the coordinator answers INTERNAL

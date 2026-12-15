@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting is decision 14.163. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -309,6 +309,10 @@ the others.
                (below).
   UNDELIVERED  at least one letter for a command or fact it sent, which
                its destination could not take, is unreplayed.
+  HALTED       served or inline: the handler is halted (§6), every
+               stream of it stopped until every letter holding it is
+               cleared; never alone: BEHIND beside it when served,
+               DEGRADED when inline.
 ```
 
 **An empty set is caught up**: current, with no unreplayed letter. Caught
@@ -323,9 +327,9 @@ its own: one still catching up holds back no other.
 **A condition belongs to the handler's mode.** The runtime adds a
 condition only where the handler's mode can have it. A served handler
 (a subscription of a bus, angzarr-embedded's or a multi-process
-runtime's) can be BEHIND, DEGRADED and UNDELIVERED. **A handler run
-inline (§8) never reports BEHIND**: it has no subscription, so no
-catch-up pass, and only DEGRADED and UNDELIVERED apply to it. What an
+runtime's) can be BEHIND, DEGRADED, UNDELIVERED and HALTED. **A handler
+run inline (§8) never reports BEHIND**: it has no subscription, so no
+catch-up pass, and only DEGRADED, UNDELIVERED and HALTED apply to it. What an
 inline handler is owed between a crash and `Kernel::resume` reports
 nothing more on it: it is the kernel's to run, and resume runs it.
 
@@ -351,19 +355,27 @@ the producing handler, until it is deleted, since its replay is refused
 (dead-letters.md §7 and §8; decision 14.160).
 
 **Held streams.** A stream whose position stays at a failure is held: a
-retryable failure under a retry policy with no cap (§6), a letter under
-`OnPolicyBug::Stay` or a process manager's like setting (§6), a missing
-sequence at the retry cap (§16.4). A held stream makes a served handler
-BEHIND, and its readiness names the stream, so a host tells a handler
-that is stuck from one that is busy. **An inline handler's held stream
-makes it DEGRADED, not BEHIND**: the error trumps behind, whatever held
-its position (a trigger dead-lettered under `OnPolicyBug::Stay` or a
-process manager's like setting, a message an aggregate rejected
-included; a projector's retryable failure with the kernel's retrying
-off; `ChainTooDeep`; a store failure; §6), and its readiness names the
-stream in its held streams. DEGRADED's count is still its letters
-alone: a held inline stream adds to the held streams, never to the
-count. The stream stops being held when its position moves.
+retryable failure under a retry policy with no cap (§6), a stream parked
+under the failure setting's PARK (§6), a missing sequence at the retry
+cap (§16.4). A held stream makes a served handler BEHIND, and its
+readiness names the stream, so a host tells a handler that is stuck from
+one that is busy. **An inline handler's held stream makes it DEGRADED,
+not BEHIND**: the error trumps behind, whatever held its position (a
+trigger parked under PARK, a message an aggregate rejected as the
+handler's own output included; a projector's retryable failure with the
+kernel's retrying off; `ChainTooDeep`; a store failure; §6), and its
+readiness names the stream in its held streams. DEGRADED's count is
+still its letters alone: a held inline stream adds to the held streams,
+never to the count. The stream stops being held when its position moves.
+
+**Halted: HALTED** (decision 14.163). A handler halted under the failure
+setting's HALT, or by a failure past its park bound (§6), reports
+HALTED, in either mode, beside BEHIND when served and DEGRADED when
+inline (the error trumps behind). Its held streams name the stream whose
+failure halted it and every parked stream; HALTED says every other
+stream waits too, so the list stays bounded by the park bound. A host
+tells a halted handler from one with parked streams by HALTED alone. It
+clears when every letter holding the handler is replayed or deleted.
 
 **Aggregates.** An aggregate reports no condition: a refusal is an
 answer, and a command's bug fails its caller, or, sent by an event
@@ -457,20 +469,22 @@ last divergence of its policy path, closed by the owner.
 - **A projector's failure is classed by its status** (command-handling.md
   §3; decision 14.41), as every framework retry loop's is: a retryable
   bug ("UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED ...,
-  UNIMPLEMENTED and every other code", command-handling.md §3), and
-  ABORTED, the runtime being the caller, is retried with backoff and
-  jitter up to the retry cap, then dead-lettered; a fatal bug
-  ("INTERNAL, UNKNOWN, DATA_LOSS"), or a status of the caller's class
-  ("INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS,
-  OUT_OF_RANGE, PERMISSION_DENIED"), which from a projector is its bug, is
-  dead-lettered at once. A `RetryPolicy` with no cap never dead-letters a
+  UNIMPLEMENTED and every other code", command-handling.md §3) is
+  retried with backoff and jitter up to the retry cap, then
+  dead-lettered; a fatal bug ("INTERNAL, UNKNOWN, DATA_LOSS"), or a
+  status of the caller's class ("FAILED_PRECONDITION, NOT_FOUND,
+  ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED"), which from a
+  projector is its bug, is dead-lettered at once; its own
+  INVALID_ARGUMENT or ABORTED is remapped to INTERNAL
+  `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, a fatal bug, since only the
+  runtime answers those (decision 14.163). A `RetryPolicy` with no cap never dead-letters a
   retryable failure: it holds its stream, handed again after each delay,
   until it is mended. `RetryPolicy::default()` has no cap (§2.2);
   angzarr-embedded's bus, given no retry policy by its host
   (`Host::retrying`), takes its cap from the kernel's
   `OnRetryable.max_retries` (3 by default; 0 gives no cap).
-  Dead-lettered, its letter kept, the event is passed and the position
-  moves past it: the letter is the record to replay. A failure not yet
+  Dead-lettered, its letter kept, the position follows the projector's
+  failure setting (below): the letter is the record to replay. A failure not yet
   dead-lettered (a retryable one before its cap, a letter the store did
   not keep, an upcast that failed) holds its event, handed again after
   its delay; a stream with one item in flight is held there, the others
@@ -484,18 +498,61 @@ last divergence of its policy path, closed by the owner.
   inline and on the bus.
 - **A policy's failure is its router's.** In process the kernel's rules
   hold unchanged (command-handling.md, policies.md §4): a policy's own
-  error, a handler's bug in a step, a retryable failure past its cap, an
-  answer `check_outputs` refuses or a malformed reaction is the policy's
-  bug: it is dead-lettered, and the position moves past the trigger
-  (`OnPolicyBug::MovePast`, the default) or stays (`OnPolicyBug::Stay`),
-  as policies.md §2 and process-managers.md §2 say. A chain too deep
+  error, a retryable failure of its own past its cap, an answer
+  `check_outputs` refuses, a malformed reaction, or an output its
+  destination rejects as the policy's own (a status of the caller's
+  class, `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`,
+  `ANGZARR_REASON_NO_FACT_HANDLER`, `ANGZARR_REASON_NOT_ITS_STREAM`) is
+  the policy's failure: it is dead-lettered, and the failure setting
+  says what follows (below), as policies.md §4 and process-managers.md
+  §6 say. A command its destination fails as its own bug, at the retry
+  cap or at the race re-run cap is the destination's: dead-lettered,
+  the policy UNDELIVERED for it, and the position moves past the
+  trigger whatever the setting (decision 14.163). A chain too deep
   (`ChainTooDeep`) or a store failure holds the position. An inline
   policy or process manager whose position stays reports DEGRADED, the
-  stream held; a served one, BEHIND (§2.3). The bus
-  reads where the position ended: moved past, the trigger is done;
-  held, it is handed again at the next poll. Every one is reported in
-  `Served`'s failures. Distributed: the same rules, with on_policy_bug,
-  by the policy coordinator.
+  stream held; a served one, BEHIND (§2.3). The bus reads where the
+  position ended: moved past, the trigger is done; held by a store
+  failure or a chain too deep, it is handed again at the next poll;
+  parked, it waits for its letter. Every one is reported in `Served`'s
+  failures. Distributed: the same rules, by the policy coordinator.
+- **The failure setting: SKIP, PARK or HALT** (decision 14.163). Every
+  event handler, a projector, a policy and a process manager alike, has
+  one setting for its own failures, `on_handler_failure`
+  (angzarr-embedded's `OnHandlerFailure`), configuration of the handler
+  in its runtime, never a wire field. It applies after the retry policy:
+  a retryable failure reaches it only at the cap, a fatal one at once,
+  and a retry policy with no cap retries for ever and never reaches it.
+  - *SKIP*: dead-letter, alert, and move the position past the failed
+    event; the stream goes on.
+  - *PARK*, the default: dead-letter, alert, and hold that stream at the
+    failed event. Its later events wait behind it, in order; every other
+    stream of the handler keeps flowing. The parked event is not handed
+    again on its own. A replay of its letter recorded APPLIED or
+    DUPLICATE releases the stream, the position moving past the event;
+    so does deleting the letter. The waiting events then run in order.
+    A replay PENDING or FAILED leaves it parked. The letter is what
+    parks it, so a restart finds the stream parked still.
+  - *HALT*: dead-letter, alert, and stop the whole handler: no stream of
+    it is handed anything until every letter holding it (the one that
+    halted it, and its parked streams' letters) has a replay recorded
+    APPLIED or DUPLICATE or is deleted; its streams then go on from
+    their positions. There is no resume call.
+  - *The park bound*: at most `park_bound` streams of one handler parked,
+    configurable, 100 by default, at least 1 (0 is refused when the
+    configuration is loaded). A failure that would park one more halts
+    the handler instead, and alerts: mass failure is systemic, a bad
+    deploy, not bad data.
+  - A replay is delivered to a parked stream and a halted handler alike:
+    it is the operator acting.
+  - **Bad parsing always moves past.** A trigger that does not decode
+    (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is dead-lettered and the
+    position moves past it under every mode: it parks nothing and halts
+    nothing, since a held trigger would be handed again and fail again
+    for ever.
+  - Where outputs go through the outbox (§5), the position moved past
+    the trigger in the write that stored them, so the setting holds only
+    a failure found before that write.
 - **Dead letters** are the router's: the kernel keeps each in the store
   with the write that moves the position past it, as for an inline
   policy.
@@ -543,7 +600,7 @@ angzarr-embedded runs a policy one of two ways, never both:
 A policy step on the bus is an inline step's: the kernel runs the one
 policy on the one trigger (upcast first), routes its outputs as a chain
 does (the same `react`, `check_outputs`, ids, retries, ReactToRefusal, dead
-letters, `OnPolicyBug` and the depth measure), and then settles what those
+letters, the failure setting and the depth measure), and then settles what those
 outputs wrote: the targets' inline policies and the inline projectors
 run, exactly as after `Kernel::handle`. Its sampled instant is the bus's
 clock's at the step.
@@ -560,10 +617,10 @@ failures and `Kernel::resume` are as they were.
 **An inline handler is never behind** (decision 14.161). A policy,
 process manager or projector run inline has no subscription and no
 catch-up pass, so its readiness never holds BEHIND; only DEGRADED and
-UNDELIVERED apply to it. Its position held at a failure, `OnPolicyBug::Stay`
-or a process manager's like setting included, reports DEGRADED, naming
-the stream (§2.3). The same handler served by a bus reports BEHIND for
-the same hold.
+UNDELIVERED apply to it, and HALTED when it is halted. Its position held
+at a failure, a stream parked under PARK included, reports DEGRADED,
+naming the stream (§2.3). The same handler served by a bus reports
+BEHIND for the same hold.
 
 ## 9. The distributed implementation
 

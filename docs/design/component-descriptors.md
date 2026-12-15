@@ -156,8 +156,9 @@ the coordinator's to refuse (`ANGZARR_REASON_RULES_VERSION_MISMATCH`,
 The coordinator checks EVERY answer against the registered descriptor's
 declarations, always, before anything of it is recorded or sent (decision
 14.146). There is no setting, mode or build feature that turns a check
-off: the one adjustable part is the existing bug setting, which moves or
-keeps an event handler's position after a bug. The checks:
+off: the one adjustable part is the existing failure setting
+(on_handler_failure: SKIP, PARK or HALT; decision 14.163), which says what
+an event handler's position does after its bug. The checks:
 
 ```text
   - an event a command's or a fact's emits does not list, or one that is
@@ -177,7 +178,7 @@ component's existing fatal-bug path, as ANGZARR_REASON_FOLD_FAILED_EMITTED
 does: a waiting caller is answered the status, an input nobody waits for
 is dead-lettered with it and alerted, and an event handler's book is
 dead-lettered as rejected_events and alerted, its position following its
-bug setting ([command-handling.md](command-handling.md) §3). An
+failure setting ([command-handling.md](command-handling.md) §3). An
 upcast stored page is never checked against emits: the checks apply to
 new answers only.
 

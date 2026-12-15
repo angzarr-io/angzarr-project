@@ -64,7 +64,7 @@ answers otherwise, is not yet ready, and the host checks again. After
 that, health reports the child's readiness as anywhere else:
 `NOT_SERVING` once shutdown begins. Health never says whether the
 child's component is current: that is its second status,
-`ComponentReadiness`, the set of its conditions (BEHIND, DEGRADED,
+`ComponentReadiness`, the set of its conditions (BEHIND, DEGRADED, HALTED,
 UNDELIVERED; empty is caught up; [bus-interface.md](bus-interface.md)
 §2.3; decision 14.159), and a component is `SERVING` whatever its
 conditions.
