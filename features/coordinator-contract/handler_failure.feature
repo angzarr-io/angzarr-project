@@ -19,8 +19,8 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   A handler may park at most its park bound of streams (100 by default);
   a failure past it halts the handler, since so many failures at once are
   systemic. A halt is held in the runtime's memory: after a restart it is
-  re-derived from the letters that still hold the handler (decision
-  14.165). Two failures are never held, whatever the setting: an input
+  re-derived from the streams still parked, which the position store
+  keeps (decisions 14.165 and 14.168). Two failures are never held, whatever the setting: an input
   that does not decode, because bad parsing never retries, and a failure
   of the destination of a command or fact the handler sent, which is the
   destination's and moves the sender past while it reports undelivered.
