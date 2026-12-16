@@ -5306,6 +5306,8 @@ at) so a repeated delivery deduplicates. One scheduler stream per target
 stream (D5 Q5); the target re-checks. Supersedes FUTURE.md's timer sketch
 where they differ.
 
+> **Amended (the owner's ruling, 2026-12-16):** the time fact is named in the imperative, as every fact is: `AlarmReached` is `RecordAlarm` (`scheduler.proto`, same fields and numbers; `scheduler.md`; FUTURE.md). A message rename is a wire break for its type URL; pre-release, with no reservation (14.100), carried by `spec/20261216-draft`'s baseline. No event is renamed: the scheduler declares none in this contract, and what a target records is its own.
+
 **14.91 No boolean switches: a kind is a type, a oneof or its own
 option.** The owner's review of the draft, 2026-11-02: "stop using boolean
 switches. bool fact is anathema. fact should be their own message type";
@@ -8972,7 +8974,7 @@ What this decision draws from them (docs/design/admin.md):
   for the walked-back registration stream, retired, their ids never
   reused.
 
-> **Amended (the owner's ruling, 2026-12-16):** the imperative names reach the fixtures and docs: every fact named in the past tense (or as a state) in a feature, a fixture proto under `features/` or a site page is renamed `Record<Something>` (or the example wallet's own `ReleaseHold`), and no event is renamed. Where a fixture fact was recorded as itself, the event it records keeps the old, past-tense name (`orders.v1.RecordItemDelivery` records the new event `ItemDelivered`). Core protos are not renamed here (`AlarmReached`, `scheduler.proto`). Scenario text changes; no scenario id moves.
+> **Amended (the owner's ruling, 2026-12-16):** the imperative names reach the fixtures and docs: every fact named in the past tense (or as a state) in a feature, a fixture proto under `features/` or a site page is renamed `Record<Something>` (or the example wallet's own `ReleaseHold`), and no event is renamed. Where a fixture fact was recorded as itself, the event it records keeps the old, past-tense name (`orders.v1.RecordItemDelivery` records the new event `ItemDelivered`). The scheduler's core fact is renamed with them (`RecordAlarm`, under 14.90). Scenario text changes; no scenario id moves.
 
 **14.168 The owner's rulings, 2026-12-16: one coordinator for every
 event receiver; a process manager decides through the aggregate
