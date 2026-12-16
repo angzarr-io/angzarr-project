@@ -4,9 +4,9 @@ Feature: Component declarations - lint warnings and errors
   handler interfaces and dispatch tables (docs/design/component-options.md).
   A component is declared on its anchor message by
   (io.angzarr.v1.component): its one required component_name and a kind
-  oneof, aggregate { aggregate }, process_manager { aggregate, starting_types,
+  oneof, aggregate { aggregate, state }, process_manager { aggregate, starting_types,
   sends }, policy { output_aggregate, sends } or projector {} (decisions
-  14.78, 14.87, 14.126). An event handler's sources (a policy's, a process
+  14.78, 14.87, 14.126, 14.170). An event handler's sources (a policy's, a process
   manager's, a projector's) are never declared: they are derived from the
   events its (event) entries name, from one aggregate or several (decision
   14.118). A command carries (command), a fact its own option (fact), never
@@ -213,6 +213,36 @@ Feature: Component declarations - lint warnings and errors
       | command | HoldFunds         |
       | fact    | FundsDeposited    |
       | refusal | InsufficientFunds |
+
+  @C-1257
+  Scenario: An aggregate anchored on a marker takes its state from another package
+    # The marker anchors the aggregate and its inputs; the state it names
+    # may be versioned in a package of its own whenever its fold changes,
+    # without versioning the inputs (decision 14.170).
+    Given an aggregate component "Wallet" owning aggregate "wallet" in package "wallet.v1" whose state is "wallet.state.v1.WalletState"
+    And the command "wallet.v1.HoldFunds" of "Wallet" is declared in package "wallet.v1"
+    When the component's descriptor is generated
+    Then its aggregate arm carries aggregate "wallet" and state type_name "wallet.state.v1.WalletState"
+
+  @C-1258
+  Scenario: An aggregate whose declared state names no message fails generation
+    # The state is a type reference, resolved as every other is (decision
+    # 14.170; component-options.md section 2).
+    Given an aggregate component "Wallet" owning aggregate "wallet" in package "wallet.v1" whose state is "wallet.state.v1.WalletState"
+    And no message "wallet.state.v1.WalletState" is declared
+    When the protos are linted
+    Then lint reports an error with reason ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED naming "wallet.state.v1.WalletState" and the component "Wallet"
+    And lint exits with a non-zero status
+
+  @C-1259
+  Scenario: A command declared in the package of an aggregate's state, not its anchor's, fails generation
+    # An aggregate's inputs are declared in its anchor's package, the
+    # marker's, never its state's (decisions 14.154 and 14.170).
+    Given an aggregate component "Wallet" owning aggregate "wallet" in package "wallet.v1" whose state is "wallet.state.v1.WalletState"
+    And the command "wallet.state.v1.HoldFunds" of "Wallet" is declared in package "wallet.state.v1"
+    When the protos are linted
+    Then lint reports an error with reason ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE naming "wallet.state.v1.HoldFunds", its package "wallet.state.v1" and its aggregate's package "wallet.v1"
+    And lint exits with a non-zero status
 
   @C-0879
   Scenario: A policy naming an event that no component folds and no override covers fails generation

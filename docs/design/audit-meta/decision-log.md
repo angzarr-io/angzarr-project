@@ -7134,6 +7134,8 @@ own package.** The owner's ruling, 2026-12-11. Applies 14.91 and 14.95.
   queries) in one module of its own.
 - Scenario C-1111; `component-options.md` §6, §7, §11 and §14.
 
+> **Amended by 14.170 (ruled 2026-12-16):** the rule is unchanged; its wording is made precise: "the anchor message of the aggregate" is the marker where an aggregate declares its state apart (`AggregateDecl.state`), never the state, whose package may be any.
+
 **14.155 An upcaster describes its rules; the coordinator checks them and
 routes by them.** The owner's ruling, 2026-12-11: "upcaster should have a
 description rpc, coordinator calls it on startup and then routes
@@ -8737,3 +8739,53 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
   to C-1219 (`catch_up.feature`), C-1220 (`subscriptions.feature`) and
   C-1221 (`readiness.feature`) added. C-0959, C-0960 and C-0616 hold
   unchanged.
+
+**14.170 An aggregate's state may be declared apart from its anchor.** The
+owner's ruling, 2026-12-16 ("marker anchor + state field"). Amends 14.154's
+wording only: its rule is unchanged.
+- **The declaration.** `AggregateDecl` gains `string state = 2`, the
+  fully-qualified name of the aggregate's state message. When it is set,
+  the anchor is a marker message, as a policy's is, and the state is the
+  message `state` names, declared in any package. When it is unset, the
+  anchor is the state, as before: a default, not a second shape, since
+  each aggregate has one state either way.
+- **What follows the anchor, and what the state.** The anchor stays the
+  aggregate's identity: every `(command)`, `(fact)` and `(event)` option
+  names it, its commands, facts and refusals are declared in its package
+  (14.154), and generated code is named after it. The state is what the
+  aggregate's events fold into: the descriptor's `StateDescriptor.type_name`,
+  the type of a snapshot's `state` and the type the generated appliers and
+  handlers take. A `state` naming no message fails generation,
+  `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`, as any type reference does.
+- **Why.** A snapshot is offered only when its state's type is the
+  registered one (`snapshots.md` §3), so an application that versions its
+  state's package whenever the fold changes has its stale snapshots
+  skipped by type name, with nothing to migrate. With the anchor the
+  state, that bump would move the inputs' package too (14.154), versioning
+  the aggregate's input contract, a wire family that must not change on a
+  fold change, and rewrite every option naming the anchor. A marker in the
+  inputs' package never moves; only the one `state` string does.
+- **Not** relaxing 14.154 so that inputs may live outside the anchor's
+  package: 14.154's reasons stand, and its rule needs no exception once
+  the anchor is not the state. **Not** a `(state)` option on the state
+  message pointing back at its aggregate: the state would then name the
+  aggregate, and a bump would still copy that option into each version,
+  where one field on the declaration says it once.
+- **Scope.** Aggregates. A process manager's anchor stays its state
+  (14.118); its state is snapshotted by the same mechanism (14.166), and
+  extending `ProcessManagerDecl` alike is left to its own ruling.
+- Cost: the aggregate's generated interface, in the anchor's package's
+  module, names a type of the state's package; a state whose package also
+  holds types of the inputs' package makes the two modules depend on each
+  other, which a language whose modules may not have a cycle must
+  generate around.
+- Aligns with: buf's PACKAGE_VERSION_SUFFIX lint rule, which versions a
+  package (a `v1` suffix) as one unit, so a schema that changes at its own rate is
+  given a package of its own; and Axon Framework's snapshotting, whose
+  snapshot is the aggregate's serialized state and is discarded when its
+  revision no longer matches (knowledge, not re-verified).
+- Consequences in the spec: `options.proto` (`AggregateDecl.state`, the
+  anchor's comment); `component-options.md` §1, §2, §3, §6, §7, §11 and
+  §14 and its status line; `component-descriptors.md` §3. 14.154
+  marked amended. Scenarios C-1257, C-1258 and C-1259
+  (`codegen/component_options.feature`) added.

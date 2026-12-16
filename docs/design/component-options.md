@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153 and 14.154). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154 and 14.170). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -12,7 +12,8 @@ generator holds a descriptor set to. The refusal path at run time is
 
 A component (aggregate, policy, process manager, projector) is declared by
 annotating a MESSAGE — its state message for the stateful kinds, or a marker
-message for the stateless policy — with (io.angzarr.v1.component). Its
+message for the stateless policy and for an aggregate that declares its state
+apart — with (io.angzarr.v1.component). Its
 commands, facts and events are other messages carrying
 (io.angzarr.v1.command), (io.angzarr.v1.fact) or (io.angzarr.v1.event)
 that point back at the anchor. There are no services and no rpcs: the
@@ -27,9 +28,22 @@ process manager it is the event-sourced state the rebuilder folds into, for
 a projector its per-delivery projection message, and for the stateless
 policy an empty marker message naming the policy.
 
+An aggregate may instead be anchored on an empty marker message of its
+inputs' package that names its state by AggregateDecl.state (decision
+14.170). The state is then that message, declared in any package, and the
+anchor, which every (command), (fact) and (event) option names, is the
+marker. So the state's package can be versioned whenever its fold changes
+(a snapshot of another state type is not offered;
+[snapshots.md](snapshots.md) §3) while the aggregate's inputs, refusals and
+events, and every option naming the anchor, stay as they are. With `state`
+unset the anchor is the state. A process manager's anchor is its state.
+
 ```text
   option (io.angzarr.v1.component) = {
     component_name: "table" aggregate: { aggregate: "table" } };
+  option (io.angzarr.v1.component) = {
+    component_name: "wallet"
+    aggregate: { aggregate: "wallet" state: "examples.wallet.state.v1.WalletState" } };
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-wallet"
     policy: { output_aggregate: "wallet" sends: "examples.v1.HoldFunds" } };
@@ -41,8 +55,9 @@ policy an empty marker message naming the policy.
 
 Type references are strings, deliberately (decision 14.99):
 protobuf options cannot hold a type reference, so an option names a
-message by its fully-qualified name (component, emits, refuses, an
-(event) entry's component, starting_types, sends, commutes_with).
+message by its fully-qualified name (component, an aggregate's state,
+emits, refuses, an (event) entry's component, starting_types, sends,
+commutes_with).
 Generation resolves every one against the descriptor set and fails on a
 name that names no message (an (event) entry's out-of-set component
 excepted: a reference, warned; §8).
@@ -82,6 +97,12 @@ Each kind's required field:
                                    Required. Deployment discovery
                                    advertises it: an aggregate's
                                    angzarr.io/aggregate label carries it.
+  AggregateDecl.state                 its state message, when the anchor is a
+                                   marker (§1; decision 14.170). Optional:
+                                   unset, the anchor is the state. Its
+                                   type_name is the descriptor's state
+                                   (StateDescriptor); one naming no message
+                                   fails generation.
   ProcessManagerDecl.aggregate        the aggregate of its own workflow stream:
                                    its events are persisted there and its
                                    state is rebuilt from it. Required. Its
@@ -168,8 +189,10 @@ two, never both (generation fails on both).
 CommandOptions.component, the anchor message of the aggregate that
 handles the command, is resolved against the compiled descriptor set;
 generation fails on an unknown or ambiguous reference. A command is
-declared in its aggregate's own package, the anchor's: generation fails
-on one declared in any other (decision 14.154).
+declared in its aggregate's own package, the anchor's, which is the
+marker's where the aggregate declares its state apart, never the state's
+(decision 14.170): generation fails on one declared in any other (decision
+14.154).
 
 emits. The whole set of events the command may record, required as
 refuses and sends are: an empty emits means the command records no events
@@ -216,8 +239,8 @@ only its commands have a refusal path (`docs/design/policies.md` §2).
 
 FactOptions.component and FactOptions.emits mean what CommandOptions'
 do (§6): an empty emits means the fact records no events, and an answered
-event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT. A fact, like a command, is declared in its aggregate's own package
-(decision 14.154).
+event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT. A fact, like a command, is declared in its aggregate's own package, its
+anchor's (decisions 14.154 and 14.170).
 
 Why its own option, not one message with a kind (a oneof of
 CommandOptions and FactOptions under one extension): the two share only
@@ -335,7 +358,8 @@ ANGZARR_REASON_UNDECLARED_REFUSAL.
 
 Generator diagnostics, mirroring emits': a refuses type that does not
 resolve, or that is not a message of the command's own aggregate,
-declared in its package (decision 14.154), fails generation. A command may name several refuses types (decision 14.50).
+declared in its package, its anchor's (decisions 14.154 and 14.170),
+fails generation. A command may name several refuses types (decision 14.50).
 One message per refusal (decision 14.82; the owner's ruling F3 of
 2026-11-02, amending 14.50). An aggregate whose commands refuse for several
 reasons declares one message per reason, its args its fields, and names
@@ -422,7 +446,7 @@ gathered; each is stated in its section.
 ```text
   Generation fails:
     - a type reference that names no message (§2), an (event) entry's
-      out-of-set component excepted;
+      out-of-set component excepted, an aggregate's state included (§3);
     - an empty or ill-formed component_name; two components with one
       name (§3);
     - a policy declaring no output_aggregate (§3);
@@ -433,7 +457,8 @@ gathered; each is stated in its section.
       naming a process manager (§6, §7);
     - a command's component unknown or ambiguous (§6);
     - a command, a fact or a refusal declared outside its aggregate's own
-      package (§6, §7, §11);
+      package, its anchor's, whatever package its state is in (§6, §7,
+      §11);
     - a refuses type that does not resolve, or is not a message of the
       command's own aggregate (§11);
     - a starting_types entry that is not an event the PM handles (§9);
@@ -465,8 +490,8 @@ gathered; each is stated in its section.
 Each generation failure is refused under a reason key, the protos being
 a component's declarations (decision 14.157;
 [reason-keys.md](reason-keys.md) §13): a type reference that names no
-message, or a command's component that is no component,
-`ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; an empty or ill-formed
+message, an aggregate's state among them, or a command's component that
+is no component, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; an empty or ill-formed
 component_name, `ANGZARR_REASON_COMPONENT_NAME_INVALID`; two components
 with one name, `ANGZARR_REASON_DUPLICATE_COMPONENT`; a component with no
 kind arm, `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; a policy declaring no

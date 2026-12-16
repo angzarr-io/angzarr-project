@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146 and 14.155). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155 and 14.170). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -53,7 +53,8 @@ state's type_name, a process manager's starting_types), never a type URL
   declaration (AggregateDecl.aggregate). Required: after the one component
   name (F8) the name no longer implies the aggregate (decision 14.101,
   ruled 2026-11-02). Its event-sourced state is generated from the state
-  message's descriptor by angzarr-cli. Its commands (CommandDescriptor:
+  message's descriptor by angzarr-cli: its anchor's, or the message its
+  declaration names (AggregateDecl.state; decision 14.170). Its commands (CommandDescriptor:
   each command's type name, emits, conflict mode, refuses and root
   field), its facts (FactDescriptor: each fact's type name, emits and
   root field) and every one of its
@@ -100,7 +101,10 @@ state's type_name, a process manager's starting_types), never a type URL
 
 A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
-([snapshots.md](snapshots.md) §3). Nothing of its schema.
+([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
+component's anchor, or, for an aggregate anchored on a marker, the state its
+declaration names (AggregateDecl.state; decision 14.170,
+[component-options.md](component-options.md) §1).
 
 ## 4. The coordinator's checks
 
