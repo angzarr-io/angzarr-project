@@ -6240,7 +6240,7 @@ Design: [notices.md](../notices.md).
 - **Aligns with.** ZooKeeper's ephemeral nodes and Phoenix Presence
   (state on join, then diffs); from knowledge, not re-verified.
 
-> **Note by 14.167 (ruled 2026-12-16):** the finding that an HTTP/2-terminating proxy answers PING itself, and so an application-level heartbeat is needed, stands: it is the reason for angzarr's one heartbeat, `heartbeat.md`, which every heartbeat now names. The Follow `Heartbeat` itself went with 14.134.
+> **Note by 14.167 (ruled 2026-12-16):** the finding that an HTTP/2-terminating proxy answers PING itself, and so an application-level heartbeat is needed, stands: it is why the liveness API's `keepalive` mechanism is only for paths with no such proxy, and why its `heartbeat` mechanism exists (`liveness.md`). The Follow `Heartbeat` itself went with 14.134.
 
 ## The 2026-12-09 review (ruled 2026-12-09)
 
@@ -6699,7 +6699,7 @@ The owner's rulings C1-C7, 2026-12-09. Supersedes 14.116 and 14.117.
 - **Deployment.** The owner confirms the ctxloom daemon's supervisor can
   run `nats-server`, so ctxloom uses the NATS default.
 
-> **Note by 14.167 (ruled 2026-12-16):** angzarr's one application-level heartbeat is `heartbeat.md` (a lease renewed by its holder and expired by its watcher). Presence where NATS is the bus stays NATS KV's TTL, a broker's own lease, not that mechanism; presence and admin registrations stay out of events.
+> **Note by 14.167 (ruled 2026-12-16):** angzarr's one liveness API is `liveness.md`, its application-level heartbeat one of its mechanisms (a lease renewed by its holder and expired by its watcher). Presence where NATS is the bus stays NATS KV's TTL, a broker's own lease, not that mechanism; presence and admin registrations stay out of events.
 
 **14.135 The in-process bus is parked; embedded's bus is NATS.** The
 owner's later ruling, 2026-12-09. Amends 14.134's "the in-process bus
@@ -8783,7 +8783,9 @@ backlog). The rulings, as relayed on 2026-12-16, not quoted:
   angzarr internals. simple web/grpc app. the leases are fine", and
   registrations are "not events". And: "app level heartbeat, and we'll
   likely need it between coordinators and driven grpc as well. one code
-  block".
+  block". And, approving this decision with it: "one api for
+  keepalive/heartbeat, lets make it adjustable/selectable/trivial to
+  change. but children keep health as a default".
 - **Facts are imperative.** The owner: a fact is named as a request to
   record (`Record<Something>`), as the example protos name theirs; the
   glossary that called them past tense is corrected.
@@ -8807,19 +8809,25 @@ What this decision draws from them (docs/design/admin.md):
   at its next heartbeat. Read once per instance id: a restarted
   instance has a new id. The admin application serves reflection of the
   union it forwards, so a console decodes every answer.
-- **One heartbeat** (`heartbeat.md`, new). A holder renews a lease with
-  an application-level call every `heartbeat_interval` (10 s by
-  default, never above a third of the lease); the watcher, holding the
-  lease in its memory, expires it after `lease` (30 s by default, at
-  least twice the interval) with no renewal and drops the holder; a
-  renewal of an unknown holder creates the lease, so a restarted watcher
-  is refilled; a stopping holder releases; a failed renewal waits for
-  the next interval. Every value the host's, judged on its timer.
-  Application-level because an HTTP/2-terminating proxy answers HTTP/2
-  keepalive itself (14.117's finding). It is the one definition: its
-  uses name it. angzarr implements it once, one code block for every
-  use.
-- **Liveness of a registration: a lease, the heartbeat's.** RegisterAdmin
+- **One liveness API** (`liveness.md`, new). A watcher learns of each
+  holder one outcome, `alive` or `lost`, now and on change; a holder has
+  one duty, started and stopped with it. Three mechanisms behind it,
+  selected per use by the host's configuration (`liveness.mechanism`),
+  every parameter the host's: `heartbeat`, an application-level lease (a
+  renewal every `heartbeat_interval`, 10 s by default, never above a
+  third of the lease; expiry after `lease`, 30 s by default, at least
+  twice the interval; a renewal of an unknown holder creates the lease,
+  so a restarted watcher is refilled; a stopping holder releases);
+  `health`, the grpc.health watch and periodic liveness check of child
+  supervision, its parameters unchanged; `keepalive`, HTTP/2 PING (20 s,
+  10 s timeout, 10 s minimum), only with no terminating proxy between
+  (14.117's finding: such a proxy answers PING itself). Users act on the
+  outcome, never on a mechanism, so switching one changes none of them.
+  angzarr implements it once: one code block for the watcher's side and
+  one for the holder's. Defaults: a host and its local child processes,
+  `health`; the admin registration and a coordinator and the components
+  it drives across a network, `heartbeat`.
+- **Liveness of a registration: the heartbeat, by default.** RegisterAdmin
   is also the renewal, every heartbeat interval; the lease is the admin
   application's configuration (30 s by default), dropped when it
   expires; a stopping instance calls `DeregisterAdmin`. The
@@ -8898,14 +8906,14 @@ What this decision draws from them (docs/design/admin.md):
   keepalive, recorded as events in a registry aggregate: the owner's
   walk-back; keepalive does not cross a terminating proxy, and
   registrations are not events (as 14.134 has presence).
-- **Coordinators and the components they drive.** The same heartbeat is
-  meant for a coordinator's liveness check of the gRPC components it
-  drives (child handlers, served handlers); named here as its user, not
-  yet specified as one. Until a decision of its own, a host keeps
-  supervising a child by grpc.health watch and periodic check
-  (`child-protocol.md` §8, the watcher asking rather than the holder
-  renewing), and a coordinator re-describes its business process on each
-  reconnect (`component-registration.md` §4).
+- **Coordinators and the components they drive.** A host supervises its
+  child processes through the liveness API, its mechanism `health`, the
+  default for children, so child supervision's behaviour is unchanged
+  (`child-protocol.md` §8 now names it). A coordinator and the gRPC
+  components it drives across a network are a use with `heartbeat` as
+  its default, named here and not yet specified; until a decision of its
+  own a coordinator re-describes its business process on each reconnect
+  (`component-registration.md` §4).
 - Cost: every distributed component serves a second, admin, address with
   reflection and health on it, and renews a lease on its host's timer;
   a deployment runs and secures one more application, and issues it the
@@ -8931,7 +8939,7 @@ What this decision draws from them (docs/design/admin.md):
   `readiness-admin.md`, `dlq-admin.md` (its opening, §1 and §4),
   `component-registration.md` §4, `health.md` §1, `distributed-transport.md`,
   `reason-keys.md` §10.69 to §10.71 and §12.5 to §12.10, the README's
-  package list, `heartbeat.md` (new), and the site's glossary (`event.md`,
+  package list, `liveness.md` (new), `child-protocol.md` §8, and the site's glossary (`event.md`,
   `command.md`) and `components/commands-vs-facts.md` (facts named in the
   imperative). 14.162, 14.163 and 14.166 marked amended. Scenarios
   C-1222 to C-1229 (`admin.feature`) added; C-1230 and C-1231, written

@@ -71,7 +71,7 @@ message RegisterAdminResponse {
   // How long the registration lasts unrenewed: the admin application's
   // configuration (default 30 s). The instance renews every heartbeat
   // interval (default 10 s), never above a third of it
-  // (docs/design/heartbeat.md).
+  // (docs/design/liveness.md §2, the heartbeat mechanism, the default).
   google.protobuf.Duration lease = 2;
 }
 
