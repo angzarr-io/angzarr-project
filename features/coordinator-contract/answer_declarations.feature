@@ -63,7 +63,7 @@ Feature: Answer declarations - every answer is checked against what its componen
     # A process manager's own events are the events it folds; its
     # descriptor lists them. Its bug follows its failure setting (C-0978).
     Given a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced of "order", whose own events are FulfillmentStarted and FulfillmentStalled
-    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ShipmentBooked event, each caused by the OrderPlaced event
+    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ShipmentBooked event
     When order "order-1" records OrderPlaced
     Then "Fulfillment"'s answer fails INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, component "Fulfillment", input_type OrderPlaced and event_type ShipmentBooked
     And nothing is appended to stream "fulfillment" and nothing is sent

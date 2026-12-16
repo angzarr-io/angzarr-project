@@ -9126,7 +9126,14 @@ What this decision draws from them (`event-receivers.md`, new;
   `command-handling.md` §7, `component-registration.md` §2,
   `component-descriptors.md` §4, `reason-keys.md` (the cause key), and
   the README's package list. 14.31, 14.118, 14.136, 14.141, 14.151,
-  14.162, 14.163, 14.165 and 14.166 marked amended. Scenarios: C-1077,
-  C-1079, C-0983, C-1062, C-0972, C-1092, C-1156 and C-1168 rewritten;
-  C-1230 to C-1235 (`process_manager_delivery.feature`) and C-1236 to
-  C-1241 (`event_receiver.feature`, new) added; no scenario retired.
+  14.162, 14.163, 14.165 and 14.166 marked amended, and 14.137. Scenarios:
+  C-1077, C-1079 (`process_manager_delivery.feature`), C-0983, C-1062
+  (`policy_refusal.feature`), C-0972 (`handling.feature`), C-1072 to
+  C-1074 (`compensation.feature`, the refusal no longer a
+  ReactToRefusal), C-1092 (`answer_declarations.feature`), C-1156
+  (`dead_letter_queue.feature`) and C-1168 (`handler_failure.feature`)
+  rewritten; C-1230 to C-1235 (`process_manager_delivery.feature`) and
+  C-1236 to C-1241 (`event_receiver.feature`, new) added; no scenario
+  retired. The descriptions of `process_manager_delivery.feature`,
+  `handler_failure.feature`, `compensation.feature` and the blackjack
+  buy-in's, and `edition_propagation.feature`'s header, follow.

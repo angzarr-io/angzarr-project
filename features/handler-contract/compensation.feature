@@ -1,17 +1,18 @@
 Feature: Compensation - a process manager's rollback, kept by the client library
   A process manager that cannot finish undoes what it did (decision 14.74).
-  It handles events only (decision 14.118), so each of its steps completes
-  when the step's destination records the event that says so, and a
-  rollback starts from either of its two calls: React, handed an event
-  that means the work cannot finish, or ReactToRefusal, handed the refusal of a
-  command it sent (the owner's ruling Q6, 2026-12-09). Each step is paired
+  It handles events only (decision 14.118), each recorded as a fact
+  (decision 14.168), so each of its steps completes when the step's
+  destination records the event that says so, and a rollback starts from
+  either of the two things it records: an event that means the work cannot
+  finish, or the refusal of a command it sent (the owner's ruling Q6,
+  2026-12-09). Each step is paired
   in code with its undo, never in proto (decision 2.3): a fact output to
   the step's destination, so an undo is never refused and compensation
   never loops (decision 14.83). The journal is the PM's own events, folded
   into its state. The client library keeps the pairing and builds the
   rollback, so authors never write it twice: the PM's failed event, then
-  one undo per completed step, newest first, answered as React answers, in
-  one outbox write.
+  one undo per completed step, newest first, answered as any of its
+  answers is, in one outbox write.
 
   Bound by each client library's process-manager tooling, angzarr-embedded's
   markup (Rust) and client-python, so the two agree; it is no router's
@@ -33,24 +34,24 @@ Feature: Compensation - a process manager's rollback, kept by the client library
     Then it records ReservationRecorded alone, and sends nothing
 
   @C-1072
-  Scenario: A rollback from React records the failure, then sends each completed step's undo, newest first
+  Scenario: A rollback from an event records the failure, then sends each completed step's undo, newest first
     Given the shipment has completed "reserve stock" and "charge payment"
     When the shipping aggregate's AddressUndeliverable event is handed to the shipment
     Then its answer records ShipmentFailed "address undeliverable"
     And its answer sends the facts RefundPayment then ReleaseStock, in one write with ShipmentFailed
 
   @C-1073
-  Scenario: A rollback from ReactToRefusal undoes only the steps that completed
+  Scenario: A rollback from a refusal undoes only the steps that completed
     Given the shipment has completed "reserve stock" and sent ChargePayment
     When the payment aggregate refuses ChargePayment with PaymentDeclined
-    Then the shipment's ReactToRefusal answer records ShipmentFailed "payment declined"
+    Then the shipment's answer to the refusal records ShipmentFailed "payment declined"
     And it sends the fact ReleaseStock alone
 
   @C-1074
   Scenario: A rollback before any step completed records the failure alone
     Given the shipment has completed no step and sent ReserveStock
     When the inventory refuses ReserveStock with OutOfStock
-    Then the shipment's ReactToRefusal answer records ShipmentFailed "out of stock" alone, and sends nothing
+    Then the shipment's answer to the refusal records ShipmentFailed "out of stock" alone, and sends nothing
 
   @C-1075
   Scenario: A step that completes after the rollback is recorded and undone at once

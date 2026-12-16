@@ -12,9 +12,10 @@
 # 14.107; edition_forks.feature). So each destination below is forked in
 # the edition first.
 #
-# A process manager is an aggregate (decision 14.31): its inputs are commands
-# and facts (from policies, in their trigger's edition, or from outside),
-# and its events land in its input's edition, like any aggregate's.
+# A process manager receives events only (decision 14.118) and records
+# each through the aggregate pipeline on its instance's stream in the
+# event's edition (decision 14.168), so its events land in its triggering
+# event's edition, like any aggregate's.
 #
 # Coverage in core: Rust unit tests in
 # src/orchestration/saga/local/tests.rs (C-0138..C-0142) and

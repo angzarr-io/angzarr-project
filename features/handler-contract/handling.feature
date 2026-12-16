@@ -440,12 +440,14 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
 
   @process_manager
   @C-0972
-  Scenario: A process manager handles a book of events with its own state, and answers its events and its outputs
-    # A process manager handles events only, from one or more sources
-    # (decision 14.118), and its outputs name their causes like a policy's.
+  Scenario: A process manager records an event it reacts to with its own state, and answers its events and its outputs
+    # A process manager is handed each event it handles as a fact to
+    # record (decision 14.168): its answer is an accepted one, never a
+    # refusal, and its outputs name the event as their cause like a
+    # policy's.
     Given a "fulfillment" process manager whose business code answers an OrderPlaced event with a FulfillmentStarted event and a ReserveStock command
-    When the process manager is handed a book of order "order-1" holding OrderPlaced at sequence 3, over its state with no prior events
-    Then the answer's events are one FulfillmentStarted payload, paired with sequence 3 as its cause
+    When the process manager records OrderPlaced of order "order-1" at sequence 3, over its state with no prior events
+    Then the answer is accepted, and its events are one FulfillmentStarted payload
     And the answer's state has FulfillmentStarted folded in
     And the answer's one output is a ReserveStock in the command arm naming sequence 3 as its cause
 

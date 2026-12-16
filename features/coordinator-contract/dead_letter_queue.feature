@@ -241,12 +241,14 @@ Feature: Dead letter queue routing
       | a projector "OrderSummary"      | whose retry policy has no cap                   |
 
   @C-1156
-  Scenario: A failure raised again with no replay behind it leaves the kept letter unchanged
+  Scenario: An event already dead-lettered and delivered again raises nothing, and the kept letter is unchanged
     # Decision 14.162 (A4): keep-first. An event already dead-lettered,
-    # delivered again (a broker's redelivery), fails again under the key
-    # already kept, and changes nothing.
+    # delivered again (a broker's redelivery), is not handed to its
+    # receiver at all: its stream is parked, so the coordinator drops it
+    # (decision 14.168), and nothing can fail again.
     Given a policy "OrderToInventory" whose failure setting is PARK
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered
-    When that event is delivered to "OrderToInventory" again and fails again
-    Then exactly one dead letter is kept for "OrderToInventory" at that event
+    When that event is delivered to "OrderToInventory" again
+    Then "OrderToInventory" is not handed it
+    And exactly one dead letter is kept for "OrderToInventory" at that event
     And it is the letter first kept: its why, its retry count and its time unchanged

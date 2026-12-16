@@ -149,18 +149,20 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   @policy_refusal
   @C-0983
   Scenario: A process manager's refused command comes back to the process manager's refusal callback
-    # Process managers take events only (decision 14.118): the refusals of
-    # the commands one sends return through the same callback, ReactToRefusal.
+    # A refusal of a command a process manager sent comes back to it, which
+    # asked; it records the refusal on its own stream as it records any
+    # event it reacts to, and never refuses it (decision 14.168).
     Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" on OrderPlaced
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000025"
-    Then "Fulfillment"'s ReactToRefusal is called once, with a book holding the OrderPlaced event, the ReserveStock CommandBook as it was sent, and that StockShort
+    Then "Fulfillment"'s refusal callback is handed the refusal once, with the OrderPlaced event, the ReserveStock command as it was sent, and that StockShort, over the state of instance "0192a6b0-0000-7000-8000-000000000025"
 
   @policy_refusal @process_manager
   @C-1062
-  Scenario: A process manager's ReactToRefusal answers as its React does: its own events, its state and its outputs, in one write
+  Scenario: A process manager's answer to a refusal is recorded as its answer to an event is: its own events, its state and its outputs, in one write
     # The owner's ruling Q3, 2026-12-09: no fact to its own stream; its
-    # outputs go through its transactional outbox.
+    # outputs go through its transactional outbox. The refusal is recorded
+    # through the one pipeline its events take (decision 14.168).
     Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" and the fact OrderBackordered to "order"
     And "Fulfillment" answers a refusal of ReserveStock with a FulfillmentStalled event and an OrderBackordered fact for "order" "order-1"
     And the "inventory" aggregate refuses ReserveStock with StockShort
