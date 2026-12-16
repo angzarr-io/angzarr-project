@@ -314,8 +314,9 @@ operations, their semantics, permissions and keys unchanged:
 - **A malformed request.** A missing aggregate, a SuspendStream with no
   root, a root not 16 bytes, a component set but empty: INVALID_ARGUMENT
   `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID` (`field`).
-- **Other failures**, as §6.1 has them: SCOPE_UNREAD, SUSPENSION_NOT_FOUND
-  and PERMISSION_DENIED; the store not answering,
+- **Other failures**, as §6.1 has them:
+  `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`,
+  `ANGZARR_REASON_SUSPENSION_NOT_FOUND` and PERMISSION_DENIED; the store not answering,
   `ANGZARR_REASON_STORE_UNAVAILABLE`.
 - **What is suspended is read in readiness.** A handler's suspensions
   are in its `ComponentReadiness` (`suspended_streams`,

@@ -8840,8 +8840,8 @@ What this decision draws from them (docs/design/admin.md):
   operations, answers and keys, for every component it runs; the host is
   the caller and authorizes its own users. A dead letter of a handler the
   application serves on its bus is replayed through that subscription,
-  as an inline handler's is; RECEIVER_UNKNOWN only when no component of
-  that name and kind runs in either mode.
+  as an inline handler's is; `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
+  only when no component of that name and kind runs in either mode.
 - **Where the admin application's protos live.** In the distributed
   transport's package, beside the admin services it forwards: the admin
   application exists only there, angzarr-embedded has none, and one
