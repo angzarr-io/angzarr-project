@@ -153,10 +153,18 @@ serving it, as that serve hands an event (decision 14.167;
 [admin.md](admin.md) §3). An event entry whose event is below the
 component's position (written under SKIP, or after an outbox write) is
 never handed back at its sequence: the replay is resequenced, validated
-against the component's current state and reattempted on it, a policy's
-and a process manager's, the position untouched; a projector's is
-recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept
-(decision 14.168; [event-receivers.md](event-receivers.md) §4.1).
+against the component's current state and reattempted on it, the
+position untouched: a policy's and a process manager's, and a
+projector's that declares accepts_resequenced; one that does not is
+recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept.
+Every resequenced replay is recorded, and answered, with the warning
+REPLAY_WARNING_RESEQUENCED: the operator who asks for it is responsible
+for its outcome. A projector's may carry its preview of the change
+(DeadLetterReplay.preview), in the projector's own form. One whose stream
+another letter parks is held, recorded PENDING with held_by naming that
+letter, and runs once the stream is released and caught up, held
+replays oldest first (decision 14.168;
+[event-receivers.md](event-receivers.md) §4.1 and §4.2).
 
 A letter that holds its handler (decision 14.163;
 [bus-interface.md](bus-interface.md) §6): an event or refusal entry

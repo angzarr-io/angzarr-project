@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -58,6 +58,16 @@ Credit (docs/design/bus-interface.md §2). The coordinator serves each
 projector subscription at a credit: at most its instances' runs in
 Project at once, and one run of a stream, so a stream is projected one run
 at a time, in order, and its position is one mark (bus-interface.md §3).
+
+A replay of a projector's letter whose event is below its position is
+handed to it only when it declares accepts_resequenced
+(ProjectorDecl, options.proto): one book of that event, with
+ProjectRequest.resequenced set, the position untouched. Its answer may
+carry ProjectResponse.preview, its own account of the change, kept in the
+replay's record for the operator and opaque to angzarr. A projector that
+does not declare it has the replay recorded FAILED
+ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE (decision 14.168;
+[event-receivers.md](event-receivers.md) §4.1).
 
 ## 5. What the coordinator builds from the answer
 

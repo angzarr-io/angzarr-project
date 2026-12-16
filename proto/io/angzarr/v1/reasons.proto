@@ -927,9 +927,9 @@ enum AngzarrReason {
   // Raised by the dead-letter admin's replay.
   // A replay of a letter whose event is below its receiver's position
   // (`component`, on `stream`) that cannot be resequenced: `check` names
-  // what failed, "projector" (a projector's letter, never resequenced),
-  // "parked" (the stream is parked by another letter) or "purged" (the
-  // stream was purged past the event). The replay's why, recorded FAILED;
+  // what failed, "projector" (a projector that does not declare
+  // accepts_resequenced) or "purged" (the stream was purged past the
+  // event). The replay's why, recorded FAILED;
   // never a dead letter's reason. docs/design/reason-keys.md §10.72;
   // docs/design/event-receivers.md §4.1 (decision 14.168).
   ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE = 111 [(reason) = {

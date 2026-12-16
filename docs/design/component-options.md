@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153 and 14.154). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154 and 14.168). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -59,7 +59,9 @@ that may not have it, and there is no per-kind validity table.
                    the events that start an instance; what it sends
   policy           its output_aggregate: the one aggregate it SENDS commands
                    and facts to; what it sends
-  projector        nothing
+  projector        whether it accepts a resequenced replay
+                   (accepts_resequenced, decision 14.168;
+                   event-receivers.md §4.1)
 ```
 
 The component's ONE name, ComponentOptions.component_name (decision

@@ -980,9 +980,9 @@ aggregate's own coordinator. Never a dead letter's reason. Decision
 A replay of a letter whose event lies below its receiver's (`component`)
 position on `stream` that cannot be resequenced
 ([event-receivers.md](event-receivers.md) §4.1): `check` is "projector"
-(a projector's letter is never resequenced), "parked" (another letter
-parks the stream, and the reattempt would run ahead of its event) or
-"purged" (the stream was purged past the event). FAILED_PRECONDITION:
+(a projector that does not declare accepts_resequenced) or "purged" (the
+stream was purged past the event). A stream parked by another letter
+fails nothing: the replay is held PENDING (§4.2 there). FAILED_PRECONDITION:
 the replay is recorded FAILED with it as its why, nothing is delivered,
 and the letter stays. Never a dead letter's reason. Decision 14.168.
 

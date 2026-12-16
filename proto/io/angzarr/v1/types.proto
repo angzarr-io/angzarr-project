@@ -695,6 +695,11 @@ message ProjectorDescriptor {
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
+  // Whether it can project an event out of order, copied from its
+  // declaration (ProjectorDecl.accepts_resequenced): a resequenced replay
+  // of its letter is handed to it only when set (decision 14.168;
+  // docs/design/event-receivers.md §4.1).
+  bool accepts_resequenced = 2;
 }
 
 // A component's state message, as the business-blind coordinator needs it:

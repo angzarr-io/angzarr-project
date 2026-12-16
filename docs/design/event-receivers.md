@@ -130,23 +130,31 @@ already past the trigger) is RESEQUENCED when it is replayed: its event is
 validated against the receiver's current state and then reattempted as a
 new input on that state, the position left where it is.
 
-Validation, before anything runs, in order; the first that fails records
-the replay FAILED with its key as the why, delivers nothing, and leaves
-the letter as it was:
+**The warning.** Every resequenced replay, of any kind, is recorded with
+REPLAY_WARNING_RESEQUENCED (DeadLetterReplay.warnings), set when it is
+requested, so it is in the replay's answer (ReplayDeadLetterResponse) and
+in the letter's record: its event is handled out of order, on state that
+has moved since, and the operator who asks for it is responsible for what
+it does. A replay at the position carries no warning.
+
+Validation, before anything runs, in order; the first check that fails
+records the replay FAILED with its key as the why, delivers nothing, and
+leaves the letter as it was:
 
 ```text
   receiver   the letter's component runs, with its kind
              (ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN, §7 of
              dead-letters.md);
-  kind       the receiver is a policy or a process manager: a projector's
-             letter is never resequenced
-             (ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check
-             "projector");
-  stream     the stream is not parked by another letter, since the
-             reattempt would run ahead of the event that parks it (the
-             same key, check "parked"); it was not purged past the event
-             (check "purged"); its edition has not ended
-             (ANGZARR_REASON_EDITION_ENDED);
+  kind       the receiver is a policy or a process manager, or a projector
+             whose descriptor declares accepts_resequenced
+             (ProjectorDecl.accepts_resequenced, copied into
+             ProjectorDescriptor); a projector that does not is
+             ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check "projector";
+  stream     it was not purged past the event (the same key, check
+             "purged"); its edition has not ended
+             (ANGZARR_REASON_EDITION_ENDED); and it is not parked by
+             another letter, which does not fail the replay but HOLDS it
+             (§4.2);
   payload    the event decodes and upcasts under the receiver's current
              upcaster (ANGZARR_REASON_PAYLOAD_UNDECODABLE);
   state      a process manager's start rule on the instance as it is now
@@ -154,35 +162,85 @@ the letter as it was:
              instance is ANGZARR_REASON_PM_NO_INSTANCE.
 ```
 
-The reattempt, per kind:
+**The reattempt is the pipeline's own path for input that was decided
+against no particular head.** No new mechanism: a resequenced event is
+an input with no expected sequence, and the pipeline already decides
+such an input on current state and re-runs it on the new head when it
+loses the race at the append (pipeline.md §4; the race re-run cap,
+decision 14.84). The conflict modes (STRICT, AGGREGATE_HANDLES,
+COMMUTATIVE; pipeline.md §5, decision 14.122) are not that path and do
+not apply: they judge a client's expected sequence ("I decided having
+seen version N") against the head, and a resequenced event carries none,
+since its receiver never decided on any version of its own stream; a
+process manager's input is a fact, which has no Handling and no conflict
+mode, and the generator refuses a mode on a process manager (decision
+14.122). Per kind:
 
 ```text
-  process    a RecordTrigger wrapping the letter's event, decided by the
-  manager    pipeline on the instance's current state (its head, its
-             newest snapshot, or the cached state), the deduplication by
-             position skipped since the replay's record does it; its
-             write holds its events (EventCause naming the letter's
-             event), its outputs and the replay's record, on condition
-             of the head it loaded. The position is not written.
-  policy     its React, handed a book of the letter's event alone, now;
-             its outputs' ids derive from (the event, the policy, index)
-             as the first attempt's would have, so a destination that
-             already holds one answers it DUPLICATE. Its outputs and the
+  process    a RecordTrigger wrapping the letter's event, recorded as any
+  manager    fact is (pipeline.md §4, §7): decided on the instance's
+             current state (its head, its newest snapshot, or the cached
+             state), appended at the head it loaded, a lost race re-run
+             on the new head under the race re-run cap. Only the
+             deduplication by position is skipped, since the replay's
+             record does it. Its write holds its events (EventCause
+             naming the letter's event), its outputs and the replay's
+             record; the position is not written.
+  policy     stateless, so there is no head to decide on: its React,
+             handed a book of the letter's event alone, now. Its outputs'
+             ids derive from (the event, the policy, index) as the first
+             attempt's would have, so a destination that already holds
+             one answers it DUPLICATE; each is sent as any policy output
+             is, a command with no Handling decided on its destination's
+             current state by the same path. Its outputs and the
              replay's record are one outbox write; the position is not
              written.
-  projector  never: a projector owns its read model and its state, which
-             the coordinator cannot see or validate, and a projector
-             already past the event applies a result only if its sequence
-             is newer than the one it holds (decision 14.138, P1), so
-             handing it back would be ignored or would overwrite newer
-             state. Its letter is cleared by deleting it, or by rebuilding
-             the projection.
+  projector  declaring accepts_resequenced: Project, handed a book of the
+             letter's event alone with ProjectRequest.resequenced set.
+             The projector owns its read model and its state, which the
+             coordinator cannot see or validate; by declaring, it
+             undertakes to apply an event older than those it has
+             projected (it otherwise applies a result only if it is newer
+             than what it holds, decision 14.138, P1). Its answer may
+             carry a preview (ProjectResponse.preview), its own account
+             of the change in its own form, opaque to angzarr, kept in
+             the replay's record (DeadLetterReplay.preview) for the
+             operator. The replay's record is written when the projector
+             answers; the position is not written. Not declaring: the
+             letter is cleared by deleting it, or by rebuilding the
+             projection.
 ```
 
 A reattempt that fails is recorded FAILED with its failure as the why,
 the letter kept unchanged (keep-first, dead-letters.md §7); it parks
-nothing and halts nothing, since the position was never at it. A second
-replay after one recorded APPLIED or DUPLICATE is recorded DUPLICATE (§4).
+nothing and halts nothing, since the position was never at it. A process
+manager's reattempt at the race re-run cap is recorded FAILED
+ANGZARR_REASON_RETRY_CAP_EXHAUSTED. A second replay after one recorded
+APPLIED or DUPLICATE is recorded DUPLICATE (§4).
+
+### 4.2 A resequenced replay held by a park
+
+A resequenced replay of a stream another letter parks would run ahead of
+the event that parks it, so it is HELD, as a suspension holds a replay
+(§2, step 1), never failed:
+
+- **Recorded.** The replay is recorded PENDING when it is asked for, its
+  warning set and DeadLetterReplay.held_by naming a letter that parks the
+  stream (the oldest in the mark); the admin answer is that record. The
+  record is in the store, so a hold survives a restart.
+- **Released.** When the stream's park mark becomes empty (§5), the
+  stream is caught up from its position first, so the events dropped
+  while it was parked are handled in order, and then the held replays
+  run, oldest request first (replayed_at, then letter id), each
+  validated again (§4.1) on the state the catch-up left and recorded
+  then; held_by is cleared as each runs. A catch-up that parks the
+  stream again holds them still, held_by naming the new letter.
+- **One per letter.** A letter has at most one held replay: asking again
+  while one is held answers that record and records nothing new.
+  Deleting a letter drops its held replay. A held replay is not a letter
+  in the park mark and releases nothing.
+- **Suspended as well.** A suspension of the stream holds the release's
+  catch-up and the held replays alike until its resume (§5).
 
 Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)
@@ -215,8 +273,9 @@ other.
   mark is empty the stream is released: the coordinator catches it up at
   once from its position, that one stream (decision 14.166's catch-up), so
   the events dropped while it was parked are read again from the store
-  and handed in order. A suspension of the stream holds that catch-up
-  until its resume.
+  and handed in order, and then the resequenced replays it held run
+  (§4.2). A suspension of the stream holds that catch-up until its
+  resume.
 - **Two letters, one stream.** A stream can be parked by more than one
   letter (a refusal callback failing for a command of an earlier trigger
   while the stream is parked); it stays parked until the mark is empty.

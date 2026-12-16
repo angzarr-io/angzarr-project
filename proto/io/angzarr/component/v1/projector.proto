@@ -23,9 +23,19 @@ service ProjectorService {
 // cross-stream order.
 message ProjectRequest {
   io.angzarr.v1.EventBook events = 1;
+  // Set when the book is a resequenced replay: one event below the
+  // projector's position, handed out of order, behind events it has
+  // already projected. Only a projector declaring accepts_resequenced is
+  // handed one (decision 14.168; docs/design/event-receivers.md §4.1).
+  bool resequenced = 2;
 }
 
 // What Project answers: the projection.
 message ProjectResponse {
   google.protobuf.Any projection = 1;
+  // Optional: the projector's own account of the change the book made, in
+  // whatever form it chooses, opaque to angzarr. Kept only for a
+  // resequenced replay, in that replay's record, for the operator
+  // (DeadLetterReplay.preview; decision 14.168).
+  google.protobuf.Any preview = 2;
 }
