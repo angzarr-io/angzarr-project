@@ -6087,6 +6087,8 @@ shared 14.112 with the licence was renumbered 14.114.)
   refused until they are cleared (open question, see the design, section 4).
 - **Scenarios.** C-0883 to C-0893 (`wire_versioning.feature`).
 
+> **Amended (the owner's ruling, 2026-12-16):** the gate's (a) also refuses a removed or renamed message, enum, service or RPC: a type name is wire, since `Any` carries it in its `type_url`, and `WIRE_JSON` holds no delete rule (a rename, a delete and an add, passed it). `proto/buf.yaml`'s `breaking.use` is `WIRE_JSON` with `PACKAGE_MESSAGE_NO_DELETE`, `PACKAGE_ENUM_NO_DELETE`, `PACKAGE_SERVICE_NO_DELETE` and `RPC_NO_DELETE`; such a break is admitted only by moving the baseline with a dated draft. `wire-versioning.md` §5.
+
 ## Corrections
 
 Facts the earlier passes or the design note got wrong:

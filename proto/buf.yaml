@@ -35,6 +35,17 @@ lint:
 # the baseline with a new dated draft. From 1.0, every removed field number
 # and name, and every removed enum value, is reserved in the change that
 # removes it.
+#
+# Type names are wire too: events and snapshots are stored as Any, whose
+# type_url names the message, so a removed or renamed (deleted and added)
+# message, enum, service or RPC is refused beside WIRE_JSON, which holds
+# no delete rule. The package-level rules, so a move between files of one
+# package stays legal. A break is admitted only by moving the baseline with
+# a dated draft (decision 14.113; docs/design/wire-versioning.md section 5).
 breaking:
   use:
     - WIRE_JSON
+    - PACKAGE_MESSAGE_NO_DELETE
+    - PACKAGE_ENUM_NO_DELETE
+    - PACKAGE_SERVICE_NO_DELETE
+    - RPC_NO_DELETE
