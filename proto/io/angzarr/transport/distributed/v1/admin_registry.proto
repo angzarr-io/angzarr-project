@@ -1,0 +1,113 @@
+// The admin application's registry (decision 14.167): each component of a
+// distributed deployment registers its admin address with the admin
+// application at its start and keeps the registration on a lease it
+// renews; the admin application learns the admin services the component
+// serves through gRPC server reflection (grpc.reflection.v1.ServerReflection)
+// and forwards an authenticated, authorized human's admin call to it.
+// Registration, the lease, reflection, forwarding, authorization and the
+// failures: docs/design/admin.md. An admin registration is not a
+// component's registration with its coordinator (a descriptor held,
+// docs/design/component-registration.md §4): it is always called the admin
+// registration.
+
+syntax = "proto3";
+
+package io.angzarr.transport.distributed.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// ----- RegisterAdmin ----------------------------------------------------
+
+// One instance of a component, registering or renewing its admin
+// registration (docs/design/admin.md §2.2). The same request both
+// registers and renews: one the admin application holds no live lease for
+// is registered anew, its services read by reflection first.
+message RegisterAdminRequest {
+  // The component's registered name (its descriptor's), globally unique.
+  string component = 1;
+  // Its kind; never COMPONENT_KIND_UNSPECIFIED or COMPONENT_KIND_UPCASTER
+  // (an upcaster sidecar is part of its component and registers nothing).
+  io.angzarr.v1.ComponentKind component_kind = 2;
+  // The instance's admin address: a gRPC target (gRPC Name Resolution,
+  // e.g. "dns:///order-coordinator:9091") at which it serves its admin
+  // services, grpc.health.v1.Health and grpc.reflection.v1.ServerReflection,
+  // reachable from the admin application.
+  string admin_address = 3;
+  // This instance, minted (UUIDv7) at its start and kept until it stops:
+  // a restarted instance is a new one, so its services are read again.
+  io.angzarr.v1.UUID instance = 4;
+}
+
+// An instance's admin registration as the admin application holds it.
+message AdminRegistration {
+  string component = 1;
+  io.angzarr.v1.ComponentKind component_kind = 2;
+  string admin_address = 3;
+  io.angzarr.v1.UUID instance = 4;
+  // The services the admin application learned by reflection when the
+  // instance registered, by fully-qualified name, in name order;
+  // grpc.reflection.v1.ServerReflection itself is not listed.
+  repeated string services = 5;
+  // When the instance registered (not when it last renewed).
+  google.protobuf.Timestamp registered_at = 6;
+  // When the lease ends unless renewed first; then the registration is
+  // dropped.
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+// The registration as held, and its lease.
+message RegisterAdminResponse {
+  AdminRegistration registration = 1;
+  // How long the registration lasts unrenewed: the admin application's
+  // configuration (default 30 s). The instance renews at a third of it.
+  google.protobuf.Duration lease = 2;
+}
+
+// ----- DeregisterAdmin --------------------------------------------------
+
+// An instance leaving at its stop (docs/design/admin.md §2.4).
+// Idempotent: an instance not registered is a success.
+message DeregisterAdminRequest {
+  string component = 1;
+  io.angzarr.v1.UUID instance = 2;
+}
+
+// ----- ListAdminRegistrations -------------------------------------------
+
+// Every live admin registration; it takes nothing. A deployment's
+// components are few, so the list is not paged.
+message ListAdminRegistrationsRequest {}
+
+// The live registrations, ordered by component name, then instance.
+message ListAdminRegistrationsResponse {
+  repeated AdminRegistration registrations = 1;
+}
+
+// ----- Service ----------------------------------------------------------
+
+// Served by the admin application. RegisterAdmin and DeregisterAdmin are a
+// framework component's (its mTLS identity, docs/design/distributed-transport.md
+// §1); any other caller is PERMISSION_DENIED. ListAdminRegistrations is a
+// human's, authorized as every forwarded call is (docs/design/admin.md §2.6).
+service AdminRegistryService {
+  // Register or renew one instance's admin registration.
+  rpc RegisterAdmin(RegisterAdminRequest) returns (RegisterAdminResponse);
+
+  // Drop one instance's admin registration at once.
+  rpc DeregisterAdmin(DeregisterAdminRequest) returns (google.protobuf.Empty);
+
+  // The live admin registrations, for an operations console.
+  rpc ListAdminRegistrations(ListAdminRegistrationsRequest) returns (ListAdminRegistrationsResponse) {
+    option (google.api.http) = {get: "/v1/admin/registrations"};
+  }
+}

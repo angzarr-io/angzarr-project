@@ -8003,6 +8003,8 @@ DLQ admin's paths.
   (`retry_count`, `occurred_at`) probably not data to persist at all: a
   candidate future change, already filed as a task.
 
+> **Amended by 14.167 (ruled 2026-12-16):** the two admin rulings recorded here are normative: an admin permission (`AdminOp`) is an open name, and no admin caller is admitted for its network. In a distributed deployment the admin application authenticates every human (a bearer token or a client certificate) and a component's admin server admits only the admin application's identity; in angzarr-embedded the admin surface is an internal API the host calls, and the host authorizes its own users (`admin.md`). A1's "every runtime ... serves it, angzarr-embedded included" reads "provides it": in process in angzarr-embedded, on its admin address in a coordinator.
+
 **14.163 The owner's ruling, 2026-12-14: a handler's own failure is
 skipped, parked or halted; bad parsing and a destination's failure always
 move past; only the runtime answers INVALID_ARGUMENT and ABORTED; an
@@ -8284,6 +8286,8 @@ and a process manager's like setting.
 > **Amended by 14.164 (ruled 2026-12-15):** halts, their resumes, suspensions and their resumes, and replay records are operational runtime state, kept beside positions and dead letters, never events in an aggregate's stream; export and import carry them. `bus-interface.md` §6's HALT names ResumeHalt as a release, with §6.1.
 
 > **Amended by 14.165 (ruled 2026-12-15):** ResumeHalt is dropped, with `ANGZARR_REASON_HANDLER_NOT_HALTED` (101) and "The park bound after a resume": a halt clears itself once every letter holding it is cleared, and no operator resumes it. "What releases a halt" is the letters alone. The halted mark is the runtime's memory, re-derived at a restart from the letters that hold the handler (under PARK, halted if they number more than the park bound; under HALT, if any remains), so a restart with 1 to `park_bound` letters left lifts a park-bound halt early. The admin operations are three; the keys after 101 are renumbered 101 to 103. "Clearing letters never lifts it, nor a replay, nor `ResumeHalt`" reads without `ResumeHalt`. A suspension is kept in the runtime's operational store, beside positions.
+
+> **Amended by 14.167 (ruled 2026-12-16):** the admin operations' RPCs are placed: `SuspensionAdminService` (`SuspendStream`, `SuspendAggregate`, `ResumeSuspension`), its semantics, permissions and keys as here, a malformed request `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID` (108). An unset component is every handler in angzarr-embedded, and its own in a coordinator, which runs one.
 
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
@@ -8737,3 +8741,156 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
   to C-1219 (`catch_up.feature`), C-1220 (`subscriptions.feature`) and
   C-1221 (`readiness.feature`) added. C-0959, C-0960 and C-0616 hold
   unchanged.
+
+> **Amended by 14.167 (ruled 2026-12-16):** the admin application, how components register with it and who calls the readiness admin's ListBehindStreams and CatchUp are decided: a human calls them through the admin application, which forwards them to the receiver's coordinator; in angzarr-embedded the host calls them in process (`admin.md`).
+
+**14.167 The owner's rulings, 2026-12-16: the admin application, the
+internal admin API, the suspension and republish RPCs.** Follows 14.166,
+which left the admin application, how components register with it and
+who calls a component's admin RPCs to a decision of their own. Amends
+14.162 (its two admin rulings, `AdminOp` and the token gate, made
+normative), 14.163 (bus-interface.md §6.1: the RPCs placed), 14.132 and
+14.162 A1 (in angzarr-embedded the admin is an internal API the host
+calls) and bus-interface.md §16.10 (the republish's proto, from the
+backlog). The rulings, as relayed on 2026-12-16, not quoted:
+- **Distributed: an admin application of its own.** The admin
+  application runs as its own application and container. At its start
+  each component registers with it, giving its name, its kind and its
+  admin address. The admin application learns which admin services a
+  component serves through gRPC server reflection
+  (`grpc.reflection.v1.ServerReflection`), the standard way; the
+  registration carries no list of services. A human's admin call goes
+  through the admin application, which authenticates and authorizes the
+  human and forwards the call to the registered component; a component's
+  admin address need be reachable only from the admin application.
+- **Embedded: an internal API.** angzarr-embedded has no admin
+  application: the admin is an internal API the host calls directly.
+- **Scope.** Through the admin surface: the triggered catch-up and the
+  behind-streams diagnostic (14.166), dead-letter list, replay and delete,
+  readiness, the republish of events, and the suspension operations
+  §6.1 defined, whose RPCs are now specified; and, in angzarr-embedded,
+  the replay of a bus-served handler's dead letters, which today fails
+  receiver unknown.
+- **Standards first.** grpc.health.v1.Health where health is meant;
+  nothing parallel where a gRPC standard exists.
+
+What this decision draws from them (docs/design/admin.md):
+- **The admin surface** is each component's set of admin operations, by
+  service and method, each with a permission, an open name (`AdminOp`):
+  the DLQ admin, the readiness admin, `SuspensionAdminService` (new),
+  `StreamAdminService` (new), the edition admin, grpc.health and the
+  admin application's own listing. A method with no permission mapped is
+  denied. Who called goes to the security log only.
+- **Registration.** `AdminRegistryService.RegisterAdmin` (component,
+  kind, admin address, an instance id minted at the start): per
+  instance, so replicas register apart; only a framework component's
+  mTLS identity may call it. Called the admin registration, never
+  "registration" alone, which stays the coordinator's descriptor held.
+- **Reflection.** When an instance registers anew, the admin application
+  calls `ServerReflectionInfo` `list_services` at its admin address
+  before answering; an address that does not answer is
+  `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED` and the instance retries
+  on gRPC's connection backoff. Read once per instance id: a restarted
+  instance has a new id. The admin application serves reflection of the
+  union it forwards, so a console decodes every answer.
+- **Liveness of a registration: a lease.** RegisterAdmin is also the
+  renewal; the lease is the admin application's configuration (30 s by
+  default), renewed every third of it on the host's timer, dropped when
+  it lapses; a stopping instance calls `DeregisterAdmin`. Chosen over the
+  admin application watching each instance with grpc.health.v1 because
+  a watch is the admin application's memory: after its restart no
+  component knows to register again, since components register at their
+  start. A lease re-fills a restarted admin application with the next
+  renewals, drops a component that went away, needs no store in the
+  admin application and no RPC but the registration itself. Health stays
+  health's: grpc.health.v1.Health is forwarded like any admin service.
+- **Forwarding.** The target is request metadata,
+  `angzarr-admin-component` and optionally `angzarr-admin-instance`, so
+  the forwarded message is the component's own request, unchanged; the
+  method, deadline, cancellation and streams are forwarded; an unnamed
+  instance is any live one serving the service, passed over only if it
+  did not take the call; the component's status, key and messages come
+  back unchanged. The human's credentials and the target keys are not
+  forwarded.
+- **Authentication and authorization at the admin application.** A
+  bearer token (RFC 6750) from the deployment's identity provider, or a
+  client certificate; none valid is UNAUTHENTICATED, the status alone;
+  a method not granted is PERMISSION_DENIED, the status alone (14.143).
+  No caller is trusted for its network. A component's admin server
+  serves its admin services, grpc.health and reflection on an admin
+  address of its own, takes calls only under the admin application's
+  identity, and does not authorize the human again.
+- **The suspension RPCs.** `SuspensionAdminService` with
+  `SuspendStream`, `SuspendAggregate` (each answering core's new
+  `Suspension`) and `ResumeSuspension` (Empty), at
+  `/v1/admin/suspensions:suspend-stream`, `:suspend-aggregate` and
+  `:resume`; §6.1's semantics, permissions and keys unchanged. An unset
+  component is every handler in angzarr-embedded and, in a coordinator
+  that runs one, its own. Not on `ReadinessAdminService`, for 14.163's
+  reason: that service reads, and these change what runs.
+- **Republish.** `StreamAdminService.Republish`, §16.10's republish from
+  a point, on the aggregate's coordinator as decided there: one stream or
+  every stream of an aggregate in one edition, from a sequence to an end
+  or the head, a stream at a time within the publish credit, streaming
+  `StreamRepublish` per stream with its progress. A service of its own
+  because it is served on the admin address with the other admin
+  services, never on `CommandHandlerCoordinatorService`'s address beside
+  commands.
+- **Embedded.** The admin surface is the runtime's internal API, the same
+  operations, answers and keys, for every component it runs; the host is
+  the caller and authorizes its own users. A dead letter of a handler the
+  application serves on its bus is replayed through that subscription,
+  as an inline handler's is; RECEIVER_UNKNOWN only when no component of
+  that name and kind runs in either mode.
+- **Where the admin application's protos live.** In the distributed
+  transport's package, beside the admin services it forwards: the admin
+  application exists only there, angzarr-embedded has none, and one
+  service and six keys need no package of their own (14.64).
+- **The keys.** Core, appended: `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`
+  (108, INVALID_ARGUMENT, `field`), `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
+  (109, INVALID_ARGUMENT, `field`) and
+  `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED` (110,
+  FAILED_PRECONDITION, `aggregate`). Distributed, appended:
+  `DISTRIBUTED_REASON_ADMIN_TARGET_MISSING` (5, INVALID_ARGUMENT),
+  `..._ADMIN_TARGET_UNREGISTERED` (6, NOT_FOUND, `component`),
+  `..._ADMIN_SERVICE_NOT_SERVED` (7, UNIMPLEMENTED, `component`,
+  `service`), `..._ADMIN_TARGET_UNREACHABLE` (8, UNAVAILABLE,
+  `component`), `..._ADMIN_REGISTRATION_INVALID` (9, INVALID_ARGUMENT,
+  `field`) and `..._ADMIN_REFLECTION_FAILED` (10, UNAVAILABLE,
+  `component`, `admin_address`). None is ever a dead letter's reason.
+- Not a lease-free registration with the admin application's health
+  watch, for the restart above. Not a hand-kept list of services in the
+  registration: the owner's ruling, and reflection already answers it.
+  Not a typed proxy per admin service with the target as a request
+  field: the DLQ admin's requests name no component, and a generic
+  forward by metadata takes any admin service an application adds
+  without a change to the admin application. Not authorization in each
+  component: one place grants permissions, and the human's credential
+  never spreads past it.
+- Cost: every distributed component serves a second, admin, address with
+  reflection and health on it, and renews a lease on its host's timer;
+  a deployment runs and secures one more application, and issues it the
+  identity every admin server admits; the admin application is in the
+  path of every admin call, so while it is down no human admin call is
+  made (the components run on, unaffected); a suspension of every
+  handler is a call per handler in a distributed deployment.
+- Aligns with: gRPC server reflection (grpc/grpc
+  doc/server-reflection.md) and its use by grpcurl and Postman to
+  discover services; Kubernetes' `Lease` and etcd's lease keep-alive for
+  liveness by renewal; Consul's and Eureka's registration with a
+  TTL renewed by its holder; Envoy's and the Kubernetes API server's
+  pattern of one authenticating, authorizing front that forwards to
+  backends reachable only from it; Kubernetes' `kubectl proxy` and API
+  server proxy, which forward to a named target (knowledge, not
+  re-verified).
+- Consequences: wire additive (three services, one core message, nine
+  keys appended; no field or value renumbered): `admin_registry.proto`,
+  `suspension_admin.proto` and `stream_admin.proto` (new),
+  `types.proto` (`Suspension`), both `reasons.proto` files and their
+  `reasons.en-US.ftl`, `scripts/check_reason_keys.py` and its test.
+  `admin.md` (new); `bus-interface.md` §6.1 and §16.10 and its backlog,
+  `readiness-admin.md`, `dlq-admin.md` (its opening, §1 and §4),
+  `component-registration.md` §4, `health.md` §1, `distributed-transport.md`,
+  `reason-keys.md` §10.69 to §10.71 and §12.5 to §12.10, and the README's
+  package list. 14.162, 14.163 and 14.166 marked amended. Scenarios
+  C-1222 to C-1229 (`admin.feature`) added.

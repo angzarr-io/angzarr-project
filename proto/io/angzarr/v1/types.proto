@@ -863,4 +863,18 @@ message RuntimeReadiness {
   // STOPPING.
   repeated RuntimeFailure failures = 2;
 }
+
+// An operator's suspension of event handlers at one stream or a whole
+// aggregate (decision 14.163; docs/design/bus-interface.md §6.1), as
+// SuspensionAdminService answers it (decision 14.167). Kept as the
+// runtime's operational state, never an aggregate's event (decision
+// 14.165).
+message Suspension {
+  // The event handler suspended, by its registered name; empty: every
+  // event handler that reads `aggregate`.
+  string component = 1;
+  string aggregate = 2;
+  // The root suspended, in every edition; unset: the whole aggregate.
+  UUID root = 3;
+}
 // endregion

@@ -142,3 +142,6 @@ ANGZARR_REASON_STORE_DAMAGED = the event store is damaged: an operator must repa
 ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = the { $component_kind } "{ $component }" receives no events, so it holds no positions to compare or catch up
 ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to compare or catch up
 ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = the request's { $field } is missing or malformed
+ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = the suspension request's { $field } is missing or malformed
+ANGZARR_REASON_REPUBLISH_REQUEST_INVALID = the republish request's { $field } is missing or malformed
+ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED = this runtime does not own the events of aggregate "{ $aggregate }": republish them at that aggregate's coordinator

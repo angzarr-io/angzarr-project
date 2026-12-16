@@ -898,4 +898,30 @@ enum AngzarrReason {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
+  // Raised by the runtime's admin operations.
+  // SuspendStream, SuspendAggregate or ResumeSuspension given a request
+  // field (`field`) that is missing or malformed: no aggregate, a stream
+  // with no root, a root not 16 bytes, a component set empty.
+  // docs/design/reason-keys.md §10.69.
+  ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = 108 [(reason) = {
+    args: ["field"]
+    grpc_status: INVALID_ARGUMENT
+  }];
+  // Raised by the runtime's admin operations.
+  // Republish given a request field (`field`) that is missing or
+  // malformed: no aggregate, no from_sequence, a root not 16 bytes, an
+  // edition set empty, a to_sequence below from_sequence.
+  // docs/design/reason-keys.md §10.70.
+  ANGZARR_REASON_REPUBLISH_REQUEST_INVALID = 109 [(reason) = {
+    args: ["field"]
+    grpc_status: INVALID_ARGUMENT
+  }];
+  // Raised by the runtime's admin operations.
+  // Republish of an aggregate (`aggregate`) whose events the runtime does
+  // not own: a coordinator of another aggregate, or an aggregate the
+  // application does not register. docs/design/reason-keys.md §10.71.
+  ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED = 110 [(reason) = {
+    args: ["aggregate"]
+    grpc_status: FAILED_PRECONDITION
+  }];
 }
