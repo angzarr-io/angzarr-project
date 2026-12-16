@@ -55,6 +55,12 @@ each under a name of its own.
   Kubernetes gRPC probe with no `service` (`+default=""`). So a load
   balancer or client left on its default stops sending to a drained
   runtime.
+- **Served on the admin address too.** A distributed component serves
+  grpc.health.v1.Health with these statuses on its admin address as
+  well, where the admin application forwards a console's Check and Watch
+  to it ([admin.md](admin.md) §2.7; decision 14.167). Whether the admin
+  application holds a component's admin registration is its lease's,
+  never a status (§2.4 there).
 - **Per component, `ComponentReadiness`, which never drains.**
   DEGRADED, UNDELIVERED, HALTED and SUSPENDED are one component's
   conditions ([bus-interface.md](bus-interface.md) §2.3) and touch no

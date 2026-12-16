@@ -50,7 +50,10 @@ address.
 The component is registered with its coordinator while the coordinator
 holds its descriptor from the business process's last successful Describe.
 "Registered", "the registration" and "the registered version" elsewhere in
-the protos mean exactly that.
+the protos mean exactly that. A component's registration with the admin
+application, which names its admin address, is another thing, always
+called the admin registration ([admin.md](admin.md) §2.2; decision
+14.167).
 
 **When.** The coordinator calls Describe when it first connects to the
 business process, and again every time its channel to the business

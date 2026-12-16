@@ -1,9 +1,12 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163 and 14.165). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165 and 14.167). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
-The Dead Letter Queue admin service serves the `angzarr-status`
-operations console. It reads, replays and deletes the dead letters the
+The Dead Letter Queue admin service serves an operations console
+(`angzarr-status`), which calls it through the admin application in a
+distributed deployment; angzarr-embedded provides it as its internal
+admin API, which its host calls in process ([admin.md](admin.md); decision
+14.167). It reads, replays and deletes the dead letters the
 distributed transport's DLQ publishers persist: each a
 DeadLetterEnvelope (dead_letter.proto; docs/design/distributed-transport.md
 §5) around core's AngzarrDeadLetter (io/angzarr/v1/types.proto;
@@ -29,7 +32,8 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
                     a filter or page token that does not parse
   PERMISSION_DENIED a caller not allowed the call, on any method, as
                     every denied call is answered (decision 14.143;
-                    EndEdition's, edition-meta-events.md §5)
+                    EndEdition's, edition-meta-events.md §5); its
+                    permissions are admin.md §1's
 ```
 
 (io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md)
@@ -142,7 +146,11 @@ entry of any age replays safely.
 
 Event entries (rejected_events). Re-delivered to the one component that
 failed (AngzarrDeadLetter.source_component), never re-published to every
-subscriber.
+subscriber. In angzarr-embedded that component is reached whether the
+runtime runs it inline or a bus subscription of the application serves
+it: a bus-served handler's replay is handed through the subscription
+serving it, as that serve hands an event (decision 14.167;
+[admin.md](admin.md) §3).
 
 A letter that holds its handler (decision 14.163;
 [bus-interface.md](bus-interface.md) §6): an event or refusal entry
@@ -178,7 +186,7 @@ FAILED with the key as answered, the entry kept for another replay.
 
 A receiver that is not running (decision 14.162). An event or refusal
 entry whose source_component (with its source_component_kind) no
-running component is, a component removed or renamed since the letter
+running component is, inline or served by a bus subscription, a component removed or renamed since the letter
 was kept, has nowhere to go: nothing is delivered, and the replay is
 recorded FAILED with ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN as its
 why (args `component` and `component_kind`, the letter's). The call

@@ -950,6 +950,31 @@ missing or malformed: no component, no scope, a stream with no aggregate
 or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5 and
 §6). INVALID_ARGUMENT. Never a dead letter's reason. Decision 14.166.
 
+### 10.69 `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`
+
+SuspendStream, SuspendAggregate or ResumeSuspension given a request
+field (`field`, its name) missing or malformed: no aggregate, a
+SuspendStream with no root, a root not 16 bytes, a component set but
+empty ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
+letter's reason. Decision 14.167.
+
+### 10.70 `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
+
+Republish given a request field (`field`, its name) missing or
+malformed: no aggregate, no `from_sequence`, a root not 16 bytes, an
+edition set but empty, a `to_sequence` below `from_sequence`
+([admin.md](admin.md) §5). INVALID_ARGUMENT. Never a dead letter's
+reason. Decision 14.167.
+
+### 10.71 `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED`
+
+Republish of an aggregate (`aggregate`) whose events the runtime does
+not own: a distributed coordinator of another aggregate, or an
+aggregate angzarr-embedded's application does not register
+([admin.md](admin.md) §5). FAILED_PRECONDITION: republish at the
+aggregate's own coordinator. Never a dead letter's reason. Decision
+14.167.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
@@ -1028,7 +1053,10 @@ bytes (decision 14.157).
 
 DistributedReason (decision 14.64): what only a distributed coordinator
 raises, for registration by Describe, a standalone query server and the
-bus's claim check, and for DlqAdminService.
+bus's claim check, and for DlqAdminService; and what the admin
+application raises (§12.5 to §12.10, decision 14.167), before it
+forwards anything: a forwarded call's own failure comes back as the
+component answered it.
 
 ### 12.1 `DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED`
 
@@ -1069,6 +1097,52 @@ for it filled and it was dropped. No args. The call ends
 RESOURCE_EXHAUSTED. Class: by its status. The drop is lossless: the
 subscriber subscribes again from its own cursors. Not a dead letter's
 reason: nothing is queued for a subscriber. (Decision 14.134.)
+
+### 12.5 `DISTRIBUTED_REASON_ADMIN_TARGET_MISSING`
+
+A human's admin call to the admin application whose metadata names no
+component (`angzarr-admin-component`; [admin.md](admin.md) §2.5). No
+args. INVALID_ARGUMENT; nothing is forwarded. (Decision 14.167.)
+
+### 12.6 `DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED`
+
+An admin call naming a component (`component`) of which the admin
+application holds no live admin registration, or no live instance of
+the id named: never registered, its leases lapsed, or deregistered
+([admin.md](admin.md) §2.4 and §2.5). NOT_FOUND; nothing is forwarded.
+(Decision 14.167.)
+
+### 12.7 `DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED`
+
+An admin call to a service (`service`, its fully-qualified name) that no
+live instance of the component (`component`) serves, as reflection
+answered when each registered ([admin.md](admin.md) §2.3 and §2.5).
+UNIMPLEMENTED; nothing is forwarded. (Decision 14.167.)
+
+### 12.8 `DISTRIBUTED_REASON_ADMIN_TARGET_UNREACHABLE`
+
+An admin call that no live instance of the component (`component`) took
+at its admin address: each was unavailable before the call was
+delivered ([admin.md](admin.md) §2.5). UNAVAILABLE, retryable: the call
+was not delivered, so it may be sent again. A call delivered and then
+failed is answered as the component failed it, never this key.
+(Decision 14.167.)
+
+### 12.9 `DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID`
+
+A RegisterAdmin request field (`field`, its name) missing or malformed:
+no component, a kind unspecified or an upcaster's, an admin address that
+is no gRPC target, an instance not 16 bytes, or a kind unlike the
+component's other live instances' ([admin.md](admin.md) §2.2).
+INVALID_ARGUMENT; nothing is registered. (Decision 14.167.)
+
+### 12.10 `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED`
+
+A RegisterAdmin of a component (`component`) whose admin address
+(`admin_address`) did not answer gRPC server reflection's
+`list_services` ([admin.md](admin.md) §2.3). UNAVAILABLE, retryable:
+nothing is registered, and the instance registers again on gRPC's
+connection backoff. (Decision 14.167.)
 
 ## 13. Core keys raised by the generator
 

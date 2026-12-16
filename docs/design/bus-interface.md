@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -605,12 +605,16 @@ last divergence of its policy path, closed by the owner.
 
 ### 6.1 Suspension: the operator's commands
 
-Decision 14.163. Three admin operations every runtime provides. Their
-semantics, permissions and keys are normative here; the RPC that carries
-each, and the admin service it joins, are the admin API's design, which
-is deferred. A caller not allowed one is answered PERMISSION_DENIED, the
-status alone (decision 14.162, A3); a component the runtime does not run,
-NOT_FOUND `ANGZARR_REASON_COMPONENT_NOT_FOUND`.
+Decision 14.163. Three admin operations every runtime that runs an
+event handler provides. Their semantics, permissions and keys are
+normative here; the RPCs that carry them are `SuspensionAdminService`'s
+(`SuspendStream`, `SuspendAggregate`, `ResumeSuspension`; decision
+14.167, [admin.md](admin.md) §4), called through the admin application
+in a distributed deployment and in process by angzarr-embedded's host.
+A caller not allowed one is answered PERMISSION_DENIED, the status alone
+(decision 14.162, A3); a component the runtime does not run, NOT_FOUND
+`ANGZARR_REASON_COMPONENT_NOT_FOUND`; a malformed request,
+INVALID_ARGUMENT `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`.
 
 ```text
   SuspendStream(component?, aggregate, root)
@@ -623,7 +627,8 @@ NOT_FOUND `ANGZARR_REASON_COMPONENT_NOT_FOUND`.
 **SuspendStream and SuspendAggregate** put a suspension in place: one
 stream (an aggregate's root, in every edition) or a whole aggregate
 (every stream of the domain), for one event handler, named, or, with no
-component, for every event handler that reads it. A handler is
+component, for every event handler that reads it (in a distributed
+coordinator, which runs one, its own). A handler is
 suspended on a stream while any suspension covers it. A suspension
 already in place is answered success, unchanged. An aggregate the
 handler (or, with no component, any event handler) does not read:
@@ -2013,7 +2018,8 @@ gap of 150 events within a credit of two.
 ### 16.10 Direct send, and republishing from a point
 
 Two more ways for missing events to reach a hub. Both are specification;
-their protos are in the Backlog (below), none committed.
+the direct send's proto is in the Backlog (below), the republish's is
+`stream_admin.proto` (decision 14.167).
 
 **`EventStreamService.Subscribe` is outside the bus** (the owner's
 ruling). The bus does not use it: not as a transport, not as a recovery
@@ -2034,7 +2040,7 @@ the fill applies them in order, drops what is below the mark, recovers
 what lies before them, and holds on a miss. Spec; its proto is Backlog.
 
 **2. Republish from a point, to all consumers: decided (a), on the
-aggregate's coordinator.** An operation of `CommandHandlerCoordinatorService`
+aggregate's coordinator.** An operation of the aggregate's coordinator
 (the aggregate's owner), generalising its post-persist publish (what it
 publishes after each append) to a range: re-publish stream X (a set of
 streams, or an aggregate, an edition) from sequence `s` (to `t`, or the head)
@@ -2045,15 +2051,18 @@ operator's repair after a broker lost messages, a consumer joining late on
 a broker with short retention, or a restored store. Streamed a stream at a
 time through the reads engine, within the bus's publish credit, its
 progress reported per stream so a cancelled republish resumes; operator
-or framework identity only, audited. It replaces the earlier draft's
-separate `RepublishAdminService`. Spec; its proto is Backlog.
+or framework identity only, audited. Its RPC is
+`StreamAdminService.Republish` (decision 14.167; [admin.md](admin.md)
+§5), served by the aggregate's coordinator on its admin address beside
+the other admin services, never on `CommandHandlerCoordinatorService`'s
+address beside commands.
 
-**angzarr-embedded's twin** would be `Kernel::republish(scope, from, to)`,
-having each subscription's store transport deliver its scope's streams
-again from `from`; in process it is a no-op unless a position was lost or
-rewound. Not built (it is not trivial: the store transport delivers from
-the stored mark, so a republish would need a transport cursor below it);
-it stays specification beside the coordinator's.
+**angzarr-embedded's twin** is its internal admin API's republish
+([admin.md](admin.md) §3 and §5), having each subscription's store
+transport deliver its scope's streams again from `from`; in process it
+is a no-op unless a position was lost or rewound. Not built (it is not
+trivial: the store transport delivers from the stored mark, so a
+republish would need a transport cursor below it).
 
 **Prior art: core's `GapFiller`** (removed at 9193c819,
 `src/services/gap_fill/filler.rs`): handler-relative completion of a
@@ -2242,9 +2251,7 @@ Parked by the owner; no further design here.
   stands as is, not extended.
 - **`HandleAsync`'s wording**, as a nudge (enqueue and return), not a
   delivery with a settlement.
-- **The republish RPC's proto** (16.10, 2, on
-  `CommandHandlerCoordinatorService`) and **the direct-send intake's
-  proto** (16.10, 1).
+- **The direct-send intake's proto** (16.10, 1).
 - **The gRPC `EventRead` adapter** over `EventQueryServiceClient` (16.7)
   and **the broker adapters** (Kafka, AMQP, JetStream, SQS, Pub/Sub: §14,
   §15.10, 16.11's rules 5, 8, 9).
