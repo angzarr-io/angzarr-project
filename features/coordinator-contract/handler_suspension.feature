@@ -7,7 +7,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
   aggregate: a state apart from a halt, commanded, lifted only by its
   explicit ResumeSuspension, never by clearing letters. It takes effect at
   once on everything of the scope not yet handled, events already queued,
-  read ahead or waiting in a catch-up pass included; a step already in
+  read ahead or waiting in a stream's catch-up included; a step already in
   flight finishes, atomically. A suspension keeps no letter: the events
   wait. It is kept in the runtime's operational store, beside its
   positions, so a restart keeps it and an export and import carry it

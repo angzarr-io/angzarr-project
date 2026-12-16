@@ -25,7 +25,7 @@ flowchart TB
 ## When Replay Happens
 
 1. **Aggregate load:** Before processing a command
-2. **Projector startup:** Catching up on missed events
+2. **Projector catch-up:** Reading a stream from its position when an event of it arrives
 3. **Debugging:** Understanding how state evolved
 4. **Recovery:** Rebuilding state after data loss
 

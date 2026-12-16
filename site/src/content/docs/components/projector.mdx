@@ -109,7 +109,7 @@ Synchronous projections enable CQRS patterns where commands must return updated 
 ## Position Tracking
 
 Projectors track their position in the event stream to enable:
-- **Catch-up**: Resume from last processed event after restart
+- **Catch-up**: When an event of a stream arrives, read the stream from the last processed event first; nothing is caught up at a restart
 - **Replay**: Rebuild read models from scratch
 
 The framework manages position tracking automatically.
