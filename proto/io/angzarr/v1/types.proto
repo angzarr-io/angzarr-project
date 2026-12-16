@@ -243,7 +243,7 @@ message EventMeta {
   // on the stream (docs/design/identity-and-streams.md §7), and its
   // provenance, so the store holds the whole causation chain (decision
   // 14.127). A process manager's own event is caused by the handed event
-  // its answer names (the owner's ruling, 2026-12-10); its arm is numbered 6
+  // its coordinator wrapped (decision 14.168); its arm is numbered 6
   // because a oneof's arms share EventMeta's numbers and 3 to 5 are taken.
   oneof causation {
     CommandCause command = 1;
@@ -289,11 +289,12 @@ message FactCause {
   }
 }
 
-// An event's cause when a process manager answered it: the handed event
-// its answer names (ProcessManagerResponse.causes), as a process manager
-// takes events only (the owner's ruling, 2026-12-10). No input id: the
-// process manager's position on the source stream deduplicates
-// (docs/design/identity-and-streams.md §7.2).
+// An event's cause when a process manager decided it: the trigger its
+// coordinator wrapped as the recorded fact (RecordTrigger), or, for a
+// refusal it records (RecordRefusal), the event that caused the refused
+// command (decision 14.168). The wrapped fact is never stored, so no input
+// id: the process manager's position on the source stream, written in the
+// same write, deduplicates (docs/design/identity-and-streams.md §7.2).
 message EventCause {
   // causation the causing event's EventRef, part included; component the
   // process manager's registered name; depth the causing event's depth + 1
@@ -471,8 +472,9 @@ message AngzarrDeadLetter {
     // and 14.148).
     ReferenceBook rejected_fact = 10;
     // A refusal an event handler's refusal callback failed on: what its
-    // ReactToRefusal was handed, whole, so a redrive re-runs that callback
-    // (decision 14.151).
+    // ReactToRefusal was handed, or a process manager's RecordRefusal
+    // wrapped, whole, so a redrive re-runs that callback (decisions 14.151
+    // and 14.168).
     RefusedCommand rejected_refusal = 11;
     // An outbox entry whose bytes do not decode: no typed book, so no
     // cover; its origin locates it. Never replayed (decision 14.160).
@@ -514,11 +516,12 @@ message UndecodablePayload {
 
 // One refusal of a command an event handler sent, and what caused it: the
 // trigger's book, the refused command as it was sent, and the typed
-// refusal, packed. What a policy's or a process manager's ReactToRefusal
-// is handed (docs/design/policies.md §3, process-managers.md §5), and
-// what a dead letter holds when that callback fails (rejected_refusal;
-// decision 14.151). Defined once, here, so the letter is the callback's
-// input as it was handed. docs/design/dead-letters.md §2.
+// refusal, packed. What a policy's ReactToRefusal is handed and a process
+// manager's RecordRefusal fact wraps (docs/design/policies.md §3,
+// process-managers.md §5), and what a dead letter holds when that callback
+// fails (rejected_refusal; decision 14.151). Defined once, here, so the
+// letter is the callback's input as it was handed.
+// docs/design/dead-letters.md §2.
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command.
   EventBook trigger = 1;
@@ -647,8 +650,8 @@ message EventDescriptor {
   repeated string commutes_with = 2;
 }
 
-// A process manager's descriptor: an event handler with its own stream
-// (decision 14.118).
+// A process manager's descriptor: an event handler with its own stream,
+// deciding through the aggregate pipeline (decisions 14.118 and 14.168).
 message ProcessManagerDescriptor {
   // The aggregate of its own workflow stream, copied from its declaration
   // (ProcessManagerDecl.aggregate). Required (decision 14.101).
@@ -790,8 +793,9 @@ message ComponentReadiness {
   // whose page's produced provenance names it, unreplayed as above. Set
   // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // The streams whose position stays at a failure, a parked stream among
-  // them; any makes the handler DEGRADED.
+  // The streams held at a failure: parked (a park mark in its position
+  // store, decision 14.168) or whose position stays at the failure; any
+  // makes the handler DEGRADED.
   // Halted, the stream whose failure halted it and every parked stream.
   // Never counted in unreplayed_letters.
   repeated Cover held_streams = 6;

@@ -50,10 +50,10 @@ option ruby_package = "Angzarr::Examples";
 // A refusal rolls the buy-in back in one answer: its failed event, then the
 // undo of each completed step, newest first.
 //
-// A refusal of a command it sent comes back to its own refusal callback
-// (ProcessManagerService.ReactToRefusal; decisions 14.140 and 14.151),
+// A refusal of a command it sent comes back to its own refusal callback,
+// recorded as the fact RecordRefusal (decisions 14.151 and 14.168),
 // handed the refused command, the destination's typed refusal object and
-// the instance's history:
+// the instance's state:
 //
 // THE WALLET CANNOT FUND THE BUY-IN.
 //   1. SeatHeld -> the buy-in records BuyInStarted and sends HoldFunds to

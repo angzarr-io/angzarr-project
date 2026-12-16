@@ -2260,6 +2260,8 @@ and 14.30.
 
 > **Amended by 14.36 (pass 14):** a fork is at the sequence its `EditionCreated.parent_sequence` states, at or below main's head for that stream (above it is a conflict), with no implicit "head at write time" rule. On arrival the system layer records the head it read; an origin `ForkStream` states its sequence. The fork point is per stream; no cross-stream snapshot is promised.
 
+> **Amended by 14.168 (ruled 2026-12-16):** a process manager's business process serves `CommandHandlerService` again, as an aggregate's does, but is called on Record only, with each trigger the coordinator wraps as a fact (`RecordTrigger`, or `RecordRefusal` for a refusal of a command it sent); its coordinator still takes events only and serves no Handle or Record to a caller. Its accepted answer carries its outputs (`Accepted.outputs`).
+
 **14.32 Editions are per-stream forks.** Owner rulings, 2026-10-28 (plan
 ruling 14, and the rulings on its first draft). Supersedes 6.5's
 administrative create and edition record, and EA-3's whole-system
@@ -6281,6 +6283,8 @@ Q1 (the `io.angzarr.handler.v1` package); amends 14.31 (a PM's inputs) and
 - A generic control domain is a future item (task `unstaffed-manifesto`),
   deferred until the PM-as-event-handler spec change lands.
 
+> **Amended by 14.168 (ruled 2026-12-16):** a process manager's coordinator receives events as every event handler's does, but its business process is not called through an event-handler interface of its own: each event is wrapped as an always-accepted fact (`RecordTrigger`) and run through the aggregate pipeline's fact path (`CommandHandlerService.Record`). `ProcessManagerService` is gone. Its outputs are `Accepted.outputs`, written with its events and its source positions in one outbox write.
+
 **14.119 One provenance oneof; commands and facts travel in separate
 books.** The owner's rulings A2, A7 (facts), A22 (Deliver) and the
 conflict-modes review's e1, 2026-12-09. Reverses 14.79 (ReactionDelivery
@@ -6742,6 +6746,8 @@ its producing input) for process managers, which take events only
 - Scenarios C-1077 and C-1062; `docs/design/identity-and-streams.md`
   §5.4, `docs/design/process-managers.md` §2.
 
+> **Amended by 14.168 (ruled 2026-12-16):** a process manager's events name no cause in its answer: each Record wraps one trigger, which the coordinator stamps as every event's EventCause. `ProcessManagerResponse.causes` and the pairing of 14.141 are gone.
+
 **14.137 The refusal callback RPC is ReactToRefusal.** The owner's ruling,
 2026-12-10. "Translate" did not say refusal: the RPC hands a policy or a
 process manager the typed refusal its command received.
@@ -6753,6 +6759,8 @@ process manager the typed refusal its command received.
   method paths change, so a caller of the old name is answered
   UNIMPLEMENTED.
 - No reason key or option was named for it.
+
+> **Amended by 14.168 (ruled 2026-12-16):** `ProcessManagerService` and `ProcessManagerReactToRefusalRequest` are gone; a refusal of a process manager's command is wrapped as the fact `RecordRefusal` and recorded through `CommandHandlerService.Record`. `PolicyService.ReactToRefusal` is unchanged.
 
 **14.138 The CQRS principles the primer states.** The owner's rulings
 P1 to P7, 2026-12-10 (research: the CQRS principles gap review).
@@ -6856,6 +6864,8 @@ bad cause is a bug.** The owner's ruling, 2026-12-10. Amends 14.136.
   nothing appended, nothing sent, the book dead-lettered and alerted, and
   the trigger follows the handler-failure rule (C-0978). Scenarios C-1079
   (a process manager) and C-1080 (a policy).
+
+> **Amended by 14.168 (ruled 2026-12-16):** `ProcessManagerEvent` is gone: one Record has one trigger, the cause of each of its events. ANGZARR_REASON_CAUSE_NOT_IN_BOOK holds for a process manager's outputs (`Accepted.outputs`), whose cause must be its trigger.
 
 **14.142 Aggregate subscriptions span editions; editions fork from
 editions.** The owner's rulings R4 and its addendum, 2026-12-10. Amends
@@ -7060,6 +7070,8 @@ was handed, one core message.** The owner's rulings, 2026-12-10. Amends
 - Scenarios C-1108 and C-1109; `dead-letters.md` §2, §4 and §7,
   `dlq-admin.md` §4, `policies.md` §3, §4 and §6, `process-managers.md`
   §5 and §6, `reason-keys.md` §8.9 and §10.30.
+
+> **Amended by 14.168 (ruled 2026-12-16):** a process manager's letter is the same RefusedCommand, but its redrive is recorded through `CommandHandlerService.Record` as `RecordRefusal`, the instance's stream loaded afresh by the aggregate pipeline; `ProcessManagerReactToRefusalRequest` is gone. A failing refusal callback under PARK parks the trigger's stream in the position store, whatever the letter's key.
 
 **14.152 A process manager's instance stream not forked in the trigger's
 edition is a transient cause.** The owner's ruling, 2026-12-10. Amends
@@ -8005,6 +8017,8 @@ DLQ admin's paths.
 
 > **Amended by 14.167 (ruled 2026-12-16):** the two admin rulings recorded here are normative: an admin permission (`AdminOp`) is an open name, and no admin caller is admitted for its network. In a distributed deployment the admin application authenticates every human (a bearer token or a client certificate) and a component's admin server admits only the admin application's identity; in angzarr-embedded the admin surface is an internal API the host calls, and the host authorizes its own users (`admin.md`). A1's "every runtime ... serves it, angzarr-embedded included" reads "provides it": in process in angzarr-embedded, on its admin address in a coordinator.
 
+> **Amended by 14.168 (ruled 2026-12-16):** an event already dead-lettered and delivered again is not handed again (its stream parked, or its position past it), so it raises nothing; a re-raise with no replay is a command's or a fact's.
+
 **14.163 The owner's ruling, 2026-12-14: a handler's own failure is
 skipped, parked or halted; bad parsing and a destination's failure always
 move past; only the runtime answers INVALID_ARGUMENT and ABORTED; an
@@ -8288,6 +8302,8 @@ and a process manager's like setting.
 > **Amended by 14.165 (ruled 2026-12-15):** ResumeHalt is dropped, with `ANGZARR_REASON_HANDLER_NOT_HALTED` (101) and "The park bound after a resume": a halt clears itself once every letter holding it is cleared, and no operator resumes it. "What releases a halt" is the letters alone. The halted mark is the runtime's memory, re-derived at a restart from the letters that hold the handler (under PARK, halted if they number more than the park bound; under HALT, if any remains), so a restart with 1 to `park_bound` letters left lifts a park-bound halt early. The admin operations are three; the keys after 101 are renumbered 101 to 103. "Clearing letters never lifts it, nor a replay, nor `ResumeHalt`" reads without `ResumeHalt`. A suspension is kept in the runtime's operational store, beside positions.
 
 > **Amended by 14.167 (ruled 2026-12-16):** the admin operations' RPCs are placed: `SuspensionAdminService` (`SuspendStream`, `SuspendAggregate`, `ResumeSuspension`), its semantics, permissions and keys as here, a malformed request `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID` (108). An unset component is every handler in angzarr-embedded, and its own in a coordinator, which runs one.
+
+> **Amended by 14.168 (ruled 2026-12-16):** the letter is no longer what parks a stream: PARK writes a park mark in the receiver's position store, naming the letters that parked it, in the write that keeps the letter, and a failure found after the outbox write (a refusal callback's, an output its destination rejects as the sender's own) parks the stream at its position past the trigger, rather than leaving it flowing. A parked stream's arriving events are dropped, not queued, and read again by the stream's catch-up when it is released. A replay is not delivered once a replay of its letter is recorded APPLIED or DUPLICATE.
 
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
@@ -8590,6 +8606,8 @@ should".
 
 > **Amended by 14.166 (ruled 2026-12-16):** an inline hold owed after a restart is run when an event of its stream next arrives, or at a catch-up an operator triggers, never by a resume pass at the start.
 
+> **Amended by 14.168 (ruled 2026-12-16):** a halt is re-derived at a restart from the park marks in the position store (under PARK, more parked streams than the bound; under HALT, any), not from the letters.
+
 **14.166 The owner's rulings, 2026-12-16: an event receiver catches a
 stream up when an event of it arrives, and never at its start; a
 coordinator answers which streams are behind and catches up when asked;
@@ -8744,6 +8762,8 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.167 (ruled 2026-12-16):** the admin application, how components register with it and who calls the readiness admin's ListBehindStreams and CatchUp are decided: a human calls them through the admin application, which forwards them to the receiver's coordinator; in angzarr-embedded the host calls them in process (`admin.md`).
 
+> **Amended by 14.168 (ruled 2026-12-16):** a stream released from a park is caught up at once, that stream alone, from its position, reading again the events dropped while it was parked.
+
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
 which left the admin application, how components register with it and
@@ -8894,3 +8914,219 @@ What this decision draws from them (docs/design/admin.md):
   `reason-keys.md` §10.69 to §10.71 and §12.5 to §12.10, and the README's
   package list. 14.162, 14.163 and 14.166 marked amended. Scenarios
   C-1222 to C-1229 (`admin.feature`) added.
+
+**14.168 The owner's rulings, 2026-12-16: one coordinator for every
+event receiver; a process manager decides through the aggregate
+pipeline, each trigger wrapped as a fact; nothing already handled is
+forwarded; PARK is state in the position store.** Amends 14.31 (what a
+process manager's business process serves), 14.118 (a process manager
+"through their own pipeline", its interface and its outputs), 14.136 and
+14.141 (a process manager's event's cause, named by its answer), 14.137
+and 14.151 (a process manager's ReactToRefusal), 14.162 (A4's re-raise),
+14.163 (PARK held by its letter; the relayed path), 14.165 (the halt
+re-derived from the letters) and 14.166 (a released stream's catch-up).
+The rulings, as relayed on 2026-12-16, not quoted:
+- **Process managers go through the aggregate pipeline as facts.** A
+  process manager's coordinator still RECEIVES EVENTS, which keeps
+  14.118's reason: one event-handler interface, at the boundary, for
+  policies, projectors and process managers. It then wraps each event
+  mechanically, with no business logic, as an always-accepted fact and
+  runs it through the aggregate pipeline: the fact path (Record, always
+  accepted, with no refused arm), the snapshot-plus-tail load, the state
+  cache, deduplication and the conflict re-run. The handler acts or does
+  nothing; it never refuses. A handler failure is dead-lettered under the
+  process manager's SKIP, PARK or HALT setting. The accepted answer gains
+  OUTPUTS, the commands and facts a process manager sends, written to the
+  outbox in the write that holds its events, with its positions on its
+  source streams. The wrapped input is never stored on the process
+  manager's stream: the stream keeps only the events it decided, each
+  stamped with its trigger as cause (EventCause); a duplicate is caught
+  by the source position written in the same write. Why this answers the
+  CQRS Journey's objection (a process manager is not a consistency
+  boundary and must hold no business rules): the fact delineation means a
+  process manager cannot refuse what already happened; it reacts and
+  sends commands, and the rules that can refuse stay in aggregates.
+- **The coordinator never forwards an event it has already handled.**
+  Standard for every event handler, in the coordinator, never per kind. A
+  second replay of the same dead letter is not forwarded: it is a no-op
+  with a recorded outcome. "Already handled" is known from the
+  receiver's position for the stream in its position store, and a
+  replayed letter is handled once its replay succeeds, which is recorded.
+- **PARK is state in the coordinator's position store,** the same store
+  and the same code for every event consumer. When a step fails under
+  PARK, a policy's or a process manager's refusal callback included, the
+  coordinator records in the position store that the root is parked at
+  that position. When the next event of the root arrives, the coordinator
+  reads the root's record, sees it parked, and drops the event. Parking is
+  never inferred from how a dead letter is keyed; a refusal callback's
+  letter is keyed by the refused command's id, so its stream never parked
+  (the red test `under_park_a_failed_refusal_callbacks_letter_parks_its_stream`).
+  A dropped event is not lost: when the root is released, 14.166's
+  per-stream catch-up reads it again from the position.
+- **A letter of unspecified kind** stays receiver-unknown on replay: the
+  literal reading of 14.167.
+
+What this decision draws from them (`event-receivers.md`, new;
+`process-managers.md`):
+- **One coordinator for every receiver.** A projector's, a policy's and
+  a process manager's coordinators share one delivery path, inline and
+  served, embedded and distributed, and differ only in the kind's step.
+  For each arriving event, in order: a suspension or a halt holds it
+  (unchanged, `bus-interface.md` §6 and §6.1); the receiver's record
+  for the event's stream is read from its position store, its position
+  and its park mark; a parked stream's event is dropped; an event below
+  the position is already handled and dropped; an event above it first
+  catches the stream up from the position (14.166); then the kind's step
+  runs, and its position, its outputs, its letter and its park mark land
+  in that step's one write. A dropped event is logged at debug, never
+  dead-lettered and never counted as a failure.
+- **The process manager's step.** The coordinator wraps one stored event
+  of a source stream (every part of it, when an upcast split it) as
+  `RecordTrigger { EventBook trigger }` and runs the aggregate pipeline
+  on the instance's stream (the PM's aggregate, the trigger's edition,
+  the trigger's correlation): step 1 validates; step 2 gives the fact
+  produced provenance (the trigger, the PM's name, the trigger's depth +
+  1), the trigger's correlation and a fact_id (below); step 3 loads the
+  instance (its newest valid snapshot and the events after it, or the
+  cached state) and then deduplicates by the PM's position on the
+  trigger's stream, read after the load: at or past the trigger, it is
+  DUPLICATE and nothing runs; the start rule (`process-managers.md` §4)
+  is judged here, before business code; step 5 calls
+  `CommandHandlerService.Record` and appends at the loaded head, in one
+  write: the PM's events (each EventCause naming the trigger), its
+  snapshot by its storage policy, its outputs addressed and stamped into
+  the outbox, and its position past the trigger. The write is conditional
+  on the head it loaded and on the position it read; losing either is a
+  lost race, re-run from step 3 on the new head under the race re-run cap
+  (`pipeline.md` §4), so two deliveries of one trigger decide once, and
+  two triggers of one instance each decide on the state the other left.
+  A refusal of a command the PM sent is wrapped the same way, as
+  `RecordRefusal { RefusedCommand refused }`, whose write also clears
+  the refused command's outbox entry, conditional on it still being
+  pending; its events' cause is the event that caused the refused
+  command.
+- **The name `RecordTrigger`.** Imperative, as the project's facts are
+  (`CaptureFunds`, `RecordRoundResult`, `RecordMoveRefused`); its verb is
+  the fact path's own, Record, so the name says which pipeline it takes;
+  and "trigger" is the spec's word for the event an event handler
+  handles (`RefusedCommand.trigger`, 14.152). `RecordRefusal` follows it.
+  Not `ReactToEvent` or `HandleTrigger`: React is a policy's verb and
+  Handle the refusable command path's.
+- **`ProcessManagerService` is folded into `CommandHandlerService`.** A
+  process manager's business process serves `CommandHandlerService`, as
+  an aggregate's does, and is called on Record only; `Accepted` gains
+  `repeated io.angzarr.component.v1.Output outputs = 3`, the outputs an
+  answer sends (each a root, a payload in its kind's arm, and its cause,
+  the trigger's sequence), written to the outbox with its events.
+  `ProcessManagerService`, `ProcessManagerRequest`,
+  `ProcessManagerReactToRefusalRequest`, `ProcessManagerResponse` and
+  `ProcessManagerEvent` are deleted; `process_manager.proto` holds the
+  two wrappers. Why the smallest change: the ruling runs a process
+  manager through the aggregate pipeline, and that pipeline's fact verb
+  is Record and its answer `Accepted`; a service of its own would keep a
+  second request and answer shape, a second dispatch in every client
+  library and a second wire for one pipeline. An aggregate that answers
+  outputs answers what its descriptor does not list (an aggregate has no
+  sends): INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT, as any undeclared
+  output. Every Output an Accepted holds names the trigger as its cause,
+  which the client library fills; another is
+  ANGZARR_REASON_CAUSE_NOT_IN_BOOK, the trigger being the handed book.
+  A process manager's own event names no cause in the answer: one Record
+  has one trigger, which the coordinator stamps on each of its events, so
+  14.141's pairing has nothing left to pair, and a process manager's
+  event can no longer name a page its book does not hold.
+- **The wrapped fact's id.** Never recorded (the events carry
+  EventCause, not FactCause), so never a deduplication key; still set,
+  as every fact page's is: §3.2's reaction id of (trigger, the PM's
+  name) without the index netstring, and a RecordRefusal's §3.3's of
+  (the refused command's id, the PM's name) without it, so it never
+  equals an output's id (`identity-and-streams.md` §3.3).
+- **Still the PM's coordinator alone.** A process manager's coordinator
+  serves no Handle or Record to any caller (`command-handling.md` §7):
+  its Record call is to its own business process. Nothing is sent to a
+  process manager, as 14.118 has it.
+- **Already handled, for each kind of delivery.** An arriving or
+  caught-up event: its position (above). A process manager's refusal:
+  its refused command's outbox entry, cleared in the write that records
+  it (`policies.md` §4 and §5). A replay of a letter: its replay record.
+  A replay is delivered past a park and a halt (14.163) and past the
+  position, since a letter written under SKIP lies below it; it is not
+  delivered when a replay of the same letter is already recorded APPLIED
+  or DUPLICATE: the new replay is recorded DUPLICATE and nothing is
+  delivered. The record is operational state beside the positions
+  (14.164) and is written in the replayed step's own write, so a replay
+  that lands lands once; a projector, whose write is its own (14.97),
+  has it recorded after it answers and deduplicates its read model by
+  (stream, sequence) itself (14.138 P3).
+- **The park mark.** Per (receiver, stream), beside the position: the
+  letters that parked the stream there. Written in the write that keeps
+  the letter, under PARK and under HALT (a halt's stream is parked too,
+  14.163), whatever the failure: before the outbox write the position
+  stays at the failed event; after it (a refusal callback's failure, an
+  output its destination rejects as the sender's own), the position
+  stays past the trigger and the stream is parked there. A letter's
+  replay recorded APPLIED or DUPLICATE, or its deletion, removes it from
+  the mark in the same write; with no letter left, the stream is
+  released and caught up at once from its position, by 14.166's
+  per-stream catch-up, the one stream alone: the events dropped while it
+  was parked are read again from the store. A suspension still holds
+  that catch-up until its resume. The park bound counts parked streams;
+  a restart re-derives a halt from the park marks (under PARK, more
+  parked streams than the bound; under HALT, any), never from the
+  letters' keys.
+- **Unspecified kind.** `dead-letters.md` §7 says it: a letter whose
+  source_component_kind is COMPONENT_KIND_UNSPECIFIED names no running
+  component of its kind, so its replay is recorded FAILED
+  ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN.
+- Not a PM service of its own wrapping the aggregate pipeline inside the
+  coordinator, because the business process would still serve a second
+  shape. Not storing the wrapped fact on the PM's stream and
+  deduplicating it by fact_id, the aggregate's own way, because the
+  ruling keeps the stream to the PM's decisions, and the source position
+  already says what is handled, in the same write. Not parking by a
+  letter's key, because a key names where on a stream a failure is (an
+  event or an input), not which stream its receiver must hold, as the
+  refusal letter showed. Not queuing a parked stream's arriving events,
+  because the store holds them and the catch-up reads them in order; a
+  queue would be a second copy, unbounded while the stream waits.
+- Cost: every client library routes `RecordTrigger` and `RecordRefusal`
+  to a process manager's handlers by the wrapped event's type, and drops
+  its React and ReactToRefusal; the generator emits a process manager as
+  a fact recorder; every runtime keeps a park mark per stream and a
+  replay record per letter in its position store and writes them in the
+  step's write; a stream released runs its catch-up at once; a process
+  manager's write is conditional on its position as well as its head; a
+  process manager's every trigger is its own call, so a book of n events
+  is n calls and n writes.
+- Aligns with: Yves Reynhout's Workflow Pattern
+  (https://blog.bittacklr.be/the-workflow-pattern.html), in which a
+  workflow is handed each event as an input it cannot reject and answers
+  commands, in the same shape as a command handler; Emmett's workflows,
+  "the same mental model as command handlers", whose inputs are events
+  and whose outputs are commands; Axon Framework 5, which replaces sagas
+  with workflows or event-sourced entities that react to events; and
+  Wolverine with Marten, whose process managers are event-sourced
+  aggregates handled through aggregate handlers. In each, a wrapped
+  input is never rejected. The park mark follows Axon's sequenced
+  dead-letter queue, which holds a sequence while it has letters and
+  releases it when they are processed (knowledge, not re-verified).
+- Consequences: wire (a deliberate component-package break, allowed
+  before 1.0, crossing with the draft as 14.166's does):
+  `command_handler.proto` (`Accepted.outputs` = 3, additive),
+  `process_manager.proto` (`ProcessManagerService` and its four messages
+  deleted, `RecordTrigger` and `RecordRefusal` added), comments of
+  `types.proto` (EventCause, the PM's descriptor, RefusedCommand, the
+  refusal letter, `held_streams`), `policy.proto` (Output),
+  `dlq_admin.proto` (REPLAY_OUTCOME_DUPLICATE) and `buy_in.proto`; no
+  reason key added. `event-receivers.md` (new), `process-managers.md`,
+  `pipeline.md` §2 and §4, `policies.md` §3 to §5, `snapshots.md` §2 and
+  §3, `dead-letters.md` §1, §7 and §8, `dlq-admin.md` §4,
+  `bus-interface.md` §3, §5 and §6, `cross-process-delivery.md` §4,
+  `identity-and-streams.md` §3.3, §5.4 and §7, `handler-contract.md` §1,
+  `command-handling.md` §7, `component-registration.md` §2,
+  `component-descriptors.md` §4, `reason-keys.md` (the cause key), and
+  the README's package list. 14.31, 14.118, 14.136, 14.141, 14.151,
+  14.162, 14.163, 14.165 and 14.166 marked amended. Scenarios: C-1077,
+  C-1079, C-0983, C-1062, C-0972, C-1092, C-1156 and C-1168 rewritten;
+  C-1230 to C-1235 (`process_manager_delivery.feature`) and C-1236 to
+  C-1241 (`event_receiver.feature`, new) added; no scenario retired.

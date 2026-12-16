@@ -66,7 +66,11 @@ enum ReplayOutcome {
   REPLAY_OUTCOME_UNSPECIFIED = 0;
   REPLAY_OUTCOME_PENDING = 1; // Enqueued; not yet decided
   REPLAY_OUTCOME_APPLIED = 2; // Business code ran and committed (or the component processed the events)
-  REPLAY_OUTCOME_DUPLICATE = 3; // The stream already held the command's command_id or the fact's fact_id: the original did apply
+  // The stream already held the command's command_id or the fact's
+  // fact_id: the original did apply; or an earlier replay of the same
+  // letter is recorded APPLIED or DUPLICATE, and nothing is delivered
+  // (decision 14.168; docs/design/event-receivers.md §4).
+  REPLAY_OUTCOME_DUPLICATE = 3;
   // Refused, failed again (the letter kept unchanged; docs/design/dlq-admin.md
   // §2), or not delivered (see why)
   REPLAY_OUTCOME_FAILED = 4;
