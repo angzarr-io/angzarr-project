@@ -2,7 +2,9 @@
 // the components a runtime runs, core's ComponentReadiness (decision
 // 14.162), and gets and watches the runtime's own, core's RuntimeReadiness
 // (decision 14.164; the messages are core's, the RPCs the transport's,
-// decision 14.64). Failures and their keys, paging and the watch:
+// decision 14.64). It also answers which streams of a receiver's sources
+// are behind its positions, and catches a receiver up on request
+// (decision 14.166). Failures and their keys, paging and the watch:
 // docs/design/readiness-admin.md.
 
 syntax = "proto3";
@@ -63,6 +65,86 @@ message GetRuntimeReadinessRequest {}
 // (docs/design/readiness-admin.md §4).
 message WatchRuntimeReadinessRequest {}
 
+// ----- ListBehindStreams ------------------------------------------------
+
+// The event receiver (a projector, a policy, a process manager) whose
+// sources to compare with its positions, by its registered name
+// (docs/design/readiness-admin.md §5).
+message ListBehindStreamsRequest {
+  string component = 1;
+  // Only this source aggregate, one the receiver reads; unset: every
+  // aggregate it reads.
+  optional string aggregate = 2;
+}
+
+// One stream of a receiver's sources whose head is past the receiver's
+// position in it. A stream the receiver is level with is never answered.
+message BehindStream {
+  io.angzarr.v1.Cover cover = 1;
+  // The receiver's position in the stream: the next sequence it is to be
+  // handed. Unset: it holds no position there, and is owed the stream from
+  // sequence 0.
+  io.angzarr.v1.Sequence position = 2;
+  // The stream's head, as EventQueryService.ListStreams answered it.
+  io.angzarr.v1.Sequence next_sequence = 3;
+  // How many events it is behind: next_sequence less position (less 0
+  // when position is unset).
+  uint64 behind = 4;
+}
+
+// ----- CatchUp ----------------------------------------------------------
+
+// What to catch the receiver (by its registered name) up on
+// (docs/design/readiness-admin.md §6).
+message CatchUpRequest {
+  string component = 1;
+  oneof scope {
+    // One stream of an aggregate the receiver reads.
+    io.angzarr.v1.Cover stream = 2;
+    // Every stream ListBehindStreams answers for the receiver.
+    CatchUpBehind behind = 3;
+  }
+}
+
+// Every stream behind, of one source aggregate or of every one.
+message CatchUpBehind {
+  // Only this source aggregate; unset: every aggregate the receiver reads.
+  optional string aggregate = 1;
+}
+
+// How one stream's catch-up ended.
+enum CatchUpOutcome {
+  CATCH_UP_OUTCOME_UNSPECIFIED = 0;
+  // Every event up to the head read at the stream's start was handed, and
+  // the receiver's position is at that head or past it.
+  CATCH_UP_OUTCOME_CAUGHT_UP = 1;
+  // Nothing was owed: the receiver was level with the stream's head.
+  CATCH_UP_OUTCOME_LEVEL = 2;
+  // Stopped at a failure and the stream is held at it: a retryable failure,
+  // a stream parked under the failure setting's PARK, or a sequence the
+  // store lacks. The receiver's other streams go on.
+  CATCH_UP_OUTCOME_HELD = 3;
+  // The receiver is halted, by a failure in this catch-up or before it;
+  // nothing more is handed and the call ends after this answer.
+  CATCH_UP_OUTCOME_HALTED = 4;
+  // An operator suspended the receiver at this stream: nothing was handed.
+  CATCH_UP_OUTCOME_SUSPENDED = 5;
+}
+
+// One stream's catch-up, answered once that stream's catch-up ends.
+message StreamCatchUp {
+  io.angzarr.v1.Cover cover = 1;
+  // The receiver's position when the stream's catch-up started; unset: it
+  // held none.
+  io.angzarr.v1.Sequence from_position = 2;
+  // Its position when it ended.
+  io.angzarr.v1.Sequence position = 3;
+  CatchUpOutcome outcome = 4;
+  // Letters written for events the catch-up moved past (the failure
+  // setting's SKIP, an event that does not decode).
+  uint32 dead_lettered = 5;
+}
+
 // ----- Service ----------------------------------------------------------
 
 service ReadinessAdminService {
@@ -94,5 +176,24 @@ service ReadinessAdminService {
   // sent (docs/design/readiness-admin.md §4).
   rpc WatchRuntimeReadiness(WatchRuntimeReadinessRequest) returns (stream io.angzarr.v1.RuntimeReadiness) {
     option (google.api.http) = {get: "/v1/admin/runtime-readiness:watch"};
+  }
+
+  // A diagnostic, run only when asked: the coordinator lists its receiver's
+  // source streams with their heads (EventQueryService.ListStreams) and
+  // answers each one whose head is past the receiver's position
+  // (docs/design/readiness-admin.md §5).
+  rpc ListBehindStreams(ListBehindStreamsRequest) returns (stream BehindStream) {
+    option (google.api.http) = {get: "/v1/admin/readiness/{component}/behind"};
+  }
+
+  // Catches the receiver up, only when asked: one stream, or every stream
+  // behind, each read from the receiver's position and handed in order as
+  // an arriving event's catch-up hands it; one answer per stream as it ends
+  // (docs/design/readiness-admin.md §6).
+  rpc CatchUp(CatchUpRequest) returns (stream StreamCatchUp) {
+    option (google.api.http) = {
+      post: "/v1/admin/readiness/{component}:catch-up"
+      body: "*"
+    };
   }
 }

@@ -139,3 +139,6 @@ ANGZARR_REASON_SUSPENSION_NOT_FOUND = no suspension of "{ $aggregate }" root "{ 
 ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to suspend
 ANGZARR_REASON_STORE_LOST = the event store's connection is lost for good: the runtime must be restarted; send it again once it is
 ANGZARR_REASON_STORE_DAMAGED = the event store is damaged: an operator must repair or restore it
+ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = the { $component_kind } "{ $component }" receives no events, so it holds no positions to compare or catch up
+ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = "{ $component }" reads no "{ $aggregate }" events: there is nothing of it to compare or catch up
+ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = the request's { $field } is missing or malformed

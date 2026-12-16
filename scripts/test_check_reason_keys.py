@@ -460,6 +460,18 @@ class CheckReasonKeysTest(unittest.TestCase):
             # (a restart mends it) and damaged (an operator must act)
             "ANGZARR_REASON_STORE_LOST": ("UNAVAILABLE", ["cause"]),
             "ANGZARR_REASON_STORE_DAMAGED": ("DATA_LOSS", ["cause"]),
+            # 14.166: the readiness admin's behind streams and catch-up,
+            # asked of a component that receives no events, of an
+            # aggregate it does not read, or malformed
+            "ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER": (
+                "FAILED_PRECONDITION",
+                ["component", "component_kind"],
+            ),
+            "ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD": (
+                "FAILED_PRECONDITION",
+                ["component", "aggregate"],
+            ),
+            "ANGZARR_REASON_CATCH_UP_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             # 14.157: every misconfiguration, keyed alike by every runtime
             **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }

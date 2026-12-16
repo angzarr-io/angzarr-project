@@ -875,4 +875,27 @@ enum AngzarrReason {
     args: ["cause"]
     grpc_status: DATA_LOSS
   }];
+  // Raised by the readiness admin.
+  // ListBehindStreams or CatchUp given a component (`component`, of
+  // `component_kind`) that receives no events: an aggregate holds no
+  // positions. docs/design/reason-keys.md §10.66.
+  ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = 105 [(reason) = {
+    args: ["component", "component_kind"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by the readiness admin.
+  // ListBehindStreams or CatchUp given an aggregate (`aggregate`) the
+  // receiver (`component`) does not read. docs/design/reason-keys.md §10.67.
+  ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = 106 [(reason) = {
+    args: ["component", "aggregate"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by the readiness admin.
+  // ListBehindStreams or CatchUp given a request field (`field`) that is
+  // missing or malformed: no component, no scope, a stream with no
+  // aggregate or a root not 16 bytes. docs/design/reason-keys.md §10.68.
+  ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = 107 [(reason) = {
+    args: ["field"]
+    grpc_status: INVALID_ARGUMENT
+  }];
 }

@@ -29,11 +29,12 @@ service EventQueryService {
   rpc GetCorrelatedEvents(CorrelationQuery) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/correlations/{correlation_id.value}/events"};
   }
-  // List every stream, or one aggregate's (SSE): one Cover (aggregate, edition,
-  // root) per stream, in the store's order. A caller not allowed to list
-  // is refused PERMISSION_DENIED, never answered an empty list.
-  // docs/design/queries-and-subscriptions.md §1.
-  rpc ListStreams(ListStreamsRequest) returns (stream io.angzarr.v1.Cover) {
+  // List every stream, or one aggregate's (SSE): one StreamHead (the
+  // stream's Cover and its next_sequence) per stream, in the store's order,
+  // answered without reading events: its cost is per stream, never per
+  // event. A caller not allowed to list is refused PERMISSION_DENIED, never
+  // answered an empty list. docs/design/queries-and-subscriptions.md §1.
+  rpc ListStreams(ListStreamsRequest) returns (stream StreamHead) {
     option (google.api.http) = {get: "/v1/query/streams"};
   }
   // Live events: EventStreamService.Subscribe
@@ -86,6 +87,17 @@ message Query {
 message ListStreamsRequest {
   // Only this aggregate's streams; unset lists every aggregate's.
   optional string aggregate = 1;
+}
+
+// One stream as ListStreams answers it: its identity and its head
+// (decision 14.166). What a coordinator compares with its receiver's
+// positions to say which streams are behind
+// (ReadinessAdminService.ListBehindStreams).
+message StreamHead {
+  io.angzarr.v1.Cover cover = 1;
+  // The stream's head: the sequence its next event takes (its last
+  // event's + 1, a tombstone's included), as EventBook.next_sequence.
+  io.angzarr.v1.Sequence next_sequence = 2;
 }
 
 // region correlation_query
