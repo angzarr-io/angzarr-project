@@ -1,6 +1,6 @@
 # Queries and subscriptions
 
-**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105 and 14.106). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `CorrelationQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `CorrelationFrom`, `StreamCursor`).
+**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106 and 14.166). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `CorrelationQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `CorrelationFrom`, `StreamCursor`).
 
 How events are read back: EventQueryService for queries, and
 EventStreamService for live events with catch-up. Use GetEvents for bulk
@@ -45,10 +45,19 @@ The RPCs:
   GetCorrelatedEvents  Every event of one correlation, across all
                        aggregates (§4).
   ListStreams          Every stream, or with ListStreamsRequest.aggregate
-                       one aggregate's (SSE; decision 14.128): one Cover
-                       (aggregate, edition, root) per stream, in the
-                       store's order.
+                       one aggregate's (SSE; decision 14.128): one
+                       StreamHead per stream, its Cover (aggregate,
+                       edition, root) and its head (next_sequence), in
+                       the store's order (decision 14.166).
 ```
+
+ListStreams is answered without reading events: its cost is per stream,
+never per event; how a store does that is the store's. Each head is the
+stream's next_sequence, as a GetEventBook of the stream would answer it,
+a purge's tombstone counted. It is what a coordinator compares with its
+receiver's positions to answer which streams are behind
+([readiness-admin.md](readiness-admin.md) §5), only when asked: no
+receiver lists streams at its start (decision 14.166).
 
 ## 2. Selecting events: Query
 

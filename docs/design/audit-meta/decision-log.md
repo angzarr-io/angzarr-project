@@ -8648,7 +8648,10 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
   question about a component's currency, which is the readiness admin's
   subject, and the catch-up is its remedy, as a replay is the remedy of
   the dead-letter admin's subject; the dead-letter admin is scoped to
-  letters. Its failures: `ANGZARR_REASON_COMPONENT_NOT_FOUND` (14.162),
+  letters. They are the component's (its coordinator's) own admin RPCs,
+  part of its admin surface, which the admin API exposes; the admin
+  application, how components register with it and who calls these
+  RPCs are a decision of their own, not this one. Its failures: `ANGZARR_REASON_COMPONENT_NOT_FOUND` (14.162),
   and three new core keys, `ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER`
   (105, FAILED_PRECONDITION), `ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD` (106,
   FAILED_PRECONDITION) and `ANGZARR_REASON_CATCH_UP_REQUEST_INVALID` (107,

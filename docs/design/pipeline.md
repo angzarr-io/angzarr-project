@@ -131,6 +131,13 @@ per-stream optimistic append. A handler cannot see concurrent writers, so
 write atomicity cannot be delegated to it. Ordering is per stream: no
 other stream's writes matter.
 
+A stream is loaded when an input for it arrives, never at the
+coordinator's start (decision 14.166). A coordinator MAY hold loaded
+streams in a cache bounded by a byte budget its host gives, dropping
+the least recently used; a cached stream is still appended at the head
+it holds, and a lost race re-runs on the new head as below. The cache is
+the implementation's; it is no contract and has no wire.
+
 An input with no expected sequence that loses the race at the append is
 re-run on the new head (the kernel owns retries), so its handler decides
 on current state. Re-runs are capped by the race re-run cap (a count of

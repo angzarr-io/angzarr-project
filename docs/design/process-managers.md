@@ -50,8 +50,9 @@ state:
 Its outputs use the transactional outbox (decision 14.118): the
 coordinator writes them, addressed and stamped, in the same write as the
 PM's own events and the PM's position past the book, then sends them,
-then clears them. A re-run after a crash finds the stored outputs and
-sends them; it does not decide again. The coordinator stamps each output
+then clears them. After a crash the coordinator's start sends the
+stored outputs left unsent, reading those entries alone (decision
+14.166); it does not decide again. The coordinator stamps each output
 as a policy's ([policies.md](policies.md) §2): the destination aggregate
 named by its type's declaration, the trigger's edition, a derived id,
 the trigger's correlation, and produced provenance (the cause, the PM's

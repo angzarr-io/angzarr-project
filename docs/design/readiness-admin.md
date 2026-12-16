@@ -1,20 +1,27 @@
 # Readiness administration
 
-**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
+**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5 and §6, the behind streams and the triggered catch-up, are decision 14.166 (the owner's rulings, 2026-12-16). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers each component's second status, beside
-grpc.health.v1: the set of conditions that hold for it (BEHIND, DEGRADED,
+grpc.health.v1: the set of conditions that hold for it (DEGRADED,
 UNDELIVERED, HALTED, SUSPENDED), its unreplayed letters, its undelivered
 outputs, its held streams and what an operator suspended
-([bus-interface.md](bus-interface.md) §2.3; decisions 14.159 and 14.163).
-It only reads: suspending a scope and resuming it are admin operations
+([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.163
+and 14.166). Suspending a scope and resuming it are admin operations
 of their own, whose RPCs the admin design will place
 ([bus-interface.md](bus-interface.md) §6.1). It
 lists them, gets one, and watches them change, so an operations console
 or a deployment's probe reads the same status in every runtime. It also
 gets and watches the runtime's own readiness, `RuntimeReadiness`, the
 process's conditions that drain it ([health.md](health.md) §3; decision
-14.164), beside its components'.
+14.164), beside its components'. And, only when asked, it answers which
+streams of an event receiver's sources are behind its positions (§5),
+and catches a receiver up (§6) (decision 14.166): no condition says a
+receiver is caught up, so these are how a stream no new event will catch
+up is found and mended. Like every method here, they are the
+component's own admin RPCs, part of its admin surface, which the admin
+API exposes; who calls them, and how, is the admin design's
+([bus-interface.md](bus-interface.md) §6.1).
 
 ## 1. The service and its failures
 
@@ -42,12 +49,26 @@ gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
   INVALID_ARGUMENT   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
                      a page token that does not parse
                      (ListComponentReadiness)
+  NOT_FOUND          ANGZARR_REASON_COMPONENT_NOT_FOUND
+                     (ListBehindStreams, CatchUp), as above
+  FAILED_PRECONDITION ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER
+                     a component that receives no events: an
+                     aggregate (ListBehindStreams, CatchUp)
+  FAILED_PRECONDITION ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD
+                     an aggregate the receiver does not read
+                     (ListBehindStreams, CatchUp)
+  INVALID_ARGUMENT   ANGZARR_REASON_CATCH_UP_REQUEST_INVALID
+                     a field missing or malformed (ListBehindStreams,
+                     CatchUp)
+  UNAVAILABLE        ANGZARR_REASON_STORE_UNAVAILABLE
+                     the read service or the store did not answer
+                     (ListBehindStreams, CatchUp)
   PERMISSION_DENIED  a caller not allowed the call, as every denied
                      call is answered (decision 14.143)
 ```
 
-(io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md) §10.60
-and §10.61.) None of these keys is ever a dead letter's reason.
+(io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md) §10.9,
+§10.60, §10.61 and §10.66 to §10.68.) None of these keys is ever a dead letter's reason.
 
 The HTTP paths (google.api.http) sit under `/v1/admin/`, as every admin
 service's do: `GET /v1/admin/readiness` lists, `GET
@@ -113,3 +134,92 @@ A caller not allowed either is PERMISSION_DENIED, as for every method.
 grpc.health service `angzarr-readiness`, which is SERVING exactly when
 its conditions are empty ([health.md](health.md) §2). A
 component's conditions never appear in it: they never drain the runtime.
+
+## 5. Behind streams: a diagnostic, when asked
+
+ListBehindStreams answers, for one event receiver (a projector, a
+policy, a process manager, by its registered name), each stream of its
+sources whose head is past the receiver's position in it, and how far
+(decision 14.166). The coordinator that keeps the receiver's positions
+(angzarr-embedded for every receiver of its application) lists each
+source aggregate's streams with their heads
+(`EventQueryService.ListStreams`, each a `StreamHead`;
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §1; in
+process, the store's same listing), compares each head with its own
+position, and streams a `BehindStream` for each stream behind: its
+cover, the receiver's position (unset where it holds none, owed from
+sequence 0), the stream's `next_sequence` and `behind`, the difference.
+A stream the receiver is level with is not answered. `aggregate`, when
+set, names one source aggregate to compare; unset, every one the
+receiver reads.
+
+- **Only when asked.** It never runs at a start, a serve or a rejoin,
+  and never for readiness or a probe: a probe stays constant-cost and
+  never consults the read service.
+- **Per stream, never per event.** The listing is answered without
+  reading events, so the diagnostic's cost grows with the number of
+  streams, never with their events.
+- **A moment's answer.** Each head is the one listed; events arriving
+  meanwhile may make a stream level, or another behind, before the
+  answer ends.
+- Its HTTP path is `GET /v1/admin/readiness/{component}/behind`.
+
+## 6. Catch-up, when asked
+
+The catch-up is per stream, on an event: when an event of a stream
+arrives for a receiver, the receiver first reads the stream from its
+position, then handles the event ([cross-process-delivery.md](cross-process-delivery.md)
+§4; [bus-interface.md](bus-interface.md) §16.4). CatchUp is for a
+stream with no new event: work owed at a crash, a lost publish, a
+receiver added over history. It is not a second normal path, and it
+runs only when asked, never on its own.
+
+CatchUp names the receiver and a scope: one stream (`stream`, a cover
+of an aggregate it reads), or every stream behind (`behind`, of one
+source aggregate or of every one: what ListBehindStreams would answer
+when the call starts). Each stream is read from the receiver's
+position, from sequence 0 where it holds none, to the head read at the
+stream's start, and its events are handed in order, as an arriving
+event's catch-up hands them: the same call, the same positions, the
+same failure setting. One `StreamCatchUp` is streamed as each stream's
+catch-up ends: its cover, the receiver's position before and after,
+its outcome, the letters it wrote, and the progress, `done` of `total`,
+the streams found behind at the start (1 of 1 for a named stream).
+Progress and failures are reported here, never through readiness.
+
+```text
+  CAUGHT_UP   every event to the head read was handed; the position is
+              at that head or past it.
+  LEVEL       nothing was owed (a named stream the receiver was level
+              with).
+  HELD        stopped at a failure, the stream held there: a retryable
+              failure (no letter, decision 14.165), a stream parked
+              under PARK, or a sequence the store lacks. The next stream
+              is caught up.
+  HALTED      the receiver is halted, by a failure in this catch-up
+              under HALT or past its park bound, or before it; nothing
+              more is handed, and the call ends after this answer.
+  SUSPENDED   an operator suspended the receiver at the stream
+              (bus-interface.md §6.1): nothing was handed. The next
+              stream is caught up.
+```
+
+**A failure partway** is the receiver's failure setting's, as for any
+event ([bus-interface.md](bus-interface.md) §6): under SKIP the event is
+dead-lettered, the position moves past it and the stream goes on, its
+letter counted in `dead_lettered`; an event that does not decode is
+dead-lettered and passed under every setting; under PARK it is
+dead-lettered and the stream parked (HELD); under HALT it is
+dead-lettered and the receiver halted (HALTED). Its letters count in
+the receiver's readiness as any letter does.
+
+**While events arrive.** A stream may be caught up while events of it
+arrive for the receiver: each event is handed once, in sequence order,
+whichever of the two reached it first, and none is handed twice.
+
+**Cancelling.** A caller that cancels the call ends it after the event
+in hand: every event handed so far keeps its position, and the rest
+waits for the stream's next event or another catch-up.
+
+Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`. A
+caller not allowed it is PERMISSION_DENIED, as for every method.

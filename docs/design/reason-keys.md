@@ -928,6 +928,28 @@ is not this: it is that event's `StoreError::Unreadable`
 (ANGZARR_REASON_PAYLOAD_UNDECODABLE, §8.5). Never a dead letter's
 reason. Decision 14.164.
 
+### 10.66 `ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER`
+
+ListBehindStreams or CatchUp given a component (`component`, of
+`component_kind`) that receives no events, an aggregate: it holds no
+positions to compare or catch up ([readiness-admin.md](readiness-admin.md)
+§5 and §6). FAILED_PRECONDITION. Never a dead letter's reason. Decision
+14.166.
+
+### 10.67 `ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD`
+
+ListBehindStreams or CatchUp given an aggregate (`aggregate`, the
+filter or the named stream's) that the receiver (`component`) does not
+read ([readiness-admin.md](readiness-admin.md) §5 and §6).
+FAILED_PRECONDITION. Never a dead letter's reason. Decision 14.166.
+
+### 10.68 `ANGZARR_REASON_CATCH_UP_REQUEST_INVALID`
+
+ListBehindStreams or CatchUp given a request field (`field`, its name)
+missing or malformed: no component, no scope, a stream with no aggregate
+or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5 and
+§6). INVALID_ARGUMENT. Never a dead letter's reason. Decision 14.166.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

@@ -212,7 +212,10 @@ component whose output leaves its own stream uses it, under the same
 rules: the coordinator stores the output, addressed and stamped,
 atomically with the component's source checkpoint (its position past the
 triggering event), then sends it, then clears it. A crash before the send
-completes re-sends the stored output verbatim; the component is never
+completes re-sends the stored output verbatim, at the coordinator's
+next start: the one thing a start does is read the outbox's pending
+entries, and only those, and send them, its cost what was pending,
+never the history (decision 14.166); the component is never
 re-run for a trigger whose output is stored, so the ids re-sent are the
 ones first stamped and the destinations deduplicate them. Components
 using it therefore carry NO purity or determinism requirement: one run's
