@@ -811,7 +811,8 @@ message ComponentReadiness {
 // is NOT_SERVING whenever either is.
 enum RuntimeCondition {
   RUNTIME_CONDITION_UNSPECIFIED = 0;
-  // Bound, and not yet started and resumed.
+  // Bound, and not yet started (its outbox entries a crash left unsent not
+  // yet sent); a start catches nothing up (decision 14.166).
   RUNTIME_CONDITION_STARTING = 1;
   // Its shutdown has begun.
   RUNTIME_CONDITION_STOPPING = 2;

@@ -1,11 +1,12 @@
 # Health: liveness, readiness and the runtime's conditions
 
-**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
+**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; a start that catches nothing up and no BEHIND, decision 14.166, 2026-12-16). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
 
 What a runtime (an angzarr-embedded application, a distributed
 coordinator, a child) tells whoever probes it: whether to restart it,
 whether to send it calls, and, per component, whether what it serves is
-current and complete. After Kubernetes' liveness and readiness probes,
+complete (whether it is current is asked of its coordinator, never
+probed: decision 14.166). After Kubernetes' liveness and readiness probes,
 each under a name of its own.
 
 ## 1. The statuses
@@ -54,11 +55,16 @@ each under a name of its own.
   Kubernetes gRPC probe with no `service` (`+default=""`). So a load
   balancer or client left on its default stops sending to a drained
   runtime.
-- **Per component, `ComponentReadiness`, which never drains.** BEHIND,
+- **Per component, `ComponentReadiness`, which never drains.**
   DEGRADED, UNDELIVERED, HALTED and SUSPENDED are one component's
   conditions ([bus-interface.md](bus-interface.md) §2.3) and touch no
   status: one handler halted must not stop the runtime's commands, and a
-  handler catching up, or whose serve is rejoining (§6), is serving. A
+  handler catching a stream up, or whose serve is rejoining (§6), is
+  serving. No status and no condition says a handler is caught up: a
+  probe is constant-cost and never consults the read service, and a
+  host that wants to know runs the coordinator's diagnostic, or a
+  triggered catch-up, itself ([readiness-admin.md](readiness-admin.md)
+  §5 and §6; decision 14.166). A
   host or console that wants one of them to page someone reads
   `ComponentReadiness`; a halted handler is also a metric (§7), since no
   probe shows it.
@@ -84,9 +90,11 @@ probe counts every error as a failure ("There are no error codes for
 built-in probes. All errors are considered as probe failures"). A health
 library that registers `""` SERVING at its creation (tonic-health's
 `health_reporter`) is set explicitly before the server serves. Readiness
-becomes SERVING once the runtime is started and resumed
-(angzarr-embedded's `AppBuilder::start` and the kernel's resume; a
-coordinator, its component registered) and no condition holds.
+becomes SERVING once the runtime is started (angzarr-embedded's
+`AppBuilder::start`; a coordinator, its component registered) and the
+outbox entries a crash left unsent are sent, and no condition holds. It
+waits on no catch-up and no resume: a start lists no stream and reads no
+event, so its cost does not grow with the store (decision 14.166).
 
 **The deployer's rules.**
 
@@ -105,9 +113,9 @@ coordinator, its component registered) and no condition holds.
   NOT_SERVING is still an outage for its callers; it avoids only the
   restart loop.
 
-**Bind early, bound what comes first; catch-up is no startup probe.** A
+**Bind early, bound what comes first; a start catches nothing up.** A
 runtime binds and registers its names as early as its host lets it,
-before its start and resume, the long work, which then runs with
+before its start (its outbox entries sent), which then runs with
 readiness NOT_SERVING and liveness SERVING. Whatever a host does before
 it binds (the store's open, its migration check, its lock) is each bound
 by a deadline of the host's, so it fails rather than hangs. A host that
@@ -116,10 +124,10 @@ startup probe ("If a startup probe is configured, Kubernetes does not
 execute liveness or readiness probes until the startup probe succeeds"):
 a gRPC `startupProbe` on `angzarr-liveness`, its `failureThreshold` times
 `periodSeconds` above the longest work before the bind, so liveness is
-judged only once the runtime serves. A component catching up is BEHIND
-(bus-interface.md §2.3), never a runtime condition: catch-up recurs at
-every serve and every rejoin (§6), and a startup probe runs once, its
-failure a restart.
+judged only once the runtime serves. A start reads no event and lists
+no stream: a component catches a stream up when an event of it arrives
+(decision 14.166), which is neither a runtime condition nor a
+component's, and never what a startup probe waits for.
 
 **Shutdown.** Readiness goes NOT_SERVING first
 (`RUNTIME_CONDITION_STOPPING`), and `""` with it, before the runtime
@@ -147,7 +155,7 @@ watches it ([readiness-admin.md](readiness-admin.md) §4).
 
 | Condition | Holds while | Liveness |
 |---|---|---|
-| `STARTING` | registered, not yet started and resumed | no |
+| `STARTING` | registered, not yet started | no |
 | `STOPPING` | shutdown has begun | no |
 | `UNWRITABLE` | a write failed in the unwritable class (§5), and none has committed since (§4) | no |
 | `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since | no |
@@ -309,9 +317,11 @@ receives its first message, as gRFC A17 resets its own
 ([A17](https://github.com/grpc/proposal/blob/master/A17-client-side-health-checking.md)).
 Meanwhile:
 
-- every handler the serve served reports BEHIND: what it is owed is
-  waiting, and the rejoined serve's catch-up pass hands it up to the
-  heads, BEHIND clearing as each pass finishes (bus-interface.md §2.3);
+- every handler the serve served reports no condition for it: what it is
+  owed waits in the transport or the store, and the rejoined serve
+  catches nothing up at its start; each stream is caught up when an
+  event of it arrives (bus-interface.md §2.3 and §16.4; decision
+  14.166);
 - the runtime's readiness stays SERVING: commands, queries and every
   other serve go on, and the broker coming back, not a drain or a
   restart, is what mends it;

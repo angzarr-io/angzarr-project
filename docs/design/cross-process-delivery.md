@@ -2,7 +2,7 @@
 
 **Status:** normative (decisions 14.128, 14.134 and 14.135, ruled
 2026-12-09; the position-tracker rulings of the same day for the publish
-seam; decision 14.158 for a publish that fails). How committed events reach event handlers (policies, process
+seam; decision 14.158 for a publish that fails; decision 14.166, ruled 2026-12-16, for the catch-up). How committed events reach event handlers (policies, process
 managers, projectors) in angzarr-embedded, in one process or across
 several, and how a client outside the application reads them live.
 
@@ -53,27 +53,46 @@ consumes it. It is not powered by a database now.
 - **Accepted consequence.** A publish given up, or a crash between the
   commit and the publish, leaves those events off the live feed. Nothing
   is lost: a stream's last unpublished event is published with that
-  stream's next event, or reaches each handler the next time it is caught
-  up from the store, at the next serve or restart (§4).
+  stream's next event, whose arrival catches each handler up on the
+  stream from the store (§4), or reaches it at a catch-up an operator
+  triggers; a serve or a restart catches nothing up.
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 
-## 4. Catch-up, then the bus
+## 4. Catch-up, on an arriving event
 
-The coordinator is what catches an event handler up (decision 14.128). For
-each of the handler's source aggregates it lists the streams
-(`ListStreams`, with its aggregate filter) and reads each from the handler's
-position in it (`Subscribe`, or the store directly in process), then
-swaps to the bus.
+An event receiver (a policy, a process manager, a projector) catches a
+stream up when an event of that stream arrives for it (decision 14.166):
+it first reads the stream from its position up to the event (the bus's
+fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
+`GetEvents` or the store directly in process), hands those events in
+order, then hands the event. A receiver with no position in the stream,
+one added over existing history, reads it from sequence 0. This is the
+one catch-up, the same inline and served, embedded and distributed.
 
-- **Handover without gap or duplicate.** Start the bus feed first, catch up
-  to the head, then drop anything at or below the stream's position.
-  Positions are per (handler, stream), so the dedupe is a comparison.
+- **Nothing at a start.** At its start, a serve, a rejoin or a
+  reconnect, a receiver lists no stream, compares no head and reads no
+  event: a start costs the same whatever the store holds. The one thing
+  a start does is send the outbox entries a crash left unsent
+  ([policies.md](policies.md) §5): it reads those entries alone and
+  sends them, its cost what was pending, never the history.
+- **A stream with no new event.** Work owed on a stream that is never
+  written again (a lost publish, a crash's owed work, a receiver added
+  over history) waits until an event of it arrives. The coordinator that
+  keeps the receiver's positions answers, when asked, which streams are
+  behind and by how much, and catches them up on request
+  ([readiness-admin.md](readiness-admin.md) §5 and §6); never at a start
+  and never for readiness.
+- **Without gap or duplicate.** The arriving event waits while the
+  stream's events below it are read and handed; anything at or below the
+  stream's position is dropped. Positions are per (handler, stream), so
+  the dedupe is a comparison.
 - **The standard mechanisms.** Delivery is at least once; a position is
   marked only after the handler answers success (decision 14.123); there is
   no order across streams and no store-wide position.
-- **Invisible to business code.** Catch-up and live deliver the same
-  `EventBook`s through the same call; a handler cannot tell them apart.
+- **Invisible to business code.** Caught-up and arriving events are the
+  same `EventBook`s through the same call; a handler cannot tell them
+  apart.
 - Scenarios: `features/coordinator-contract/catch_up.feature`.
 
 ## 5. Subscribe: the broker-free path and the browser's

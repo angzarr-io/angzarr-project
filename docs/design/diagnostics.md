@@ -174,14 +174,13 @@ The rows, in full:
   event it dead-lettered, or a refusal its callback failed on, reports
   DEGRADED until the letter is replayed or deleted; a policy or process
   manager whose sent command or fact was dead-lettered reports
-  UNDELIVERED; a stream held at a failure makes a served handler report
-  BEHIND, and an inline one DEGRADED, the stream named either way (a
-  parked stream among them); an inline handler never reports BEHIND; a
-  halted handler reports HALTED besides. An aggregate reports none.
+  UNDELIVERED; a stream held at a failure makes the handler report
+  DEGRADED, served or inline, the stream named (a parked stream among
+  them); a halted handler reports HALTED besides. An aggregate reports none.
   Health stays SERVING; the second status, `ComponentReadiness`, carries
   the set ([bus-interface.md](bus-interface.md) §2.3,
-  [dead-letters.md](dead-letters.md) §8; decisions 14.159, 14.161 and
-  14.163).
+  [dead-letters.md](dead-letters.md) §8; decisions 14.159, 14.161,
+  14.163 and 14.166).
 
 Every dead letter is its payload and one statement of why, a typed
 refusal, a reason or a transport's own why, on its aggregate's topic,

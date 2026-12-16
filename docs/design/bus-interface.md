@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -220,8 +220,9 @@ handling up to it. A transport that needs a caught-up moment of its own
 
 A stop fired before the serve begins delivers nothing: every transport
 returns at once (a pull transport opens no feed). **Dropping the future is
-a crash, not a stop**: nothing is drained or closed, and the next serve
-hands again what the stored positions do not cover (§4). An error the bus
+a crash, not a stop**: nothing is drained or closed; the next serve is
+handed again what the transport never settled, and each stream is caught
+up from its stored position when an event of it arrives (§16.4). An error the bus
 cannot go on after (a subscription that cannot be opened, a transport that
 fails) ends the serve at once with nothing drained, the same crash. A store
 that fails inside a delivery is not one: §2.2.
@@ -232,12 +233,13 @@ started it (angzarr-embedded's App, the distributed coordinator), on
 gRPC's connection backoff (1 s initial, 1.6 multiplier, 0.2 jitter, at
 most 120 s; the host's to override, waited out on the host's timer),
 reset once the rejoined serve receives its first message; never by the
-host's code, and never by restarting the process. Meanwhile every
-handler it served reports BEHIND (§2.3) and the runtime's readiness
-stays SERVING: the broker coming back mends it, not a drain. Each
-failure is reported to the host's `report`, logged and counted
-(`angzarr.serve_failed`), never discarded. The rejoined serve catches up
-from the stored positions, as any next serve does.
+host's code, and never by restarting the process. Meanwhile the
+handlers it served report no condition for it (§2.3) and the runtime's
+readiness stays SERVING: the broker coming back mends it, not a drain.
+Each failure is reported to the host's `report`, logged and counted
+(`angzarr.serve_failed`), never discarded. The rejoined serve catches
+nothing up at its start: each stream is caught up from its stored
+position when an event of it arrives (§16.4), as on any serve.
 
 **No new delivery while the store is unwritable.** While the runtime's
 `RUNTIME_CONDITION_UNWRITABLE` holds ([health.md](health.md) §4), every
@@ -309,9 +311,9 @@ one something outside the handler may mend, which takes seconds, and a hold
 that comes back at once is a loop at the broker's speed (JetStream redelivers
 a `nak` with no delay immediately).
 
-### 2.3 Caught up, degraded, behind
+### 2.3 Degraded, undelivered, halted, suspended
 
-Decisions 14.159 and 14.161. A host needs more than "serving": a
+Decisions 14.159, 14.161 and 14.166. A host needs more than "serving": a
 projector whose event was dead-lettered and passed serves a read model
 that is current but incomplete, and must not look healthy. So every event
 handler (a projector, a policy, a process manager) reports a readiness of
@@ -319,51 +321,40 @@ its own: the set of the conditions that hold for it, each independent of
 the others.
 
 ```text
-  BEHIND       served only: its catch-up pass has not finished: a stream
-               of its scope that the store held past its position when
-               its subscription attached is not yet handed up to that
-               head; or one of its streams is held (below).
   DEGRADED     at least one letter it failed on as the receiver is
-               unreplayed; or, inline only, one of its streams is held
-               (below).
+               unreplayed; or one of its streams is held (below).
   UNDELIVERED  at least one letter for a command or fact it sent, which
                its destination could not take, is unreplayed.
-  HALTED       served or inline: the handler is halted (§6), every
-               stream of it stopped until every letter holding it is
-               cleared; never alone: BEHIND beside it when served,
-               DEGRADED when inline.
-  SUSPENDED    served or inline: an operator suspended it at a stream or
-               a whole aggregate it reads (§6.1), until that
-               suspension's explicit resume; no failure, so it adds
-               neither BEHIND nor DEGRADED, and it is reported beside
-               HALTED when both hold.
+  HALTED       the handler is halted (§6), every stream of it stopped
+               until every letter holding it is cleared; never alone:
+               DEGRADED beside it.
+  SUSPENDED    an operator suspended it at a stream or a whole aggregate
+               it reads (§6.1), until that suspension's explicit resume;
+               no failure, so it adds no DEGRADED, and it is reported
+               beside HALTED when both hold.
 ```
 
-**An empty set is caught up**: current, with no unreplayed letter. Caught
-up is never a member, and no condition hides another: a handler behind
-and holding a letter it failed on reports BEHIND and DEGRADED. A host
-deciding whether a handler is current checks for the absence of BEHIND;
-whether it is complete, for the absence of DEGRADED; a suspended handler
-is not current either, so "current" also asks for the absence of
-SUSPENDED. Live events committed
-after the catch-up pass add no condition: no broker can say a consumer is
-behind it (§2.1), and the bus never asks. Each subscription is judged on
-its own: one still catching up holds back no other.
+**An empty set is no condition**: nothing held, no unreplayed letter.
+No condition hides another: a handler holding a stream and a letter it
+failed on reports DEGRADED once, with both. **No condition says a
+handler is caught up** (decision 14.166). Whether a stream of its
+sources has events past its position is known only by asking the store,
+and a readiness is read by probes that must stay constant-cost and never
+consult the read service; the coordinator answers it when asked
+([readiness-admin.md](readiness-admin.md) §5), and a host that wants
+the guarantee runs that diagnostic, or a triggered catch-up (§6 there),
+itself. A dead serve's rejoin (§2.1) adds no condition either: it is
+reported and counted.
 
-**A condition belongs to the handler's mode.** The runtime adds a
-condition only where the handler's mode can have it. A served handler
-(a subscription of a bus, angzarr-embedded's or a multi-process
-runtime's) can be BEHIND, DEGRADED, UNDELIVERED and HALTED. **A handler
-run inline (§8) never reports BEHIND**: it has no subscription, so no
-catch-up pass, and only DEGRADED, UNDELIVERED and HALTED apply to it. What an
-inline handler is owed between a crash and `Kernel::resume` reports
-nothing more on it: it is the kernel's to run, and resume runs it.
+**The same in every mode.** A handler served by a subscription and one
+run inline (§8) report the same conditions for the same state: a held
+stream is DEGRADED, named in its held streams, in either.
 
 **Its letters as receiver: DEGRADED.** A letter counts against the
 handler that failed on it: a rejected_events or rejected_refusal letter,
 by its source_component (dead-letters.md §2). It counts from the moment it
-is kept, a letter written while its handler is still catching up
-included, and stops counting once a replay of it is recorded APPLIED or
+is kept, a letter written while it catches a stream up included, and
+stops counting once a replay of it is recorded APPLIED or
 DUPLICATE, or DeleteDeadLetter removes it (dlq-admin.md §4 and §5); a
 replay PENDING or FAILED leaves it counting. Replaying or deleting every
 one clears DEGRADED.
@@ -383,26 +374,25 @@ the producing handler, until it is deleted, since its replay is refused
 **Held streams.** A stream whose position stays at a failure is held: a
 retryable failure under a retry policy with no cap (§6), a stream parked
 under the failure setting's PARK (§6), a missing sequence at the retry
-cap (§16.4). A held stream makes a served handler BEHIND, and its
-readiness names the stream, so a host tells a handler that is stuck from
-one that is busy. **An inline handler's held stream makes it DEGRADED,
-not BEHIND**: the error trumps behind, whatever held its position (a
-trigger parked under PARK, a message an aggregate rejected as the
-handler's own output included; a projector's retryable failure with the
-kernel's retrying off; `ChainTooDeep`; a store failure; §6), and its
-readiness names the stream in its held streams. DEGRADED's count is
+cap (§16.4). **A held stream makes the handler DEGRADED**, served or
+inline, whatever held its position (a trigger parked under PARK, a
+message an aggregate rejected as the handler's own output included; a
+projector's retryable failure with the kernel's retrying off;
+`ChainTooDeep`; a store failure; §6), and its readiness names the stream
+in its held streams, so a host tells a handler that is stuck from one
+that is busy. DEGRADED's count is
 still its letters alone: a held inline stream adds to the held streams,
 never to the count. The stream stops being held when its position moves.
 An inline handler whose retryable failure is not retried writes no
 letter, since a transient failure is never dead-lettered: the hold is
 kept in the runtime's memory, its readiness DEGRADED with the stream
 named and 0 letters, and after a restart the stream is simply work owed,
-run by `Kernel::resume` (decision 14.165).
+run when an event of it next arrives or at a catch-up an operator
+triggers (decisions 14.165 and 14.166).
 
 **Halted: HALTED** (decision 14.163). A handler halted under the failure
 setting's HALT, or by a failure past its park bound (§6), reports
-HALTED, in either mode, beside BEHIND when served and DEGRADED when
-inline (the error trumps behind). Its held streams name the stream whose
+HALTED, in either mode, beside DEGRADED. Its held streams name the stream whose
 failure halted it and every parked stream; HALTED says every other
 stream waits too, so the list stays bounded by the park bound. A host
 tells a halted handler from one with parked streams by HALTED alone. It
@@ -428,7 +418,7 @@ status `""`, NOT_SERVING when either is;
 [health.md](health.md); decision 14.164). No condition of a component
 touches either: a component that is serving reports SERVING
 (component-registration.md §8, child-protocol.md §2), whatever its
-conditions, BEHIND and HALTED included, so one halted handler never
+conditions, HALTED included, so one halted handler never
 stops the runtime's commands. A halted handler is alerted, and kept as
 the gauge `angzarr.handler_halted` while it lasts ([health.md](health.md)
 §7), since no probe shows it. Beside it, each component has a second
@@ -536,8 +526,9 @@ last divergence of its policy path, closed by the owner.
   its delay; a stream with one item in flight is held there, the others
   go on. An inline projector's retryable failure with the kernel's
   retrying off (`OnRetryable.max_retries = 0`) is returned, not
-  dead-lettered: its position stays, and the book is handed again by the
-  stream's next commit or a resume; until then the projector reports
+  dead-lettered: its position stays, and the book is handed again when
+  the stream's next event arrives, or at a catch-up an operator
+  triggers; until then the projector reports
   DEGRADED, the stream held (§2.3). Every failure is reported in
   `Served`'s failures. In process the kernel's inline-projector retry
   loop does this (`Kernel::project_book`), so a projector fails alike
@@ -555,9 +546,9 @@ last divergence of its policy path, closed by the owner.
   cap or at the race re-run cap is the destination's: dead-lettered,
   the policy UNDELIVERED for it, and the position moves past the
   trigger whatever the setting (decision 14.163). A chain too deep
-  (`ChainTooDeep`) or a store failure holds the position. An inline
-  policy or process manager whose position stays reports DEGRADED, the
-  stream held; a served one, BEHIND (§2.3). The bus reads where the
+  (`ChainTooDeep`) or a store failure holds the position. A policy or
+  process manager whose position stays, inline or served, reports
+  DEGRADED, the stream held (§2.3). The bus reads where the
   position ended: moved past, the trigger is done; held by a store
   failure or a chain too deep, it is handed again at the next poll;
   parked, it waits for its letter. Every one is reported in `Served`'s
@@ -642,7 +633,7 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 - **At once, on everything not yet handled.** Nothing of the scope is
   handed to the handler from the moment the suspension is in place:
   events already queued, events read ahead (prefetched or buffered),
-  events waiting in a catch-up pass, the handler's outbox entries
+  events waiting in a stream's catch-up, the handler's outbox entries
   written for a trigger in the scope (they are not relayed), and a
   parked stream's waiting events once its letter's replay lands.
 - **A step in flight finishes, atomically.** A step already running when
@@ -662,7 +653,7 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   replay never lift it.
 - **Inline.** An inline handler suspended on a stream is not run for it
   in `Kernel::handle`'s chain; what it owes there is run at the resume,
-  as `Kernel::resume` runs owed work.
+  each stream caught up from its position.
 
 **ResumeSuspension** lifts exactly the suspension it names (the same
 component or every handler, aggregate, and root or the whole aggregate),
@@ -712,14 +703,18 @@ angzarr-embedded runs a policy one of two ways, never both:
 
 - **Inline**: registered in the `Registry` (`Registry::policy` and its
   twins). It runs inside `Kernel::handle`'s chain, once per written
-  event, and `Kernel::resume` runs what it owes after a crash.
+  event, the written stream caught up from the policy's position first
+  (decision 14.166), so what it owes after a crash is run when an event
+  of that stream next arrives, or at a catch-up an operator triggers
+  ([readiness-admin.md](readiness-admin.md) §6); nothing runs at the
+  start.
 - **On a bus**: a policy subscription
   (`Subscription::policy(instances, BusPolicy::new(policy))`) of
   angzarr-embedded's bus, which is the trait's implementation and has no
   API of its own beside it (`Bus::new(Host::new(store, kernel, clock,
   wait, every))`). It is
-  not in the registry, so no chain runs it and `Kernel::resume` and
-  `Kernel::forget_gone` never touch it: the bus's positions are its
+  not in the registry, so no chain runs it and `Kernel::forget_gone`
+  never touches it: the bus's positions are its
   resume, and the bus forgets its purged streams (§7). The hosted bus
   refuses to subscribe a policy whose name the kernel's registry runs
   inline (`Misconfigured::ComponentRegistered`), and one whose source is a
@@ -742,15 +737,13 @@ bus today is handed only what it has yet to handle, and its re-derived
 ids deduplicate anything in between.
 
 Nothing about an inline policy changes: `Kernel::handle`, the chain, its
-failures and `Kernel::resume` are as they were.
+failures and its catch-up of a written stream are as they were.
 
-**An inline handler is never behind** (decision 14.161). A policy,
-process manager or projector run inline has no subscription and no
-catch-up pass, so its readiness never holds BEHIND; only DEGRADED and
-UNDELIVERED apply to it, and HALTED when it is halted. Its position held
-at a failure, a stream parked under PARK included, reports DEGRADED,
-naming the stream (§2.3). The same handler served by a bus reports
-BEHIND for the same hold.
+**An inline handler reports as a served one does** (decisions 14.161
+and 14.166). A policy, process manager or projector run inline reports
+DEGRADED, UNDELIVERED, HALTED and SUSPENDED as a served one does: its
+position held at a failure, a stream parked under PARK included, reports
+DEGRADED, naming the stream (§2.3).
 
 ## 9. The distributed implementation
 
@@ -758,8 +751,9 @@ The coordinator implements the same trait:
 
 - **Projector subscriptions**: the coordinator follows each scope's
   aggregates through its transport (the bus envelope, or a broker: §14,
-  §16) as its wake source, lists streams with `ListStreams`, hands each
-  owed event to one of the subscription's instances
+  §16) as its wake source, catches a stream up from its mark when an
+  event of it arrives (§16.4), hands each owed event to one of the
+  subscription's instances
   (`ProjectorService.Project`) within its credit, and records the mark in
   its `PositionStore` after the affirmative answer. The mark is the
   coordinator's, never the client's cursor. It is the `Hub`'s role, with
@@ -944,8 +938,9 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    angzarr-embedded's alone (the atomic in-process chain, a deliberate
    divergence tagged in angzarr-embedded-conformance's `tags.test.rs`). An
    application with every policy on the bus has none.
-4. **`Kernel::resume` and `Kernel::forget_gone`** exist for inline
-   policies alone; the bus, in both, is its own resume. Necessary for the
+4. **The chain's catch-up of a written stream and `Kernel::forget_gone`**
+   exist for inline policies alone; the bus, in both, catches up by its
+   fill (§16.4). Necessary for the
    same reason as 3.
 5. **The wake source**: the store's `CommitNotify` and `Watch` in process,
    the coordinator's stream subscription distributed. Necessary: it is the
@@ -1463,8 +1458,11 @@ commit.
 - **Nothing is lost.** The events are in the store. A stream's last
   unpublished event is published with that stream's next event, whose
   delivery arrives ahead of the mark, so the fill reads what precedes it
-  from the store (§16.4); or at the next serve or restart, when the hub
-  catches up from the store. Until then it waits.
+  from the store (§16.4); or it is handed at a catch-up an operator
+  triggers ([readiness-admin.md](readiness-admin.md) §6), the
+  coordinator's diagnostic showing the stream behind until then (§5
+  there). A serve or a restart catches nothing up (decision 14.166).
+  Until then it waits.
 - Not a periodic sweep, because it would end-run a slow or backed-up bus.
 
 ### 15.7 Recovery within credit
@@ -1708,11 +1706,13 @@ Step by step, in the push shape:
    its letter naming `s`, and the stream stays held.
 7. **A held item** (its handler answered held): as a miss, from that
    sequence.
-8. **Initial catch-up** is the same call: a subscription at its mark whose
-   first delivery is ahead fills `mark..k` first. A transport with no
-   delivery ahead (the store's) delivers from the mark, so nothing is
-   filled; a broker's gap at the tail is filled when the stream's next
-   event arrives, or caught up at the next serve (§15.6).
+8. **The catch-up is this call** (decision 14.166): a subscription at its
+   mark whose first delivery of a stream is ahead fills `mark..k` first,
+   a stream with no position from sequence 0. Nothing is filled at a
+   serve, a rejoin or a restart: a start lists no stream and reads no
+   event. The store transport, woken by a commit, delivers that stream
+   from its mark; a broker's gap at the tail is filled when the stream's
+   next event arrives, or at a catch-up an operator triggers (§15.6).
 
 In the pull shape the same `Fill` runs inside the hub, but each waiting
 entry holds a transport token instead of a waiter, the hub's queue holds
@@ -1847,7 +1847,7 @@ each injected, each local or remote on its own:
 |---|---|---|---|
 | **event reads** | `Recover` (a stream's `from..to`, in bounded batches) and `Resolve` (the event at a sequence, for references) | `StoreRead` over the store's `EventRead` | `StoreRead` over `QueryClient: EventRead`, the `EventQueryService` client (below) |
 | **positions** | each subscription's mark per stream: read (`PositionStore`, `Processed` at open) and written (`Write::positions`); a policy's outbox written with it | the store's `PositionStore` and `Outbox` | wherever the coordinator keeps its checkpoints: its own store |
-| **listing and heads** | the scope's streams and each one's head: the store transport's scan, and a serve's catch-up | `ReadStore` (`covers`, `head`) | `EventQueryService.ListStreams` and a `GetEventBook` of the stream's tail |
+| **listing and heads** | the scope's streams and each one's head: the store transport's scan of a committed stream, and the coordinator's diagnostic of behind streams on request (never a start) | `ReadStore` (`covers`, `head`) | `EventQueryService.ListStreams`, each stream with its head (`StreamHead`) |
 | **wake** | what tells the bus something was committed | `CommitNotify`, `Watch` | none: the transport (a broker, the bus envelope) is the wake |
 
 ```rust
@@ -1882,10 +1882,11 @@ adapters are thin:
   its stream of books read as it comes.
 - **Resolve** `s`: `GetEventBook(Query { cover, selection: sequences:
   SequenceSet { values: [s] } })`.
-- **Listing** (a serve's catch-up): `ListStreams()`, filtered to the scope's
-  aggregates; **heads**: `GetEventBook(Query { cover })`'s
-  `next_sequence` (or a range from the mark with no upper, read to its
-  end).
+- **Listing and heads** (the diagnostic of behind streams and a
+  triggered catch-up, on request only; decision 14.166):
+  `ListStreams(ListStreamsRequest { aggregate })` per source aggregate,
+  each `StreamHead` the stream's cover and `next_sequence`, answered
+  without reading events.
 
 **The seam: `EventRead` over the client, recommended.** angzarr-ports'
 `EventRead` (`read(stream, from, to)`, `head(stream)`, `covers(aggregate)`)
