@@ -87,7 +87,7 @@ enum DistributedReason {
   // Raised by the admin application.
   // A RegisterAdmin of a component (`component`) whose admin address
   // (`admin_address`) did not answer gRPC server reflection: nothing is
-  // registered, and the instance registers again on its backoff.
+  // registered, and the instance registers again at its next heartbeat.
   // docs/design/reason-keys.md §12.10.
   DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED = 10 [(io.angzarr.v1.reason) = {
     args: ["component", "admin_address"]
