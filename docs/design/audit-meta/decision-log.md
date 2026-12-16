@@ -8714,6 +8714,18 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
   §3 and §4, `bus-interface.md` §2.1, §2.3, §6.1, §8, §10, §15.6, §16.4 and
   §16.7, `health.md` §2, §3 and §6, `queries-and-subscriptions.md` §1,
   `readiness-admin.md` (§5 and §6 new), `reason-keys.md` §10.66 to
-  §10.68, `pipeline.md` §4, `projectors.md` §6. 14.128, 14.158, 14.159,
-  14.161, 14.164 and 14.165 marked amended. Scenarios: listed in the
-  commit that rewrites them.
+  §10.68, `pipeline.md` §4, `projectors.md` §6, `policies.md` §5,
+  `process-managers.md` §2, `child-protocol.md`,
+  `component-registration.md` §8, `diagnostics.md`, and the site's
+  error-recovery, projector and replay pages. 14.128, 14.158, 14.159,
+  14.161, 14.164 and 14.165 marked amended. Scenarios: C-0958, C-0961
+  (`catch_up.feature`), C-0772, C-0773, C-0774
+  (`processed_state.feature`), C-0838 (`projector_delivery.feature`),
+  C-1000 (`process_manager_delivery.feature`), C-1138, C-1139, C-1147,
+  C-1148, C-1171, C-1172, C-1184, C-1208 (`readiness.feature`), C-1186,
+  C-1196 (`runtime_health.feature`), C-0832, C-0957
+  (`subscriptions.feature`) and C-1178's example rewritten; C-1137 and
+  C-1146 (`readiness.feature`) retired, their ids never reused; C-1211
+  to C-1219 (`catch_up.feature`), C-1220 (`subscriptions.feature`) and
+  C-1221 (`readiness.feature`) added. C-0959, C-0960 and C-0616 hold
+  unchanged.
