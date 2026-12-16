@@ -8965,6 +8965,16 @@ The rulings, as relayed on 2026-12-16, not quoted:
   per-stream catch-up reads it again from the position.
 - **A letter of unspecified kind** stays receiver-unknown on replay: the
   literal reading of 14.167.
+- **Replaying a SKIP letter: the position wins** (the owner's later
+  ruling, 2026-12-16: "position wins, skip letters should be resequenced
+  and validated against current state prior to reattempting"). An event
+  at or below the receiver's position is handled and is never handed
+  again at its original position. A letter whose event is below it is
+  RESEQUENCED: validated against the receiver's current state, then
+  reattempted as a new input on it. Out of scope, named by the owner as
+  future work and not specified here: an admin view of what applying a
+  letter would do to the state (a dry run), and mechanical resequencing
+  and dispatch from an admin screen.
 
 What this decision draws from them (`event-receivers.md`, new;
 `process-managers.md`):
@@ -9049,15 +9059,40 @@ What this decision draws from them (`event-receivers.md`, new;
   caught-up event: its position (above). A process manager's refusal:
   its refused command's outbox entry, cleared in the write that records
   it (`policies.md` §4 and §5). A replay of a letter: its replay record.
-  A replay is delivered past a park and a halt (14.163) and past the
-  position, since a letter written under SKIP lies below it; it is not
-  delivered when a replay of the same letter is already recorded APPLIED
-  or DUPLICATE: the new replay is recorded DUPLICATE and nothing is
-  delivered. The record is operational state beside the positions
-  (14.164) and is written in the replayed step's own write, so a replay
-  that lands lands once; a projector, whose write is its own (14.97),
-  has it recorded after it answers and deduplicates its read model by
-  (stream, sequence) itself (14.138 P3).
+  A replay is delivered past a park and a halt (14.163), never past the
+  position; it is not delivered when a replay of the same letter is
+  already recorded APPLIED or DUPLICATE: the new replay is recorded
+  DUPLICATE and nothing is delivered. The record is operational state
+  beside the positions (14.164) and is written in the replayed step's
+  own write, so a replay that lands lands once.
+- **Resequencing** (`event-receivers.md` §4.1). A replay whose event is
+  at the position (a stream parked at its failed event) is handed at its
+  sequence. One whose event is below it (a SKIP letter, or a failure
+  found after an outbox write) is first VALIDATED against the receiver's
+  current state, in order: the receiver runs with its kind
+  (ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN); it is a policy or a
+  process manager (else ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, new,
+  111, FAILED_PRECONDITION, args `component`, `stream`, `check`, check
+  "projector"); its stream is not parked by another letter (check
+  "parked"), was not purged past the event (check "purged") and is in an
+  edition not ended (ANGZARR_REASON_EDITION_ENDED); the event decodes and
+  upcasts under the current upcaster (ANGZARR_REASON_PAYLOAD_UNDECODABLE);
+  and a process manager's start rule holds on the instance as it is now
+  (ANGZARR_REASON_PM_NO_INSTANCE). A failed check records the replay
+  FAILED with that key, delivers nothing and keeps the letter. Then the
+  REATTEMPT, the position never written: a process manager's
+  RecordTrigger decided by the pipeline on the instance's current state,
+  its write holding its events (caused by the letter's event), its
+  outputs and the replay's record; a policy's React handed the one
+  event now, its outputs' ids derived as the first attempt's would have
+  been, so a destination already holding one answers DUPLICATE, written
+  with the replay's record in one outbox write. A projector's letter is
+  never resequenced: the coordinator cannot see or validate a read
+  model, and a projector past the event applies a result only if it is
+  newer than what it holds (14.138 P1), so handing it back is ignored or
+  overwrites newer state; the letter is cleared by deleting it or by
+  rebuilding the projection. A reattempt that fails is recorded FAILED,
+  the letter kept (keep-first), parking and halting nothing.
 - **The park mark.** Per (receiver, stream), beside the position: the
   letters that parked the stream there. Written in the write that keeps
   the letter, under PARK and under HALT (a halt's stream is parked too,
@@ -9110,21 +9145,23 @@ What this decision draws from them (`event-receivers.md`, new;
   input is never rejected. The park mark follows Axon's sequenced
   dead-letter queue, which holds a sequence while it has letters and
   releases it when they are processed (knowledge, not re-verified).
-- Consequences: wire (a deliberate component-package break, allowed
-  before 1.0, crossing with the draft as 14.166's does):
+- Consequences: wire (`buf breaking`'s WIRE_JSON reports no break: a
+  deleted service and deleted messages are not wire breaks to it; client
+  libraries and the generator take the change):
   `command_handler.proto` (`Accepted.outputs` = 3, additive),
   `process_manager.proto` (`ProcessManagerService` and its four messages
   deleted, `RecordTrigger` and `RecordRefusal` added), comments of
   `types.proto` (EventCause, the PM's descriptor, RefusedCommand, the
   refusal letter, `held_streams`), `policy.proto` (Output),
-  `dlq_admin.proto` (REPLAY_OUTCOME_DUPLICATE) and `buy_in.proto`; no
-  reason key added. `event-receivers.md` (new), `process-managers.md`,
+  `dlq_admin.proto` (REPLAY_OUTCOME_DUPLICATE) and `buy_in.proto`;
+  `reasons.proto` key 111 appended with its en-US message, pinned by
+  `scripts/check_reason_keys.py` and its test. `event-receivers.md` (new), `process-managers.md`,
   `pipeline.md` §2 and §4, `policies.md` §3 to §5, `snapshots.md` §2 and
   §3, `dead-letters.md` §1, §7 and §8, `dlq-admin.md` §4,
   `bus-interface.md` §3, §5 and §6, `cross-process-delivery.md` §4,
   `identity-and-streams.md` §3.3, §5.4 and §7, `handler-contract.md` §1,
   `command-handling.md` §7, `component-registration.md` §2,
-  `component-descriptors.md` §4, `reason-keys.md` (the cause key), and
+  `component-descriptors.md` §4, `reason-keys.md` (the cause key; §10.72 new), and
   the README's package list. 14.31, 14.118, 14.136, 14.141, 14.151,
   14.162, 14.163, 14.165 and 14.166 marked amended, and 14.137. Scenarios:
   C-1077, C-1079 (`process_manager_delivery.feature`), C-0983, C-1062
@@ -9133,7 +9170,7 @@ What this decision draws from them (`event-receivers.md`, new;
   ReactToRefusal), C-1092 (`answer_declarations.feature`), C-1156
   (`dead_letter_queue.feature`) and C-1168 (`handler_failure.feature`)
   rewritten; C-1232 to C-1237 (`process_manager_delivery.feature`) and
-  C-1238 to C-1243 (`event_receiver.feature`, new) added; no scenario
-  retired. The descriptions of `process_manager_delivery.feature`,
+  C-1238 to C-1246 (`event_receiver.feature`, new) added, C-1240
+  rewritten there for resequencing; no scenario retired. The descriptions of `process_manager_delivery.feature`,
   `handler_failure.feature`, `compensation.feature` and the blackjack
   buy-in's, and `edition_propagation.feature`'s header, follow.

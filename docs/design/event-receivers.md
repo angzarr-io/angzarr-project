@@ -49,8 +49,9 @@ chain, a catch-up or a replay), in order:
   3. parked     the park mark is not empty: the event is DROPPED (§5). A
                 replay passes this step.
   4. handled    the event's sequence is below the position: already
-                handled, DROPPED (§4). A replay is judged by its replay
-                records instead.
+                handled, DROPPED (§4). The position is absolute: a replay
+                of an event below it is never handed at its sequence; it
+                is resequenced instead (§4.1).
   5. catch up   the sequence is above the position: the stream's events
                 from the position up to it are read from the store and go
                 through steps 3 to 7 first, in order (decision 14.166).
@@ -112,15 +113,76 @@ how the delivery came:
                      second replay is a no-op with a recorded outcome.
 ```
 
-A replay passes the position (step 4): a letter written under SKIP lies
-below it, and its replay is the operator's act. Its record is written in
-the replayed step's own write (step 7), so a replay lands once even if
-two are asked for at once: the second loses the write's condition and,
-run again, finds the first's record. A projector writes its read model
-itself (decision 14.97): its replay's record is written after it answers,
-and it deduplicates its read model by (stream, sequence) as every
-projector does (decision 14.138, P3). A replayed step never moves a
-position back: a replay below the position leaves it where it is.
+A replay of a letter whose event is AT the receiver's position (a stream
+parked at the failed event) is handed at its sequence, as the event would
+have been. A replay's record is written in the replayed step's own write
+(step 7), so a replay lands once even if two are asked for at once: the
+second loses the write's condition and, run again, finds the first's
+record. A replay never moves a position back.
+
+### 4.1 Resequencing: a replay below the position
+
+The position wins (the owner's ruling, 2026-12-16): an event below the
+receiver's position is handled, and is never handed again at its
+original position. A letter whose event lies below it (one written under
+SKIP, or one whose failure was found after an outbox write, the position
+already past the trigger) is RESEQUENCED when it is replayed: its event is
+validated against the receiver's current state and then reattempted as a
+new input on that state, the position left where it is.
+
+Validation, before anything runs, in order; the first that fails records
+the replay FAILED with its key as the why, delivers nothing, and leaves
+the letter as it was:
+
+```text
+  receiver   the letter's component runs, with its kind
+             (ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN, §7 of
+             dead-letters.md);
+  kind       the receiver is a policy or a process manager: a projector's
+             letter is never resequenced
+             (ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check
+             "projector");
+  stream     the stream is not parked by another letter, since the
+             reattempt would run ahead of the event that parks it (the
+             same key, check "parked"); it was not purged past the event
+             (check "purged"); its edition has not ended
+             (ANGZARR_REASON_EDITION_ENDED);
+  payload    the event decodes and upcasts under the receiver's current
+             upcaster (ANGZARR_REASON_PAYLOAD_UNDECODABLE);
+  state      a process manager's start rule on the instance as it is now
+             (process-managers.md §4): a non-starting event for no
+             instance is ANGZARR_REASON_PM_NO_INSTANCE.
+```
+
+The reattempt, per kind:
+
+```text
+  process    a RecordTrigger wrapping the letter's event, decided by the
+  manager    pipeline on the instance's current state (its head, its
+             newest snapshot, or the cached state), the deduplication by
+             position skipped since the replay's record does it; its
+             write holds its events (EventCause naming the letter's
+             event), its outputs and the replay's record, on condition
+             of the head it loaded. The position is not written.
+  policy     its React, handed a book of the letter's event alone, now;
+             its outputs' ids derive from (the event, the policy, index)
+             as the first attempt's would have, so a destination that
+             already holds one answers it DUPLICATE. Its outputs and the
+             replay's record are one outbox write; the position is not
+             written.
+  projector  never: a projector owns its read model and its state, which
+             the coordinator cannot see or validate, and a projector
+             already past the event applies a result only if its sequence
+             is newer than the one it holds (decision 14.138, P1), so
+             handing it back would be ignored or would overwrite newer
+             state. Its letter is cleared by deleting it, or by rebuilding
+             the projection.
+```
+
+A reattempt that fails is recorded FAILED with its failure as the why,
+the letter kept unchanged (keep-first, dead-letters.md §7); it parks
+nothing and halts nothing, since the position was never at it. A second
+replay after one recorded APPLIED or DUPLICATE is recorded DUPLICATE (§4).
 
 Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)

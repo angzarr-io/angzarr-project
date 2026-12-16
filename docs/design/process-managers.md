@@ -113,7 +113,10 @@ decision 14.118:
   - its snapshot, by its storage policy (snapshots.md §2);
   - its outputs, checked, addressed and stamped, as outbox entries;
   - its position on the trigger's stream, past the trigger;
-  - for a replay, the replay's record (event-receivers.md §4).
+  - for a replay, the replay's record (event-receivers.md §4); a replay
+    whose event is below the position is resequenced: decided on the
+    instance's current state, the position left as it is
+    (event-receivers.md §4.1).
 ```
 
 It lands on condition of the head step 3 loaded and the position it read.

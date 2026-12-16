@@ -184,7 +184,9 @@ statuses are transient, every other status is not.
   whose caller retries (decision 14.105);
 - the dead-letter admin's own keys (`ANGZARR_REASON_DEAD_LETTER_*`;
   decision 14.106), `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
-  included, which is a replay's why, never a letter's (decision 14.162);
+  included, which is a replay's why, never a letter's (decision 14.162),
+  and `ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE`, a replay's why too
+  (decision 14.168);
 - the readiness admin's keys, `ANGZARR_REASON_COMPONENT_NOT_FOUND` and
   `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (decision 14.162);
 - the admin operations' keys, `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
@@ -270,7 +272,13 @@ nothing and is recorded DUPLICATE, a no-op with a recorded outcome
 (rejected_events, rejected_refusal) the replay's record is written in the
 write of the step it replays, beside the receiver's positions
 ([event-receivers.md](event-receivers.md) §4); a command or fact letter's
-destination deduplicates the resend by its id as well.
+destination deduplicates the resend by its id as well. A letter whose
+event is below its receiver's position (written under SKIP, or after an
+outbox write) is never handed back at its sequence: its replay is
+RESEQUENCED, validated against the receiver's current state and
+reattempted on it, a policy's and a process manager's; a projector's is
+recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE
+([event-receivers.md](event-receivers.md) §4.1).
 
 A letter whose source_component_kind is COMPONENT_KIND_UNSPECIFIED names
 no kind any running component has, so its replay finds no receiver: it is

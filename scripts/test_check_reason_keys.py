@@ -485,6 +485,12 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_SUSPENSION_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             "ANGZARR_REASON_REPUBLISH_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             "ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED": ("FAILED_PRECONDITION", ["aggregate"]),
+            # 14.168: a replay below the receiver's position that cannot
+            # be resequenced, the replay's why
+            "ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE": (
+                "FAILED_PRECONDITION",
+                ["component", "stream", "check"],
+            ),
             "DISTRIBUTED_REASON_ADMIN_TARGET_MISSING": ("INVALID_ARGUMENT", []),
             "DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED": ("NOT_FOUND", ["component"]),
             "DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED": ("UNIMPLEMENTED", ["component", "service"]),

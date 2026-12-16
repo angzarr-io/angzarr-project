@@ -975,6 +975,17 @@ aggregate angzarr-embedded's application does not register
 aggregate's own coordinator. Never a dead letter's reason. Decision
 14.167.
 
+### 10.72 `ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE`
+
+A replay of a letter whose event lies below its receiver's (`component`)
+position on `stream` that cannot be resequenced
+([event-receivers.md](event-receivers.md) §4.1): `check` is "projector"
+(a projector's letter is never resequenced), "parked" (another letter
+parks the stream, and the reattempt would run ahead of its event) or
+"purged" (the stream was purged past the event). FAILED_PRECONDITION:
+the replay is recorded FAILED with it as its why, nothing is delivered,
+and the letter stays. Never a dead letter's reason. Decision 14.168.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

@@ -145,3 +145,4 @@ ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = the request's { $field } is missing or
 ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = the suspension request's { $field } is missing or malformed
 ANGZARR_REASON_REPUBLISH_REQUEST_INVALID = the republish request's { $field } is missing or malformed
 ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED = this runtime does not own the events of aggregate "{ $aggregate }": republish them at that aggregate's coordinator
+ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE = the letter's event on { $stream } is behind { $component }'s position and cannot be resequenced ({ $check }): the letter stays

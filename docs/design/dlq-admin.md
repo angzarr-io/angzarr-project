@@ -150,7 +150,13 @@ subscriber. In angzarr-embedded that component is reached whether the
 runtime runs it inline or a bus subscription of the application serves
 it: a bus-served handler's replay is handed through the subscription
 serving it, as that serve hands an event (decision 14.167;
-[admin.md](admin.md) §3).
+[admin.md](admin.md) §3). An event entry whose event is below the
+component's position (written under SKIP, or after an outbox write) is
+never handed back at its sequence: the replay is resequenced, validated
+against the component's current state and reattempted on it, a policy's
+and a process manager's, the position untouched; a projector's is
+recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept
+(decision 14.168; [event-receivers.md](event-receivers.md) §4.1).
 
 A letter that holds its handler (decision 14.163;
 [bus-interface.md](bus-interface.md) §6): an event or refusal entry
