@@ -8,7 +8,7 @@ package orders.v1;
 // the order-fulfillment policy by hand.
 
 // Commands. RemoveEverything is not handled. AddItemV1, AddLine and
-// AddLineItem (and the fact ItemDeliveredV1 below) are the old shapes the
+// AddLineItem (and the fact RecordItemDeliveryV1 below) are the old shapes the
 // coordinator tier's upcasting scenarios use (coordinator-contract
 // upcasting.feature, C-0537 to C-0540); the router never sees them
 // (decision 14.39).
@@ -36,6 +36,10 @@ message OrderNoteAdded {
   string note = 1;
 }
 message OrderPlaced {}
+// What the fact RecordItemDelivery records.
+message ItemDelivered {
+  string item = 1;
+}
 
 // Acknowledge is a command business code answers with no events.
 message Acknowledge {
@@ -46,11 +50,12 @@ message Acknowledge {
 // process manager handles OrderPlaced (decision 14.118).
 message FulfillmentStarted {}
 
-// Facts. ItemDeliveredV1 is ItemDelivered's old name.
-message ItemDelivered {
+// Facts, named in the imperative. RecordItemDeliveryV1 is
+// RecordItemDelivery's old name.
+message RecordItemDelivery {
   string item = 1;
 }
-message ItemDeliveredV1 {
+message RecordItemDeliveryV1 {
   string item = 1;
 }
 
@@ -61,7 +66,7 @@ message OrderState {
   map<string, uint32> items = 1;
   string shipping_address = 2;
   string notes = 3;
-  // The items delivered (the ItemDelivered facts recorded), in order.
+  // The items delivered (the ItemDelivered events recorded), in order.
   repeated string delivered = 4;
 }
 
@@ -83,7 +88,7 @@ message PriceMoved {
 message ReserveStock {
   string item = 1;
 }
-message StockHoldRequested {
+message RecordStockHoldRequest {
   string item = 1;
 }
 
@@ -96,7 +101,7 @@ message StockShort {
 
 // The "order" fact the one refusal callback returns for a refused
 // ReserveStock (C-0971).
-message StockUnavailable {
+message RecordStockUnavailable {
   string item = 1;
 }
 

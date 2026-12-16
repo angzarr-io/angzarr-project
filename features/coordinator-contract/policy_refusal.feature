@@ -18,8 +18,8 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   Background:
     Given a "wallet" aggregate whose HoldFunds lists the refusal InsufficientFunds, and refuses with it when funds are short
     And a "buy-in" aggregate
-    And a policy "BuyInToWallet" translating from "buy-in" to "wallet" that builds HoldFunds from BuyInStarted, whose sends lists HoldFunds and the "buy-in" fact HoldFundsDeclined
-    And "BuyInToWallet"'s one refusal callback answers an InsufficientFunds refusal of HoldFunds with the HoldFundsDeclined fact for the trigger's root
+    And a policy "BuyInToWallet" translating from "buy-in" to "wallet" that builds HoldFunds from BuyInStarted, whose sends lists HoldFunds and the "buy-in" fact RecordHoldDecline
+    And "BuyInToWallet"'s one refusal callback answers an InsufficientFunds refusal of HoldFunds with the RecordHoldDecline fact for the trigger's root
 
   @policy_refusal
   @C-0979
@@ -28,8 +28,8 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000021"
     Then wallet "p-1" answers HoldFunds refused, carrying InsufficientFunds, and records nothing
     And "BuyInToWallet"'s ReactToRefusal is called once, with a book holding the BuyInStarted event, the HoldFunds CommandBook as it was sent, and that InsufficientFunds
-    And ReactToRefusal answers one output: the HoldFundsDeclined fact for the trigger's root, its cause the BuyInStarted event
-    And a HoldFundsDeclined fact is recorded on "buy-in" root "0192a6b0-0000-7000-8000-000000000021"
+    And ReactToRefusal answers one output: the RecordHoldDecline fact for the trigger's root, its cause the BuyInStarted event
+    And a RecordHoldDecline fact is recorded on "buy-in" root "0192a6b0-0000-7000-8000-000000000021"
 
   @policy_refusal
   @C-0833
@@ -48,7 +48,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   Scenario: A refusal answer's output is stamped as a reaction: an id derived from the refused command, produced provenance naming the trigger
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000022"
-    Then the HoldFundsDeclined fact's fact_id is derived from the refused HoldFunds command's id, the component "BuyInToWallet" and its index
+    Then the RecordHoldDecline fact's fact_id is derived from the refused HoldFunds command's id, the component "BuyInToWallet" and its index
     And its provenance is produced, naming the BuyInStarted event and the component "BuyInToWallet"
     And its correlation_id is "0192a6b0-0000-7000-8000-000000000022"
     And its edition is the BuyInStarted event's
@@ -61,12 +61,12 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     # the callback's output 0 never shares an id with React's output 0 of
     # the same trigger, and a compensation is never answered DUPLICATE.
     Given "BuyInToWallet" answers BuyInStarted with two outputs to wallet "p-1": HoldFunds for the stake, then HoldFunds for the fee
-    And its sends lists the "wallet" fact HoldReleased, and its refusal callback answers a refusal of the fee's HoldFunds with HoldReleased of the stake's hold, for wallet "p-1"
+    And its sends lists the "wallet" fact ReleaseHold, and its refusal callback answers a refusal of the fee's HoldFunds with ReleaseHold of the stake's hold, for wallet "p-1"
     And wallet "p-1" has enough available to hold the stake and too little left to hold the fee
     When "buy-in" records BuyInStarted from wallet "p-1"
     Then wallet "p-1" records the stake's hold and refuses the fee's HoldFunds with InsufficientFunds
-    And ReactToRefusal answers one output, HoldReleased for wallet "p-1", its cause the BuyInStarted event
-    And wallet "p-1" records HoldReleased, answered APPLIED, not DUPLICATE
+    And ReactToRefusal answers one output, ReleaseHold for wallet "p-1", its cause the BuyInStarted event
+    And wallet "p-1" records ReleaseHold, answered APPLIED, not DUPLICATE
     And the stake's hold is released
 
   @policy_refusal
@@ -76,7 +76,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And the policy's coordinator crashes after ReactToRefusal answers and before its transaction commits
     When the coordinator restarts
     Then HoldFunds is sent again and refused again
-    And "buy-in" records the HoldFundsDeclined fact once
+    And "buy-in" records the RecordHoldDecline fact once
 
   @policy_refusal
   @C-0981
@@ -163,12 +163,12 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     # The owner's ruling Q3, 2026-12-09: no fact to its own stream; its
     # outputs go through its transactional outbox. The refusal is recorded
     # through the one pipeline its events take (decision 14.168).
-    Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" and the fact OrderBackordered to "order"
-    And "Fulfillment" answers a refusal of ReserveStock with a FulfillmentStalled event and an OrderBackordered fact for "order" "order-1"
+    Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" and the fact RecordBackorder to "order"
+    And "Fulfillment" answers a refusal of ReserveStock with a FulfillmentStalled event and an RecordBackorder fact for "order" "order-1"
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000026"
-    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000026" holds FulfillmentStalled, written in one write with the OrderBackordered output
-    And "order" "order-1" records OrderBackordered, its provenance produced by "Fulfillment"
+    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000026" holds FulfillmentStalled, written in one write with the RecordBackorder output
+    And "order" "order-1" records RecordBackorder, its provenance produced by "Fulfillment"
     And FulfillmentStalled's cause is the OrderPlaced event that caused the refused ReserveStock
 
   @policy_refusal @process_manager

@@ -39,7 +39,7 @@ Traditional CQRS conflates two distinct concepts:
 | Request for action | Command | "Please do X" — rejectable |
 | Notification of fact | Command | "X happened" — not rejectable |
 
-When a policy receives `PaymentProcessedByStripe` and needs to inform the Order aggregate, it sends a "command" like `RecordPaymentReceived`. But this isn't really a command — the aggregate can't refuse to acknowledge that payment occurred.
+When a policy receives `PaymentProcessedByStripe` and needs to inform the Order aggregate, it sends a "command" like `RecordPayment`. But this isn't really a command — the aggregate can't refuse to acknowledge that payment occurred.
 
 This creates awkward patterns:
 - Aggregates with commands that "can never fail"

@@ -280,7 +280,7 @@ ProcessManagerDecl.sends (decision 14.126). A projector sends nothing.
     policy: {
       output_aggregate: "inventory"
       sends: "examples.v1.ReserveStock"
-      sends: "examples.v1.StockHoldRequested"
+      sends: "examples.v1.RecordStockHoldRequest"
     }
   };
 ```

@@ -8972,6 +8972,8 @@ What this decision draws from them (docs/design/admin.md):
   for the walked-back registration stream, retired, their ids never
   reused.
 
+> **Amended (the owner's ruling, 2026-12-16):** the imperative names reach the fixtures and docs: every fact named in the past tense (or as a state) in a feature, a fixture proto under `features/` or a site page is renamed `Record<Something>` (or the example wallet's own `ReleaseHold`), and no event is renamed. Where a fixture fact was recorded as itself, the event it records keeps the old, past-tense name (`orders.v1.RecordItemDelivery` records the new event `ItemDelivered`). Core protos are not renamed here (`AlarmReached`, `scheduler.proto`). Scenario text changes; no scenario id moves.
+
 **14.168 The owner's rulings, 2026-12-16: one coordinator for every
 event receiver; a process manager decides through the aggregate
 pipeline, each trigger wrapped as a fact; nothing already handled is

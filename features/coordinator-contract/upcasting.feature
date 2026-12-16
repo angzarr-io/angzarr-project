@@ -72,9 +72,9 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting @input_upcasting
   @C-0538
   Scenario: An old fact type is upcast and ingested as the current type
-    Given the "order" upcaster sidecar upcasts ItemDeliveredV1 to ItemDelivered
-    When a client sends the fact ItemDeliveredV1 "apple" to order "order-1"
-    Then business code is handed an ItemDelivered fact for "apple"
+    Given the "order" upcaster sidecar upcasts RecordItemDeliveryV1 to RecordItemDelivery
+    When a client sends the fact RecordItemDeliveryV1 "apple" to order "order-1"
+    Then business code is handed an RecordItemDelivery fact for "apple"
     And the fact is accepted
 
   @upcasting @input_upcasting

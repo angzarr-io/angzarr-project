@@ -20,7 +20,7 @@ Feature: Answer declarations - every answer is checked against what its componen
   Background:
     Given an "order" aggregate registered with rules version "1.4.2+build.7"
     And its command AddItem lists ItemAdded in its emits
-    And its fact PaymentNoted lists PaymentRecorded in its emits
+    And its fact RecordPayment lists PaymentRecorded in its emits
 
   @answer_declarations
   @C-1089
@@ -39,9 +39,9 @@ Feature: Answer declarations - every answer is checked against what its componen
   @answer_declarations
   @C-1090
   Scenario: A fact answered with an event its emits does not list is refused as a bug
-    When business code answers a PaymentNoted fact for order "order-1", recorded awaiting the decision, with an OrderClosed event
+    When business code answers a RecordPayment fact for order "order-1", recorded awaiting the decision, with an OrderClosed event
     Then no events are persisted
-    And the caller is answered INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, component "order", input_type PaymentNoted and event_type OrderClosed
+    And the caller is answered INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, component "order", input_type RecordPayment and event_type OrderClosed
 
   @answer_declarations
   @C-1091

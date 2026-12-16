@@ -196,7 +196,7 @@ Feature: Component declarations - lint warnings and errors
     Examples:
       | message          | option    | kind    |
       | StartFulfillment | (command) | command |
-      | StockReserved    | (fact)    | fact    |
+      | RecordStockReservation    | (fact)    | fact    |
 
   @C-1111
   Scenario Outline: A command, a fact or a refusal declared outside its aggregate's package fails generation
@@ -211,7 +211,7 @@ Feature: Component declarations - lint warnings and errors
     Examples:
       | kind    | message           |
       | command | HoldFunds         |
-      | fact    | FundsDeposited    |
+      | fact    | RecordDeposit    |
       | refusal | InsufficientFunds |
 
   @C-0879
@@ -234,7 +234,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "InventoryState" owning aggregate "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
-    And an aggregate component "OrderState" owning aggregate "order" with fact "order.StockUnavailable"
+    And an aggregate component "OrderState" owning aggregate "order" with fact "order.RecordStockUnavailable"
     And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
@@ -262,12 +262,12 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A generated reaction can return only what the handler sends
     # The coordinator also refuses an unlisted output as a bug
     # (ANGZARR_REASON_UNDECLARED_OUTPUT), for handlers not generated.
-    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock" and fact "inventory.StockHoldRequested"
+    Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock" and fact "inventory.RecordStockHoldRequest"
     And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
-    And a reaction returning "inventory.StockHoldRequested" does not compile
+    And a reaction returning "inventory.RecordStockHoldRequest" does not compile
 
   @C-1045
   Scenario: The component graph built from sends and subscriptions warns on a cycle
@@ -393,7 +393,7 @@ Feature: Component declarations - lint warnings and errors
     Examples:
       | input        | option    | kind    | returns                         |
       | HoldFunds    | (command) | command | Result<Emit<Self>, Refuses<..>> |
-      | FundsCredited| (fact)    | fact    | Result<FactEmit<Self>, Bug>     |
+      | RecordFundsCredit| (fact)    | fact    | Result<FactEmit<Self>, Bug>     |
 
   @C-0864
   Scenario: Converting a message from a command to a fact changes its option, how its handler is routed and its signature
@@ -410,9 +410,9 @@ Feature: Component declarations - lint warnings and errors
   Scenario: A message carrying both (command) and (fact) fails generation
     # A message is a command or a fact, never both (decision 14.91).
     Given an aggregate component "WalletState" owning aggregate "wallet"
-    And the message "wallet.FundsCredited" carries (command) and (fact) naming "WalletState"
+    And the message "wallet.RecordFundsCredit" carries (command) and (fact) naming "WalletState"
     When the protos are linted
-    Then lint reports an error with reason ANGZARR_REASON_COMMAND_AND_FACT naming "wallet.FundsCredited" and both its options
+    Then lint reports an error with reason ANGZARR_REASON_COMMAND_AND_FACT naming "wallet.RecordFundsCredit" and both its options
     And lint exits with a non-zero status
 
   @C-0876
@@ -420,7 +420,7 @@ Feature: Component declarations - lint warnings and errors
     # FactEmit's failure type is Bug, which holds no refusal, no typed
     # refusal and no re-run (decision 14.110): the mistake is a failure to
     # generate or compile, never a runtime answer.
-    Given an aggregate component "OrderState" owning aggregate "order" with the fact "order.ItemDelivered"
+    Given an aggregate component "OrderState" owning aggregate "order" with the fact "order.RecordItemDelivery"
     And its handler, routed as a fact handler, has a step returning the refusal object "order.ItemOutOfStock"
     When the handler is generated and compiled
     Then it fails: a fact handler's failure type is Bug, which cannot hold the refusal "order.ItemOutOfStock"
@@ -437,7 +437,7 @@ Feature: Component declarations - lint warnings and errors
 
     Examples:
       | message       | option    | kind    |
-      | ItemDelivered | (fact)    | command |
+      | RecordItemDelivery | (fact)    | command |
       | AddItem       | (command) | fact    |
 
   @C-0794
@@ -457,7 +457,7 @@ Feature: Component declarations - lint warnings and errors
     Examples:
       | input        | option    | arm     |
       | ConfirmSeat  | (command) | command |
-      | SeatFunded   | (fact)    | fact    |
+      | RecordSeatFunding   | (fact)    | fact    |
 
   @C-0797
   Scenario Outline: A handler returns a list of its component's events
@@ -486,11 +486,11 @@ Feature: Component declarations - lint warnings and errors
     # to the one destination.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock"
-    And an aggregate component "OrderState" owning aggregate "order" with fact "order.StockUnavailable"
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.StockUnavailable"
+    And an aggregate component "OrderState" owning aggregate "order" with fact "order.RecordStockUnavailable"
+    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.RecordStockUnavailable"
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
-    And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.StockUnavailable"
+    And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
 
   @root_field
   @C-1100
@@ -520,7 +520,7 @@ Feature: Component declarations - lint warnings and errors
     Examples:
       | input   | message            |
       | command | ReleaseStock       |
-      | fact    | StockHoldRequested |
+      | fact    | RecordStockHoldRequest |
 
   @root_field
   @C-1102

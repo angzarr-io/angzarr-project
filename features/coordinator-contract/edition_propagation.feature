@@ -46,8 +46,8 @@ Feature: Edition propagation across cross-aggregate emissions
     # A policy's answer is commands and facts its destination declares
     # (decision 14.69); a policy emits no event.
     Given a policy "OrderAudit" translating from "order" to "audit"
-    And the audit aggregate declares fact OrderObserved
-    And the policy handles OrderCreated by emitting an OrderObserved fact
+    And the audit aggregate declares fact RecordOrderObservation
+    And the policy handles OrderCreated by emitting an RecordOrderObservation fact
     And the source event has edition "speculative"
     And the destination "audit" stream is forked in edition "speculative"
     When an OrderCreated event is dispatched to the policy
@@ -93,12 +93,12 @@ Feature: Edition propagation across cross-aggregate emissions
     # ReactToRefusal's outputs are stamped as React's (decision 14.140):
     # the trigger's edition included.
     Given a policy "OrderToInventory" translating from "order" to "inventory"
-    And the policy answers a refusal of ReserveStock with an order fact ReservationRefused for the trigger's root
+    And the policy answers a refusal of ReserveStock with an order fact RecordReservationRefusal for the trigger's root
     And the source event has edition "speculative"
     And the destination "inventory" stream is forked in edition "speculative"
     And the inventory aggregate refuses ReserveStock with a typed refusal
     When an OrderCreated event is dispatched to the policy
-    Then the ReservationRefused fact is delivered to the trigger's stream with edition "speculative"
+    Then the RecordReservationRefusal fact is delivered to the trigger's stream with edition "speculative"
 
   # ---------------------------------------------------------------
   # Main timeline: unset, and spelled no other way

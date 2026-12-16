@@ -225,4 +225,4 @@ Feature: State Building - Aggregate State Reconstruction
     Examples:
       | input                      |
       | an AddItem command         |
-      | an ItemDelivered fact      |
+      | an RecordItemDelivery fact      |

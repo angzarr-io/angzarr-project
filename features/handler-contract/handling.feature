@@ -32,7 +32,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   free-form notes (fixture/order.proto). AddItem(item) records
   ItemAdded(item), or is refused with its typed refusals ItemOutOfStock or
   PriceMoved, and
-  the fact ItemDelivered(item) is recorded as received. Nothing handles
+  the fact RecordItemDelivery(item) is recorded as ItemDelivered(item). Nothing handles
   RemoveEverything.
 
   Background:
@@ -93,7 +93,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | delivery                                                       | items                             |
       | AddItem "apple" is handled                                     | items "pear" and "apple"          |
       | a command that business code answers with no events is handled | item "pear"                       |
-      | a fact ItemDelivered "apple" is recorded                       | item "pear" and "apple" delivered |
+      | a fact RecordItemDelivery "apple" is recorded                       | item "pear" and "apple" delivered |
 
   # ===========================================================================
   # Unknown types
@@ -151,8 +151,8 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     # Record's answer has no refused arm (decision 14.121); its sender
     # retries a failed fact (decision 14.120; coordinator-contract
     # fact_flow.feature).
-    Given business code for the fact ItemDelivered <fails>
-    When a fact ItemDelivered "apple" is recorded over no prior events
+    Given business code for the fact RecordItemDelivery <fails>
+    When a fact RecordItemDelivery "apple" is recorded over no prior events
     Then the call fails with status <status> and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And the refusal's error info carries <cause>
     And the answer carries no refusal_type and no status details
@@ -168,8 +168,8 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   Scenario: A refusal converted with Bug::from_error is demoted to a bug whose cause is the refusal's key
     # The conversion is explicit, with no blanket From (decision 14.110): a
     # refusal passed through it is no longer a refusal.
-    Given business code for the fact ItemDelivered fails by passing the refusal object ItemOutOfStock with item "apple" and on_hand 0 through Bug::from_error
-    When a fact ItemDelivered "apple" is recorded over no prior events
+    Given business code for the fact RecordItemDelivery fails by passing the refusal object ItemOutOfStock with item "apple" and on_hand 0 through Bug::from_error
+    When a fact RecordItemDelivery "apple" is recorded over no prior events
     Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And the refusal's error info carries cause "orders.v1.ItemOutOfStock", the refusal's key
     And the answer carries no refusal_type and no status details
@@ -274,7 +274,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | a policy written by hand with no refusal callback is given a refusal of a ReserveStock it sent | INTERNAL      | ANGZARR_REASON_NO_REFUSAL_HANDLER   | command_type "/orders.v1.ReserveStock"   |
       | a policy is dispatched to the business process hosting the "order" aggregate                   | UNIMPLEMENTED | ANGZARR_REASON_NO_COMPONENT_OF_KIND | no other metadata                        |
       | the router is built with the "order" aggregate and then a "payment" aggregate                  | INTERNAL      | ANGZARR_REASON_DUPLICATE_COMPONENT  | registered "order" and refused "payment" |
-      | a fact ItemDelivered arrives whose payload does not decode                                     | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.ItemDelivered" |
+      | a fact RecordItemDelivery arrives whose payload does not decode                                     | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.RecordItemDelivery" |
 
   # ===========================================================================
   # What a handler returns: Emit, with no step cap (decision 14.104;
@@ -319,8 +319,8 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     # A command handler returns an Emit, a fact handler a FactEmit, which
     # carries events and steps the same way and fails only with a Bug
     # (decisions 14.104 and 14.110).
-    Given business code for the fact ItemDelivered returns FactEmit of the fact's own event, then a step that records OrderNoteAdded "delivered apple"
-    When a fact ItemDelivered "apple" is recorded over no prior events
+    Given business code for the fact RecordItemDelivery returns FactEmit of the fact's own event, then a step that records OrderNoteAdded "delivered apple"
+    When a fact RecordItemDelivery "apple" is recorded over no prior events
     Then the answer's events are the fact's own event and OrderNoteAdded "delivered apple", in that order
 
   @emit
@@ -411,9 +411,9 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     # arm is the destination's declaration, picked by generated code
     # (decision 14.91); the coordinator checks and stamps both.
     Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
-    And its business code answers an OrderPlaced event with a ReserveStock command and then a StockHoldRequested fact
+    And its business code answers an OrderPlaced event with a ReserveStock command and then a RecordStockHoldRequest fact
     When React is handed a book holding only that OrderPlaced event
-    Then the answer's outputs are the ReserveStock in the command arm and then the StockHoldRequested in the fact arm, unchanged
+    Then the answer's outputs are the ReserveStock in the command arm and then the RecordStockHoldRequest in the fact arm, unchanged
 
   @policy @policy_refusal
   @C-0971
@@ -421,10 +421,10 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     # The one refusal path (decision 46 #5) and the one callback (decision
     # 14.126): ReactToRefusal is handed the trigger, the command as sent and
     # the typed refusal, and answers as React does (decision 14.140).
-    Given an "order-fulfillment" policy whose sends lists the "order" fact StockUnavailable, and whose refusal callback answers a ReserveStock refused StockShort with that fact for the trigger's root
+    Given an "order-fulfillment" policy whose sends lists the "order" fact RecordStockUnavailable, and whose refusal callback answers a ReserveStock refused StockShort with that fact for the trigger's root
     When ReactToRefusal is handed the refusal StockShort with item "apple" and on_hand 0 of a ReserveStock it sent
     Then the callback is called with that ReserveStock and that StockShort
-    And the answer's outputs are the StockUnavailable in the fact arm, with the trigger's root and the trigger as its cause
+    And the answer's outputs are the RecordStockUnavailable in the fact arm, with the trigger's root and the trigger as its cause
     And the answer sets no cover, no provenance and no identity
 
   @policy @policy_refusal
@@ -466,4 +466,4 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     Examples:
       | input                                 |
       | AddItem "apple" is handled            |
-      | a fact ItemDelivered "apple" is recorded |
+      | a fact RecordItemDelivery "apple" is recorded |
