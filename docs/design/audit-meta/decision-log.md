@@ -9132,8 +9132,8 @@ What this decision draws from them (`event-receivers.md`, new;
   C-1074 (`compensation.feature`, the refusal no longer a
   ReactToRefusal), C-1092 (`answer_declarations.feature`), C-1156
   (`dead_letter_queue.feature`) and C-1168 (`handler_failure.feature`)
-  rewritten; C-1230 to C-1235 (`process_manager_delivery.feature`) and
-  C-1236 to C-1241 (`event_receiver.feature`, new) added; no scenario
+  rewritten; C-1232 to C-1237 (`process_manager_delivery.feature`) and
+  C-1238 to C-1243 (`event_receiver.feature`, new) added; no scenario
   retired. The descriptions of `process_manager_delivery.feature`,
   `handler_failure.feature`, `compensation.feature` and the blackjack
   buy-in's, and `edition_propagation.feature`'s header, follow.

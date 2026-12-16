@@ -155,7 +155,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     Then "FulfillmentBoard" is handed the ShipmentRequested event of stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001a"
 
   @process_manager @pm_state
-  @C-1230
+  @C-1232
   Scenario: A process manager decides on its state loaded from its snapshot and the events after it
     # A process manager's state is an aggregate's: loaded by the one
     # snapshot mechanism (decision 14.166), through the aggregate pipeline
@@ -166,7 +166,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     And it is not handed the 38 events the snapshot covers
 
   @process_manager @pm_noop
-  @C-1231
+  @C-1233
   Scenario: A process manager that does nothing for an event records nothing and moves past it
     # It acts or does nothing; it never refuses (decision 14.168). Doing
     # nothing is an answer, and its position records it, so the event is
@@ -181,7 +181,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     Then "Fulfillment" is not handed it
 
   @process_manager @pm_failure
-  @C-1232
+  @C-1234
   Scenario Outline: A process manager's failure is dead-lettered and follows its failure setting
     # Its handler acts or does nothing and never refuses, so a failure is
     # its bug, dead-lettered as any event handler's (decisions 14.163 and
@@ -202,7 +202,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
       | HALT    | "Fulfillment" is halted, and no event of order "order-1" or order "order-2" is handed to it                                            |
 
   @process_manager @pm_dedup
-  @C-1233
+  @C-1235
   Scenario: Two deliveries of one event at once are decided once
     # The process manager's position is written in the write that holds
     # its events, on condition of the position it read (decision 14.168),
@@ -214,7 +214,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     And "shipping" "ship-1" handles ShipOrder once
 
   @process_manager @pm_concurrency
-  @C-1234
+  @C-1236
   Scenario: Two events of one instance from two sources at once each decide on the state the other left
     # A process manager's write is an aggregate's: appended at the head it
     # loaded, a lost race decided again on the new head (decision 14.168),
@@ -225,7 +225,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     And stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000045" holds the events of both decisions, once each
 
   @process_manager @pm_never_refuses
-  @C-1235
+  @C-1237
   Scenario: A process manager never refuses an event it receives
     # The fact delineation (decision 14.168): what it receives already
     # happened. Its answer has no refused arm, so a process manager that

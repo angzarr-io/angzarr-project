@@ -25,7 +25,7 @@ Feature: Event receiver - one coordinator for every event handler
     And a projector "OrderSummary" of aggregate "order"
 
   @event_receiver @already_handled
-  @C-1236
+  @C-1238
   Scenario Outline: An event a receiver has already handled is never handed to it again, whatever its kind
     # The coordinator's rule, once, for every kind (decision 14.168): the
     # receiver's position says what it has handled, so no handler is ever
@@ -42,7 +42,7 @@ Feature: Event receiver - one coordinator for every event handler
       | "Fulfillment"      |
 
   @event_receiver @already_handled @replay
-  @C-1237
+  @C-1239
   Scenario Outline: A second replay of a letter whose replay landed delivers nothing and is recorded
     # A replayed letter is handled once its replay succeeds (decision
     # 14.168): the coordinator records it, and never forwards the letter
@@ -62,7 +62,7 @@ Feature: Event receiver - one coordinator for every event handler
       | "Fulfillment"      | the refusal of its ReserveStock command with StockShort   | rejected_refusal |
 
   @event_receiver @already_handled @replay
-  @C-1238
+  @C-1240
   Scenario: A replay of an event a receiver skipped is handed to it once, though its position is past it
     # Under SKIP the position moved past the failed event, which the
     # receiver never handled; the replay is the operator acting, so what
@@ -77,7 +77,7 @@ Feature: Event receiver - one coordinator for every event handler
     Then the second replay is recorded duplicate, and stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000050" holds what the first replay decided, once
 
   @event_receiver @park
-  @C-1239
+  @C-1241
   Scenario Outline: A refusal callback's failure under PARK parks the trigger's stream, and the stream's next event is dropped
     # The owner's ruling, 2026-12-16: PARK is state the coordinator
     # records in the position store when a step fails, never inferred from
@@ -97,7 +97,7 @@ Feature: Event receiver - one coordinator for every event handler
       | "Fulfillment"      |
 
   @event_receiver @park
-  @C-1240
+  @C-1242
   Scenario Outline: A released stream is caught up at once, its dropped events handed in order
     # A dropped event is not lost: the store holds it, and releasing the
     # stream reads it again from the position (decisions 14.166 and
@@ -115,7 +115,7 @@ Feature: Event receiver - one coordinator for every event handler
       | the letter is deleted                                                    |
 
   @event_receiver @park
-  @C-1241
+  @C-1243
   Scenario: A parked stream stays parked across a restart, whatever its letter's key
     # The park is in the position store, so a restart reads it there; it
     # was never derived from the letters, whose refusal letter is keyed by
