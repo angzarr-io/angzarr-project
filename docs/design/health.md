@@ -154,7 +154,8 @@ runtime's grace.
 The runtime's own readiness, `RuntimeReadiness`: the set of
 `RuntimeCondition`s that hold (empty is ready), and for each one a
 failure set, that failure (`RuntimeFailure`: the condition and the last
-failure seen that set or kept it, as a Diagnostic). The runtime hands its
+failure seen that set or kept it, as a Diagnostic, and for a condition
+judged per store the store, one failure per store, §4). The runtime hands its
 host its `RuntimeReadiness` now and woken at a change, as it hands each
 component's `ComponentReadiness`, and ReadinessAdminService gets and
 watches it ([readiness-admin.md](readiness-admin.md) §4).
@@ -166,9 +167,9 @@ watches it ([readiness-admin.md](readiness-admin.md) §4).
 | `UNWRITABLE` | a write failed in the unwritable class (§5), and none has committed since (§4) | no |
 | `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since | no |
 | `STORE_DAMAGED` | damage was found in the store while running (§5); alerted | no |
-| `STORE_LOCKED` | another process holds the store's write lock past the wedge bound (§4) | no |
+| `STORE_LOCKED` | another process holds a store's write lock past the wedge bound; per store (§4) | no |
 | `STORE_LOST` | the store's connection is lost for good or must be reopened (§5) | yes |
-| `WRITER_WEDGED` | a write of this process holds the write lock past the wedge bound (§4) | yes |
+| `WRITER_WEDGED` | a write of this process holds a store's write lock past the wedge bound; per store (§4) | yes |
 | `UNREGISTERED` | a component's descriptor is not held ([component-registration.md](component-registration.md) §5 to §8) | no |
 | `UPCASTER_UNAVAILABLE` | a configured upcaster sidecar is unreachable or its descriptor not held ([upcasting.md](upcasting.md) §5 and §8) | no |
 
@@ -236,6 +237,18 @@ given up on the lock at least twice. Judged on the host's timer.
   than the bound, while no write of this process holds the lock, set
   `STORE_LOCKED`: another process holds it, which a restart of this one
   does not mend, so readiness only. It clears when a write commits.
+
+**Per store.** The runtime watches the bound per named store, never once
+for the process: each store it opens gets its own watch from its first
+open, a store opened lazily (at its first use) included, and keeps it
+until the store is closed. `WRITER_WEDGED` and `STORE_LOCKED` are each
+judged on one store's own writes and lock, and aggregated across the
+stores: the condition holds while it holds for any store, appears once
+in `RuntimeReadiness.conditions`, and has one `RuntimeFailure` per store
+it holds for, naming that store (`RuntimeFailure.store`). Each store's
+clears by itself as above; the condition clears when it holds for no
+store. So readiness names the wedged or locked store, and a store opened
+after the start is watched as one opened at it.
 
 ## 5. The store's failures, by recovery
 

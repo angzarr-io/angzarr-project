@@ -836,13 +836,17 @@ enum RuntimeCondition {
   // truncated file, a corrupt filesystem); alerted. Cleared only by an
   // operator's repair and a restart.
   RUNTIME_CONDITION_STORE_DAMAGED = 5;
-  // Another process holds the store's write lock past the wedge bound.
+  // Another process holds a store's write lock past the wedge bound.
+  // Judged per named store; a failure per locked store names it
+  // (RuntimeFailure.store; docs/design/health.md §4).
   RUNTIME_CONDITION_STORE_LOCKED = 6;
   // Liveness: the store's connection is lost for good, or must be
   // reopened (the file moved, an fsync failed); only a restart mends it.
   RUNTIME_CONDITION_STORE_LOST = 7;
-  // Liveness: a write of this process has held the store's write lock past
-  // the wedge bound.
+  // Liveness: a write of this process has held a store's write lock past
+  // the wedge bound. Watched per named store from its first open, a store
+  // opened lazily included; a failure per wedged store names it
+  // (RuntimeFailure.store; docs/design/health.md §4).
   RUNTIME_CONDITION_WRITER_WEDGED = 8;
   // A component's descriptor is not held (docs/design/component-registration.md
   // §5 to §8).
@@ -858,6 +862,10 @@ message RuntimeFailure {
   // The last failure seen that set or kept the condition: a store's own
   // error, the Describe call's, the sidecar's, by its code and args.
   Diagnostic cause = 2;
+  // The named store the failure is of, for a condition judged per store
+  // (STORE_LOCKED, WRITER_WEDGED: one failure per store it holds for);
+  // empty for a condition of the runtime as a whole.
+  string store = 3;
 }
 
 // A runtime's own readiness, beside its components' ComponentReadiness
@@ -869,7 +877,7 @@ message RuntimeReadiness {
   // ready. Never RUNTIME_CONDITION_UNSPECIFIED.
   repeated RuntimeCondition conditions = 1;
   // For each condition a failure set, that failure; none for STARTING or
-  // STOPPING.
+  // STOPPING. A condition judged per store has one per store it holds for.
   repeated RuntimeFailure failures = 2;
 }
 

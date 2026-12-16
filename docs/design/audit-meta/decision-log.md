@@ -8521,6 +8521,8 @@ a process for a dependency that was down.
 
 > **Amended by 14.166 (ruled 2026-12-16):** readiness becomes SERVING once the runtime is started, waiting on no resume; a dead serve's handlers report no condition while it rejoins, and the rejoined serve catches nothing up: each stream is caught up when an event of it arrives.
 
+> **Amended (the owner's ruling, 2026-12-16):** the wedge bound is watched per named store, one watch per store from its first open, a store opened lazily included; `WRITER_WEDGED` and `STORE_LOCKED` are each judged per store and aggregated, the condition held while it holds for any store, with one `RuntimeFailure` per store naming it (`RuntimeFailure.store` = 3, additive), so readiness names the wedged or locked store. `health.md` §3 and §4 and `types.proto` follow.
+
 **14.165 The owner's ruling, 2026-12-15: a halt clears itself and is
 the runtime's memory; an inline transient hold is memory too; a
 suspension is durable operational state.** Amends 14.161 (an inline
