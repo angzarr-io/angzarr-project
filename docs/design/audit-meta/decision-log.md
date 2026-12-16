@@ -6565,6 +6565,8 @@ The owner's ruling A23, 2026-12-09. Amends 14.105 and 14.106.
   to the head, drop anything at or below the stream's position.
 - This feeds the held position-tracker design (R10).
 
+> **Amended by 14.166 (ruled 2026-12-16):** the coordinator runs no catch-up pass at a start, a serve or a reconnect: an event receiver catches a stream up when an event of it arrives, reading it from its position first (`bus-interface.md` §16.4's fill). `ListStreams` answers each stream's head (`StreamHead`), for the coordinator's diagnostic of behind streams and its catch-up on request (`ReadinessAdminService.ListBehindStreams` and `CatchUp`), never for a start.
+
 **14.129 Editions end; they are never deleted.** The owner's rulings A25
 and B3, 2026-12-09. Amends 14.107 (deletion by enumeration, `EditionDeleted`
 deleted).
@@ -7654,6 +7656,8 @@ owner's ruling, 2026-12-13. Decides `bus-interface.md`'s Choice D.
 - No wire change. `bus-interface.md` §2.1, §15.2, §15.3, §15.6, §15.10,
   §16.4, §16.7 and §16.10; `cross-process-delivery.md` §3.
 
+> **Amended by 14.166 (ruled 2026-12-16):** a stream's last unpublished event reaches its receivers with that stream's next event, or at a catch-up an operator triggers; never at a serve or a restart, which catch nothing up.
+
 **14.159 Readiness is a set of conditions beside health: behind,
 degraded, undelivered.** The owner's ruling, 2026-12-14. Gives the hub's
 caught-up signal (angzarr core's `angzarr_bus::CaughtUp`) its spec
@@ -7748,6 +7752,8 @@ the exact record of what is missing.
 > **Amended by 14.163 (ruled 2026-12-14):** a fourth condition, HALTED (`READINESS_CONDITION_HALTED`), for a handler halted under its failure setting or past its park bound, beside BEHIND when served and DEGRADED when inline; a stream parked under PARK is a held stream.
 
 > **Amended by 14.164 (ruled 2026-12-15):** grpc.health.v1 is two named statuses, `angzarr-liveness` (restart) and `angzarr-readiness` (drain, on the runtime's own conditions, core's `RuntimeReadiness`), and `""`, NOT_SERVING when either is; a component's conditions touch none of them.
+
+> **Amended by 14.166 (ruled 2026-12-16):** BEHIND is dropped (`READINESS_CONDITION_BEHIND` removed): no condition says a handler is caught up, and a probe never consults the read service. A held stream is DEGRADED in every mode, its stream named; staleness is answered by the readiness admin's ListBehindStreams, when asked.
 
 **14.160 A payload that does not decode is one key, never retried; an
 undecodable outbox entry is dead-lettered and cleared.** The owner's
@@ -7910,6 +7916,8 @@ rejection) should trump behind".
   amended to name their handler served.
 
 > **Amended by 14.165 (ruled 2026-12-15):** an inline handler's position held by a retryable failure that is not retried is held in the runtime's memory and writes no letter (a transient is never dead-lettered); readiness reports it DEGRADED, the stream named, with 0 letters, and after a restart the stream is work owed, run by `Kernel::resume`.
+
+> **Amended by 14.166 (ruled 2026-12-16):** with BEHIND dropped there is no condition by mode: a held stream is DEGRADED, its stream named, and a halted handler HALTED beside DEGRADED, served or inline alike. An inline handler's owed work after a crash is run when an event of its stream next arrives, or at a catch-up an operator triggers; no resume pass runs at a start.
 
 **14.162 The owner's ruling, 2026-12-14: the readiness admin, a replay
 to a receiver not running, the admin's denial, keep-first, and one
@@ -8487,6 +8495,8 @@ a process for a dependency that was down.
 
 > **Amended by 14.165 (ruled 2026-12-15):** "Operational state" no longer lists halts or their resumes: a halt is held in the runtime's memory and re-derived from the letters at a restart or an import. Suspensions and their resumes, and replay records, stay operational state, kept in the runtime's operational store beside positions and carried by export and import. `bus-interface.md` §6's HALT names no resume call: a halt clears itself. `reason-keys.md` §10.65 and §10.66 are now §10.64 and §10.65, and keys 104 and 105 are 103 and 104.
 
+> **Amended by 14.166 (ruled 2026-12-16):** readiness becomes SERVING once the runtime is started, waiting on no resume; a dead serve's handlers report no condition while it rejoins, and the rejoined serve catches nothing up: each stream is caught up when an event of it arrives.
+
 **14.165 The owner's ruling, 2026-12-15: a halt clears itself and is
 the runtime's memory; an inline transient hold is memory too; a
 suspension is durable operational state.** Amends 14.161 (an inline
@@ -8573,3 +8583,134 @@ should".
   (`handler_failure.feature`), C-1208 (`readiness.feature`), C-1209 and
   C-1210 (`handler_suspension.feature`) added; C-1180 retitled (no
   resume of a halt), C-1147's comment amended.
+
+> **Amended by 14.166 (ruled 2026-12-16):** an inline hold owed after a restart is run when an event of its stream next arrives, or at a catch-up an operator triggers, never by a resume pass at the start.
+
+**14.166 The owner's rulings, 2026-12-16: an event receiver catches a
+stream up when an event of it arrives, and never at its start; a
+coordinator answers which streams are behind and catches up when asked;
+BEHIND is dropped.** Amends 14.128 (the coordinator's catch-up pass,
+`ListStreams`' answer), 14.158 (where a lost publish reaches a handler),
+14.159 (BEHIND), 14.161 (an inline handler is never behind), 14.164 (a
+rejoined serve's catch-up, readiness after a resume) and 14.165 (an
+inline hold owed after a restart, run by `Kernel::resume`). Why: an
+application over a store of about 740,000 events took 148.6 s to start,
+past its supervisor's 120 s limit, because its start listed every stream
+of every source aggregate by reading every event and then read each
+stream; a start's cost must not grow with the store. The owner: "the
+general case is that it is in response, per aggregate root, to an event
+coming in", and "I want the coordinator to be able to ask that
+diagnostically and have a triggered catch up". The rest of this entry is
+the owner's rulings as relayed on 2026-12-16, not quoted.
+- **The catch-up is per stream, on an event.** An event receiver (a
+  policy, a process manager, a projector; inline or served, embedded or
+  distributed) catches a stream up when an event of that stream arrives
+  for it: it first reads the stream from its position up to the event,
+  hands those events in order, then hands the event. This is the bus's
+  one fill (`bus-interface.md` §16.4) and the inline chain's catch-up of
+  the written stream; it is THE catch-up. A receiver with no position in
+  the stream (one added over existing history) reads it from sequence 0,
+  so it builds each stream the first time an event of it arrives.
+- **A start does nothing of the kind.** At its start, a serve, a rejoin
+  or a reconnect, a receiver lists no stream, compares no head and reads
+  no event: the cost of a start does not depend on what the store holds.
+  The one thing a start does is send the outbox entries a crash left
+  unsent (a process manager's and a policy's, `policies.md` §5): it reads
+  those entries, and only those, and sends them. Its cost is what was
+  pending, never the history; it delivers work already recorded as owed
+  and is not a catch-up.
+- **The diagnostic, on request.** The coordinator that keeps a
+  receiver's positions answers, when asked, which streams of the
+  receiver's sources are behind and by how much: it lists each source
+  aggregate's streams with their heads (`EventQueryService.ListStreams`,
+  which now answers each stream's head, `StreamHead`), compares each head
+  with its own position, and answers each stream whose head is past it
+  (`ReadinessAdminService.ListBehindStreams`). It runs only when asked,
+  never at a start and never for readiness. The listing is answered
+  without reading events: its cost is per stream, never per event; how a
+  store does that is the store's.
+- **The triggered catch-up, on request.** On an explicit request the
+  coordinator catches its receiver up on one named stream, or on every
+  stream the diagnostic finds behind (`ReadinessAdminService.CatchUp`):
+  each read from the receiver's position and handed in order, as an
+  arriving event's catch-up hands it, a stream's answer reporting its
+  outcome and the progress (the done-th of the total behind). A failure
+  partway is the receiver's failure setting's, as on any event: SKIP
+  writes the letter and goes on, PARK writes it and holds that stream,
+  the call going on to the next, HALT writes it and halts the receiver,
+  ending the call; a retryable failure holds the stream and writes no
+  letter (14.165). A catch-up of a stream while events of it arrive hands
+  each event once, in sequence order. The diagnostic and the triggered
+  catch-up are for inspection and for streams stranded with no new
+  event; they are not a second normal path.
+- **Why the readiness admin.** Both are on `ReadinessAdminService`, not
+  `DlqAdminService` and not a new service: the diagnostic answers a
+  question about a component's currency, which is the readiness admin's
+  subject, and the catch-up is its remedy, as a replay is the remedy of
+  the dead-letter admin's subject; the dead-letter admin is scoped to
+  letters. Its failures: `ANGZARR_REASON_COMPONENT_NOT_FOUND` (14.162),
+  and three new core keys, `ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER`
+  (105, FAILED_PRECONDITION), `ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD` (106,
+  FAILED_PRECONDITION) and `ANGZARR_REASON_CATCH_UP_REQUEST_INVALID` (107,
+  INVALID_ARGUMENT); a read service that does not answer is
+  `ANGZARR_REASON_STORE_UNAVAILABLE`.
+- **BEHIND is dropped.** With no pass, nothing makes a handler behind
+  that the runtime knows without asking the store, and a probe must stay
+  constant-cost and never consult the read service.
+  `READINESS_CONDITION_BEHIND` is removed. A stream held at a failure,
+  parked or not, is DEGRADED in every mode, its stream named (as 14.161
+  had it inline); a halted handler is HALTED beside DEGRADED in every
+  mode. A dead serve's rejoin adds no condition to the handlers it served:
+  its failure is reported and counted (`angzarr.serve_failed`). 14.161's
+  "an inline handler is never behind" goes with the condition: no mode
+  has it.
+- **Consequences, accepted.**
+  - No readiness condition says "caught up". A host that wants that
+    guarantee runs the diagnostic or a triggered catch-up itself.
+  - Work owed at a crash on a stream that is never written again stays
+    owed until an event of it arrives or an operator catches it up; the
+    diagnostic shows it.
+  - A lost publish (14.158) reaches its receivers when the stream's next
+    event arrives, or at a triggered catch-up; never at a start.
+  - A receiver added over existing history builds each stream the first
+    time an event of it arrives; streams never written again stay unbuilt
+    until a triggered catch-up.
+  - Readiness becomes SERVING once the runtime is started, its outbox
+    entries sent; it waits on no resume.
+  - The coordinator's loaded aggregates are loaded when a command or fact
+    arrives, and MAY be held in a cache bounded by a host-given byte
+    budget, the least recently used dropped (`pipeline.md` §4); nothing
+    is loaded at a start.
+- **The wire.** `EventQueryService.ListStreams` streams `StreamHead`
+  (`cover`, `next_sequence`) instead of `Cover`. `ReadinessAdminService`
+  gains `ListBehindStreams` (`ListBehindStreamsRequest`, streaming
+  `BehindStream`) and `CatchUp` (`CatchUpRequest` with `CatchUpBehind`,
+  streaming `StreamCatchUp` with `CatchUpOutcome`).
+  `READINESS_CONDITION_BEHIND` (1) is removed; as 14.100 has it before
+  1.0, with no reservation, and the other values keep their numbers until
+  the review's one renumber (14.130). Both changes break the wire
+  against the released baseline: `buf breaking` fails until the draft
+  moves (14.113). No frozen package is touched.
+- Not a start-time listing compared by heads, because it still grows
+  with the number of streams and runs whether or not anything is owed.
+  Not a periodic sweep, for 14.158's reason.
+- Cost: a stream with owed work and no new event waits for an operator;
+  the first event of a long-idle stream pays its whole catch-up; BEHIND's
+  readers (a console, a probe) lose it and must ask the diagnostic.
+- Diverges knowingly from Axon Framework's tracking processors and
+  EventStoreDB's catch-up subscriptions, which read on from one stored
+  global position at their start: angzarr has no store-wide position
+  (14.123), so a start-time catch-up must visit every stream, which is
+  the cost refused here. Aligns with read-through loading of an aggregate
+  when its command arrives, the common practice of event-sourced
+  frameworks (knowledge, not re-verified).
+- Consequences in the spec: `query.proto` (`StreamHead`),
+  `readiness_admin.proto`, `types.proto` (BEHIND removed; the conditions'
+  comments), `reasons.proto` 105 to 107 and `reasons.en-US.ftl`,
+  `scripts/check_reason_keys.py` and its test. `cross-process-delivery.md`
+  §3 and §4, `bus-interface.md` §2.1, §2.3, §6.1, §8, §10, §15.6, §16.4 and
+  §16.7, `health.md` §2, §3 and §6, `queries-and-subscriptions.md` §1,
+  `readiness-admin.md` (§5 and §6 new), `reason-keys.md` §10.66 to
+  §10.68, `pipeline.md` §4, `projectors.md` §6. 14.128, 14.158, 14.159,
+  14.161, 14.164 and 14.165 marked amended. Scenarios: listed in the
+  commit that rewrites them.

@@ -143,6 +143,10 @@ message StreamCatchUp {
   // Letters written for events the catch-up moved past (the failure
   // setting's SKIP, an event that does not decode).
   uint32 dead_lettered = 5;
+  // Progress: this answer is the done-th of total, the streams the
+  // catch-up found behind when it started (1 of 1 for a named stream).
+  uint64 done = 6;
+  uint64 total = 7;
 }
 
 // ----- Service ----------------------------------------------------------
