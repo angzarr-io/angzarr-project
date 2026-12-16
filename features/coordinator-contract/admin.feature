@@ -3,10 +3,12 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
   component's admin surface: its dead letters, its readiness, the streams
   it is behind on and their catch-up, suspensions and republishing
   (decision 14.167). In a distributed deployment one admin application
-  stands in front of every component: each component registers its admin
-  address with it at its start and keeps the registration alive on a
-  lease, the admin application learns what the component serves by gRPC
-  server reflection, and it authenticates and authorizes each operator
+  stands in front of every component: each component holds a
+  registration stream open to it from its start, and the open stream is
+  its registration; the admin application learns what the component
+  serves by gRPC server reflection, records who connected and who went
+  away in its admin registry, an aggregate kept pure, as facts from the
+  edge that holds the streams, and it authenticates and authorizes each operator
   before it forwards the call, so a component's admin address need be
   reachable from the admin application alone. angzarr-embedded has no
   admin application: its host calls the same operations in process, and
@@ -15,13 +17,15 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
 
   @admin_app
   @C-1222
-  Scenario: A component registers its admin address with the admin application at its start
+  Scenario: A component registers by holding a registration stream open from its start
     # Without a registration the admin application cannot reach the
-    # component, and an operator cannot mend it.
+    # component, and an operator cannot mend it; the open stream is the
+    # registration, so nothing has to be renewed.
     Given a distributed deployment with an admin application
     When the coordinator of the projector "OrderSummary" starts
-    Then the admin application holds an admin registration of "OrderSummary" as a projector, naming its admin address and the instance that started
-    And the registration is held on a lease that the instance renews
+    Then it holds a registration stream open to the admin application
+    And the admin registry records "OrderSummary" connected as a projector, naming its admin address, the instance that started and its connection
+    And the admin application lists "OrderSummary" among its registrations
 
   @admin_app
   @C-1223
@@ -63,23 +67,28 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
 
   @admin_app
   @C-1226
-  Scenario: A component that went away is dropped once its lease ends
-    # A component that died cannot say so; its lapsed lease does, so the
-    # admin application stops offering a target that will never answer.
+  Scenario: A component whose connection drops is recorded disconnected and dropped
+    # A component that died cannot say so; its stream's keepalive going
+    # unanswered does, so the admin application stops offering a target
+    # that will never answer.
     Given "OrderSummary" is registered with the admin application by one instance
-    When that instance stops renewing its admin registration and the lease ends
-    Then the admin application no longer holds a registration of "OrderSummary"
+    When that instance's registration stream stops answering keepalive
+    Then the admin registry records the instance disconnected, its connection lost
+    And the admin application no longer lists "OrderSummary"
     And an operator's admin call naming "OrderSummary" fails NOT_FOUND with reason DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED and arg component "OrderSummary"
 
   @admin_app
   @C-1227
-  Scenario: A restarted admin application is filled again by the components' renewals
-    # Components register at their start only; the lease's renewal is
-    # what brings a restarted admin application back to every component.
-    Given "OrderSummary" is registered with the admin application
-    When the admin application restarts, holding no registration
-    Then the next renewal by "OrderSummary" registers it anew, its services learned by reflection again
-    And an operator's admin call naming "OrderSummary" is forwarded to it
+  Scenario: A restarted admin application settles a registration whose component died while it was down
+    # The registry's events outlive the admin application, but no one saw
+    # the stream of a component that died meanwhile end; one that has not
+    # reconnected once every live one has had its chance is recorded gone.
+    Given "OrderSummary" and "OrderToInventory" are registered with the admin application
+    And the admin application stopped, and "OrderToInventory" died while it was down
+    When the admin application starts again and its reconnect grace passes
+    Then the admin registry records "OrderToInventory" disconnected, not reconnected
+    And "OrderSummary", which reconnected within the grace, is still listed
+    And the start read no event and listed no stream
 
   @admin_app
   @C-1228
@@ -102,3 +111,26 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
     When the host replays the letter in process, after mending the cause
     Then the event is handed to "OrderSummary" through the subscription that serves it, and the replay is recorded applied
     And "OrderSummary" reports no condition, with 0 unreplayed letters
+
+  @admin_app
+  @C-1230
+  Scenario: The registry is refilled as components reconnect after the admin application restarts
+    # Components register at their start only; reopening a broken stream
+    # is what brings a restarted admin application back to every live
+    # component, each on a new connection.
+    Given "OrderSummary" is registered with the admin application
+    When the admin application restarts, breaking every registration stream
+    Then "OrderSummary" opens its registration stream again on its backoff, with the same instance
+    And the admin registry records "OrderSummary" connected on the new connection, its services learned by reflection again
+    And an operator's admin call naming "OrderSummary" is forwarded to it
+
+  @admin_app
+  @C-1231
+  Scenario: A component that stops closes its stream and is recorded disconnected at once
+    # A stop is known, so the registration ends with it rather than when
+    # keepalive would notice.
+    Given "OrderSummary" is registered with the admin application by one instance
+    When that instance stops
+    Then it closes its registration stream once its readiness is not serving
+    And the admin registry records the instance disconnected, its stream closed
+    And the admin application no longer lists "OrderSummary"

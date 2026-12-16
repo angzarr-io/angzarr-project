@@ -59,8 +59,9 @@ each under a name of its own.
   grpc.health.v1.Health with these statuses on its admin address as
   well, where the admin application forwards a console's Check and Watch
   to it ([admin.md](admin.md) §2.7; decision 14.167). Whether the admin
-  application holds a component's admin registration is its lease's,
-  never a status (§2.4 there).
+  application holds a component's admin registration is its
+  registration stream's, kept alive by HTTP/2 keepalive, never a status
+  (§2.4 there).
 - **Per component, `ComponentReadiness`, which never drains.**
   DEGRADED, UNDELIVERED, HALTED and SUSPENDED are one component's
   conditions ([bus-interface.md](bus-interface.md) §2.3) and touch no
