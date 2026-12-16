@@ -23,14 +23,16 @@ service UpcasterService {
 }
 
 // What an upcaster is handed: a stream's pages, read-only, or a lone
-// command or fact payload.
+// command, fact or snapshot-state payload, its bytes as stored
+// (docs/design/upcasting.md §3.1).
 message UpcastRequest {
   // The aggregate whose streams, commands or facts these are.
   string aggregate = 1;
   oneof input {
     // A stream's pages, each answered keyed by its sequence.
     UpcastPages pages = 2;
-    // A lone command or fact payload, answered keyed no_sequence.
+    // A lone command or fact payload, or a stored snapshot's state as
+    // stored, answered keyed no_sequence.
     google.protobuf.Any lone_payload = 3;
   }
 }

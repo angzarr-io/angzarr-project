@@ -38,7 +38,10 @@ A snapshot records what produced it: the state's type (the type URL of
 `state`) and the rules version reported with the response that returned
 the state (rules_version, the business binary's full version). The
 coordinator, never the business logic, decides whether a snapshot may be
-used. It offers a snapshot with a delivery (the history of
+used. Its state is first upcast, as stored, through the component's
+upcaster registry by its type URL, like an event's payload
+([upcasting.md](upcasting.md) §3.1); the checks below judge the upcast
+state. It offers a snapshot with a delivery (the history of
 io.angzarr.component.v1.HandleRequest or RecordRequest, a process
 manager's included) only if both hold:
 
@@ -55,7 +58,10 @@ folds the full history. The business logic declares no snapshot
 compatibility and never checks or refuses a delivered snapshot. A
 state-schema change or a rules change therefore never needs a snapshot
 migration: the next load replays, and the next snapshot is written under
-the current rules version.
+the current rules version. A state type renamed with its rules version
+compatible may still be carried across by an upcaster rule taking the
+old type ([upcasting.md](upcasting.md) §3.1); without one, the old
+snapshot fails check 1 and is not offered.
 
 ## 4. The compatibility rule
 
