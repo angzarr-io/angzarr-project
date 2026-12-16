@@ -1,22 +1,22 @@
-Feature: Readiness - the conditions an event handler reports: behind, degraded, undelivered
+Feature: Readiness - the conditions an event handler reports: degraded, undelivered, halted, suspended
   An event handler (a projector, a policy, a process manager) that fails on
   an event dead-letters it, and then moves past it, parks its stream or
   halts, as its failure setting says (decision 14.163); a handler that
   moved past is current but not complete: a read model missing events must
   not look healthy (decision 14.159). Beside the health status, which says only that a component is
   serving, each component reports the set of conditions that hold for it:
-  behind (still catching up, or a stream held, a parked one among them),
-  degraded (unreplayed letters it failed on as the receiver), undelivered
+  degraded (unreplayed letters it failed on as the receiver, or a stream
+  held, a parked one among them), undelivered
   (unreplayed letters for commands or facts it sent) and halted (every
   stream stopped until its letters are cleared), with its unreplayed
-  letters, its undelivered outputs and its held streams. No condition is caught up, and none hides
+  letters, its undelivered outputs and its held streams. None hides
   another. A letter stops counting once a replay of it lands or it is
-  deleted. A sender's letter is never the aggregate's. A condition belongs
-  to the mode a handler runs in (decision 14.161): a handler served by a
-  subscription can be behind; one run inline, in the write of the command
-  that triggered it, never is, and a stream it holds at a failure is its
-  error, reported degraded with the stream named. See
-  docs/design/bus-interface.md §2.3 and §8.
+  deleted. A sender's letter is never the aggregate's. A handler served by
+  a subscription and one run inline report alike. No condition says a
+  handler is caught up (decision 14.166): a probe never consults the read
+  service, and whether a stream has events past a handler's position is
+  answered by its coordinator's diagnostic, when asked
+  (catch_up.feature). See docs/design/bus-interface.md §2.3 and §8.
 
   @readiness
   @C-1129
@@ -80,29 +80,21 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     Then it reports no condition, with 0 unreplayed letters and 0 undelivered outputs
 
   @readiness
-  @C-1137
-  Scenario: A handler still catching up that dead-lettered an event reports behind and degraded both
-    Given a projector "OrderSummary" of aggregate "order" that is served, whose catch-up has not finished
-    And "OrderSummary" failed during its catch-up on an event of order "0192a6b0-0000-7000-8000-000000000095", which was dead-lettered and passed
-    When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports behind and degraded, with 1 unreplayed letter
-
-  @readiness
   @C-1138
-  Scenario: A handler holding a stream at a failure reports behind, naming the stream
+  Scenario: A served handler holding a stream at a failure reports degraded, naming the stream
     Given a projector "OrderSummary" of aggregate "order" that is served, whose retry policy has no cap
     And "OrderSummary" keeps failing with a retryable status on an event of order "0192a6b0-0000-7000-8000-000000000096"
     When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports behind and no other condition, with order "0192a6b0-0000-7000-8000-000000000096" among its held streams
+    Then "OrderSummary" reports degraded and no other condition, with 0 unreplayed letters and order "0192a6b0-0000-7000-8000-000000000096" among its held streams
     And its health is still serving
 
   @readiness
   @C-1139
-  Scenario: A policy that parked the stream of a dead-lettered trigger reports behind and degraded
+  Scenario: A served policy that parked the stream of a dead-lettered trigger reports degraded
     Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is served, whose failure setting is PARK
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000097", which was dead-lettered and its stream parked
     When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports behind and degraded, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-000000000097" among its held streams
+    Then "OrderToInventory" reports degraded and no other condition, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-000000000097" among its held streams
 
   @readiness
   @C-1143
@@ -124,20 +116,9 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     Then "OrderToInventory" reports no condition, with 0 undelivered outputs
 
   @readiness
-  @C-1146
-  Scenario: A handler run inline reports no behind after the command that triggered it
-    # Decision 14.161: an inline handler has no subscription and no
-    # catch-up pass, so behind is not a condition it can have.
-    Given a projector "OrderSummary" of aggregate "order" that is run inline
-    And a command to order "0192a6b0-0000-7000-8000-000000000098" was handled, and "OrderSummary" projected the events it wrote
-    When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports no condition, with 0 unreplayed letters and no held streams
-
-  @readiness
   @C-1147
-  Scenario: A projector run inline whose position stays at a failure reports degraded, naming the stream, never behind
-    # Decision 14.161: inline, the error trumps behind; the held stream
-    # is named but adds no letter to the count. A transient failure writes
+  Scenario: A projector run inline whose position stays at a failure reports degraded, naming the stream
+    # The held stream is named but adds no letter to the count. A transient failure writes
     # no letter: the hold is the runtime's memory (decision 14.165).
     Given a projector "OrderSummary" of aggregate "order" that is run inline, whose retryable failures are not retried
     And "OrderSummary" failed with a retryable status on an event of order "0192a6b0-0000-7000-8000-000000000099", and its position stayed
@@ -146,21 +127,22 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
 
   @readiness
   @C-1208
-  Scenario: A projector run inline held by a retryable failure is owed the event after a restart, with no letter
+  Scenario: A projector run inline held by a retryable failure is owed the event after a restart, handed when the stream's next event arrives, with no letter
     # Decision 14.165: a transient failure is never dead-lettered; the hold
-    # was the runtime's memory, so after a restart the stream is work owed.
+    # was the runtime's memory, so after a restart the stream is work owed,
+    # caught up when an event of it arrives (decision 14.166).
     Given a projector "OrderSummary" of aggregate "order" that is run inline, whose retryable failures are not retried
     And "OrderSummary" failed with a retryable status on an event of order "0192a6b0-0000-7000-8000-0000000000a4", and its position stayed
     And "OrderSummary"'s business code no longer fails
-    When the runtime restarts and resumes
-    Then "OrderSummary" projects the event of order "0192a6b0-0000-7000-8000-0000000000a4"
+    And the runtime has restarted
+    When a command to order "0192a6b0-0000-7000-8000-0000000000a4" writes its next event
+    Then "OrderSummary" projects the event it failed on, then the new event, in sequence order
     And no dead letter was written for it, and "OrderSummary" reports no condition
 
   @readiness
   @C-1148
-  Scenario: A policy run inline that parked the stream of a dead-lettered trigger reports degraded, not behind
-    # Decision 14.161: the same hold served reports behind and degraded
-    # (C-1139); inline it is the error alone.
+  Scenario: A policy run inline that parked the stream of a dead-lettered trigger reports degraded
+    # The same hold served reports the same (C-1139).
     Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is run inline, whose failure setting is PARK
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a0", which was dead-lettered and its stream parked
     When the readiness of "OrderToInventory" is asked
@@ -168,9 +150,9 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
 
   @readiness
   @C-1171
-  Scenario Outline: A halted handler reports halted, beside behind when served and degraded when inline
+  Scenario Outline: A halted handler reports halted beside degraded, served or inline
     # Decision 14.163: HALTED tells a halted handler from one with a parked
-    # stream; inline, the error trumps behind, as decision 14.161 says.
+    # stream; served and inline report alike (decision 14.166).
     Given a projector "OrderSummary" of aggregate "order" that is <mode>, whose failure setting is HALT
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a1", which was dead-lettered and halted it
     When the readiness of "OrderSummary" is asked
@@ -179,7 +161,7 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
 
     Examples:
       | mode       | conditions                                |
-      | served     | behind, degraded and halted               |
+      | served     | degraded and halted and no other condition |
       | run inline | degraded and halted and no other condition |
 
   @readiness
@@ -190,7 +172,7 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     Given a projector "OrderSummary" of aggregate "order" that is served, whose failure setting is PARK
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a2", which was dead-lettered and its stream parked
     When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports behind and degraded and not halted, with order "0192a6b0-0000-7000-8000-0000000000a2" among its held streams
+    Then "OrderSummary" reports degraded and not halted, with order "0192a6b0-0000-7000-8000-0000000000a2" among its held streams
 
   @readiness
   @C-1184
@@ -201,5 +183,17 @@ Feature: Readiness - the conditions an event handler reports: behind, degraded, 
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a3", which was dead-lettered and halted it
     And an operator suspended "OrderSummary" at order "0192a6b0-0000-7000-8000-0000000000a4"
     When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports behind, degraded, halted and suspended
+    Then "OrderSummary" reports degraded, halted and suspended
     And order "0192a6b0-0000-7000-8000-0000000000a4" is among its suspended streams and not among its held streams
+
+  @readiness
+  @C-1221
+  Scenario: A handler behind on a stream reports no condition, and handles the stream's next event after catching it up
+    # Decision 14.166: no condition says a handler is behind; a probe stays
+    # constant-cost and never asks the store.
+    Given a projector "OrderSummary" of aggregate "order" that is served, with no unreplayed letter
+    And order "0192a6b0-0000-7000-8000-0000000000a5" holds events at sequences 0 to 4, and "OrderSummary" has processed it to next_sequence 2
+    And "OrderSummary" reports no condition and its health is serving
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-0000000000a5" arrives for "OrderSummary"
+    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-0000000000a5", each exactly once, in sequence order
+    And "OrderSummary" still reports no condition

@@ -40,10 +40,11 @@ Feature: Projector delivery - runs per stream, marked only after an affirmative 
   Scenario: A run whose write landed but whose mark did not is delivered again, and the projector skips what it applied
     Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000070" to next_sequence 2
     And "OrderSummary" writes its read model for the run of sequences 2 to 4 and the coordinator crashes before recording the run
-    When the coordinator restarts
-    Then the run of sequences 2 to 4 is delivered to "OrderSummary" again, each page carrying its stream and sequence
+    And the coordinator has restarted
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000070" arrives for "OrderSummary"
+    Then the events at sequences 2 to 4 are delivered to "OrderSummary" again, ahead of sequence 5, each page carrying its stream and sequence
     And "OrderSummary" applies none of those pages twice
-    And after its affirmative answer the record of "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 5
+    And after its affirmative answers the record of "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 6
 
   @projector_delivery
   @C-0839

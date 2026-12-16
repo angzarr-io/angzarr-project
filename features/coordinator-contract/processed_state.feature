@@ -15,8 +15,9 @@ Feature: Processed state - what a projector or a policy has processed outlives a
   handed exactly one trigger event per call (ReactRequest; decision 46,
   Q3), is not called for it. A repeat purge deletes the events written after
   the last tombstone and appends a new tombstone only if it deleted any;
-  earlier tombstones stay. A purge made while no driver runs is found at
-  the next one, as the tombstone every driver reads next (decision 14.68's
+  earlier tombstones stay. A purge made while no driver runs is found when
+  an event of the stream next arrives, or at a catch-up asked for
+  (decision 14.166), as the tombstone every driver reads next (decision 14.68's
   gone book and forgetting are superseded).
 
   @C-0771
@@ -26,12 +27,12 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     Then the record of "OrderSummary" still holds order "order-1" at sequence 3
 
   @C-0772
-  Scenario: A stream purged while no catch-up ran is handed its tombstone at the next one
+  Scenario: A stream purged while its projector was not running is handed its tombstone when the stream's next event arrives
     Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     And order "order-1" is purged while "OrderSummary" is not running
-    When "OrderSummary" catches up
-    Then "OrderSummary" is handed the tombstone of order "order-1" at sequence 3
-    And the record of "OrderSummary" holds order "order-1" at sequence 4
+    When an event appended to order "order-1" after the purge arrives for "OrderSummary"
+    Then "OrderSummary" is handed the tombstone of order "order-1" at sequence 3, then the event at sequence 4
+    And the record of "OrderSummary" holds order "order-1" at sequence 5
 
   @C-0773
   Scenario: A policy's driver is not called for a purged source stream's tombstone
@@ -39,14 +40,15 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     # event of the aggregate, so the policy is not called for it.
     Given a policy "OrderFulfillment" translating from "order" to "inventory" that has processed order "order-1" to sequence 2
     And order "order-1" is purged while "OrderFulfillment" is not running
-    When "OrderFulfillment" catches up
+    When the operator asks for "OrderFulfillment" to be caught up on order "order-1"
     Then "OrderFulfillment"'s React is not called for order "order-1"
     And order "order-1" is destroyed: its last event is a tombstone at sequence 2
+    And the record of "OrderFulfillment" holds order "order-1" at sequence 3
 
   @C-0774
   Scenario: A stream the record holds and the store still lists is not gone
     Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
-    When "OrderSummary" catches up
+    When the operator asks for "OrderSummary" to be caught up on every stream it is behind on
     Then "OrderSummary" is handed nothing of order "order-1"
     And the record of "OrderSummary" still holds order "order-1" at sequence 3
 

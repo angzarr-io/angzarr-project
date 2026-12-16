@@ -51,7 +51,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
       | where                                                     |
       | queued for "OrderSummary"                                 |
       | read ahead by "OrderSummary"'s subscription               |
-      | waiting in "OrderSummary"'s catch-up pass                 |
+      | waiting in "OrderSummary"'s catch-up of order "order-1"   |
 
   @handler_suspension
   @C-1179

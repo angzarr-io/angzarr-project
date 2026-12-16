@@ -101,11 +101,13 @@ Feature: Process manager delivery - an event handler with its own state and its 
 
   @process_manager @pm_outbox
   @C-1000
-  Scenario: A process manager's outputs are written with its own events, and sent after a crash without being decided again
+  Scenario: A process manager's outputs are written with its own events, and a restart sends one recorded but never sent, without deciding again
+    # Decision 14.166: sending the outbox's pending entries is the one
+    # thing a start does; it reads those entries and no event.
     Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
     And the coordinator records FulfillmentStarted and the ReserveStock output in one write, then crashes before sending it
     When the coordinator restarts
-    Then the ReserveStock command is sent to "inventory" "inv-7" once
+    Then the ReserveStock command is sent to "inventory" "inv-7" once, with no event of any stream read
     And "Fulfillment" is not handed the OrderPlaced event again
     And stream "fulfillment" holds FulfillmentStarted once
 

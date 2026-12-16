@@ -6,7 +6,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   store that cannot be written, a damaged store, a missing descriptor or
   an unreachable sidecar drain the runtime and never restart it; only a
   store connection lost for good, or a writer of its own wedged, does. A
-  component's own conditions, behind or halted among them, never drain
+  component's own conditions, halted among them, never drain
   the runtime: one handler in trouble must not stop every command. The
   runtime's own conditions are reported beside its components'. See
   docs/design/health.md.
@@ -21,7 +21,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-1186
   Scenario: A started runtime is ready
-    Given a runtime that has started and resumed, with no condition of its own
+    Given a runtime that has started, with no condition of its own
     When its health is asked
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports no condition
@@ -110,12 +110,14 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And the gauge of halted handlers counts "OrderSummary" as halted
 
   @C-1196
-  Scenario: A dead serve rejoins, its handlers behind meanwhile, the runtime still ready
+  Scenario: A dead serve rejoins, its handlers reporting no condition for it, the runtime still ready
+    # Decision 14.166: no condition says a handler is behind; the
+    # rejoined serve catches each stream up when an event of it arrives.
     Given a projector "OrderSummary" of aggregate "order" that is served
     And the bus serving it has ended on a failure of its transport
     When the transport comes back
-    Then the serve has rejoined by itself and "OrderSummary" is handed what it is owed
-    And while it was rejoining "OrderSummary" reported behind and the runtime's readiness was serving
+    Then the serve has rejoined by itself and "OrderSummary" is handed what the transport delivers it
+    And while it was rejoining "OrderSummary" reported no condition and the runtime's readiness was serving
     And the serve's failure was reported to the host and counted
 
   @C-1197

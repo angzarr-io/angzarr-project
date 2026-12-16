@@ -20,8 +20,9 @@ Feature: Subscriptions - catch-up from a resume point, then live
   transport's own flow control, and a subscriber that stops reading is
   dropped and resumes losslessly from its own cursors.
 
-  EventQueryService.ListStreams lists every stream, one Cover each, or
-  only one aggregate's (decision 14.128).
+  EventQueryService.ListStreams lists every stream, or only one
+  aggregate's (decision 14.128), each with its head (decision 14.166),
+  without reading events.
 
   Background:
     Given order "order-1" has events at sequences 0 to 4 on the main timeline
@@ -224,13 +225,13 @@ Feature: Subscriptions - catch-up from a resume point, then live
 
   @list_streams
   @C-0832
-  Scenario: ListStreams answers one Cover per stream, of every kind and edition
+  Scenario: ListStreams answers one entry per stream, of every kind and edition
     Given payment "pay-1" has events on the main timeline
     And a process manager "Fulfillment" has an instance stream at root "0192a6b0-0000-7000-8000-000000000031"
     And order "order-1" is forked into edition "what-if"
     When a client calls ListStreams
-    Then it receives exactly one Cover for each of: order "order-1" on the main timeline, order "order-1" in edition "what-if", payment "pay-1" on the main timeline and "fulfillment" "0192a6b0-0000-7000-8000-000000000031" on the main timeline
-    And each Cover names its aggregate, its edition (unset for main) and its root
+    Then it receives exactly one entry for each of: order "order-1" on the main timeline, order "order-1" in edition "what-if", payment "pay-1" on the main timeline and "fulfillment" "0192a6b0-0000-7000-8000-000000000031" on the main timeline
+    And each entry's cover names its aggregate, its edition (unset for main) and its root
 
   @list_streams
   @C-1086
@@ -241,7 +242,7 @@ Feature: Subscriptions - catch-up from a resume point, then live
     And the caller is not allowed to list streams
     When the caller calls ListStreams
     Then the call is refused PERMISSION_DENIED
-    And no Cover is answered
+    And no stream is answered
 
   @list_streams
   @C-0957
@@ -249,5 +250,16 @@ Feature: Subscriptions - catch-up from a resume point, then live
     Given payment "pay-1" has events on the main timeline
     And order "order-1" is forked into edition "what-if"
     When a client calls ListStreams for aggregate "order"
-    Then it receives exactly one Cover for each of: order "order-1" on the main timeline and order "order-1" in edition "what-if"
-    And it receives no Cover of aggregate "payment"
+    Then it receives exactly one entry for each of: order "order-1" on the main timeline and order "order-1" in edition "what-if"
+    And it receives no stream of aggregate "payment"
+
+  @list_streams
+  @C-1220
+  Scenario: ListStreams hands each stream's head, read without reading its events
+    # Decision 14.166: what a coordinator compares with its receiver's
+    # positions to say which streams are behind; its cost is per stream.
+    Given payment "pay-1" has events at sequences 0 and 1 on the main timeline
+    When a client calls ListStreams
+    Then the entry for order "order-1" has next_sequence 5
+    And the entry for payment "pay-1" has next_sequence 2
+    And no event was read to answer it
