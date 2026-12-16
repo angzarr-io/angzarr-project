@@ -18,8 +18,8 @@ DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = the subscriber stopped reading and was 
 ## Raised by the admin application.
 
 DISTRIBUTED_REASON_ADMIN_TARGET_MISSING = the admin call names no component: name one in its angzarr-admin-component metadata
-DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED = no instance of "{ $component }" is connected to the admin application
+DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED = no instance of "{ $component }" is registered with the admin application
 DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED = "{ $component }" serves no { $service }
 DISTRIBUTED_REASON_ADMIN_TARGET_UNREACHABLE = no instance of "{ $component }" answered at its admin address: the call was not delivered; send it again
 DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID = the admin registration's { $field } is missing or malformed
-DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED = "{ $component }" did not answer reflection at { $admin_address }: nothing was recorded; open the registration stream again
+DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED = "{ $component }" did not answer reflection at { $admin_address }: nothing was registered; register again

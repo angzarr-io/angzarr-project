@@ -8773,12 +8773,6 @@ backlog). The rulings, as relayed on 2026-12-16, not quoted:
   receiver unknown.
 - **Standards first.** grpc.health.v1.Health where health is meant;
   nothing parallel where a gRPC standard exists.
-- **A registration stream, the registry a pure aggregate** (revised the
-  same day). The owner: "registration stream, with the aggregate
-  remaining pure. the keepalive would need to be on a projector/controller
-  that fires facts". The registration is a stream held open; the admin
-  registry is an aggregate that does no I/O; what holds the streams and
-  their keepalive sits at the edge and records facts into it.
 
 What this decision draws from them (docs/design/admin.md):
 - **The admin surface** is each component's set of admin operations, by
@@ -8787,57 +8781,29 @@ What this decision draws from them (docs/design/admin.md):
   `StreamAdminService` (new), the edition admin, grpc.health and the
   admin application's own listing. A method with no permission mapped is
   denied. Who called goes to the security log only.
-- **Registration: a stream held open.** `AdminRegistryService.RegisterAdmin`
-  is server-streaming: an instance opens it at its start (component,
-  kind, admin address, an instance id minted at the start) and holds it;
-  the open stream is the admin registration. One message answers, the
-  registration as recorded; then nothing. A stream that ends but by the
-  instance's stop is opened again on gRPC's connection backoff, on the
-  host's timer and executor. Per instance, so replicas register apart;
-  only a framework component's mTLS identity may call it. Called the
-  admin registration, never "registration" alone, which stays the
-  coordinator's descriptor held. No lease, no renewal, no deregister
-  call: a stop cancels the stream.
-- **Reflection.** When a registration stream opens, the admin application
-  calls `ServerReflectionInfo` `list_services` at the admin address
-  before recording it; an address that does not answer fails the stream
-  `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED` and the instance opens it
-  again on its backoff. Read at each connection. The admin application
-  serves reflection of the union it forwards, so a console decodes every
-  answer.
-- **Keepalive.** Each stream carries HTTP/2 keepalive (gRPC's, gRFC A8):
-  a ping every 20 s, dead when one is unanswered for 10 s, the admin
-  application permitting a client's pings every 10 s; every value a
-  default the host overrides.
-- **The registry: a pure aggregate, facts from the edge.** The admin
-  registry is an aggregate of the admin application (`agg-admin-registry`,
-  aggregate `admin-registry`, one stream per component), its state the
-  component's connected instances. It does no I/O and holds no timer or
-  connection, and takes only facts, so it refuses nothing:
-  `RecordAdminConnected` records `AdminInstanceConnected`;
-  `RecordAdminDisconnected` (cause CLOSED, LOST or NOT_RECONNECTED)
-  records `AdminInstanceDisconnected` when its connection is the
-  instance's current one, and nothing otherwise. The registration adapter
-  at the edge holds the streams, their keepalive and reflection, checks
-  each request, and records those facts as external facts (`FactOrigin`,
-  `external_id` the connection id and `:connected` or `:disconnected`).
-  It is no component of the four kinds: the owner's "projector/controller"
-  has no term in the spec, and a projector never sends, so it is named
-  for what it is, an outside source of facts, as a webhook is. The
-  registry's events are the record; `projector-admin-registry-registrations`
-  builds the live list, which `ListAdminRegistrations` answers and the
-  forwarder routes by.
-- **A restarted admin application.** The registry's events survive it;
-  the streams do not. Each live instance opens its stream again and is
-  recorded connected on its new connection. One that died meanwhile
-  never reconnects and no one recorded it disconnected, so the adapter
-  waits the reconnect grace (`reconnect_grace`, the host's, 120 s by
-  default, the longest backoff delay), then reads the registrations
-  projection once and records `RecordAdminDisconnected`
-  (NOT_RECONNECTED) for each registration whose connection was opened
-  before its start. That read is the live registrations, one row per
-  connected instance: no event read, no stream listed, and nothing the
-  start waits on, as 14.166 requires of a start.
+- **Registration.** `AdminRegistryService.RegisterAdmin` (component,
+  kind, admin address, an instance id minted at the start): per
+  instance, so replicas register apart; only a framework component's
+  mTLS identity may call it. Called the admin registration, never
+  "registration" alone, which stays the coordinator's descriptor held.
+- **Reflection.** When an instance registers anew, the admin application
+  calls `ServerReflectionInfo` `list_services` at its admin address
+  before answering; an address that does not answer is
+  `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED` and the instance retries
+  on gRPC's connection backoff. Read once per instance id: a restarted
+  instance has a new id. The admin application serves reflection of the
+  union it forwards, so a console decodes every answer.
+- **Liveness of a registration: a lease.** RegisterAdmin is also the
+  renewal; the lease is the admin application's configuration (30 s by
+  default), renewed every third of it on the host's timer, dropped when
+  it lapses; a stopping instance calls `DeregisterAdmin`. Chosen over the
+  admin application watching each instance with grpc.health.v1 because
+  a watch is the admin application's memory: after its restart no
+  component knows to register again, since components register at their
+  start. A lease re-fills a restarted admin application with the next
+  renewals, drops a component that went away, needs no store in the
+  admin application and no RPC but the registration itself. Health stays
+  health's: grpc.health.v1.Health is forwarded like any admin service.
 - **Forwarding.** The target is request metadata,
   `angzarr-admin-component` and optionally `angzarr-admin-instance`, so
   the forwarded message is the component's own request, unchanged; the
@@ -8878,9 +8844,8 @@ What this decision draws from them (docs/design/admin.md):
   only when no component of that name and kind runs in either mode.
 - **Where the admin application's protos live.** In the distributed
   transport's package, beside the admin services it forwards: the admin
-  application exists only there, angzarr-embedded has none, and its
-  service, its registry's messages and six keys import nothing the
-  transport does not, so they need no package of their own (14.64).
+  application exists only there, angzarr-embedded has none, and one
+  service and six keys need no package of their own (14.64).
 - **The keys.** Core, appended: `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`
   (108, INVALID_ARGUMENT, `field`), `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
   (109, INVALID_ARGUMENT, `field`) and
@@ -8893,13 +8858,8 @@ What this decision draws from them (docs/design/admin.md):
   `component`), `..._ADMIN_REGISTRATION_INVALID` (9, INVALID_ARGUMENT,
   `field`) and `..._ADMIN_REFLECTION_FAILED` (10, UNAVAILABLE,
   `component`, `admin_address`). None is ever a dead letter's reason.
-- Not a lease renewed by the instance: the owner's revision; the open
-  stream says what a renewal would, with no timer in the component but
-  its reconnect backoff. Not the admin application watching each
-  instance with grpc.health.v1: a watch is its memory, so after its
-  restart no component would know to register again. Not the stream
-  itself as the record: the registry's events keep who registered, when
-  and with what, across the admin application's restarts. Not a hand-kept list of services in the
+- Not a lease-free registration with the admin application's health
+  watch, for the restart above. Not a hand-kept list of services in the
   registration: the owner's ruling, and reflection already answers it.
   Not a typed proxy per admin service with the target as a request
   field: the DLQ admin's requests name no component, and a generic
@@ -8908,12 +8868,7 @@ What this decision draws from them (docs/design/admin.md):
   component: one place grants permissions, and the human's credential
   never spreads past it.
 - Cost: every distributed component serves a second, admin, address with
-  reflection and health on it, and holds a registration stream open,
-  reopening it on its host's timer; a registration whose instance died
-  while the admin application was down stays listed until the reconnect
-  grace ends; keepalive does not cross an HTTP/2-terminating proxy, which
-  answers the pings itself, so the stream must reach the admin
-  application with none between;
+  reflection and health on it, and renews a lease on its host's timer;
   a deployment runs and secures one more application, and issues it the
   identity every admin server admits; the admin application is in the
   path of every admin call, so while it is down no human admin call is
@@ -8921,10 +8876,9 @@ What this decision draws from them (docs/design/admin.md):
   handler is a call per handler in a distributed deployment.
 - Aligns with: gRPC server reflection (grpc/grpc
   doc/server-reflection.md) and its use by grpcurl and Postman to
-  discover services; gRPC keepalive (gRFC A8) for a stream's liveness;
-  ZooKeeper's ephemeral nodes, which exist while their session's
-  connection does; Kubernetes' controllers, which turn what they observe
-  into recorded state, the store's objects kept pure; Envoy's and the Kubernetes API server's
+  discover services; Kubernetes' `Lease` and etcd's lease keep-alive for
+  liveness by renewal; Consul's and Eureka's registration with a
+  TTL renewed by its holder; Envoy's and the Kubernetes API server's
   pattern of one authenticating, authorizing front that forwards to
   backends reachable only from it; Kubernetes' `kubectl proxy` and API
   server proxy, which forward to a named target (knowledge, not
@@ -8939,13 +8893,4 @@ What this decision draws from them (docs/design/admin.md):
   `component-registration.md` §4, `health.md` §1, `distributed-transport.md`,
   `reason-keys.md` §10.69 to §10.71 and §12.5 to §12.10, and the README's
   package list. 14.162, 14.163 and 14.166 marked amended. Scenarios
-  C-1222 to C-1231 (`admin.feature`) added. `admin_registry.proto` also
-  holds the registry's state, facts, events and the projection's anchor.
-- **Against 14.134's "presence is not events".** 14.117 and 14.134 kept
-  a holder's presence out of events: true only while a call lives, a
-  Down with no reliable writer, false liveness re-projected by replays
-  and forks. The revision records an admin registration's start and end
-  as the registry's events all the same, by the owner's ruling: the
-  registry is the admin application's own aggregate, never forked; its
-  Down has a writer, the adapter, with the reconnect grace for the case
-  where none was running; and liveness itself stays the stream's.
+  C-1222 to C-1229 (`admin.feature`) added.

@@ -1108,7 +1108,7 @@ args. INVALID_ARGUMENT; nothing is forwarded. (Decision 14.167.)
 
 An admin call naming a component (`component`) of which the admin
 application holds no live admin registration, or no live instance of
-the id named: never registered, or recorded disconnected (its stream closed, lost, or not reconnected after the admin application's restart)
+the id named: never registered, its leases lapsed, or deregistered
 ([admin.md](admin.md) §2.4 and §2.5). NOT_FOUND; nothing is forwarded.
 (Decision 14.167.)
 
@@ -1132,17 +1132,17 @@ failed is answered as the component failed it, never this key.
 
 A RegisterAdmin request field (`field`, its name) missing or malformed:
 no component, a kind unspecified or an upcaster's, an admin address that
-is no gRPC target, or an instance not 16 bytes ([admin.md](admin.md)
-§2.2). The registration stream fails INVALID_ARGUMENT; nothing is
-recorded. (Decision 14.167.)
+is no gRPC target, an instance not 16 bytes, or a kind unlike the
+component's other live instances' ([admin.md](admin.md) §2.2).
+INVALID_ARGUMENT; nothing is registered. (Decision 14.167.)
 
 ### 12.10 `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED`
 
 A RegisterAdmin of a component (`component`) whose admin address
 (`admin_address`) did not answer gRPC server reflection's
-`list_services` ([admin.md](admin.md) §2.3). The registration stream
-fails UNAVAILABLE, retryable: nothing is recorded, and the instance opens
-it again on gRPC's connection backoff. (Decision 14.167.)
+`list_services` ([admin.md](admin.md) §2.3). UNAVAILABLE, retryable:
+nothing is registered, and the instance registers again on gRPC's
+connection backoff. (Decision 14.167.)
 
 ## 13. Core keys raised by the generator
 

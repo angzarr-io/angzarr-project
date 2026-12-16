@@ -53,7 +53,7 @@ enum DistributedReason {
   }];
   // Raised by the admin application.
   // A forwarded admin call naming a component (`component`) of which no
-  // instance is recorded connected in the admin registry. docs/design/reason-keys.md
+  // instance holds a live admin registration. docs/design/reason-keys.md
   // §12.6.
   DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED = 6 [(io.angzarr.v1.reason) = {
     args: ["component"]
@@ -78,17 +78,16 @@ enum DistributedReason {
   // Raised by the admin application.
   // A RegisterAdmin request field (`field`) missing or malformed: no
   // component, a kind unspecified or an upcaster's, an admin address that
-  // is no gRPC target, an instance not 16 bytes. The registration stream
-  // fails; nothing is recorded. docs/design/reason-keys.md §12.9.
+  // is no gRPC target, an instance not 16 bytes, a kind unlike the
+  // component's other live instances'. docs/design/reason-keys.md §12.9.
   DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID = 9 [(io.angzarr.v1.reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the admin application.
   // A RegisterAdmin of a component (`component`) whose admin address
-  // (`admin_address`) did not answer gRPC server reflection: the
-  // registration stream fails, nothing is recorded, and the instance opens
-  // it again on its backoff.
+  // (`admin_address`) did not answer gRPC server reflection: nothing is
+  // registered, and the instance registers again on its backoff.
   // docs/design/reason-keys.md §12.10.
   DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED = 10 [(io.angzarr.v1.reason) = {
     args: ["component", "admin_address"]

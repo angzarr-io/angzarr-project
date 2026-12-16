@@ -1,25 +1,23 @@
-// The admin application's registry (decision 14.167): each instance of a
-// component of a distributed deployment holds a registration stream open
-// to the admin application from its start; the open stream is its admin
-// registration, and HTTP/2 keepalive finds an instance that died. The
-// admin application's registration adapter holds the streams, learns each
-// instance's admin services by gRPC server reflection
-// (grpc.reflection.v1.ServerReflection), and records what it sees as
-// facts in the admin registry, an aggregate of the admin application
-// ("admin-registry") that does no I/O; the registry's events are the
-// record, and the list of registrations is a projection of them.
-// Registration, keepalive, the registry, forwarding, authorization and the
+// The admin application's registry (decision 14.167): each component of a
+// distributed deployment registers its admin address with the admin
+// application at its start and keeps the registration on a lease it
+// renews; the admin application learns the admin services the component
+// serves through gRPC server reflection (grpc.reflection.v1.ServerReflection)
+// and forwards an authenticated, authorized human's admin call to it.
+// Registration, the lease, reflection, forwarding, authorization and the
 // failures: docs/design/admin.md. An admin registration is not a
 // component's registration with its coordinator (a descriptor held,
-// docs/design/component-registration.md §4): it is always called the
-// admin registration.
+// docs/design/component-registration.md §4): it is always called the admin
+// registration.
 
 syntax = "proto3";
 
 package io.angzarr.transport.distributed.v1;
 
 import "google/api/annotations.proto";
-import "io/angzarr/v1/options.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
 import "io/angzarr/v1/types.proto";
 
 option csharp_namespace = "Angzarr.Transport.Distributed";
@@ -28,11 +26,12 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
-// ----- RegisterAdmin: the registration stream ---------------------------
+// ----- RegisterAdmin ----------------------------------------------------
 
-// One instance of a component opening its registration stream
-// (docs/design/admin.md §2.2). Sent once, as the call's request; the
-// stream then stays open for as long as the instance is registered.
+// One instance of a component, registering or renewing its admin
+// registration (docs/design/admin.md §2.2). The same request both
+// registers and renews: one the admin application holds no live lease for
+// is registered anew, its services read by reflection first.
 message RegisterAdminRequest {
   // The component's registered name (its descriptor's), globally unique.
   string component = 1;
@@ -44,32 +43,43 @@ message RegisterAdminRequest {
   // services, grpc.health.v1.Health and grpc.reflection.v1.ServerReflection,
   // reachable from the admin application.
   string admin_address = 3;
-  // This instance, minted (UUIDv7) at its start and kept until it stops;
-  // the same across its reconnections.
+  // This instance, minted (UUIDv7) at its start and kept until it stops:
+  // a restarted instance is a new one, so its services are read again.
   io.angzarr.v1.UUID instance = 4;
 }
 
-// An instance's admin registration, as the registrations projection holds
-// it.
+// An instance's admin registration as the admin application holds it.
 message AdminRegistration {
   string component = 1;
   io.angzarr.v1.ComponentKind component_kind = 2;
   string admin_address = 3;
   io.angzarr.v1.UUID instance = 4;
-  // The registration stream this registration is held by, minted (UUIDv7)
-  // by the registration adapter when the stream opened.
-  io.angzarr.v1.UUID connection = 5;
-  // The services the adapter learned by reflection when the stream
-  // opened, by fully-qualified name, in name order;
+  // The services the admin application learned by reflection when the
+  // instance registered, by fully-qualified name, in name order;
   // grpc.reflection.v1.ServerReflection itself is not listed.
-  repeated string services = 6;
+  repeated string services = 5;
+  // When the instance registered (not when it last renewed).
+  google.protobuf.Timestamp registered_at = 6;
+  // When the lease ends unless renewed first; then the registration is
+  // dropped.
+  google.protobuf.Timestamp expires_at = 7;
 }
 
-// What the registration stream sends: once, the registration as recorded;
-// then nothing, the stream held open (keepalive is HTTP/2's, not
-// messages).
+// The registration as held, and its lease.
 message RegisterAdminResponse {
   AdminRegistration registration = 1;
+  // How long the registration lasts unrenewed: the admin application's
+  // configuration (default 30 s). The instance renews at a third of it.
+  google.protobuf.Duration lease = 2;
+}
+
+// ----- DeregisterAdmin --------------------------------------------------
+
+// An instance leaving at its stop (docs/design/admin.md §2.4).
+// Idempotent: an instance not registered is a success.
+message DeregisterAdminRequest {
+  string component = 1;
+  io.angzarr.v1.UUID instance = 2;
 }
 
 // ----- ListAdminRegistrations -------------------------------------------
@@ -78,111 +88,26 @@ message RegisterAdminResponse {
 // components are few, so the list is not paged.
 message ListAdminRegistrationsRequest {}
 
-// The live registrations, from the registrations projection, ordered by
-// component name, then instance.
+// The live registrations, ordered by component name, then instance.
 message ListAdminRegistrationsResponse {
   repeated AdminRegistration registrations = 1;
 }
 
 // ----- Service ----------------------------------------------------------
 
-// Served by the admin application. RegisterAdmin is a framework
-// component's (its mTLS identity, docs/design/distributed-transport.md
+// Served by the admin application. RegisterAdmin and DeregisterAdmin are a
+// framework component's (its mTLS identity, docs/design/distributed-transport.md
 // §1); any other caller is PERMISSION_DENIED. ListAdminRegistrations is a
-// human's, authorized as every forwarded call is (docs/design/admin.md
-// §2.6).
+// human's, authorized as every forwarded call is (docs/design/admin.md §2.6).
 service AdminRegistryService {
-  // Open the instance's registration stream and hold it: registered while
-  // it is open, disconnected when it ends (closed by the instance at its
-  // stop, or found dead by keepalive). The first message is sent once the
-  // registration is recorded.
-  rpc RegisterAdmin(RegisterAdminRequest) returns (stream RegisterAdminResponse);
+  // Register or renew one instance's admin registration.
+  rpc RegisterAdmin(RegisterAdminRequest) returns (RegisterAdminResponse);
+
+  // Drop one instance's admin registration at once.
+  rpc DeregisterAdmin(DeregisterAdminRequest) returns (google.protobuf.Empty);
 
   // The live admin registrations, for an operations console.
   rpc ListAdminRegistrations(ListAdminRegistrationsRequest) returns (ListAdminRegistrationsResponse) {
     option (google.api.http) = {get: "/v1/admin/registrations"};
   }
-}
-
-// ===== The admin registry: an aggregate of the admin application ========
-//
-// Pure: it decides from its state and the input alone, does no I/O and
-// holds no timer or connection. One stream per component, rooted on the
-// component's name. It takes only facts, from the registration adapter,
-// so it refuses nothing; a fact whose effect is already recorded records
-// nothing (decision 14.75). docs/design/admin.md §2.4.
-
-// The admin registry's state for one component: its connected instances.
-message AdminRegistryState {
-  option (io.angzarr.v1.component) = {
-    component_name: "agg-admin-registry"
-    aggregate: {aggregate: "admin-registry"}
-  };
-  // One per connected instance, by instance; a reconnection replaces its
-  // instance's entry.
-  repeated AdminRegistration instances = 1;
-}
-
-// Why an instance's registration ended.
-enum AdminDisconnectCause {
-  ADMIN_DISCONNECT_CAUSE_UNSPECIFIED = 0;
-  // The instance closed its stream (its stop).
-  ADMIN_DISCONNECT_CAUSE_CLOSED = 1;
-  // The stream failed: keepalive went unanswered, or the transport broke.
-  ADMIN_DISCONNECT_CAUSE_LOST = 2;
-  // Recorded connected before the admin application's start, and not
-  // reconnected within the reconnect grace after it (docs/design/admin.md
-  // §2.5).
-  ADMIN_DISCONNECT_CAUSE_NOT_RECONNECTED = 3;
-}
-
-// Fact: record that an instance's registration stream opened, its
-// services learned. Its external_id is the connection's id with
-// ":connected"; one already recorded records nothing.
-message RecordAdminConnected {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.transport.distributed.v1.AdminRegistryState"
-    emits: "io.angzarr.transport.distributed.v1.AdminInstanceConnected"
-  };
-  string component = 1 [(io.angzarr.v1.root) = true];
-  AdminRegistration registration = 2;
-}
-
-// Fact: record that an instance's registration stream ended. Its
-// external_id is the connection's id with ":disconnected". A connection
-// that is not the instance's current one records nothing.
-message RecordAdminDisconnected {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.transport.distributed.v1.AdminRegistryState"
-    emits: "io.angzarr.transport.distributed.v1.AdminInstanceDisconnected"
-  };
-  string component = 1 [(io.angzarr.v1.root) = true];
-  io.angzarr.v1.UUID instance = 2;
-  io.angzarr.v1.UUID connection = 3;
-  AdminDisconnectCause cause = 4;
-}
-
-// Event: an instance is registered, held by the connection named.
-message AdminInstanceConnected {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.transport.distributed.v1.AdminRegistryState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.transport.distributed.v1.AdminRegistrationsProjection"};
-  AdminRegistration registration = 1;
-}
-
-// Event: an instance's registration ended.
-message AdminInstanceDisconnected {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.transport.distributed.v1.AdminRegistryState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.transport.distributed.v1.AdminRegistrationsProjection"};
-  io.angzarr.v1.UUID instance = 1;
-  io.angzarr.v1.UUID connection = 2;
-  AdminDisconnectCause cause = 3;
-}
-
-// The registrations projector's anchor: the live registrations, the read
-// model ListAdminRegistrations answers and the forwarder routes by.
-message AdminRegistrationsProjection {
-  option (io.angzarr.v1.component) = {
-    component_name: "projector-admin-registry-registrations"
-    projector: {}
-  };
 }
