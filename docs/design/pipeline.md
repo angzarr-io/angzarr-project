@@ -132,11 +132,17 @@ write atomicity cannot be delegated to it. Ordering is per stream: no
 other stream's writes matter.
 
 A stream is loaded when an input for it arrives, never at the
-coordinator's start (decision 14.166). A coordinator MAY hold loaded
-streams in a cache bounded by a byte budget its host gives, dropping
-the least recently used; a cached stream is still appended at the head
-it holds, and a lost race re-runs on the new head as below. The cache is
-the implementation's; it is no contract and has no wire.
+coordinator's start (decision 14.166). A coordinator MAY hold the state
+of aggregates and process managers, never a projector's (a projector
+owns its own), in a cache bounded by a byte budget its host gives,
+dropping the least recently used. The cached state is in snapshot form:
+the same state, sequence and rules version a snapshot stores, subject
+to the same validity checks ([snapshots.md](snapshots.md) §2 and §3),
+so a cached entry is a snapshot held in memory. It is filled on demand,
+when an input for its stream arrives, and never warmed at a start. A
+cached state is still appended at the head it was folded to, and a lost
+race re-runs on the new head as below. The cache is the
+implementation's; it is no contract and has no wire.
 
 An input with no expected sequence that loses the race at the append is
 re-run on the new head (the kernel owns retries), so its handler decides

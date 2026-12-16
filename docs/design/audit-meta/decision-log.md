@@ -8680,10 +8680,15 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
     until a triggered catch-up.
   - Readiness becomes SERVING once the runtime is started, its outbox
     entries sent; it waits on no resume.
-  - The coordinator's loaded aggregates are loaded when a command or fact
-    arrives, and MAY be held in a cache bounded by a host-given byte
-    budget, the least recently used dropped (`pipeline.md` §4); nothing
-    is loaded at a start.
+  - An aggregate's or a process manager's state is loaded when an input
+    for its stream arrives, and MAY be held in a cache bounded by a
+    host-given byte budget, the least recently used dropped, in snapshot
+    form: the owner, "snapshots are this state" (`pipeline.md` §4). A
+    projector's state is never cached: a projector owns its own. The
+    cache is filled on demand and never warmed at a start. Process
+    managers already have snapshots (`snapshots.md` §2:
+    `ProcessManagerResponse.state`, offered with a
+    `ProcessManagerRequest`), so no new surface is needed.
 - **The wire.** `EventQueryService.ListStreams` streams `StreamHead`
   (`cover`, `next_sequence`) instead of `Cover`. `ReadinessAdminService`
   gains `ListBehindStreams` (`ListBehindStreamsRequest`, streaming
