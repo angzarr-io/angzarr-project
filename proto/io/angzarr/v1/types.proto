@@ -303,8 +303,9 @@ message EventCause {
 // endregion
 
 // region aggregate_snapshot
-// Snapshot of aggregate state at a given sequence number: a framework
-// optimisation, never business data. Where snapshots come from and when
+// Snapshot of an aggregate's or a process manager's state at a given
+// sequence number, one mechanism for both: a framework optimisation,
+// never business data. Where snapshots come from and when
 // one is offered (state type and rules version checks):
 // docs/design/snapshots.md.
 message Snapshot {

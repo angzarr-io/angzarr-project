@@ -8686,9 +8686,12 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
     form: the owner, "snapshots are this state" (`pipeline.md` §4). A
     projector's state is never cached: a projector owns its own. The
     cache is filled on demand and never warmed at a start. Process
-    managers already have snapshots (`snapshots.md` §2:
-    `ProcessManagerResponse.state`, offered with a
-    `ProcessManagerRequest`), so no new surface is needed.
+    managers take the aggregate's one snapshot mechanism, not a second
+    one: `snapshots.md` already wrote and offered a process manager's
+    state (§2, `ProcessManagerResponse.state`; §3, a
+    `ProcessManagerRequest`), and its aggregate-only wording (§1, §2's
+    storage policy, §4's rule, the `Snapshot` comment) is widened to
+    both. No new message or field.
 - **The wire.** `EventQueryService.ListStreams` streams `StreamHead`
   (`cover`, `next_sequence`) instead of `Cover`. `ReadinessAdminService`
   gains `ListBehindStreams` (`ListBehindStreamsRequest`, streaming
