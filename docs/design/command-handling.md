@@ -277,9 +277,12 @@ included, for ReactToRefusal.
 ## 7. Process managers
 
 A process manager is an event handler with its own stream (decision
-14.118): it takes events, never commands, so it serves none of these
-RPCs. Its outputs reach other aggregates through them like any event
-handler's ([process-managers.md](process-managers.md)).
+14.118): its coordinator takes events, never commands or facts, so it
+serves none of these RPCs to any caller. It records each event it
+receives on its own stream as a fact through its business process's
+Record (decision 14.168), and its outputs reach other aggregates through
+these RPCs like any event handler's
+([process-managers.md](process-managers.md)).
 
 ## 8. API sugar and what-if execution
 

@@ -25,8 +25,9 @@ registers nothing: the component is its business process's.
 ## 2. ComponentService and the descriptor
 
 Every business process serves ComponentService beside its kind service
-(CommandHandlerService for an aggregate, ProcessManagerService for a
-process manager, PolicyService or ProjectorService). It never serves
+(CommandHandlerService for an aggregate and for a process manager,
+which is called on Record only (decision 14.168), PolicyService or
+ProjectorService). It never serves
 UpcasterService, and never answers COMPONENT_KIND_UPCASTER, the upcaster
 sidecar's kind (ANGZARR_REASON_DESCRIPTOR_NO_KIND).
 

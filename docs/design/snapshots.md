@@ -1,6 +1,6 @@
 # Snapshots: where they come from and when one is offered
 
-**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
+**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166, through the same Record, decision 14.168). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
 
 ## 1. A framework optimisation
 
@@ -19,8 +19,8 @@ domain events, never retained snapshots.
 ## 2. Where snapshots come from
 
 The client library returns the post-command state on EVERY answer
-(io.angzarr.component.v1.Accepted.state for an aggregate,
-ProcessManagerResponse.state for a process manager); business code never decides when. The
+(io.angzarr.component.v1.Accepted.state, an aggregate's and a process
+manager's alike, decision 14.168); business code never decides when. The
 coordinator persists it per the component's storage policy, the
 aggregate's or the process manager's (default: keep the newest only), setting sequence (the last event folded in) and
 rules_version (the response's, in full, stamped by the coordinator, never
@@ -39,8 +39,8 @@ A snapshot records what produced it: the state's type (the type URL of
 the state (rules_version, the business binary's full version). The
 coordinator, never the business logic, decides whether a snapshot may be
 used. It offers a snapshot with a delivery (the history of
-io.angzarr.component.v1.HandleRequest or RecordRequest, or a process
-manager's ProcessManagerRequest) only if both hold:
+io.angzarr.component.v1.HandleRequest or RecordRequest, a process
+manager's included) only if both hold:
 
 1. the fully-qualified name its state's type URL ends in (the text after
    its last "/") equals the type_name of the StateDescriptor the

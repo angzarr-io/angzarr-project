@@ -1,6 +1,6 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
@@ -187,16 +187,20 @@ answers it as it answers events: with outputs (decision 14.140).
     own failures: its reaction's error or retryable failure at the cap,
     its malformed output, an answer a check of §2 refuses, and its
     refusal callback's failure. SKIP dead-letters and moves past the
-    trigger; PARK, the default, dead-letters, alerts and holds the
-    trigger's stream, its later events waiting behind it while the
-    policy's other streams flow, until the letter is replayed or
-    deleted; HALT dead-letters, alerts and stops the whole policy until
-    every letter holding it is cleared; past the park bound (100 streams
-    by default) PARK halts ([bus-interface.md](bus-interface.md) §6).
-    A trigger that does not decode moves past under every setting.
+    trigger; PARK, the default, dead-letters, alerts and parks the
+    trigger's stream in the policy's position store, its later events
+    dropped while the policy's other streams flow, until the letter is
+    replayed or deleted, when the stream is caught up from its position;
+    HALT dead-letters, alerts and stops the whole policy until every
+    letter holding it is cleared; past the park bound (100 streams by
+    default) PARK halts ([bus-interface.md](bus-interface.md) §6;
+    [event-receivers.md](event-receivers.md) §5). A trigger that does
+    not decode moves past under every setting.
   - A ReactToRefusal that fails (an error status), or whose answer fails
     a check of §2, is a policy bug, alerted; the trigger follows the
-    failure setting, as far as §5 lets it. Its answer's causes are checked against the trigger's book,
+    failure setting, from the position §5 left: under PARK the
+    trigger's stream (RefusedCommand.trigger's cover) is parked there,
+    whatever the letter's key (decision 14.168). Its answer's causes are checked against the trigger's book,
     but what is dead-lettered is the whole request it was handed
     (rejected_refusal: the trigger's book, the refused command as sent
     and the refusal), so a redrive re-runs exactly the callback that
@@ -226,14 +230,18 @@ process manager writes its outputs into its own outbox with its own
 events ([process-managers.md](process-managers.md) §2).
 
 The write that stores the outputs moves the policy's position past the
-trigger (decision 14.163). So the failure setting holds only a failure
-found before that write: the reaction's, and an answer a check of §2
-refuses. A failure found after it, while the entry is relayed (an output
-its destination rejects as the policy's own, a refusal callback's
-failure), is dead-lettered and alerted, and the position, already past,
-stays past, whatever the setting. A destination's failure moves the
-policy past in any case (§4), so on that the relayed path and a step run
-inline agree.
+trigger (decision 14.163), on condition that the position is still the
+one the delivery read ([event-receivers.md](event-receivers.md) §4). A
+failure found before that write (the reaction's, an answer a check of §2
+refuses) finds the position at the trigger; one found after it, while the
+entry is relayed (an output its destination rejects as the policy's own,
+a refusal callback's failure), finds it past. Either is dead-lettered and
+alerted, and the setting applies at the position it finds: SKIP leaves it
+past the trigger, and PARK and HALT park the trigger's stream where the
+position is, so a failure while relaying holds the stream's later events
+as one before the write does (decision 14.168). A destination's failure
+moves the policy past in any case (§4), so on that the relayed path and a
+step run inline agree.
 
 An entry whose stored bytes do not decode has no typed book to send. It
 is never relayed and never retried: it is dead-lettered as `undecodable`

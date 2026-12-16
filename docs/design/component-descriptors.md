@@ -70,7 +70,8 @@ state's type_name, a process manager's starting_types), never a type URL
   refuses an input addressed to any stream but the one it names
   (ANGZARR_REASON_NOT_ITS_STREAM; decision 14.150).
 - **Process manager** (an event handler with its own stream, decision
-  14.118). The aggregate of its own workflow stream is copied from its
+  14.118, deciding through the aggregate pipeline on facts its
+  coordinator wraps, decision 14.168). The aggregate of its own workflow stream is copied from its
   declaration (ProcessManagerDecl.aggregate); required (decision 14.101).
   Its state is as an aggregate's. Its input_aggregates are derived from the
   events it names, as a projector's. Its starting_types are the

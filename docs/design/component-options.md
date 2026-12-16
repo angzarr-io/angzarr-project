@@ -374,7 +374,9 @@ sends that can refuse, and the refusal, a choice of exactly those
 commands' refuses types, so matching is exhaustive with no hand-written
 bug branch. It answers outputs (zero or more commands and facts of its
 sends, to any aggregate they name; a policy's ReactResponse, a process
-manager's ProcessManagerResponse) or a Bug, and cannot decline. A sent command
+manager's Accepted, with its own events, when its coordinator records
+the refusal as the fact RecordRefusal, decision 14.168) or a Bug, and
+cannot decline. A sent command
 naming no refuses adds no arm; an event handler whose sends hold no
 command that can refuse has no refusal callback. The callback is required
 in every language the generator writes (a missing one does not compile in

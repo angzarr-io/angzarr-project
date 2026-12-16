@@ -4,7 +4,8 @@ Cucumber specs for the **router**: what a client library's router does when
 the coordinator calls the business process. Inside
 `CommandHandlerService.Handle` (commands) and `Record` (facts; two verbs,
 decision 14.121), `PolicyService.React` and `ReactToRefusal`,
-`ProcessManagerService.React`, and `ProjectorService.Project`, that is what
+`Record` of a process manager's `RecordTrigger` and `RecordRefusal`
+(decision 14.168), and `ProjectorService.Project`, that is what
 happens between the delivery and business code and between business code and
 the answer. The messages are the component package's
 (`io.angzarr.component.v1`, decision 14.118): each request carries the books,

@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165 and 14.167). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167 and 14.168). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
 The Dead Letter Queue admin service serves an operations console
 (`angzarr-status`), which calls it through the admin application in a
@@ -156,11 +156,20 @@ A letter that holds its handler (decision 14.163;
 [bus-interface.md](bus-interface.md) §6): an event or refusal entry
 whose failure parked its stream, or halted its handler, is replayed to
 it all the same, since the replay is the operator acting. A replay
-recorded APPLIED or DUPLICATE releases what the letter holds: the parked
-stream's position moves past the event and its waiting events run in
-order, and a halted handler runs again once no letter holding it is
-left: a halt clears itself, and has no resume of its own (decision
+recorded APPLIED or DUPLICATE releases what the letter holds: it is
+removed from the stream's park mark, in the write of the step it
+replayed, and with no letter left in the mark the stream is released and
+caught up at once from its position, the events dropped while it was
+parked read again in order ([event-receivers.md](event-receivers.md) §5;
+decision 14.168); a halted handler runs again once no letter holding it
+is left: a halt clears itself, and has no resume of its own (decision
 14.165). A replay FAILED or PENDING releases nothing.
+
+A letter already replayed (decision 14.168). Once a replay of an entry
+is recorded APPLIED or DUPLICATE, ReplayDeadLetter of it again delivers
+nothing: the new replay is recorded DUPLICATE, at once, and answered. The
+coordinator never forwards what its receiver has already handled
+([event-receivers.md](event-receivers.md) §4).
 
 A letter in a suspended scope (decision 14.163;
 [bus-interface.md](bus-interface.md) §6.1): a replay of an event or
@@ -171,11 +180,13 @@ outcome recorded then. A delete of it is done at once.
 
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
 one policy or process manager that failed
-(AngzarrDeadLetter.source_component) through its ReactToRefusal, handed
-the RefusedCommand as it was (a process manager's with its instance's
-history loaded afresh): the callback that failed runs again, and its
-answer, its outputs' ids derived from the refused command's, is checked
-and written as any ReactToRefusal answer is.
+(AngzarrDeadLetter.source_component), a policy's through its
+ReactToRefusal, handed the RefusedCommand as it was, and a process
+manager's recorded again as the fact RecordRefusal, its instance's stream
+loaded afresh by the aggregate pipeline (decision 14.168;
+[process-managers.md](process-managers.md) §5): the callback that failed
+runs again, and its answer, its outputs' ids derived from the refused
+command's, is checked and written as any refusal's answer is.
 
 Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
 destination's coordinator through Record, as it was, its fact_id and
@@ -187,7 +198,8 @@ FAILED with the key as answered, the entry kept for another replay.
 A receiver that is not running (decision 14.162). An event or refusal
 entry whose source_component (with its source_component_kind) no
 running component is, inline or served by a bus subscription, a component removed or renamed since the letter
-was kept, has nowhere to go: nothing is delivered, and the replay is
+was kept, or whose kind is COMPONENT_KIND_UNSPECIFIED, which no running
+component has, has nowhere to go: nothing is delivered, and the replay is
 recorded FAILED with ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN as its
 why (args `component` and `component_kind`, the letter's). The call
 itself succeeds, answering that replay: the request was taken, and its

@@ -1,6 +1,6 @@
 # The input pipeline: handling, validation, concurrency and outcomes
 
-**Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46, 14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122, 14.124). Covers how one command or fact is processed, in every runtime and every mode: the pipeline, what is malformed, the per-stream optimistic append and race re-runs, the expected sequence, dispatch by verb and type, and what the runtime answers. The messages are `types.proto`'s `concurrency`, `handling`, `command_page`, `fact_page`, `command_book` and `outcome` regions. The call modes and status codes are [command-handling.md](command-handling.md); identity and deduplication are [identity-and-streams.md](identity-and-streams.md).
+**Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46, 14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122, 14.124, 14.168). Covers how one command or fact is processed, in every runtime and every mode: the pipeline, what is malformed, the per-stream optimistic append and race re-runs, the expected sequence, dispatch by verb and type, and what the runtime answers. The messages are `types.proto`'s `concurrency`, `handling`, `command_page`, `fact_page`, `command_book` and `outcome` regions. The call modes and status codes are [command-handling.md](command-handling.md); identity and deduplication are [identity-and-streams.md](identity-and-streams.md).
 
 ## 1. Two inputs and their provenance
 
@@ -56,6 +56,15 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
   5. business code CommandHandlerService.Handle for a command, Record for
                    a fact, then the append at the head step 3 loaded.
 ```
+
+A process manager runs the same pipeline on each event it receives,
+wrapped by its coordinator as a fact (RecordTrigger, or RecordRefusal for
+a refusal of a command it sent; decision 14.168). Its step 3 differs in
+the lookup only: the wrapped fact is never stored, so after the load the
+process manager's position on the trigger's stream is read, a trigger
+below it answered DUPLICATE, and its write lands on condition of that
+position as well as the head
+([process-managers.md](process-managers.md) §2).
 
 The load comes before the lookup: under READ COMMITTED, a lookup first
 could miss an original delivery that commits before the load, and the

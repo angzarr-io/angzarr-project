@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -445,7 +445,15 @@ Stored as one position of the store's `PositionStore` (a `PositionKey`'s
 next sequence) under the subscription's name, read back through
 `Processed`: the format of an inline policy's (§8) and of the
 coordinator's checkpoint (decision 14.68). A policy's mark is written in
-the write that holds its outputs (§5).
+the write that holds its outputs (§5), on condition that it is still the
+mark the delivery read.
+
+Beside the mark, the same record holds the stream's PARK MARK: the dead
+letters that parked the stream, empty when it is not parked (decision
+14.168; [event-receivers.md](event-receivers.md) §1 and §5). An event of
+a stream whose park mark names a letter is dropped, not handed, and an
+event below the mark is already handled and dropped, before anything is
+handed: the bus never asks a handler whether it has seen an event.
 
 ## 4. Delivery
 
@@ -562,18 +570,27 @@ last divergence of its policy path, closed by the owner.
   and a retry policy with no cap retries for ever and never reaches it.
   - *SKIP*: dead-letter, alert, and move the position past the failed
     event; the stream goes on.
-  - *PARK*, the default: dead-letter, alert, and hold that stream at the
-    failed event. Its later events wait behind it, in order; every other
-    stream of the handler keeps flowing. The parked event is not handed
-    again on its own. A replay of its letter recorded APPLIED or
-    DUPLICATE releases the stream, the position moving past the event;
-    so does deleting the letter. The waiting events then run in order.
-    A replay PENDING or FAILED leaves it parked. The letter is what
-    parks it, so a restart finds the stream parked still.
-  - *HALT*: dead-letter, alert, and stop the whole handler: no stream of
-    it is handed anything until every letter holding it (the one that
-    halted it, and its parked streams' letters) has a replay recorded
-    APPLIED or DUPLICATE or is deleted. A halt clears itself: there is
+  - *PARK*, the default: dead-letter, alert, and park that stream: the
+    write that keeps the letter writes the stream's park mark (§3),
+    naming the letter, at the position as the failure found it (at the
+    failed event, or past the trigger when the failure was found after
+    an outbox write). Its later events are dropped as they arrive, not
+    queued: the store holds them. Every other stream of the handler
+    keeps flowing. The parked event is not handed again on its own. A
+    replay of its letter recorded APPLIED or DUPLICATE removes the
+    letter from the mark, the position moving past the event if it was
+    at it; so does deleting the letter. With the mark empty the stream
+    is released and caught up at once from its position, the dropped
+    events read again from the store, in order (decision 14.166's
+    catch-up, of that one stream). A replay PENDING or FAILED leaves it
+    parked. The mark is in the store, so a restart finds the stream
+    parked still; parking is never inferred from a letter or its key
+    (decision 14.168).
+  - *HALT*: dead-letter, alert, park the failed stream as PARK does,
+    and stop the whole handler: no stream of it is handed anything until
+    every letter holding it (the one that halted it, and its parked
+    streams' letters) has a replay recorded APPLIED or DUPLICATE or is
+    deleted. A halt clears itself: there is
     no operator resume of it. Its streams then go on from their
     positions.
   - *The park bound*: at most `park_bound` streams of one handler parked,
@@ -584,24 +601,29 @@ last divergence of its policy path, closed by the owner.
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
   - **A halt is held in the runtime's memory** (decision 14.165), never
-    stored. A letter holding the handler is one it failed on as the
-    receiver at which its position stays (not one whose position moved
-    past it: SKIP's, bad parsing's, or a sender's undelivered letter).
-    After a restart the runtime re-derives the halt from those letters:
-    under PARK the handler is halted again if they number more than its
-    park bound; under HALT, if any remains. So a restart while 1 to
-    `park_bound` letters still hold a handler that PARK's bound halted
-    lifts the halt early, each of those streams still parked by its
-    letter. That is accepted: the bound measures failures at once, and
-    what remains is within it.
+    stored. A letter holding the handler is one a park mark names (not
+    one whose position moved past it: SKIP's, bad parsing's, or a
+    sender's undelivered letter). After a restart the runtime re-derives
+    the halt from the park marks (decision 14.168): under PARK the
+    handler is halted again if more of its streams are parked than its
+    park bound; under HALT, if any is. So a restart while 1 to
+    `park_bound` streams are still parked for a handler that PARK's
+    bound halted lifts the halt early, each of those streams still
+    parked by its mark. That is accepted: the bound measures failures at
+    once, and what remains is within it.
   - **Bad parsing always moves past.** A trigger that does not decode
     (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is dead-lettered and the
     position moves past it under every mode: it parks nothing and halts
     nothing, since a held trigger would be handed again and fail again
     for ever.
   - Where outputs go through the outbox (§5), the position moved past
-    the trigger in the write that stored them, so the setting holds only
-    a failure found before that write.
+    the trigger in the write that stored them. A failure found after
+    that write (while the entry is relayed: an output its destination
+    rejects as the sender's own, a refusal callback's failure) finds the
+    position past the trigger: SKIP leaves it there, and PARK and HALT
+    park the trigger's stream at it, so the stream's later events wait
+    for the letter as they would for a failure before the write
+    (decision 14.168).
 
 ### 6.1 Suspension: the operator's commands
 
