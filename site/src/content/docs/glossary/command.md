@@ -37,6 +37,6 @@ A command names a business intent (`RelocateCustomer`), not a field edit (`Updat
 
 ## Commands vs Facts
 
-Not all messages to aggregates are rejectable requests. External realities (payments processed, packages delivered) are **facts** that must be recorded, not decided upon.
+Not all messages to aggregates are rejectable requests. External realities (payments processed, packages delivered) are **facts** that must be recorded, not decided upon. A fact is named in the imperative too, as a request to record (`RecordPayment`), never refused.
 
 Angzarr keeps them apart from the type up: a message is declared by its own option, `(command)` or `(fact)`; a command travels in a `CommandBook` through `Handle`, and a [fact](/components/commands-vs-facts) in a `ReferenceBook` through `Record`, which answers accepted only (decisions 14.119 and 14.121). A fact's `fact_id` is derived from its provenance, so a redelivery is deduplicated. This preserves semantic clarity: commands request decisions, facts notify of external reality.

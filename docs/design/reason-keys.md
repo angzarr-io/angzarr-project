@@ -1119,7 +1119,7 @@ args. INVALID_ARGUMENT; nothing is forwarded. (Decision 14.167.)
 
 An admin call naming a component (`component`) of which the admin
 application holds no live admin registration, or no live instance of
-the id named: never registered, its leases lapsed, or deregistered
+the id named: never registered, found lost by its liveness ([liveness.md](liveness.md); a lease expired, by default), or deregistered
 ([admin.md](admin.md) §2.4 and §2.5). NOT_FOUND; nothing is forwarded.
 (Decision 14.167.)
 
@@ -1152,8 +1152,8 @@ INVALID_ARGUMENT; nothing is registered. (Decision 14.167.)
 A RegisterAdmin of a component (`component`) whose admin address
 (`admin_address`) did not answer gRPC server reflection's
 `list_services` ([admin.md](admin.md) §2.3). UNAVAILABLE, retryable:
-nothing is registered, and the instance registers again on gRPC's
-connection backoff. (Decision 14.167.)
+nothing is registered, and the instance registers again at its next
+heartbeat ([liveness.md](liveness.md) §2). (Decision 14.167.)
 
 ## 13. Core keys raised by the generator
 

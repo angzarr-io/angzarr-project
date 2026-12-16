@@ -21,7 +21,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
     Given a distributed deployment with an admin application
     When the coordinator of the projector "OrderSummary" starts
     Then the admin application holds an admin registration of "OrderSummary" as a projector, naming its admin address and the instance that started
-    And the registration is held on a lease that the instance renews
+    And the registration is held on a lease that the instance renews with each heartbeat
 
   @admin_app
   @C-1223

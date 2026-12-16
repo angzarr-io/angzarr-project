@@ -118,9 +118,8 @@ by hand: what the component serves is what reflection answers.
 - **Before the answer.** RegisterAdmin answers once reflection has
   answered. An admin address that does not answer reflection fails the
   registration UNAVAILABLE `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED`:
-  nothing is registered, and the instance registers again on gRPC's
-  connection backoff (1 s initial, 1.6 multiplier, 0.2 jitter, at most
-  120 s, waited out on the host's timer; [health.md](health.md) §4). So
+  nothing is registered, and the instance registers again at its next
+  heartbeat ([liveness.md](liveness.md) §2). So
   a registration also proves the admin address reachable from the
   admin application.
 - **Read once per instance.** A renewal reads nothing: an instance's
@@ -135,32 +134,43 @@ by hand: what the component serves is what reflection answers.
 
 ### 2.4 A component that went away: the lease
 
-A registration lasts for its lease (the admin application's
-configuration, `registration_lease`, 30 s by default) unless renewed.
-Each instance renews it (RegisterAdmin again, the same request) every
-third of the lease answered, on the host's timer; a failed renewal is
-retried on the connection backoff. A registration not renewed by its
+Whether an instance is still there is angzarr's one liveness API's
+outcome ([liveness.md](liveness.md)): each instance is a holder, the
+admin application its watcher, and the admin application acts on
+`alive` and `lost` alone. Its default mechanism is `heartbeat`, the
+lease: `RegisterAdmin`, the same request as the
+registration, is the renewal, sent every `heartbeat_interval` (10 s by
+default) on the host's timer; the admin application's `lease` (30 s by
+default) is answered with each. A registration not renewed by its
 lease's end is dropped: the instance is no longer a target, and a call
 naming a component with no live instance left is NOT_FOUND
 `DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED`. An instance that stops
 calls `DeregisterAdmin` once its readiness has gone NOT_SERVING
-([health.md](health.md) §2, shutdown), so it leaves at once; the lease
-is the backstop for one that died.
+([health.md](health.md) §2, shutdown), so it leaves at once. The
+registrations are the admin application's memory, kept in no store: a
+restarted admin application is refilled by the next renewals, each
+registering anew, so the admin application is a plain gRPC and web
+application that uses no angzarr store, aggregate or event.
+
+The host may select another mechanism (`liveness.mechanism`,
+[liveness.md](liveness.md) §1). Under `health` the admin application
+watches the instance's liveness at its admin address; under `keepalive`
+it holds a channel to the admin address with HTTP/2 keepalive, where no
+terminating proxy sits between. Under either, `RegisterAdmin` is sent at
+the instance's start and again whenever its channel to the admin
+application comes back up, which is what refills a restarted admin
+application; `lost` drops the instance as the lease's expiry does.
 
 Why a lease, not the admin application watching each instance with
-`grpc.health.v1.Health/Watch`: a watch held by the admin application
-lives in its memory, so when the admin application restarts it knows no
-component and none of them knows to register again, since they register
-only at their start. A lease mends both failures with one call: a
-component that went away stops renewing and is dropped; an admin
-application that restarted is re-filled by the next renewals, each
-registering anew. It needs no store in the admin application and no new
-RPC: renewal is the registration itself, as a Kubernetes `Lease`'s
-holder renews by updating it and an etcd lease by keep-alive. Health is
-still health's: the admin application forwards `grpc.health.v1.Health`
-like any admin service (§1), so a console reads each instance's
-liveness and readiness there, and a lease's end says only that the
-instance stopped renewing.
+`grpc.health.v1.Health/Watch`: a watch lives in the admin application's
+memory, so when it restarts it knows no component and none of them knows
+to register again, since they register only at their start; a renewal
+mends both. And not HTTP/2 keepalive on a held stream, which an
+HTTP/2-terminating proxy answers itself ([liveness.md](liveness.md)
+§2). Health is still health's: the admin application forwards
+`grpc.health.v1.Health` like any admin service (§1), so a console reads
+each instance's liveness and readiness there, and a lease's end says
+only that the instance stopped renewing.
 
 ### 2.5 Forwarding a human's call
 
