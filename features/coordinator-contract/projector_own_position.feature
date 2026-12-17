@@ -1,0 +1,100 @@
+Feature: A projector that keeps its own position - its view and its position in one commit
+  A projector MAY keep its own position (decision 14.172): declaring it,
+  the projector stores each stream's last applied sequence in the same
+  transaction as its view, and ignores anything at or below it, so its
+  view changes once per event though a run is handed to it more than
+  once, with no two-phase commit between its database and angzarr's
+  store. angzarr then keeps no position for it, and wherever it needs one
+  (its start, a catch-up, the restart read, readiness, a replay) it asks
+  the projector. A projector that does not declare it is tracked by
+  angzarr exactly as any other event receiver. Each delivery carries its
+  stream and sequence either way. See docs/design/projectors.md §7.
+
+  Background:
+    Given a projector "OrderSummary" of aggregate "order" that keeps its own position
+    And order "0192a6b0-0000-7000-8000-000000000070" holds events at sequences 0 to 4
+
+  @projector_own_position
+  @C-1274
+  Scenario: A projector that keeps its own position has no position kept for it
+    # Decision 14.172: a copy kept by angzarr would disagree with the
+    # projector's after any crash between the two commits.
+    When the coordinator delivers the run of sequences 0 to 4 to "OrderSummary" and it answers a projection
+    Then "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 4, committed with its view
+    And the coordinator's record holds no position of "OrderSummary"
+
+  @projector_own_position
+  @C-1275
+  Scenario: A run whose view did not commit is handed again, and changes the view once
+    # Decision 14.172: an error means the projector's position did not
+    # move, so the run is still owed.
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
+    And "OrderSummary" failed before committing the run of sequences 2 to 4 it was handed
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000070" arrives for "OrderSummary"
+    Then the events at sequences 2 to 4 are handed to "OrderSummary" again, ahead of sequence 5
+    And the view of "OrderSummary" reflects each of sequences 2 to 5 once
+
+  @projector_own_position
+  @C-1276
+  Scenario: A run handed again after its view committed changes nothing
+    # Decision 14.172: the restart cursor and every redelivery are hints;
+    # the projector's own position deduplicates them.
+    Given "OrderSummary" committed the run of sequences 2 to 4 with its position
+    And the coordinator crashed before it learned of the answer
+    When the coordinator hands the run of sequences 2 to 4 to "OrderSummary" again
+    Then "OrderSummary" answers it handled
+    And the view of "OrderSummary" reflects each of sequences 2 to 4 once
+
+  @projector_own_position
+  @C-1277
+  Scenario: At its start the coordinator asks the projector before handing it anything, and hands each stream from its answer
+    # Decision 14.172: the store's streams drive the catch-up, so a stream
+    # the projector has never seen is caught up from its start.
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 2
+    And order "0192a6b0-0000-7000-8000-000000000071", which "OrderSummary" has never seen, recorded events at sequences 0 to 1 while the coordinator was down
+    When the coordinator starts
+    Then "OrderSummary" is asked for both streams' positions in one request, before any delivery
+    And order "0192a6b0-0000-7000-8000-000000000070" is handed to "OrderSummary" from sequence 3
+    And order "0192a6b0-0000-7000-8000-000000000071" is handed to "OrderSummary" from sequence 0
+
+  @projector_own_position
+  @C-1278
+  Scenario: A projector that cannot say where it is is handed nothing, and never starts from 0
+    # Decision 14.172: reading an unanswered position as "never seen"
+    # would fold the whole history over a view that already holds it.
+    Given "OrderSummary" cannot open its own store
+    When the coordinator starts
+    Then nothing is handed to "OrderSummary"
+    And "OrderSummary" reports degraded with UNAVAILABLE ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED
+    And once it answers, it is handed each stream from its answered position
+
+  @projector_own_position
+  @C-1280
+  Scenario: The diagnostic compares the store's streams with the projector's answers
+    # Decision 14.172: angzarr has no position of its own to compare, and
+    # the projector cannot name a stream it has never seen.
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
+    And order "0192a6b0-0000-7000-8000-000000000071", which "OrderSummary" has never seen, holds events at sequences 0 to 2
+    When an operator lists the streams behind for "OrderSummary"
+    Then order "0192a6b0-0000-7000-8000-000000000070" is answered behind by 3
+    And order "0192a6b0-0000-7000-8000-000000000071" is answered behind by 3
+
+  @projector_own_position
+  @C-1281
+  Scenario: A replay whose event the projector applied before a crash is recorded applied, and handed nothing
+    # Decision 14.172: the projector's write and the replay's record are
+    # two commits; its position says which one landed.
+    Given "OrderSummary" parked order "0192a6b0-0000-7000-8000-000000000070" at sequence 2 by a dead letter
+    And a replay of the letter was applied by "OrderSummary", and the coordinator crashed before recording it
+    When the coordinator next asks "OrderSummary" for that stream's position
+    Then the replay is recorded APPLIED and the stream released
+    And the event at sequence 2 is not handed to "OrderSummary" again
+
+  @projector_own_position
+  @C-1282
+  Scenario: A projector that does not keep its own position is tracked by the coordinator
+    # Decision 14.172: the opt-in changes nothing for any other projector.
+    Given a projector "OrderAudit" of aggregate "order" that does not declare it keeps its own position
+    When the coordinator delivers the run of sequences 0 to 4 to "OrderAudit" and it answers a projection
+    Then the record of "OrderAudit" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 5
+    And "OrderAudit" is never asked for its position
