@@ -545,7 +545,8 @@ message RefusedCommand {
 // derived from a descriptor's `kind` oneof (decision 14.78), one value per
 // arm. COMPONENT_KIND_UPCASTER is an upcaster sidecar's (decision 14.155):
 // part of its component, with no coordinator of its own, and never a dead
-// letter's source. docs/design/component-descriptors.md §1.
+// letter's source. COMPONENT_KIND_REACTOR and COMPONENT_KIND_INGESTER are
+// decision 14.173's. docs/design/component-descriptors.md §1.
 enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;
   COMPONENT_KIND_AGGREGATE = 1;
@@ -553,6 +554,8 @@ enum ComponentKind {
   COMPONENT_KIND_PROCESS_MANAGER = 3;
   COMPONENT_KIND_PROJECTOR = 4;
   COMPONENT_KIND_UPCASTER = 5;
+  COMPONENT_KIND_REACTOR = 6;
+  COMPONENT_KIND_INGESTER = 7;
 }
 
 // Component self-description: the one component a business process is,
@@ -582,6 +585,8 @@ message ComponentDescriptor {
     // process's; the rules it upcasts by, which the coordinator routes by
     // (decision 14.155).
     UpcasterDescriptor upcaster = 7;
+    ReactorDescriptor reactor = 8;
+    IngesterDescriptor ingester = 9;
   }
 }
 
@@ -707,6 +712,31 @@ message ProjectorDescriptor {
   // (ProjectorDecl.keeps_position): set, the coordinator keeps no position
   // for it and asks it (decision 14.172; docs/design/projectors.md §7).
   bool keeps_position = 3;
+}
+
+// A reactor's descriptor: an event handler that may do I/O (decision
+// 14.173; docs/design/reactors.md).
+message ReactorDescriptor {
+  // The aggregates whose events wake it: derived by the generator from the
+  // events it names (docs/design/component-options.md §4). Empty is
+  // ANGZARR_REASON_NO_INPUT_AGGREGATE.
+  repeated string input_aggregates = 1;
+  // As ProcessManagerDescriptor.sends: the commands and facts it may send,
+  // to the aggregates their declarations name.
+  repeated string sends = 2;
+  // Whether it declared every effect idempotent, copied from its
+  // declaration (ReactorDecl.idempotent): set, its coordinator answers
+  // DELIVER in ReactorService.Verdict's place and never calls it
+  // (docs/design/reactors.md §3).
+  bool idempotent = 3;
+}
+
+// An ingester's descriptor: what it records (decision 14.173;
+// docs/design/ingesters.md). It has no sources: an outside feed wakes it.
+message IngesterDescriptor {
+  // The facts it may record, copied from its declaration's sends: facts
+  // only; any other output is ANGZARR_REASON_UNDECLARED_OUTPUT.
+  repeated string sends = 1;
 }
 
 // A component's state message, as the business-blind coordinator needs it:

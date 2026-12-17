@@ -1,0 +1,115 @@
+syntax = "proto3";
+package io.angzarr.component.v1;
+
+import "google/protobuf/any.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Component";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/component/v1;angzarrcomponent";
+option java_multiple_files = true;
+option java_package = "io.angzarr.component";
+option ruby_package = "Angzarr::Component";
+
+// IngesterService: an ingester's business logic, the one service its
+// business process serves for it (decision 14.173;
+// docs/design/ingesters.md). An ingester is the inbound mirror of a
+// projector: woken by an outside feed, never by angzarr events, it turns
+// the feed's records into facts, each keyed by the record's own id. It
+// keeps its own position in each feed it reads, as a projector declaring
+// keeps_position does (decision 14.172): angzarr keeps none and asks it.
+// The coordinator is the caller, as of every component service: it reads
+// (Read), records the facts, then advances (Advance).
+service IngesterService {
+  // The records of one feed after a position, as facts, and the position
+  // past them. Answered once the feed has a record past `from` (or empty,
+  // at the call's deadline). docs/design/ingesters.md §2.
+  rpc Read(ReadRequest) returns (ReadResponse);
+  // Where the ingester is on each feed it reads, as ProjectorService.Positions
+  // (decision 14.172). docs/design/ingesters.md §3.
+  rpc Positions(FeedPositionsRequest) returns (FeedPositionsResponse);
+  // Record a feed's position past what the coordinator has recorded, as
+  // ProjectorService.Advance: from `held`, the position the coordinator
+  // read, to `past`. docs/design/ingesters.md §3.
+  rpc Advance(FeedAdvanceRequest) returns (FeedAdvanceResponse);
+}
+
+// What Read asks: one feed's records after `from`.
+message ReadRequest {
+  // The feed, by the ingester's own name for it (a topic partition, an
+  // endpoint): one of those Positions answers.
+  string feed = 1;
+  // The position to read after, as Positions answered it or as the last
+  // Read's `through`; unset, the feed's start.
+  FeedCursor from = 2;
+}
+
+// What Read answers: the facts, in the feed's order, and the position past
+// the last record read. No facts: nothing new before the deadline.
+message ReadResponse {
+  repeated IngestedFact facts = 1;
+  // The position past every record read; the coordinator advances to it
+  // once every fact is recorded.
+  FeedCursor through = 2;
+}
+
+// One fact an ingester turns a record into: the destination root, the
+// payload, and the record's own id. Everything else is the coordinator's:
+// the aggregate its type's declaration names, FactOrigin (external_id, and
+// the ingester's name as its description), the fact_id derived from
+// external_id (docs/design/identity-and-streams.md §3.3).
+message IngestedFact {
+  // The destination stream's root. Required, 16 bytes.
+  io.angzarr.v1.UUID root = 1;
+  // The fact, of a type the ingester's sends lists.
+  google.protobuf.Any fact = 2;
+  // The outside record's own id, in the outside system's format. Required:
+  // a re-read of the record is answered DUPLICATE by it.
+  string external_id = 3;
+  // The position past this record, so a fact that fails can be passed or
+  // held alone. Unset: the batch's `through`.
+  FeedCursor after = 4;
+}
+
+// A position in an outside feed, opaque to angzarr: an offset, a
+// timestamp, a page token, in the feed's own form. Only the ingester reads
+// or compares one.
+message FeedCursor {
+  bytes cursor = 1;
+}
+
+// A feed and the ingester's position in it.
+message FeedPosition {
+  string feed = 1;
+  // Unset: it has read nothing of the feed; reading starts at its start.
+  FeedCursor cursor = 2;
+}
+
+// What Positions asks: every feed's position, and the identity of the event
+// store the facts are recorded in, as PositionsRequest.store (decision
+// 14.172). An ingester holding positions stamped with another identity
+// clears them before it answers, and reads each feed again from its start.
+message FeedPositionsRequest {
+  io.angzarr.v1.UUID store = 1;
+}
+
+// What Positions answers: every feed it reads, each with its position.
+message FeedPositionsResponse {
+  repeated FeedPosition positions = 1;
+}
+
+// What Advance asks: record `past` on `feed`, from `held`, the position the
+// coordinator read (unset: none, the feed's start), and the store's
+// identity. As AdvanceRequest: at or past `past` it changes nothing; at
+// `held` it records `past` in one commit; anywhere else it refuses
+// FAILED_PRECONDITION ANGZARR_REASON_POSITION_MOVED, its position
+// unchanged.
+message FeedAdvanceRequest {
+  string feed = 1;
+  FeedCursor past = 2;
+  FeedCursor held = 3;
+  io.angzarr.v1.UUID store = 4;
+}
+
+// What Advance answers: nothing; an answer means the ingester holds the
+// feed at `past` or beyond.
+message FeedAdvanceResponse {}

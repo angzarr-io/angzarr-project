@@ -980,4 +980,14 @@ enum AngzarrReason {
     args: ["component", "stream", "expected", "actual"]
     grpc_status: FAILED_PRECONDITION
   }];
+  // Raised by a reactor's coordinator.
+  // A reactor (`component`) answered ReactorService.Verdict with no
+  // verdict, or with outputs beside DELIVER (`verdict`, the value it
+  // answered). Its bug: nothing is guessed, the effect is not run, and its
+  // trigger follows its failure setting. docs/design/reason-keys.md §10.77;
+  // docs/design/reactors.md §3 (decision 14.173).
+  ANGZARR_REASON_REACTOR_VERDICT_INVALID = 116 [(reason) = {
+    args: ["component", "verdict"]
+    grpc_status: INTERNAL
+  }];
 }

@@ -1,0 +1,92 @@
+syntax = "proto3";
+package io.angzarr.component.v1;
+
+import "io/angzarr/component/v1/policy.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Component";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/component/v1;angzarrcomponent";
+option java_multiple_files = true;
+option java_package = "io.angzarr.component";
+option ruby_package = "Angzarr::Component";
+
+// ReactorService: a reactor's business logic, the one service its business
+// process serves for it (decision 14.173; docs/design/reactors.md). A
+// reactor is an event handler that may do I/O: woken by angzarr events,
+// delivered at least once, it runs an effect outside angzarr and answers
+// commands and facts, which its coordinator sends keyed by their reaction
+// ids. Before every effect the coordinator asks Verdict; a reactor
+// declared idempotent (ReactorDecl.idempotent) serves no Verdict, and its
+// coordinator answers DELIVER in Verdict's place, with no call.
+service ReactorService {
+  // Whether the effect for a trigger (or a refusal) is to run: DELIVER or
+  // SKIP. Called before every React and ReactToRefusal of a reactor not
+  // declared idempotent; never called for one declared idempotent.
+  // docs/design/reactors.md §3.
+  rpc Verdict(VerdictRequest) returns (VerdictResponse);
+
+  // Run the effect for one trigger, answering the commands and facts it
+  // feeds back, each naming the trigger as its cause. Called only after a
+  // DELIVER verdict. docs/design/reactors.md §2 and §4.
+  rpc React(ReactorTrigger) returns (ReactResponse);
+
+  // Run the effect for one refusal of a command the reactor sent,
+  // answering as React does. Called only after a DELIVER verdict.
+  // docs/design/reactors.md §5.
+  rpc ReactToRefusal(ReactorRefusal) returns (ReactResponse);
+}
+
+// One trigger as a reactor is handed it: a book of the source stream
+// holding the one stored event (every part of it when an upcast split it),
+// and the trigger's stable key, which the effect may pass to an outside
+// system as its idempotency key. docs/design/reactors.md §2.
+message ReactorTrigger {
+  io.angzarr.v1.EventBook trigger = 1;
+  // UUIDv5 of (the trigger's stream, sequence and part, the reactor's
+  // name): docs/design/identity-and-streams.md §3.2's name with no index
+  // netstring. The same for every delivery of the trigger to this reactor.
+  io.angzarr.v1.UUID key = 2;
+}
+
+// One refusal as a reactor is handed it: the refusal of a command it sent,
+// and the refusal's stable key, as ReactorTrigger.key for a refusal:
+// docs/design/identity-and-streams.md §3.3's name with no index netstring.
+message ReactorRefusal {
+  io.angzarr.v1.RefusedCommand refusal = 1;
+  io.angzarr.v1.UUID key = 2;
+}
+
+// What Verdict asks about: the trigger or the refusal whose effect is next,
+// exactly as React or ReactToRefusal would be handed it.
+message VerdictRequest {
+  oneof cause {
+    ReactorTrigger trigger = 1;
+    ReactorRefusal refusal = 2;
+  }
+}
+
+// What Verdict answers.
+message VerdictResponse {
+  // Required: an unset verdict is the reactor's bug
+  // (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
+  ReactorVerdict verdict = 1;
+  // Only with SKIP: the outputs the applied effect feeds back, as React
+  // would answer them, sent under their usual reaction ids. Set with
+  // DELIVER, it is the reactor's bug (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
+  repeated Output outputs = 2;
+}
+
+// A reactor's verdict on a trigger: two values, no third. "Cannot tell" is
+// the author's choice between them; a Verdict that fails (the outside
+// system unreachable) is a failure, under the reactor's failure setting.
+// docs/design/reactors.md §3.
+enum ReactorVerdict {
+  // Never a verdict: answered, it is the reactor's bug.
+  REACTOR_VERDICT_UNSPECIFIED = 0;
+  // The effect is not known to be applied: run it (React or
+  // ReactToRefusal).
+  REACTOR_VERDICT_DELIVER = 1;
+  // The effect is already applied: do not run it; the trigger is handled,
+  // and VerdictResponse.outputs are sent.
+  REACTOR_VERDICT_SKIP = 2;
+}
