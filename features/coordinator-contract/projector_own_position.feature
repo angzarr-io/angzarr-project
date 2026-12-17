@@ -110,3 +110,28 @@ Feature: A projector that keeps its own position - its view and its position in 
     When the coordinator delivers the run of sequences 0 to 4 to "OrderAudit" and it answers a projection
     Then the record of "OrderAudit" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 5
     And "OrderAudit" is never asked for its position
+
+  @projector_own_position @owner_review
+  @C-1283
+  Scenario: A purged stream's tombstone tells the projector to drop the stream's view
+    # Decision 14.172, for owner review: the tombstone is the stream's own
+    # reset, handed in order, so no second notice can disagree with it.
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 4
+    And order "0192a6b0-0000-7000-8000-000000000070" was purged while the coordinator was down
+    When the coordinator next asks "OrderSummary" for that stream's position
+    Then "OrderSummary" is handed the stream's tombstone at sequence 5
+    And "OrderSummary" holds nothing of the stream's view, at sequence 5
+
+  @projector_own_position @owner_review
+  @C-1284
+  Scenario Outline: A catch-up from the start clears a projector that keeps its own position first, and is refused for any other
+    # Decision 14.172, for owner review: a projector ignores what it holds,
+    # so a rebuild that only redelivered would change nothing.
+    Given <receiver> has handled order "0192a6b0-0000-7000-8000-000000000070" to sequence 4
+    When an operator asks a catch-up of that stream from its start for <receiver>
+    Then <outcome>
+
+    Examples:
+      | receiver                                       | outcome                                                                                                               |
+      | "OrderSummary"                                 | "OrderSummary" is told to clear the stream, and only then handed sequences 0 to 4, its view reflecting each once      |
+      | a projector that does not keep its own position | the request is refused INVALID_ARGUMENT ANGZARR_REASON_CATCH_UP_REQUEST_INVALID naming from_start, and nothing is handed |

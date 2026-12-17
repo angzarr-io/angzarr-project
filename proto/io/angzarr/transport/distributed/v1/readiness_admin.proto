@@ -104,6 +104,13 @@ message CatchUpRequest {
     // Every stream ListBehindStreams answers for the receiver.
     CatchUpBehind behind = 3;
   }
+  // From each stream's start, a rebuild: only of a projector that keeps
+  // its own position, which is told to clear the scope first
+  // (ProjectorService.Clear); refused for any other receiver,
+  // ANGZARR_REASON_CATCH_UP_REQUEST_INVALID, field "from_start"
+  // (docs/design/readiness-admin.md §6; decision 14.172, for owner
+  // review).
+  bool from_start = 4;
 }
 
 // Every stream behind, of one source aggregate or of every one.

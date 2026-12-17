@@ -24,6 +24,11 @@ service ProjectorService {
   // Every (stream, sequence) a projector that keeps its own position
   // holds, a page at a time (decision 14.172).
   rpc ListPositions(ListPositionsRequest) returns (ListPositionsResponse);
+  // Clear a projector that keeps its own position: its view and its
+  // positions on the streams named, or on every stream, before a rebuild
+  // hands them from their start (CatchUpRequest.from_start; decision
+  // 14.172, for owner review).
+  rpc Clear(ClearRequest) returns (ClearResponse);
 }
 
 // What Project is handed: one stream's book of events, in order, upcast; no
@@ -88,3 +93,15 @@ message StreamPosition {
   io.angzarr.v1.Cover stream = 1;
   io.angzarr.v1.Sequence sequence = 2;
 }
+
+// What Clear asks: the streams to clear, or every stream, and the store's
+// identity, as Positions carries it.
+message ClearRequest {
+  repeated io.angzarr.v1.Cover streams = 1;
+  // Every stream the projector holds; streams is then empty.
+  bool all = 2;
+  io.angzarr.v1.UUID store = 3;
+}
+
+// What Clear answers: nothing; an answer means the clear committed.
+message ClearResponse {}

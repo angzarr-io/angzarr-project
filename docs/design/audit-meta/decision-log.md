@@ -9752,3 +9752,53 @@ constraints as relayed on 2026-12-16, not quoted.
   - Consequences: `projector.proto` (the two `store` fields, additive),
     `projectors.md` §7, the store ports and each store's migration.
     Scenario C-1279.
+- **For owner review: a purge's notice, and a rebuild that clears**
+  (ctxloom's constraint 6; the owner, 2026-12-16: unsure, built, flagged
+  for review).
+  - *Purge: the tombstone is the notice.* A purge keeps the stream and
+    appends `io.angzarr.v1.StreamClosed` at its next sequence (14.68 as
+    amended), handed to every projector as an ordinary event in stream
+    order. A projector that keeps its own position drops the stream's
+    rows on it and records the tombstone's sequence, in one commit as
+    any book. Nothing else is sent: no callback, no event outside the
+    stream. A projector down during the purge is handed the tombstone at
+    its next ask, from its answered position, since the store keeps it;
+    one that never saw the stream is handed the tombstone first, the
+    deleted sequences below it no miss (`bus-interface.md` §7).
+  - *Rebuild: a catch-up from the start clears first.* angzarr never
+    moves a position back, so a "replay from 0" of a projector that
+    keeps its own position is a catch-up asked from the start:
+    `CatchUpRequest.from_start` = 4 (readiness admin; in
+    angzarr-embedded, the kernel's catch-up from the start). The
+    coordinator first tells the projector to clear the scope,
+    `ProjectorService.Clear` (`ClearRequest`: the streams, or `all`,
+    and the store's identity), and only once it answers hands each
+    stream from sequence 0, so a projector that dedupes by its position
+    is not handed a history it would ignore. Asked of any other receiver
+    it is refused INVALID_ARGUMENT
+    `ANGZARR_REASON_CATCH_UP_REQUEST_INVALID` (`field` "from_start"),
+    nothing handed: angzarr's own positions never move back. A Clear that
+    fails is `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, nothing
+    handed. With `behind` as its scope, from_start clears every stream
+    of its sources (`all`) and catches each up. A republish
+    (`admin.md` §5) is unchanged: it hands no projector what it holds, so
+    it is never a rebuild.
+  - *Why.* The tombstone is already the stream's own reset, in order, so
+    a second channel could only disagree with it (a callback arriving
+    before events the projector has yet to apply, or after events
+    written past the tombstone). A rebuild that only redelivers is a
+    no-op for a projector that ignores what it holds, so the clear must
+    be said, and said before the first event is handed.
+  - *Alternatives.* Purge: (a) the tombstone (this); (b) a `Forget`
+    callback per purged stream, out of stream order, which a crash
+    between the purge and the call loses unless it is outboxed; (c) both.
+    Rebuild: (a) `Clear` then a catch-up from 0 (this); (b) a `reset` flag
+    on the first book of the replay, the projector clearing that stream
+    before applying it: no new RPC, but a stream with no event left to
+    hand is never cleared, and `all` cannot be said; (c) no rebuild in
+    angzarr: the projector clears itself and answers unset (which still
+    works), the operator coordinating the two.
+  - Consequences: `projector.proto` (`Clear`, `ClearRequest`,
+    `ClearResponse`), `readiness_admin.proto`
+    (`CatchUpRequest.from_start` = 4), both additive; `projectors.md` §7,
+    `readiness-admin.md` §6. Scenarios C-1283 and C-1284.

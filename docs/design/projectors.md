@@ -241,6 +241,16 @@ starts from 0 silently.
 - **A projector that clears itself** (a shape change: it drops its
   tables) answers every stream unset, and is handed each from its start
   at the next ask.
+- **Purge** (for owner review, decision 14.172): the tombstone is the
+  notice, handed in stream order as any event; the projector drops the
+  stream's rows and records the tombstone's sequence in one commit.
+- **Rebuild** (for owner review, decision 14.172): a catch-up asked from
+  the start (`CatchUpRequest.from_start`;
+  [readiness-admin.md](readiness-admin.md) §6) first tells the projector
+  to clear the scope (`ProjectorService.Clear`: the streams, or `all`),
+  and only once it answers hands each stream from sequence 0. It is
+  refused for any other receiver, whose position angzarr never moves
+  back.
 - **A pass** (open question, decision 14.172 Q1): where the coordinator
   would move a receiver past an event without handing it (SKIP, a run
   that does not decode, a destination's failure), it hands the projector
