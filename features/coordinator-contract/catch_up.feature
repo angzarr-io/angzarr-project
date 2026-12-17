@@ -2,8 +2,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   An event receiver (a policy, a process manager, a projector) catches a
   stream up when an event of that stream arrives for it: it first reads
   the stream from its position, then handles the event (decision 14.166).
-  A start, a serve or a reconnect catches nothing up, so a start costs
-  the same whatever the store holds. Business code cannot tell a
+  A start, a serve or a reconnect lists no stream: it reads only what
+  changed since the receiver's saved place in the change feed, so a start
+  costs the commits since then, whatever the store holds. Business code cannot tell a
   caught-up event from an arriving one: both are one stream's EventBook
   through the same call. A handler's position is kept per (handler,
   stream) and marked only after the handler answers success (decision
@@ -57,16 +58,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "Fulfillment" is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
 
   @catch_up
-  @C-1211
-  Scenario: A restart reads nothing, whatever the store holds
-    # Decision 14.166: a start's cost must not grow with the store; an
-    # application over ~740,000 events outlasted its supervisor's limit.
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    When the coordinator restarts
-    Then its start lists no stream and reads no event
-    And "OrderSummary" is handed nothing
-
-  @catch_up
   @C-1212
   Scenario: A handler added over existing history builds a stream the first time an event of it arrives
     Given "OrderSummary" has processed nothing
@@ -76,11 +67,49 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up
   @C-1213
   Scenario: A stream no event arrives on stays behind, and the diagnostic shows it
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
+    Given order "0192a6b0-0000-7000-8000-000000000090"'s events were all committed before "OrderSummary" was first served
+    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
     And the coordinator has restarted, and no event of order "0192a6b0-0000-7000-8000-000000000090" has arrived since
     When the operator asks which streams "OrderSummary" is behind on
     Then the answer holds order "0192a6b0-0000-7000-8000-000000000090" at position 2, head 5, 3 events behind
     And "OrderSummary" has been handed nothing of it
+
+  # ---------------------------------------------------------------
+  # The restart cursor: a start reads what changed since its place
+  # ---------------------------------------------------------------
+
+  @catch_up @restart_cursor
+  @C-1260
+  Scenario: An event committed but never handed before a crash is handed at the next start, though its stream gets no other event
+    # The owner, 2026-12-16 (amends 14.166): an alarm or an idle-close
+    # timer serves exactly the streams nothing else writes to.
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
+    And the coordinator crashed after the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" was committed and before "OrderSummary" was handed it
+    When the coordinator restarts
+    Then "OrderSummary" is handed the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090", with no later event of it committed
+
+  @catch_up @restart_cursor
+  @C-1261
+  Scenario: A start reads only what changed since the receiver's place in the change feed
+    # Decision 14.166: a start's cost must not grow with the store; an
+    # application over ~740,000 events outlasted its supervisor's limit.
+    Given order "0192a6b0-0000-7000-8000-000000000090"'s events were all committed before "OrderSummary" was first served
+    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
+    And order "0192a6b0-0000-7000-8000-0000000000b5" had events at sequences 0 and 1 committed while "OrderSummary" was served, and the coordinator crashed before it was handed them
+    When the coordinator restarts
+    Then "OrderSummary" is handed the events at sequences 0 and 1 of order "0192a6b0-0000-7000-8000-0000000000b5", in sequence order
+    And it is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
+    And its start lists no stream and reads only the changes committed since its place in the change feed
+
+  @catch_up @restart_cursor
+  @C-1262
+  Scenario: A place in the change feed older than the feed keeps is reported, never answered by reading every stream
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
+    And "OrderSummary"'s place in the change feed is older than the store keeps
+    When the coordinator restarts
+    Then the start reports that it cannot tell what changed for "OrderSummary" while it was down
+    And its start lists no stream and reads no event
+    And "OrderSummary" is handed nothing
 
   # ---------------------------------------------------------------
   # The diagnostic and the triggered catch-up (ReadinessAdminService)

@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166. The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no listing at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -1461,8 +1461,9 @@ commit.
   from the store (§16.4); or it is handed at a catch-up an operator
   triggers ([readiness-admin.md](readiness-admin.md) §6), the
   coordinator's diagnostic showing the stream behind until then (§5
-  there). A serve or a restart catches nothing up (decision 14.166).
-  Until then it waits.
+  there). A served receiver's next start hands it too: it reads what
+  changed since its saved change-feed cursor (§16.4, the restart
+  cursor). Until one of them it waits.
 - Not a periodic sweep, because it would end-run a slow or backed-up bus.
 
 ### 15.7 Recovery within credit
@@ -1708,11 +1709,34 @@ Step by step, in the push shape:
    sequence.
 8. **The catch-up is this call** (decision 14.166): a subscription at its
    mark whose first delivery of a stream is ahead fills `mark..k` first,
-   a stream with no position from sequence 0. Nothing is filled at a
-   serve, a rejoin or a restart: a start lists no stream and reads no
-   event. The store transport, woken by a commit, delivers that stream
-   from its mark; a broker's gap at the tail is filled when the stream's
-   next event arrives, or at a catch-up an operator triggers (§15.6).
+   a stream with no position from sequence 0. A start (a serve, a
+   rejoin, a restart) lists no stream: the store transport, woken by a
+   commit, delivers that stream from its mark; a broker's gap at the
+   tail is filled when the stream's next event arrives, or at a catch-up
+   an operator triggers (§15.6), or at the next start, by the restart
+   cursor (item 9).
+9. **The restart cursor** (the owner's amendment of decision 14.166,
+   2026-12-16). Once a subscription's transport is attached, the bus
+   reads the change-feed cursor saved for it, asks the store which
+   streams changed since (its change feed, `Changes::changed_through`),
+   and asks a catch-up (item 8, as a triggered one is placed) of each
+   stream of its scope whose head is past its mark. An event committed
+   before a crash and never handed is so handed at the next start, on a
+   stream nothing else writes to (an alarm, an idle-close timer). The
+   cursor is saved per subscription, in the operational store beside
+   positions (a table of its own), and advanced only once nothing up to
+   it is owed: every stream of its scope that changed since it is at or
+   past its head in the subscription's marks, checked at a quiet point
+   of the serve and at a clean stop. A second crash reads a longer
+   window; the marks deduplicate what it hands again. A subscription
+   with no cursor (its first serve) saves the feed's position and
+   catches nothing up. A cursor the feed no longer keeps (an overflow)
+   is reported, never answered by listing every stream: the cursor moves
+   to the feed's position, and the operator runs the diagnostic and a
+   triggered catch-up ([readiness-admin.md](readiness-admin.md) §5 and
+   §6). Its cost is the commits since the cursor; it is the bus's, for
+   every transport (the store's own, a broker's), and reads only what
+   the store's change feed answers.
 
 In the pull shape the same `Fill` runs inside the hub, but each waiting
 entry holds a transport token instead of a waiter, the hub's queue holds

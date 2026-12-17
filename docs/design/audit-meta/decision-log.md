@@ -7657,6 +7657,8 @@ owner's ruling, 2026-12-13. Decides `bus-interface.md`'s Choice D.
   §16.4, §16.7 and §16.10; `cross-process-delivery.md` §3.
 
 > **Amended by 14.166 (ruled 2026-12-16):** a stream's last unpublished event reaches its receivers with that stream's next event, or at a catch-up an operator triggers; never at a serve or a restart, which catch nothing up.
+>
+> **Amended by the owner's amendment of 14.166 (ruled 2026-12-16):** a served receiver is handed it at its next serve's start too, which reads what changed since its saved change-feed cursor (and nothing more).
 
 **14.159 Readiness is a set of conditions beside health: behind,
 degraded, undelivered.** The owner's ruling, 2026-12-14. Gives the hub's
@@ -8737,3 +8739,5 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
   to C-1219 (`catch_up.feature`), C-1220 (`subscriptions.feature`) and
   C-1221 (`readiness.feature`) added. C-0959, C-0960 and C-0616 hold
   unchanged.
+
+> **Amended by the owner (ruled 2026-12-16):** a bus serve's start reads what changed since a saved change-feed cursor, and nothing more. Why: an alarm or an idle-close timer serves exactly the streams nothing else writes to, so an event committed before a crash and never handed to its served receiver waited for an operator for good. At a serve's start (a start, a rejoin, a reconnect) the bus reads the cursor saved for each subscription and asks the store which streams changed since it (the change feed, `Changes::changed_through`); each stream of the subscription's scope whose head is past its position is caught up as a triggered catch-up is, through its stream's fill (`bus-interface.md` §16.4). The cursor is advanced only once nothing up to it is owed (at a quiet point of the serve, or a clean stop), so a second crash reads a longer window and positions deduplicate what it hands again. It is kept per subscription, in the operational store beside positions (a table of its own); a subscription with none starts from the feed's position at its first serve. Its cost is the commits since the cursor, never a listing of every stream, so the 148.6 s start stays refused. A cursor older than the feed keeps (an overflow) is reported, never answered by a full scan: the operator runs the diagnostic and a triggered catch-up. It lives in the bus, for every transport (the store's own, a broker's); an inline handler's owed work keeps 14.166's rule. Amends the second bullet ("A start does nothing of the kind"), whose outbox send stands, and the consequences on a crash's owed work and a lost publish (14.158): both reach a served receiver at its next start too. No wire change. `bus-interface.md` §15.6 and §16.4, `health.md` §2 and §6, `cross-process-delivery.md` §3 and §4, `catch_up.feature`; C-1211 retired, its id never reused; C-1213 rewritten (its stream committed before the receiver's first serve); C-1260 to C-1262 added.

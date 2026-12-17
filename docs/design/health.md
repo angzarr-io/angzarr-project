@@ -1,6 +1,6 @@
 # Health: liveness, readiness and the runtime's conditions
 
-**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; a start that catches nothing up and no BEHIND, decision 14.166, 2026-12-16). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
+**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; a start that catches nothing up and no BEHIND, decision 14.166, 2026-12-16, a served receiver's start reading what changed since its cursor, the owner's amendment of it the same day). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
 
 What a runtime (an angzarr-embedded application, a distributed
 coordinator, a child) tells whoever probes it: whether to restart it,
@@ -93,8 +93,11 @@ library that registers `""` SERVING at its creation (tonic-health's
 becomes SERVING once the runtime is started (angzarr-embedded's
 `AppBuilder::start`; a coordinator, its component registered) and the
 outbox entries a crash left unsent are sent, and no condition holds. It
-waits on no catch-up and no resume: a start lists no stream and reads no
-event, so its cost does not grow with the store (decision 14.166).
+waits on no catch-up and no resume: a start lists no stream, and a
+served receiver's start reads only what changed since its saved
+change-feed cursor (bus-interface.md §16.4), so its cost is the commits
+since then and does not grow with the store (decision 14.166, as the
+owner amended it).
 
 **The deployer's rules.**
 
@@ -113,7 +116,7 @@ event, so its cost does not grow with the store (decision 14.166).
   NOT_SERVING is still an outage for its callers; it avoids only the
   restart loop.
 
-**Bind early, bound what comes first; a start catches nothing up.** A
+**Bind early, bound what comes first; a start catches up only what changed since its cursor.** A
 runtime binds and registers its names as early as its host lets it,
 before its start (its outbox entries sent), which then runs with
 readiness NOT_SERVING and liveness SERVING. Whatever a host does before
@@ -124,10 +127,13 @@ startup probe ("If a startup probe is configured, Kubernetes does not
 execute liveness or readiness probes until the startup probe succeeds"):
 a gRPC `startupProbe` on `angzarr-liveness`, its `failureThreshold` times
 `periodSeconds` above the longest work before the bind, so liveness is
-judged only once the runtime serves. A start reads no event and lists
-no stream: a component catches a stream up when an event of it arrives
-(decision 14.166), which is neither a runtime condition nor a
-component's, and never what a startup probe waits for.
+judged only once the runtime serves. A start lists no stream: a
+component catches a stream up when an event of it arrives (decision
+14.166), and a served receiver's start catches up the streams that
+changed since its saved change-feed cursor and are past its position
+(bus-interface.md §16.4), after the runtime serves, through its streams'
+fills. Neither is a runtime condition nor a component's, and neither is
+what a startup probe waits for.
 
 **Shutdown.** Readiness goes NOT_SERVING first
 (`RUNTIME_CONDITION_STOPPING`), and `""` with it, before the runtime
@@ -319,9 +325,10 @@ Meanwhile:
 
 - every handler the serve served reports no condition for it: what it is
   owed waits in the transport or the store, and the rejoined serve
-  catches nothing up at its start; each stream is caught up when an
-  event of it arrives (bus-interface.md §2.3 and §16.4; decision
-  14.166);
+  catches up at its start only the streams that changed since its saved
+  change-feed cursor; any other stream is caught up when an event of it
+  arrives (bus-interface.md §2.3 and §16.4; decision 14.166, as the owner
+  amended it);
 - the runtime's readiness stays SERVING: commands, queries and every
   other serve go on, and the broker coming back, not a drain or a
   restart, is what mends it;

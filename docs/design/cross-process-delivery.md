@@ -55,7 +55,9 @@ consumes it. It is not powered by a database now.
   is lost: a stream's last unpublished event is published with that
   stream's next event, whose arrival catches each handler up on the
   stream from the store (§4), or reaches it at a catch-up an operator
-  triggers; a serve or a restart catches nothing up.
+  triggers, or, for a served receiver, at its next start, which reads
+  what changed since its saved change-feed cursor
+  ([bus-interface.md](bus-interface.md) §16.4).
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 
@@ -70,15 +72,21 @@ order, then hands the event. A receiver with no position in the stream,
 one added over existing history, reads it from sequence 0. This is the
 one catch-up, the same inline and served, embedded and distributed.
 
-- **Nothing at a start.** At its start, a serve, a rejoin or a
-  reconnect, a receiver lists no stream, compares no head and reads no
-  event: a start costs the same whatever the store holds. The one thing
-  a start does is send the outbox entries a crash left unsent
-  ([policies.md](policies.md) §5): it reads those entries alone and
-  sends them, its cost what was pending, never the history.
+- **Only what changed since the cursor at a start.** At its start, a
+  serve, a rejoin or a reconnect, a receiver lists no stream: a start
+  costs the same whatever the store holds. It sends the outbox entries a
+  crash left unsent ([policies.md](policies.md) §5), reading those
+  entries alone, and a served receiver reads what changed since its
+  saved change-feed cursor, catching up each stream of its scope past
+  its position (the restart cursor, [bus-interface.md](bus-interface.md)
+  §16.4): its cost is what was pending and the commits since the
+  cursor, never the history.
 - **A stream with no new event.** Work owed on a stream that is never
-  written again (a lost publish, a crash's owed work, a receiver added
-  over history) waits until an event of it arrives. The coordinator that
+  written again (a lost publish, a crash's owed work) is handed at a
+  served receiver's next start, if it was committed since its cursor;
+  otherwise (a receiver added over history, a cursor the feed no longer
+  keeps, an inline handler's owed work) it waits until an event of it
+  arrives. The coordinator that
   keeps the receiver's positions answers, when asked, which streams are
   behind and by how much, and catches them up on request
   ([readiness-admin.md](readiness-admin.md) §5 and §6); never at a start
