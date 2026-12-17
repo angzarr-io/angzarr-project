@@ -130,21 +130,20 @@ before its cap, a letter the store did not keep, or an upcast that failed
 before the call ([bus-interface.md](bus-interface.md) §6). The run is
 handed again after its delay; its stream waits there, and the projector's
 other streams go on. Every failure is reported in `Served`'s failures.
-angzarr-embedded's inline projector with the kernel's retrying off
-(`OnRetryable.max_retries = 0`) is the one case that neither retries nor
-dead-letters: its retryable failure is returned, its position stays, and
-the run is handed again by the stream's next commit. A
-transient failure writes no letter: the hold is kept in the runtime's
-memory, and after a restart the run is simply owed work, handed when
-the stream's next event arrives or at a catch-up an operator triggers
-(decisions 14.165 and 14.166).
+A projector run inline (angzarr-embedded's sync inline, its hub driven
+by the caller's call; decision 14.171) is never retried within the call
+and has no failure setting: its failure is not the caller's, its position
+stays, and the run is owed, handed again when the stream's next event
+arrives, at the next start (the restart cursor), or at a catch-up an
+operator triggers. A transient failure writes no letter: the hold is kept
+in the runtime's memory (decisions 14.165 and 14.166).
 
 A projector that dead-lettered a run reports DEGRADED until the letter is
 replayed or deleted, and one holding a stream at a failure (a parked
 stream among them) reports DEGRADED, naming the stream, served or inline
-alike (decision 14.166). So an inline projector with the
-kernel's retrying off whose position stays reports DEGRADED, the stream
-held. A halted projector reports HALTED besides
+alike (decision 14.166). So a projector run inline whose position stays
+reports DEGRADED, the stream held. A halted projector, served, reports
+HALTED besides
 ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.161 and
 14.163).
 

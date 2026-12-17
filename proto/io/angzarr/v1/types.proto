@@ -769,7 +769,8 @@ enum ReadinessCondition {
   // At least one unreplayed letter for a command or fact it sent that its
   // destination could not take.
   READINESS_CONDITION_UNDELIVERED = 3;
-  // Served or inline: the handler is halted, every stream of it stopped,
+  // Served only (a handler run inline has no failure setting, decision
+  // 14.171): the handler is halted, every stream of it stopped,
   // by a failure under its failure setting's HALT or by one past its park
   // bound, until every letter holding it is replayed or deleted. Held in
   // the runtime's memory, re-derived from its letters at a restart. Never

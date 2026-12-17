@@ -1,10 +1,12 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md) and [process-managers.md](process-managers.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md) and [process-managers.md](process-managers.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
 An event receiver is a projector, a policy or a process manager. Its
-coordinator is the runtime that hands it events: angzarr-embedded's kernel
-for one run inline, its bus for one served, a distributed coordinator. ONE
+coordinator is the runtime that hands it events: angzarr-embedded's bus,
+its hub driven by the caller's call for one run inline or served by a
+task (decision 14.171; bus-interface.md §8), or a distributed
+coordinator. ONE
 coordinator design serves all three kinds, in every runtime and mode; the
 kinds differ only in the step that runs for an event (§6). Nothing below is
 a kind's: a rule stated for one kind and not for the others is a
@@ -37,8 +39,8 @@ an import restores them, park marks included.
 
 ## 2. One delivery path
 
-For each event that arrives for the receiver (from the bus, the inline
-chain, a catch-up or a replay), in order:
+For each event that arrives for the receiver (from the bus, a catch-up or
+a replay), in order:
 
 ```text
   1. hold       a suspension covering the stream, or a halt of the
@@ -82,6 +84,14 @@ the write of step 7:
   HALT   the letter, the park mark naming it, and the receiver halted
          (in memory; decision 14.165).
 ```
+
+A receiver run inline (a driven hub) has no retry policy and no setting
+(decision 14.171): its failure is not its caller's, and step 7 writes no
+position past the event and no park mark, so the work stays owed, run
+again at the stream's next event (step 5) or at the next start, by the
+restart cursor; its stream is held, DEGRADED and named, in the runtime's
+memory, and it is never halted. Whether that failure is also
+dead-lettered is open (decision 14.171, Q1).
 
 Bad parsing is never held: a trigger that does not decode is lettered
 and passed under every setting, and parks nothing (decision 14.163). A

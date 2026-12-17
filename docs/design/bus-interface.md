@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16); §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16); §8's one hub under two drivers, served and driven, is decision 14.171; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -13,8 +13,7 @@ written against the trait runs on either.
 What this document fixes, for every implementation: the two handler
 kinds (§1), the subscription (§2) and its readiness (§2.3), positions (§3), delivery (§4), the
 atomic commit of a policy's outputs (§5), failures (§6), purged streams
-(§7), and how a policy on a bus relates to the angzarr-embedded kernel's
-inline policies (§8).
+(§7), and angzarr-embedded's one hub under its two drivers (§8).
 
 ## 1. Two handler kinds
 
@@ -348,7 +347,8 @@ reported and counted.
 
 **The same in every mode.** A handler served by a subscription and one
 run inline (§8) report the same conditions for the same state: a held
-stream is DEGRADED, named in its held streams, in either.
+stream is DEGRADED, named in its held streams, in either. One run inline
+has no failure setting (decision 14.171), so it is never HALTED.
 
 **Its letters as receiver: DEGRADED.** A letter counts against the
 handler that failed on it: a rejected_events or rejected_refusal letter,
@@ -377,22 +377,24 @@ under the failure setting's PARK (§6), a missing sequence at the retry
 cap (§16.4). **A held stream makes the handler DEGRADED**, served or
 inline, whatever held its position (a trigger parked under PARK, a
 message an aggregate rejected as the handler's own output included; a
-projector's retryable failure with the kernel's retrying off;
+failure of a handler run inline, whose work stays owed;
 `ChainTooDeep`; a store failure; §6), and its readiness names the stream
 in its held streams, so a host tells a handler that is stuck from one
 that is busy. DEGRADED's count is
 still its letters alone: a held inline stream adds to the held streams,
 never to the count. The stream stops being held when its position moves.
-An inline handler whose retryable failure is not retried writes no
-letter, since a transient failure is never dead-lettered: the hold is
-kept in the runtime's memory, its readiness DEGRADED with the stream
-named and 0 letters, and after a restart the stream is simply work owed,
-run when an event of it next arrives or at a catch-up an operator
-triggers (decisions 14.165 and 14.166).
+A handler run inline is not retried within a call, and its retryable
+failure writes no letter, since a transient failure is never
+dead-lettered: the hold is kept in the runtime's memory, its readiness
+DEGRADED with the stream named and 0 letters, and the stream is work
+owed, run when an event of it next arrives or at the next start, by the
+restart cursor (§16.4, item 9), or at a catch-up an operator triggers
+(decisions 14.165, 14.166 and 14.171).
 
 **Halted: HALTED** (decision 14.163). A handler halted under the failure
 setting's HALT, or by a failure past its park bound (§6), reports
-HALTED, in either mode, beside DEGRADED. Its held streams name the stream whose
+HALTED beside DEGRADED; only a served handler has the setting (decision
+14.171). Its held streams name the stream whose
 failure halted it and every parked stream; HALTED says every other
 stream waits too, so the list stays bounded by the park bound. A host
 tells a halted handler from one with parked streams by HALTED alone. It
@@ -532,15 +534,12 @@ last divergence of its policy path, closed by the owner.
   dead-lettered (a retryable one before its cap, a letter the store did
   not keep, an upcast that failed) holds its event, handed again after
   its delay; a stream with one item in flight is held there, the others
-  go on. An inline projector's retryable failure with the kernel's
-  retrying off (`OnRetryable.max_retries = 0`) is returned, not
-  dead-lettered: its position stays, and the book is handed again when
-  the stream's next event arrives, or at a catch-up an operator
-  triggers; until then the projector reports
-  DEGRADED, the stream held (§2.3). Every failure is reported in
-  `Served`'s failures. In process the kernel's inline-projector retry
-  loop does this (`Kernel::project_book`), so a projector fails alike
-  inline and on the bus.
+  go on. A projector run inline (a driven hub, decision 14.171) is not
+  retried within the call: its failure is not the caller's, its position
+  stays, and the book is handed again when the stream's next event
+  arrives, at the next start, or at a catch-up an operator triggers;
+  until then the projector reports DEGRADED, the stream held (§2.3).
+  Every failure is reported in `Served`'s failures.
 - **A policy's failure is its router's.** In process the kernel's rules
   hold unchanged (command-handling.md, policies.md §4): a policy's own
   error, a retryable failure of its own past its cap, an answer
@@ -562,10 +561,12 @@ last divergence of its policy path, closed by the owner.
   parked, it waits for its letter. Every one is reported in `Served`'s
   failures. Distributed: the same rules, by the policy coordinator.
 - **The failure setting: SKIP, PARK or HALT** (decision 14.163). Every
-  event handler, a projector, a policy and a process manager alike, has
-  one setting for its own failures, `on_handler_failure`
+  served event handler, a projector, a policy and a process manager
+  alike, has one setting for its own failures, `on_handler_failure`
   (angzarr-embedded's `OnHandlerFailure`), configuration of the handler
-  in its runtime, never a wire field. It applies after the retry policy:
+  in its runtime, never a wire field. A handler run inline (§8) has
+  none: its failure leaves its work owed (decision 14.171). It applies
+  after the retry policy:
   a retryable failure reaches it only at the cap, a fatal one at once,
   and a retry policy with no cap retries for ever and never reaches it.
   - *SKIP*: dead-letter, alert, and move the position past the failed
@@ -678,8 +679,8 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   and facts are still handled and their events written.
 - **Durable.** A restart keeps the suspension; clearing letters and a
   replay never lift it.
-- **Inline.** An inline handler suspended on a stream is not run for it
-  in `Kernel::handle`'s chain; what it owes there is run at the resume,
+- **Inline.** A handler run inline suspended on a stream is not handed
+  its events by the driven hub; what it owes there is run at the resume,
   each stream caught up from its position.
 
 **ResumeSuspension** lifts exactly the suspension it names (the same
@@ -702,8 +703,7 @@ halt is not among them: it is held in the runtime's memory and
 re-derived from the letters (§6), so an import re-derives it as a
 restart does.
 - **Dead letters** are the router's: the kernel keeps each in the store
-  with the write that moves the position past it, as for an inline
-  policy.
+  with the write that moves the position past it, under either driver.
 
 ## 7. Purged streams
 
@@ -724,53 +724,78 @@ and no `Body::Gone`: a `Body` is an event or a reference to one.
   no miss: the stream goes on from the tombstone, which is handed in its
   turn, and nothing is dead-lettered.
 
-## 8. Inline policies and the bus
+## 8. One hub, two drivers
 
-angzarr-embedded runs a policy one of two ways, never both:
+Decision 14.171. angzarr-embedded has one way to feed an event receiver
+(a policy, a process manager, a projector): its bus. There is no inline
+dispatch path beside it: a command's or a fact's call commits its events
+and hands them to the bus, and the hub delivers them through the one
+coordinator ([event-receivers.md](event-receivers.md)). The hub is one;
+who runs its loop is the DRIVER:
 
-- **Inline**: registered in the `Registry` (`Registry::policy` and its
-  twins). It runs inside `Kernel::handle`'s chain, once per written
-  event, the written stream caught up from the policy's position first
-  (decision 14.166), so what it owes after a crash is run when an event
-  of that stream next arrives, or at a catch-up an operator triggers
-  ([readiness-admin.md](readiness-admin.md) §6); nothing runs at the
-  start.
-- **On a bus**: a policy subscription
-  (`Subscription::policy(instances, BusPolicy::new(policy))`) of
-  angzarr-embedded's bus, which is the trait's implementation and has no
-  API of its own beside it (`Bus::new(Host::new(store, kernel, clock,
-  wait, every))`). It is
-  not in the registry, so no chain runs it and `Kernel::forget_gone`
-  never touches it: the bus's positions are its
-  resume, and the bus forgets its purged streams (§7). The hosted bus
-  refuses to subscribe a policy whose name the kernel's registry runs
-  inline (`Misconfigured::ComponentRegistered`), and one whose source is a
-  remote aggregate (`Misconfigured::RemoteSource`), as registering it is
-  refused; so is a projector subscription whose scope holds a remote
-  aggregate.
+- **served**: a task the host gives runs the serve loop (§2.1), and the
+  hub delivers as its transport hands events;
+- **driven**: there is no task. The call that committed (a command, a
+  fact, the runtime's start) drives the hub until it is quiet, nothing it
+  owes deliverable now, and then returns.
 
-A policy step on the bus is an inline step's: the kernel runs the one
-policy on the one trigger (upcast first), routes its outputs as a chain
-does (the same `react`, `check_outputs`, ids, retries, ReactToRefusal, dead
-letters, the failure setting and the depth measure), and then settles what those
-outputs wrote: the targets' inline policies and the inline projectors
-run, exactly as after `Kernel::handle`. Its sampled instant is the bus's
-clock's at the step.
+Three configurations, each a host choice made apart from the components:
 
-**Moving a policy between inline and the bus keeps its place**: both
-keep the position under the policy's name, as the next sequence on each
-source stream, so a policy registered inline yesterday and served by a
-bus today is handed only what it has yet to handle, and its re-derived
-ids deduplicate anything in between.
+```text
+  sync inline        driven   the in-process transport   no task
+  async in-process   served   the in-process transport
+  NATS               served   the NATS transport
+```
 
-Nothing about an inline policy changes: `Kernel::handle`, the chain, its
-failures and its catch-up of a written stream are as they were.
+Async in-process and NATS differ by the transport the host names, one
+configuration call; sync and async by the driver. There is no driven hub
+over a broker, whose deliveries no caller's call can wait out. A
+distributed coordinator is served (§9), so async in-process is the
+configuration that behaves as distributed does. A handler "run inline"
+is one a driven hub feeds; one "served", a served hub's.
 
-**An inline handler reports as a served one does** (decisions 14.161
-and 14.166). A policy, process manager or projector run inline reports
-DEGRADED, UNDELIVERED, HALTED and SUSPENDED as a served one does: its
-position held at a failure, a stream parked under PARK included, reports
-DEGRADED, naming the stream (§2.3).
+**Handlers and registration are identical in every configuration.** An
+application registers each component once; nothing of a handler, its
+request or its answer depends on the driver or the transport (§16.8).
+**Moving a handler between configurations keeps its place**: its
+positions, park marks, restart cursor, letters and suspensions are the
+hub's, kept under its name in the operational store, so it is handed
+only what it has yet to handle, and the derived ids deduplicate anything
+in between.
+
+**Sync inline.** Every reaction runs before the call returns,
+transitively: what a reaction sends is decided by its target and the
+reactions to that run in turn, until the hub is quiet. The call's answer
+is its mode's (command-handling.md §1): Handle answers its own decision,
+HandleSync adds its named projectors' projections and fails
+`ANGZARR_REASON_SYNC_PROJECTION_FAILED` when one of them fails. Any
+other failure downstream is not the caller's error: the call answers its
+decision and the work stays owed, the receiver's position staying at the
+event it failed on, run again at the stream's next event, which catches
+the stream up from the position (§16.4), or at the next start, by the
+restart cursor (§16.4, item 9), which a driven hub keeps as a served one
+does: the start drives it through the restart read before it returns.
+Nothing in a call retries, backs off or holds a delivery: the retry
+policy's backoff and the failure setting (§6) are the served drivers'
+alone, so a handler run inline writes no park mark and is never halted.
+A stream it owes is held (§2.3): DEGRADED, the stream named. Whether its
+permanent failure is dead-lettered is open (decision 14.171, Q1). No call
+mode waits for reactions (decision 2.1): sync runs them first because its
+driver is the caller's call, and answers as an asynchronous runtime does.
+
+**Callbacks and observers** are the same under both drivers: a refusal
+goes back to its source (ReactToRefusal, a process manager's
+RecordRefusal, the refusal fact), in sync before the call returns, and
+letters, alerts, metrics and readiness are reported alike.
+
+**Typed in process.** Events and outputs go from the commit to the
+handlers as typed messages, never encoded and decoded to be delivered.
+Bytes exist at the store and inside a byte transport alone; NATS encodes
+and decodes inside its port, whose surface is typed
+([cross-process-delivery.md](cross-process-delivery.md) §2).
+
+**An inline handler reports as a served one does** (§2.3): DEGRADED,
+UNDELIVERED and SUSPENDED; HALTED never, having no failure setting.
 
 ## 9. The distributed implementation
 
@@ -959,16 +984,10 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    `Write::cleared` in angzarr-ports).
 2. **(closed)** A policy's outputs and position commit through the
    outbox in both (§5).
-3. **A served policy's step settles the inline chain downstream** (its
-   targets' inline policies and the inline projectors run in the same
-   call). Necessary only while inline policies exist; they are
-   angzarr-embedded's alone (the atomic in-process chain, a deliberate
-   divergence tagged in angzarr-embedded-conformance's `tags.test.rs`). An
-   application with every policy on the bus has none.
-4. **The chain's catch-up of a written stream and `Kernel::forget_gone`**
-   exist for inline policies alone; the bus, in both, catches up by its
-   fill (§16.4). Necessary for the
-   same reason as 3.
+3. **(closed)** No served step settles an inline chain: there is no
+   chain, every receiver being fed by the bus (§8; decision 14.171).
+4. **(closed)** No catch-up of a written stream beside the bus's: the
+   hub, under either driver, catches up by its fill (§16.4).
 5. **The wake source**: the store's `CommitNotify` and `Watch` in process,
    the coordinator's stream subscription distributed. Necessary: it is the
    transport.
@@ -982,6 +1001,11 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    of one stream's events (projectors.md §1); angzarr-embedded's bus hands
    runs of one. A run of one is a run, so a projector written for either
    is correct on both; the coordinator may batch a stream's run.
+8. **The driven hub** (sync inline, §8): every reaction runs before the
+   call returns, with no retry, backoff or failure setting. Distributed
+   has no counterpart; its answers are the same (decision 2.1), and an
+   application moves to async in-process, which behaves as distributed
+   does, by the driver alone.
 
 **Removed by the owner: per-stream credit above one.** The earlier bus
 let a projector of independent work items ask for up to 64 events of one
@@ -1762,8 +1786,11 @@ Step by step, in the push shape:
    to the feed's position, and the operator runs the diagnostic and a
    triggered catch-up ([readiness-admin.md](readiness-admin.md) §5 and
    §6). Its cost is the commits since the cursor; it is the bus's, for
-   every transport (the store's own, a broker's), and reads only what
-   the store's change feed answers.
+   every transport (the store's own, a broker's) and either driver (§8;
+   decision 14.171): a driven hub's start is the runtime's start call,
+   which drives the restart read before it returns, and its quiet point
+   is the end of each drive. It reads only what the store's change feed
+   answers.
 
 In the pull shape the same `Fill` runs inside the hub, but each waiting
 entry holds a transport token instead of a waiter, the hub's queue holds
@@ -1976,7 +2003,8 @@ generated interfaces: `ProjectRequest { events }`, `ReactRequest {
 trigger }`, `RefusedCommand`). They never see transports, tokens or
 settlement; recovery or fill, or whether an event was pushed, pulled or
 recovered; positions, marks, credit, attempts or retry delays; the gRPC
-store client, or any store. The handler's answer (handled, or an error
+store client, or any store; or which driver runs the hub and which
+transport feeds it (§8). The handler's answer (handled, or an error
 classed retryable or a bug, by its status, as today) is the only thing
 that flows back; the hub and the dispatch turn it into a settlement.
 

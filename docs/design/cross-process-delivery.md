@@ -1,40 +1,63 @@
 # Cross-process delivery in embedded
 
 **Status:** normative (decisions 14.128, 14.134 and 14.135, ruled
-2026-12-09; the position-tracker rulings of the same day for the publish
+2026-12-09, as amended by decision 14.171, ruled 2026-12-16, for the bus
+that feeds everything, its two drivers and its typed port; the position-tracker rulings of the same day for the publish
 seam; decision 14.158 for a publish that fails; decision 14.166, ruled 2026-12-16, for the catch-up; decision 14.168 for a parked stream's events). How committed events reach event handlers (policies, process
 managers, projectors) in angzarr-embedded, in one process or across
 several, and how a client outside the application reads them live.
 
-## 1. The bus is NATS
+## 1. The bus feeds everything; the in-process bus and NATS
 
-NATS (JetStream) is THE bus for angzarr-embedded, in-process and
-cross-process alike (decision 14.135). The in-process bus is parked: it is
-not developed further, and it is not a fallback. NATS was chosen with
-hesitation about requiring a third party; the hesitation is answered by
-keeping the bus behind a clean port (§2), not by keeping a second bus
-alive.
+Every event receiver of angzarr-embedded (a policy, a process manager, a
+projector) is fed by the bus; there is no other dispatch path (decision
+14.171; [bus-interface.md](bus-interface.md) §8). The bus's hub is served
+(a task runs it) or driven (the caller's call runs it until it is quiet),
+and an application runs in one of three configurations:
 
-- **One adapter crate.** The NATS adapter (for example `angzarr-bus-nats`)
-  implements angzarr-bus's transport port and passes its contract suites.
-  It is native-only; the application wires it in. Its licence group is B,
-  and its `licences.tsv` row comes before its code.
-- **No broker, no processing.** An application with no bus wired (a wasm
-  build, or a native one that wires none) records events and answers its
-  commands, and its event handlers process nothing. There is no
-  catch-up-only mode and no in-process substitute.
+- **sync inline**: driven, over the in-process transport, with no task:
+  every reaction has run when a call returns. It needs no broker and no
+  task, so a wasm application runs its receivers this way.
+- **async in-process**: served, over the in-process transport: the
+  configuration that behaves as a distributed coordinator does.
+- **NATS** (JetStream): served, over NATS, in one process or across
+  several (decisions 14.134 and 14.135).
 
-## 2. The port stays broker-neutral
+Async in-process and NATS differ by one host configuration call, the
+transport it names; sync and async by the driver. Handlers and their
+registration are the same in all three: switching between inline and
+distributed is as easy as the host can make it, and the in-process bus
+and NATS are its demonstration.
+
+- **One adapter crate per broker.** The NATS adapter (for example
+  `angzarr-bus-nats`) implements angzarr-bus's transport port and passes
+  its contract suites. It is native-only; the application wires it in.
+  Its licence group is B, and its `licences.tsv` row comes before its
+  code.
+
+## 2. The port stays broker-neutral and typed
 
 angzarr-bus's transport port must keep fitting NATS, an in-process bus,
 Kafka, RabbitMQ and the like, so another adapter can be added without
-changing the port (decision 14.135). Only the NATS adapter is built. Nothing
-NATS-specific (subjects, streams, consumers, KV) appears in the port, in
-core, or on the wire.
+changing the port (decision 14.135). Nothing broker-specific (subjects,
+streams, consumers, KV) appears in the port, in core, or on the wire.
 
-- **wasm32.** angzarr-embedded's core stays wasm-clean behind the port; the
-  wasm gate keeps proving it compiles. A wasm application has no bus until
-  one is needed (§1).
+- **Typed, never bytes** (decision 14.171). In process, events and
+  outputs go from the commit to the handlers as typed messages: nothing
+  is encoded and decoded back to deliver them. Bytes exist only at the
+  store (what it writes, the outbox included, and what it reads back)
+  and inside a byte transport: NATS encodes and decodes inside its port,
+  and bytes never cross the port, which hands and is handed typed
+  messages.
+- **One codec per application.** What turns a payload's type URL into its
+  typed message is a codec generated per application from its protos.
+  It sits just outside the byte transports and is shared by NATS,
+  RabbitMQ and the store's read-back. A payload it does not know does
+  not decode: `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, never retried
+  (decision 14.160).
+- **wasm32.** angzarr-embedded's core stays wasm-clean behind the port;
+  the wasm gate keeps proving it compiles. A wasm application runs sync
+  inline (§1).
 
 ## 3. Publishing: after the commit, through a seam
 
@@ -55,7 +78,7 @@ consumes it. It is not powered by a database now.
   is lost: a stream's last unpublished event is published with that
   stream's next event, whose arrival catches each handler up on the
   stream from the store (§4), or reaches it at a catch-up an operator
-  triggers, or, for a served receiver, at its next start, which reads
+  triggers, or at the receiver's next start, served or driven, which reads
   what changed since its saved change-feed cursor
   ([bus-interface.md](bus-interface.md) §16.4).
 - **No gap sweep.** Nothing reads the store on a timer for what was not
@@ -76,17 +99,18 @@ one catch-up, the same inline and served, embedded and distributed.
   serve, a rejoin or a reconnect, a receiver lists no stream: a start
   costs the same whatever the store holds. It sends the outbox entries a
   crash left unsent ([policies.md](policies.md) §5), reading those
-  entries alone, and a served receiver reads what changed since its
+  entries alone, and a receiver, served or driven (decision 14.171),
+  reads what changed since its
   saved change-feed cursor, catching up each stream of its scope past
   its position (the restart cursor, [bus-interface.md](bus-interface.md)
   §16.4): its cost is what was pending and the commits since the
   cursor, never the history.
 - **A stream with no new event.** Work owed on a stream that is never
-  written again (a lost publish, a crash's owed work) is handed at a
-  served receiver's next start, if it was committed since its cursor;
-  otherwise (a receiver added over history, a cursor the feed no longer
-  keeps, an inline handler's owed work) it waits until an event of it
-  arrives. The coordinator that
+  written again (a lost publish, a crash's owed work, a sync call's
+  failure) is handed at the receiver's next start, served or driven, if
+  it was committed since its cursor or holds the cursor back; otherwise
+  (a receiver added over history, a cursor the feed no longer keeps) it
+  waits until an event of it arrives. The coordinator that
   keeps the receiver's positions answers, when asked, which streams are
   behind and by how much, and catches them up on request
   ([readiness-admin.md](readiness-admin.md) §5 and §6); never at a start
