@@ -495,7 +495,7 @@ class CheckReasonKeysTest(unittest.TestCase):
             # answer where it is, held, never started from 0
             "ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED": (
                 "UNAVAILABLE",
-                ["component"],
+                ["component", "cause"],
             ),
             "DISTRIBUTED_REASON_ADMIN_TARGET_MISSING": ("INVALID_ARGUMENT", []),
             "DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED": ("NOT_FOUND", ["component"]),

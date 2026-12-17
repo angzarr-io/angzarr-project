@@ -994,7 +994,7 @@ A projector that keeps its own position (`component`; ProjectorDecl.keeps_positi
 did not answer where it is, at its start or at any later ask
 (ProjectorService.Positions or ListPositions;
 [projectors.md](projectors.md) §7): it cannot open its store, or its
-query failed, its own failure the cause. UNAVAILABLE: nothing is handed
+query failed, its own failure the `cause`. UNAVAILABLE: nothing is handed
 to it until it answers, and its streams are held, reported DEGRADED with
 the key; the miss is never read as "never seen", so it never starts from
 0 silently. Asked again at its next trigger, served after the retry
