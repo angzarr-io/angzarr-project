@@ -68,6 +68,18 @@ Feature: A projector that keeps its own position - its view and its position in 
     And "OrderSummary" reports degraded with UNAVAILABLE ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED
     And once it answers, it is handed each stream from its answered position
 
+  @projector_own_position @owner_review
+  @C-1279
+  Scenario: A projector whose store was replaced under it starts every stream again
+    # Decision 14.172: positions stamped against another store's history
+    # name events this store does not hold.
+    Given "OrderSummary" holds positions stamped with the identity of the store it was handed from
+    And that store's history was imported into a new store
+    When the coordinator asks "OrderSummary" for its positions
+    Then the request carries the new store's identity
+    And "OrderSummary" clears its view and answers no position for any stream
+    And every stream is handed to "OrderSummary" from its start
+
   @projector_own_position
   @C-1280
   Scenario: The diagnostic compares the store's streams with the projector's answers

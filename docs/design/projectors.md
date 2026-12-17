@@ -181,6 +181,12 @@ Unset, the default, the coordinator tracks it as §4 says.
 - It answers `Positions` (a batch of streams, each its last applied
   sequence, unset for a stream it has never seen) as one cheap indexed
   read, and `ListPositions` a page at a time.
+- It stamps its positions with the store identity the requests carry
+  (`store`; for owner review, decision 14.172). Every event store keeps
+  an identity, minted when it is created and again by an import. A
+  request naming another identity means the history under it was
+  replaced (a fresh store, an import): it clears its view and its
+  positions before it answers, answering every stream unset.
 
 **What the coordinator does.** It keeps NO position for it: no record, no
 mark and no copy between asks; nothing under its name in the position

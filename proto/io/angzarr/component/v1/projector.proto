@@ -48,9 +48,13 @@ message ProjectResponse {
 }
 
 // What Positions asks: the streams whose positions are wanted (decision
-// 14.172).
+// 14.172), and the identity of the event store they are read from. A
+// projector holding positions stamped with another store's identity
+// clears its view and its positions before it answers: the history under
+// it was replaced.
 message PositionsRequest {
   repeated io.angzarr.v1.Cover streams = 1;
+  io.angzarr.v1.UUID store = 2;
 }
 
 // What Positions answers: a position for streams it has seen. A stream
@@ -60,12 +64,14 @@ message PositionsResponse {
   repeated StreamPosition positions = 1;
 }
 
-// What ListPositions asks: the page.
+// What ListPositions asks: the page, and the store's identity, as
+// Positions carries it.
 message ListPositionsRequest {
   // Empty: the first page.
   string page_token = 1;
   // At most this many positions; 0 is the projector's own page size.
   uint32 page_size = 2;
+  io.angzarr.v1.UUID store = 3;
 }
 
 // One page of the positions a projector holds.

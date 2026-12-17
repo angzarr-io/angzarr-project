@@ -9715,3 +9715,40 @@ constraints as relayed on 2026-12-16, not quoted.
   14.97, 14.166, 14.168 and 14.171 marked amended. Scenarios C-1274 to
   C-1278 and C-1280 to C-1282 (`projector_own_position.feature`, new);
   no scenario rewritten or retired.
+- **For owner review: the store's identity** (ctxloom's constraint 5;
+  the owner, 2026-12-16: unsure, built, flagged for review).
+  - *The rule.* Every event store keeps an identity, a UUID minted when
+    the store is created, which an import (always into an empty store,
+    `Import`) mints again. Every `Positions` and `ListPositions` request
+    carries it (`PositionsRequest.store` = 2, `ListPositionsRequest.store`
+    = 3). The projector stamps it beside its positions; a request naming
+    another identity means the history under it was replaced (a fresh
+    store, an import), and the projector clears its view and its positions
+    before it answers, answering every stream unset. The store port gains
+    the identity read (`StoreIdentity`), and a store that keeps one gains
+    a migration minting it; the randomness is the store's own at creation
+    (sqlite's `randomblob`), not a host capability, since it is minted
+    once by the schema and never again by angzarr's code.
+  - *Why.* A projector's positions are true only of the history they were
+    read from. Replace the store (a fresh one, an import into a new
+    database after a generation crossing) and a projector holding
+    positions answers "applied to 40" of a stream whose 40 events are now
+    different ones, or that holds 3: it skips events, silently. angzarr
+    keeps nothing of it to compare, so only the projector can notice,
+    and only if the store can be told apart.
+  - *Alternatives.* (a) This: an identity minted at creation and import.
+    (b) A fingerprint the projector derives itself (the first event's id
+    of each stream it holds): no store change, but it cannot tell a store
+    restored to an earlier moment, and costs a read per stream. (c) No
+    identity: replacing a store is the operator's, who clears every
+    self-positioned projector by hand; the failure is silent if
+    forgotten. (d) A generation counter bumped at an import: a fresh
+    store starts at 1 again and collides with another fresh store.
+  - *Open within it.* A restored backup is the same store at an earlier
+    moment, its identity unchanged, so a projector ahead of the restored
+    heads keeps views of events the store no longer holds, and ignores
+    the new events written at those sequences. (a) A restore mints a new
+    identity, as an import does. (b) The operator's. Recommendation: (a).
+  - Consequences: `projector.proto` (the two `store` fields, additive),
+    `projectors.md` §7, the store ports and each store's migration.
+    Scenario C-1279.
