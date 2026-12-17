@@ -936,4 +936,15 @@ enum AngzarrReason {
     args: ["component", "stream", "check"]
     grpc_status: FAILED_PRECONDITION
   }];
+  // Raised by an event receiver's coordinator.
+  // A projector that keeps its own position (`component`) did not answer
+  // where it is (ProjectorService.Positions or ListPositions): it cannot
+  // open its store, or its query failed, its own failure the cause.
+  // Nothing is handed to it until it answers; never read as "never seen".
+  // docs/design/reason-keys.md §10.73; docs/design/projectors.md §7
+  // (decision 14.172).
+  ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = 112 [(reason) = {
+    args: ["component"]
+    grpc_status: UNAVAILABLE
+  }];
 }

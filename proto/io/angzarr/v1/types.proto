@@ -703,6 +703,10 @@ message ProjectorDescriptor {
   // of its letter is handed to it only when set (decision 14.168;
   // docs/design/event-receivers.md §4.1).
   bool accepts_resequenced = 2;
+  // Whether it keeps its own position, copied from its declaration
+  // (ProjectorDecl.keeps_position): set, the coordinator keeps no position
+  // for it and asks it (decision 14.172; docs/design/projectors.md §7).
+  bool keeps_position = 3;
 }
 
 // A component's state message, as the business-blind coordinator needs it:

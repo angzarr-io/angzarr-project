@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -53,6 +53,9 @@ delivered again.
 So a run whose read-model write landed but whose mark did not (a crash
 between them) is delivered again: the projector skips what it has already
 applied, by (stream, sequence), which every page of the request carries.
+
+A projector that declares keeps_position keeps its position itself, and
+the coordinator records none for it (§7).
 
 Credit (docs/design/bus-interface.md §2). The coordinator serves each
 projector subscription at a credit: at most its instances' runs in
@@ -154,3 +157,86 @@ ANGZARR_REASON_SYNC_PROJECTION_FAILED: the decision stays committed, and
 the caller's retry with the same id is answered DUPLICATE and waits on the
 projectors again. That key is never a dead letter's reason (decision
 14.105; [command-handling.md](command-handling.md) §1).
+
+## 7. A projector that keeps its own position
+
+Decision 14.172 (draft). A projector MAY keep its own position:
+ProjectorDecl.keeps_position (options.proto), copied into
+ProjectorDescriptor.keeps_position, which a client library's projector
+handler answers (unset by default). Its view lives in a database of its
+own, and there "view written" and "position advanced" are one
+transaction, which no position in the coordinator's store can join.
+Unset, the default, the coordinator tracks it as §4 says.
+
+**What the projector undertakes.**
+
+- Per stream, it stores the last sequence it applied (the book's
+  `next_sequence` minus one, so a sequence a book counts but does not
+  hand, a meta-event, is counted) in the transaction that writes its
+  view, once per delivered book.
+- It ignores any page at or below what it holds: a book handed again
+  changes nothing and is answered as handled.
+- An error from Project means its position did not move: the run is
+  handed again. Delivery stays at least once; its effect is once.
+- It answers `Positions` (a batch of streams, each its last applied
+  sequence, unset for a stream it has never seen) as one cheap indexed
+  read, and `ListPositions` a page at a time.
+
+**What the coordinator does.** It keeps NO position for it: no record, no
+mark and no copy between asks; nothing under its name in the position
+store is a position, and an export carries none of its positions. Where
+it needs one, it asks:
+
+```text
+  start           after the projector opens, before anything is handed
+  a first         a stream's first delivery of a serve, and every
+  delivery        catch-up (an arriving event's, a released park's, a
+                  triggered one): step 2 of the delivery path
+                  (event-receivers.md §2)
+  restart read    the streams the change feed names since the cursor,
+                  one batch (bus-interface.md §16.4, item 9)
+  readiness       the behind-streams diagnostic: the store's streams,
+                  their positions asked in batches; a driven hub's quiet
+                  point and the cursor's advance, likewise
+  replay          whether a letter's event is at or below the position
+```
+
+The store's streams drive every catch-up, never the projector's list, so
+a stream it has never seen is caught up from its start. A projector that
+does not answer (it cannot open its store, its query fails) has failed:
+it is reported, UNAVAILABLE ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED
+with its own failure the cause, DEGRADED, and nothing is handed to it
+until it answers. The miss is never read as "never seen": it never
+starts from 0 silently.
+
+**Its interactions.**
+
+- **The restart cursor** stays the bus's, a place in the change feed and
+  not a position; what it hands again is harmless, since the projector
+  ignores what it holds. It is advanced once the streams it covers are at
+  or past their heads by the projector's answers.
+- **Park marks and letters** stay the coordinator's
+  ([event-receivers.md](event-receivers.md) §1 and §5): its record holds
+  the park mark and no position. A replay at the position is handed at
+  its sequence, the projector recording it in its own write and the
+  coordinator the replay's record and the mark's release in its own: a
+  crash between them leaves a mark naming a letter whose event the
+  projector has applied, and the next ask settles it, recording the
+  replay APPLIED and releasing the mark, nothing handed. A resequenced
+  replay (event-receivers.md §4.1) is handed with `resequenced` set: the
+  projector applies it although it is below what it holds, its position
+  unchanged.
+- **Run inline** (decision 14.171): a failure leaves its position where
+  its own commit left it, the stream held in the runtime's memory and
+  run at its next event or at the next start, which asks.
+- **HandleSync** hands a named projector the call's book whatever its
+  position, as §4 has it; one that keeps its own ignores what it holds and
+  answers its projection.
+- **A projector that clears itself** (a shape change: it drops its
+  tables) answers every stream unset, and is handed each from its start
+  at the next ask.
+- **A pass** (open question, decision 14.172 Q1): where the coordinator
+  would move a receiver past an event without handing it (SKIP, a run
+  that does not decode, a destination's failure), it hands the projector
+  a book with no pages and `next_sequence` past the event, which it
+  records as any book, its view unchanged.

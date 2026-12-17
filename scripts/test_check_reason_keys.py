@@ -491,6 +491,12 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "FAILED_PRECONDITION",
                 ["component", "stream", "check"],
             ),
+            # 14.172: a projector keeping its own position that does not
+            # answer where it is, held, never started from 0
+            "ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED": (
+                "UNAVAILABLE",
+                ["component"],
+            ),
             "DISTRIBUTED_REASON_ADMIN_TARGET_MISSING": ("INVALID_ARGUMENT", []),
             "DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED": ("NOT_FOUND", ["component"]),
             "DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED": ("UNIMPLEMENTED", ["component", "service"]),

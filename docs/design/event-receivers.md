@@ -1,6 +1,6 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md) and [process-managers.md](process-managers.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172, draft). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md) and [process-managers.md](process-managers.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
 An event receiver is a projector, a policy or a process manager. Its
 coordinator is the runtime that hands it events: angzarr-embedded's bus,
@@ -37,6 +37,12 @@ manager's positions are written in the write that holds their outputs
 coordinator's store (decision 14.97). An export carries the records and
 an import restores them, park marks included.
 
+A projector that keeps its own position (ProjectorDecl.keeps_position;
+[projectors.md](projectors.md) §7; decision 14.172) has no position in
+the store: its record holds its park mark alone, and its position is
+what it answers when asked (ProjectorService.Positions). The coordinator
+keeps no copy of it.
+
 ## 2. One delivery path
 
 For each event that arrives for the receiver (from the bus, a catch-up or
@@ -47,7 +53,10 @@ a replay), in order:
                 receiver, holds it: not handed, left where it waits
                 (bus-interface.md §6 and §6.1). A replay passes a halt and
                 is held by a suspension as PENDING.
-  2. read       the receiver's record for the event's stream.
+  2. read       the receiver's record for the event's stream; for a
+                projector that keeps its own position, the park mark
+                from the record and the position from the projector,
+                asked (projectors.md §7).
   3. parked     the park mark is not empty: the event is DROPPED (§5). A
                 replay passes this step.
   4. handled    the event's sequence is below the position: already
@@ -69,7 +78,10 @@ letter and no condition, and it is not lost, since the store holds it
 handled (bus-interface.md §4).
 
 Steps 2 to 4 read the store, never the receiver: a receiver is never
-handed an event to decide whether it has seen it.
+handed an event to decide whether it has seen it. The one exception is a
+projector that keeps its own position, whose position step 2 asks it
+for; it is still not handed an event to decide, and it ignores what it
+holds besides (projectors.md §7).
 
 ## 3. A failure
 
@@ -105,7 +117,8 @@ destination's failure moves the sender past whatever its setting
 
 The coordinator never forwards an event its receiver has already handled.
 This is the coordinator's rule, once, for every kind; no receiver
-deduplicates what it is handed. How "already handled" is known depends on
+deduplicates what it is handed, but a projector that keeps its own
+position, which ignores what it holds as well (projectors.md §7). How "already handled" is known depends on
 how the delivery came:
 
 ```text
@@ -131,7 +144,12 @@ parked at the failed event) is handed at its sequence, as the event would
 have been. A replay's record is written in the replayed step's own write
 (step 7), so a replay lands once even if two are asked for at once: the
 second loses the write's condition and, run again, finds the first's
-record. A replay never moves a position back.
+record. A replay never moves a position back. A projector that keeps its
+own position records the replayed event in its own write, apart from the
+replay's record: a crash between them is settled at the next ask, a
+letter of a parked stream whose event is at or below its answered
+position recorded APPLIED and released, nothing handed (projectors.md
+§7).
 
 ### 4.1 Resequencing: a replay below the position
 

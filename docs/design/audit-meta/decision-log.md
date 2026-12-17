@@ -4791,6 +4791,8 @@ positions on its stream).
 
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
+> **Amended by 14.172 (draft, 2026-12-16):** a projector declaring `keeps_position` keeps its record itself, in its own database, in the transaction that writes its view; its driver keeps none and asks it (`ProjectorService.Positions`).
+
 **14.69 A policy emits what its destination declares.** Ruled by the
 owner, 2026-11-01, on the 2026-10-31 run's decision 28, as re-ruled ("a
 policy emits what the destination declares. Facts: the destination's
@@ -5505,6 +5507,8 @@ run is marked only after its affirmative answer.** The owner's review round
 > **Amended by 14.110 (ruled 2026-11-07), handler side only:** the handler attribute is two, `#[handles_cmd]` and `#[handles_fact]`, and a fact handler has its own return type. The wire half (one `HandleInput` RPC, one request and response, one coordinator for both) is unaffected.
 
 > **Reversed by 14.121 (ruled 2026-12-09):** two verbs, `Handle` for commands and `Record` for facts; easy conversion is no longer a design goal.
+
+> **Amended by 14.172 (draft, 2026-12-16):** a projector declaring `keeps_position` records its own position in the write of its view; the coordinator records none for it, and an error from it means its position did not move.
 
 **14.98 One verb for commands and facts: HandleInput.** The
 owner's review round 4, 2026-11-02: "I want fact and command to use the
@@ -8802,6 +8806,8 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.171 (ruled 2026-12-16):** the restart cursor is every receiver's: a driven hub keeps it as a served one does, the runtime's start driving it through the restart read, so an inline handler's owed work is handed at the next start too (`divergence_inline_restart` retired).
 
+> **Amended by 14.172 (draft, 2026-12-16):** a catch-up and the restart read of a projector that keeps its own position ask it for its positions (in one batch at the restart read) instead of reading them from the store; the restart cursor stays the bus's.
+
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
 which left the admin application, how components register with it and
@@ -9303,6 +9309,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.171 (ruled 2026-12-16):** the coordinator of a receiver run inline is the bus's driven hub, never the kernel's chain, which goes; and the failure setting (§3 of `event-receivers.md`) is the served drivers': a receiver run inline ignores it, writes no park mark and is never halted, and a permanent failure of it is dead-lettered with its work left owed.
 
+> **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -9564,3 +9572,146 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   (`delivery_configurations.feature`, new) added; no scenario retired.
   The descriptions of `sync_modes.feature`, `readiness.feature`,
   `handler_failure.feature` and `catch_up.feature` follow.
+
+> **Amended by 14.172 (draft, 2026-12-16):** a projector that keeps its own position keeps it across a move by itself; what the hub keeps under its name is its park marks, cursor, letters and suspensions, never a position.
+
+**14.172 A projector may keep its own position (draft).** The owner's
+ruling, 2026-12-16, with the constraints of its first consumer
+(ctxloom) folded in. Amends 14.68 (a projector's driver keeps its
+record), 14.97 (the position recorded by the coordinator after the
+answer), 14.166 and its amendment (the position read at a catch-up and
+at the restart read), 14.168 (the position store holds every receiver's
+position; steps 2 to 4 read the store, never the receiver; no receiver
+deduplicates what it is handed) and 14.171 (a handler's place kept under
+its name in the operational store). Why: a projector whose view lives in
+a database of its own (ctxloom's) cannot make "view written" and
+"position advanced" atomic while the position is angzarr's, in another
+store: a crash between them hands a run again (harmless only if it
+dedupes) or, worse, loses one if the mark landed first. Kept in its own
+database, in the transaction that writes its view, the two are one
+commit, exactly-once in effect with no two-phase commit; the earlier
+distributed ruling "projectors: view + mark atomic" points the same way.
+The rest of this entry is the owner's ruling and the consumer's
+constraints as relayed on 2026-12-16, not quoted.
+- **Opt-in, per projector.** `ProjectorDecl.keeps_position = 2`, copied
+  into `ProjectorDescriptor.keeps_position = 3`; a client library's
+  projector handler answers it (default: not set). Unset, the default,
+  angzarr's position machinery tracks the projector exactly as before.
+  The opt-in is the declaration, as 14.170's is: never a host setting.
+- **What it undertakes.** It stores, per stream, the last sequence it has
+  applied, in the transaction that writes its view, once per delivered
+  book: the book's `next_sequence` minus one, so a sequence a book
+  counts but does not hand (a meta-event) is counted. It ignores any
+  page at or below what it holds, so a book handed again changes
+  nothing and is answered as handled. An error from `Project` means its
+  position did not move: angzarr hands the run again. Delivery stays at
+  least once; the effect is once.
+- **angzarr keeps NO position for it**: no record, no mark, no cache
+  between asks. Nothing is written under its name as a position; an
+  export carries none of its positions and an import restores none.
+- **angzarr asks it.** `ProjectorService.Positions` answers, for a batch
+  of streams, each one's last applied sequence, unset for a stream never
+  seen (delivery starts at the stream's start); one cheap indexed read
+  per batch, never one call per stream. `ProjectorService.ListPositions`
+  pages through every (stream, sequence) it holds. Wherever angzarr needs
+  its position, it asks:
+  - **start**: after the projector opens and before anything is handed
+    to it;
+  - **a stream's first delivery** of a serve, and every catch-up (an
+    arriving event's, a released park's, a triggered one): step 2 of the
+    one delivery path reads the park mark from the store and the
+    position from the projector;
+  - **the restart read**: the streams the change feed names since the
+    cursor, asked in one batch; the store's streams drive it, never the
+    projector's list, so a stream it has never seen is caught up too;
+  - **readiness and owed work**: the behind-streams diagnostic lists the
+    store's streams and asks their positions in batches; a driven hub's
+    quiet point, and the cursor's advance, ask the streams it covers;
+  - **replay**: whether a letter's event is at or below the position.
+  A projector that cannot answer (it cannot open its store, its query
+  fails) has failed, and it is reported, coded
+  `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, its own failure the
+  cause; nothing is handed to it until it answers, and the miss is never
+  read as "never seen": no silent start from 0.
+- **The restart cursor** stays angzarr's: it is a place in the change
+  feed, not a position. What it re-hands is harmless, since the
+  projector ignores what it holds; it is advanced once every stream the
+  feed named since it is at or past its head by the projector's answers.
+- **Park marks and letters (14.168)** stay angzarr's: a park mark is not
+  a position, so the record under the projector's name holds its park
+  mark and no position, written in the letter's write. A stream released
+  is caught up from the projector's answered position. A replay at the
+  position is handed at its sequence; the projector records it in its
+  own write and angzarr its replay record and the mark's release in
+  angzarr's, two writes: a crash between them leaves a park mark naming
+  a letter whose event the projector has applied, and the next ask
+  settles it: a letter of a parked stream whose event is at or below the
+  projector's answer is recorded APPLIED, its mark released, nothing
+  handed. A resequenced replay (below the position, the projector
+  declaring `accepts_resequenced`) is handed with `resequenced` set, and
+  the projector applies it although it is below what it holds, its
+  position unchanged.
+- **The sync driver (14.171).** A call's work owed to it is what its
+  answers say is owed; a failure leaves its position where it was, by
+  its own commit, and the stream is held in the runtime's memory as any
+  receiver's, run at its next event or the next start, the start asking.
+- **HandleSync.** A named projector is handed the call's book whatever
+  its position (as before); one that keeps its own ignores what it holds
+  and answers its projection; its failure fails the call, as 14.121 has it.
+- **A projector that clears itself** (a shape change, say: it drops its
+  tables) answers every stream unset and is handed each from its start
+  at the next ask: angzarr holds nothing that says otherwise.
+- **Open questions (not ruled; the draft takes the recommended side).**
+  - **Q1. Moving past an event angzarr cannot pass.** SKIP, a run that
+    does not decode, and a destination's failure move a receiver past an
+    event (14.163): angzarr writes the position past it. It holds none
+    for a self-positioned projector. (a) Hand it a pass: a book with no
+    pages and `next_sequence` past the event, which the projector
+    records as any book, its view unchanged; no wire change. (b) Refuse
+    SKIP for a self-positioned projector at start, and park an
+    undecodable run instead, against "bad parsing is never held". (c) A
+    `Pass` RPC of its own. Recommendation: (a), the book already says
+    where the stream is.
+  - **Q2. The hub's walk within a serve.** A served hub carries each
+    stream's walk (its fill's next sequence) from the answer, advancing
+    it as each book is answered, so a lane does not ask before every
+    book. That is memory of the serve, never written and never read at a
+    later serve; but a projector that clears itself while served is not
+    refolded until its next serve. (a) Keep the walk, the next serve
+    asking again. (b) Ask before every fill. Recommendation: (a); a shape
+    change is a deployment, so a restart.
+  - **Q3. Switching the opt-in.** A projector switched to keep its own
+    position leaves angzarr's records under its name, which nothing
+    reads; switched back, they are read again, stale. (a) Delete them at
+    the first start opted in. (b) Leave them, and refuse a start opted
+    out that finds records written before an opted-in start. (c) Leave
+    them; the operator's. Recommendation: (a).
+- Not a two-phase commit between angzarr's store and the projector's:
+  the projector's one transaction is cheaper and has no coordinator to
+  lose. Not a shadow copy of the projector's positions in angzarr: two
+  copies disagree after any crash, and the consumer must be free to drop
+  its tables. Not the projector's list driving catch-up: it cannot name
+  a stream it has never seen.
+- Cost: every client library adds `Positions` and `ListPositions` to the
+  projector's handler, answered only when it declares `keeps_position`;
+  every runtime asks before it hands and asks in batches at the restart
+  read and the diagnostic; a self-positioned projector dedupes by
+  sequence and commits view and position together, which is its own
+  code; a projector that cannot answer delivers nothing.
+- Aligns with: Marten's async daemon and EventStoreDB's catch-up
+  subscriptions, whose checkpoint a projection may store in its own
+  target database in the transaction that writes the view, the
+  subscription then resuming from the checkpoint the projection reports;
+  and Axon Framework's token store, placeable in the projection's own
+  database for the same atomicity (knowledge, not re-verified).
+- Consequences in the spec: `options.proto`
+  (`ProjectorDecl.keeps_position` = 2), `types.proto`
+  (`ProjectorDescriptor.keeps_position` = 3), `projector.proto`
+  (`Positions` and `ListPositions` with their messages,
+  `StreamPosition`), all additive; `reasons.proto` key 112
+  `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED` with its en-US message;
+  `projectors.md` §4 and §7 (new), `event-receivers.md` §1, §2 and §4,
+  `bus-interface.md` §3, §16.4 and §17, `reason-keys.md` §10.73. 14.68,
+  14.97, 14.166, 14.168 and 14.171 marked amended. Scenarios C-1274 to
+  C-1278 and C-1280 to C-1282 (`projector_own_position.feature`, new);
+  no scenario rewritten or retired.

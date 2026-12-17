@@ -86,6 +86,12 @@ message ProjectorDecl {
   // that replay is recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE
   // (decision 14.168; docs/design/event-receivers.md §4.1).
   bool accepts_resequenced = 1;
+  // Whether it keeps its own position: per stream, the last sequence it
+  // applied, stored in the transaction that writes its view, ignoring any
+  // page at or below it. Set, angzarr keeps no position for it and asks
+  // it (ProjectorService.Positions) wherever it needs one; unset, angzarr
+  // tracks it (decision 14.172; docs/design/projectors.md §7).
+  bool keeps_position = 2;
 }
 
 // Marks a message as a COMMAND: a request its aggregate decides and may

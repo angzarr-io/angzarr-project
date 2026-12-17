@@ -458,6 +458,12 @@ a stream whose park mark names a letter is dropped, not handed, and an
 event below the mark is already handled and dropped, before anything is
 handed: the bus never asks a handler whether it has seen an event.
 
+A projector that keeps its own position (decision 14.172; projectors.md
+§7) has no mark in the store: the bus asks it for its positions
+(`ProjectorService.Positions`, in batches) wherever it would read one,
+keeps no copy between serves, and writes none after it answers. Its
+record holds its park mark alone.
+
 ## 4. Delivery
 
 - **At least once.** The position is written after the handler answers.
@@ -1798,7 +1804,10 @@ Step by step, in the push shape:
    decision 14.171): a driven hub's start is the runtime's start call,
    which drives the restart read before it returns, and its quiet point
    is the end of each drive. It reads only what the store's change feed
-   answers.
+   answers. For a projector that keeps its own position (decision
+   14.172), the marks the restart read compares are its answers, the
+   streams the feed names asked in one batch; the cursor stays the
+   bus's, and what it hands again the projector ignores.
 
 In the pull shape the same `Fill` runs inside the hub, but each waiting
 entry holds a transport token instead of a waiter, the hub's queue holds
@@ -2309,6 +2318,14 @@ A transport whose broker holds the cursor (Kafka offsets, a JetStream
 durable) reads it only when the tracker `resumes`; an ephemeral
 subscription's `Opening::resume` is false, so it starts at the beginning
 whatever the broker holds.
+
+**A projector's own** (decision 14.172; projectors.md §7). A projector
+declaring `keeps_position` is its own tracker: `load` asks it
+(`ProjectorService.Positions`), its marks are its `ListPositions`, and
+`record` writes nothing, the projector having committed its position
+with its view; not atomic with outputs, so projectors only. The hub
+carries a stream's walk within a serve from the answer it was given and
+asks again at the next serve (open question, decision 14.172 Q2).
 
 **Conformance.** `contract::positions` (`positions_contract!`) holds any
 tracker to: a stream starts at 0 and holds what is recorded; marks are per

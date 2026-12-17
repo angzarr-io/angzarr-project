@@ -988,6 +988,19 @@ fails nothing: the replay is held PENDING (§4.2 there). FAILED_PRECONDITION:
 the replay is recorded FAILED with it as its why, nothing is delivered,
 and the letter stays. Never a dead letter's reason. Decision 14.168.
 
+### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`
+
+A projector that keeps its own position (`component`; ProjectorDecl.keeps_position)
+did not answer where it is, at its start or at any later ask
+(ProjectorService.Positions or ListPositions;
+[projectors.md](projectors.md) §7): it cannot open its store, or its
+query failed, its own failure the cause. UNAVAILABLE: nothing is handed
+to it until it answers, and its streams are held, reported DEGRADED with
+the key; the miss is never read as "never seen", so it never starts from
+0 silently. Asked again at its next trigger, served after the retry
+policy's delay. Never a dead letter's reason: no event failed. Decision
+14.172.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
