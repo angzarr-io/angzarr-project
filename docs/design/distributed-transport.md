@@ -9,7 +9,9 @@ how a dead letter is published and stored. The command RPCs' per-RPC
 behaviour is docs/design/command-handling.md §10; queries and
 subscriptions are docs/design/queries-and-subscriptions.md; the DLQ admin
 service is docs/design/dlq-admin.md, the readiness admin service
-docs/design/readiness-admin.md; CloudEvents publishing is
+docs/design/readiness-admin.md, and the admin application, which every
+component registers its admin address with and through which a human's
+admin call reaches it, docs/design/admin.md; CloudEvents publishing is
 docs/design/cloudevents.md.
 
 ## 1. Entry points and framework identity
@@ -29,7 +31,8 @@ authenticated by their mTLS identity, at its gateway or in an
 interceptor.
 
 A framework component (an event handler's coordinator, the outbox
-dispatcher, the DLQ replayer, a coordinator delivering triggers)
+dispatcher, the DLQ replayer, a coordinator delivering triggers, the
+admin application)
 authenticates with its mTLS identity, issued to framework components
 only. Only such a caller may call PolicyCoordinatorService.Execute, with a
 caller-supplied trigger EventBook. A client call to a trigger entry point

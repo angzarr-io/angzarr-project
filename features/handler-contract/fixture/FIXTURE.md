@@ -19,12 +19,12 @@ angzarr-router's own `conformance/`, which this replaces.
 - [`order.proto`](order.proto): the order vocabulary of `handling.feature`.
   `OrderState` keeps a quantity per item, a shipping address and notes.
   `AddItem(item)` records `ItemAdded(item)`, or is refused with the
-  typed refusals `ItemOutOfStock` or `PriceMoved`; the fact `ItemDelivered` is recorded as
-  received. The fulfillment process manager handles `OrderPlaced` (14.118)
+  typed refusals `ItemOutOfStock` or `PriceMoved`; the fact `RecordItemDelivery(item)` is recorded as
+  `ItemDelivered(item)`. The fulfillment process manager handles `OrderPlaced` (14.118)
   and records `FulfillmentStarted` (or nothing). The order-fulfillment policy
   reacts to `OrderPlaced` with `ReserveStock` (and the fact
-  `StockHoldRequested`) for `inventory`, and translates the inventory's
-  refusal `StockShort` into the order fact `StockUnavailable`.
+  `RecordStockHoldRequest`) for `inventory`, and translates the inventory's
+  refusal `StockShort` into the order fact `RecordStockUnavailable`.
 - [`compensation.proto`](compensation.proto): the shipment process
   manager of `compensation.feature` (14.74, 14.118; the owner's ruling
   Q6): its state (the journal, folded), its own recording events and

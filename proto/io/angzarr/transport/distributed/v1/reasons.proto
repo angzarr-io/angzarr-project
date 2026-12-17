@@ -10,7 +10,8 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // The distributed transport's reason keys, DISTRIBUTED_REASON_* (decisions
-// 14.64 and 14.104): what only a distributed coordinator raises.
+// 14.64 and 14.104): what only a distributed coordinator, or the admin
+// application (decision 14.167), raises.
 // The key rules (docs/design/reason-keys.md §1 to §7) hold here; its
 // English is reasons.en-US.ftl beside this file. Per-key behaviour:
 // docs/design/reason-keys.md §12.
@@ -43,5 +44,53 @@ enum DistributedReason {
   // docs/design/reason-keys.md §12.4.
   DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = 4 [(io.angzarr.v1.reason) = {
     grpc_status: RESOURCE_EXHAUSTED
+  }];
+  // Raised by the admin application.
+  // A forwarded admin call that names no component in its
+  // `angzarr-admin-component` metadata. docs/design/reason-keys.md §12.5.
+  DISTRIBUTED_REASON_ADMIN_TARGET_MISSING = 5 [(io.angzarr.v1.reason) = {
+    grpc_status: INVALID_ARGUMENT
+  }];
+  // Raised by the admin application.
+  // A forwarded admin call naming a component (`component`) of which no
+  // instance holds a live admin registration. docs/design/reason-keys.md
+  // §12.6.
+  DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED = 6 [(io.angzarr.v1.reason) = {
+    args: ["component"]
+    grpc_status: NOT_FOUND
+  }];
+  // Raised by the admin application.
+  // A forwarded admin call to a service (`service`) that no registered
+  // instance of the component (`component`) serves, as reflection
+  // answered at its registration. docs/design/reason-keys.md §12.7.
+  DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED = 7 [(io.angzarr.v1.reason) = {
+    args: ["component", "service"]
+    grpc_status: UNIMPLEMENTED
+  }];
+  // Raised by the admin application.
+  // A forwarded admin call that no registered instance of the component
+  // (`component`) answered at its admin address: the call was not
+  // delivered. docs/design/reason-keys.md §12.8.
+  DISTRIBUTED_REASON_ADMIN_TARGET_UNREACHABLE = 8 [(io.angzarr.v1.reason) = {
+    args: ["component"]
+    grpc_status: UNAVAILABLE
+  }];
+  // Raised by the admin application.
+  // A RegisterAdmin request field (`field`) missing or malformed: no
+  // component, a kind unspecified or an upcaster's, an admin address that
+  // is no gRPC target, an instance not 16 bytes, a kind unlike the
+  // component's other live instances'. docs/design/reason-keys.md §12.9.
+  DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID = 9 [(io.angzarr.v1.reason) = {
+    args: ["field"]
+    grpc_status: INVALID_ARGUMENT
+  }];
+  // Raised by the admin application.
+  // A RegisterAdmin of a component (`component`) whose admin address
+  // (`admin_address`) did not answer gRPC server reflection: nothing is
+  // registered, and the instance registers again at its next heartbeat.
+  // docs/design/reason-keys.md §12.10.
+  DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED = 10 [(io.angzarr.v1.reason) = {
+    args: ["component", "admin_address"]
+    grpc_status: UNAVAILABLE
   }];
 }

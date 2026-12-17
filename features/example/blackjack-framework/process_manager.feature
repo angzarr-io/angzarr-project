@@ -29,9 +29,9 @@ Feature: Buying in
   cannot refuse, so undoing can never fail or loop. A step that completes
   after the buy-in failed is recorded apart and undone at once, so nothing
   further is asked for it (decision 14.77). Each refusal of what the
-  buy-in asked comes back to its one refusal callback
-  (ProcessManagerService.ReactToRefusal): the one refusal path (decisions
-  14.140 and 14.151). What the buy-in hears from the table and the wallet
+  buy-in asked comes back to its one refusal callback, recorded by the
+  buy-in as it records what it hears (decisions 14.151 and 14.168): the
+  one refusal path. What the buy-in hears from the table and the wallet
   is what they recorded: the buy-in never refuses it (decision 14.136).
   Which refusals are business refusals, and which are bugs, waits on the
   buy-in refusal ruling in docs/design/blackjack-latest-proto-rulings.md.

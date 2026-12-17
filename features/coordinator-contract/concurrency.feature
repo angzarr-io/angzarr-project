@@ -84,8 +84,8 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
       | kind    | type               | rpc        |
       | command | AddItem            | Handle     |
       | command | AddItem            | HandleSync |
-      | fact    | ShipmentDispatched | Record     |
-      | fact    | ShipmentDispatched | RecordSync |
+      | fact    | RecordShipmentDispatch | Record     |
+      | fact    | RecordShipmentDispatch | RecordSync |
 
   @write_race
   @C-1012

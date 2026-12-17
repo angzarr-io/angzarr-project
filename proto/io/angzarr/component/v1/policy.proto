@@ -37,9 +37,10 @@ message ReactResponse {
   repeated Output outputs = 1;
 }
 
-// One command or fact an event handler sends: the destination root, the
-// payload in the arm of its kind, and the event that caused it. Everything
-// else is the coordinator's (docs/design/policies.md §6).
+// One command or fact an event handler sends, in a policy's ReactResponse
+// or a process manager's Accepted (decision 14.168): the destination root,
+// the payload in the arm of its kind, and the event that caused it.
+// Everything else is the coordinator's (docs/design/policies.md §6).
 message Output {
   // The destination stream's root. Required, 16 bytes
   // (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
@@ -52,7 +53,8 @@ message Output {
   // stream: what its produced provenance names, and, for React's outputs,
   // what its derived id names (a ReactToRefusal output's id derives from
   // the refused command: docs/design/identity-and-streams.md §3.3). Required,
-  // and a page of the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK).
+  // and a page of the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK): for a
+  // process manager, the book its RecordTrigger or RecordRefusal holds.
   io.angzarr.v1.Sequence cause = 4;
 }
 

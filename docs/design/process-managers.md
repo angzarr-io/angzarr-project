@@ -1,12 +1,29 @@
 # Process managers
 
-**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163). The service is `io.angzarr.component.v1.ProcessManagerService` (`proto/io/angzarr/component/v1/process_manager.proto`).
+**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163, 14.166, 14.168). Its business process serves `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), called on Record only, with the facts of `process_manager.proto` (`RecordTrigger`, `RecordRefusal`).
 
 A PROCESS MANAGER IS AN EVENT HANDLER WITH ITS OWN STATE AND ITS OWN
-STREAM (decision 14.118). It handles events only, from one or more source
-aggregates, and never takes a command or a fact. It answers its own events,
-recorded on its own stream, and the commands and facts it sends. It is
-described by ComponentService with kind PROCESS_MANAGER.
+STREAM, WHICH DECIDES THROUGH THE AGGREGATE PIPELINE (decisions 14.118
+and 14.168). Its coordinator receives events only, from one or more
+source aggregates, as every event receiver's does
+([event-receivers.md](event-receivers.md)); it never takes a command or a
+fact from anyone. It wraps each event it receives, with no business
+logic, as an always-accepted FACT, and records that fact on the
+instance's stream through the aggregate pipeline: the fact path, the
+snapshot-plus-tail load, the state cache, deduplication and the conflict
+re-run ([pipeline.md](pipeline.md)). The process manager acts (its own
+events, and the commands and facts it sends) or does nothing; it never
+refuses. It is described by ComponentService with kind PROCESS_MANAGER.
+
+Why a fact: a process manager is not a consistency boundary and holds no
+business rule that can refuse (the CQRS Journey's objection). What it
+handles already happened, so it cannot refuse it: it reacts and sends
+commands, and the rules that can refuse stay in aggregates, which its
+commands reach. The same shape is Yves Reynhout's Workflow Pattern,
+Emmett's workflows ("the same mental model as command handlers"), Axon
+Framework 5's workflows and event-sourced entities, and Wolverine with
+Marten's process managers on aggregate handlers: in each, a wrapped input
+is never rejected.
 
 Use one only when a policy and queries are not enough:
 
@@ -17,70 +34,132 @@ Use one only when a policy and queries are not enough:
 - the workflow gathers what happened in SEVERAL aggregates;
 - you must track the replies to the steps you start.
 
-## 1. Inputs
+## 1. Inputs: each event, wrapped as a fact
 
-A PM is handed one source stream's EventBook of one or more pages, upcast,
-like every event handler: the events of that stream whose types it names
-(its sources are derived from them, ProcessManagerDescriptor.input_aggregates).
+The events a PM handles are those of its source aggregates whose types it
+names (its sources are derived from them,
+ProcessManagerDescriptor.input_aggregates). Its coordinator receives them
+as every receiver's does, one stream's book at a time, upcast, and runs
+each event through its delivery path ([event-receivers.md](event-receivers.md)
+§2): a parked stream's event is dropped, an event below the PM's position
+on its stream is already handled, and one above it catches the stream up
+first.
+
+For each event left, the coordinator records one fact on the instance's
+stream (§3), mechanically:
+
+```text
+  ReferenceBook
+    cover      the instance's stream: the PM's aggregate, the trigger's
+               edition, the trigger's correlation as root
+    page       FactPage
+      payload  RecordTrigger { trigger }: the source stream's book of the
+               one stored event, every part of it when an upcast split
+               it (upcasting.md §7)
+      produced the trigger's EventRef, the PM's registered name, the
+               trigger's depth + 1
+      fact_id  derived, never recorded (identity-and-streams.md §3.3)
+      correlation_id the trigger's
+```
+
 Nothing is sent to a PM:
 
 ```text
   - a deadline is an event of an aggregate the scheduler fired a fact into;
   - an explicit start or a manual control is a command to an aggregate whose
     events the PM handles;
-  - a refusal of a command the PM sent comes back to its refusal
-    callback (§5).
+  - a refusal of a command the PM sent comes back as the fact
+    RecordRefusal (§5).
 ```
 
-## 2. Outputs
+A PM's coordinator serves no Handle or Record to any caller
+([command-handling.md](command-handling.md) §7): its Record call is to its
+own business process.
 
-ProcessManagerService.React answers, for the book and the instance's
-state:
+## 2. The pipeline, and what it answers
+
+The fact goes through the aggregate pipeline's steps
+([pipeline.md](pipeline.md) §2) on the instance's stream, with one rule
+for its deduplication:
 
 ```text
-  - its own events, appended to the instance's stream, each one entry
-    (ProcessManagerEvent) pairing the payload with its cause: the
-    handed event that caused it, by its sequence (and part) in the book,
-    as an Output carries its cause (decision 14.141);
-  - the state with them folded in (filled by the client library);
-  - the commands and facts it sends, each an Output (a root, a payload,
-    and the event that caused it), as a policy's are.
+  1. validate      as any fact.
+  2. assign ids    the fact's produced provenance, correlation and id (§1).
+  3. load, then    the instance's stream: its newest valid snapshot and
+     deduplicate   the events after it, or the cached state
+                   (pipeline.md §4; snapshots.md). Then the PM's position
+                   on the trigger's stream, read after the load: the
+                   trigger below it is DUPLICATE, and nothing below runs.
+                   The start rule (§4) is judged here.
+  4. check         an instance stream not forked in the trigger's edition
+                   (§3).
+  5. business code CommandHandlerService.Record(RecordRequest), then the
+                   write at the head step 3 loaded.
 ```
 
-Its outputs use the transactional outbox (decision 14.118): the
-coordinator writes them, addressed and stamped, in the same write as the
-PM's own events and the PM's position past the book, then sends them,
-then clears them. After a crash the coordinator's start sends the
-stored outputs left unsent, reading those entries alone (decision
-14.166); it does not decide again. The coordinator stamps each output
-as a policy's ([policies.md](policies.md) §2): the destination aggregate
-named by its type's declaration, the trigger's edition, a derived id,
-the trigger's correlation, and produced provenance (the cause, the PM's
-name, the cause's depth + 1). A PM never attaches an expected sequence:
-produced provenance has no Handling (decision 14.122). An output whose
-type the PM's sends does not list is a bug, INTERNAL
-ANGZARR_REASON_UNDECLARED_OUTPUT, and so is an event that is not one of
-its own (the events it folds, its descriptor's events), INTERNAL
-ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146): nothing is appended,
-nothing is sent, and the book is dead-lettered and alerted. An event or an output whose
-cause is unset, or names a page the handed book does not hold, is a bug
-too, INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream
-and sequence; decision 14.141), handled the same way: nothing appended,
-nothing sent, the book dead-lettered and alerted, and the PM's position
-following its failure setting, as for any malformed answer of an event
-handler (§6). Conflict modes are an
-aggregate's only; the generator refuses them on a PM.
+Record answers accepted only (RecordResponse.accepted, an Accepted): the
+PM's own events, its state with them folded in (filled by the client
+library), and its outputs, the commands and facts it sends, each an
+Output (a root, a payload in its kind's arm, and its cause, the trigger's
+sequence, which the client library fills). An Accepted with no event and
+no output is the PM doing nothing: its position still moves past the
+trigger.
+
+The write is ONE write (decision 14.168), the transactional outbox of
+decision 14.118:
+
+```text
+  - the PM's events, appended at the loaded head;
+  - its snapshot, by its storage policy (snapshots.md §2);
+  - its outputs, checked, addressed and stamped, as outbox entries;
+  - its position on the trigger's stream, past the trigger;
+  - for a replay, the replay's record (event-receivers.md §4); a replay
+    whose event is below the position is resequenced: decided on the
+    instance's current state, the position left as it is
+    (event-receivers.md §4.1).
+```
+
+It lands on condition of the head step 3 loaded and the position it read.
+Losing either is a lost race: the coordinator runs again from step 3 on
+the new head, under the race re-run cap ([pipeline.md](pipeline.md) §4).
+So two deliveries of one trigger decide once (the second finds the first's
+position, DUPLICATE), and two triggers for one instance, from two source
+streams, each decide on the state the other left. At the cap the step has
+failed as the PM's own (§6). After the write the outputs are sent and
+cleared; after a crash the coordinator's start sends the stored outputs
+left unsent, reading those entries alone (decision 14.166); it does not
+decide again.
+
+The coordinator stamps each output as a policy's
+([policies.md](policies.md) §2): the destination aggregate named by its
+type's declaration, the trigger's edition, a derived id (cause, the PM's
+name, index), the trigger's correlation, and produced provenance (the
+trigger, the PM's name, the trigger's depth + 1). A PM never attaches an
+expected sequence: produced provenance has no Handling (decision 14.122).
+
+What the coordinator checks of the answer, each the PM's bug (§6):
+an output whose type the PM's sends does not list, INTERNAL
+ANGZARR_REASON_UNDECLARED_OUTPUT; an event that is not one of its own (the
+events it folds, its descriptor's events), INTERNAL
+ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146); an output whose cause is
+unset or is not the trigger's sequence (and part), INTERNAL
+ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream and sequence;
+decision 14.141), the trigger being the book the PM was handed; an
+output's root, destination or target as a policy's (policies.md §2). Any
+failed check refuses the whole answer: nothing is appended, nothing is
+sent. Conflict modes are an aggregate's only; the generator refuses them
+on a PM.
 
 Its events are ordinary stored events, published like an aggregate's.
-Their cause is an event, never an input (the owner's ruling, 2026-12-10):
-for each, the coordinator stamps EventMeta.causation's event arm,
-EventCause, with produced provenance (the EventRef of the page the answer
-names as its cause, the PM's name, that event's depth + 1), the
-correlation and the edition being the trigger's
-([identity-and-streams.md](identity-and-streams.md) §5.4). So one book of
-several events gives each of the PM's events its own cause. An event
-answered from the refusal callback (§5) is caused by the event that
-caused the refused command, the one its book holds.
+The fact is never stored: the stream holds only the events the PM decided.
+Each event's cause is the trigger, never an input (the owner's ruling,
+2026-12-10): the coordinator stamps EventMeta.causation's event arm,
+EventCause, with produced provenance (the trigger's EventRef, the PM's
+name, the trigger's depth + 1), the correlation and the edition being the
+trigger's ([identity-and-streams.md](identity-and-streams.md) §5.4). One
+Record has one trigger, so every event of one write shares its cause; an
+answer names no cause for an event. An event recorded for a refusal (§5)
+is caused by the event that caused the refused command.
 
 ## 3. Stream
 
@@ -108,15 +187,15 @@ edition, as read there). An event for a correlation with no instance
 starts one only if the PM declares its type as STARTING
 (ProcessManagerDecl.starting_types, event type names;
 [component-options.md](component-options.md) §9; advertised to the
-coordinator as ProcessManagerDescriptor.starting_types). It is then handed
-over with an empty state. An event of another type for a correlation with
-no instance is not handed over: the coordinator skips it, logs it at
+coordinator as ProcessManagerDescriptor.starting_types). It is then
+recorded with an empty state. An event of another type for a correlation
+with no instance is not recorded: the coordinator skips it, logs it at
 debug under ANGZARR_REASON_PM_NO_INSTANCE, counts it per (PM, event type)
 and moves the PM's position past it. It is never dead-lettered (the
 owner's ruling Q2, 2026-12-09; Axon ignores, NServiceBus discards).
-The coordinator decides, before the handler, by
+The coordinator decides at pipeline step 3, before business code, by
 the type the upcaster sidecar delivered, matching the fully-qualified name
-its type URL ends in. An event for an instance that exists is handed over
+its type URL ends in. An event for an instance that exists is recorded
 whatever its type. A PM should declare as starting every event that can
 arrive first: events from different aggregates arrive in no guaranteed
 order.
@@ -124,24 +203,26 @@ order.
 ## 5. Refusals
 
 A destination that refuses a PM's command records nothing, and the
-refusal comes back to the PM's refusal callback, ReactToRefusal, with a book
-holding the event that caused the command, the command as it was sent,
-and the refusal, as a policy's does ([policies.md](policies.md) §3): the
-core RefusedCommand, its `instance` naming the PM's own stream, inside
-ProcessManagerReactToRefusalRequest with the instance's history as loaded
-and the time the refusal was accepted. It
-answers as React does (ProcessManagerResponse): its own events, its state
-and its outputs, written in one outbox write (the owner's ruling Q3,
-2026-12-09). Its outputs' ids derive from the refused command's id, not
-the trigger ([identity-and-streams.md](identity-and-streams.md) §3.3), so
-an undo never shares an id with a React output of the same trigger. It
-never writes a fact to its own stream.
+refusal comes back to the PM, which asked. Its coordinator records it as
+the fact RecordRefusal { refused }, the core RefusedCommand (the book of
+the event that caused the command, the command as it was sent and the
+typed refusal, its `instance` naming the PM's own stream), on the
+instance's stream, through the same pipeline (§2): its business process's
+one refusal callback (decision 14.126) answers as for a trigger, an
+Accepted of its events, its state and its outputs (the owner's ruling Q3,
+2026-12-09). The write that records it also clears the refused command's
+outbox entry, on condition that the entry is still pending: that is its
+deduplication ([event-receivers.md](event-receivers.md) §4). Its outputs'
+ids derive from the refused command's id, not the trigger
+([identity-and-streams.md](identity-and-streams.md) §3.3), so an undo
+never shares an id with an output of the same trigger. It never writes a
+fact to its own stream.
 
 There is no compensation or notification channel (the owner's ruling Q6,
 2026-12-09). A PM's step completes when the step's destination records the
 event that says so, which the PM handles and records as its own event. A
-rollback starts from React (an event meaning the work cannot finish) or
-from ReactToRefusal (a refusal of a command it sent), and its client library's
+rollback starts from a trigger (an event meaning the work cannot finish)
+or from a refusal of a command it sent, and its client library's
 compensation tooling builds the answer: the PM's failed event, then one
 undo per completed step, newest first, each a FACT output to the step's
 destination, in the one outbox write, so an undo is never refused and
@@ -154,37 +235,46 @@ A PM whose handler fails is an event handler that fails, its status
 classed as a projector's is ([projectors.md](projectors.md) §6;
 [command-handling.md](command-handling.md) §3): a retryable status is retried up to its
 cap (an instance stream not forked in the trigger's edition at the
-longer, transient bound instead, §3); then, or at once for a fatal bug, the book is dead-lettered as
-rejected_events, its reason the failure's key, and alerted, and nothing is
-appended. A fact it sent that is not recorded is retried, holding its
-position (decision 14.120), within the bound its cause sets, then
-dead-lettered as rejected_fact, the position moving on (decisions 14.147
-and 14.148); a fact to an ended edition is skipped, and a malformed fact
-is its bug ([command-handling.md](command-handling.md) §3). A
-ReactToRefusal that fails, or whose answer fails a check, dead-letters
-the RefusedCommand it was handed as rejected_refusal, as a policy's does,
-and is alerted; the history is not kept, and a redrive loads it afresh
-(decision 14.151; [policies.md](policies.md) §4).
+longer, transient bound instead, §3), and so is a write lost at the race
+re-run cap; then, or at once for a fatal bug or an answer a check of §2
+refuses, the trigger's book is dead-lettered as rejected_events, its
+reason the failure's key, and alerted, and nothing is appended. The
+wrapped fact is never itself a letter: the letter is the event the PM
+received. A refusal the PM fails to record, or whose answer fails a check,
+dead-letters the RefusedCommand it wrapped as rejected_refusal, as a
+policy's does, and is alerted; a replay records it again, the instance's
+stream loaded afresh (decision 14.151; [policies.md](policies.md) §4). A
+fact it sent that is not recorded is retried, holding its position
+(decision 14.120), within the bound its cause sets, then dead-lettered
+as rejected_fact, the position moving on (decisions 14.147 and 14.148);
+a fact to an ended edition is skipped, and a malformed fact is its bug
+([command-handling.md](command-handling.md) §3).
 
-What its position does then is its failure setting's, the one every
-event handler has (on_handler_failure; decision 14.163;
-[bus-interface.md](bus-interface.md) §6): SKIP moves past the trigger;
-PARK, the default, holds the trigger's stream until its letter is
-replayed or deleted, its other streams flowing; HALT stops the whole PM
-until every letter holding it is cleared; past the park bound PARK
-halts. The setting governs only the PM's own failures. A trigger that
-does not decode moves past under every setting. A command or fact it
-sent that its destination fails as its own bug, keeps failing to the
-cap, or loses at the race re-run cap is the destination's failure: the
-PM reports UNDELIVERED for its letter and moves past, whatever its
-setting ([policies.md](policies.md) §4). Its outputs go through the
-outbox, so the setting holds only a failure found before the outbox
-write ([policies.md](policies.md) §5).
+What follows is its failure setting's, the one every event handler has
+(on_handler_failure; decision 14.163;
+[event-receivers.md](event-receivers.md) §3 and §5): SKIP moves its
+position past the trigger; PARK, the default, parks the trigger's stream
+in its position store, its other streams flowing, and the stream's later
+events are dropped until the letter is replayed or deleted, when the
+stream is caught up from its position; HALT stops the whole PM until every
+letter holding it is cleared; past the park bound PARK halts. A refusal's
+failure parks the stream of the event that caused the refused command,
+at its position, already past that event. The setting governs only the
+PM's own failures. A trigger that does not decode moves past under every
+setting. A command or fact it sent that its destination fails as its own
+bug, keeps failing to the cap, or loses at the race re-run cap is the
+destination's failure: the PM reports UNDELIVERED for its letter and moves
+past, whatever its setting ([policies.md](policies.md) §4).
 
 ## 7. Deduplication
 
-Deduplication is the coordinator's job, never the handler's: a book
-redelivered by the bus is dropped at or below the PM's position on the
-source stream, and is never handed over again, so no output is sent
-again. The outputs' derived ids are deduplicated at their destinations
-like any input ([identity-and-streams.md](identity-and-streams.md) §7).
+Deduplication is the coordinator's job, never the handler's
+([event-receivers.md](event-receivers.md) §4): an event the bus delivers
+again is dropped below the PM's position on its source stream before the
+pipeline runs, and one that races the first delivery is answered
+DUPLICATE at pipeline step 3 when it runs again after losing the write's
+condition, so no event is recorded twice and no output is sent again. A
+refusal is recorded once, by the clearing of its outbox entry; a letter's
+replay once, by its replay record. The outputs' derived ids are
+deduplicated at their destinations like any input
+([identity-and-streams.md](identity-and-streams.md) §7).

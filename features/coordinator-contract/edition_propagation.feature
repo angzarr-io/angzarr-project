@@ -12,9 +12,10 @@
 # 14.107; edition_forks.feature). So each destination below is forked in
 # the edition first.
 #
-# A process manager is an aggregate (decision 14.31): its inputs are commands
-# and facts (from policies, in their trigger's edition, or from outside),
-# and its events land in its input's edition, like any aggregate's.
+# A process manager receives events only (decision 14.118) and records
+# each through the aggregate pipeline on its instance's stream in the
+# event's edition (decision 14.168), so its events land in its triggering
+# event's edition, like any aggregate's.
 #
 # Coverage in core: Rust unit tests in
 # src/orchestration/saga/local/tests.rs (C-0138..C-0142) and
@@ -45,8 +46,8 @@ Feature: Edition propagation across cross-aggregate emissions
     # A policy's answer is commands and facts its destination declares
     # (decision 14.69); a policy emits no event.
     Given a policy "OrderAudit" translating from "order" to "audit"
-    And the audit aggregate declares fact OrderObserved
-    And the policy handles OrderCreated by emitting an OrderObserved fact
+    And the audit aggregate declares fact RecordOrderObservation
+    And the policy handles OrderCreated by emitting an RecordOrderObservation fact
     And the source event has edition "speculative"
     And the destination "audit" stream is forked in edition "speculative"
     When an OrderCreated event is dispatched to the policy
@@ -92,12 +93,12 @@ Feature: Edition propagation across cross-aggregate emissions
     # ReactToRefusal's outputs are stamped as React's (decision 14.140):
     # the trigger's edition included.
     Given a policy "OrderToInventory" translating from "order" to "inventory"
-    And the policy answers a refusal of ReserveStock with an order fact ReservationRefused for the trigger's root
+    And the policy answers a refusal of ReserveStock with an order fact RecordReservationRefusal for the trigger's root
     And the source event has edition "speculative"
     And the destination "inventory" stream is forked in edition "speculative"
     And the inventory aggregate refuses ReserveStock with a typed refusal
     When an OrderCreated event is dispatched to the policy
-    Then the ReservationRefused fact is delivered to the trigger's stream with edition "speculative"
+    Then the RecordReservationRefusal fact is delivered to the trigger's stream with edition "speculative"
 
   # ---------------------------------------------------------------
   # Main timeline: unset, and spelled no other way

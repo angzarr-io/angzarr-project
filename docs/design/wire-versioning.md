@@ -210,6 +210,16 @@ commit it names. It guards nothing the baseline itself already contains: a human
 moves it to a clean successor accepts that successor as released; a break inside a branch
 that is repaired before it merges is not seen.
 
+Type names are wire too: events and snapshots are stored as `Any`, whose
+`type_url` names the message, so the gate refuses a removed or renamed
+message, enum, service or RPC (buf has no rename rule; a rename is a
+delete and an add). `proto/buf.yaml`'s `breaking.use` adds
+`PACKAGE_MESSAGE_NO_DELETE`, `PACKAGE_ENUM_NO_DELETE`,
+`PACKAGE_SERVICE_NO_DELETE` and `RPC_NO_DELETE` to `WIRE_JSON`, which holds
+no such rule; the package-level rules, so moving a type between files of
+one package stays legal. Such a break is admitted only by moving the
+baseline, as below.
+
 A deliberate break (before 1.0, the one renumber per review, §1) moves the
 baseline with a new dated draft: the commit that sets `WIRE_BASELINE` to
 the break's commit also points the justfile's `DRAFT_BRANCH` at a new

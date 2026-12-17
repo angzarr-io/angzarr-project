@@ -38,7 +38,7 @@ Commands and facts have different semantics in your audit trail:
 | Type | Semantics | Example |
 |------|-----------|---------|
 | Command | "We decided to do X" | ReserveInventory → InventoryReserved |
-| Fact | "X happened externally" | PaymentConfirmed (from Stripe) |
+| Fact | "X happened externally" | RecordPayment (from Stripe) |
 
 Mixing them obscures who made decisions and when.
 
@@ -84,7 +84,7 @@ Here's how you send a fact with proper idempotency:
 book = ReferenceBook(
     cover=Cover(aggregate="payments", root=payment_id),
     page=FactPage(
-        payload=Any.pack(PaymentConfirmed(
+        payload=Any.pack(RecordPayment(
             amount=Money(amount=5000, currency="USD"),
             provider="stripe",
         )),
@@ -106,7 +106,7 @@ Webhook retries? Network hiccups? Duplicate deliveries? The derived `fact_id` is
 A fact type is declared on its message with its own option, `(io.angzarr.v1.fact)` (decision 14.91), as a command is with `(io.angzarr.v1.command)`; a message carries one of the two, never both. It is owned by exactly one component, an aggregate or a process manager; code generation emits one handler for it, under the same `#[handles]` attribute as a command's but with no refusal return, and the generated dispatch routes each fact to the handler for its type.
 
 ```protobuf title="illustrative - fact declaration"
-message ShipmentDispatched {
+message RecordShipmentDispatch {
   option (io.angzarr.v1.fact) = {
     component: "examples.v1.OrderState"
   };
@@ -117,7 +117,7 @@ message ShipmentDispatched {
 A fact handler **records** the fact; it cannot refuse it. It receives the fact and the rebuilt state and returns the events to persist, optionally including events that flag it (for example a `ShipmentDiscrepancy` when the order was not expecting a shipment).
 
 ```python title="illustrative - fact handler"
-def on_shipment_dispatched_fact(self, state, fact):
+def on_record_shipment_dispatch(self, state, fact):
     events = [ShipmentRecorded(order_id=fact.order_id)]
     if not state.awaiting_shipment:
         events.append(ShipmentDiscrepancy(order_id=state.order_id, reason="not awaiting shipment"))
@@ -153,7 +153,7 @@ def handle_stripe_webhook(event: StripeEvent):
             root=order_id_from_metadata(event),
             external_id=event.id,  # Idempotency key
             description="Stripe payment intent succeeded",
-            event=PaymentConfirmed(
+            fact=RecordPayment(
                 amount=event.data.amount,
                 provider="stripe",
             ),

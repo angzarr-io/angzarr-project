@@ -1,6 +1,6 @@
 # Identity: type URLs, UUIDs, streams, events and commands
 
-**Status:** normative (decisions 9.1, 12.2 to 12.4, 13.4, 14.36, 14.42, 14.64, 14.69, 14.102, 14.106, 14.119, 14.123, 14.126, 14.127). Covers type URLs, UUIDs, derived and minted identifiers, stream identity (`Cover`), events and their identity (`EventPage`, `Sequence`, `EventRef`, `EventMeta`), input identity (command and fact ids, correlation, provenance), deduplication and the security log. The messages are `types.proto`'s: the `uuid`, `derived_ids`, `minted_ids`, `cover`, `sequence`, `event_page`, `event_ref`, `command_identity`, `command_page`, `fact_page`, `security_logs` and `event_meta` regions, and `FactOrigin`. Editions are [edition-meta-events.md](edition-meta-events.md); the pipeline and concurrency are [pipeline.md](pipeline.md).
+**Status:** normative (decisions 9.1, 12.2 to 12.4, 13.4, 14.36, 14.42, 14.64, 14.69, 14.102, 14.106, 14.119, 14.123, 14.126, 14.127, 14.168). Covers type URLs, UUIDs, derived and minted identifiers, stream identity (`Cover`), events and their identity (`EventPage`, `Sequence`, `EventRef`, `EventMeta`), input identity (command and fact ids, correlation, provenance), deduplication and the security log. The messages are `types.proto`'s: the `uuid`, `derived_ids`, `minted_ids`, `cover`, `sequence`, `event_page`, `event_ref`, `command_identity`, `command_page`, `fact_page`, `security_logs` and `event_meta` regions, and `FactOrigin`. Editions are [edition-meta-events.md](edition-meta-events.md); the pipeline and concurrency are [pipeline.md](pipeline.md).
 
 ## 1. Type URLs
 
@@ -174,6 +174,16 @@ Worked example: the refused command
 and the id a5ae614e-e0d8-5fb4-90e6-cf0fdcc152be; index 1 gives
 05147532-49bb-50af-b73e-efadcb67a96b.
 
+A process manager's coordinator wraps each trigger as a fact it records
+and never stores (decision 14.168; [process-managers.md](process-managers.md)
+§1). That fact's fact_id is still set, as every fact page's is, but it is
+never a deduplication key: for RecordTrigger it is §3.2's id with the
+trigger and the process manager's name and NO index netstring (five
+netstrings, or six for a part other than 0), and for RecordRefusal the
+refused command's form above with no index netstring (two netstrings). A
+name with one netstring fewer never equals an output's, so the wrapped
+fact never shares an id with what the process manager sends.
+
 ### 3.4 Three namespaces
 
 Three namespaces, not one: "{aggregate}:{key}" is also a valid external_id,
@@ -270,15 +280,17 @@ event it is the producing input's kind, its id and its provenance
 (decisions 14.102 and 14.127): CommandCause (a command's command_id and
 its client or produced provenance, without Handling) or FactCause (a
 fact's fact_id and its external or produced provenance); the id is the
-deduplication key on the stream (§7). A process manager takes events only
-([process-managers.md](process-managers.md)), so its own event's cause is
-an event: EventCause, the process manager's produced provenance (§6.3:
-the causing event's EventRef, part included, the process manager's name,
-the causing event's depth + 1). The causing event is the handed page its
-answer pairs with that event (ProcessManagerEvent.cause), as an
-Output names its cause (the owner's ruling, 2026-12-10). An EventCause
-carries no input id: a process manager is deduplicated by its position
-(§7.2). Because a produced input's provenance names the event that caused
+deduplication key on the stream (§7). A process manager's coordinator
+receives events only and records each as a fact it never stores
+([process-managers.md](process-managers.md); decision 14.168), so its own
+event's cause is an event: EventCause, the process manager's produced
+provenance (§6.3: the causing event's EventRef, part included, the
+process manager's name, the causing event's depth + 1). The causing event
+is the trigger the recorded fact wraps (RecordTrigger), or, for a refusal
+it records (RecordRefusal), the event that caused the refused command;
+every event of one write shares it (the owner's ruling, 2026-12-10). An
+EventCause carries no input id: a process manager is deduplicated by its
+position (§7.2). Because a produced input's provenance names the event that caused
 it, and an EventCause names its event, the store holds the whole
 causation chain, event to input to event and event to event. rules_version is always
 recorded from the business logic's report.
@@ -286,14 +298,12 @@ recorded from the business logic's report.
 The event's own identity is the EventRef of its page (its stream plus
 EventPage.sequence); EventMeta does not repeat it.
 
-One write is the events one command or fact produced, or the events one
-process manager answered for one book. All pages of an input's write
-share one EventMeta, so the events of one input are exactly the pages
-with its id; the deduplication index (§7) is on that field. A process
-manager's write is the exception: its pages share correlation_id,
-recorded_at and rules_version, and each carries its own cause. The head the decision
-saw is not recorded: it is the sequence of the write's first event
-(decision 12.4).
+One write is the events one command or fact produced, a process
+manager's included. All pages of an input's write share one EventMeta,
+so the events of one input are exactly the pages with its id (for a
+process manager, with its trigger); the deduplication index (§7) is on
+that field. The head the decision saw is not recorded: it is the sequence
+of the write's first event (decision 12.4).
 
 correlation_id is the producing input's correlation (§6.2), or for a
 process manager's own event its triggering event's, never unset on a
@@ -470,10 +480,13 @@ costs in §7.5).
 ### 7.2 Event handlers
 
 An event handler's position on each source stream is its deduplication:
-an event at or below it is not handed over again. A process manager's
-events, its outputs and its position past the book are one write (the
-outbox), so a re-run finds them instead of deciding again
-([process-managers.md](process-managers.md) §2).
+an event below it is not handed over again, which its coordinator decides
+before anything is handed ([event-receivers.md](event-receivers.md) §4).
+A process manager's events, its outputs and its position past the
+trigger are one write (the outbox), conditional on the position it read,
+so a re-run finds them instead of deciding again, and a delivery racing
+another is answered DUPLICATE ([process-managers.md](process-managers.md)
+§2).
 
 ### 7.3 Facts
 

@@ -1,6 +1,6 @@
 # Readiness administration
 
-**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5 and §6, the behind streams and the triggered catch-up, are decision 14.166 (the owner's rulings, 2026-12-16). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
+**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5 and §6, the behind streams and the triggered catch-up, are decision 14.166 (the owner's rulings, 2026-12-16); who calls the service, and how, is decision 14.167 ([admin.md](admin.md)). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers each component's second status, beside
 grpc.health.v1: the set of conditions that hold for it (DEGRADED,
@@ -8,8 +8,8 @@ UNDELIVERED, HALTED, SUSPENDED), its unreplayed letters, its undelivered
 outputs, its held streams and what an operator suspended
 ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.163
 and 14.166). Suspending a scope and resuming it are admin operations
-of their own, whose RPCs the admin design will place
-([bus-interface.md](bus-interface.md) §6.1). It
+of their own, `SuspensionAdminService`'s
+([bus-interface.md](bus-interface.md) §6.1; [admin.md](admin.md) §4). It
 lists them, gets one, and watches them change, so an operations console
 or a deployment's probe reads the same status in every runtime. It also
 gets and watches the runtime's own readiness, `RuntimeReadiness`, the
@@ -19,19 +19,24 @@ streams of an event receiver's sources are behind its positions (§5),
 and catches a receiver up (§6) (decision 14.166): no condition says a
 receiver is caught up, so these are how a stream no new event will catch
 up is found and mended. Like every method here, they are the
-component's own admin RPCs, part of its admin surface, which the admin
-API exposes; who calls them, and how, is the admin design's
-([bus-interface.md](bus-interface.md) §6.1).
+component's own admin RPCs, part of its admin surface
+([admin.md](admin.md) §1): a human calls them through the admin
+application, which forwards them to the receiver's coordinator, in a
+distributed deployment, and the host calls them in process in
+angzarr-embedded.
 
 ## 1. The service and its failures
 
 ReadinessAdminService is defined in the distributed transport's package,
 beside DlqAdminService and EditionAdminService (decision 14.64: admin
 RPCs live in the transport package, and core holds the messages). Every
-runtime that reports readiness serves it, angzarr-embedded included, as
-every runtime that keeps dead letters serves the DLQ admin (decision
-14.132): the runtime provides the service, and the host serves it on a
-listener of its own choosing. Its failure keys are core's for that reason.
+runtime that reports readiness provides it, angzarr-embedded included, as
+every runtime that keeps dead letters provides the DLQ admin (decision
+14.132): a distributed coordinator serves it on its admin address, for
+the admin application to forward to (decision 14.167; [admin.md](admin.md)
+§2.7), and angzarr-embedded provides it as its internal admin API, which
+its host calls in process (§3 there). Its failure keys are core's for
+that reason.
 
 A runtime answers for the components it runs: a distributed coordinator
 for its component, angzarr-embedded for every component of its
@@ -64,7 +69,10 @@ gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
                      the read service or the store did not answer
                      (ListBehindStreams, CatchUp)
   PERMISSION_DENIED  a caller not allowed the call, as every denied
-                     call is answered (decision 14.143)
+                     call is answered (decision 14.143); in a
+                     distributed deployment, answered by the admin
+                     application, or by the admin server to any caller
+                     but the admin application (admin.md §2.6, §2.7)
 ```
 
 (io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md) §10.9,

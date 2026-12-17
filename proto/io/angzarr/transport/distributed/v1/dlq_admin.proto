@@ -59,14 +59,42 @@ message DeadLetterReplay {
     io.angzarr.v1.Diagnostic reason = 4;
     google.protobuf.Any refusal = 5;
   }
+  // What the operator is warned of, set when the replay is requested and
+  // kept in the record (decision 14.168): REPLAY_WARNING_RESEQUENCED on
+  // every replay whose event is below its receiver's position, of any
+  // kind. The operator who asks for it is responsible for its outcome.
+  repeated ReplayWarning warnings = 6;
+  // A resequenced replay to a projector: the projector's account of its
+  // change (ProjectResponse.preview), as it gave it, opaque to angzarr;
+  // unset when it gave none (decision 14.168).
+  google.protobuf.Any preview = 7;
+  // A resequenced replay HELD: the id of a letter that parks the stream
+  // and holds it, while it is PENDING; 0 when nothing holds it. The replay
+  // runs when the stream's park mark is empty
+  // (docs/design/event-receivers.md §4.2; decision 14.168).
+  int64 held_by = 8;
+}
+
+// What a replay warns its operator of (decision 14.168).
+enum ReplayWarning {
+  REPLAY_WARNING_UNSPECIFIED = 0;
+  // The replay's event is below its receiver's position: it is
+  // resequenced, handed out of order on the receiver's current state, and
+  // what it does is the operator's to answer for
+  // (docs/design/event-receivers.md §4.1).
+  REPLAY_WARNING_RESEQUENCED = 1;
 }
 
 // What became of one replay.
 enum ReplayOutcome {
   REPLAY_OUTCOME_UNSPECIFIED = 0;
-  REPLAY_OUTCOME_PENDING = 1; // Enqueued; not yet decided
+  REPLAY_OUTCOME_PENDING = 1; // Enqueued, or held (by a suspension, or by a park: held_by); not yet decided
   REPLAY_OUTCOME_APPLIED = 2; // Business code ran and committed (or the component processed the events)
-  REPLAY_OUTCOME_DUPLICATE = 3; // The stream already held the command's command_id or the fact's fact_id: the original did apply
+  // The stream already held the command's command_id or the fact's
+  // fact_id: the original did apply; or an earlier replay of the same
+  // letter is recorded APPLIED or DUPLICATE, and nothing is delivered
+  // (decision 14.168; docs/design/event-receivers.md §4).
+  REPLAY_OUTCOME_DUPLICATE = 3;
   // Refused, failed again (the letter kept unchanged; docs/design/dlq-admin.md
   // §2), or not delivered (see why)
   REPLAY_OUTCOME_FAILED = 4;
@@ -114,8 +142,9 @@ message ReplayDeadLetterRequest {
 message ReplayDeadLetterResponse {
   // The original correlation_id, kept on the replayed message.
   io.angzarr.v1.UUID correlation_id = 1;
-  // The replay as recorded in the entry (outcome PENDING for a command);
-  // its replayed_at is when the replay was published.
+  // The replay as recorded in the entry (outcome PENDING for a command,
+  // and for a replay held; its warnings set when it is resequenced); its
+  // replayed_at is when the replay was published.
   DeadLetterReplay replay = 2;
 }
 

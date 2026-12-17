@@ -243,7 +243,7 @@ message EventMeta {
   // on the stream (docs/design/identity-and-streams.md §7), and its
   // provenance, so the store holds the whole causation chain (decision
   // 14.127). A process manager's own event is caused by the handed event
-  // its answer names (the owner's ruling, 2026-12-10); its arm is numbered 6
+  // its coordinator wrapped (decision 14.168); its arm is numbered 6
   // because a oneof's arms share EventMeta's numbers and 3 to 5 are taken.
   oneof causation {
     CommandCause command = 1;
@@ -289,11 +289,12 @@ message FactCause {
   }
 }
 
-// An event's cause when a process manager answered it: the handed event
-// its answer names (ProcessManagerResponse.causes), as a process manager
-// takes events only (the owner's ruling, 2026-12-10). No input id: the
-// process manager's position on the source stream deduplicates
-// (docs/design/identity-and-streams.md §7.2).
+// An event's cause when a process manager decided it: the trigger its
+// coordinator wrapped as the recorded fact (RecordTrigger), or, for a
+// refusal it records (RecordRefusal), the event that caused the refused
+// command (decision 14.168). The wrapped fact is never stored, so no input
+// id: the process manager's position on the source stream, written in the
+// same write, deduplicates (docs/design/identity-and-streams.md §7.2).
 message EventCause {
   // causation the causing event's EventRef, part included; component the
   // process manager's registered name; depth the causing event's depth + 1
@@ -472,8 +473,9 @@ message AngzarrDeadLetter {
     // and 14.148).
     ReferenceBook rejected_fact = 10;
     // A refusal an event handler's refusal callback failed on: what its
-    // ReactToRefusal was handed, whole, so a redrive re-runs that callback
-    // (decision 14.151).
+    // ReactToRefusal was handed, or a process manager's RecordRefusal
+    // wrapped, whole, so a redrive re-runs that callback (decisions 14.151
+    // and 14.168).
     RefusedCommand rejected_refusal = 11;
     // An outbox entry whose bytes do not decode: no typed book, so no
     // cover; its origin locates it. Never replayed (decision 14.160).
@@ -515,11 +517,12 @@ message UndecodablePayload {
 
 // One refusal of a command an event handler sent, and what caused it: the
 // trigger's book, the refused command as it was sent, and the typed
-// refusal, packed. What a policy's or a process manager's ReactToRefusal
-// is handed (docs/design/policies.md §3, process-managers.md §5), and
-// what a dead letter holds when that callback fails (rejected_refusal;
-// decision 14.151). Defined once, here, so the letter is the callback's
-// input as it was handed. docs/design/dead-letters.md §2.
+// refusal, packed. What a policy's ReactToRefusal is handed and a process
+// manager's RecordRefusal fact wraps (docs/design/policies.md §3,
+// process-managers.md §5), and what a dead letter holds when that callback
+// fails (rejected_refusal; decision 14.151). Defined once, here, so the
+// letter is the callback's input as it was handed.
+// docs/design/dead-letters.md §2.
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command.
   EventBook trigger = 1;
@@ -650,8 +653,8 @@ message EventDescriptor {
   repeated string commutes_with = 2;
 }
 
-// A process manager's descriptor: an event handler with its own stream
-// (decision 14.118).
+// A process manager's descriptor: an event handler with its own stream,
+// deciding through the aggregate pipeline (decisions 14.118 and 14.168).
 message ProcessManagerDescriptor {
   // The aggregate of its own workflow stream, copied from its declaration
   // (ProcessManagerDecl.aggregate). Required (decision 14.101).
@@ -695,6 +698,11 @@ message ProjectorDescriptor {
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
+  // Whether it can project an event out of order, copied from its
+  // declaration (ProjectorDecl.accepts_resequenced): a resequenced replay
+  // of its letter is handed to it only when set (decision 14.168;
+  // docs/design/event-receivers.md §4.1).
+  bool accepts_resequenced = 2;
 }
 
 // A component's state message, as the business-blind coordinator needs it:
@@ -794,8 +802,9 @@ message ComponentReadiness {
   // whose page's produced provenance names it, unreplayed as above. Set
   // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // The streams whose position stays at a failure, a parked stream among
-  // them; any makes the handler DEGRADED.
+  // The streams held at a failure: parked (a park mark in its position
+  // store, decision 14.168) or whose position stays at the failure; any
+  // makes the handler DEGRADED.
   // Halted, the stream whose failure halted it and every parked stream.
   // Never counted in unreplayed_letters.
   repeated Cover held_streams = 6;
@@ -831,13 +840,17 @@ enum RuntimeCondition {
   // truncated file, a corrupt filesystem); alerted. Cleared only by an
   // operator's repair and a restart.
   RUNTIME_CONDITION_STORE_DAMAGED = 5;
-  // Another process holds the store's write lock past the wedge bound.
+  // Another process holds a store's write lock past the wedge bound.
+  // Judged per named store; a failure per locked store names it
+  // (RuntimeFailure.store; docs/design/health.md §4).
   RUNTIME_CONDITION_STORE_LOCKED = 6;
   // Liveness: the store's connection is lost for good, or must be
   // reopened (the file moved, an fsync failed); only a restart mends it.
   RUNTIME_CONDITION_STORE_LOST = 7;
-  // Liveness: a write of this process has held the store's write lock past
-  // the wedge bound.
+  // Liveness: a write of this process has held a store's write lock past
+  // the wedge bound. Watched per named store from its first open, a store
+  // opened lazily included; a failure per wedged store names it
+  // (RuntimeFailure.store; docs/design/health.md §4).
   RUNTIME_CONDITION_WRITER_WEDGED = 8;
   // A component's descriptor is not held (docs/design/component-registration.md
   // §5 to §8).
@@ -853,6 +866,10 @@ message RuntimeFailure {
   // The last failure seen that set or kept the condition: a store's own
   // error, the Describe call's, the sidecar's, by its code and args.
   Diagnostic cause = 2;
+  // The named store the failure is of, for a condition judged per store
+  // (STORE_LOCKED, WRITER_WEDGED: one failure per store it holds for);
+  // empty for a condition of the runtime as a whole.
+  string store = 3;
 }
 
 // A runtime's own readiness, beside its components' ComponentReadiness
@@ -864,7 +881,21 @@ message RuntimeReadiness {
   // ready. Never RUNTIME_CONDITION_UNSPECIFIED.
   repeated RuntimeCondition conditions = 1;
   // For each condition a failure set, that failure; none for STARTING or
-  // STOPPING.
+  // STOPPING. A condition judged per store has one per store it holds for.
   repeated RuntimeFailure failures = 2;
+}
+
+// An operator's suspension of event handlers at one stream or a whole
+// aggregate (decision 14.163; docs/design/bus-interface.md §6.1), as
+// SuspensionAdminService answers it (decision 14.167). Kept as the
+// runtime's operational state, never an aggregate's event (decision
+// 14.165).
+message Suspension {
+  // The event handler suspended, by its registered name; empty: every
+  // event handler that reads `aggregate`.
+  string component = 1;
+  string aggregate = 2;
+  // The root suspended, in every edition; unset: the whole aggregate.
+  UUID root = 3;
 }
 // endregion

@@ -25,8 +25,9 @@ registers nothing: the component is its business process's.
 ## 2. ComponentService and the descriptor
 
 Every business process serves ComponentService beside its kind service
-(CommandHandlerService for an aggregate, ProcessManagerService for a
-process manager, PolicyService or ProjectorService). It never serves
+(CommandHandlerService for an aggregate and for a process manager,
+which is called on Record only (decision 14.168), PolicyService or
+ProjectorService). It never serves
 UpcasterService, and never answers COMPONENT_KIND_UPCASTER, the upcaster
 sidecar's kind (ANGZARR_REASON_DESCRIPTOR_NO_KIND).
 
@@ -50,7 +51,10 @@ address.
 The component is registered with its coordinator while the coordinator
 holds its descriptor from the business process's last successful Describe.
 "Registered", "the registration" and "the registered version" elsewhere in
-the protos mean exactly that.
+the protos mean exactly that. A component's registration with the admin
+application, which names its admin address, is another thing, always
+called the admin registration ([admin.md](admin.md) §2.2; decision
+14.167).
 
 **When.** The coordinator calls Describe when it first connects to the
 business process, and again every time its channel to the business

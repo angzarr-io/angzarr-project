@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163; the halt re-derived from its letters, decision 14.165). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163; the halt re-derived from its letters, decision 14.165; a park held in the position store, a second replay not delivered, and a process manager's refusal recorded as a fact, decision 14.168). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -46,12 +46,16 @@ ever ([command-handling.md](command-handling.md) §3; decisions 14.160 and
 
 A letter an event handler's own failure wrote may hold its handler, as
 its failure setting says ([bus-interface.md](bus-interface.md) §6;
-decision 14.163): under PARK it parks the stream it concerns, and under
-HALT, or past the park bound, it halts the handler. A replay of it
-recorded APPLIED or DUPLICATE, or its deletion, releases what it holds.
-The letters are the halt's only record: the halt itself is held in the
-runtime's memory and re-derived from them at a restart (decision
-14.165).
+decision 14.163): under PARK or HALT the coordinator parks the stream of
+the event it failed on (a refusal letter's: its trigger's stream) by a
+park mark in its position store naming the letter, written with the
+letter, and under HALT, or past the park bound, it halts the handler. The
+mark, never the letter's key or payload, is what parks the stream
+([event-receivers.md](event-receivers.md) §5; decision 14.168). A replay
+of the letter recorded APPLIED or DUPLICATE, or its deletion, removes it
+from the mark and releases what it holds. The halt itself is held in the
+runtime's memory and re-derived from the park marks at a restart
+(decisions 14.165 and 14.168).
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -180,7 +184,9 @@ statuses are transient, every other status is not.
   whose caller retries (decision 14.105);
 - the dead-letter admin's own keys (`ANGZARR_REASON_DEAD_LETTER_*`;
   decision 14.106), `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
-  included, which is a replay's why, never a letter's (decision 14.162);
+  included, which is a replay's why, never a letter's (decision 14.162),
+  and `ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE`, a replay's why too
+  (decision 14.168);
 - the readiness admin's keys, `ANGZARR_REASON_COMPONENT_NOT_FOUND` and
   `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID` (decision 14.162);
 - the admin operations' keys, `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
@@ -207,8 +213,11 @@ source_component. A letter raised again under a key already kept leaves
 the kept letter unchanged, payload, why, retry_count and occurred_at
 alike, and adds no entry. The new failure is recorded only as a replay's
 why, when a replay caused it (that replay ends FAILED); a re-raise with
-no replay behind it, such as a broker's redelivery of an event already
-dead-lettered, changes nothing. Once a letter is deleted its key
+no replay behind it, such as a client's resend of an asynchronous
+command that failed, changes nothing. An event already dead-lettered is
+never handed to its receiver again outside a replay (its stream parked,
+or its position past it), so it raises nothing
+([event-receivers.md](event-receivers.md) §2). Once a letter is deleted its key
 is free, and the same failure raised again is kept anew. A replay keeps the original
 id, correlation_id and provenance: it is a redelivery of the same
 message, never a new command, so deduplication answers it DUPLICATE if
@@ -239,8 +248,9 @@ the original did apply after all.
   rejected_refusal        re-delivered to the one policy or process manager
                           that failed (source_component) through its
                           ReactToRefusal, handed the RefusedCommand as it
-                          was (a process manager's with its instance's
-                          history loaded afresh), so the callback that
+                          was (a process manager's recorded again as the
+                          fact RecordRefusal, its instance's stream loaded
+                          afresh; decision 14.168), so the callback that
                           failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
                           so a replay sends nothing twice. One whose
@@ -254,6 +264,30 @@ the original did apply after all.
                           is the only way to clear it (decision 14.160).
 ```
 
+
+A letter is replayed at most once to a result: once a replay of it is
+recorded APPLIED or DUPLICATE, a further ReplayDeadLetter of it delivers
+nothing and is recorded DUPLICATE, a no-op with a recorded outcome
+(decision 14.168). For a letter an event receiver failed on
+(rejected_events, rejected_refusal) the replay's record is written in the
+write of the step it replays, beside the receiver's positions
+([event-receivers.md](event-receivers.md) §4); a command or fact letter's
+destination deduplicates the resend by its id as well. A letter whose
+event is below its receiver's position (written under SKIP, or after an
+outbox write) is never handed back at its sequence: its replay is
+RESEQUENCED, validated against the receiver's current state and
+reattempted on it, a policy's, a process manager's and a projector's
+that declares accepts_resequenced; any other projector's is recorded
+FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE. Each carries the warning
+REPLAY_WARNING_RESEQUENCED, and one whose stream another letter parks is
+held PENDING until that stream is released
+([event-receivers.md](event-receivers.md) §4.1 and §4.2).
+
+A letter whose source_component_kind is COMPONENT_KIND_UNSPECIFIED names
+no kind any running component has, so its replay finds no receiver: it is
+recorded FAILED, ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN its why, as
+for a component no longer running (decision 14.168, reading 14.167
+literally).
 
 ## 8. What a letter counts against: readiness
 

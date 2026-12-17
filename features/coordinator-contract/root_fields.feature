@@ -12,7 +12,7 @@ Feature: Root fields - an input whose type names its stream lands on that stream
 
   Background:
     Given an "inventory" aggregate whose command ReserveStock marks its string field "sku" (root)
-    And its fact StockCounted marks its io.angzarr.v1.UUID field "bin" (root)
+    And its fact RecordStockCount marks its io.angzarr.v1.UUID field "bin" (root)
 
   @root_field
   @C-1104
@@ -33,7 +33,7 @@ Feature: Root fields - an input whose type names its stream lands on that stream
       | input                                   | root                                    | rpc    | type         | key                                    |
       | a ReserveStock with sku "SKU-42"         | compute_root("inventory", "SKU-7")      | Handle | ReserveStock | "SKU-42"                               |
       | a ReserveStock with sku ""               | compute_root("inventory", "SKU-42")     | Handle | ReserveStock | ""                                     |
-      | a StockCounted with bin "0192a6b0-0000-7000-8000-000000000070" | "0192a6b0-0000-7000-8000-000000000071" | Record | StockCounted | "0192a6b0-0000-7000-8000-000000000070" |
+      | a RecordStockCount with bin "0192a6b0-0000-7000-8000-000000000070" | "0192a6b0-0000-7000-8000-000000000071" | Record | RecordStockCount | "0192a6b0-0000-7000-8000-000000000070" |
 
   @root_field
   @C-1106

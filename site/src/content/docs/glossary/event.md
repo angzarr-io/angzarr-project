@@ -23,11 +23,11 @@ Events evolve by adding fields; a field's meaning never changes, and readers ign
 
 | Aspect | Event | Command | Fact |
 |--------|-------|---------|------|
-| Tense | Past | Imperative | Past |
+| Tense | Past | Imperative | Imperative: a request to record (`Record<Something>`) |
 | Persisted | Yes | No (transient) | No: the events its handler records are |
 | Sequenced | Yes | Optional expected sequence | Never: appended at the loaded head |
 | Rejectable | No | Yes | No |
-| Example | `OrderCreated` | `CreateOrder` | `PaymentReceived` (from Stripe) |
+| Example | `OrderCreated` | `CreateOrder` | `RecordPayment` (from Stripe), recorded as `PaymentRecorded` |
 
 ## In Angzarr
 

@@ -550,11 +550,11 @@ An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is 
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy or a process manager) answered an output, or a process manager an event, whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For ReactToRefusal the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
+An event handler (`component`, a policy or a process manager) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and its own events name no cause (decision 14.168). INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
-A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's book is dead-lettered as rejected_events, alerted, its position following its failure setting (on_handler_failure; decision 14.163).
+A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's trigger is dead-lettered as rejected_events, alerted, its position following its failure setting (on_handler_failure; decision 14.163).
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
@@ -952,6 +952,42 @@ missing or malformed: no component, no scope, a stream with no aggregate
 or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5 and
 §6). INVALID_ARGUMENT. Never a dead letter's reason. Decision 14.166.
 
+### 10.69 `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`
+
+SuspendStream, SuspendAggregate or ResumeSuspension given a request
+field (`field`, its name) missing or malformed: no aggregate, a
+SuspendStream with no root, a root not 16 bytes, a component set but
+empty ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
+letter's reason. Decision 14.167.
+
+### 10.70 `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
+
+Republish given a request field (`field`, its name) missing or
+malformed: no aggregate, no `from_sequence`, a root not 16 bytes, an
+edition set but empty, a `to_sequence` below `from_sequence`
+([admin.md](admin.md) §5). INVALID_ARGUMENT. Never a dead letter's
+reason. Decision 14.167.
+
+### 10.71 `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED`
+
+Republish of an aggregate (`aggregate`) whose events the runtime does
+not own: a distributed coordinator of another aggregate, or an
+aggregate angzarr-embedded's application does not register
+([admin.md](admin.md) §5). FAILED_PRECONDITION: republish at the
+aggregate's own coordinator. Never a dead letter's reason. Decision
+14.167.
+
+### 10.72 `ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE`
+
+A replay of a letter whose event lies below its receiver's (`component`)
+position on `stream` that cannot be resequenced
+([event-receivers.md](event-receivers.md) §4.1): `check` is "projector"
+(a projector that does not declare accepts_resequenced) or "purged" (the
+stream was purged past the event). A stream parked by another letter
+fails nothing: the replay is held PENDING (§4.2 there). FAILED_PRECONDITION:
+the replay is recorded FAILED with it as its why, nothing is delivered,
+and the letter stays. Never a dead letter's reason. Decision 14.168.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
@@ -1030,7 +1066,10 @@ bytes (decision 14.157).
 
 DistributedReason (decision 14.64): what only a distributed coordinator
 raises, for registration by Describe, a standalone query server and the
-bus's claim check, and for DlqAdminService.
+bus's claim check, and for DlqAdminService; and what the admin
+application raises (§12.5 to §12.10, decision 14.167), before it
+forwards anything: a forwarded call's own failure comes back as the
+component answered it.
 
 ### 12.1 `DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED`
 
@@ -1071,6 +1110,52 @@ for it filled and it was dropped. No args. The call ends
 RESOURCE_EXHAUSTED. Class: by its status. The drop is lossless: the
 subscriber subscribes again from its own cursors. Not a dead letter's
 reason: nothing is queued for a subscriber. (Decision 14.134.)
+
+### 12.5 `DISTRIBUTED_REASON_ADMIN_TARGET_MISSING`
+
+A human's admin call to the admin application whose metadata names no
+component (`angzarr-admin-component`; [admin.md](admin.md) §2.5). No
+args. INVALID_ARGUMENT; nothing is forwarded. (Decision 14.167.)
+
+### 12.6 `DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED`
+
+An admin call naming a component (`component`) of which the admin
+application holds no live admin registration, or no live instance of
+the id named: never registered, found lost by its liveness ([liveness.md](liveness.md); a lease expired, by default), or deregistered
+([admin.md](admin.md) §2.4 and §2.5). NOT_FOUND; nothing is forwarded.
+(Decision 14.167.)
+
+### 12.7 `DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED`
+
+An admin call to a service (`service`, its fully-qualified name) that no
+live instance of the component (`component`) serves, as reflection
+answered when each registered ([admin.md](admin.md) §2.3 and §2.5).
+UNIMPLEMENTED; nothing is forwarded. (Decision 14.167.)
+
+### 12.8 `DISTRIBUTED_REASON_ADMIN_TARGET_UNREACHABLE`
+
+An admin call that no live instance of the component (`component`) took
+at its admin address: each was unavailable before the call was
+delivered ([admin.md](admin.md) §2.5). UNAVAILABLE, retryable: the call
+was not delivered, so it may be sent again. A call delivered and then
+failed is answered as the component failed it, never this key.
+(Decision 14.167.)
+
+### 12.9 `DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID`
+
+A RegisterAdmin request field (`field`, its name) missing or malformed:
+no component, a kind unspecified or an upcaster's, an admin address that
+is no gRPC target, an instance not 16 bytes, or a kind unlike the
+component's other live instances' ([admin.md](admin.md) §2.2).
+INVALID_ARGUMENT; nothing is registered. (Decision 14.167.)
+
+### 12.10 `DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED`
+
+A RegisterAdmin of a component (`component`) whose admin address
+(`admin_address`) did not answer gRPC server reflection's
+`list_services` ([admin.md](admin.md) §2.3). UNAVAILABLE, retryable:
+nothing is registered, and the instance registers again at its next
+heartbeat ([liveness.md](liveness.md) §2). (Decision 14.167.)
 
 ## 13. Core keys raised by the generator
 
