@@ -78,7 +78,7 @@ is recorded once, below.
   `recorded_at` and `rules_version`. There is no actor (who-did-it goes to
   security logs in both), no origin beyond a fact's, no base sequence, and no copy of a
   reaction command's `causation_id`.
-- **Reactor re-runs** (pass 13): the same derivation, with no
+- **Event handler re-runs** (pass 13): the same derivation, with no
   `rules_version` in it, so a re-run dedupes in angzarr-embedded too, and repairs are
   new commands (decision 13.4).
 - **The same pipeline order** (`docs/design/pipeline.md` §2): validate,

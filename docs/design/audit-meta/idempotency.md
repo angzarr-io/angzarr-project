@@ -72,7 +72,7 @@ model, with the message-id convention of the messaging inboxes.
 | `HandleAsync` and DLQ replay | The id is assigned before enqueueing (and stored with the dead letter), so queue redelivery and replay are deduplicated. A client-supplied id is no longer required; the caller supplies one only to make its *own* retries safe. |
 | Retention | **None. Dedup is forever**: the events are permanent, so a command id that applied to a stream never applies to it again. |
 | PM process events (pass 13, revised in pass 14) | A PM is a domain (decision 14.31, superseding 13.2): its events are its commands' and facts' events, with `causation.command_id`, deduplicated like any domain's. A saga's refusal fact takes the refused command's own id (decision 14.31), so a re-run refused again is deduplicated too; that id is never applied in the refusing stream. There is no trigger lookup and no `triggering_event`. |
-| Reactor re-runs (pass 13) | Same trigger, component and index give the same id, whatever the reactor's rules version, so a re-run always deduplicates. Repairs are new commands. See [Reactor re-runs](#reactor-re-runs). |
+| Event handler re-runs (pass 13) | Same trigger, component and index give the same id, whatever the event handler's rules version, so a re-run always deduplicates. Repairs are new commands. See [Event handler re-runs](#event-handler-re-runs). |
 
 ### Accepted costs
 
@@ -129,19 +129,19 @@ These are the user's, and they are deliberate:
   attempt, unless the DLQ deduplicates entries per command id (backlog
   CI-8).
 
-## Reactor re-runs
+## Event handler re-runs
 
 Decided in pass 13 (decision 13.4; review finding T8).
 
 **What deduplicates.** A reaction command's id is UUIDv5 of (trigger,
-component, index) and nothing else: not the reactor's `rules_version`, not
-its code. A reactor run again over a trigger it already handled (a
+component, index) and nothing else: not the event handler's `rules_version`, not
+its code. An event handler run again over a trigger it already handled (a
 checkpoint reset) emits the same ids, so every destination answers
 DUPLICATE with the events the first run produced, a process manager
 included; a command refused again yields a refusal fact with the same id
 (the refused command's), which
 the saga's source answers DUPLICATE (decision 14.31). This holds
-even if the reactor's code changed in between and would now emit different
+even if the event handler's code changed in between and would now emit different
 commands: that is the "reused id with a different payload" cost, applied to
 reactions, and it is deliberate.
 
@@ -152,20 +152,20 @@ buggy-era events stay where they are, append-only.
 **Checkpoint resets are for recovery only**: re-delivering triggers whose
 output never reached the outbox. They are not a repair tool.
 
-**Repairs are new commands.** To fix what a buggy reactor did, issue NEW
+**Repairs are new commands.** To fix what a buggy event handler did, issue NEW
 commands, with new command ids, that make the corrections (or re-drive the
-fixed reactor over the affected triggers). Their ids are new, so they
+fixed event handler over the affected triggers). Their ids are new, so they
 apply, and their events append after the buggy-era ones, with later
 sequence numbers; projections and readers see the correction as what it
 is. The framework will ship standard re-drive commands for this (backlog
 RD-1); until then they are ordinary client commands.
 
-**Considered and dropped**: a per-reactor switch putting `rules_version`
+**Considered and dropped**: a per-handler switch putting `rules_version`
 into the derivation, so a re-run after a version bump would apply. It made
 toggling the switch or bumping a version silently change every later id,
 and turned a reset into an unrecorded repair.
 
-The developer guide's "Re-running reactors" section
+The developer guide's "Re-running event handlers" section
 ([state-and-conflicts.md](../../guide/state-and-conflicts.md)) gives the
 procedure and the risks.
 

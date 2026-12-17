@@ -1,5 +1,9 @@
 # Critical review: source record
 
+> **"Reactor" here means any event handler:** read "event handler", the
+> umbrella term. "Reactor" names one kind, the event handler that may do
+> I/O ([reactors.md](../reactors.md); decision 14.173).
+
 Status: source record of the independent critical review of `feat/audit-meta` at 8a803c9
 (2026-10-16). It is condensed from the reviewer's report by the coordinating session; the findings,
 evidence pointers and recommendations are unchanged. `critical-review.md` tracks each finding's

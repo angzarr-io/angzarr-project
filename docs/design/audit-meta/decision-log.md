@@ -28,6 +28,12 @@
 > letter is replayed or deleted; HALT is new. The entries keep their
 > text.
 
+> **Renamed by 14.173 (2026-12-17):** where an entry below
+> says "reactor" for any event handler (a policy, a process manager, a
+> projector; 5.6, 13.4 and others), read "event handler", the umbrella
+> term. "Reactor" names one kind, the event handler that may do I/O
+> ([reactors.md](../reactors.md)). The entries keep their text.
+
 Part of the [audit-meta design record](../audit-meta-followups.md).
 
 Each entry gives the decision, why it was made, the cost accepted with it,
@@ -9806,3 +9812,172 @@ constraints as relayed on 2026-12-16, not quoted.
     `readiness-admin.md` §6. Scenarios C-1283 and C-1284.
 
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
+
+**14.173 Two component kinds: the reactor and the ingester (draft).**
+The owner's rulings, 2026-12-17, with the survey of other tools
+(`component-survey/survey.md`, angzarr-logs). The rest of this entry is
+the rulings as relayed, not quoted, and the draft's choices beyond them,
+each an open question below, its recommendation applied.
+
+- **The reactor: an event handler that may do I/O.** Woken by angzarr
+  events, never by polling; delivered at least once. It may do I/O
+  (files, processes, outside services, reading projections), which
+  aggregates (which may read an outside system, never write it),
+  policies and projectors may not. It feeds results back ONLY as
+  commands and facts through its coordinator, each keyed by its reaction
+  id (trigger, component, output index), so a resend is a duplicate; it
+  never writes state directly. Beside it: a POLICY is the pure rule
+  (events to commands and facts for one aggregate, no I/O); a PROCESS
+  MANAGER keeps event-sourced state; a PROJECTOR folds events into
+  outside output and sends nothing.
+- **The verdict.** Before EVERY effect, the coordinator takes a verdict
+  on the trigger, handing it the trigger and its stable key. Two values:
+  DELIVER (run the effect) and SKIP (the effect is already applied: do
+  not run it; the trigger is handled, and the outputs the verdict
+  carries are sent under their usual keys). No third value: "cannot
+  tell" is the author's choice, DELIVER where the effect tolerates
+  repetition (an idempotency key passed to the outside system), SKIP for
+  at most once. A verdict that FAILS (the outside system unreachable) is
+  an ordinary failure under the reactor's failure setting; a verdict
+  neither value is its bug, INTERNAL
+  `ANGZARR_REASON_REACTOR_VERDICT_INVALID`. Nothing is guessed silently.
+- **The verdict is opt-in, one step.** A reactor that declares every
+  effect idempotent (`ReactorDecl.idempotent`, copied into
+  `ReactorDescriptor.idempotent`) implements no verdict capability: no
+  Verdict method, trait or interface. The delivery path has one verdict
+  step; the declaration selects who answers it. Declared idempotent, the
+  coordinator answers DELIVER itself, in place of
+  `ReactorService.Verdict`: no call, no round trip, no latency, and every
+  delivery, a redelivery included, runs the effect. Otherwise it calls
+  Verdict. The declaration is the kind's arm of the component options,
+  as `ProjectorDecl.keeps_position` is: never a host setting.
+- **No "started" mark.** Nothing is written before the effect: the one
+  write is the step's write after it, the outputs into the outbox with
+  the position past the trigger. A crash between the effect and that
+  write hands the trigger again, and the verdict is taken again.
+- **Private state.** A reactor's in-memory state is its own, rebuildable,
+  never snapshotted and never handed to another component. Rebuilding it
+  NEVER re-runs I/O: only a new or redelivered trigger does work, since
+  its coordinator hands it only what its position has not passed.
+- **The name.** "Reactor" names this kind alone. Where the spec used it
+  loosely for any event handler (5.6, 13.4, the developer guide's §9 and
+  the idempotency record among others), it reads "event handler", the
+  normative umbrella term (the banner at the head of this log; the
+  guide, `idempotency.md` and `audit-meta-followups.md` reworded; the
+  backlog, the critical review's source and the blackjack rulings note
+  bannered).
+- **The ingester: the inbound mirror of a projector.** Woken by an
+  OUTSIDE feed, not by angzarr events. It keeps its own position in that
+  feed, and angzarr asks it where it is with decision 14.172's contract
+  (a projector keeping its own position): `IngesterService.Positions` and
+  `Advance` mirror `ProjectorService.Positions` and `Advance`, a feed in
+  a stream's place and an opaque `FeedCursor` in a sequence's, the
+  store's identity carried as there; the position faults are the same
+  keys. It turns outside records into FACTS only, each keyed by the
+  record's own id (`FactOrigin.external_id`, the fact_id derived from
+  it), so a re-read is a duplicate. It sends no command: a fact is the
+  kind that crosses a boundary and is always accepted. Its failure
+  setting is every handler's.
+- **The coordinator pulls from an ingester** (gRPC, `IngesterService.Read`).
+  Why: the host owns every connection (inversion of control). It hands
+  the ingester's business process its feed's client and the coordinator
+  its channel to that business process, as for every component; the
+  coordinator is then the gRPC client of the ingester as of every
+  component service, holding the retry policy, the failure setting and
+  the position asks. Read returns when the feed has records, so the feed
+  wakes it, and angzarr never polls. Not push (the ingester calling a
+  coordinator service): the business process would hold a client to
+  angzarr, handle its failures beside the coordinator's, and could not be
+  asked its position before anything was read.
+- **Not one kind for both**: a reactor is woken by angzarr's events and
+  runs an effect outside; an ingester is woken from outside and runs
+  none. Not "translation" for the ingester: the policies page uses it for
+  a policy.
+- **Open questions (not ruled; the draft takes the recommended side).**
+  - **Q1. The verdict's default.** `idempotent` unset asks the verdict.
+    (a) Unset asks (the draft). (b) Unset is idempotent, a reactor opting
+    in to a verdict. Recommendation: (a): claiming idempotence is the
+    author's explicit statement, and the default never runs an effect
+    twice without asking.
+  - **Q2. One trigger per effect.** React is handed one stored event
+    (every part of a split one), a book of several handed one at a time.
+    (a) One (the draft). (b) A book, verdicts per event inside it.
+    Recommendation: (a): a verdict and an effect are one trigger's.
+  - **Q3. The trigger's key.** UUIDv5 under `ANGZARR_COMMAND_NAMESPACE`
+    of the reaction-id name with no index netstring (identity-and-streams.md
+    §3.2); a refusal's, §3.3's refusal name with no index. It never
+    equals an output's id (one netstring fewer). It is the form a process
+    manager's wrapped fact takes; component names are unique, so the
+    two never coincide. (a) This. (b) A fourth namespace.
+    Recommendation: (a).
+  - **Q4. The refusal callback is an effect.**
+    `ReactorService.ReactToRefusal` exists, as a policy's does, and the
+    verdict is taken before it (`VerdictRequest.cause` a trigger or a
+    refusal). (a) This. (b) A pure callback, answering outputs only, with
+    no I/O and no verdict. Recommendation: (a): a compensation for a
+    refused command may need the outside system (a refund).
+  - **Q5. A reactor sends to any aggregate**, its sends naming each
+    type, each to the aggregate its type's declaration names, as a
+    process manager's; no output_aggregate. Recommendation: keep.
+  - **Q6. SKIP's outputs travel in the verdict's answer**
+    (`VerdictResponse.outputs`), never with DELIVER. Recommendation: keep:
+    one call, and the outputs of an applied effect are the verdict's
+    knowledge.
+  - **Q7. A reason key for an invalid verdict**,
+    `ANGZARR_REASON_REACTOR_VERDICT_INVALID` (116, INTERNAL), rather than
+    `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`. Recommendation: keep: the
+    operator sees which rule was broken.
+  - **Q8. Read is unary**, answered when the feed has records or empty at
+    the call's deadline, one call in flight per feed. (a) Unary (the
+    draft). (b) Server-streaming. Recommendation: (a): every component
+    RPC is unary, and every transport (in process, a child's socket, the
+    network) carries it as is.
+  - **Q9. The ingester's position RPCs.** Positions (every feed, no
+    batch asked) and Advance only; no ListPositions (its feeds are few)
+    and no Clear (a re-read records nothing twice; an ingester that
+    clears itself answers its feeds unset). Recommendation: keep.
+  - **Q10. The unanswered key.** An ingester that cannot answer
+    Positions is `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, whose name
+    says projector. (a) Reuse it (the draft). (b) A new key. Renaming is a
+    JSON break. Recommendation: (a), renamed at the next renumbering
+    review.
+  - **Q11. An ingester's park mark** is its record in the position store
+    under the feed's name, holding no position, with the failing record's
+    `after` cursor, which a deleted letter advances past.
+    Recommendation: keep.
+  - **Q12. Ingested facts' stamps.** Edition main; FactOrigin's
+    description the ingester's name; the record's id used verbatim, never
+    prefixed by the coordinator (an ingester whose ids may collide with
+    another source's prefixes them, identity-and-streams.md §6.4).
+    Recommendation: keep.
+  - **Q13. In angzarr-embedded an ingester runs served only**: a driven
+    hub runs on a caller's call, and no call reads a feed.
+    Recommendation: keep.
+- Cost: every client library adds `ReactorService` (Verdict only for a
+  reactor not declared idempotent) and `IngesterService`; every runtime
+  adds the reactor's step (a verdict before each effect, one trigger at a
+  time) and the ingester's read loop with its position asks; the
+  generator two kind arms. A reactor not declared idempotent costs a
+  round trip per effect.
+- Aligns with: Spatie's and Cratis Chronicle's reactors and Propulsion's
+  reactor (effectful handlers of the system's own events), Temporal's
+  activity for the effect's role; Chronicle re-runs its reactors and
+  requires idempotence, Spatie never replays them, and angzarr hands a
+  reactor only what it has not handled and takes a verdict before each
+  effect. The ingester: Propulsion's ingester, Event Modeling's
+  translation pattern and DDD's anti-corruption layer.
+- Consequences in the spec: `types.proto` (`COMPONENT_KIND_REACTOR` 6,
+  `COMPONENT_KIND_INGESTER` 7, `ComponentDescriptor.reactor` 8 and
+  `.ingester` 9, `ReactorDescriptor`, `IngesterDescriptor`),
+  `options.proto` (`ComponentOptions.reactor` 6 and `.ingester` 7,
+  `ReactorDecl`, `IngesterDecl`), `component/v1/reactor.proto` (new:
+  `ReactorService` Verdict, React and ReactToRefusal; `ReactorTrigger`,
+  `ReactorRefusal`, `VerdictRequest`, `VerdictResponse`, `ReactorVerdict`),
+  `component/v1/ingester.proto` (new: `IngesterService` Read, Positions
+  and Advance, with their messages), `reasons.proto` key 116 with its
+  en-US message, all additive; `reactors.md` and `ingesters.md` (new),
+  `component-descriptors.md` §3 and §4, `component-options.md` §1, §3, §4
+  and §10, `event-receivers.md` (§6.4 new), `handler-contract.md` §1,
+  `reason-keys.md` §10.77, the README. Scenarios C-1289 to C-1296
+  (`reactor_delivery.feature`, new) and C-1297 to C-1301
+  (`ingester_delivery.feature`, new); none rewritten or retired.

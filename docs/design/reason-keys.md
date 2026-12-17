@@ -1030,6 +1030,16 @@ write. FAILED_PRECONDITION. The coordinator handles it as its own
 conflict: the stream is left owed and the fault reported. Answered to
 `Project`, it is the projector's failure, as any. Decision 14.172.
 
+### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
+
+A reactor (`component`) answered ReactorService.Verdict with no verdict
+(REACTOR_VERDICT_UNSPECIFIED), or with outputs beside DELIVER
+(`verdict`, the value it answered; [reactors.md](reactors.md) §3).
+INTERNAL: the reactor's bug. Nothing is guessed: the effect is not run,
+and the trigger is dead-lettered and follows the reactor's failure
+setting. Never raised for a reactor declared idempotent, whose verdict
+its coordinator answers. Decision 14.173.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

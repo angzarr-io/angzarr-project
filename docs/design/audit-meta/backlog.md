@@ -1,5 +1,9 @@
 # Code follow-up backlog (passes 1–14)
 
+> **"Reactor" here means any event handler:** read "event handler", the
+> umbrella term. "Reactor" names one kind, the event handler that may do
+> I/O ([reactors.md](../reactors.md); decision 14.173).
+
 Part of the [audit-meta design record](../audit-meta-followups.md).
 
 The `feat/audit-meta` passes (1–14) changed only the protos, the

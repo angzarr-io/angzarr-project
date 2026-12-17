@@ -22,10 +22,10 @@ deleted outright, with no `reserved` statements.
 | [audit-meta/decision-log.md](audit-meta/decision-log.md) | Every decision of passes 1–14: why, the accepted cost, and the standard it aligns with, with superseded entries marked. Also the corrections (Event Modeling, KurrentDB, Axon). |
 | [audit-meta/critical-review-source.md](audit-meta/critical-review-source.md) | The post-pass-4 critical review's own record (authoritative for the findings' content). |
 | [audit-meta/critical-review.md](audit-meta/critical-review.md) | The status of each review finding: W1–W14, D1–D11, FINE and angzarr-embedded fitness, with where each was resolved; and the illuminated review's findings decided in passes 12 and 13 (T3–T8, T13, CH1, SG3, PM2). |
-| [audit-meta/idempotency.md](audit-meta/idempotency.md) | The idempotency research (a comparison table) and the chosen design since pass 12: one `command_id` per command, deduplicated on the events, with its accepted costs; PM process events deduplicated as facts' events (pass 14; on their trigger in pass 13), and reactor re-runs (pass 13); the superseded key-store design in brief. |
+| [audit-meta/idempotency.md](audit-meta/idempotency.md) | The idempotency research (a comparison table) and the chosen design since pass 12: one `command_id` per command, deduplicated on the events, with its accepted costs; PM process events deduplicated as facts' events (pass 14; on their trigger in pass 13), and event handler re-runs (pass 13); the superseded key-store design in brief. |
 | [audit-meta/backlog.md](audit-meta/backlog.md) | **The code follow-up backlog**, by workstream with a by-repo index. 114 open items, each with what, why, and what settles it; items closed by passes 12 and 13 are kept in place with their disposition. |
 | [audit-meta/annals-divergence.md](audit-meta/annals-divergence.md) | Why angzarr-embedded keeps an in-process chain, and what it does and does not need as a result (no claims); its runtime divergences themselves are angzarr-embedded's runner tags, pointed to from here. Also where angzarr-embedded matches angzarr: the proto types themselves, `EventMeta`, command ids and dedup on events, the pipeline order, conflict units with COMMUTATIVE the default in both. |
-| [../guide/state-and-conflicts.md](../guide/state-and-conflicts.md) | **Developer guide** (pass 12): custom options, the `(state)` option, marking conflict units, how COMMUTATIVE resolves and its risks, the generator's warnings and errors, the build setup, registration, versioning commands, and (pass 13) re-running reactors. |
+| [../guide/state-and-conflicts.md](../guide/state-and-conflicts.md) | **Developer guide** (pass 12): custom options, the `(state)` option, marking conflict units, how COMMUTATIVE resolves and its risks, the generator's warnings and errors, the build setup, registration, versioning commands, and (pass 13) re-running event handlers. |
 
 ## Passes
 
@@ -44,7 +44,7 @@ deleted outright, with no `reserved` statements.
 - **Pass 5** (b5a4da8): the critical review's fixes. Each item below is
   recorded in the decision log.
   - The idempotency claim model, and `IdempotencyClaim`.
-  - The transient reactor outbox.
+  - The transient outbox.
   - Reaction provenance stamping, and correlation that is never empty.
   - Business output as payloads only.
   - `ComponentDescriptor.rules_version`.
@@ -194,7 +194,7 @@ deleted outright, with no `reserved` statements.
     on `CommandPage.causation_id` (transport and trace metadata) and goes
     to OpenTelemetry traces. Forward causation from `CorrelationQuery` is
     exact for process events, by correlation for reaction commands' events.
-  - **Reactor re-runs: no switch.** Reaction ids never include the rules
+  - **Event handler re-runs: no switch.** Reaction ids never include the rules
     version, so re-runs dedupe; checkpoint resets are for recovery; repairs
     are new commands; standard re-drive commands are backlog RD-1.
   - **No reacting-component field**: source control says what makes what.
@@ -328,7 +328,7 @@ markers can go wrong.
 - **Request-origin idempotency** (pass 5): a key store; replaced in pass 12
   by one `command_id` per command, deduplicated on the events. See
   [idempotency.md](audit-meta/idempotency.md).
-- **Reactor nondeterminism** (pass 5): a transient outbox for all reactors,
+- **Event handler nondeterminism** (pass 5): a transient outbox for all event handlers,
   with no purity contract. Since 14.31 the outbox is one kind-agnostic
   capability, for any component whose output leaves its own stream; today
   that is the saga, and a PM, whose only output is its own events and
@@ -396,7 +396,7 @@ markers can go wrong.
   13.2).
 - **Causation on events** (pass 13): only the direct cause; a reaction
   command's trigger goes to traces, not events (decision 13.3).
-- **Reactor re-runs** (pass 13, T8): no switch; same ids always dedupe;
+- **Event handler re-runs** (pass 13, T8): no switch; same ids always dedupe;
   repairs are new commands (decision 13.4).
 - **Hard rejections of PM commands** (pass 14): dissolved; a PM sends no
   commands (decision 14.31). The saga carrying a PM's step handles a hard

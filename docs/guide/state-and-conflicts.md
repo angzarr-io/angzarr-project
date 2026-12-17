@@ -4,7 +4,7 @@ This guide is for anyone writing an aggregate on angzarr (or
 angzarr-embedded). It explains what your handler sees, why it always
 decides on the current state, what happens when two writers race for one
 stream, and how a stale command is judged by its conflict mode.
-Its last sections cover versioning commands and re-running reactors after
+Its last sections cover versioning commands and re-running event handlers after
 a bug fix.
 
 The normative text lives in the design docs and the protos:
@@ -39,7 +39,7 @@ owner's CQRS principles rulings of 2026-12-10 (P1).
 6. [What your handler returns: Emit, the state and the rules version](#6-what-your-handler-returns-emit-the-state-and-the-rules-version)
 7. [Snapshots](#7-snapshots)
 8. [Versioning commands](#8-versioning-commands)
-9. [Re-running reactors](#9-re-running-reactors)
+9. [Re-running event handlers](#9-re-running-event-handlers)
 10. [What an event carries: intent plus result](#10-what-an-event-carries-intent-plus-result)
 
 ## 1. What your handler is handed
@@ -140,7 +140,7 @@ Three consequences:
   no refusal callback ever sees it. A `HandleAsync` command so answered is
   dead-lettered with it as the dead letter's reason, and alerted.
 
-Event handlers' outputs carry no `Handling` (a reactor never saw the
+Event handlers' outputs carry no `Handling` (an event handler never saw the
 destination's state), so they are never stale; they are appended at the
 head the destination loaded.
 
@@ -327,12 +327,12 @@ preference:
 Event upcasting has none of these caveats. Stored events never go away, so
 their upcasters are permanent.
 
-## 9. Re-running reactors
+## 9. Re-running event handlers
 
 You shipped a policy with a bug, fixed it, and released a new build (so a
 new `rules_version`, which is the build's version). The events it caused
-are wrong. Re-running the reactor will **not** fix them, by design. The
-normative text is `docs/design/identity-and-streams.md` §7.4 (Reactor
+are wrong. Re-running the policy will **not** fix them, by design. The
+normative text is `docs/design/identity-and-streams.md` §7.4 (Handler
 re-runs); the reasoning is decision 13.4 and
 `docs/design/audit-meta/idempotency.md`.
 
@@ -367,8 +367,8 @@ position store). Do not use them to repair.
 3. Send it as NEW commands, each with a fresh `command_id` (let the SDK or
    coordinator mint it). New ids apply; their events append after the old
    ones, with later sequence numbers, and projections see the correction.
-4. Where the fix is "run the corrected reactor over these triggers", use a
-   re-drive: a new command whose events the fixed reactor reacts to.
+4. Where the fix is "run the corrected policy over these triggers", use a
+   re-drive: a new command whose events the fixed policy reacts to.
    angzarr will ship standard re-drive commands for this (backlog RD-1);
    until then, define one in your aggregate.
 
@@ -380,7 +380,7 @@ position store). Do not use them to repair.
   correction one id and reuse it on retry, or a retried repair applies
   twice.
 - **Readers of the old events.** Projections, external sinks and other
-  reactors have already seen the buggy events. A correction must make sense
+  event handlers have already seen the buggy events. A correction must make sense
   to them as a new fact, which is why compensating commands are usually
   better than replays.
 - **Reaction ids are frozen.** Never rename a policy's registered name to

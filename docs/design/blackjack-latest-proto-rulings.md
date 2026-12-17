@@ -1,5 +1,9 @@
 # Blackjack on the latest proto: rulings needed
 
+> **"Reactor" here means any event handler:** read "event handler", the
+> umbrella term. "Reactor" names one kind, the event handler that may do
+> I/O ([reactors.md](reactors.md); decision 14.173).
+
 **Status:** open, 2026-10-19. Each item below waits on an owner ruling.
 
 > **Renamed by decision 14.38 (2026-10-28):** the aggregate this note calls

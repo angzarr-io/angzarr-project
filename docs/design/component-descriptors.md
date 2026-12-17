@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168 and 14.170). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170 and 14.173). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -96,6 +96,18 @@ state's type_name, a process manager's starting_types), never a type URL
   only when it is set is a replay of its letter below its position handed
   to it, resequenced (decision 14.168;
   [event-receivers.md](event-receivers.md) §4.1).
+- **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
+  handler that may do I/O. Its input_aggregates are derived from the
+  events it names, as a projector's. Its sends are as a process
+  manager's: commands and facts, each to the aggregate its type's
+  declaration names. idempotent is copied from ReactorDecl.idempotent:
+  set, its coordinator answers the verdict DELIVER itself, in place of
+  ReactorService.Verdict, and never calls it
+  ([reactors.md](reactors.md) §3).
+- **Ingester** (decision 14.173; [ingesters.md](ingesters.md)): woken by
+  an outside feed, so it has no sources. Its sends are the facts it may
+  record, facts only, each to the aggregate its type's declaration names.
+  It keeps its own position in its feeds, always: nothing declares it.
 - **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
   process's. Its name is its component's; its aggregate is the one it
   upcasts for; its rules are each the type it takes and the types it may
@@ -123,12 +135,15 @@ that has:
 - an aggregate or a process manager with no aggregate
   (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`). One with no state is not
   refused: it declares none, and is never snapshotted (decision 14.170);
-- an event handler (a policy, a process manager, a projector) with no
-  source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
+- an event handler (a policy, a process manager, a projector, a
+  reactor) with no source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
   14.101, one rule, the coordinator's; for a projector also decision
   14.55);
 - a policy with no output_aggregate
   (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`);
+- an ingester whose sends name a command
+  (`ANGZARR_REASON_UNDECLARED_OUTPUT`, `output_type` the command):
+  an ingester records facts only (decision 14.173);
 - a kind its coordinator does not take from the peer that answered: from
   a business process, COMPONENT_KIND_UPCASTER; from an upcaster sidecar,
   any other (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`, as an unset kind);
@@ -178,8 +193,11 @@ an event handler's position does after its bug. The checks:
     ANGZARR_REASON_UNDECLARED_EVENT (component, input_type, event_type);
   - a refusal a command's refuses does not list:
     ANGZARR_REASON_UNDECLARED_REFUSAL (command_type, refusal_type);
-  - an output an event handler's sends does not list:
-    ANGZARR_REASON_UNDECLARED_OUTPUT (component, output_type).
+  - an output an event handler's or an ingester's sends does not list,
+    or an ingester's output that is not a fact:
+    ANGZARR_REASON_UNDECLARED_OUTPUT (component, output_type);
+  - a reactor's verdict unset, or DELIVER with outputs:
+    ANGZARR_REASON_REACTOR_VERDICT_INVALID (component, verdict).
 ```
 
 The answer's rules_version is compared FIRST: the declarations belong to

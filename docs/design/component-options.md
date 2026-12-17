@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168 and 14.170). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170 and 14.173). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -10,9 +10,11 @@ generator holds a descriptor set to. The refusal path at run time is
 
 ## 1. The annotations are the declaration
 
-A component (aggregate, policy, process manager, projector) is declared by
+A component (aggregate, policy, process manager, projector, reactor,
+ingester) is declared by
 annotating a MESSAGE — its state message or a marker for the stateful
-kinds, a marker message for the stateless policy — with
+kinds, a marker message for the stateless policy, reactor and ingester —
+with
 (io.angzarr.v1.component). Its
 commands, facts and events are other messages carrying
 (io.angzarr.v1.command), (io.angzarr.v1.fact) or (io.angzarr.v1.event)
@@ -79,8 +81,38 @@ that may not have it, and there is no per-kind validity table.
                    and facts to; what it sends
   projector        whether it accepts a resequenced replay
                    (accepts_resequenced, decision 14.168;
-                   event-receivers.md §4.1)
+                   event-receivers.md §4.1); whether it keeps its own
+                   position (keeps_position, decision 14.172)
+  reactor          what it sends, to any aggregate; whether every effect
+                   it runs is idempotent (idempotent, decision 14.173;
+                   reactors.md §3)
+  ingester         the facts it records, to any aggregate (decision
+                   14.173; ingesters.md); no events, so no sources
 ```
+
+What each kind may emit, and what its coordinator checks of it:
+
+```text
+  kind             emits                          the coordinator checks
+  aggregate        its events                     emits, refuses (§6, §7)
+  process manager  its own events; its sends      its events; sends
+  policy           commands and facts to its      sends; its destination;
+                   output_aggregate               causes in the book
+  projector        nothing (a projection)         nothing sent
+  reactor          commands and facts, its sends, sends; causes in the
+                   to any aggregate               book; the verdict
+  ingester         facts only, its sends, to any  sends, facts only; the
+                   aggregate, keyed by the        record's id (external_id)
+                   outside record's id
+```
+
+A reactor's `idempotent` (ReactorDecl): set, every effect it runs
+tolerates running again, it implements no verdict capability (no Verdict
+method, trait or interface), and its coordinator answers DELIVER in
+ReactorService.Verdict's place, with no call; unset, the default, its
+generated handler requires its verdict, called before every effect. An
+ingester's sends naming a command fail generation, and an (event) entry
+naming an ingester fails generation: nothing of angzarr's wakes it.
 
 The component's ONE name, ComponentOptions.component_name (decision
 14.87; the owner's ruling F8 of 2026-11-02, amending 14.50), is what
@@ -121,7 +153,8 @@ Each kind's required field:
 
 ## 4. Sources are derived from the events named
 
-An event handler's (a policy's, a process manager's, a projector's)
+An event handler's (a policy's, a process manager's, a projector's, a
+reactor's)
 SOURCES are never declared: they are derived from the events it names
 (decision 14.78, from the owner's ruling #3), and may be one aggregate or
 several (decision 14.118). The owner of an event is the one stateful
@@ -298,9 +331,11 @@ start an instance, so the generator warns.
 
 ## 10. Sends
 
-Each event handler that sends (a policy, a process manager) declares the
-commands and facts it may send: PolicyDecl.sends and
-ProcessManagerDecl.sends (decision 14.126). A projector sends nothing.
+Each component that sends (a policy, a process manager, a reactor, an
+ingester) declares the commands and facts it may send: PolicyDecl.sends,
+ProcessManagerDecl.sends, ReactorDecl.sends and IngesterDecl.sends
+(decisions 14.126 and 14.173). A projector sends nothing; an ingester
+sends facts only.
 
 ```text
   option (io.angzarr.v1.component) = {

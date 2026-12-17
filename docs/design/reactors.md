@@ -1,0 +1,190 @@
+# Reactors: effects outside angzarr, a verdict before each
+
+**Status:** normative (decision 14.173, draft). The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+
+A REACTOR IS AN EVENT HANDLER THAT MAY DO I/O. It is woken by angzarr
+events, delivered at least once, and runs an effect outside angzarr:
+writing a file, starting a process, calling an outside service, reading a
+projection. What the effect learns comes back only as commands and facts,
+which its coordinator sends; a reactor never writes state directly.
+
+Beside the other event handlers ([event-receivers.md](event-receivers.md)):
+
+```text
+  policy           the pure rule: one stream's events to commands and
+                   facts for one aggregate; no I/O (policies.md)
+  process manager  keeps event-sourced state on its own stream; no I/O
+                   (process-managers.md)
+  projector        folds events into outside output; sends nothing
+                   (projectors.md)
+  reactor          runs an effect, which may do I/O; sends commands and
+                   facts
+```
+
+Aggregates, policies and projectors may not do I/O (an aggregate may
+read an outside system, never write it); a reactor may. "Event handler"
+is the umbrella term for every kind events wake; "reactor" names this
+kind alone.
+
+An outside feed's records arriving as facts are an ingester's, not a
+reactor's: a reactor is woken by angzarr events only
+([ingesters.md](ingesters.md)).
+
+## 1. Declaration and descriptor
+
+A reactor is declared on an empty marker message, as a policy is
+([component-options.md](component-options.md) §1 and §3):
+
+```text
+  option (io.angzarr.v1.component) = {
+    component_name: "reactor-order-shipping"
+    reactor: { sends: "examples.v1.ShipmentBooked" idempotent: true } };
+```
+
+Its sources are derived from the events it names, as every event
+handler's ([component-options.md](component-options.md) §4). It declares:
+
+```text
+  sends       the commands and facts it may send, each to the aggregate
+              its type's declaration names (any aggregate)
+  idempotent  every effect it runs tolerates running again (§3)
+```
+
+Its descriptor (ReactorDescriptor) copies both, with its input_aggregates
+([component-descriptors.md](component-descriptors.md) §3).
+
+## 2. Delivery
+
+A reactor's coordinator is the event receiver's coordinator
+([event-receivers.md](event-receivers.md)): its position store, park
+marks, one delivery path, the failure setting, the retry policy, and the
+transient outbox ([policies.md](policies.md) §5), unchanged. The kind's
+step (event-receivers.md §6.4) differs from a policy's in two things:
+
+- **One trigger per effect.** React is handed one stored event, every
+  part of it when an upcast split it, as a `ReactorTrigger` (the book of
+  that event and its key). A book of several events is handed one event
+  at a time, in order: a verdict and an effect are each one trigger's.
+- **A verdict before every effect** (§3).
+
+Delivery is at least once. The coordinator writes nothing before the
+effect: no "started" mark, no claim. The one write is the step's write
+after it (event-receivers.md §2, step 7): the outputs, into the outbox,
+with the position past the trigger. A crash between the effect and that
+write hands the trigger again, and the verdict is asked again.
+
+**The trigger's key.** `ReactorTrigger.key` is the trigger's stable key
+for this reactor: UUIDv5 of the reaction-id name
+([identity-and-streams.md](identity-and-streams.md) §3.2) with no index
+netstring, so the same for every delivery of the trigger, and never equal
+to an output's id (a name with one netstring fewer). The effect may pass
+it to the outside system as its idempotency key; the verdict may look it
+up there.
+
+## 3. The verdict
+
+Before EVERY effect (React, ReactToRefusal) the coordinator takes a
+verdict on the trigger, handing it the trigger and its key exactly as the
+effect would be handed them (`VerdictRequest`). The verdict has two
+values:
+
+```text
+  DELIVER   run the effect: React (or ReactToRefusal) is called, and its
+            outputs sent
+  SKIP      the effect is already applied: it is not run; the trigger is
+            handled, and the outputs VerdictResponse carries (the applied
+            effect's, as React would answer them) are sent with their
+            usual keys
+```
+
+There is no third value. "Cannot tell" is the author's choice: DELIVER
+when the effect tolerates running again (an idempotency key passed to
+the outside system), SKIP for at most once. Nothing is guessed silently:
+
+- A verdict that FAILS (the outside system is unreachable, an error
+  status) is the step's failure, retried and then handled under the
+  reactor's failure setting, as any (event-receivers.md §3).
+- A verdict left unset (`REACTOR_VERDICT_UNSPECIFIED`), or a DELIVER
+  carrying outputs, is the reactor's bug: INTERNAL
+  ANGZARR_REASON_REACTOR_VERDICT_INVALID, the effect not run, the trigger
+  dead-lettered under the failure setting.
+- SKIP's outputs are checked, addressed and stamped as React's (§4).
+
+**The verdict is one step, whoever answers it.** The delivery path has
+one verdict step and one path after it. Which answers the step is the
+declaration's:
+
+- **Declared idempotent** (ReactorDecl.idempotent). The coordinator
+  answers the verdict itself, in place of ReactorService.Verdict: DELIVER,
+  at once, with no call, no round trip and no latency. The reactor
+  implements no verdict capability: no Verdict method, trait or
+  interface. Every delivery runs the effect, a redelivery included.
+- **Not declared idempotent** (the default). The coordinator calls
+  ReactorService.Verdict, and the reactor's generated handler requires
+  its verdict.
+
+## 4. Outputs
+
+What React, ReactToRefusal and a SKIP verdict answer are `Output`s, as a
+policy's ([policies.md](policies.md) §2), each a root, a payload in the
+arm its type declares, and its cause (the trigger, by its sequence in
+the handed book). The coordinator addresses and stamps them as a
+policy's ReactToRefusal outputs: the aggregate its type's declaration
+names, the trigger's edition and correlation, produced provenance naming
+the trigger and the reactor. The id is the reaction id: for React's
+outputs, and a SKIP verdict's on a trigger, (trigger, reactor, index)
+([identity-and-streams.md](identity-and-streams.md) §3.2); for
+ReactToRefusal's, and a SKIP verdict's on a refusal, (refused command,
+reactor, index) (§3.3). So a resend, a
+redelivery's SKIP or a second DELIVER of an idempotent effect, sends the
+same ids, which their destinations answer DUPLICATE.
+
+The coordinator checks every answer as a policy's (policies.md §2), each
+failed check the reactor's bug under its failure setting: an output its
+sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a cause not in
+the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK), a root unset or not
+16 bytes (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT), an output to the
+trigger's own stream (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER).
+
+A fact it sends is always accepted; a command may be refused (§5). Use a
+fact where the destination must record what the effect found, a command
+only where it must be able to refuse.
+
+## 5. Refusals
+
+A refusal of a command a reactor sent comes back to it as a policy's
+does ([policies.md](policies.md) §3 and §4), through
+ReactorService.ReactToRefusal, handed the refusal and its key
+(`ReactorRefusal`; the key is §3.3's refusal form with no index
+netstring). It is an effect: the verdict is taken first, as for React.
+A reactor that sends no command that can refuse is never called on it.
+
+## 6. Private state
+
+A reactor may keep private in-memory state (a cache, a connection's
+session). It is its own: never declared, never snapshotted, never handed
+to another component, and rebuildable. Rebuilding it NEVER re-runs I/O:
+the coordinator hands a reactor only triggers its position has not
+passed (event-receivers.md §4), so a restart, a rebuild of its state or
+a catch-up of another component hands it nothing it has handled. Only a
+new or redelivered trigger runs an effect, and a redelivered one is
+verdicted first. A catch-up from the start (`CatchUpRequest.from_start`)
+is refused for a reactor, as for every receiver but a projector that
+keeps its own position ([readiness-admin.md](readiness-admin.md) §6).
+
+## 7. Failures
+
+A reactor's failures are an event handler's (event-receivers.md §3;
+[bus-interface.md](bus-interface.md) §6): its Verdict's, its React's,
+its ReactToRefusal's and its answer's checks, classed by status,
+retried under its retry policy and then handled by on_handler_failure:
+SKIP letters the trigger and moves past; PARK, the default, parks the
+trigger's stream; HALT stops the reactor. A trigger that does not decode
+moves past under every setting. A destination's failure moves it past
+whatever its setting, as for a policy (policies.md §4).
+
+Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no
+state of their own) and Propulsion's reactor; Temporal's activity for
+the effect's role. Chronicle's reactors are re-run and must be
+idempotent; Spatie's are never replayed. angzarr hands a reactor only
+what it has not handled, and asks before every effect.
