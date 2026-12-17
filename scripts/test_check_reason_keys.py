@@ -497,6 +497,20 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "UNAVAILABLE",
                 ["component", "cause"],
             ),
+            # 14.172 as amended: a projector keeping its own position
+            # reports a sequencing fault under the coordinator's own kinds
+            "ANGZARR_REASON_POSITION_MOVED": (
+                "FAILED_PRECONDITION",
+                ["component", "stream", "expected", "actual"],
+            ),
+            "ANGZARR_REASON_POSITION_DISCONTINUOUS": (
+                "FAILED_PRECONDITION",
+                ["component", "stream", "expected", "found"],
+            ),
+            "ANGZARR_REASON_POSITION_CONFLICT": (
+                "FAILED_PRECONDITION",
+                ["component", "stream", "expected", "actual"],
+            ),
             "DISTRIBUTED_REASON_ADMIN_TARGET_MISSING": ("INVALID_ARGUMENT", []),
             "DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED": ("NOT_FOUND", ["component"]),
             "DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED": ("UNIMPLEMENTED", ["component", "service"]),

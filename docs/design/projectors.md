@@ -181,6 +181,20 @@ Unset, the default, the coordinator tracks it as §4 says.
 - It answers `Positions` (a batch of streams, each its last applied
   sequence, unset for a stream it has never seen) as one cheap indexed
   read, and `ListPositions` a page at a time.
+- It answers `Advance` (a stream, `past`, the event to move past, and
+  `held`, the position the coordinator read): at or past `past`, it
+  changes nothing; at `held`, it records `past` in one commit, its view
+  unchanged; anywhere else it refuses ANGZARR_REASON_POSITION_MOVED, its
+  position unchanged.
+- A sequencing fault it finds it reports under the coordinator's own
+  kinds, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next
+  sequences (one past the last applied; 0, never seen):
+  ANGZARR_REASON_POSITION_MOVED (its position is not where an ask
+  expected it: another instance moved it, or the ask would move it
+  backwards), ANGZARR_REASON_POSITION_DISCONTINUOUS (what it was handed
+  does not continue its position: a gap, or out of order) and
+  ANGZARR_REASON_POSITION_CONFLICT (a duplicate: its commit found the
+  event already held by another write).
 - It stamps its positions with the store identity the requests carry
   (`store`; for owner review, decision 14.172). Every event store keeps
   an identity, minted when it is created and again by an import. A
@@ -251,8 +265,19 @@ starts from 0 silently.
   and only once it answers hands each stream from sequence 0. It is
   refused for any other receiver, whose position angzarr never moves
   back.
-- **A pass** (open question, decision 14.172 Q1): where the coordinator
-  would move a receiver past an event without handing it (SKIP, a run
-  that does not decode, a destination's failure), it hands the projector
-  a book with no pages and `next_sequence` past the event, which it
-  records as any book, its view unchanged.
+- **A pass**: where the coordinator moves a receiver past an event
+  without handing it (a letter deleted, SKIP, a run that does not
+  decode, a destination's failure), it tells the projector so,
+  `ProjectorService.Advance`, from the position it read; the projector
+  records the event as applied, its view unchanged. A letter deleted
+  advances it before the letter is removed, so a failure between the two
+  leaves the letter, which the next ask settles; never the events handed
+  again.
+- **Its sequencing faults are the coordinator's own.** A fault it
+  answers to `Positions`, `ListPositions` or `Advance` is handled as the
+  coordinator handles its own of that kind, never as a position
+  unanswered: ANGZARR_REASON_POSITION_MOVED at or past where an advance
+  moves it covers the advance, and otherwise the position is read again;
+  a discontinuity or a conflict leaves the stream owed and is reported. One
+  answered to `Project` is its failure, as any (§6): dead-lettered under
+  its failure setting.

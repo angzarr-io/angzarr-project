@@ -947,4 +947,37 @@ enum AngzarrReason {
     args: ["component", "cause"]
     grpc_status: UNAVAILABLE
   }];
+  // Raised by a projector that keeps its own position.
+  // An ask that expected its position on `stream` (`component`) at one
+  // place found it at another: `expected` the next sequence the ask read,
+  // `actual` its own next. Another instance moved it, or the ask would move
+  // it backwards. The coordinator's own moved position: covered when
+  // `actual` is at or past where the ask would move it, else read again.
+  // docs/design/reason-keys.md §10.74; docs/design/projectors.md §7
+  // (decision 14.172).
+  ANGZARR_REASON_POSITION_MOVED = 113 [(reason) = {
+    args: ["component", "stream", "expected", "actual"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by a projector that keeps its own position.
+  // What it was handed of `stream` (`component`) does not continue its
+  // position: sequence `found` where `expected` was due, a gap (`found`
+  // past it) or out of order (`found` before it, a page behind the one
+  // before it). The coordinator's own discontinuity.
+  // docs/design/reason-keys.md §10.75; docs/design/projectors.md §7
+  // (decision 14.172).
+  ANGZARR_REASON_POSITION_DISCONTINUOUS = 114 [(reason) = {
+    args: ["component", "stream", "expected", "found"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by a projector that keeps its own position.
+  // A duplicate: its commit on `stream` (`component`) found its position
+  // at `actual`, past `expected` where the commit expected it, the event
+  // already held by another write. The coordinator's own conflict.
+  // docs/design/reason-keys.md §10.76; docs/design/projectors.md §7
+  // (decision 14.172).
+  ANGZARR_REASON_POSITION_CONFLICT = 115 [(reason) = {
+    args: ["component", "stream", "expected", "actual"]
+    grpc_status: FAILED_PRECONDITION
+  }];
 }

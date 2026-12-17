@@ -135,3 +135,51 @@ Feature: A projector that keeps its own position - its view and its position in 
       | receiver                                       | outcome                                                                                                               |
       | "OrderSummary"                                 | "OrderSummary" is told to clear the stream, and only then handed sequences 0 to 4, its view reflecting each once      |
       | a projector that does not keep its own position | the request is refused INVALID_ARGUMENT ANGZARR_REASON_CATCH_UP_REQUEST_INVALID naming from_start, and nothing is handed |
+
+  @projector_own_position
+  @C-1285
+  Scenario Outline: A sequencing fault the projector reports is handled as the coordinator's own of that kind
+    # Decision 14.172 as amended: a fault the coordinator cannot tell from
+    # a failure to answer would be retried for ever, its kind lost.
+    Given "OrderSummary" found <fault> on order "0192a6b0-0000-7000-8000-000000000070"
+    When the coordinator asks "OrderSummary" where it is on that stream
+    Then the stream is left owed and reported failed with the coordinator's own <kind>
+    And "OrderSummary" is not reported as failing to say where it is
+
+    Examples:
+      | fault                                                            | kind                |
+      | FAILED_PRECONDITION ANGZARR_REASON_POSITION_MOVED                | moved position      |
+      | FAILED_PRECONDITION ANGZARR_REASON_POSITION_DISCONTINUOUS        | discontinuity       |
+      | FAILED_PRECONDITION ANGZARR_REASON_POSITION_CONFLICT             | conflict            |
+
+  @projector_own_position
+  @C-1286
+  Scenario: An advance a projector is already past is covered
+    # Decision 14.172 as amended: another instance moved it past the
+    # event, so there is nothing left to do and nothing to report.
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 3
+    When the coordinator advances "OrderSummary" past sequence 2 from the position it read, sequence 1
+    Then "OrderSummary" refuses it FAILED_PRECONDITION ANGZARR_REASON_POSITION_MOVED, at sequence 4
+    And the coordinator takes the advance as covered, and reports no failure
+
+  @projector_own_position
+  @C-1287
+  Scenario: Deleting the letter that parks a projector's stream advances it past the letter's event
+    # Decision 14.172 as amended: a delete moves the parked stream past the
+    # letter without handing its events; the projector holds the position.
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
+    And a letter of "OrderSummary" parks the stream at sequence 2
+    When an operator deletes the letter
+    Then "OrderSummary" holds the stream at sequence 2, its view unchanged
+    And sequences 3 to 4 are handed to "OrderSummary", and sequence 2 never
+
+  @projector_own_position
+  @C-1288
+  Scenario: SKIP moves a projector past the event it failed on
+    # Decision 14.172 as amended: SKIP moves the position past the failed
+    # event, and the projector holds the position.
+    Given "OrderSummary" follows SKIP and holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
+    When "OrderSummary" fails for good on sequence 2
+    Then the failure is dead-lettered
+    And "OrderSummary" holds the stream at sequence 2, its view unchanged
+    And sequence 3 is handed to "OrderSummary" next

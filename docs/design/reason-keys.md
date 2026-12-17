@@ -1001,6 +1001,35 @@ the key; the miss is never read as "never seen", so it never starts from
 policy's delay. Never a dead letter's reason: no event failed. Decision
 14.172.
 
+### 10.74 `ANGZARR_REASON_POSITION_MOVED`
+
+A projector that keeps its own position (`component`) found its position
+on `stream` not where an ask expected it (`expected`, the next sequence
+the ask read; `actual`, its own next): another instance moved it, or the
+ask (an `Advance`) would move it backwards ([projectors.md](projectors.md)
+§7). FAILED_PRECONDITION. The coordinator handles it as its own moved
+position: covered when `actual` is at or past where the ask would move
+it, else the position is read again. Answered to `Project`, it is the
+projector's failure, as any. Decision 14.172.
+
+### 10.75 `ANGZARR_REASON_POSITION_DISCONTINUOUS`
+
+A projector that keeps its own position (`component`) was handed what does
+not continue its position on `stream`: sequence `found` where `expected`
+was due, a gap (`found` past it) or out of order (`found` before it).
+FAILED_PRECONDITION. The coordinator handles it as its own
+discontinuity: the stream is left owed and the fault reported. Answered to
+`Project`, it is the projector's failure, as any. Decision 14.172.
+
+### 10.76 `ANGZARR_REASON_POSITION_CONFLICT`
+
+A projector that keeps its own position (`component`) found, at its
+commit on `stream`, its position at `actual`, past `expected` where the
+commit expected it: a duplicate, the event already held by another
+write. FAILED_PRECONDITION. The coordinator handles it as its own
+conflict: the stream is left owed and the fault reported. Answered to
+`Project`, it is the projector's failure, as any. Decision 14.172.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

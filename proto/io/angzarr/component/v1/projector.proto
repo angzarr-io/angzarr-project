@@ -29,6 +29,11 @@ service ProjectorService {
   // hands them from their start (CatchUpRequest.from_start; decision
   // 14.172, for owner review).
   rpc Clear(ClearRequest) returns (ClearResponse);
+  // Move a projector that keeps its own position past one event of a
+  // stream without handing it: a letter deleted, a failure SKIP passes
+  // (decision 14.172; docs/design/projectors.md §7). It records the
+  // event as applied, its view unchanged.
+  rpc Advance(AdvanceRequest) returns (AdvanceResponse);
 }
 
 // What Project is handed: one stream's book of events, in order, upcast; no
@@ -105,3 +110,21 @@ message ClearRequest {
 
 // What Clear answers: nothing; an answer means the clear committed.
 message ClearResponse {}
+
+// What Advance asks: record `past`, an event of `stream`, as applied
+// without handing it, from `held`, the position the coordinator read
+// (unset: it read none, the stream never seen); and the store's identity,
+// as Positions carries it. A projector at or past `past` answers and
+// changes nothing; one at `held` records `past` in one commit; one
+// anywhere else refuses FAILED_PRECONDITION
+// ANGZARR_REASON_POSITION_MOVED, its position unchanged.
+message AdvanceRequest {
+  io.angzarr.v1.Cover stream = 1;
+  io.angzarr.v1.Sequence past = 2;
+  io.angzarr.v1.Sequence held = 3;
+  io.angzarr.v1.UUID store = 4;
+}
+
+// What Advance answers: nothing; an answer means the projector holds the
+// stream at `past` or beyond.
+message AdvanceResponse {}

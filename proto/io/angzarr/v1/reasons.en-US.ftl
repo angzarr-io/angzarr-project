@@ -147,3 +147,6 @@ ANGZARR_REASON_REPUBLISH_REQUEST_INVALID = the republish request's { $field } is
 ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED = this runtime does not own the events of aggregate "{ $aggregate }": republish them at that aggregate's coordinator
 ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE = the letter's event on { $stream } is behind { $component }'s position and cannot be resequenced ({ $check }): the letter stays
 ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = { $component } keeps its own position and did not say where it is: nothing is handed to it until it does
+ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream }, not at { $expected } where the ask expected it
+ANGZARR_REASON_POSITION_DISCONTINUOUS = { $component } was handed sequence { $found } of { $stream } where { $expected } was due
+ANGZARR_REASON_POSITION_CONFLICT = { $component } already holds { $stream } at { $actual }, past { $expected } where its commit expected it
