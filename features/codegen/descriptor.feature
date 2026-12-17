@@ -41,6 +41,16 @@ Feature: The generated component descriptor
     And business code is not invoked
 
   @descriptor
+  @C-1261
+  Scenario: An aggregate declaring no state has no state type in its descriptor
+    # State is declared to opt in to snapshots; one declaring none is never
+    # snapshotted, and its descriptor says so by carrying no state
+    # (decision 14.170).
+    Given an aggregate component "order" owning aggregate "order" that declares no state
+    When the component's descriptor is generated
+    Then its aggregate arm carries aggregate "order" and no state
+
+  @descriptor
   @C-1033
   Scenario: A policy's descriptor names its derived input aggregates, its one output aggregate and what it sends
     # Every event handler may have several sources (decision 14.118); sends
@@ -59,7 +69,8 @@ Feature: The generated component descriptor
     # The kind is a oneof (decision 14.78): nothing can be set on a kind
     # that may not have it. A projector names at least one event (C-0855),
     # here "order.OrderPlaced", which the order aggregate folds, so its
-    # input_aggregates is "order".
+    # input_aggregates is "order". A state is carried only when declared
+    # (decision 14.170; C-0535, C-1261).
     Given <kind> component "<name>" <names>
     When the component's descriptor is generated
     Then the descriptor's <arm> arm is set, carrying <carries>
@@ -67,8 +78,8 @@ Feature: The generated component descriptor
 
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
-      | an aggregate      | order                |                                                | aggregate       | aggregate name and state            |
-      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | aggregate, state, events, input_aggregates, starting_types and sends |
+      | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
+      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | aggregate, events, input_aggregates, starting_types and sends |
       | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_aggregates only               |
 
   @descriptor

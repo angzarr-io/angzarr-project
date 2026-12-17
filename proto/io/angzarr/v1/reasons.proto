@@ -198,9 +198,9 @@ enum AngzarrReason {
     args: ["component"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // A stateful component's descriptor with no state type.
-  // docs/design/reason-keys.md §10.4.
+  // Raised by nothing: a stateful component's descriptor with no state type
+  // is one that is never snapshotted (decision 14.170). Removed at the
+  // pre-1.0 renumber (decision 14.130). docs/design/reason-keys.md §10.4.
   ANGZARR_REASON_MISSING_STATE_TYPE = 20 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}

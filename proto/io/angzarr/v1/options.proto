@@ -16,8 +16,8 @@ option ruby_package = "Angzarr";
 // the generator's rules: docs/design/component-options.md.
 
 // Component declaration carried on a message, its anchor: the state message
-// of an aggregate or process manager, or an aggregate's marker message
-// naming its state (AggregateDecl.state; decision 14.170), a projector's
+// of an aggregate or process manager, or a marker naming its state (its
+// declaration's `state`; decision 14.170), a projector's
 // projection message, a policy's empty marker message
 // (docs/design/component-options.md §1). The
 // kind is a oneof, one arm per kind (decision 14.78; §3). Sources are never
@@ -41,11 +41,10 @@ message AggregateDecl {
   // The aggregate of the event stream it owns. Required; carried by the
   // aggregate's angzarr.io/aggregate label.
   string aggregate = 1;
-  // The fully-qualified name of its state message, the event-sourced state
-  // its events fold into, when that is not the anchor: the anchor is then
-  // a marker message in its inputs' package, and the state may be declared
-  // in any package (decision 14.170). Unset: the anchor is the state.
-  // docs/design/component-options.md §1 and §3.
+  // The fully-qualified name of its state message, in any package: what its
+  // events fold into and what it is snapshotted as; it may name the anchor.
+  // Unset: its events fold into the anchor and it is never snapshotted
+  // (decision 14.170). docs/design/component-options.md §1 and §3.
   string state = 2;
 }
 
@@ -62,6 +61,8 @@ message ProcessManagerDecl {
   // The fully-qualified names of the commands and facts it may send
   // (decision 14.126). docs/design/component-options.md §10.
   repeated string sends = 3;
+  // Its state message, as AggregateDecl.state (decision 14.170).
+  string state = 4;
 }
 
 // A policy's declaration. Its sources are derived from the events it names

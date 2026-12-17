@@ -52,9 +52,9 @@ state's type_name, a process manager's starting_types), never a type URL
 - **Aggregate.** The aggregate of the stream it owns is copied from its
   declaration (AggregateDecl.aggregate). Required: after the one component
   name (F8) the name no longer implies the aggregate (decision 14.101,
-  ruled 2026-11-02). Its event-sourced state is generated from the state
-  message's descriptor by angzarr-cli: its anchor's, or the message its
-  declaration names (AggregateDecl.state; decision 14.170). Its commands (CommandDescriptor:
+  ruled 2026-11-02). Its state type is the message its declaration names
+  (AggregateDecl.state); one declaring none has no StateDescriptor, and is
+  never snapshotted (decision 14.170). Its commands (CommandDescriptor:
   each command's type name, emits, conflict mode, refuses and root
   field), its facts (FactDescriptor: each fact's type name, emits and
   root field) and every one of its
@@ -102,9 +102,10 @@ state's type_name, a process manager's starting_types), never a type URL
 A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
-component's anchor, or, for an aggregate anchored on a marker, the state its
-declaration names (AggregateDecl.state; decision 14.170,
-[component-options.md](component-options.md) §1).
+message an aggregate's or process manager's declaration names as its state
+(`state`, which may be its anchor), and is absent for one that names none,
+which is never snapshotted (decision 14.170;
+[component-options.md](component-options.md) §3).
 
 ## 4. The coordinator's checks
 
@@ -115,8 +116,8 @@ that has:
 - an empty rules_version (`ANGZARR_REASON_MISSING_RULES_VERSION`);
 - no kind, the oneof unset (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`);
 - an aggregate or a process manager with no aggregate
-  (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`) or no state
-  (`ANGZARR_REASON_MISSING_STATE_TYPE`);
+  (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`). One with no state is not
+  refused: it declares none, and is never snapshotted (decision 14.170);
 - an event handler (a policy, a process manager, a projector) with no
   source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
   14.101, one rule, the coordinator's; for a projector also decision
@@ -155,7 +156,9 @@ other version.
 
 An answer whose rules_version or state type is not the registered one is
 the coordinator's to refuse (`ANGZARR_REASON_RULES_VERSION_MISMATCH`,
-`ANGZARR_REASON_STATE_TYPE_MISMATCH`).
+`ANGZARR_REASON_STATE_TYPE_MISMATCH`). The state type is checked only for a
+component that registered one; an answer's state from one that registered
+none is not checked, and is neither written nor cached (decision 14.170).
 
 The coordinator checks EVERY answer against the registered descriptor's
 declarations, always, before anything of it is recorded or sent (decision

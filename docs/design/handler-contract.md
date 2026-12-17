@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `process_manager.proto` ([process-managers.md](process-managers.md)), `projector.proto` ([projectors.md](projectors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.170). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `process_manager.proto` ([process-managers.md](process-managers.md)), `projector.proto` ([projectors.md](projectors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -175,9 +175,11 @@ cause
     causation (CommandCause or FactCause), correlation_id from the input's
     page, recorded_at, and rules_version from this answer.
   - State. The accepted state is filled by the client library on every
-    answer, never by business code. The coordinator persists it as a
-    Snapshot (sequence, state, rules_version) per the aggregate's storage
-    policy; business code never decides whether or when.
+    answer of an aggregate that declares its state, never by business
+    code, and on none of one that declares none (decision 14.170). The
+    coordinator persists it as a Snapshot (sequence, state, rules_version)
+    per the aggregate's storage policy; business code never decides
+    whether or when.
   - Rules version. The full version of the business binary that produced
     the answer, baked in when the binary is built: the same value the
     component registered (ComponentDescriptor.rules_version). The client

@@ -107,6 +107,21 @@ Feature: Rules version - recording who decided, and choosing snapshots
     And business code receives the events at sequences 0 to 7
 
   @snapshot_selection
+  @C-1260
+  Scenario: An aggregate declaring no state is never snapshotted
+    # A snapshot is an optimisation an aggregate opts in to by declaring its
+    # state; one declaring none folds its stream from the first event at
+    # every load, and no snapshot of it is offered or written (decision
+    # 14.170).
+    Given the "order" aggregate declares no state
+    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "1.4.2+build.7"
+    And order "order-1" has events at sequences 0 to 7
+    When the coordinator delivers an AddItem command for order "order-1"
+    Then business code receives no snapshot
+    And business code receives the events at sequences 0 to 7
+    And no snapshot of order "order-1" is written
+
+  @snapshot_selection
   @C-0525
   Scenario Outline: Against a registered version that is not a semantic version, only the same version is offered
     Given an "order" aggregate registered with state type "orders.v1.OrderState" and rules version "build-2026-10-19.3"

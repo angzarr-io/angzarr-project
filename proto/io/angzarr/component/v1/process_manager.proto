@@ -55,7 +55,8 @@ message ProcessManagerReactToRefusalRequest {
 message ProcessManagerResponse {
   // Its own events for its own stream, in order, each with its cause.
   repeated ProcessManagerEvent events = 1;
-  // Its state with them folded in, filled by the client library.
+  // Its state with them folded in, filled by the client library for a
+  // process manager that declares a state; unset for one that declares none.
   google.protobuf.Any state = 2;
   // The commands and facts it sends, written with its events (the outbox)
   // and sent after (decision 14.118).

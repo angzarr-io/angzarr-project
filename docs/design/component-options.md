@@ -11,9 +11,9 @@ generator holds a descriptor set to. The refusal path at run time is
 ## 1. The annotations are the declaration
 
 A component (aggregate, policy, process manager, projector) is declared by
-annotating a MESSAGE — its state message for the stateful kinds, or a marker
-message for the stateless policy and for an aggregate that declares its state
-apart — with (io.angzarr.v1.component). Its
+annotating a MESSAGE — its state message or a marker for the stateful
+kinds, a marker message for the stateless policy — with
+(io.angzarr.v1.component). Its
 commands, facts and events are other messages carrying
 (io.angzarr.v1.command), (io.angzarr.v1.fact) or (io.angzarr.v1.event)
 that point back at the anchor. There are no services and no rpcs: the
@@ -24,19 +24,22 @@ on the generic component services and the Any envelope so the coordinator
 remains business-blind.
 
 The annotated message is the component's anchor: for an aggregate or a
-process manager it is the event-sourced state the rebuilder folds into, for
-a projector its per-delivery projection message, and for the stateless
-policy an empty marker message naming the policy.
+process manager the message its identity hangs on, for a projector its
+per-delivery projection message, and for the stateless policy an empty
+marker message naming the policy. Every (command), (fact) and (event)
+option names the anchor, and an aggregate's inputs are declared in its
+package (§6).
 
-An aggregate may instead be anchored on an empty marker message of its
-inputs' package that names its state by AggregateDecl.state (decision
-14.170). The state is then that message, declared in any package, and the
-anchor, which every (command), (fact) and (event) option names, is the
-marker. So the state's package can be versioned whenever its fold changes
-(a snapshot of another state type is not offered;
-[snapshots.md](snapshots.md) §3) while the aggregate's inputs, refusals and
-events, and every option naming the anchor, stay as they are. With `state`
-unset the anchor is the state. A process manager's anchor is its state.
+An aggregate or a process manager names its state, the message its events
+fold into and that it is snapshotted as, by its declaration's `state`
+(decision 14.170). The state may be the anchor itself, or a message of any
+package, the anchor then an empty marker. Declared apart, the state's
+package can be versioned whenever its fold changes (a snapshot of another
+state type is not offered; [snapshots.md](snapshots.md) §3) while the
+inputs, refusals and events, and every option naming the anchor, stay as
+they are. A component naming no state folds its events into its anchor
+and is never snapshotted: state is declared to opt in to snapshots, an
+optimisation, and nothing else changes with it.
 
 ```text
   option (io.angzarr.v1.component) = {
@@ -97,11 +100,13 @@ Each kind's required field:
                                    Required. Deployment discovery
                                    advertises it: an aggregate's
                                    angzarr.io/aggregate label carries it.
-  AggregateDecl.state                 its state message, when the anchor is a
-                                   marker (§1; decision 14.170). Optional:
-                                   unset, the anchor is the state. Its
-                                   type_name is the descriptor's state
-                                   (StateDescriptor); one naming no message
+  AggregateDecl.state,                its state message, in any package, the
+  ProcessManagerDecl.state            anchor or another (§1; decision
+                                   14.170): what its events fold into and
+                                   it is snapshotted as, the descriptor's
+                                   StateDescriptor. Optional: unset, its
+                                   events fold into the anchor and it is
+                                   never snapshotted. One naming no message
                                    fails generation.
   ProcessManagerDecl.aggregate        the aggregate of its own workflow stream:
                                    its events are persisted there and its

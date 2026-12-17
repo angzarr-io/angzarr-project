@@ -304,7 +304,8 @@ message EventCause {
 
 // region aggregate_snapshot
 // Snapshot of an aggregate's or a process manager's state at a given
-// sequence number, one mechanism for both: a framework optimisation,
+// sequence number, of one that declares a state (decision 14.170), one
+// mechanism for both: a framework optimisation,
 // never business data. Where snapshots come from and when
 // one is offered (state type and rules version checks):
 // docs/design/snapshots.md.
@@ -586,7 +587,9 @@ message AggregateDescriptor {
   // The aggregate of the stream it owns, copied from its declaration
   // (AggregateDecl.aggregate). Required (decision 14.101).
   string aggregate = 1;
-  // Its event-sourced state (see StateDescriptor). Required.
+  // Its state type (see StateDescriptor), as its declaration's `state` names
+  // it. Unset: it is never snapshotted and answers with no state (decision
+  // 14.170).
   StateDescriptor state = 2;
   // Its commands, copied from their (command) options: what the coordinator
   // judges a stale command and checks an answer by (decisions 14.122,
@@ -653,7 +656,7 @@ message ProcessManagerDescriptor {
   // The aggregate of its own workflow stream, copied from its declaration
   // (ProcessManagerDecl.aggregate). Required (decision 14.101).
   string aggregate = 1;
-  // Its event-sourced state, as AggregateDescriptor.state. Required.
+  // Its state type, as AggregateDescriptor.state.
   StateDescriptor state = 2;
   // The aggregates whose events it handles: derived by the generator from the
   // events it names. Empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
@@ -695,7 +698,8 @@ message ProjectorDescriptor {
 }
 
 // A component's state message, as the business-blind coordinator needs it:
-// its type, which the snapshot rule checks. Nothing of its schema.
+// its type, which the snapshot rule checks. Nothing of its schema. Present
+// only for a component that declares a state (decision 14.170).
 message StateDescriptor {
   // The state message's fully-qualified name ("examples.v1.TableState",
   // no type URL prefix; decision 14.101).

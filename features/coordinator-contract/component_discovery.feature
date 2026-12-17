@@ -93,7 +93,9 @@ Feature: Component discovery - the coordinator asks the business process what it
     # a process manager with an output aggregate cannot be described, and
     # their keys are gone. A rules version need not be SemVer (decision
     # 14.104, C-0836). COMPONENT_KIND_UPCASTER is an upcaster sidecar's,
-    # never a business process's (decision 14.155).
+    # never a business process's (decision 14.155). An aggregate or process
+    # manager with no state type is not refused: it declares no state, and
+    # is never snapshotted (decision 14.170).
     Given a business binary whose descriptor <fault>
     When the coordinator connects to it
     Then its component is not registered, for reason <reason>
@@ -105,8 +107,6 @@ Feature: Component discovery - the coordinator asks the business process what it
       | fault                                                  | reason                                 |
       | has an empty rules version                             | ANGZARR_REASON_MISSING_RULES_VERSION   |
       | sets no kind arm                                       | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
-      | is an aggregate with no state type                     | ANGZARR_REASON_MISSING_STATE_TYPE      |
-      | is a process manager with no state type                | ANGZARR_REASON_MISSING_STATE_TYPE      |
       | is an aggregate naming no aggregate                      | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
       | is a process manager naming no aggregate                  | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
       | is a policy with no output aggregate                      | ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE |
