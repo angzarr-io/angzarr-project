@@ -7955,7 +7955,7 @@ rejection) should trump behind".
 
 > **Amended by 14.166 (ruled 2026-12-16):** with BEHIND dropped there is no condition by mode: a held stream is DEGRADED, its stream named, and a halted handler HALTED beside DEGRADED, served or inline alike. An inline handler's owed work after a crash is run when an event of its stream next arrives, or at a catch-up an operator triggers; no resume pass runs at a start.
 
-> **Amended by 14.171 (ruled 2026-12-16):** there is no inline mode beside the bus: every embedded receiver is fed by the bus, its hub served (a task) or driven (the caller's call). "Inline" names a handler a driven hub feeds; it reports what a served one does, but has no failure setting, so it is never parked by one or halted.
+> **Amended by 14.171 (ruled 2026-12-16):** there is no inline mode beside the bus: every embedded receiver is fed by the bus, its hub served (a task) or driven (the caller's call). "Inline" names a handler a driven hub feeds; it reports what a served one does, but ignores its failure setting while sync, so it is never parked by one or halted; a permanent failure is still dead-lettered, its work owed.
 
 **14.162 The owner's ruling, 2026-12-14: the readiness admin, a replay
 to a receiver not running, the admin's denial, keep-first, and one
@@ -8331,7 +8331,7 @@ and a process manager's like setting.
 
 > **Amended by 14.168 (ruled 2026-12-16):** the letter is no longer what parks a stream: PARK writes a park mark in the receiver's position store, naming the letters that parked it, in the write that keeps the letter, and a failure found after the outbox write (a refusal callback's, an output its destination rejects as the sender's own) parks the stream at its position past the trigger, rather than leaving it flowing. A parked stream's arriving events are dropped, not queued, and read again by the stream's catch-up when it is released. A replay is not delivered once a replay of its letter is recorded APPLIED or DUPLICATE.
 
-> **Amended by 14.171 (ruled 2026-12-16):** the failure setting, and the retry policy's backoff, are the served drivers' alone. A handler run inline (a driven hub, sync) is not retried within a call, writes no park mark and is never halted: its failure leaves its work owed, its position at the failed event, run again at the stream's next event or at the next start. Whether such a failure is dead-lettered is open (14.171, Q1).
+> **Amended by 14.171 (ruled 2026-12-16):** the failure setting, and the retry policy's backoff, are the served drivers' alone. A handler run inline (a driven hub, sync) is not retried within a call, writes no park mark and is never halted: its failure leaves its work owed, its position at the failed event, run again at the stream's next event or at the next start. A permanent failure is still dead-lettered, its work owed beside the letter; a setting configured for it is ignored while it runs sync and applies once it is served.
 
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
@@ -9301,7 +9301,7 @@ What this decision draws from them (`event-receivers.md`, new;
   `handler_failure.feature`, `compensation.feature` and the blackjack
   buy-in's, and `edition_propagation.feature`'s header, follow.
 
-> **Amended by 14.171 (ruled 2026-12-16):** the coordinator of a receiver run inline is the bus's driven hub, never the kernel's chain, which goes; and the failure setting (§3 of `event-receivers.md`) is the served drivers': a receiver run inline writes no park mark and is never halted.
+> **Amended by 14.171 (ruled 2026-12-16):** the coordinator of a receiver run inline is the bus's driven hub, never the kernel's chain, which goes; and the failure setting (§3 of `event-receivers.md`) is the served drivers': a receiver run inline ignores it, writes no park mark and is never halted, and a permanent failure of it is dead-lettered with its work left owed.
 
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
@@ -9465,6 +9465,24 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   failure setting (on_handler_failure: SKIP, PARK, HALT; 14.163) and the
   retry policy's backoff are the served drivers' alone: a handler run
   inline writes no park mark and is never halted.
+- **A permanent failure in sync is lettered and stays owed** (the owner's
+  ruling, 2026-12-16). A handler run inline that fails
+  permanently (a fatal bug, a malformed output, a refusal callback's
+  failure) is dead-lettered and alerted, as 14.163 and 14.168 have every
+  handler's bug, AND its work stays owed: no park mark is written and the
+  position stays at the failed event. A replay of the letter and the
+  stream's next event can each run it again; the position decides once
+  (`event-receivers.md` §4): a replay that lands moves the position past
+  the event, so the next event's catch-up finds it handled; once the next
+  event has run it, the letter's replay is below the position and is
+  resequenced as 14.168 has it, or the letter deleted. The handler reports DEGRADED for its letter,
+  the stream named among its held streams. A transient failure writes no
+  letter (14.165): it is owed only.
+- **A failure setting is ignored while sync** (the owner's ruling, 2026-12-16). A setting configured for a handler that runs
+  sync inline is accepted at start, never refused, and does nothing
+  while the hub is driven; it applies once the host switches the handler
+  to a served configuration. So the switch stays one choice: the host's
+  configuration need not change with the driver.
 - **No cascade.** `CASCADE` stays deleted (2.1 kept): no call mode waits
   for reactions in distributed, and no mode is added. Sync inline runs
   them before the call returns because its driver runs on the caller's
@@ -9521,8 +9539,11 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   bug is run again at every event of its stream until mended; a sync
   call's latency is every reaction's; a sync runtime runs nothing between
   calls, so a start that finds owed work runs it before it returns; every
-  application generates its codec; a handler run inline has no failure
-  setting, so moving it from async to sync loses SKIP, PARK and HALT.
+  application generates its codec; a handler run inline ignores its
+  failure setting, so moving it from async to sync loses SKIP, PARK and
+  HALT, and a host reading its configuration sees a setting with no
+  effect until it switches back; a sync failure may run twice over (a
+  replay and the next event), and only the position keeps it to once.
 - Aligns with: Axon Framework's subscribing and tracking event
   processors, the same event handlers either run in the publishing
   thread or on the processor's own, chosen by configuration; Marten's
@@ -9532,34 +9553,6 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   knowingly from Marten's inline projections, whose failure fails the
   session's commit: here a reaction's failure never fails the call
   (knowledge, not re-verified).
-
-**Open questions (not ruled; the draft takes no side).**
-- **Q1. Is a sync handler's permanent failure dead-lettered?** The
-  rulings make the failure setting async-only and keep a sync failure
-  owed, run again at the next trigger or the start. 14.165 has it that
-  "anything permanent should" be dead-lettered, and 14.163 and 14.168
-  dead-letter every handler's fatal bug, the setting deciding only what
-  follows. (a) Lettered and owed: the letter is kept, no park mark is
-  written, and the position stays, so the next trigger runs it again
-  beside any replay; the dead-letter admin sees sync failures, and a
-  replay and a trigger can each re-run it (the position decides once).
-  (b) Owed only: no letter, as 14.165's transient hold; DEGRADED with 0
-  letters, nothing for the dead-letter admin to list or replay, and a bug
-  visible only by readiness, alerts and logs. (c) Lettered and passed,
-  as SKIP: contradicts "the work stays owed". Stakes: whether the
-  dead-letter admin and its replay (14.168's resequencing included) work
-  in sync at all; the count in C-1148's and C-1269's readiness; and
-  whether moving a handler from async to sync changes what an operator
-  sees.
-- **Q2. A failure setting configured for a handler run inline.** The
-  setting is configuration of the handler in its runtime (14.163). Under
-  sync it does nothing. (a) Ignored in sync, applied when the host moves
-  to async: the switch stays one choice, but a host reading its
-  configuration sees a setting with no effect. (b) Refused at start as a
-  misconfiguration under a key (14.157: every misconfiguration is refused
-  under a spec key): explicit, but moving async to sync then needs a
-  configuration edit as well as the driver choice, against the
-  directive. Stakes: the directive's "one choice" and 14.157's rule.
 - Consequences in the spec: no wire change (`types.proto`'s HALTED
   comment only). `bus-interface.md` §2.3, §6, §8 (one hub, two drivers),
   §12 (3 and 4 closed) and §16.4's item 9; `cross-process-delivery.md` §1,
@@ -9567,7 +9560,7 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   2.1, 14.135, 14.161, 14.163, 14.165, 14.166 and 14.168 marked amended.
   Scenarios: C-0429 (`sync_modes.feature`), C-1147, C-1148, C-1171 and
   C-1208 (`readiness.feature`) and C-1167 (`handler_failure.feature`)
-  rewritten, C-1171's inline row removed; C-1265 to C-1272
+  rewritten, C-1171's inline row removed; C-1265 to C-1273
   (`delivery_configurations.feature`, new) added; no scenario retired.
   The descriptions of `sync_modes.feature`, `readiness.feature`,
   `handler_failure.feature` and `catch_up.feature` follow.

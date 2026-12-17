@@ -348,7 +348,8 @@ reported and counted.
 **The same in every mode.** A handler served by a subscription and one
 run inline (§8) report the same conditions for the same state: a held
 stream is DEGRADED, named in its held streams, in either. One run inline
-has no failure setting (decision 14.171), so it is never HALTED.
+ignores its failure setting while sync (decision 14.171), so it is never
+HALTED.
 
 **Its letters as receiver: DEGRADED.** A letter counts against the
 handler that failed on it: a rejected_events or rejected_refusal letter,
@@ -393,8 +394,8 @@ restart cursor (§16.4, item 9), or at a catch-up an operator triggers
 
 **Halted: HALTED** (decision 14.163). A handler halted under the failure
 setting's HALT, or by a failure past its park bound (§6), reports
-HALTED beside DEGRADED; only a served handler has the setting (decision
-14.171). Its held streams name the stream whose
+HALTED beside DEGRADED; a handler run inline ignores the setting while
+sync (decision 14.171). Its held streams name the stream whose
 failure halted it and every parked stream; HALTED says every other
 stream waits too, so the list stays bounded by the park bound. A host
 tells a halted handler from one with parked streams by HALTED alone. It
@@ -564,8 +565,9 @@ last divergence of its policy path, closed by the owner.
   served event handler, a projector, a policy and a process manager
   alike, has one setting for its own failures, `on_handler_failure`
   (angzarr-embedded's `OnHandlerFailure`), configuration of the handler
-  in its runtime, never a wire field. A handler run inline (§8) has
-  none: its failure leaves its work owed (decision 14.171). It applies
+  in its runtime, never a wire field. A handler run inline (§8) ignores
+  it while sync, and it applies once the handler is served: a permanent
+  failure is dead-lettered and its work left owed (decision 14.171). It applies
   after the retry policy:
   a retryable failure reaches it only at the cap, a fatal one at once,
   and a retry policy with no cap retries for ever and never reaches it.
@@ -777,9 +779,14 @@ restart cursor (§16.4, item 9), which a driven hub keeps as a served one
 does: the start drives it through the restart read before it returns.
 Nothing in a call retries, backs off or holds a delivery: the retry
 policy's backoff and the failure setting (§6) are the served drivers'
-alone, so a handler run inline writes no park mark and is never halted.
-A stream it owes is held (§2.3): DEGRADED, the stream named. Whether its
-permanent failure is dead-lettered is open (decision 14.171, Q1). No call
+alone: a setting configured for a handler run inline is ignored while
+it is sync (never refused at start) and applies once it is served, so a
+handler run inline writes no park mark and is never halted. A permanent
+failure is dead-lettered and alerted AND its work stays owed, the
+position at the failed event: a replay of the letter and the stream's
+next event can each run it again, and the position decides once. A
+transient one writes no letter. A stream it owes is held (§2.3):
+DEGRADED, the stream named. No call
 mode waits for reactions (decision 2.1): sync runs them first because its
 driver is the caller's call, and answers as an asynchronous runtime does.
 
@@ -795,7 +802,8 @@ and decodes inside its port, whose surface is typed
 ([cross-process-delivery.md](cross-process-delivery.md) §2).
 
 **An inline handler reports as a served one does** (§2.3): DEGRADED,
-UNDELIVERED and SUSPENDED; HALTED never, having no failure setting.
+UNDELIVERED and SUSPENDED; HALTED never, its failure setting ignored while
+sync.
 
 ## 9. The distributed implementation
 
@@ -1002,7 +1010,7 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    runs of one. A run of one is a run, so a projector written for either
    is correct on both; the coordinator may batch a stream's run.
 8. **The driven hub** (sync inline, §8): every reaction runs before the
-   call returns, with no retry, backoff or failure setting. Distributed
+   call returns, with no retry or backoff, its failure setting ignored. Distributed
    has no counterpart; its answers are the same (decision 2.1), and an
    application moves to async in-process, which behaves as distributed
    does, by the driver alone.

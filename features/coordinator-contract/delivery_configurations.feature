@@ -14,8 +14,11 @@ Feature: Delivery configurations - one bus feeds every event receiver, served or
   as every runtime does: no call mode waits for reactions (decision 2.1),
   and a reaction's failure is never the caller's. Its work stays owed, run
   again when the stream's next event reaches the handler or at the next
-  start; nothing is retried within the call, and a handler run inline has
-  no failure setting. See docs/design/bus-interface.md §8 and
+  start; nothing is retried within the call. A permanent failure is
+  dead-lettered as well, its work still owed, so a replay of the letter
+  and the stream's next event can each run it, and its position decides
+  once. A handler's failure setting is ignored while it runs sync inline
+  and applies once it is served. See docs/design/bus-interface.md §8 and
   docs/design/cross-process-delivery.md §1 and §2.
 
   Background:
@@ -87,19 +90,21 @@ Feature: Delivery configurations - one bus feeds every event receiver, served or
   @C-1269
   Scenario Outline: Run sync inline, a reaction's failure is not the caller's, and its work stays owed
     # Decision 14.171: a downstream failure is not the caller's error; sync
-    # has no retry, backoff or held delivery, and no failure setting.
+    # has no retry, backoff or held delivery, and ignores the failure
+    # setting. A permanent failure is dead-lettered beside the owed work; a
+    # transient one is never dead-lettered (decision 14.165).
     Given the application runs sync inline
     And "OrderFulfillment" fails <failure> on every OrderCreated event
     When a CreateOrder command is sent through Handle
     Then the answer is accepted, holding the OrderCreated event
     And "OrderFulfillment" was handed the OrderCreated event once, and not again within the call
     And "OrderFulfillment"'s position on the order stays at the OrderCreated event
-    And "OrderFulfillment" reports degraded and not halted, with the order among its held streams
+    And "OrderFulfillment" reports degraded and not halted, with <letters> unreplayed letter and the order among its held streams
 
     Examples:
-      | failure                    |
-      | with a retryable status    |
-      | INTERNAL, as its own bug   |
+      | failure                    | letters |
+      | with a retryable status    | 0       |
+      | INTERNAL, as its own bug   | 1       |
 
   @delivery_configurations @sync_inline
   @C-1270
@@ -127,11 +132,28 @@ Feature: Delivery configurations - one bus feeds every event receiver, served or
 
   @delivery_configurations @sync_inline
   @C-1272
-  Scenario: A handler run inline has no failure setting: a failing stream never halts it, and its other streams flow
-    # Decision 14.171: SKIP, PARK and HALT are the served drivers'; run
-    # inline, a failure only leaves that stream's work owed.
-    Given the application runs sync inline
-    And "OrderSummary" failed on an event of one order, and its position on that order stayed there
+  Scenario: A failure setting is ignored while a handler runs sync inline: a failing stream never halts it, and its other streams flow
+    # Decision 14.171: the setting is accepted at start, never refused, and
+    # applies only once the handler is served, so switching drivers needs
+    # no configuration edit; run inline, a failure leaves that stream's
+    # work owed beside its letter.
+    Given the application runs sync inline, and "OrderSummary"'s failure setting is HALT
+    And "OrderSummary" failed INTERNAL on an event of one order, which was dead-lettered, and its position on that order stayed there
     When a CreateOrder command for another order is handled
     Then "OrderSummary" projects the other order's OrderCreated event
-    And "OrderSummary" reports degraded and not halted, with only the first order among its held streams
+    And "OrderSummary" reports degraded and not halted, with 1 unreplayed letter and only the first order among its held streams
+
+  @delivery_configurations @sync_inline
+  @C-1273
+  Scenario: Run sync inline, a lettered failure replayed is not run again by its stream's next event
+    # Decision 14.171: the work stays owed beside the letter, so either may
+    # run it; the position decides once (event-receivers.md §4). A replay
+    # that lands moves the position past the event, so the next event's
+    # catch-up finds it handled.
+    Given the application runs sync inline
+    And "OrderFulfillment" failed INTERNAL on an order's OrderCreated event, which was dead-lettered, and its position stayed there
+    And "OrderFulfillment"'s business code no longer fails
+    And a replay of the letter was recorded APPLIED
+    When a command to that order writes its next event
+    Then "OrderFulfillment" reacted to the OrderCreated event exactly once, and is handed the new event
+    And "OrderFulfillment" reports no condition

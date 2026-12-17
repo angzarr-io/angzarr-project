@@ -85,13 +85,16 @@ the write of step 7:
          (in memory; decision 14.165).
 ```
 
-A receiver run inline (a driven hub) has no retry policy and no setting
+A receiver run inline (a driven hub) has no retry policy, and its
+setting is ignored while it is sync, applying once it is served
 (decision 14.171): its failure is not its caller's, and step 7 writes no
 position past the event and no park mark, so the work stays owed, run
 again at the stream's next event (step 5) or at the next start, by the
-restart cursor; its stream is held, DEGRADED and named, in the runtime's
-memory, and it is never halted. Whether that failure is also
-dead-lettered is open (decision 14.171, Q1).
+restart cursor; its stream is held, DEGRADED and named, and it is never
+halted. A permanent failure is also dead-lettered and alerted in that
+write: a replay of the letter and the stream's next event can each run
+it, and the position decides once (§4). A transient failure writes no
+letter (decision 14.165).
 
 Bad parsing is never held: a trigger that does not decode is lettered
 and passed under every setting, and parks nothing (decision 14.163). A

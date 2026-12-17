@@ -132,7 +132,8 @@ handed again after its delay; its stream waits there, and the projector's
 other streams go on. Every failure is reported in `Served`'s failures.
 A projector run inline (angzarr-embedded's sync inline, its hub driven
 by the caller's call; decision 14.171) is never retried within the call
-and has no failure setting: its failure is not the caller's, its position
+and ignores its failure setting while sync: a permanent failure is
+dead-lettered, but its failure is not the caller's, its position
 stays, and the run is owed, handed again when the stream's next event
 arrives, at the next start (the restart cursor), or at a catch-up an
 operator triggers. A transient failure writes no letter: the hold is kept

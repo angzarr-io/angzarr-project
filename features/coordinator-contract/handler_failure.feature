@@ -26,8 +26,10 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   destination's and moves the sender past while it reports undelivered.
   Only the runtime answers INVALID_ARGUMENT and ABORTED: a component's own
   is its bug. A handler run inline, fed by a bus its caller's call drives,
-  has no setting and no retry: its failure leaves its work owed, run at
-  its stream's next event or the next start (decision 14.171;
+  is not retried and ignores its setting while sync, the setting applying
+  once it is served: a permanent failure is dead-lettered and its work
+  left owed, run at its stream's next event, a replay of its letter or the
+  next start, the position deciding once (decision 14.171;
   delivery_configurations.feature). See docs/design/bus-interface.md §6,
   policies.md §4 and §5, and command-handling.md §3.
 

@@ -13,8 +13,9 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   another. A letter stops counting once a replay of it lands or it is
   deleted. A sender's letter is never the aggregate's. A handler served by
   a subscription and one run inline (fed by a bus its caller's call
-  drives, decision 14.171) report alike; one run inline has no failure
-  setting, so its failure leaves its work owed and it is never halted.
+  drives, decision 14.171) report alike; one run inline ignores its
+  failure setting while sync, so a permanent failure is dead-lettered
+  with its work left owed, and it is never halted.
   No condition says a
   handler is caught up (decision 14.166): a probe never consults the read
   service, and whether a stream has events past a handler's position is
@@ -146,15 +147,14 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
 
   @readiness
   @C-1148
-  Scenario: A policy run inline whose reaction failed keeps the trigger owed and reports degraded, naming the stream
-    # Decision 14.171: run inline, a handler has no failure setting; its
-    # failure leaves its work owed, the stream held, and never halts it.
-    # Whether the failure is also dead-lettered is open (14.171, Q1), so
-    # the letter count is not asserted.
+  Scenario: A policy run inline whose reaction failed as a bug keeps the trigger owed beside its letter and reports degraded, naming the stream
+    # Decision 14.171: run inline, a handler's failure setting is ignored;
+    # a permanent failure is dead-lettered AND its work stays owed, no park
+    # mark written, so the stream is held and the handler never halted.
     Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is run inline
-    And "OrderToInventory"'s reaction failed INTERNAL on an event of order "0192a6b0-0000-7000-8000-0000000000a0", and its position stayed
+    And "OrderToInventory"'s reaction failed INTERNAL on an event of order "0192a6b0-0000-7000-8000-0000000000a0", which was dead-lettered, and its position stayed
     When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports degraded and not halted, with order "0192a6b0-0000-7000-8000-0000000000a0" among its held streams
+    Then "OrderToInventory" reports degraded and not halted, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-0000000000a0" among its held streams
 
   @readiness
   @C-1171
