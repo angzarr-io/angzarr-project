@@ -126,8 +126,8 @@ class Player(CommandHandler[PlayerState]):
         return FundsDeposited(amount=cmd.amount,                 # intent
                               new_bankroll=self.state.bankroll + cmd.amount)  # result
 
-    @handles(TurnAssigned)                                   # TurnAssigned carries (fact)
-    def handle_turn_assigned(self, fact: TurnAssigned) -> None:
+    @handles(RecordTurnAssignment)                                   # RecordTurnAssignment carries (fact)
+    def handle_record_turn_assignment(self, fact: RecordTurnAssignment) -> None:
         self.state.current_hand = fact.hand_id               # cannot reject
         self.state.is_my_turn = True
 ```

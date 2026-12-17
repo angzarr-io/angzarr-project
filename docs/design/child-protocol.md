@@ -153,7 +153,12 @@ to), are its own, under codes of its own.
 
 Once a child's readiness has reported SERVING (section 2), its host
 supervises it by its two named statuses, never by `""` (decisions 14.63
-and 14.164): readiness withdraws calls, liveness restarts.
+and 14.164): readiness withdraws calls, liveness restarts. Whether the
+child is alive is angzarr's one liveness API's outcome
+([liveness.md](liveness.md); decision 14.167), its mechanism `health`,
+the default for children: the watch and the wedge check below. A host
+may select another mechanism by configuration; supervision acts on the
+outcome the same way whichever it is.
 
 - **Watch, and the wedge check.** The host watches both
   (`Health/Watch`), acting on each status as it arrives rather than

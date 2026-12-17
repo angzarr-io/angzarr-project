@@ -72,9 +72,9 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting @input_upcasting
   @C-0538
   Scenario: An old fact type is upcast and ingested as the current type
-    Given the "order" upcaster sidecar upcasts ItemDeliveredV1 to ItemDelivered
-    When a client sends the fact ItemDeliveredV1 "apple" to order "order-1"
-    Then business code is handed an ItemDelivered fact for "apple"
+    Given the "order" upcaster sidecar upcasts RecordItemDeliveryV1 to RecordItemDelivery
+    When a client sends the fact RecordItemDeliveryV1 "apple" to order "order-1"
+    Then business code is handed an RecordItemDelivery fact for "apple"
     And the fact is accepted
 
   @upcasting @input_upcasting
@@ -315,3 +315,17 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     Then the sidecar's description is refused, for reason ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT
     And the "order" coordinator reports itself not ready
     And an alert is raised
+
+  @upcasting @upcast_keying
+  @C-1251
+  Scenario: A stored snapshot's state is upcast as stored, through the same rules as an event
+    # One registry for every stored shape (the owner's ruling,
+    # 2026-12-16): a snapshot's state reaches the sidecar as stored, never
+    # decoded and re-encoded first, so data its current type no longer
+    # holds still reaches the rule that carries it across.
+    Given the "order" upcaster sidecar upcasts OrderStateV1 to OrderState
+    And order "order-1" has a usable snapshot at sequence 0 whose state is an OrderStateV1 holding a field OrderState no longer has
+    When the coordinator delivers an AddItem command for order "order-1"
+    Then the sidecar is asked to upcast the snapshot's state as a lone payload, holding the stored bytes unchanged
+    And business code receives the snapshot at sequence 0 with an OrderState, as the sidecar answered it
+    And the stored snapshot is unchanged

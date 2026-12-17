@@ -1,6 +1,6 @@
 # The scheduler: alarms and time facts
 
-**Status:** normative (decision 14.90). Moved from `proto/io/angzarr/scheduler/v1/scheduler.proto`'s comments (decision 14.109). The messages are `io/angzarr/scheduler/v1/scheduler.proto`'s (`ArmAlarm`, `CancelAlarm`, `AlarmReached`): the time facts of the scheduler, and nothing else.
+**Status:** normative (decision 14.90; the fact named in the imperative, `RecordAlarm`, the owner's ruling of 2026-12-16). Moved from `proto/io/angzarr/scheduler/v1/scheduler.proto`'s comments (decision 14.109). The messages are `io/angzarr/scheduler/v1/scheduler.proto`'s (`ArmAlarm`, `CancelAlarm`, `RecordAlarm`): the time facts of the scheduler, and nothing else.
 
 ## 1. The owner's direction
 
@@ -22,7 +22,7 @@ re-checks every alarm it is told of against its own arming (D5 Q5).
 
 This supersedes FUTURE.md's "Timers and deadlines" sketch where they
 differ: no "after a duration" form (an aggregate asks for an instant), and the
-fact delivered is AlarmReached, not a payload the aggregate hands over.
+fact delivered is RecordAlarm, not a payload the aggregate hands over.
 
 ## 3. Why its own package
 
@@ -36,8 +36,8 @@ contract's.
 
 ## 4. Arming and cancelling
 
-An aggregate asks for an alarm on its own stream with ArmAlarm: tell `target`
-AlarmReached once `at` is reached. It is addressed to the scheduler's
+An aggregate asks for an alarm on its own stream with ArmAlarm: send `target`
+RecordAlarm once `at` is reached. It is addressed to the scheduler's
 stream for `target`. Arming an alarm_id that is armed already moves it to
 the new `at`; the old instant is never reached. An `at` already past is
 reached at once.
@@ -46,15 +46,15 @@ An aggregate withdraws an alarm it armed with CancelAlarm: it is never
 reached. Cancelling an alarm that is not armed (never armed, reached, or
 cancelled already) records nothing.
 
-## 5. AlarmReached: the time fact
+## 5. RecordAlarm: the time fact
 
-AlarmReached says `at` is reached for the alarm the target armed as
+RecordAlarm says `at` is reached for the alarm the target armed as
 `alarm_id`. It is delivered to the target stream as a FACT, so it is never
 refused; the target re-checks it against its own arming and records
 nothing when the alarm was re-armed to another instant or cancelled
 meanwhile (a reached alarm and a cancel can cross).
 
-## 6. AlarmReached's identity
+## 6. RecordAlarm's identity
 
 Its id is deterministic, so a delivery repeated across restarts is
 deduplicated by the target

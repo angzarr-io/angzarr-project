@@ -17,7 +17,9 @@ Feature: Child supervision - how a host keeps its children healthy
 
   Fixtures use the generic client-tier vocabulary: an "order" aggregate
   component, its check interval 1000 ms, its deadline 100 ms, its grace
-  1500 ms.
+  1500 ms, its failure threshold 1, so a status is failed at its first
+  failed observation. The threshold's default is 3 (decision 14.164); a
+  scenario about the threshold names its own (C-1202).
 
   @C-0763
   Scenario: A host checks a healthy child's health every check interval

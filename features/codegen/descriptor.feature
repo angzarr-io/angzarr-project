@@ -123,9 +123,9 @@ Feature: The generated component descriptor
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.ItemAdded" and "order.PaymentRecorded"
     And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded" and "order.OrderAudited", which nothing folds
     And a command "order.NoteSeen" for "OrderState" emitting nothing
-    And a fact "order.PaymentNoted" for "OrderState" emitting "order.PaymentRecorded"
+    And a fact "order.RecordPayment" for "OrderState" emitting "order.PaymentRecorded"
     When the component's descriptor is generated
-    Then its aggregate arm lists fact "order.PaymentNoted" with emits "order.PaymentRecorded"
+    Then its aggregate arm lists fact "order.RecordPayment" with emits "order.PaymentRecorded"
     And command "order.NoteSeen" with no emits
     And events "order.ItemAdded", "order.OrderAudited" and "order.PaymentRecorded", each once
 
@@ -148,9 +148,9 @@ Feature: The generated component descriptor
     # 14.150).
     Given an aggregate component "InventoryState" owning aggregate "inventory"
     And a command "inventory.ReserveStock" whose string field "sku", number 1, is marked (root)
-    And a fact "inventory.StockCounted" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root)
+    And a fact "inventory.RecordStockCount" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root)
     And a command "inventory.ReleaseStock" marking no root field
     When the component's descriptor is generated
     Then its aggregate arm lists command "inventory.ReserveStock" with root field number 1, kind NATURAL_KEY
-    And fact "inventory.StockCounted" with root field number 3, kind UUID
+    And fact "inventory.RecordStockCount" with root field number 3, kind UUID
     And command "inventory.ReleaseStock" with no root field

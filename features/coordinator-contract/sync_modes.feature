@@ -31,7 +31,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
   Background:
     Given an "order" aggregate that accepts CreateOrder, and whose CancelOrder names the refusal OrderUnknown, refused for an unknown order
-    And the "order" aggregate declares the fact PaymentCaptured
+    And the "order" aggregate declares the fact RecordPaymentCapture
     And a projector "OrderSummary" subscribed to "order"
     And a projector "OrderAudit" subscribed to "order"
     And a projector "StockLevels" subscribed to "inventory" only
@@ -127,12 +127,12 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
   @C-0990
   Scenario: Record answers a fact accepted, with its events and the delivery
-    When a PaymentCaptured fact is sent through Record
+    When a RecordPaymentCapture fact is sent through Record
     Then the answer is accepted, holding the PaymentCaptured event with delivery APPLIED
 
   @C-0991
   Scenario: RecordSync waits for the projectors it names
-    When a PaymentCaptured fact is sent through RecordSync naming the projector "OrderSummary"
+    When a RecordPaymentCapture fact is sent through RecordSync naming the projector "OrderSummary"
     Then the answer is accepted, holding the PaymentCaptured event
     And its projections hold exactly one Projection, projector "OrderSummary", covering it
 

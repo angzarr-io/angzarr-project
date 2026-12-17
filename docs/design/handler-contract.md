@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.170). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `process_manager.proto` ([process-managers.md](process-managers.md)), `projector.proto` ([projectors.md](projectors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -18,10 +18,18 @@ CommandHandlerService is an aggregate's business logic: the one service
 its business process serves for it, however the runtime reaches it (in
 process, a local child's socket, or the network). It is implemented in a
 client library and called by the coordinator. Business code behaves the
-same whichever coordinator RPC the input came through.
+same whichever coordinator RPC the input came through. A process
+manager's business process serves it too, called on Record only, with
+each event its coordinator receives wrapped as a fact (RecordTrigger,
+RecordRefusal; decision 14.168): it answers Accepted, its outputs
+(Accepted.outputs) among it, and never refuses.
 
-Every event handler (policy, process manager, projector) has one shape of
-input: one stream's EventBook of one or more pages (decision 14.118).
+Every event handler's coordinator (policy, process manager, projector)
+receives one shape of input: one stream's EventBook of one or more pages
+(decision 14.118), through one delivery path
+([event-receivers.md](event-receivers.md)). A policy's and a projector's
+business code is handed that book; a process manager's is handed each
+event of it as a recorded fact.
 
 ## 2. The layer rule
 

@@ -24,32 +24,32 @@ Feature: Recording facts
   Sequences are 0-based: an aggregate with N events has next_sequence N.
 
   Background:
-    Given the order aggregate declares ShipmentDispatched and PaymentCaptured facts, each with the (fact) option
+    Given the order aggregate declares RecordShipmentDispatch and RecordPaymentCapture facts, each with the (fact) option
 
   @C-0185
   Scenario: A fact receives the next sequence number
     Given an "order" aggregate with 3 existing events
-    When a ShipmentDispatched fact is recorded
+    When a RecordShipmentDispatch fact is recorded
     Then the fact is persisted with sequence number 3
     And subsequent events continue from sequence 4
 
   @C-0186
   Scenario: A fact is recorded even when a command with the same intent would be refused
     Given an order "order-2" that has been cancelled
-    When a PaymentCaptured fact is recorded on the "order" aggregate "order-2"
+    When a RecordPaymentCapture fact is recorded on the "order" aggregate "order-2"
     Then the fact is persisted at the order's next sequence
     And the answer is accepted
 
   @C-0973
   Scenario: An external fact's events carry its origin as their cause
-    When a ShipmentDispatched fact with external_id "ship-S1" and description "carrier webhook" is recorded on "order" root "order-1"
+    When a RecordShipmentDispatch fact with external_id "ship-S1" and description "carrier webhook" is recorded on "order" root "order-1"
     Then its events record the fact cause: a fact_id derived from "ship-S1", and the external provenance with that origin
 
   @C-0974
   Scenario: A produced fact's events carry the event that caused it as their cause
     # A policy's fact for its destination (decision 14.69), and the refusal
     # fact a policy's ReactToRefusal answers, are both produced facts.
-    When a policy "shipping-to-order" records a ShipmentDispatched fact on "order" root "order-1", caused by the event at sequence 4 of shipping "ship-1"
+    When a policy "shipping-to-order" records a RecordShipmentDispatch fact on "order" root "order-1", caused by the event at sequence 4 of shipping "ship-1"
     Then the fact is recorded at the order's next sequence
     And its events record the fact cause: the fact's derived fact_id, and the produced provenance naming that event, "shipping-to-order" and the causation depth
 
@@ -57,14 +57,14 @@ Feature: Recording facts
   Scenario: A fact is never sent as a command, nor a command as a fact
     # Changing one into the other is a redesign, not a conversion (decision
     # 14.121).
-    When a client sends a ShipmentDispatched fact through Handle
+    When a client sends a RecordShipmentDispatch fact through Handle
     Then the call fails INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, naming its type_url
     And nothing is recorded
 
   @C-0492
   Scenario: A fact of a type the aggregate does not declare fails, is logged, and is not dead-lettered
     Given an "order" aggregate with 3 existing events
-    When an OrderRefunded fact with external_id "refund-R1" is recorded on the "order" aggregate
+    When an RecordOrderRefund fact with external_id "refund-R1" is recorded on the "order" aggregate
     Then the sender is answered INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER, naming its type_url
     And the "order" aggregate still has 3 events
     And no dead letter is written
@@ -74,7 +74,7 @@ Feature: Recording facts
   Scenario Outline: A fact that cannot be recorded is answered a status its sender retries, and is never dead-lettered
     Given an "order" aggregate with 3 existing events
     And <trouble>
-    When a ShipmentDispatched fact is recorded
+    When a RecordShipmentDispatch fact is recorded
     Then the sender is answered <status>
     And the "order" aggregate still has 3 events
     And no dead letter is written
@@ -83,7 +83,7 @@ Feature: Recording facts
     Examples:
       | trouble                                                                | status      |
       | the "order" business process cannot be reached                         | UNAVAILABLE |
-      | the "order" business process answers every ShipmentDispatched INTERNAL | INTERNAL    |
+      | the "order" business process answers every RecordShipmentDispatch INTERNAL | INTERNAL    |
 
   @C-1069
   Scenario Outline: An input whose page has no provenance arm is malformed
@@ -98,11 +98,11 @@ Feature: Recording facts
     Examples:
       | input                            |
       | an AddItem command through Handle |
-      | a ShipmentDispatched fact through Record |
+      | a RecordShipmentDispatch fact through Record |
 
   @C-0976
   Scenario: A fact sent again after a failure is recorded once
-    Given a ShipmentDispatched fact with external_id "ship-S2" was answered UNAVAILABLE
+    Given a RecordShipmentDispatch fact with external_id "ship-S2" was answered UNAVAILABLE
     When the sender records the same fact again
     Then the fact is recorded at the order's next sequence
     And it is recorded once, however many times it was sent

@@ -15,14 +15,14 @@ option ruby_package = "Angzarr::Scheduler";
 // target stream; an aggregate's payloads, so its own package, importing only
 // core: docs/design/scheduler.md.
 
-// An aggregate asks for an alarm on its own stream: tell `target` AlarmReached
+// An aggregate asks for an alarm on its own stream: send `target` RecordAlarm
 // once `at` is reached. Addressed to the scheduler's stream for `target`.
 // Re-arming: docs/design/scheduler.md §4.
 message ArmAlarm {
   // The stream to tell: the asking aggregate's own (aggregate, root, edition).
   io.angzarr.v1.Cover target = 1;
   // The asking aggregate's name for the alarm, unique within its stream:
-  // what it re-checks AlarmReached against. Required, non-empty.
+  // what it re-checks RecordAlarm against. Required, non-empty.
   string alarm_id = 2;
   // The instant asked for, UTC.
   google.protobuf.Timestamp at = 3;
@@ -38,7 +38,7 @@ message CancelAlarm {
 // `alarm_id`. Delivered to the target stream as a FACT; its deterministic
 // id (fact_origin.external_id) and the target's re-check:
 // docs/design/scheduler.md §5 and §6.
-message AlarmReached {
+message RecordAlarm {
   string alarm_id = 1; // As armed
   google.protobuf.Timestamp at = 2; // The instant armed, not the clock's reading when it fired
 }

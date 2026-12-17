@@ -1,6 +1,6 @@
 # Upcasting
 
-**Status:** normative (decisions 14.39, 14.96, 14.97, 14.123, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
+**Status:** normative (decisions 14.39, 14.96, 14.97, 14.123, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164; §3.1, a snapshot's state upcast by the same rules, the owner's ruling of 2026-12-16). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
 
 The upcaster's service is the component contract's
 (io.angzarr.component.v1.UpcasterService,
@@ -39,7 +39,8 @@ the sidecar: loading the stream for Handle (an aggregate's events, a
 process manager's state), answering queries (EventQueryService, see
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and wherever stored events reach a subscriber: live
 publishing and every read of stored history (catch-up, gap fill,
-rebuild) alike. It sends the sidecar only the payloads its described
+rebuild) alike, and a stored snapshot's state wherever one is offered
+(§3.1). It sends the sidecar only the payloads its described
 rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
@@ -66,6 +67,25 @@ that status, its ErrorInfo metadata "type_url" holding the type URL as
 sent and "upcast_type_url" the type URL the sidecar returned (the sent
 one when no rule applies). Commands are never stored, so a command
 upcaster only translates what an out-of-date client sends.
+
+### 3.1 Snapshots
+
+A stored snapshot's state is upcast through the SAME registry and the
+same call, keyed by its type URL, exactly as an event's payload is (the
+owner's ruling, 2026-12-16): there is no snapshot hook of its own, no
+snapshot rule and no snapshot method. When the coordinator offers a
+snapshot ([snapshots.md](snapshots.md) §2), and a described rule takes
+its state's type (§8), it sends the state as stored, the `Any`'s bytes
+unchanged, as the request's lone_payload, and takes the answer entry
+keyed no_sequence, before anything decodes it. The coordinator never
+decodes and re-encodes a state before the upcaster has it: decoding into
+the current type would drop a removed field, and the removed field's old
+data is what an upcast of it needs. So a state type that drops a field
+an upcast must read is a new type, as an event's is, and the old one is
+a rule's from_type. The snapshot's validity is then judged on the upcast
+state ([snapshots.md](snapshots.md) §3); the stored snapshot is never
+rewritten. A split answered for a snapshot's state (more than one
+payload) is a rule bug (§5): a state is one message. Scenario: C-1251.
 
 ## 4. Prefer, in order
 

@@ -112,7 +112,7 @@ When a target refuses a policy's command, it records nothing, and the policy's c
 | The refused command | `DeductFromPlayerStack`, as sent (its `CommandBook`, ids and `produced` provenance stamped) |
 | The refusal | the target's typed refusal object, `InsufficientBalance { available: 40, requested: 100 }`, and the status it travelled as |
 | The trigger | the triggering event's `EventRef`: `{aggregate: "hand", root: ..., sequence: 42}` |
-| An output | a fact of the source aggregate in the policy's `sends`, e.g. `StackDeductionRefused { requested: 100 }` to the trigger's root |
+| An output | a fact of the source aggregate in the policy's `sends`, e.g. `RecordStackDeductionRefusal { requested: 100 }` to the trigger's root |
 
 Its id is derived as any output's, and it carries the trigger's correlation and produced provenance naming the trigger and the policy. The source records it in its own stream and decides what it means, so the audit trail shows:
 1. What was attempted

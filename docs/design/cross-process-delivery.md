@@ -2,7 +2,7 @@
 
 **Status:** normative (decisions 14.128, 14.134 and 14.135, ruled
 2026-12-09; the position-tracker rulings of the same day for the publish
-seam; decision 14.158 for a publish that fails; decision 14.166, ruled 2026-12-16, for the catch-up). How committed events reach event handlers (policies, process
+seam; decision 14.158 for a publish that fails; decision 14.166, ruled 2026-12-16, for the catch-up; decision 14.168 for a parked stream's events). How committed events reach event handlers (policies, process
 managers, projectors) in angzarr-embedded, in one process or across
 several, and how a client outside the application reads them live.
 
@@ -92,9 +92,16 @@ one catch-up, the same inline and served, embedded and distributed.
   ([readiness-admin.md](readiness-admin.md) §5 and §6); never at a start
   and never for readiness.
 - **Without gap or duplicate.** The arriving event waits while the
-  stream's events below it are read and handed; anything at or below the
+  stream's events below it are read and handed; anything below the
   stream's position is dropped. Positions are per (handler, stream), so
-  the dedupe is a comparison.
+  the dedupe is a comparison, made by the coordinator, never the handler
+  ([event-receivers.md](event-receivers.md) §2 and §4).
+- **A parked stream.** An event of a stream its receiver has parked is
+  dropped, not queued. When the stream is released (its letter's replay
+  lands or the letter is deleted) the coordinator catches it up at once
+  from its position, that one stream, so the dropped events are read
+  again from the store (decision 14.168;
+  [event-receivers.md](event-receivers.md) §5).
 - **The standard mechanisms.** Delivery is at least once; a position is
   marked only after the handler answers success (decision 14.123); there is
   no order across streams and no store-wide position.

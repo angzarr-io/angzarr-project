@@ -23,6 +23,13 @@ DISTRIBUTED_KEYS = (
     "DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED",
     "DISTRIBUTED_REASON_COMMANDS_NOT_SERVED",
     "DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE",
+    # 14.167: the admin application's
+    "DISTRIBUTED_REASON_ADMIN_TARGET_MISSING",
+    "DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED",
+    "DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED",
+    "DISTRIBUTED_REASON_ADMIN_TARGET_UNREACHABLE",
+    "DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID",
+    "DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED",
 )
 ANGZARR_KEY = "ANGZARR_REASON_UNDECLARED_REFUSAL"
 READINESS_KEY = "ANGZARR_REASON_MISSING_RULES_VERSION"
@@ -472,6 +479,27 @@ class CheckReasonKeysTest(unittest.TestCase):
                 ["component", "aggregate"],
             ),
             "ANGZARR_REASON_CATCH_UP_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
+            # 14.167: the suspension and republish RPCs given a malformed
+            # request, or a republish of an aggregate the runtime does not
+            # own; the admin application's forwarding and registration
+            "ANGZARR_REASON_SUSPENSION_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
+            "ANGZARR_REASON_REPUBLISH_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
+            "ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED": ("FAILED_PRECONDITION", ["aggregate"]),
+            # 14.168: a replay below the receiver's position that cannot
+            # be resequenced, the replay's why
+            "ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE": (
+                "FAILED_PRECONDITION",
+                ["component", "stream", "check"],
+            ),
+            "DISTRIBUTED_REASON_ADMIN_TARGET_MISSING": ("INVALID_ARGUMENT", []),
+            "DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED": ("NOT_FOUND", ["component"]),
+            "DISTRIBUTED_REASON_ADMIN_SERVICE_NOT_SERVED": ("UNIMPLEMENTED", ["component", "service"]),
+            "DISTRIBUTED_REASON_ADMIN_TARGET_UNREACHABLE": ("UNAVAILABLE", ["component"]),
+            "DISTRIBUTED_REASON_ADMIN_REGISTRATION_INVALID": ("INVALID_ARGUMENT", ["field"]),
+            "DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED": (
+                "UNAVAILABLE",
+                ["component", "admin_address"],
+            ),
             # 14.157: every misconfiguration, keyed alike by every runtime
             **{key: ("INTERNAL", args) for key, args in MISCONFIGURATIONS_14_157.items()},
         }

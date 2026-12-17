@@ -145,9 +145,9 @@ Feature: Editions are explicit per-stream forks
     # longer bound (policy_facts.feature, C-1098).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
-    And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
+    And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
     When "player" "p-1" records PlayerReady in edition "what-if"
-    Then Record answers the PlayerArrived fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
+    Then Record answers the RecordPlayerArrival fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
     And the policy's coordinator logs the failure and retries the fact
     And nothing is dead-lettered while the transient bound is not reached
     And "PlayerToTable"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
@@ -384,10 +384,10 @@ Feature: Editions are explicit per-stream forks
     # recorded is retried, then dead-lettered at its bound
     # (policy_facts.feature).
     Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And "PlayerToTable" sends PlayerArrived, a fact "table" declares, to "table" "t-1" on PlayerReady
+    And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady
     And "table" "t-1"'s EditionEnded is written
     When "player" "p-1" records PlayerReady in edition "what-if"
-    Then Record answers the PlayerArrived fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
+    Then Record answers the RecordPlayerArrival fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
     And the policy's coordinator logs it and skips it: it is not retried and not dead-lettered
     And "PlayerToTable"'s position moves past PlayerReady
 

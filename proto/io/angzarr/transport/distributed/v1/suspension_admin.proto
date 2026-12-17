@@ -1,0 +1,82 @@
+// Suspension admin service: an operator suspends an event handler at one
+// stream or a whole aggregate it reads, and resumes the suspension
+// (decision 14.163; the RPCs, decision 14.167; the messages core's, the
+// RPCs the transport's, decision 14.64). Semantics, permissions and keys:
+// docs/design/bus-interface.md §6.1; the RPCs: docs/design/admin.md §4.
+
+syntax = "proto3";
+
+package io.angzarr.transport.distributed.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/empty.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// ----- SuspendStream ----------------------------------------------------
+
+// One stream: an aggregate's root, in every edition.
+message SuspendStreamRequest {
+  // The event handler, by its registered name. Unset: every event handler
+  // the runtime runs that reads `aggregate` (a distributed coordinator runs
+  // one, its own).
+  optional string component = 1;
+  string aggregate = 2;
+  io.angzarr.v1.UUID root = 3;
+}
+
+// ----- SuspendAggregate -------------------------------------------------
+
+// A whole aggregate: every stream of the domain.
+message SuspendAggregateRequest {
+  // As SuspendStreamRequest.component.
+  optional string component = 1;
+  string aggregate = 2;
+}
+
+// ----- ResumeSuspension -------------------------------------------------
+
+// Exactly the suspension to lift, named as it was put in place.
+message ResumeSuspensionRequest {
+  // As SuspendStreamRequest.component.
+  optional string component = 1;
+  string aggregate = 2;
+  // The suspended root; unset: the suspension of the whole aggregate.
+  io.angzarr.v1.UUID root = 3;
+}
+
+// ----- Service ----------------------------------------------------------
+
+service SuspensionAdminService {
+  // Suspend one stream for a handler (permission suspend-stream). One in
+  // place already is answered as it is, unchanged.
+  rpc SuspendStream(SuspendStreamRequest) returns (io.angzarr.v1.Suspension) {
+    option (google.api.http) = {
+      post: "/v1/admin/suspensions:suspend-stream"
+      body: "*"
+    };
+  }
+
+  // Suspend a whole aggregate for a handler (permission
+  // suspend-aggregate). One in place already is answered as it is.
+  rpc SuspendAggregate(SuspendAggregateRequest) returns (io.angzarr.v1.Suspension) {
+    option (google.api.http) = {
+      post: "/v1/admin/suspensions:suspend-aggregate"
+      body: "*"
+    };
+  }
+
+  // Lift exactly the suspension named (permission resume-suspension); one
+  // not in place is NOT_FOUND ANGZARR_REASON_SUSPENSION_NOT_FOUND.
+  rpc ResumeSuspension(ResumeSuspensionRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {
+      post: "/v1/admin/suspensions:resume"
+      body: "*"
+    };
+  }
+}

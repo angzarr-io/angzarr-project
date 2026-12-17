@@ -7,9 +7,11 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   failure is dead-lettered and alerted:
 
   - SKIP moves the position past the failed event;
-  - PARK, the default, holds that stream: its later events wait behind the
-    failed one, in order, while the handler's other streams flow, until a
-    replay of the letter lands or the letter is deleted;
+  - PARK, the default, parks that stream, a mark the coordinator keeps
+    beside its position: its later events are dropped as they arrive,
+    while the handler's other streams flow, until a replay of the letter
+    lands or the letter is deleted, when the stream is caught up from its
+    position, in order (decision 14.168);
   - HALT stops the whole handler until every letter holding it is
     replayed or deleted: a halt clears itself, and no operator resumes
     it.
@@ -17,8 +19,8 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   A handler may park at most its park bound of streams (100 by default);
   a failure past it halts the handler, since so many failures at once are
   systemic. A halt is held in the runtime's memory: after a restart it is
-  re-derived from the letters that still hold the handler (decision
-  14.165). Two failures are never held, whatever the setting: an input
+  re-derived from the streams still parked, which the position store
+  keeps (decisions 14.165 and 14.168). Two failures are never held, whatever the setting: an input
   that does not decode, because bad parsing never retries, and a failure
   of the destination of a command or fact the handler sent, which is the
   destination's and moves the sender past while it reports undelivered.
@@ -221,15 +223,20 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
 
   @handler_failure
   @C-1168
-  Scenario: A failure found after the outbox write leaves the position past, whatever the setting
+  Scenario: A failure found after the outbox write parks the stream at the position already past its trigger
     # The outbox write moved the position past the trigger with the
-    # outputs; the setting cannot hold what has already moved.
+    # outputs; it stays there. PARK is state the coordinator writes when
+    # the step fails, at the position as it finds it (decision 14.168), so
+    # the stream's later events wait for the letter as they would for a
+    # failure found before the write.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is PARK, whose outputs go through the outbox
     And "OrderToInventory" wrote a ReserveStock command for its OrderPlaced trigger on order "order-1" to the outbox, its position past the trigger
     And "inventory"'s coordinator rejects the ReserveStock command INVALID_ARGUMENT as malformed
+    And order "order-1" records OrderConfirmed after OrderPlaced
     When the outbox is relayed
     Then the failure is dead-lettered, and an alert is raised
-    And the policy "OrderToInventory"'s position on order "order-1" stays past the OrderPlaced event, and the stream is not parked
+    And the policy "OrderToInventory"'s position on order "order-1" stays past the OrderPlaced event, and the stream is parked there
+    And the OrderConfirmed event is not handed to "OrderToInventory" until the letter is cleared
 
   @handler_failure @runtime_statuses
   @C-1169

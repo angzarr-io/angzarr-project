@@ -39,7 +39,7 @@ Traditional CQRS conflates two distinct concepts:
 | Request for action | Command | "Please do X" — rejectable |
 | Notification of fact | Command | "X happened" — not rejectable |
 
-When a policy receives `PaymentProcessedByStripe` and needs to inform the Order aggregate, it sends a "command" like `RecordPaymentReceived`. But this isn't really a command — the aggregate can't refuse to acknowledge that payment occurred.
+When a policy receives `PaymentProcessedByStripe` and needs to inform the Order aggregate, it sends a "command" like `RecordPayment`. But this isn't really a command — the aggregate can't refuse to acknowledge that payment occurred.
 
 This creates awkward patterns:
 - Aggregates with commands that "can never fail"
@@ -126,7 +126,7 @@ Destination:     Handle → Accept (events at its head) / Refuse (ReactToRefusal
 
 **External fact flow (webhook):**
 ```text title="illustrative - fact flow"
-Stripe webhook: PaymentReceived fact
+Stripe webhook: RecordPayment fact
                - external.external_id = "pi_xxx"
                - external.description = "Stripe webhook"
 Coordinator:   Record (a ReferenceBook) → derive fact_id → deduplicate → append at head → publish
@@ -169,11 +169,14 @@ Downstream consumers (policies, projectors, process managers) see the events a f
 - Several deliveries of the same fact should **deduplicate**
 - The source is an external system or physical reality
 
+A fact is named in the imperative, as a request to record what happened
+(`Record<Something>`); the event it records is named in the past tense.
+
 **Examples:**
-- `PaymentReceived` — Stripe confirmed payment
-- `PackageDelivered` — FedEx tracking update
-- `GameTimeExpired` — clock exhausted
-- `RegulatoryHoldPlaced` — compliance system action
+- `RecordPayment` — Stripe confirmed payment (recorded as `PaymentRecorded`)
+- `RecordDelivery` — FedEx tracking update (recorded as `DeliveryRecorded`)
+- `RecordGameTimeExpiry` — clock exhausted (recorded as `GameTimeExpired`)
+- `RecordRegulatoryHold` — compliance system action (recorded as `RegulatoryHoldPlaced`)
 
 ---
 
