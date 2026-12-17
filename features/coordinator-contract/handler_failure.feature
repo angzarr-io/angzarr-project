@@ -1,6 +1,6 @@
 Feature: Handler failure - an event handler's own failure is skipped, parked or halted
-  Every event handler, a projector, a policy or a process manager, has one
-  setting for its own failures, on_handler_failure (the owner's ruling of
+  Every served event handler, a projector, a policy or a process manager,
+  has one setting for its own failures, on_handler_failure (the owner's ruling of
   2026-12-14, decision 14.163): its fatal bug, its retryable failure at the
   retry cap, its malformed output, and its refusal callback's failure. The
   retry policy applies first; the setting says what happens once the
@@ -25,8 +25,11 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   of the destination of a command or fact the handler sent, which is the
   destination's and moves the sender past while it reports undelivered.
   Only the runtime answers INVALID_ARGUMENT and ABORTED: a component's own
-  is its bug. See docs/design/bus-interface.md §6, policies.md §4 and §5,
-  and command-handling.md §3.
+  is its bug. A handler run inline, fed by a bus its caller's call drives,
+  has no setting and no retry: its failure leaves its work owed, run at
+  its stream's next event or the next start (decision 14.171;
+  delivery_configurations.feature). See docs/design/bus-interface.md §6,
+  policies.md §4 and §5, and command-handling.md §3.
 
   @handler_failure
   @C-1157
@@ -207,13 +210,15 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   Scenario Outline: An output its destination rejects as the sender's own follows the sender's setting
     # A status of the caller's class, an unknown command type or an input
     # not on its stream is the sender's malformed output, so its own
-    # failure: the setting applies, here a step run inline, before any
-    # outbox write moved the position.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" run inline, whose failure setting is PARK
+    # failure: the setting applies. Every policy step writes its outputs
+    # through the outbox first (decision 14.168), and only a served policy
+    # has a setting (decision 14.171), so the stream is parked past the
+    # trigger, where the write left the position.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" that is served, whose failure setting is PARK
     And "inventory"'s coordinator rejects the policy's ReserveStock command <rejection>
     When an OrderPlaced event is recorded for order "order-1"
     Then the failure is dead-lettered with the destination's reason, and an alert is raised
-    And the stream order "order-1" is parked at the OrderPlaced event for "OrderToInventory"
+    And the stream order "order-1" is parked past the OrderPlaced event for "OrderToInventory"
 
     Examples:
       | rejection                                                           |

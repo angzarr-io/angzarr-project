@@ -26,8 +26,12 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   projector, cause): the decision stays committed, there is no partial
   answer, and a retry with the same id deduplicates (DUPLICATE), answers the
   same events and waits on the named projectors again (decision 14.121).
-  No mode waits for reactions: policies and process managers always run
-  asynchronously.
+  No mode waits for reactions (decision 2.1): no answer carries a
+  policy's or a process manager's outcome, and their failure never fails
+  the call. A distributed coordinator runs them asynchronously; an
+  embedded runtime run sync inline, its bus driven by the caller's call,
+  runs them before the call returns and answers the same (decision
+  14.171; delivery_configurations.feature).
 
   Background:
     Given an "order" aggregate that accepts CreateOrder, and whose CancelOrder names the refusal OrderUnknown, refused for an unknown order
@@ -88,7 +92,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Then the answer is accepted, holding the OrderCreated event with delivery APPLIED
     And its projections hold exactly one Projection, projector "OrderSummary", covering the OrderCreated event
     And the OrderAudit projector is not waited for
-    And the OrderFulfillment policy has not run when the answer is returned
+    And the answer carries nothing of the OrderFulfillment policy
     And the OrderCreated event is published to the bus
 
   @C-0989

@@ -3,7 +3,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   stream up when an event of that stream arrives for it: it first reads
   the stream from its position, then handles the event (decision 14.166).
   A start, a serve or a reconnect lists no stream: it reads only what
-  changed since the receiver's saved place in the change feed, so a start
+  changed since the receiver's saved place in the change feed, whether
+  the receiver is served or run inline (decision 14.171), so a start
   costs the commits since then, whatever the store holds. Business code cannot tell a
   caught-up event from an arriving one: both are one stream's EventBook
   through the same call. A handler's position is kept per (handler,
