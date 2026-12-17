@@ -9307,6 +9307,8 @@ What this decision draws from them (`event-receivers.md`, new;
   `handler_failure.feature`, `compensation.feature` and the blackjack
   buy-in's, and `edition_propagation.feature`'s header, follow.
 
+> **Amended by 14.170 (ruled 2026-12-16):** a process manager's `Accepted.state` is filled, and its instance snapshotted, only when its declaration names its `state`; one that declares none is never snapshotted.
+
 > **Amended by 14.171 (ruled 2026-12-16):** the coordinator of a receiver run inline is the bus's driven hub, never the kernel's chain, which goes; and the failure setting (§3 of `event-receivers.md`) is the served drivers': a receiver run inline ignores it, writes no park mark and is never halted, and a permanent failure of it is dead-lettered with its work left owed.
 
 > **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
