@@ -171,6 +171,8 @@ Reactions always run asynchronously.
 
 > **Amended by 14.42 (pass 14):** the coordinator, not the policy's generated code, builds the pass-through `CommandRefused` and addresses every refusal fact. The router runs only a translate callback, or answers that it has none.
 
+> **Amended by 14.171 (ruled 2026-12-16):** the decision stands: no call mode waits for reactions, and `CASCADE` is not restored. angzarr-embedded's sync inline configuration runs every reaction before the call returns because its hub is driven by the caller's call, not because the call asks; its answer is the call mode's, and a reaction's failure is never the caller's.
+
 **2.2 The compensation and notification channel is deleted.** In its place,
 process managers handle replies, and refusals are domain events.
 - Why: a refusal is a business fact and belongs in a stream. A side channel
@@ -6738,6 +6740,8 @@ stays the default".
   fetched by a `just` recipe and installed at the same pin in CI. This is
   not the long-term approach; it stands until a better one is ruled.
 
+> **Amended by 14.171 (ruled 2026-12-16):** the in-process bus is not parked: it is one of embedded's three configurations (sync inline, driven; async in-process, served; NATS, served), and with NATS the demonstration that a host switches transports with one configuration call. The port stays broker-neutral and typed: a byte transport encodes and decodes inside it, through a codec generated per application. "No bus wired, no processing" goes: a runtime with event receivers has a hub, and a wasm application runs them driven.
+
 **14.136 A process manager's own events are caused by an event:
 EventMeta.causation's event arm, EventCause.** The owner's ruling and its
 follow-ups, 2026-12-10. Amends 14.102 and 14.127 (an event's causation is
@@ -7951,6 +7955,8 @@ rejection) should trump behind".
 
 > **Amended by 14.166 (ruled 2026-12-16):** with BEHIND dropped there is no condition by mode: a held stream is DEGRADED, its stream named, and a halted handler HALTED beside DEGRADED, served or inline alike. An inline handler's owed work after a crash is run when an event of its stream next arrives, or at a catch-up an operator triggers; no resume pass runs at a start.
 
+> **Amended by 14.171 (ruled 2026-12-16):** there is no inline mode beside the bus: every embedded receiver is fed by the bus, its hub served (a task) or driven (the caller's call). "Inline" names a handler a driven hub feeds; it reports what a served one does, but has no failure setting, so it is never parked by one or halted.
+
 **14.162 The owner's ruling, 2026-12-14: the readiness admin, a replay
 to a receiver not running, the admin's denial, keep-first, and one
 admin path.** Follows 14.161. Amends 14.159 (its last line: a
@@ -8325,6 +8331,8 @@ and a process manager's like setting.
 
 > **Amended by 14.168 (ruled 2026-12-16):** the letter is no longer what parks a stream: PARK writes a park mark in the receiver's position store, naming the letters that parked it, in the write that keeps the letter, and a failure found after the outbox write (a refusal callback's, an output its destination rejects as the sender's own) parks the stream at its position past the trigger, rather than leaving it flowing. A parked stream's arriving events are dropped, not queued, and read again by the stream's catch-up when it is released. A replay is not delivered once a replay of its letter is recorded APPLIED or DUPLICATE.
 
+> **Amended by 14.171 (ruled 2026-12-16):** the failure setting, and the retry policy's backoff, are the served drivers' alone. A handler run inline (a driven hub, sync) is not retried within a call, writes no park mark and is never halted: its failure leaves its work owed, its position at the failed event, run again at the stream's next event or at the next start. Whether such a failure is dead-lettered is open (14.171, Q1).
+
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
 conditions drain it, a component's never do; the store's failures split
@@ -8630,6 +8638,8 @@ should".
 
 > **Amended by 14.168 (ruled 2026-12-16):** a halt is re-derived at a restart from the park marks in the position store (under PARK, more parked streams than the bound; under HALT, any), not from the letters.
 
+> **Amended by 14.171 (ruled 2026-12-16):** an inline transient hold, like any work a handler run inline owes, is run at the next start by the restart cursor, or at the stream's next event, whichever comes first.
+
 **14.166 The owner's rulings, 2026-12-16: an event receiver catches a
 stream up when an event of it arrives, and never at its start; a
 coordinator answers which streams are behind and catches up when asked;
@@ -8789,6 +8799,8 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 > **Amended by 14.167 (ruled 2026-12-16):** the admin application, how components register with it and who calls the readiness admin's ListBehindStreams and CatchUp are decided: a human calls them through the admin application, which forwards them to the receiver's coordinator; in angzarr-embedded the host calls them in process (`admin.md`).
 
 > **Amended by 14.168 (ruled 2026-12-16):** a stream released from a park is caught up at once, that stream alone, from its position, reading again the events dropped while it was parked.
+
+> **Amended by 14.171 (ruled 2026-12-16):** the restart cursor is every receiver's: a driven hub keeps it as a served one does, the runtime's start driving it through the restart read, so an inline handler's owed work is handed at the next start too (`divergence_inline_restart` retired).
 
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
@@ -9289,6 +9301,8 @@ What this decision draws from them (`event-receivers.md`, new;
   `handler_failure.feature`, `compensation.feature` and the blackjack
   buy-in's, and `edition_propagation.feature`'s header, follow.
 
+> **Amended by 14.171 (ruled 2026-12-16):** the coordinator of a receiver run inline is the bus's driven hub, never the kernel's chain, which goes; and the failure setting (§3 of `event-receivers.md`) is the served drivers': a receiver run inline writes no park mark and is never halted.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -9377,3 +9391,183 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   (`coordinator-contract/rules_version.feature`) added; C-0687's two
   MISSING_STATE_TYPE rows removed (`component_discovery.feature`);
   C-0716's rows carry a state no longer.
+
+**14.171 The owner's rulings, 2026-12-16: in embedded the bus feeds
+everything; one hub, two drivers; inline and distributed are one choice
+apart.** Amends 14.135 (the in-process bus parked, NATS the one bus, no
+bus no processing), 14.161 (a handler served or inline, by mode), 14.163
+(every handler's failure setting, in every mode), 14.165 (an inline
+transient hold owed after a restart), 14.166 with the owner's amendment
+of it (an inline handler's owed work waits for its stream's next event;
+the restart cursor a served subscription's) and 14.168 (its coordinator
+"for one run inline" the kernel's chain; its failure setting in every
+mode). Keeps 2.1. Why: the owner's directive, "switching between inline
+and distributed is as easy as possible", with the in-process bus and
+NATS as its demonstration. angzarr-embedded ran event receivers two ways:
+in the kernel's command chain (inline) or on its bus (served). Two paths
+meant two catch-ups and two restart rules (the inline handlers got no
+restart cursor, a divergence tagged `divergence_inline_restart` in
+angzarr's conformance runner), two failure loops, a served step that
+settled the inline chain downstream (`bus-interface.md` §12, 3 and 4),
+and a handler moved between them re-registered. The rest of this entry
+is the owner's rulings as relayed on 2026-12-16, not quoted.
+- **The bus feeds every component.** Every event receiver of an embedded
+  runtime (a policy, a process manager, a projector), the commands and
+  facts they send to aggregates, and every refusal going back to its
+  source, is fed by the bus. There is no separate inline dispatch path:
+  the kernel's chain, which ran receivers itself inside a command's call,
+  goes. A command's or a fact's call commits its events and hands them to
+  the bus; the bus's hub delivers them through 14.168's one coordinator.
+  Handlers and their registration are identical across transports: an
+  application registers each component once, and which configuration
+  runs it is the host's choice, made apart from the components.
+- **One hub, two drivers.** The hub (its lanes, positions, park marks,
+  fill, dispatch, letters, readiness) is one; what differs is who runs
+  its loop:
+  - *served*: a task the host gives runs the serve loop
+    (`bus-interface.md` §2.1), delivering as its transport hands events;
+  - *driven*: there is no task. The call that committed (a command, a
+    fact, a start) drives the hub until it is quiet, nothing it owes
+    deliverable now, and then returns.
+- **Three configurations.**
+
+  ```text
+    sync inline        driven   the in-process transport   no task
+    async in-process   served   the in-process transport
+    NATS               served   the NATS transport
+  ```
+
+  Async in-process and NATS differ by one host configuration call, the
+  transport it names; sync and async differ by the driver. There is no
+  driven hub over a broker: a broker hands events on its own schedule,
+  which no caller's call can wait out. A distributed coordinator is
+  served, so async in-process is the configuration that behaves as
+  distributed does, and an application written against sync moves to
+  either by that one choice. "Inline" now names a handler a driven hub
+  feeds, and "served" one a served hub feeds; both go through the same
+  coordinator (`event-receivers.md`).
+- **Sync semantics.** In sync inline every reaction runs before the call
+  returns, transitively: what a reaction sends is decided by its target,
+  and the reactions to that run in turn, until the hub is quiet. The
+  answer is the call mode's (14.121), unchanged: Handle answers its own
+  decision; HandleSync adds the named projectors' projections, and a
+  named projector's failure fails it,
+  `ANGZARR_REASON_SYNC_PROJECTION_FAILED`, as 14.121 has it, since the
+  caller named it. Any other failure downstream is not the caller's
+  error: the call answers its own decision, and the work stays owed, the
+  receiver's position staying at the event it failed on. It is run again
+  at the next trigger, the next event of that stream to reach the
+  receiver, which catches the stream up from its position first (14.166),
+  or at the start, by the restart cursor (below). A stream owed so is
+  held for readiness, DEGRADED with the stream named, in the runtime's
+  memory (14.165's hold). Sync has no retry, no backoff and no held
+  delivery: nothing inside a call waits for a failure to clear. The
+  failure setting (on_handler_failure: SKIP, PARK, HALT; 14.163) and the
+  retry policy's backoff are the served drivers' alone: a handler run
+  inline writes no park mark and is never halted.
+- **No cascade.** `CASCADE` stays deleted (2.1 kept): no call mode waits
+  for reactions in distributed, and no mode is added. Sync inline runs
+  them before the call returns because its driver runs on the caller's
+  call, not because any call asks for it; its answer is the one an
+  asynchronous runtime gives. An application moved from sync to async or
+  to distributed gets the same answers and loses only the guarantee that
+  reactions have run when the answer arrives.
+- **Callbacks and observers.** Embedded supports the error callbacks (a
+  policy's ReactToRefusal, a process manager's RecordRefusal, the
+  refusal fact back to the source; 14.31, 14.168) and the observers (its
+  letters, alerts, metrics and readiness) in every configuration; both
+  drivers call the same ones. A refusal goes back to its source, in sync
+  before the call returns.
+- **The restart cursor is every receiver's.** A driven hub keeps a
+  subscription's change-feed cursor as a served one does (14.166 as
+  amended; `bus-interface.md` §16.4, item 9): the runtime's start is a
+  call, and it drives the hub through the restart read, catching up each
+  stream of a subscription's scope that changed since its cursor and is
+  past its position, before it returns; the cursor is advanced at the
+  quiet point that ends each drive, once nothing up to it is owed. So
+  what a sync call left owed, or a crash left unhanded, is run at the
+  next start though its stream gets no other event. The divergence
+  `divergence_inline_restart` is retired: an inline handler gets the
+  restart cursor like everything else.
+- **No encode on the delivery path.** In process, events and outputs go
+  from the commit to the handlers as typed messages: nothing is encoded
+  to bytes and decoded back to deliver them. Bytes exist only at the
+  store (what it writes, the outbox included, and what it reads back) and
+  inside a byte transport. NATS encodes and decodes inside its port:
+  bytes never cross the port, which hands and is handed typed messages,
+  so the port stays broker-neutral (14.135) and the hub never sees a
+  transport's encoding. What turns a payload's type URL into its typed
+  message is one codec, generated per application from its protos, which
+  sits just outside the byte transports and is shared by NATS, RabbitMQ
+  and the store's read-back. A payload it does not know does not decode:
+  `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, never retried (14.160).
+- **Moving keeps every place.** Positions, park marks, cursors, letters
+  and suspensions are the hub's, kept under each handler's name in the
+  operational store whatever the driver or transport, so a handler moved
+  from one configuration to another is handed only what it has yet to
+  handle, and the derived ids deduplicate anything in between (as
+  `bus-interface.md` §8 had it between inline and the bus).
+- **wasm.** The driven hub needs no task and no broker, so a wasm
+  application runs its receivers in sync inline. 14.135's "an
+  application with no bus wired processes nothing" goes: a runtime with
+  event receivers has a hub.
+- Not the inline chain kept beside the bus: two paths, two catch-ups and
+  two restart rules are what this removes. Not a sync call mode or a
+  `CASCADE` option: how a runtime is driven is the host's, never the
+  call's (14.121, 4.1). Not encoding in process so that in-process and
+  NATS share one byte path: what they share is the port, typed.
+- Cost: a transient failure in sync is not retried within the call; it
+  waits for its stream's next event or the next start; a deterministic
+  bug is run again at every event of its stream until mended; a sync
+  call's latency is every reaction's; a sync runtime runs nothing between
+  calls, so a start that finds owed work runs it before it returns; every
+  application generates its codec; a handler run inline has no failure
+  setting, so moving it from async to sync loses SKIP, PARK and HALT.
+- Aligns with: Axon Framework's subscribing and tracking event
+  processors, the same event handlers either run in the publishing
+  thread or on the processor's own, chosen by configuration; Marten's
+  inline and async projections, one projection under a lifecycle the
+  host picks; and MassTransit's in-memory transport beside RabbitMQ,
+  the same consumers under a transport chosen at configuration. Diverges
+  knowingly from Marten's inline projections, whose failure fails the
+  session's commit: here a reaction's failure never fails the call
+  (knowledge, not re-verified).
+
+**Open questions (not ruled; the draft takes no side).**
+- **Q1. Is a sync handler's permanent failure dead-lettered?** The
+  rulings make the failure setting async-only and keep a sync failure
+  owed, run again at the next trigger or the start. 14.165 has it that
+  "anything permanent should" be dead-lettered, and 14.163 and 14.168
+  dead-letter every handler's fatal bug, the setting deciding only what
+  follows. (a) Lettered and owed: the letter is kept, no park mark is
+  written, and the position stays, so the next trigger runs it again
+  beside any replay; the dead-letter admin sees sync failures, and a
+  replay and a trigger can each re-run it (the position decides once).
+  (b) Owed only: no letter, as 14.165's transient hold; DEGRADED with 0
+  letters, nothing for the dead-letter admin to list or replay, and a bug
+  visible only by readiness, alerts and logs. (c) Lettered and passed,
+  as SKIP: contradicts "the work stays owed". Stakes: whether the
+  dead-letter admin and its replay (14.168's resequencing included) work
+  in sync at all; the count in C-1148's and C-1269's readiness; and
+  whether moving a handler from async to sync changes what an operator
+  sees.
+- **Q2. A failure setting configured for a handler run inline.** The
+  setting is configuration of the handler in its runtime (14.163). Under
+  sync it does nothing. (a) Ignored in sync, applied when the host moves
+  to async: the switch stays one choice, but a host reading its
+  configuration sees a setting with no effect. (b) Refused at start as a
+  misconfiguration under a key (14.157: every misconfiguration is refused
+  under a spec key): explicit, but moving async to sync then needs a
+  configuration edit as well as the driver choice, against the
+  directive. Stakes: the directive's "one choice" and 14.157's rule.
+- Consequences in the spec: no wire change (`types.proto`'s HALTED
+  comment only). `bus-interface.md` §2.3, §6, §8 (one hub, two drivers),
+  §12 (3 and 4 closed) and §16.4's item 9; `cross-process-delivery.md` §1,
+  §2 and §4; `event-receivers.md`'s opening and §3; `projectors.md` §6.
+  2.1, 14.135, 14.161, 14.163, 14.165, 14.166 and 14.168 marked amended.
+  Scenarios: C-0429 (`sync_modes.feature`), C-1147, C-1148, C-1171 and
+  C-1208 (`readiness.feature`) and C-1167 (`handler_failure.feature`)
+  rewritten, C-1171's inline row removed; C-1265 to C-1272
+  (`delivery_configurations.feature`, new) added; no scenario retired.
+  The descriptions of `sync_modes.feature`, `readiness.feature`,
+  `handler_failure.feature` and `catch_up.feature` follow.
