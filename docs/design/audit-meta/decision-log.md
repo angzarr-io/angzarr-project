@@ -4799,7 +4799,7 @@ positions on its stream).
 
 > **Amended by 14.174 (the owner's ruling, 2026-12-18): every handler is handed the tombstone.** "A policy is not called for it" above is superseded: every event handler (a projector, a policy, a process manager, a reactor) is handed the tombstone at its sequence through the one delivery path, as a meta-event on the list every handler always receives. Business code decides what a deleted stream means; a handler whose code names no tombstone arm has the generator's, which answers nothing. A purge deletes the stream's command ids with its events (as above), so deduplication lasts as long as the stream's history. `processed_state.feature`: C-0773 rewritten. The tombstone is on the meta-event list (`event-receivers.md` §2.2), beside the types a handler names; nothing else is handed unnamed.
 
-> **Amended by 14.174 (the owner's rulings, 2026-12-18): a purge wipes its stream and spends its root.** The 2026-11-25 amendment's "keeps the stream", "a later write continues after it", "a repeat purge … old tombstones stay", "the record is never forgotten for a purge" and its editions sentence are superseded. A purge appends its `StreamClosed` and propagates it to every handler; once propagated, it wipes the stream: every event, the purge event and earlier tombstones, snapshots and the state cache, command ids, dead letters about its events, outbox entries its events caused, and every handler's position on it. One `StreamClosed` is left at sequence 0, the stream's only record, terminal, never handed. The root is the stream's incarnation: it is spent, every input to it refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` before its expected sequence is judged, and a new life is a new root. In a named edition the wipe takes the edition's stream, its fork included, and leaves the residual in that edition; main's stream is untouched. It wipes once the next hop in the chain has durably accepted the purge event (the owner's ruling, a hop-by-hop handoff); what that leaves a handler not yet past the purge event is OPEN. `bus-interface.md` §7; `processed_state.feature` rewritten to it.
+> **Amended by 14.174 (the owner's rulings, 2026-12-18): a purge wipes its stream and spends its root.** The 2026-11-25 amendment's "keeps the stream", "a later write continues after it", "a repeat purge … old tombstones stay", "the record is never forgotten for a purge" and its editions sentence are superseded. A purge appends its `StreamClosed` and propagates it to every handler; once propagated, it wipes the stream: every event, the purge event and earlier tombstones, snapshots and the state cache, command ids, dead letters about its events, outbox entries its events caused, and every handler's position on it. One `StreamClosed` is left at sequence 0, the stream's only record, terminal, never handed. The root is the stream's incarnation: it is spent, every input to it refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` before its expected sequence is judged, and a new life is a new root. In a named edition the wipe takes the edition's stream, its fork included, and leaves the residual in that edition; main's stream is untouched. Distributed, it wipes once the next hop in the chain has durably accepted the purge event (the owner's ruling, a hop-by-hop handoff), what that leaves a handler not yet past it OPEN until the distributed runtime resumes; angzarr-embedded wipes only once every event handler has confirmed the purge event, a parked or halted one included (a divergence, `bus-interface.md` §12 item 9). `bus-interface.md` §7; `processed_state.feature` rewritten to it.
 
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
@@ -10191,40 +10191,54 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     is not wiped: a process manager's root events, a destination's
     events, a projection. Clearing those is the meta-event handlers'
     business code, or crypto-shredding's (14.178).
-  - **Propagated means handed to the next hop** (the owner's ruling,
-    2026-12-18: "an angzarr purge deletes as soon as it has ensured the
-    purge event is sent along to whomever or wherever is next in the
-    chain"). Once the next hop has durably accepted the purge event, the
-    wipe runs. The next hop and its acceptance (`bus-interface.md` §7):
-    in process, each subscription of the hub, by its settlement (driven,
-    when the purge's call returns); NATS, JetStream's publish
-    acknowledgement through the publish seam; a broker, its publisher
-    confirmation; a process manager's lookup, the position past the purge
-    event in its last root delivery's write. The outbox relay carries the
-    purge's propagation onward, the outbox entries the purge event caused
-    never wiped. Not a wait for every handler past it with a bound and
-    laggards dead-lettered, because the ruling makes propagation a
-    handoff. The host drives the wipe.
-  - **OPEN, for the owner: a handler that has not handled the purge
-    event at the wipe.** A delivery carries the event by value (the bus
-    envelope, a broker) unless its transport carries references, and
-    every hub repairs a gap from the store; the wipe deletes the
-    handler's position, so a by-value purge event reaching a handler
-    that was down sits past a gap from sequence 0, gap repair reads the
-    wiped store, and it is dropped (C-1344). No hop's guarantee reaches
-    a down, parked, halted or lagging handler, and over a broker possibly
-    none, since the broker accepts before any consumer handles. Options: (a)
-    the residual handed once to a handler catching up on a purged root
-    with no position, presented as the purge event at its sequence, which
-    an additive `StreamClosed` field records (handed as sequence 0, its
-    outputs' ids would be the wiped event 0's, answered DUPLICATE and
-    dropped), C-1344 changing; (b) a by-value purge event handed to a
-    handler with no position on a spent root without gap repair, for
-    by-value transports only; (c) accepted cost, left to crypto-shredding (14.178) or an
-    operator. Also OPEN: whether an in-process parked, halted or owed
-    subscription holds the wipe; and a purge whose publish is given up,
-    leaving the root spent but unwiped, a spent root having no next
-    event to carry the publish again.
+  - **Propagated means handed to the next hop, in the distributed
+    system** (the owner's ruling, 2026-12-18: "an angzarr purge deletes
+    as soon as it has ensured the purge event is sent along to whomever
+    or wherever is next in the chain"). Once the next hop has durably
+    accepted the purge event, the wipe runs. The next hop and its
+    acceptance (`bus-interface.md` §7): the broker, its publish
+    confirmation; a process manager's lookup, the position past the
+    purge event in its last root delivery's write. The outbox relay
+    carries the purge's propagation onward, the outbox entries the purge
+    event caused never wiped. Not a wait for every handler past it with
+    a bound and laggards dead-lettered, because the ruling makes
+    propagation a handoff.
+  - **angzarr-embedded waits for every handler** (the owner's ruling,
+    2026-12-18: embedded is in process, so it may deviate because of its
+    bus mechanics). It wipes only once every event handler (projectors,
+    policies, reactors, and process managers through the lookup) has
+    confirmed the purge event, handled it with its position past it. A
+    parked or halted subscription holds the wipe until its letter is
+    released and it confirms; the root is spent from the purge's write,
+    so inputs are refused meanwhile. A divergence (`bus-interface.md`
+    §12 item 9): the embedded runtime tags C-1345 and C-1346 and is bound
+    to C-0772 and C-1347. Why: its hub holds every subscription's
+    position in process, so it can wait for each and no handler misses
+    the purge. Cost: a letter never released holds the stream's data,
+    the root spent.
+  - **OPEN, to settle when the distributed runtime resumes: a handler
+    that has not handled the purge event at the wipe.** A delivery
+    carries the event by value (the bus envelope, a broker) unless its
+    transport carries references, and every hub repairs a gap from the
+    store; the wipe deletes the handler's position, so a by-value purge
+    event reaching a handler that was down sits past a gap from sequence
+    0, gap repair reads the wiped store, and it is dropped (C-1344). No
+    hop's guarantee reaches a down, parked, halted or lagging handler,
+    and possibly none, since the broker accepts before any consumer
+    handles. Options: (a) the residual handed once to a handler catching
+    up on a purged root with no position, presented as the purge event
+    at its sequence, which an additive `StreamClosed` field records
+    (handed as sequence 0, its outputs' ids would be the wiped event 0's,
+    answered DUPLICATE and dropped), C-1344 changing; (b) a by-value
+    purge event handed to a handler with no position on a spent root
+    without gap repair, for by-value transports only; (c) accepted cost,
+    left to crypto-shredding (14.178) or an operator. Settled for
+    angzarr-embedded by the ruling above, a parked, halted or owed
+    subscription included. Also OPEN, distributed only, to settle when
+    it resumes: a purge whose publish is given up, leaving the root
+    spent but unwiped, a spent root having no next event to carry the
+    publish again (angzarr-embedded hands it at the next start, and
+    waits).
 - **A process manager under a book.** Its book is one source stream's
   consecutive events for ONE instance: an instance is keyed by its
   trigger's correlation, and one write holds one instance's stream, so a
@@ -10446,7 +10460,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   to C-1332 (`processed_state.feature`). The command ids:
   `identity-and-streams.md` §7.5, `dlq-admin.md`, `idempotency.md`,
   `annals-divergence.md`, `backlog.md`, `audit-meta-followups.md`. The
-  wipe and the spent root: `bus-interface.md` §7,
+  wipe and the spent root: `bus-interface.md` §7 and §12 item 9,
   `identity-and-streams.md` §3.2 and §7.5, `event-receivers.md` §2.2 and
   §4, `process-managers.md` §1, `pipeline.md` §3, `command-handling.md`
   §3, `edition-meta-events.md` §4.1, `types.proto`'s `StreamClosed`
@@ -10454,7 +10468,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   en-US message, `reason-keys.md` §10.79) and the comment of key 111's
   "purged" check; `processed_state.feature` rewritten to the wipe
   (C-0771, C-0772, C-0773, C-0880, C-0881, C-0882, C-1087, C-1312,
-  C-1316, C-1330, C-1331) and C-1340 to C-1346 added;
+  C-1316, C-1330, C-1331) and C-1340 to C-1347 added;
   `event_receiver.feature`'s replay row reworded.
 
 **14.177 Ending one stream; main is an edition.** The owner's rulings,

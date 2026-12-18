@@ -742,33 +742,22 @@ as amended by 14.174).
    so it causes no output and no output id is derived from it.
 
 **Propagated means handed to the next hop** (the owner's ruling,
-decision 14.174). The purge wipes as soon as it has ensured its purge
-event is sent along to whatever is next in the chain, and that hop has
-durably accepted it: a hop-by-hop handoff, never a wait for every
-handler to be past it. The next hop, and the acknowledgement that is its
-acceptance, by transport:
+decision 14.174), in the distributed system. The purge wipes as soon as
+it has ensured its purge event is sent along to whatever is next in the
+chain, and that hop has durably accepted it: a hop-by-hop handoff, never
+a wait for every handler to be past it. The next hop, and the
+acknowledgement that is its acceptance:
 
 ```text
-  sync inline        the hub, driven by the purge's own call until it is
-  (driven, in-       quiet (§8): accepted when the call returns, every
-  process)           subscription's delivery settled (Handled after its
-                     position write, or DeadLettered after its letter is
-                     kept). The in-process transport is the store, with
-                     no queue between it and a subscription, so each
-                     subscription is the next hop.
-  async in-process   each subscription of the hub (§14: the store is the
-  (served)           transport, read at the subscription's position):
-                     accepted when the subscription settles the purge
-                     event, Handled or DeadLettered.
-  NATS (JetStream)   the JetStream stream, through the publish seam after
-                     the commit (cross-process-delivery.md §3): accepted
-                     by JetStream's publish acknowledgement. A publish
-                     that fails is retried, then reported (decision
-                     14.158), and is not an acceptance: the stream is not
-                     wiped.
-  a broker           the broker's durable queue or topic, through the same
-  (RabbitMQ, specced seam: accepted by its publish confirmation (AMQP
-  only)              publisher confirms; Kafka's acknowledged produce).
+  the broker         the broker's durable queue or topic, the bus
+  (RabbitMQ;         envelope carrying the event by value, published
+  paused, specced)   after the commit through the publish seam
+                     (cross-process-delivery.md §3): accepted by its
+                     publish confirmation (AMQP publisher confirms;
+                     JetStream's publish acknowledgement; Kafka's
+                     acknowledged produce). A publish that fails is
+                     retried, then reported (decision 14.158), and is not
+                     an acceptance: the stream is not wiped.
   the outbox relay   the destination's coordinator, for an output the
                      purge event caused: accepted when the destination
                      answers it (applied, DUPLICATE or refused) and the
@@ -784,27 +773,38 @@ acceptance, by transport:
                      a late root the purge (process-managers.md §1).
 ```
 
-The host drives the wipe; angzarr starts no thread for it.
+**angzarr-embedded waits for every handler instead** (the owner's
+ruling, decision 14.174; a divergence, §12 item 9). Its bus is in
+process: every subscription's position is the hub's, in its operational
+store (§8), so it can tell when each has the purge event. It wipes only
+once every event handler registered for the stream (each projector,
+policy and reactor, and each process manager through its lookup) has
+CONFIRMED the purge event: handled it, its position written past it. A
+parked or halted subscription holds the wipe until its letter is
+released and it is caught up through the purge event; a delivery a
+driven hub leaves owed holds it until it is handed again, at the next
+start by the restart cursor (§16.4) if no event of the stream comes. The
+root is spent from the purge's write, so every input meanwhile is
+refused. This holds in all three of its configurations, NATS included:
+a purge event whose publish is given up is handed at the next start, as
+any unpublished event (cross-process-delivery.md §3), and the wipe waits
+for it. Whatever drives the hub runs the wipe, in the step after the
+last confirmation; angzarr starts no thread for it.
 
-What the hops guarantee to a handler that has not handled the purge
-event when the wipe runs (down, parked, halted, behind, or catching up
-from the store): nothing. A delivery carries the event by value
-(`Body::Event`: the distributed bus envelope, a broker's durable
-consumer) unless its transport carries references (`Body::Reference`,
-resolved against the store), and the in-process transport is the store
-itself; every hub repairs a gap from the store, filling the sequences
-between the subscription's position and the delivery (§14, §16.4). The
-wipe deletes the handler's position with the stream. So a by-value purge
-event reaching a handler that was down, after the wipe, sits past a gap
-from sequence 0; gap repair reads that gap from the wiped store, finds
-only the residual `StreamClosed`, and the delivery is dropped (C-1344).
-In process, a subscription is itself the
-next hop, so the purge waits for it; a parked one, whose stream's
-events are dropped, not queued (cross-process-delivery.md §4), and a
-halted one do not settle it. Over a broker the hop accepts before any
-consumer handles the event, so the wipe can run before every handler is
-handed it. What follows from this is OPEN, for the owner (decision
-14.174):
+**OPEN, to settle when the distributed runtime resumes** (decision
+14.174): what the hop handoff leaves a handler that has not handled the
+purge event when the wipe runs (down, parked, halted or behind). A
+delivery carries the event by value (`Body::Event`: the distributed bus
+envelope, a broker's durable consumer) unless its transport carries
+references (`Body::Reference`, resolved against the store); every hub
+repairs a gap from the store, filling the sequences between the
+subscription's position and the delivery (§14, §16.4). The wipe deletes
+the handler's position with the stream, so a by-value purge event
+reaching a handler that was down, after the wipe, sits past a gap from
+sequence 0; gap repair reads that gap from the wiped store, finds only
+the residual `StreamClosed`, and the delivery is dropped (C-1344). The
+broker accepts before any consumer handles the event, so the wipe can
+run before every handler is handed it. The options:
 
 - **(a) The residual is handed at a catch-up.** A handler catching up
   on a purged root with no position is handed the residual
@@ -827,11 +827,10 @@ handed it. What follows from this is OPEN, for the owner (decision
   never learns of it; what it derived is left to crypto-shredding
   (decision 14.178) or an operator.
 
-Also OPEN: in process, whether a parked or halted subscription, or one
-whose delivery a driven hub leaves owed, holds the wipe until it is released, or the wipe proceeds without it, as (a) to
-(c) above; and a purge whose publish is given up, which leaves the
-stream spent but unwiped, since a spent root has no next event to carry
-the publish again: the purge's publish retried until accepted, a repeat
+Also OPEN, distributed only, to settle when the distributed runtime
+resumes: a purge whose publish is given up, which leaves the stream
+spent but unwiped, since a spent root has no next event to carry the
+publish again: the purge's publish retried until accepted, a repeat
 purge of a spent unwiped root publishing it again, or the operator's
 remedy.
 
@@ -1153,6 +1152,16 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    has no counterpart; its answers are the same (decision 2.1), and an
    application moves to async in-process, which behaves as distributed
    does, by the driver alone.
+
+9. **When a purge wipes** (decision 14.174; §7). Distributed, once
+   the next hop has durably accepted the purge event; angzarr-embedded,
+   only once every event handler has confirmed it, a parked or halted
+   one included. Necessary: the hop-by-hop handoff leaves a handler not
+   yet past the purge event without it (OPEN until the distributed
+   runtime resumes), and angzarr-embedded's hub holds every
+   subscription's position in process, so it can wait for each. The
+   embedded runtime tags the distributed scenarios C-1345 and C-1346 and
+   is bound to C-0772 and C-1347.
 
 **Removed by the owner: per-stream credit above one.** The earlier bus
 let a projector of independent work items ask for up to 64 events of one

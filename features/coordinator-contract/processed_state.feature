@@ -19,8 +19,14 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   stream's incarnation, and a purged root is SPENT: from the purge's
   write on, every input to it is refused, and a new life is a new root.
   Other streams' data that the stream's events caused is not wiped; it is
-  the handlers' to clear. When the purge event counts as propagated is
-  OPEN (decision 14.174).
+  the handlers' to clear. When the wipe runs differs by runtime (decision
+  14.174; bus-interface.md section 12 item 9): the distributed system
+  wipes once the next hop has durably accepted the purge event, what that
+  leaves a handler not yet past it OPEN until the distributed runtime
+  resumes; angzarr-embedded wipes only once every event handler has
+  confirmed the purge event, a parked or halted one included. A scenario
+  handing the purge event to a handler that was not running holds by the
+  embedded wait.
 
   @C-0771
   Scenario: A projector's record of a stream is wiped with the stream once its purge is propagated
@@ -30,21 +36,25 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And once the purge event is propagated, the record of "OrderSummary" holds nothing of order "order-1"
 
   @C-0772
-  Scenario: In process, a purge is not wiped before each subscription has settled its purge event
-    # Decision 14.174: propagation is a handoff to the next hop; the
-    # in-process transport is the store, with no queue before a
-    # subscription, so each subscription is the next hop.
-    Given the application runs its event handlers in process, served
+  Scenario: In angzarr-embedded, a purge is not wiped before every handler has confirmed its purge event
+    # Decision 14.174: angzarr-embedded's hub holds every subscription's
+    # position in process, so it wipes only once every event handler has
+    # handled the purge event with its position past it (a divergence,
+    # bus-interface.md section 12 item 9; the distributed rule is C-1345).
+    Given an angzarr-embedded application
     And a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     And the handler of "OrderSummary" is unavailable when order "order-1" is purged
     When the handler of "OrderSummary" becomes available again
     Then "OrderSummary" is handed the purge event of order "order-1" at sequence 3
-    And order "order-1" was not wiped before "OrderSummary" settled it
+    And order "order-1" was not wiped before "OrderSummary" confirmed it
 
   @C-0773
   Scenario: A policy is handed a purged source stream's tombstone
     # Decision 14.174: the tombstone is on the meta-event list, which every
-    # event handler always receives beside the types it names.
+    # event handler always receives beside the types it names. A policy
+    # not running at the purge is handed it by angzarr-embedded's wait for
+    # every handler; in the distributed system it is OPEN
+    # (bus-interface.md section 7).
     Given a policy "OrderFulfillment" translating from "order" to "inventory" that has processed order "order-1" to sequence 2
     And order "order-1" is purged while "OrderFulfillment" is not running
     When the operator asks for "OrderFulfillment" to be caught up on order "order-1"
@@ -228,7 +238,7 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   Scenario: An input arriving between a purge's write and its wipe is refused
     # Decision 14.174: the purge event is terminal, so the root is spent
     # from the purge's write on.
-    Given order "order-1" was purged, and the next hop has not yet accepted its purge event
+    Given order "order-1" was purged, and is not yet wiped
     When a client's command to order "order-1" carries no expected sequence
     Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
     And nothing follows the purge event of order "order-1"
@@ -247,21 +257,37 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And nothing is dead-lettered and no record of order "order-1" is written for "OrderFulfillment"
 
   @C-1345
-  Scenario: Over a broker, a purge wipes once the next hop has durably accepted its purge event, not when every handler is past it
+  Scenario: In the distributed system, a purge wipes once the next hop has durably accepted its purge event, not when every handler is past it
     # Decision 14.174, the owner's ruling: propagation is a hop-by-hop
-    # handoff.
-    Given the application's event handlers are served over NATS
+    # handoff. angzarr-embedded waits for every handler instead (C-0772,
+    # C-1347): a divergence it tags (bus-interface.md section 12 item 9).
+    Given a distributed application whose event handlers are fed by a broker
     And a projector "OrderSummary" of aggregate "order" is not running
     When order "order-1" is purged
-    Then order "order-1" is not wiped before the purge event's publish is acknowledged
-    And once it is acknowledged, order "order-1" is wiped, though "OrderSummary" has not been handed the purge event
+    Then order "order-1" is not wiped before the broker confirms the purge event's publish
+    And once it is confirmed, order "order-1" is wiped, though "OrderSummary" has not been handed the purge event
 
   @C-1346
-  Scenario: A purge whose publish fails is not wiped
+  Scenario: In the distributed system, a purge whose publish fails is not wiped
     # Decision 14.174: a publish retried and given up is no acceptance by
-    # the next hop.
-    Given the application's event handlers are served over NATS
+    # the next hop; what then is OPEN until the distributed runtime
+    # resumes. angzarr-embedded hands an unpublished purge event at its
+    # next start and waits for every handler (C-0772): a divergence it
+    # tags (bus-interface.md section 12 item 9).
+    Given a distributed application whose event handlers are fed by a broker
     And every publish of the purge event of order "order-1" fails
     When order "order-1" is purged
     Then order "order-1" is not wiped, and its purge event stays its last event
     And a client's command to order "order-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
+
+  @C-1347
+  Scenario: In angzarr-embedded, a parked projector delays the wipe until its letter is released and it handles the purge event
+    # Decision 14.174: a parked subscription holds the wipe until it
+    # confirms the purge event; the root is spent meanwhile.
+    Given an angzarr-embedded application
+    And a projector "OrderSummary" of aggregate "order" has parked order "order-1" on a dead letter
+    When order "order-1" is purged
+    Then order "order-1" is not wiped
+    And a client's command to order "order-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
+    When the letter is replayed and "OrderSummary" handles the purge event of order "order-1"
+    Then order "order-1" is wiped, and holds only a StreamClosed, at sequence 0
