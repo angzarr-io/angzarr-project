@@ -10295,7 +10295,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     whose event is caused by the event that caused the refused command
     (`process-managers.md` §5). (b) The lookup is bounded to causes after
     the stream's previous tombstone, so a second purge does not tell
-    again the roots the first told. Scenarios C-1318 and C-1319.
+    again the roots the first told. Scenarios C-1330 and C-1331.
 - **Open (not ruled; no option is taken).**
   - **Q-I. How an EditionEnded reaches a process manager.** It is on the
     meta-event list and carries EndEdition's meta, whose correlation
@@ -10363,6 +10363,6 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   every component's, the lookup bounded by the previous tombstone, the
   write-time check), `admin.md` §1 (what an event reached), and the
   tombstone's correlation in `event-receivers.md` §2.2 and `policies.md`
-  §1 (Q-H). Scenarios C-1318 to C-1320 (`processed_state.feature`). The command ids: `identity-and-streams.md`
+  §1 (Q-H). Scenarios C-1330 to C-1332 (`processed_state.feature`). The command ids: `identity-and-streams.md`
   §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,
   `backlog.md`, `audit-meta-followups.md`.

@@ -158,7 +158,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     Then it is applied, not answered DUPLICATE
     And its events follow the tombstone of order "order-1" at sequence 3
 
-  @C-1318
+  @C-1330
   Scenario: A refusal recorded after a purge's lookup still hands its root the tombstone, once
     # Decision 14.174: a process manager writing an event caused by an
     # event of a purged stream is handed the tombstone in the same step,
@@ -171,7 +171,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     Then the root is handed the tombstone of order "order-1" again in the same step, and answers it DUPLICATE
     And the root holds what it decided for the tombstone once
 
-  @C-1319
+  @C-1331
   Scenario: A second purge does not tell again the roots the first one told
     # Decision 14.174: the lookup is bounded to causes after the stream's
     # previous tombstone.
@@ -181,7 +181,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     When order "order-1" is purged again
     Then that root is not handed the second tombstone
 
-  @C-1320
+  @C-1332
   Scenario: A policy's output caused by a purge carries the purge's correlation
     # Decision 14.174 Q-H: the purge's correlation is the caller's when
     # supplied, so an erasure request's id reaches every recipient on the
