@@ -168,9 +168,13 @@ once. A process manager is handed the tombstone once on each of its roots
 whose recorded events were caused by an event of the purged stream,
 found by a lookup in its own store
 ([process-managers.md](process-managers.md) §1; decision 14.174 Q-G).
-What correlation a policy's or a reactor's output caused by a
-meta-event carries, and how an EditionEnded reaches a process manager,
-are open (decision 14.174 Q-H and Q-I).
+The tombstone's correlation is the purge's, by the rule every input's
+follows ([identity-and-streams.md](identity-and-streams.md) §6.2): the
+caller's when supplied (an erasure request's id, say), otherwise the
+purge's command_id; every output a policy or a reactor sends because of
+it carries that correlation, as any output takes its trigger's
+(decision 14.174 Q-H). How an EditionEnded reaches a process manager is
+open (decision 14.174 Q-I).
 
 The contract: every runtime hands every meta-event on the list to every
 handler of its stream (the bus's conformance suite, bus-interface.md

@@ -96,7 +96,9 @@ the PM's roots holding an event whose EventCause names an event of the
 purged stream (EventCause.produced.causation, an EventRef naming the
 causing stream and sequence), and hands the tombstone to each of those
 roots once, as a RecordTrigger through the recast of §1, as any
-trigger: every workflow holding state the stream caused learns it is
+trigger. The lookup is bounded to causes after the stream's previous
+tombstone, so a second purge does not tell again the roots the first
+one told: every workflow holding state the stream caused learns it is
 gone. No root is started for it. A root that was handed the stream's
 events but decided nothing holds no trace of them (inputs are never
 stored) and is not told: it holds nothing derived from the stream. Each
@@ -110,8 +112,20 @@ ids whose name holds the root beside the tombstone
 ([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone
 is the one event handed to more than one root, and an output's id
 otherwise names only its cause, the PM and its index, so two roots'
-outputs for it would deduplicate as each other's. How an EditionEnded
-reaches a PM is open (decision 14.174 Q-I).
+outputs for it would deduplicate as each other's. The root's own events
+keep its correlation (§3); its outputs take the trigger's, the purge's,
+as every output does (§2).
+
+**A tombstone the lookup could not see.** When a PM writes an event whose
+cause is an event of a stream holding a tombstone above that cause's
+sequence (a refusal arriving after the purge's lookup, its event caused
+by the event that caused the refused command, §5), the coordinator hands
+that root the tombstone in the same step, after the write, answered
+DUPLICATE if the root already holds an event the tombstone caused. So a
+root that comes to hold state the purged stream caused is told, however
+late (decision 14.174).
+
+How an EditionEnded reaches a PM is open (decision 14.174 Q-I).
 
 ## 2. The pipeline, and what it answers
 

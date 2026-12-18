@@ -157,3 +157,36 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     When the command "c-1" is sent to order "order-1" again
     Then it is applied, not answered DUPLICATE
     And its events follow the tombstone of order "order-1" at sequence 3
+
+  @C-1318
+  Scenario: A refusal recorded after a purge's lookup still hands its root the tombstone, once
+    # Decision 14.174: a process manager writing an event caused by an
+    # event of a purged stream is handed the tombstone in the same step,
+    # answered DUPLICATE where it already holds it; a refusal's event is
+    # caused by the event that caused the refused command
+    # (process-managers.md §5), so it can arrive after the lookup.
+    Given a process manager "Fulfillment" whose root recorded an event and sent "ReserveStock" because of an event of order "order-1"
+    And order "order-1" is purged, and its tombstone is handed to that root by the purge's lookup
+    When the "ReserveStock" is refused and the refusal is recorded on that root
+    Then the root is handed the tombstone of order "order-1" again in the same step, and answers it DUPLICATE
+    And the root holds what it decided for the tombstone once
+
+  @C-1319
+  Scenario: A second purge does not tell again the roots the first one told
+    # Decision 14.174: the lookup is bounded to causes after the stream's
+    # previous tombstone.
+    Given a process manager "Fulfillment" whose root recorded an event caused by an event of order "order-1"
+    And order "order-1" was purged, and that root was handed its tombstone
+    And order "order-1" recorded new events after the tombstone, none of which reached that root
+    When order "order-1" is purged again
+    Then that root is not handed the second tombstone
+
+  @C-1320
+  Scenario: A policy's output caused by a purge carries the purge's correlation
+    # Decision 14.174 Q-H: the purge's correlation is the caller's when
+    # supplied, so an erasure request's id reaches every recipient on the
+    # chain (GDPR Art. 19).
+    Given a policy "OrderFulfillment" translating from "order" to "inventory" that answers an order's purge with "ReleaseReservation"
+    When order "order-1" is purged under an erasure request's correlation
+    Then the tombstone of order "order-1" carries that correlation
+    And inventory records "ReleaseReservation" under that correlation

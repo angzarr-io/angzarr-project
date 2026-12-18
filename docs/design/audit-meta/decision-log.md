@@ -10259,17 +10259,44 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     correlations recorded on the tombstone, because a root is found by
     what it recorded, and a correlation carried by an event no root
     acted on would name a workflow with nothing to clear.
+  - **Q-H. The tombstone's correlation, and its outputs': the purge's**
+    (the owner's ruling, 2026-12-18). The purge's correlation follows
+    `identity-and-streams.md` §6.2 unchanged: the caller's when supplied
+    (a data subject's erasure request id, say), otherwise the purge's
+    command_id. The tombstone carries it, and so does every output a
+    policy or a reactor sends because of the tombstone, as any output
+    takes its trigger's; a process manager's own events keep their
+    root's correlation (`process-managers.md` §3). The framework mints
+    nothing new. Why: it keeps an erasure request's id on the chain that
+    reaches every recipient, which GDPR Art. 19 asks for (the controller
+    communicates an erasure to each recipient the data was disclosed
+    to; https://gdpr-info.eu/art-19-gdpr/).
+  - **What a purge reached: an admin query, no log** (the owner's
+    ruling, 2026-12-18). No propagation log is kept. The answer is the
+    admin query "everything caused by event E", from the tombstone: the
+    process manager events whose EventCause names E, and the events,
+    outbox entries and dead letters whose input's produced provenance
+    names E. The store contract's causation index widens from a process
+    manager's roots to every component's recorded causation
+    (`identity-and-streams.md` §7), its schema the backend's; the query
+    is a requirement of the admin surface (`admin.md` §1), its service
+    and RPC OPEN, since no admin service reads the event store and the
+    one that does, `EventQueryService`, is not the admin surface. Why no
+    log: the causation stamps already hold this state; a log would
+    duplicate it, would miss the outputs of policies and reactors, which
+    stamp causation but keep no root, and would be a new record, kept
+    after the erasure, linking the data subject to workflows.
+  - **Two gaps in the lookup closed** (the owner's ruling, 2026-12-18).
+    (a) A write-time check: when a process manager writes an event whose
+    cause is an event of a stream holding a tombstone above that cause's
+    sequence, the coordinator hands that root the tombstone in the same
+    step, answered DUPLICATE if the root already holds an event the
+    tombstone caused. It covers a refusal arriving after the lookup,
+    whose event is caused by the event that caused the refused command
+    (`process-managers.md` §5). (b) The lookup is bounded to causes after
+    the stream's previous tombstone, so a second purge does not tell
+    again the roots the first told. Scenarios C-1318 and C-1319.
 - **Open (not ruled; no option is taken).**
-  - **Q-H. The correlation of a policy's or a reactor's output caused by
-    the tombstone.** Handed it once, its outputs need one correlation,
-    and such an output takes its trigger's; the tombstone carries the
-    purge's write's meta and nothing of the flows it deleted. (a) The
-    purge's own correlation, the tombstone's meta: a purge is a new
-    cause, not a step of any flow it deleted. (b) A correlation derived
-    from the tombstone's EventRef, the same on every resend, so outputs of
-    one purge share it whatever the purge's caller sent. (c) Business
-    code names the correlation per output, a new `Output` field. Open:
-    the owner's to choose.
   - **Q-I. How an EditionEnded reaches a process manager.** It is on the
     meta-event list and carries EndEdition's meta, whose correlation
     names no workflow. (a) The same store lookup as the tombstone: the
@@ -10332,6 +10359,10 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   `process-managers.md` §1, `reactors.md` §2, `types.proto`'s
   `StreamClosed` comment, `process-managers.md` §1 and
   `identity-and-streams.md` §3.2 and §7 (Q-G: the store lookup, the root
-  in a tombstone delivery's output ids). The command ids: `identity-and-streams.md`
+  in a tombstone delivery's output ids; the causation index widened to
+  every component's, the lookup bounded by the previous tombstone, the
+  write-time check), `admin.md` §1 (what an event reached), and the
+  tombstone's correlation in `event-receivers.md` §2.2 and `policies.md`
+  §1 (Q-H). Scenarios C-1318 to C-1320 (`processed_state.feature`). The command ids: `identity-and-streams.md`
   §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,
   `backlog.md`, `audit-meta-followups.md`.

@@ -43,8 +43,8 @@ a split event).
 ([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
 that must tell its destination of one (a purge's tombstone, say) answers
 it with a command or a fact, each naming the meta-event as its cause,
-like any output; the correlation such an output carries is open
-(decision 14.174 Q-H). One whose code names no
+like any output, and carrying its correlation: for the tombstone, the
+purge's (decision 14.174 Q-H). One whose code names no
 arm for it has the generator's, which answers nothing.
 
 ## 2. What a policy sends

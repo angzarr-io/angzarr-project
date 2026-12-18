@@ -51,6 +51,17 @@ doc's; this table names them and the permission each needs.
   normative here): the table's names are angzarr's, and an application
   adds its own for the admin services it adds. A method with no
   permission mapped is denied.
+- **What an event reached** (decision 14.174). The admin surface answers
+  "everything caused by event E": the process manager events whose
+  EventCause names E, and the events, outbox entries and dead letters
+  whose input's produced provenance names E, each component answering
+  from its own store by its causation index
+  ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
+  operator learns what a purge reached, from its tombstone: no
+  propagation log is kept. Its service and RPC are OPEN: the admin
+  services hold no read of the event store, and the one service that
+  does, `EventQueryService` (`GetCorrelatedEvents`), is a query service,
+  not the admin surface.
 - **Who called** goes to the security log, never into the data
   ([identity-and-streams.md](identity-and-streams.md) §8): not into a
   dead letter's replay record, a suspension or a registration.

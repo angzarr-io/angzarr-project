@@ -472,12 +472,15 @@ this input's. A process manager's own events (the event arm) carry no
 input id and are not looked up: its position deduplicates (§7.2).
 Every backend keeps an index on (stream, id) for that lookup; it is not
 unique, since one input may produce several events. Every backend also
-answers, for a process manager's aggregate, which of its streams (its
-roots) hold an event whose EventCause names an event of a given stream
-(EventCause.produced.causation's cover): the lookup that routes a
-purge's tombstone to a process manager (decision 14.174 Q-G;
-[process-managers.md](process-managers.md) §1). How it is indexed is
-the backend's. On a hit the
+answers, by causation, what an event caused: the events whose recorded
+causation names it or an event of a given stream after a given sequence
+(an EventCause's causation, and the produced provenance of a
+CommandCause or a FactCause), and the stored outputs and inputs (outbox
+entries, dead letters) whose produced provenance does. It serves the
+lookup that routes a purge's tombstone to a process manager's roots
+(decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
+and the admin query of what an event reached
+([admin.md](admin.md) §1). How it is indexed is the backend's. On a hit the
 coordinator does not run business code: it answers with those events, in
 sequence order, and delivery DUPLICATE (DeliveryOutcome;
 [pipeline.md](pipeline.md) §8). Deduplication is per addressed stream:
