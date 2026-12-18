@@ -173,8 +173,9 @@ follows ([identity-and-streams.md](identity-and-streams.md) §6.2): the
 caller's when supplied (an erasure request's id, say), otherwise the
 purge's command_id; every output a policy or a reactor sends because of
 it carries that correlation, as any output takes its trigger's
-(decision 14.174 Q-H). How an EditionEnded reaches a process manager is
-open (decision 14.174 Q-I).
+(decision 14.174 Q-H). An EditionEnded reaches a process manager by the
+same store lookup, on the roots its stream's events caused (decision
+14.174 Q-I).
 
 The contract: every runtime hands every meta-event on the list to every
 handler of its stream (the bus's conformance suite, bus-interface.md

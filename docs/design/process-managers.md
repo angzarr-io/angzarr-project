@@ -110,22 +110,28 @@ holding an event caused by the tombstone; one that decided nothing is
 decided again, as any zero-event decision. Each delivery's outputs take
 ids whose name holds the root beside the tombstone
 ([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone
-is the one event handed to more than one root, and an output's id
+and the EditionEnded are the only events handed to more than one root,
+and an output's id
 otherwise names only its cause, the PM and its index, so two roots'
 outputs for it would deduplicate as each other's. The root's own events
 keep its correlation (§3); its outputs take the trigger's, the purge's,
 as every output does (§2).
 
-**A tombstone the lookup could not see.** When a PM writes an event whose
-cause is an event of a stream holding a tombstone above that cause's
-sequence (a refusal arriving after the purge's lookup, its event caused
-by the event that caused the refused command, §5), the coordinator hands
-that root the tombstone in the same step, after the write, answered
-DUPLICATE if the root already holds an event the tombstone caused. So a
-root that comes to hold state the purged stream caused is told, however
-late (decision 14.174).
+**An EditionEnded** reaches a PM by the same store lookup (decision
+14.174 Q-I): the roots holding an event caused by an event of the ended
+stream, in its edition, main included (edition-meta-events.md §4.1),
+each handed the EditionEnded once, as a book of its own, no root started,
+the lookup bounded to causes after the stream's previous tombstone, with
+the same DUPLICATE, position and output-id rules as the tombstone's.
 
-How an EditionEnded reaches a PM is open (decision 14.174 Q-I).
+**A meta-event the lookup could not see.** When a PM writes an event
+whose cause is an event of a stream holding a tombstone or an
+EditionEnded above that cause's sequence (a refusal arriving after the
+lookup, its event caused by the event that caused the refused command,
+§5), the coordinator hands that root the meta-event in the same step,
+after the write, answered DUPLICATE if the root already holds an event
+it caused. So a root that comes to hold state the stream caused is told,
+however late (decision 14.174).
 
 ## 2. The pipeline, and what it answers
 

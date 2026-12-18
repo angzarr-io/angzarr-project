@@ -125,9 +125,9 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     # part of every handler's subscription by default, through the one
     # delivery path; a handler naming no arm for one has the generator's,
     # which answers nothing.
-    # A process manager is handed the tombstone on the roots its store
-    # lookup finds (processed_state.feature C-1312), and how an
-    # EditionEnded reaches it is open (decision 14.174 Q-I).
+    # A process manager is handed either on the roots its store lookup
+    # finds: the tombstone, processed_state.feature C-1312; an
+    # EditionEnded, edition_forks.feature C-1337 (decision 14.174 Q-I).
     Given a <kind> "OrderWatcher" following "order" events, whose code names no arm for <meta_event>
     When <meta_event> is appended to a stream "OrderWatcher" follows, by <cause>
     Then "OrderWatcher" is handed the <meta_event> at its sequence and answers nothing

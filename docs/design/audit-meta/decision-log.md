@@ -10296,17 +10296,16 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     (`process-managers.md` §5). (b) The lookup is bounded to causes after
     the stream's previous tombstone, so a second purge does not tell
     again the roots the first told. Scenarios C-1330 and C-1331.
-- **Open (not ruled; no option is taken).**
-  - **Q-I. How an EditionEnded reaches a process manager.** It is on the
-    meta-event list and carries EndEdition's meta, whose correlation
-    names no workflow. (a) The same store lookup as the tombstone: the
-    process manager's roots holding an event whose EventCause names an
-    event of the ended stream in that edition, each handed the
-    EditionEnded once, no root started (the recommendation: one rule
-    for both meta-events, nothing new on the event, and the workflows
-    that ran in the edition are the ones to learn it is over). (b) It
-    reaches a process manager on EndEdition's correlation, starting a
-    root only if the process manager declares it starting. Open.
+  - **Q-I. An EditionEnded reaches a process manager by the same store
+    lookup** (the owner's ruling, 2026-12-18, with decision 14.177). The
+    roots holding an event caused by an event of the ended stream, in
+    its edition (main included, 14.177), are each handed the
+    EditionEnded once, as the tombstone is; no root is started. The
+    write-time check and the bound by the previous tombstone apply alike,
+    and so do the DUPLICATE, position and output-id rules. Why: one rule
+    for both meta-events, nothing new on the event, and the workflows the
+    stream's events reached are the ones to learn it is over; EndEdition's
+    correlation names no workflow. Scenario C-1337.
 - Rulings this disturbs: 14.78 and 14.118 (a policy and a projector are
   handed a book only when they declare one; Q-A's default); 14.168 and
   the owner's ruling of 2026-12-10 (a process manager's recorded fact
@@ -10366,3 +10365,55 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   §1 (Q-H). Scenarios C-1330 to C-1332 (`processed_state.feature`). The command ids: `identity-and-streams.md`
   §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,
   `backlog.md`, `audit-meta-followups.md`.
+
+**14.177 Ending one stream; main is an edition.** The owner's rulings,
+2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
+Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
+edition's forks) and 14.107's "main can be neither forked into nor
+ended" (main still cannot be forked into, nor ended as a whole).
+
+- **Ending one stream.** Any one stream may be ENDED in its edition,
+  main included: the existing `EditionEnded` meta-event is appended to
+  that one stream at its next sequence, every event kept. Every later
+  input to it is refused FAILED_PRECONDITION
+  `ANGZARR_REASON_EDITION_ENDED`, the existing key, before business
+  code; every event handler of it is handed the `EditionEnded` (it is on
+  the meta-event list, 14.174). Nothing is removed, so it works in the
+  default build, which has no purge. EndEdition, ending every forked
+  stream of a named edition, is unchanged, and its INVALID_ARGUMENT for
+  an unnamed edition applies to it alone. Ending one stream of a named
+  edition leaves its other streams open.
+- **Who may end a stream: both.** (a) An operator, by an admin request
+  naming one stream (aggregate, root, edition, main allowed), beside
+  EndEdition in EditionAdminService; a stream already ended is answered
+  OK and nothing is written. (b) The aggregate itself: its business code
+  decides to end its stream, and the coordinator appends the
+  `EditionEnded` after the decided events, in the same write.
+- **The shapes are proposals, for the owner's review, not in the
+  protos** (`edition-meta-events.md` §4.1): `EditionAdminService.EndStream
+  (EndStreamRequest { Cover stream = 1 }) returns (EventRef)`, the
+  EditionEnded's (the existing one when already ended), post
+  `/v1/admin/streams:end`, permission `end-stream`; and on the
+  aggregate's answer, `Accepted.end_stream` (bool, 5), the stream ending
+  after the answer's events. Not an event-type option marking a terminal
+  event, because the ruling makes ending business code's decision at
+  run time, not a property of a type.
+- **`StreamClosed` stays purge-only**, meaning "events deleted"; no new
+  reason value. Why (the owner): a reader must know its data was
+  erased, as distinct from ended.
+- **Three operations, kept apart.** Ending keeps every event and refuses
+  what follows; a purge deletes the events and leaves its tombstone
+  (14.68, 14.174); crypto-shredding is specified apart (14.178).
+- Cost: every runtime appends the EditionEnded on an aggregate's ending
+  decision and serves the admin end; a main stream's handlers now meet
+  an EditionEnded.
+- Aligns with: Axon Framework's `AggregateLifecycle.markDeleted()`, the
+  aggregate's own decision, its events kept and later commands refused,
+  as the aggregate's ending here.
+- Consequences in the spec: `edition-meta-events.md` §3, §4.1 (new), §5
+  and §7; `types.proto`'s `EditionEnded` comment; `reasons.proto` key 45's
+  comment and its en-US message; `reason-keys.md` §10.29;
+  `process-managers.md` and `event-receivers.md` §2.2 (14.174 Q-I).
+  Scenarios C-1333 to C-1336 (`edition_forks.feature`), and C-1337 (a
+  process manager's roots handed an EditionEnded, 14.174 Q-I); none
+  rewritten or retired.

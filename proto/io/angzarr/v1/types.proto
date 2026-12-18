@@ -185,9 +185,12 @@ message EditionCreated {
   optional string parent = 1;
 }
 
-// The last event of an edition's version of a stream, appended to every
-// fork by EditionAdminService.EndEdition: how event handlers learn the
-// edition is over (decision 14.129). On the meta-event list: every event
+// The last event of an ended stream in its edition, main included: appended
+// to every fork by EditionAdminService.EndEdition (decision 14.129), or to
+// one stream when that stream is ended (decision 14.177;
+// docs/design/edition-meta-events.md §4.1): how event handlers learn the
+// stream is over. Every event is kept; later inputs are refused
+// ANGZARR_REASON_EDITION_ENDED. On the meta-event list: every event
 // handler of the stream is handed it (decision 14.174;
 // docs/design/event-receivers.md §2.2). The edition is the page's cover's.
 message EditionEnded {}

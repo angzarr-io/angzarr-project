@@ -122,10 +122,11 @@ e45bdfdf-d722-56c8-a4bd-35340c9c3c06; the same trigger in edition
 e2321e9e-d55a-5f48-bbe1-b09081c2e445; component "a,b:c" (name
 ...,1:7,5:a,b:c,1:0,) gives 27ccb6bf-e37e-54bd-b0f0-9eac56ff5f93.
 
-A process manager handed a purge's tombstone on each of its roots
+A process manager handed a purge's tombstone, or an EditionEnded, on
+each of its roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
 adds one netstring after the part, ns(the root as canonical lowercase
-text). The tombstone is the one trigger handed to more than one root, and
+text). These are the only triggers handed to more than one root, and
 the name above holds the cause, the component and the index but not the
 sending root, so without it the outputs two roots send for one tombstone
 would share their ids and the second would be answered DUPLICATE at its

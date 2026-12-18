@@ -1,6 +1,6 @@
 # Editions: forks, the not-forked rule and ending
 
-**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107, 14.129, 14.142, 14.143, 14.144 and 14.152). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
+**Status:** normative (decisions 14.32, 14.36, 14.65, 14.86; decisions 14.106, 14.107, 14.129, 14.142, 14.143, 14.144, 14.152 and 14.177). The messages are `io/angzarr/v1/types.proto`'s `meta_events` region (`MetaEvent`, `EditionCreated`, `EditionEnded`), `Cover.edition` and the `editions` region (§6 to §9 moved from their comments, decision 14.109); the administration RPCs are `io/angzarr/transport/distributed/v1/meta.proto`'s `EditionAdminService`.
 
 **What editions are for.** An edition's main use is operations research
 and experimenting: a what-if run of real commands against a fork of real
@@ -66,7 +66,8 @@ edition created should be an error").
 - The same rule refuses an input in an edition that was never created:
   no stream of it holds an `EditionCreated`.
 
-An input in X to a stream whose `EditionEnded` is written is answered
+An input in X (main included, §4.1) to a stream whose `EditionEnded` is
+written is answered
 FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED` (args `stream`,
 `edition`), checked per stream when it is loaded, before business code
 (the owner's ruling Q4, 2026-12-09). A client is answered it; an event
@@ -85,8 +86,10 @@ A meta-event is a real event, appended to a stream and stamped like any
 other, but the framework's, not an aggregate's. It is told apart by TYPE: an
 EventPage's body is `oneof { google.protobuf.Any event; MetaEvent
 meta_event }` (decision 14.106). There are two: `EditionCreated`, a
-fork's first event (decision 14.107), and `EditionEnded`, its last
-(decision 14.129).
+fork's first event (decision 14.107), and `EditionEnded`, the last event
+of an ended stream, in its edition, main included: a fork's when its
+edition ends (decision 14.129), or any one stream's when that stream is
+ended (§4.1; decision 14.177).
 
 - Stores act on the `meta_event` arm: a store reads an edition stream
   through its `EditionCreated`, and `ListEditions` and `EndEdition`
@@ -95,7 +98,7 @@ fork's first event (decision 14.107), and `EditionEnded`, its last
   on the meta-event list ([event-receivers.md](event-receivers.md) §2.2;
   decision 14.174): every event handler following the stream is handed
   it, in the page's `meta_event` arm, and it is how they learn the
-  edition is over. An aggregate's fold never sees either.
+  stream is over in its edition. An aggregate's fold never sees either.
 - No input carries one: a CommandPage has no meta arm, so a command whose
   payload happens to be an `EditionCreated` is an ordinary command of an
   unknown type.
@@ -124,6 +127,61 @@ have purge (the `purge` feature; decision 14.144): an ended stream is
 purged as any stream is, and its `EditionEnded` is no bar to it. The
 default build has no purge.
 
+### 4.1 Ending one stream
+
+Main is an edition: the unnamed one, Cover.edition unset (§6). Any one
+stream may be ENDED in its edition, main included (decision 14.177): one
+`EditionEnded` is appended to that stream at its next sequence, every
+event kept. Every later input to it is refused FAILED_PRECONDITION
+`ANGZARR_REASON_EDITION_ENDED` before business code (§2), as for a
+stream of an ended edition; every event handler of it is handed the
+`EditionEnded` (§3). It appends and removes nothing else, so it works in
+the default build, which has no purge. Ending one stream of a named
+edition leaves the edition's other streams open; EndEdition, which ends
+every one, is unchanged (§4).
+
+Two may end a stream:
+
+- **An operator**, by an admin request naming the stream (aggregate,
+  root and edition, main allowed), beside EndEdition in
+  EditionAdminService. Idempotent: a stream already ended is answered OK
+  and nothing is written.
+- **The aggregate itself**, its business code deciding to end its
+  stream: the coordinator appends the `EditionEnded` after the events
+  the decision answers, in the same write, so the events and the end
+  land together or not at all.
+
+The shapes are proposed, for the owner's review (decision 14.177), and
+are not in the protos:
+
+```text
+  rpc EndStream(EndStreamRequest) returns (io.angzarr.v1.EventRef)
+    post "/v1/admin/streams:end", permission end-stream
+  message EndStreamRequest {
+    io.angzarr.v1.Cover stream = 1;  // aggregate and root required;
+                                     // edition unset is main
+  }
+    answers the EditionEnded's EventRef (the existing one when the
+    stream had already ended);
+    INVALID_ARGUMENT     no aggregate or root, or edition set empty;
+    FAILED_PRECONDITION  a named edition's stream not forked there
+                         (ANGZARR_REASON_EDITION_NOT_FORKED);
+    PERMISSION_DENIED    the caller may not end streams;
+    UNAVAILABLE          the append failed (call again).
+
+  message Accepted {            // component/v1/command_handler.proto
+    ...
+    bool end_stream = 5;        // the aggregate's decision: its stream
+                                // ends after these events, in one write
+  }
+```
+
+Ending is one of three operations on a stream's life, kept apart: ENDING
+keeps every event and refuses what follows; a PURGE deletes the events
+(bus-interface.md §7), its tombstone, `StreamClosed`, saying the data
+was erased, which a reader must be able to tell from an end; and
+CRYPTO-SHREDDING, specified apart (decision 14.178).
+
 ## 5. The administration RPCs
 
 EditionAdminService's RPC behaviour (moved from
@@ -137,8 +195,9 @@ call's credentials; a caller not allowed one is refused PERMISSION_DENIED
 security log, never into the data
 ([identity-and-streams.md](identity-and-streams.md) §8). Nothing here
 writes to, records in or indexes against main (§7), and main can be
-neither forked into nor ended (moved from
-`proto/io/angzarr/v1/meta.proto`'s header, decision 14.109).
+neither forked into nor ended as an edition (moved from
+`proto/io/angzarr/v1/meta.proto`'s header, decision 14.109); one main
+stream may be ended (§4.1).
 ForkStream forks one stream into an edition at the sequence the request
 states (fork_sequence): it appends EditionCreated at that sequence to
 (the stream's aggregate, edition, root), creating the edition if no fork
@@ -185,7 +244,8 @@ ListEditions does, and appends an EditionEnded to each not yet ended
 
 ```text
   INVALID_ARGUMENT  name is empty (a name is required; main is unnamed
-                    and can never be ended);
+                    and is never ended as a whole by EndEdition: one
+                    main stream is ended by ending it, §4.1);
   PERMISSION_DENIED the caller is not allowed to end editions (decision
                     14.143), as every denied call is answered;
   NOT_FOUND         the edition is unknown (no stream of it is
@@ -226,7 +286,8 @@ Main knows nothing (the owner's invariant). Every datum and message of an
 edition's lifecycle lives in the edition's own streams (D, X, R), in the
 edition's configured store, and every row of X carries X in its key.
 Nothing is appended to, recorded in, indexed against or read from main's
-streams for an edition's lifecycle, except that a creation READS its
+streams for an edition's lifecycle (ending one main stream is that
+stream's own, §4.1), except that a creation READS its
 parent's head (its fork sequence) and a stream in X reads its parent's
 timeline below it (main's, at the root of every ancestry).
 Listing editions and checking that one exists query X's own creation

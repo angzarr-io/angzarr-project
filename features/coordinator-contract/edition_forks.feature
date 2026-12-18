@@ -449,3 +449,61 @@ Feature: Editions are explicit per-stream forks
   # C-0663 (an arrival's fork at the main head the system layer read) is
   # retired: nothing forks on arrival; every fork point is stated to
   # ForkStream (decision 14.107).
+
+  # ---------------------------------------------------------------
+  # Ending one stream; main is an edition (decision 14.177)
+  # ---------------------------------------------------------------
+
+  @editions
+  @C-1333
+  Scenario: An operator's end of one main stream refuses later inputs and tells its handlers
+    # Decision 14.177: main is the unnamed edition; ending one stream keeps
+    # its events and appends an EditionEnded, on the meta-event list.
+    Given a projector "PlayerBoard" following "player" events
+    When an operator ends "player" "p-1" on the main timeline
+    Then "player" "p-1" still holds its 5 events, then an EditionEnded
+    And "PlayerBoard" is handed the EditionEnded of "player" "p-1"
+    And a client's command to "player" "p-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED, before business code
+
+  @editions
+  @C-1334
+  Scenario: An aggregate that decides to end its stream lands its events and the end in one write
+    # Decision 14.177: the aggregate's own business code may end its
+    # stream; the coordinator appends the EditionEnded after the decided
+    # events, in the same write.
+    Given the "player" aggregate's business code ends its stream when it decides "PlayerRetired"
+    When a client's command makes "player" "p-1" decide "PlayerRetired"
+    Then "PlayerRetired" and an EditionEnded are written to "player" "p-1" together, or neither is
+    And the next command to "player" "p-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
+
+  @editions
+  @C-1335
+  Scenario: Ending one stream of a named edition leaves the edition's other streams open
+    # Decision 14.177: ending one stream is that stream's alone; EndEdition
+    # ends them all.
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
+    When an operator ends "player" "p-1" in edition "what-if"
+    Then "player" "p-1" in edition "what-if" ends with an EditionEnded
+    And a client's command to "table" "t-1" in edition "what-if" is handled as before
+    And "player" "p-1" on the main timeline is untouched
+
+  @editions
+  @C-1336
+  Scenario: A stream is ended in the build that has no purge
+    # Decision 14.177: ending deletes nothing, so it needs no purge.
+    Given the application is built without purge
+    When an operator ends "player" "p-1" on the main timeline
+    Then "player" "p-1" ends with an EditionEnded, its 5 events kept
+
+  @editions @meta_events
+  @C-1337
+  Scenario: A process manager's roots that a stream's events reached are handed its EditionEnded
+    # Decision 14.174 Q-I: the same store lookup as the tombstone; one
+    # handing per root, no root started.
+    Given a process manager "Seating" that handles "player" events
+    And two roots of "Seating" each recorded an event caused by an event of "player" "p-1"
+    And a third root of "Seating" was handed an event of "player" "p-1" and decided nothing
+    When an operator ends "player" "p-1" on the main timeline
+    Then each of the two roots is handed the EditionEnded of "player" "p-1" once
+    And the third root is not handed it
+    And no root of "Seating" is started for it
