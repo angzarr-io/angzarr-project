@@ -10206,18 +10206,21 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     laggards dead-lettered, because the ruling makes propagation a
     handoff. The host drives the wipe.
   - **OPEN, for the owner: a handler that has not handled the purge
-    event at the wipe.** Every hub orders and resolves from the store at
-    the subscription's position, both wiped, so no hop's guarantee
-    reaches it: a down, parked, halted or lagging handler, or one
-    catching up from the store, and over a broker possibly every handler,
-    since the broker accepts before any consumer handles. Options: (a)
+    event at the wipe.** A delivery carries the event by value (the bus
+    envelope, a broker) unless its transport carries references, and
+    every hub repairs a gap from the store; the wipe deletes the
+    handler's position, so a by-value purge event reaching a handler
+    that was down sits past a gap from sequence 0, gap repair reads the
+    wiped store, and it is dropped (C-1344). No hop's guarantee reaches
+    a down, parked, halted or lagging handler, and over a broker possibly
+    none, since the broker accepts before any consumer handles. Options: (a)
     the residual handed once to a handler catching up on a purged root
     with no position, presented as the purge event at its sequence, which
     an additive `StreamClosed` field records (handed as sequence 0, its
     outputs' ids would be the wiped event 0's, answered DUPLICATE and
-    dropped), C-1344 changing; (b) a broker's delivery carrying the
-    purge event's body handed without the store, for broker transports
-    only; (c) accepted cost, left to crypto-shredding (14.178) or an
+    dropped), C-1344 changing; (b) a by-value purge event handed to a
+    handler with no position on a spent root without gap repair, for
+    by-value transports only; (c) accepted cost, left to crypto-shredding (14.178) or an
     operator. Also OPEN: whether an in-process parked, halted or owed
     subscription holds the wipe; and a purge whose publish is given up,
     leaving the root spent but unwiped, a spent root having no next

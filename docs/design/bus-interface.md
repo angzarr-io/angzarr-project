@@ -788,11 +788,17 @@ The host drives the wipe; angzarr starts no thread for it.
 
 What the hops guarantee to a handler that has not handled the purge
 event when the wipe runs (down, parked, halted, behind, or catching up
-from the store): nothing. Every hub orders and resolves from the store,
-at the subscription's position (§14, §16.4), and the wipe removes both
-the stream's events and that position; a broker's durable per-consumer
-copy, arriving after the wipe, finds no position and only the residual
-`StreamClosed`, and is dropped. In process, a subscription is itself the
+from the store): nothing. A delivery carries the event by value
+(`Body::Event`: the distributed bus envelope, a broker's durable
+consumer) unless its transport carries references (`Body::Reference`,
+resolved against the store), and the in-process transport is the store
+itself; every hub repairs a gap from the store, filling the sequences
+between the subscription's position and the delivery (§14, §16.4). The
+wipe deletes the handler's position with the stream. So a by-value purge
+event reaching a handler that was down, after the wipe, sits past a gap
+from sequence 0; gap repair reads that gap from the wiped store, finds
+only the residual `StreamClosed`, and the delivery is dropped (C-1344).
+In process, a subscription is itself the
 next hop, so the purge waits for it; a parked one, whose stream's
 events are dropped, not queued (cross-process-delivery.md §4), and a
 halted one do not settle it. Over a broker the hop accepts before any
@@ -811,10 +817,12 @@ handed it. What follows from this is OPEN, for the owner (decision
   It changes C-1344 (the late copy is then the occasion of this
   handing), and a handler that handled the purge before the wipe is
   handed it again, its position being wiped.
-- **(b) A broker's copy is handed as delivered.** A delivery carrying the
-  purge event's body (not a reference) is handed without the store. It
-  covers a broker's durable consumers, not the in-process transport nor
-  a broker carrying references.
+- **(b) A by-value purge event is handed without gap repair.** A
+  delivery carrying the purge event's body, to a handler with no
+  position on a spent root, is handed as delivered, no gap repaired
+  below it. It covers by-value transports (the bus envelope, a broker's
+  durable consumers), not the in-process transport nor one carrying
+  references, whose reference resolves against the wiped store.
 - **(c) Accepted cost.** A handler not past the purge event at the wipe
   never learns of it; what it derived is left to crypto-shredding
   (decision 14.178) or an operator.
@@ -841,11 +849,11 @@ the accepted cost. A purge of a spent root writes nothing. Sequences
 never restart under a root, so an EventRef, an output id derived from
 it, a position and a stored causation each name one event for ever.
 
-- **a delivery of a spent stream's event** (a broker's late copy of an
-  event or of the purge event, or one reaching a handler with no
-  position on the stream) is dropped: the handler's coordinator, finding
-  no position, reads the stream as a catch-up does, finds only the
-  residual `StreamClosed`, and hands nothing; no miss, nothing
+- **a delivery of a spent stream's event** (a late copy of an event or
+  of the purge event, by value or by reference, reaching a handler whose
+  position the wipe deleted) is dropped: it sits past a gap from
+  sequence 0, gap repair reads the gap from the store and finds only the
+  residual `StreamClosed`, and nothing is handed; no miss, nothing
   dead-lettered, no position written.
 - **the scope is the stream's own data.** Other streams' business data
   is not wiped: a process manager's root events, a destination's events

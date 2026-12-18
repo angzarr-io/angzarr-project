@@ -235,13 +235,14 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
 
   @C-1344
   Scenario: A late copy of a purged stream's event, after the wipe, is dropped
-    # Decision 14.174: the handler's record of the stream is wiped, so a
-    # broker's late copy finds only the residual tombstone and is no miss.
+    # Decision 14.174: the wipe deletes the handler's position, so a late
+    # copy, by value or by reference, sits past a gap from sequence 0;
+    # gap repair finds only the residual tombstone, and it is no miss.
     # A handler not past the purge event at the wipe is OPEN
     # (bus-interface.md section 7); its option (a) would change this.
     Given a policy "OrderFulfillment" translating from "order" to "inventory"
     And order "order-1" was purged and its purge event propagated
-    When a broker delivers "OrderFulfillment" a late copy of an event of order "order-1"
+    When "OrderFulfillment" is delivered a late copy of an event of order "order-1"
     Then "OrderFulfillment"'s React is not called
     And nothing is dead-lettered and no record of order "order-1" is written for "OrderFulfillment"
 
