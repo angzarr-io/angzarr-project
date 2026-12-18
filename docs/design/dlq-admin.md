@@ -175,9 +175,11 @@ removed from the stream's park mark, in the write of the step it
 replayed, and with no letter left in the mark the stream is released and
 caught up at once from its position, the events dropped while it was
 parked read again in order ([event-receivers.md](event-receivers.md) §5;
-decision 14.168); a halted handler runs again once no letter holding it
-is left: a halt clears itself, and has no resume of its own (decision
-14.165). A replay FAILED or PENDING releases nothing.
+decision 14.168); a halted handler runs again once its park marks no
+longer call for the halt (under HALT none left, under PARK no more than
+the park bound): a halt is read from the marks, and has no resume of its
+own (decisions 14.165 and 14.175). A replay FAILED or PENDING releases
+nothing.
 
 A letter already replayed (decision 14.168). Once a replay of an entry
 is recorded APPLIED or DUPLICATE, ReplayDeadLetter of it again delivers

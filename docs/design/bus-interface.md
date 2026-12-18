@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself and is held in the runtime's memory, and §2.3's inline hold in memory, are decision 14.165; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16); §8's one hub under two drivers, served and driven, is decision 14.171; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself, and §2.3's inline hold in memory, are decision 14.165, the halt read from the park marks alone decision 14.175; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16); §8's one hub under two drivers, served and driven, is decision 14.171; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -325,7 +325,7 @@ the others.
   UNDELIVERED  at least one letter for a command or fact it sent, which
                its destination could not take, is unreplayed.
   HALTED       the handler is halted (§6), every stream of it stopped
-               until every letter holding it is cleared; never alone:
+               while its park marks call for the halt; never alone:
                DEGRADED beside it.
   SUSPENDED    an operator suspended it at a stream or a whole aggregate
                it reads (§6.1), until that suspension's explicit resume;
@@ -399,8 +399,10 @@ sync (decision 14.171). Its held streams name the stream whose
 failure halted it and every parked stream; HALTED says every other
 stream waits too, so the list stays bounded by the park bound. A host
 tells a halted handler from one with parked streams by HALTED alone. It
-clears when every letter holding the handler is replayed or deleted: a
-halt clears itself, and no operator resumes it (§6; decision 14.165).
+is read from the park marks when readiness is asked, and clears once they
+no longer call for it (under HALT none left, under PARK no more than the
+park bound): a halt clears itself, and no operator resumes it (§6;
+decisions 14.165 and 14.175).
 
 **Suspended: SUSPENDED** (decision 14.163). A handler an operator
 suspended (§6.1) reports SUSPENDED, in either mode, and names what is
@@ -596,30 +598,36 @@ last divergence of its policy path, closed by the owner.
     parked still; parking is never inferred from a letter or its key
     (decision 14.168).
   - *HALT*: dead-letter, alert, park the failed stream as PARK does,
-    and stop the whole handler: no stream of it is handed anything until
-    every letter holding it (the one that halted it, and its parked
-    streams' letters) has a replay recorded APPLIED or DUPLICATE or is
-    deleted. A halt clears itself: there is
-    no operator resume of it. Its streams then go on from their
+    and stop the whole handler: no stream of it is handed anything while
+    any of its streams is parked, until every letter holding it (the one
+    that halted it, and its parked streams' letters) has a replay
+    recorded APPLIED or DUPLICATE or is deleted. A halt clears itself:
+    there is no operator resume of it. Its streams then go on from their
     positions.
   - *The park bound*: at most `park_bound` streams of one handler parked,
     configurable, 100 by default, at least 1 (0 is refused when the
-    configuration is loaded). A failure that would park one more halts
-    the handler instead, and alerts: mass failure is systemic, a bad
-    deploy, not bad data.
+    configuration is loaded). A failure that parks one more halts the
+    handler, and alerts: mass failure is systemic, a bad deploy, not bad
+    data. It stays halted while more than `park_bound` of its streams are
+    parked, and runs again as soon as a release brings them back to the
+    bound, the streams still parked each held by its mark (decision
+    14.175).
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
-  - **A halt is held in the runtime's memory** (decision 14.165), never
-    stored. A letter holding the handler is one a park mark names (not
-    one whose position moved past it: SKIP's, bad parsing's, or a
-    sender's undelivered letter). After a restart the runtime re-derives
-    the halt from the park marks (decision 14.168): under PARK the
-    handler is halted again if more of its streams are parked than its
-    park bound; under HALT, if any is. So a restart while 1 to
-    `park_bound` streams are still parked for a handler that PARK's
-    bound halted lifts the halt early, each of those streams still
-    parked by its mark. That is accepted: the bound measures failures at
-    once, and what remains is within it.
+  - **A halt is read from the park marks** (decisions 14.165, 14.168
+    and 14.175), never stored and never kept in memory: the handler is
+    halted exactly while its marks call for it, under PARK while more of
+    its streams are parked than its park bound, under HALT while any is.
+    A letter holding the handler is one a park mark names (not one whose
+    position moved past it: SKIP's, bad parsing's, or a sender's
+    undelivered letter). The delivery reads it before each step, the
+    readiness when asked; a restart finds it as the running runtime had
+    it, and re-derives nothing. An event of a stream not parked that
+    arrives while the handler is halted is dropped, as a parked stream's
+    is, and read again from the store: the release that lifts the halt
+    catches the handler up on every stream it is behind on, and a start
+    catches up each handler with a stream parked and no halt, for a
+    crash between a release and its catch-up.
   - **Bad parsing always moves past.** A trigger that does not decode
     (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is dead-lettered and the
     position moves past it under every mode: it parks nothing and halts
@@ -707,9 +715,8 @@ events in any aggregate's stream: no aggregate decided them, no handler
 folds them, and an operator's act on a handler is no business fact. An
 export of the store carries them with the positions and the letters, and
 an import restores them, so a store moved keeps what suspended it. A
-halt is not among them: it is held in the runtime's memory and
-re-derived from the letters (§6), so an import re-derives it as a
-restart does.
+halt is not among them: it is read from the park marks (§6), which an
+import carries, so an imported store halts what its marks call for.
 - **Dead letters** are the router's: the kernel keeps each in the store
   with the write that moves the position past it, under either driver.
 

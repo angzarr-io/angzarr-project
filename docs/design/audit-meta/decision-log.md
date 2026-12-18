@@ -8650,6 +8650,8 @@ should".
 
 > **Amended by 14.171 (ruled 2026-12-16):** an inline transient hold, like any work a handler run inline owes, is run at the next start by the restart cursor, or at the stream's next event, whichever comes first.
 
+> **Amended by 14.175 (ruled 2026-12-18):** the halt bit is not memory: a handler is halted exactly while its park marks call for it (under PARK more parked streams than its bound, under HALT any), so a release that brings the parked streams back to the bound lifts it at once, running or restarted, and a restart re-derives nothing. "A restart while 1 to `park_bound` letters remain lifts a PARK-bound halt early" no longer holds: the running runtime lifts it there too.
+
 **14.166 The owner's rulings, 2026-12-16: an event receiver catches a
 stream up when an event of it arrives, and never at its start; a
 coordinator answers which streams are behind and catches up when asked;
@@ -9319,6 +9321,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
 
+> **Amended by 14.175 (ruled 2026-12-18):** the park bound's count is the halt itself, not a re-derivation at a restart: a handler is halted while its park marks call for it, running or restarted, and runs again the moment they no longer do.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -9981,3 +9985,65 @@ each an open question below, its recommendation applied.
   `reason-keys.md` §10.77, the README. Scenarios C-1289 to C-1296
   (`reactor_delivery.feature`, new) and C-1297 to C-1301
   (`ingester_delivery.feature`, new); none rewritten or retired.
+
+**14.175 The owner's ruling, 2026-12-18: a handler is halted exactly
+while its parked streams call for it; a halt keeps no memory.** Amends
+14.165 (the halt bit is the runtime's memory; a restart lifting a
+park-bound halt early) and 14.168 (a restart re-derives a halt from the
+park marks). The owner, on the rule that kept a handler halted from its
+halt until no stream was parked: that hysteresis "is not a good thing".
+
+- **The rule.** A handler is halted if and only if its park marks, read
+  from its position store, call for it: under PARK while more of its
+  streams are parked than its park bound; under HALT while any is; under
+  SKIP never. A release that brings the parked streams back to the bound
+  lets the handler run again at once, the streams still parked each held
+  by its mark. One rule, running and at a restart: a restart finds the
+  handler halted exactly when the running runtime would have it halted,
+  and re-derives nothing.
+- **No memory.** The runtime keeps no halted set. Its delivery, its
+  readiness (HALTED) and the gauge `angzarr.handler_halted` each read the
+  halt from the marks: the delivery before each step, the readiness when
+  asked, the gauge at each park, release and start. A failure whose park
+  leaves its handler halted, read after the park's write, raises the
+  halt's alert; a release landing before that read may leave the handler
+  within its bound, and then it is not halted and nothing is alerted. So
+  the count need not be read in the park's write.
+- **The lift's catch-up.** An event of a stream not parked that arrives
+  while its handler is halted is dropped, as a parked stream's is, and
+  read again from the store. A release that lifts a halt (the parked
+  streams one past the halt before it, within it after) catches the
+  handler up on every stream it is behind on (14.166's catch-up), and
+  any other release on its released stream alone. A start catches up
+  each handler with a stream parked and no halt, for a crash between a
+  release and its catch-up.
+- Not hysteresis, because it kept a state the store did not: a restart
+  lost it, so a running runtime and a restarted one disagreed on the
+  same marks (C-1207 recorded the disagreement), and keeping it beside
+  concurrent parks and releases took an atomic count in the park's write.
+  A handler back within its bound is in the state its bound allows. Not
+  a durable halt mark, for 14.165's reason: the marks already record it.
+- Cost: a handler hovering at its bound halts and runs again as streams
+  are parked and released, alerting at each halt; an operator clearing
+  letters after a bad deploy sees the handler run again once the parked
+  streams are back to the bound, not once the last is cleared; each
+  delivery step of a handler under PARK or HALT reads its parked streams
+  (it already did).
+- Aligns with: Axon Framework's sequenced dead-letter queue, which
+  decides whether a sequence is held by asking the queue, never from a
+  flag kept beside it (14.165), now for the whole handler as for a
+  stream; and a Kubernetes readiness condition, recomputed from the
+  current probe outcome rather than latched (knowledge, not re-verified).
+- Consequences: no wire change; `types.proto`'s HALTED comment.
+  `bus-interface.md` §2.3 and §6 (the halt, the park bound, operational
+  state), `event-receivers.md` §5, `dead-letters.md` §1, `dlq-admin.md`
+  §4, `projectors.md` §6, `policies.md` §4, `process-managers.md`,
+  `diagnostics.md`, `health.md` §7, the site's error-recovery page and its
+  DLQ glossary entry. 14.165 and 14.168
+  marked amended. Scenarios C-1162 (the release that brings the parked
+  streams within the bound runs the handler again; a failed replay keeps
+  it halted) and C-1207 (a restart keeps the halt the running runtime
+  has, its Given now the release that ran it again) rewritten, their ids
+  kept, and C-1206's comment; the `handler_failure.feature` and
+  `handler_suspension.feature` descriptions and the features README
+  follow. None added or retired.
