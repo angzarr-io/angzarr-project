@@ -611,20 +611,23 @@ last divergence of its policy path, closed by the owner.
     deploy, not bad data.
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
-  - *A delete* (decision 14.174, draft; dead-letters.md §9): DeleteDeadLetter
-    records `DeadLetterDeleteRequested` on the letter, in the store, and
-    the bus delivers it to the letter's component in the lane of the
-    letter's stream (an ingester's, its feed), as it delivers an event:
-    a pending request is read from the store when its write wakes the
-    hub, at a start, and where step 2 of the delivery path reads a park
-    mark naming it. The coordinator does the kind's steps (a receiver
-    that keeps its own position advanced first, then the letter, its
-    mark entry and its held replay removed in one write) and settles the
-    delivery `Handled` only when all are done; a step that fails settles
-    it `Held { after }`, with no cap: a delete is never dead-lettered.
-    Each step is idempotent, so a redelivery completes a half-done
-    delete. It passes a halt and a suspension, as a replay passes a
-    halt.
+  - *A delete* (decision 14.175; dead-letters.md §9): DeleteDeadLetter
+    records `DeadLetterDeleteRequested` on the letter, in the store (a
+    dead letter is operational and terminal state, never an event in
+    any stream), and the bus delivers it to the letter's component in
+    the lane of the letter's stream (an ingester's, its feed), as it
+    delivers an event. The coordinator re-reads the letter before each
+    step, does the kind's steps (a receiver that keeps its own position
+    advanced first, the Advance marked on the letter before it is
+    called; then the letter, its mark entry and its held replay removed
+    in one write) and settles the delivery `Handled` only when all are
+    done, or when a replay has cancelled the delete; a step that fails
+    settles it `Held { after }`, with no cap: a delete is never
+    dead-lettered. Each step is idempotent, so a redelivery completes a
+    half-done delete. A start recovers its pending items by their own
+    records alone (the outbox's unsent entries, the requested deletes,
+    the PENDING replays), never by a scan of the letters or the store.
+    It passes a halt and a suspension, as a replay passes a halt.
   - **A halt is held in the runtime's memory** (decision 14.165), never
     stored. A letter holding the handler is one a park mark names (not
     one whose position moved past it: SKIP's, bad parsing's, or a

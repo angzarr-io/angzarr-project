@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft), its deleted letter decision 14.174 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft), its deleted letter decision 14.175. The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -274,13 +274,15 @@ starts from 0 silently.
   records the event as applied, its view unchanged. A letter deleted
   advances it before the letter is removed: the delete is recorded on
   the letter first (DeadLetterDeleteRequested) and delivered by the bus
-  to the projector's coordinator, which advances the projector and then
-  removes the letter, settling the delivery only once both are done
-  ([dead-letters.md](dead-letters.md) §9; decision 14.174, draft). A
-  crash between the two leaves the letter with its request: the
-  redelivery completes it, the Advance a no-op at or past the event, and
-  the next ask deletes it, never recording it APPLIED; never the events
-  handed again.
+  to the projector's coordinator, which marks the Advance on the letter,
+  advances the projector and then removes the letter, settling the
+  delivery only once all are done ([dead-letters.md](dead-letters.md)
+  §9; decision 14.175). A crash between them leaves the letter with its
+  request: the redelivery completes it, the Advance a no-op at or past
+  the event, and the next ask deletes it, never recording it APPLIED;
+  never the events handed again. A replay of the letter cancels the
+  delete until the Advance is marked, and is refused
+  ANGZARR_REASON_DEAD_LETTER_DELETE_NOT_CANCELLABLE after.
 - **Its sequencing faults are the coordinator's own.** A fault it
   answers to `Positions`, `ListPositions` or `Advance` is handled as the
   coordinator handles its own of that kind, never as a position

@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167 and 14.168; the delete recorded and driven by the bus, decision 14.174, draft). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome`, `DeadLetterDeleteRequested` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167 and 14.168; the delete recorded and driven by the bus, decision 14.175). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome`, `DeadLetterDeleteRequested` and the requests and responses).
 
 The Dead Letter Queue admin service serves an operations console
 (`angzarr-status`), which calls it through the admin application in a
@@ -31,8 +31,9 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
   INVALID_ARGUMENT  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID
                     a filter or page token that does not parse
   FAILED_PRECONDITION
-                    ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED
-                    a replay of a letter whose delete is requested (§5)
+                    ANGZARR_REASON_DEAD_LETTER_DELETE_NOT_CANCELLABLE
+                    a replay of a letter whose delete is under way past
+                    the point a replay can cancel it (§5)
   PERMISSION_DENIED a caller not allowed the call, on any method, as
                     every denied call is answered (decision 14.143;
                     EndEdition's, edition-meta-events.md §5); its
@@ -68,7 +69,10 @@ StoredDeadLetter.replays: every replay of the entry, oldest first, the
 record of when it was replayed and with what result (who replayed it is
 in the security log, not here). A DeadLetterReplay is recorded in the
 entry when the replay is requested and updated when its result is known;
-its outcome is PENDING until the replayed delivery is decided. A delete
+its outcome is PENDING until the replayed delivery is decided; a record
+still PENDING at a crash is recovered at the coordinator's next start,
+which reads the PENDING records alone and delivers each again
+([dead-letters.md](dead-letters.md) §9). A delete
 asked of the entry is recorded in it too (StoredDeadLetter.delete_requested,
 §5) until the entry is removed.
 
@@ -246,16 +250,21 @@ published.
 ## 5. Deleting
 
 DeleteDeadLetter records a delete of a single entry, and the bus
-completes it (decision 14.174, draft; [dead-letters.md](dead-letters.md)
+completes it (decision 14.175; [dead-letters.md](dead-letters.md)
 §9). The call writes DeadLetterDeleteRequested on the entry
 (StoredDeadLetter.delete_requested: the entry's id and when it was asked)
 in one write, on condition that the entry is kept; the bus delivers it to
-the entry's source_component's coordinator, which does what the
-component's kind needs (a receiver that keeps its own position advanced
-past the letter's event first) and then removes the entry, its park mark
-entry and its held replay, settling the delivery only once every step is
-done. A crash between the steps is completed by the redelivery, each
-step idempotent.
+the entry's source_component's coordinator, in the lane of the entry's
+stream, which does what the component's kind needs (a receiver that
+keeps its own position advanced past the letter's event first, the
+Advance marked on the entry before it is called) and then removes the
+entry, its park mark entry and its held replay, re-reading the entry
+before each step and settling the delivery only once every step is done.
+A crash between the steps is completed by the redelivery, each step
+idempotent, and a delete still requested at a crash is recovered at the
+coordinator's next start from the pending records alone. A dead letter
+is operational and terminal state, never an event in any stream, and its
+delete is recorded on it.
 
 It is idempotent, and its answer's arm says what is so when it answers
 (decision 14.91: no flag):
@@ -284,7 +293,13 @@ moves past the event without it (decision 14.163). A delete passes a
 halt and a suspension: it completes without waiting for a resume, and
 the stream it releases is caught up at the resume.
 
-A replay of an entry whose delete is requested delivers nothing and
-records nothing: FAILED_PRECONDITION
-ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED (`id`). A delete asked while
-a replay of the entry is held drops the held replay.
+A replay cancels a delete not yet under way: ReplayDeadLetter of an
+entry whose delete is requested and whose Advance is not marked clears
+delete_requested and records the replay PENDING in one write on the
+entry, and the coordinator driving the delete stops at its next re-read.
+Once the Advance is marked (only a receiver that keeps its own position
+has one) the delete can no longer be cancelled: the replay delivers
+nothing and records nothing, FAILED_PRECONDITION
+ANGZARR_REASON_DEAD_LETTER_DELETE_NOT_CANCELLABLE (`id`), and the delete
+completes. A delete asked while a replay of the entry is held drops the
+held replay.

@@ -991,11 +991,13 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the dead-letter admin.
-  // ReplayDeadLetter of an entry (`id`) whose delete is requested and not
-  // yet completed: nothing is delivered and no replay is recorded. Never a
+  // ReplayDeadLetter of an entry (`id`) whose delete is already under way
+  // and can no longer be cancelled: the Advance of a receiver that keeps
+  // its own position is marked, the one step a delete cannot undo. Nothing
+  // is delivered and no replay is recorded; the delete completes. Never a
   // dead letter's reason. docs/design/reason-keys.md §10.78;
-  // docs/design/dead-letters.md §9 (decision 14.174).
-  ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED = 117 [(reason) = {
+  // docs/design/dead-letters.md §9 (decision 14.175).
+  ANGZARR_REASON_DEAD_LETTER_DELETE_NOT_CANCELLABLE = 117 [(reason) = {
     args: ["id"]
     grpc_status: FAILED_PRECONDITION
   }];

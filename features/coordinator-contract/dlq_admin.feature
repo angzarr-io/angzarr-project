@@ -4,7 +4,8 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
   14.106): ListDeadLetters a page of StoredDeadLetter entries and a
   next_page_token, GetDeadLetter the StoredDeadLetter itself (AIP-131),
   ReplayDeadLetter the original correlation_id and the replay as recorded,
-  and DeleteDeadLetter which of removed or no_entry happened. A failure is
+  and DeleteDeadLetter which of requested, removed or no_entry is so
+  (decision 14.175). A failure is
   a gRPC status with a google.rpc.ErrorInfo key, core's, since every
   runtime that keeps dead letters serves the admin (decision 14.132):
 
@@ -44,12 +45,16 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
       | replays |
 
   @C-0804
-  Scenario: DeleteDeadLetter is idempotent, the outcome's arm saying which
+  Scenario: DeleteDeadLetter is idempotent, the outcome's arm saying what is so
+    # Decision 14.175: the call records the delete and the bus completes
+    # it, so the answer says what holds when the call answers.
     When the operator deletes dead letter 7
-    Then the answer's outcome is removed
-    When the operator deletes dead letter 7 again
+    Then the answer's outcome is requested, naming dead letter 7
+    When the operator deletes dead letter 7 again before the delete completes
+    Then the answer's outcome is the same request, and nothing new is recorded
+    When the delete of dead letter 7 has completed and the operator deletes it again
     Then the answer's outcome is no_entry
-    And neither call fails, and neither is ever answered ANGZARR_REASON_DEAD_LETTER_NOT_FOUND
+    And no call fails, and none is ever answered ANGZARR_REASON_DEAD_LETTER_NOT_FOUND
 
   @C-1030
   Scenario Outline: A filter or page token that does not parse is INVALID_ARGUMENT, naming the field
