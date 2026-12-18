@@ -43,7 +43,9 @@ The admin API (`DlqAdminService`) is served at `/v1/admin/dead-letters` over HTT
 
 ### A letter that holds its handler
 
-An event handler's own failure is dead-lettered, and then skipped, parked or halted as its `on_handler_failure` setting says (decision 14.163). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once every letter holding it is cleared. A payload that does not decode is never held: it is dead-lettered and moved past.
+An event handler's own failure is dead-lettered, and then skipped, parked or halted as its `on_handler_failure` setting says (decision 14.163). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once every letter holding it is cleared.
+
+A delete is recorded on the letter first and then completed by the letter's component, which the bus hands it to: the admin call answers that the delete is requested, and the letter leaves the listing once every step is done (a projector or ingester that keeps its own position is advanced past the letter's event first). A crash between the steps is finished when the delete is handed again (decision 14.174). A payload that does not decode is never held: it is dead-lettered and moved past.
 
 ## Topic Structure
 

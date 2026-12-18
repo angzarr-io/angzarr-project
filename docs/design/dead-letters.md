@@ -1,6 +1,6 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163; the halt re-derived from its letters, decision 14.165; a park held in the position store, a second replay not delivered, and a process manager's refusal recorded as a fact, decision 14.168). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163; the halt re-derived from its letters, decision 14.165; a park held in the position store, a second replay not delivered, and a process manager's refusal recorded as a fact, decision 14.168; §9's delete, recorded and driven by the bus, decision 14.174, draft). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, which component's readiness each letter counts against (§8), and how a delete is completed (§9). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
@@ -52,8 +52,9 @@ park mark in its position store naming the letter, written with the
 letter, and under HALT, or past the park bound, it halts the handler. The
 mark, never the letter's key or payload, is what parks the stream
 ([event-receivers.md](event-receivers.md) §5; decision 14.168). A replay
-of the letter recorded APPLIED or DUPLICATE, or its deletion, removes it
-from the mark and releases what it holds. The halt itself is held in the
+of the letter recorded APPLIED or DUPLICATE, or its delete once its
+component's coordinator completes it (§9), removes it from the mark and
+releases what it holds. The halt itself is held in the
 runtime's memory and re-derived from the park marks at a restart
 (decisions 14.165 and 14.168).
 
@@ -295,9 +296,9 @@ Every unreplayed letter shows in a component's second status,
 `ComponentReadiness`, beside its health ([bus-interface.md](bus-interface.md)
 §2.3; decision 14.159). A letter counts from the moment it is kept, while
 its handler is still catching up included, until a replay of it is
-recorded APPLIED or DUPLICATE or DeleteDeadLetter removes it
-([dlq-admin.md](dlq-admin.md) §4 and §5); a replay PENDING or FAILED
-leaves it counting.
+recorded APPLIED or DUPLICATE or its delete is completed (§9;
+[dlq-admin.md](dlq-admin.md) §4 and §5); a replay PENDING or FAILED, or
+a delete requested and not yet completed, leaves it counting.
 
 ```text
   rejected_events         its source_component's, the receiver's: the
@@ -326,3 +327,117 @@ when it stops counting: a stream is released, and a halted handler runs
 again once no letter holding it counts (decision 14.163).
 
 An aggregate reports no condition, whatever letters name it.
+
+## 9. Deleting: recorded, then driven by the bus
+
+Decision 14.174 (draft). DeleteDeadLetter ([dlq-admin.md](dlq-admin.md)
+§5) records the delete and the bus completes it: the delete is the
+operator's act, written to the store first, then delivered to the
+letter's component's coordinator, which does what its kind needs and
+settles the delivery only once every step is done.
+
+**The record.** `DeadLetterDeleteRequested` (the letter's id and when it
+was asked), written on the letter (`StoredDeadLetter.delete_requested`)
+in one write of the store that keeps the letter, on condition that the
+letter is kept. It is operational state, beside the letter's replay
+records, never an event in a stream ([bus-interface.md](bus-interface.md)
+§6.1), and it goes with the letter. It is declarative, a thing that has
+happened: the coordinator cannot refuse a delete, only complete it. No
+record is kept of the completion: the letter's absence is it, and its key
+is free again (keep-first, §7).
+
+**The delivery.** The bus delivers the request to the letter's
+source_component, of its source_component_kind, in the lane of what the
+letter concerns: its stream (§1: the payload's cover, an undecodable
+letter's origin stream), or for an ingester's letter its feed. It is
+serialized with that stream's deliveries and replays, one in flight per
+stream as every delivery is.
+
+```text
+  in process     the request's write wakes the hub as a commit does; the
+                 hub takes its components' pending deletes from the
+                 store. Driven (sync inline), the admin call drives the
+                 hub until it is quiet, as any committing call does, so
+                 the delete is done, or owed, when the call answers.
+  over a broker  published after the write commits, through the publish
+                 seam (cross-process-delivery.md §3), keyed by its lane;
+                 the lane's owner takes it. A distributed admin call may
+                 reach any live instance (admin.md §2.5): it records and
+                 publishes.
+  after a crash  the coordinator reads its pending deletes at its start,
+  or a lost      before its first delivery, as it reads the outbox
+  publish        entries a crash left unsent, and delivers each; and
+                 wherever the delivery path reads a park mark
+                 (event-receivers.md §2, step 2), a letter it names whose
+                 delete is requested is completed there.
+```
+
+The store is the record under every transport, the bus the wake: the
+in-process bus keeps nothing and reads the store at stored positions
+([bus-interface.md](bus-interface.md) §4 and §15.6), and a broker holds
+only what was published, a publish that follows its commit and may be
+lost ([cross-process-delivery.md](cross-process-delivery.md) §3).
+
+**The kind's steps,** each idempotent, in this order:
+
+```text
+  projector keeping    ProjectorService.Advance past the letter's event,
+  its own position     from the position it answers (projectors.md §7);
+                       then remove
+  ingester             IngesterService.Advance of its feed past the
+                       failing record's `after` (ingesters.md §4); then
+                       remove
+  projector, policy,   remove
+  process manager,
+  reactor
+  aggregate            remove: it parks nothing; the sender that counted
+                       the letter as undelivered (§8) stops counting it
+```
+
+*Remove* is one write: the letter's id out of the park mark of its
+stream (the position moved past the letter's event if it is at it, for a
+receiver whose position the coordinator keeps), its held replay dropped
+([event-receivers.md](event-receivers.md) §4.2), and the letter itself.
+Where the letters and the positions are two stores (a distributed
+coordinator's DeadLetterStore beside its position store), the park mark
+is written first and the letter last, so a redelivery always finds the
+letter and its request. A letter that parks nothing (SKIP's, bad
+parsing's, an undecodable entry, a sender's undelivered output) has only
+itself to remove. With the mark empty the stream is released and caught
+up from its position ([event-receivers.md](event-receivers.md) §5).
+
+**Idempotent.** An Advance at or past where it moves to changes nothing,
+and ANGZARR_REASON_POSITION_MOVED at or past it is covered; an id already
+out of the mark, a held replay already dropped and a letter already
+removed each change nothing; a delivery that finds no letter is settled
+handled. So a redelivery after a crash between two steps completes the
+delete from where it stopped.
+
+**Settled only when done.** A step that fails (a receiver that does not
+answer, a sequencing fault, the store unavailable) settles the delivery
+held, handed again after the retry policy's delay, with no cap: a delete
+is never dead-lettered and never given up. Until it completes the letter
+counts as before (§8), its request shown in the listing. A driven hub
+does not retry within its call: the delete stays owed, run at the next
+start or where step 2 next reads the mark.
+
+**Settled at the next ask.** A self-positioned receiver's parked stream
+whose letter's event is at or below its answered position is settled by
+the letter's state: a letter whose delete is requested is deleted
+(removed, no replay recorded), never recorded APPLIED; any other is
+recorded APPLIED ([projectors.md](projectors.md) §7).
+
+**A replay of a letter whose delete is requested** delivers nothing and
+records nothing: FAILED_PRECONDITION
+ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED (`id`). A delete asked while
+a replay is held drops the held replay; a replay in flight in the lane
+runs first, or finds its letter gone.
+
+**Halts, suspensions and a component not running.** A delete passes a
+halt and a suspension: it is completed without waiting for a resume, and
+the stream it releases is caught up at the resume
+([bus-interface.md](bus-interface.md) §6.1). A letter whose
+source_component no running component is, or whose kind is
+COMPONENT_KIND_UNSPECIFIED (as a replay reads it, §7), has no coordinator
+to take it: the DLQ admin removes it in the request's write, its park
+mark entry with it, nothing advanced, since there is no receiver to tell.

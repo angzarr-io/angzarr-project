@@ -1,6 +1,6 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** normative (decision 14.173, draft). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, draft; a deleted letter, decision 14.174, draft). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's
@@ -157,7 +157,10 @@ retry policy before it ([bus-interface.md](bus-interface.md) §6):
   position, with the failing record's `after`. A replay of the letter
   recorded APPLIED or DUPLICATE releases the mark, and the feed is read
   again from its position, where the record is now answered DUPLICATE;
-  deleting the letter advances the feed past `after` and releases it.
+  deleting the letter advances the feed past `after` and then releases
+  it, in the delete's own delivery from the bus, settled only once both
+  are done, so a crash between them is completed by the redelivery
+  ([dead-letters.md](dead-letters.md) §9).
 
 A parked or halted ingester reports DEGRADED or HALTED as any handler
 (event-receivers.md §5).

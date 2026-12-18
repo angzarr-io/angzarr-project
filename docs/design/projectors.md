@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft), its deleted letter decision 14.174 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -242,7 +242,9 @@ starts from 0 silently.
   coordinator the replay's record and the mark's release in its own: a
   crash between them leaves a mark naming a letter whose event the
   projector has applied, and the next ask settles it, recording the
-  replay APPLIED and releasing the mark, nothing handed. A resequenced
+  replay APPLIED and releasing the mark, nothing handed. A letter whose
+  delete is requested is settled as a delete, never APPLIED: its event
+  was moved past, not applied (below). A resequenced
   replay (event-receivers.md §4.1) is handed with `resequenced` set: the
   projector applies it although it is below what it holds, its position
   unchanged.
@@ -270,9 +272,15 @@ starts from 0 silently.
   decode, a destination's failure), it tells the projector so,
   `ProjectorService.Advance`, from the position it read; the projector
   records the event as applied, its view unchanged. A letter deleted
-  advances it before the letter is removed, so a failure between the two
-  leaves the letter, which the next ask settles; never the events handed
-  again.
+  advances it before the letter is removed: the delete is recorded on
+  the letter first (DeadLetterDeleteRequested) and delivered by the bus
+  to the projector's coordinator, which advances the projector and then
+  removes the letter, settling the delivery only once both are done
+  ([dead-letters.md](dead-letters.md) §9; decision 14.174, draft). A
+  crash between the two leaves the letter with its request: the
+  redelivery completes it, the Advance a no-op at or past the event, and
+  the next ask deletes it, never recording it APPLIED; never the events
+  handed again.
 - **Its sequencing faults are the coordinator's own.** A fault it
   answers to `Positions`, `ListPositions` or `Advance` is handled as the
   coordinator handles its own of that kind, never as a position

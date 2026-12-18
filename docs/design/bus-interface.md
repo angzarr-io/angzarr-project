@@ -356,8 +356,9 @@ handler that failed on it: a rejected_events or rejected_refusal letter,
 by its source_component (dead-letters.md §2). It counts from the moment it
 is kept, a letter written while it catches a stream up included, and
 stops counting once a replay of it is recorded APPLIED or
-DUPLICATE, or DeleteDeadLetter removes it (dlq-admin.md §4 and §5); a
-replay PENDING or FAILED leaves it counting. Replaying or deleting every
+DUPLICATE, or its delete is completed (dlq-admin.md §4 and §5;
+dead-letters.md §9); a replay PENDING or FAILED, or a delete requested
+and not yet completed, leaves it counting. Replaying or deleting every
 one clears DEGRADED.
 
 **Its letters as sender: UNDELIVERED.** A command or fact a policy or
@@ -588,7 +589,8 @@ last divergence of its policy path, closed by the owner.
     keeps flowing. The parked event is not handed again on its own. A
     replay of its letter recorded APPLIED or DUPLICATE removes the
     letter from the mark, the position moving past the event if it was
-    at it; so does deleting the letter. With the mark empty the stream
+    at it; so does deleting the letter, once the delete's delivery is
+    completed (below). With the mark empty the stream
     is released and caught up at once from its position, the dropped
     events read again from the store, in order (decision 14.166's
     catch-up, of that one stream). A replay PENDING or FAILED leaves it
@@ -609,6 +611,20 @@ last divergence of its policy path, closed by the owner.
     deploy, not bad data.
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
+  - *A delete* (decision 14.174, draft; dead-letters.md §9): DeleteDeadLetter
+    records `DeadLetterDeleteRequested` on the letter, in the store, and
+    the bus delivers it to the letter's component in the lane of the
+    letter's stream (an ingester's, its feed), as it delivers an event:
+    a pending request is read from the store when its write wakes the
+    hub, at a start, and where step 2 of the delivery path reads a park
+    mark naming it. The coordinator does the kind's steps (a receiver
+    that keeps its own position advanced first, then the letter, its
+    mark entry and its held replay removed in one write) and settles the
+    delivery `Handled` only when all are done; a step that fails settles
+    it `Held { after }`, with no cap: a delete is never dead-lettered.
+    Each step is idempotent, so a redelivery completes a half-done
+    delete. It passes a halt and a suspension, as a replay passes a
+    halt.
   - **A halt is held in the runtime's memory** (decision 14.165), never
     stored. A letter holding the handler is one a park mark names (not
     one whose position moved past it: SKIP's, bad parsing's, or a
@@ -680,8 +696,9 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 - **A replay into it is PENDING.** A replay of a letter whose stream is
   suspended for its source_component is taken and recorded PENDING, and
   delivered at the resume, first, ahead of the stream's waiting events
-  ([dlq-admin.md](dlq-admin.md) §4). A delete is done at once and
-  releases a parked stream, whose events still wait for the resume.
+  ([dlq-admin.md](dlq-admin.md) §4). A delete is not held by it: it
+  completes as §6 says and releases a parked stream, whose events still
+  wait for the resume.
 - **No letter, no alert.** The events wait in the store, the queue or
   the outbox; the aggregate itself is not suspended, and its commands
   and facts are still handled and their events written.

@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167 and 14.168). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167 and 14.168; the delete recorded and driven by the bus, decision 14.174, draft). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome`, `DeadLetterDeleteRequested` and the requests and responses).
 
 The Dead Letter Queue admin service serves an operations console
 (`angzarr-status`), which calls it through the admin application in a
@@ -30,6 +30,9 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
                     an id with no entry (GetDeadLetter, ReplayDeadLetter)
   INVALID_ARGUMENT  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID
                     a filter or page token that does not parse
+  FAILED_PRECONDITION
+                    ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED
+                    a replay of a letter whose delete is requested (§5)
   PERMISSION_DENIED a caller not allowed the call, on any method, as
                     every denied call is answered (decision 14.143;
                     EndEdition's, edition-meta-events.md §5); its
@@ -37,7 +40,7 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
 ```
 
 (io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md)
-§10.26 to §10.28). A console renders a failed
+§10.26 to §10.28 and §10.78). A console renders a failed
 call as that panel's error. An HTTP gateway may map gRPC statuses to
 `application/problem+json` (RFC 9457) at the edge; that is the gateway's
 concern, and no proto message carries it.
@@ -65,7 +68,9 @@ StoredDeadLetter.replays: every replay of the entry, oldest first, the
 record of when it was replayed and with what result (who replayed it is
 in the security log, not here). A DeadLetterReplay is recorded in the
 entry when the replay is requested and updated when its result is known;
-its outcome is PENDING until the replayed delivery is decided.
+its outcome is PENDING until the replayed delivery is decided. A delete
+asked of the entry is recorded in it too (StoredDeadLetter.delete_requested,
+§5) until the entry is removed.
 
 Keep-first (decision 14.162). A letter is kept under its key: the stream
 it concerns ([dead-letters.md](dead-letters.md) §1), where on that stream
@@ -190,7 +195,8 @@ A letter in a suspended scope (decision 14.163;
 refusal entry whose stream an operator suspended for its
 source_component is taken and recorded PENDING, delivered when that
 suspension is resumed, ahead of the stream's waiting events, and its
-outcome recorded then. A delete of it is done at once.
+outcome recorded then. A delete of it is not held by the suspension
+(§5).
 
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
 one policy or process manager that failed
@@ -239,8 +245,46 @@ published.
 
 ## 5. Deleting
 
-DeleteDeadLetter deletes a single entry and is idempotent: a row was
-removed, or none matched; either is a success, and the response's arm
-says which (decision 14.91: no flag). Deleting a letter that holds its
-handler releases what it holds, as a replay that lands does (§4): a
-parked stream moves past the event without it (decision 14.163).
+DeleteDeadLetter records a delete of a single entry, and the bus
+completes it (decision 14.174, draft; [dead-letters.md](dead-letters.md)
+§9). The call writes DeadLetterDeleteRequested on the entry
+(StoredDeadLetter.delete_requested: the entry's id and when it was asked)
+in one write, on condition that the entry is kept; the bus delivers it to
+the entry's source_component's coordinator, which does what the
+component's kind needs (a receiver that keeps its own position advanced
+past the letter's event first) and then removes the entry, its park mark
+entry and its held replay, settling the delivery only once every step is
+done. A crash between the steps is completed by the redelivery, each
+step idempotent.
+
+It is idempotent, and its answer's arm says what is so when it answers
+(decision 14.91: no flag):
+
+```text
+  requested   the delete is recorded and not yet completed: the record,
+              as written. A delete asked again while one is pending
+              answers the same record and records nothing new.
+  removed     the entry is gone by the answer: the call drove a sync
+              inline hub until it was quiet and every step ran, or the
+              entry's component is not running (dead-letters.md §9), so
+              the admin removed it in the request's write.
+  no_entry    no entry has the id: none was kept, or a delete already
+              completed.
+```
+
+Completion is read from the listing (the entry gone; while pending, its
+delete_requested set) and from readiness (the entry stops counting once
+it is removed; [dead-letters.md](dead-letters.md) §8). A step that cannot
+run yet (the receiver not answering, the store unavailable) is retried
+after the retry policy's delay, never dead-lettered and never given up.
+
+Deleting a letter that holds its handler releases what it holds, as a
+replay that lands does (§4), once the delete completes: a parked stream
+moves past the event without it (decision 14.163). A delete passes a
+halt and a suspension: it completes without waiting for a resume, and
+the stream it releases is caught up at the resume.
+
+A replay of an entry whose delete is requested delivers nothing and
+records nothing: FAILED_PRECONDITION
+ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED (`id`). A delete asked while
+a replay of the entry is held drops the held replay.
