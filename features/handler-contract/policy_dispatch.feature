@@ -1,7 +1,8 @@
 Feature: Order policy dispatch
   The OrderPolicy (fixture/FIXTURE.md) proves the translation-side dispatch
   mechanisms every router implements identically: React is handed one
-  stream's book of events (decision 14.118), and a declared source event
+  stream's book of events, one event or one or more as the policy
+  declares (decisions 14.118 and 14.174), and a declared source event
   answers an Output holding only the destination root, the payload in its
   arm, a command or a fact (decisions 14.78 and 14.91), and the event that
   caused it, passed through unstamped

@@ -1,6 +1,8 @@
 Feature: Projector delivery - runs per stream, marked only after an affirmative answer
   A projector is handed a run of one stream's events, in sequence order,
-  upcast (ProjectorService.Project; decision 14.78). A projector over
+  upcast (ProjectorService.Project; decision 14.78): one event per call
+  unless it declares a book per call, the runs below being a book's
+  (decision 14.174). A projector over
   several aggregates receives each stream's run independently, in any order
   across streams: there is no cross-stream order (decision 14.96). The
   coordinator records a run's position (its processed state, decision
@@ -17,7 +19,7 @@ Feature: Projector delivery - runs per stream, marked only after an affirmative 
   configured sinks like main's (decision 14.107).
 
   Background:
-    Given a projector "OrderSummary" of aggregate "order"
+    Given a projector "OrderSummary" of aggregate "order" that declares a book per call
     And order "0192a6b0-0000-7000-8000-000000000070" holds events at sequences 0 to 4
 
   @projector_delivery

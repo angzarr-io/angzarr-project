@@ -1,7 +1,3 @@
-# PROPOSAL for the owner (decision 14.174, draft): not adopted, no IDs, and
-# named *.feature.proposed so no runner or check reads it. Adopted, it
-# becomes per_call_delivery.feature with the next free C-numbers.
-
 Feature: What a call hands an event handler - one event or a book, as it declares
   Every event handler (a policy, a projector, a process manager, a
   reactor) is handed its events by one delivery mechanism, a book of
@@ -15,8 +11,9 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     Given order "0192a6b0-0000-7000-8000-000000000095" recorded "OrderPlaced" at sequence 3 and "OrderAmended" at sequences 4 and 5
 
   @per_call
+  @C-1302
   Scenario Outline: A handler that declares nothing is handed one event per call
-    # Decision 14.174 Q-A: unset is one event, for every kind alike.
+    # Decision 14.174 unset is one event, for every kind alike.
     Given a <kind> "OrderWatcher" of aggregate "order" that declares nothing of what a call hands it
     When the order's events at sequences 3 to 5 are delivered to "OrderWatcher"
     Then "OrderWatcher" is called three times, each call handed one event, in order
@@ -29,16 +26,18 @@ Feature: What a call hands an event handler - one event or a book, as it declare
       | reactor         |
 
   @per_call
+  @C-1303
   Scenario: A handler declaring a book is handed several events in one call, each output naming its own cause
     # Decision 14.174: a book's outputs keep the ids their causes give
     # them, so grouping changes nothing a destination sees.
     Given a policy "OrderForwarder" that declares a book per call and sends one "ReserveStock" for each order event
     When the order's events at sequences 3 to 5 are delivered to "OrderForwarder" together
-    Then "OrderForwarder" may be handed them in one call
+    Then "OrderForwarder" is handed them in one call
     And each "ReserveStock" it sends names the event that caused it
     And each carries the reaction id it would carry had that event been handed alone
 
   @per_call
+  @C-1304
   Scenario: A book handed again grouped otherwise sends nothing twice
     # Decision 14.174: business code relies on no grouping; a redelivery
     # may group the same events otherwise.
@@ -48,8 +47,9 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     Then inventory holds one "ReserveStock" for each of sequences 3, 4 and 5
 
   @per_call
+  @C-1305
   Scenario Outline: A failed book is lettered whole, and its failure setting applies to the book
-    # Decision 14.174 Q-C: the book is the unit of failure; it is not
+    # Decision 14.174: the book is the unit of failure; it is not
     # split to find the event that failed.
     Given a projector "OrderTotals" of aggregate "order" that declares a book per call
     And "OrderTotals" fails every call that holds sequence 4, past its retry cap, its failure setting <setting>
@@ -63,6 +63,7 @@ Feature: What a call hands an event handler - one event or a book, as it declare
       | PARK    | the order's stream is parked for "OrderTotals" at sequence 3     |
 
   @per_call
+  @C-1306
   Scenario: A book never holds an event that does not decode
     # Decision 14.174: bad parsing is never held; the events either side
     # are handed as books of their own.
@@ -74,6 +75,7 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     And "OrderTotals" is past sequence 5 of the order
 
   @per_call
+  @C-1307
   Scenario: A process manager's book holds one instance's events
     # Decision 14.174: one write holds one instance's stream, so a change
     # of correlation ends a book.
@@ -84,6 +86,7 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     And each fulfillment records what its own events decided
 
   @per_call
+  @C-1308
   Scenario: A process manager handed a book names each of its events' causes
     # Decision 14.174: the events of one write share a cause only for a
     # book of one; each is caused by an event it was handed, never by an input.
@@ -93,8 +96,9 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     And the first is caused by the order's event at sequence 3 and the second by the one at sequence 4
 
   @per_call
+  @C-1309
   Scenario: A reactor whose book's effect was applied part-way resumes where the outside system stopped
-    # Decision 14.174 Q-D: one verdict per event of the book, the applied
+    # Decision 14.174: one verdict per event of the book, the applied
     # events a leading run.
     Given a reactor "ShipmentBooker" that declares a book per call and books a carrier for each order event
     And a carrier booking already exists for the order's event at sequence 3, but none for sequences 4 and 5
@@ -104,8 +108,9 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     And shipping holds one "ShipmentBooked" for each of sequences 3, 4 and 5
 
   @per_call
+  @C-1310
   Scenario: A reactor's verdicts that skip an event after one it delivers are its bug
-    # Decision 14.174 Q-D: the applied events are a leading run; nothing
+    # Decision 14.174: the applied events are a leading run; nothing
     # else is guessed.
     Given a reactor "ShipmentBooker" that declares a book per call and books a carrier for each order event
     And "ShipmentBooker" answers DELIVER for sequence 3 and SKIP for sequence 4

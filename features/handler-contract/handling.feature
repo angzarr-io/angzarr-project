@@ -383,10 +383,10 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   @policy
   @C-0968
   Scenario: A policy is handed one stream's book of events, and each output names the event that caused it
-    # Every event handler takes one stream's EventBook of one or more pages
-    # (decision 14.118), so batching keeps derived ids and refusal callbacks
-    # working.
-    Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
+    # Every event handler is handed one stream's EventBook per call, one
+    # event or one or more as it declares (decisions 14.118 and 14.174), so
+    # a book keeps derived ids and refusal callbacks working.
+    Given an "order-fulfillment" policy translating "order" events into "inventory" inputs, that declares a book per call
     And its business code answers each OrderPlaced event with one ReserveStock command
     When React is handed a book of order "order-1" holding OrderPlaced at sequences 3 and 4
     Then the answer holds two ReserveStock outputs in the command arm
