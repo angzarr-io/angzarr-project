@@ -30,15 +30,16 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And once the purge event is propagated, the record of "OrderSummary" holds nothing of order "order-1"
 
   @C-0772
-  Scenario: A stream purged while its projector was not running is handed its purge event at catch-up, before the wipe
-    # The wipe waits for the purge event to be propagated (decision 14.174,
-    # its definition OPEN), so a handler down at the purge still learns of
-    # it.
-    Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
-    And order "order-1" is purged while "OrderSummary" is not running
-    When the operator asks for "OrderSummary" to be caught up on order "order-1"
+  Scenario: In process, a purge is not wiped before each subscription has settled its purge event
+    # Decision 14.174: propagation is a handoff to the next hop; the
+    # in-process transport is the store, with no queue before a
+    # subscription, so each subscription is the next hop.
+    Given the application runs its event handlers in process, served
+    And a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
+    And the handler of "OrderSummary" is unavailable when order "order-1" is purged
+    When the handler of "OrderSummary" becomes available again
     Then "OrderSummary" is handed the purge event of order "order-1" at sequence 3
-    And order "order-1" was not wiped before "OrderSummary" was handed it
+    And order "order-1" was not wiped before "OrderSummary" settled it
 
   @C-0773
   Scenario: A policy is handed a purged source stream's tombstone
@@ -227,7 +228,7 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   Scenario: An input arriving between a purge's write and its wipe is refused
     # Decision 14.174: the purge event is terminal, so the root is spent
     # from the purge's write on.
-    Given order "order-1" was purged, and a projector "OrderSummary" of aggregate "order" has not yet been handed the purge event
+    Given order "order-1" was purged, and the next hop has not yet accepted its purge event
     When a client's command to order "order-1" carries no expected sequence
     Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
     And nothing follows the purge event of order "order-1"
@@ -236,8 +237,30 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   Scenario: A late copy of a purged stream's event, after the wipe, is dropped
     # Decision 14.174: the handler's record of the stream is wiped, so a
     # broker's late copy finds only the residual tombstone and is no miss.
+    # A handler not past the purge event at the wipe is OPEN
+    # (bus-interface.md section 7); its option (a) would change this.
     Given a policy "OrderFulfillment" translating from "order" to "inventory"
     And order "order-1" was purged and its purge event propagated
     When a broker delivers "OrderFulfillment" a late copy of an event of order "order-1"
     Then "OrderFulfillment"'s React is not called
     And nothing is dead-lettered and no record of order "order-1" is written for "OrderFulfillment"
+
+  @C-1345
+  Scenario: Over a broker, a purge wipes once the next hop has durably accepted its purge event, not when every handler is past it
+    # Decision 14.174, the owner's ruling: propagation is a hop-by-hop
+    # handoff.
+    Given the application's event handlers are served over NATS
+    And a projector "OrderSummary" of aggregate "order" is not running
+    When order "order-1" is purged
+    Then order "order-1" is not wiped before the purge event's publish is acknowledged
+    And once it is acknowledged, order "order-1" is wiped, though "OrderSummary" has not been handed the purge event
+
+  @C-1346
+  Scenario: A purge whose publish fails is not wiped
+    # Decision 14.174: a publish retried and given up is no acceptance by
+    # the next hop.
+    Given the application's event handlers are served over NATS
+    And every publish of the purge event of order "order-1" fails
+    When order "order-1" is purged
+    Then order "order-1" is not wiped, and its purge event stays its last event
+    And a client's command to order "order-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED

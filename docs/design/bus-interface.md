@@ -732,20 +732,100 @@ as amended by 14.174).
 2. **The wipe.** Once the purge event is propagated, the stream's data
    is removed: every event, the purge event and any earlier tombstone,
    its snapshots and its state in any cache, its command ids, the dead
-   letters about its events, the outbox entries its events caused, and
-   every handler's position on it. One `StreamClosed` is then left at
-   sequence 0, the stream's only record: terminal, and never handed to a
-   handler, since the purge event it stands for was handed before the
-   wipe, so it causes no output and no output id is derived from it.
+   letters about its events, the outbox entries its events below the
+   purge event caused, and every handler's position on it. The outbox
+   entries the purge event itself caused (a policy's or a process
+   manager's answer to it) are its propagation, never wiped: they are
+   relayed as any entry. One `StreamClosed` is then left at sequence 0,
+   the stream's only record: terminal, and never handed to a handler,
+   since the purge event it stands for was sent along before the wipe,
+   so it causes no output and no output id is derived from it.
 
-When the purge event counts as propagated is OPEN, for the owner
-(decision 14.174). Proposed: when every handler registered at the
-purge's write has its position past it (a process manager's written with
-its last root delivery); past a bound, configuration, each handler not
-yet past it is dead-lettered the purge event with
-`ANGZARR_REASON_STREAM_PURGED`, and the wipe proceeds. A handler
-registered later is handed nothing of the stream. The host drives the
-wipe; angzarr starts no thread for it.
+**Propagated means handed to the next hop** (the owner's ruling,
+decision 14.174). The purge wipes as soon as it has ensured its purge
+event is sent along to whatever is next in the chain, and that hop has
+durably accepted it: a hop-by-hop handoff, never a wait for every
+handler to be past it. The next hop, and the acknowledgement that is its
+acceptance, by transport:
+
+```text
+  sync inline        the hub, driven by the purge's own call until it is
+  (driven, in-       quiet (§8): accepted when the call returns, every
+  process)           subscription's delivery settled (Handled after its
+                     position write, or DeadLettered after its letter is
+                     kept). The in-process transport is the store, with
+                     no queue between it and a subscription, so each
+                     subscription is the next hop.
+  async in-process   each subscription of the hub (§14: the store is the
+  (served)           transport, read at the subscription's position):
+                     accepted when the subscription settles the purge
+                     event, Handled or DeadLettered.
+  NATS (JetStream)   the JetStream stream, through the publish seam after
+                     the commit (cross-process-delivery.md §3): accepted
+                     by JetStream's publish acknowledgement. A publish
+                     that fails is retried, then reported (decision
+                     14.158), and is not an acceptance: the stream is not
+                     wiped.
+  a broker           the broker's durable queue or topic, through the same
+  (RabbitMQ, specced seam: accepted by its publish confirmation (AMQP
+  only)              publisher confirms; Kafka's acknowledged produce).
+  the outbox relay   the destination's coordinator, for an output the
+                     purge event caused: accepted when the destination
+                     answers it (applied, DUPLICATE or refused) and the
+                     entry is cleared (policies.md §5). It is a hop of
+                     the purge's propagation onward, never a condition of
+                     the wipe.
+  a process          the process manager's coordinator: accepted when its
+  manager's lookup   position moves past the purge event, in the write of
+                     its last root delivery, or with no call when the
+                     lookup finds no root (process-managers.md §1). Its
+                     roots are found in its own store, which the wipe
+                     does not touch, so the write-time check still hands
+                     a late root the purge (process-managers.md §1).
+```
+
+The host drives the wipe; angzarr starts no thread for it.
+
+What the hops guarantee to a handler that has not handled the purge
+event when the wipe runs (down, parked, halted, behind, or catching up
+from the store): nothing. Every hub orders and resolves from the store,
+at the subscription's position (§14, §16.4), and the wipe removes both
+the stream's events and that position; a broker's durable per-consumer
+copy, arriving after the wipe, finds no position and only the residual
+`StreamClosed`, and is dropped. In process, a subscription is itself the
+next hop, so the purge waits for it; a parked one, whose stream's
+events are dropped, not queued (cross-process-delivery.md §4), and a
+halted one do not settle it. Over a broker the hop accepts before any
+consumer handles the event, so the wipe can run before every handler is
+handed it. What follows from this is OPEN, for the owner (decision
+14.174):
+
+- **(a) The residual is handed at a catch-up.** A handler catching up
+  on a purged root with no position is handed the residual
+  `StreamClosed` once, presented as the purge event at the sequence it
+  had, so its outputs take the ids a timely handler's would and are
+  answered DUPLICATE where one was already sent. It needs that sequence
+  recorded on the residual (an additive field of `StreamClosed`): handed
+  as sequence 0, its outputs' ids would be those of the wiped event 0's
+  outputs (identity-and-streams.md §3.2), answered DUPLICATE and dropped.
+  It changes C-1344 (the late copy is then the occasion of this
+  handing), and a handler that handled the purge before the wipe is
+  handed it again, its position being wiped.
+- **(b) A broker's copy is handed as delivered.** A delivery carrying the
+  purge event's body (not a reference) is handed without the store. It
+  covers a broker's durable consumers, not the in-process transport nor
+  a broker carrying references.
+- **(c) Accepted cost.** A handler not past the purge event at the wipe
+  never learns of it; what it derived is left to crypto-shredding
+  (decision 14.178) or an operator.
+
+Also OPEN: in process, whether a parked or halted subscription, or one
+whose delivery a driven hub leaves owed, holds the wipe until it is released, or the wipe proceeds without it, as (a) to
+(c) above; and a purge whose publish is given up, which leaves the
+stream spent but unwiped, since a spent root has no next event to carry
+the publish again: the purge's publish retried until accepted, a repeat
+purge of a spent unwiped root publishing it again, or the operator's
+remedy.
 
 The root is the stream's incarnation, and a purged root is SPENT. From
 the purge's write on, before and after the wipe, every input to it is

@@ -1071,9 +1071,7 @@ no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
 handler's command is dead-lettered with it as its reason; an event
 handler's fact so answered is logged and skipped, as for
 ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)
-§3). Under the proposed propagation bound (decision 14.174, OPEN), it is
-also the reason a handler not past a purge event at the bound is
-dead-lettered it.
+§3).
 
 ## 11. The local-process transport's keys
 
