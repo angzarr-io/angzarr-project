@@ -9813,12 +9813,26 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
 
-**14.173 Two component kinds: the reactor and the ingester (draft).**
+**14.173 Two component kinds: the reactor (ruled, Q2 open) and the ingester (on hold).**
 The owner's rulings, 2026-12-17, with the survey of other tools
-(`component-survey/survey.md`, angzarr-logs). The rest of this entry is
-the rulings as relayed, not quoted, and the draft's choices beyond them,
-each an open question below, its recommendation applied.
+(`component-survey/survey.md`, angzarr-logs), and the owner's rulings
+on the reactor's questions, 2026-12-18. The reactor's half is ruled but
+for Q2, whose ruling rests on a premise that does not hold (below). The
+ingester's half is the draft: the rulings as relayed, not quoted, and
+the draft's choices beyond them, each an open question below, its
+recommendation applied.
 
+- **The reactor's principle.** A reactor poses commands and facts to
+  aggregates, and whether one is accepted or refused is the aggregate's
+  decision, never the reactor's. A reactor holds as little business
+  logic as it can and is as near a translator as it can be, but for one
+  thing: it interacts with outside systems and their side effects, so it
+  is impure, by intent. The owner: "the reactor should pose
+  commands/facts to aggregate and the decision to accept/refuse belongs
+  with the aggregate. the reactor should try to minimize business logic
+  and be as much a translator as possible, excepting that it must
+  interact with external systems/side effects and is thusly impure,
+  intentionally."
 - **The reactor: an event handler that may do I/O.** Woken by angzarr
   events, never by polling; delivered at least once. It may do I/O
   (files, processes, outside services, reading projections), which
@@ -9841,6 +9855,8 @@ each an open question below, its recommendation applied.
   an ordinary failure under the reactor's failure setting; a verdict
   neither value is its bug, INTERNAL
   `ANGZARR_REASON_REACTOR_VERDICT_INVALID`. Nothing is guessed silently.
+  The verdict is no business decision: it says whether the effect is
+  applied, nothing of whether its outputs should be accepted.
 - **The verdict is opt-in, one step.** A reactor that declares every
   effect idempotent (`ReactorDecl.idempotent`, copied into
   `ReactorDescriptor.idempotent`) implements no verdict capability: no
@@ -9866,6 +9882,62 @@ each an open question below, its recommendation applied.
   guide, `idempotency.md` and `audit-meta-followups.md` reworded; the
   backlog, the critical review's source and the blackjack rulings note
   bannered).
+- **The reactor's questions, ruled 2026-12-18.**
+  - **Q1. The verdict's default: `idempotent` unset asks the verdict.**
+    Why: claiming idempotence is the author's explicit statement, and the
+    default never runs an effect twice without asking. Not unset as
+    idempotent, a reactor opting in to a verdict, because an author who
+    left the flag out would have every redelivery re-run its effect
+    unasked.
+  - **Q2. What a reactor is handed per call: NOT RULED.** The ruling is
+    one event per call, "the same as policies/pms get -- coordinators
+    should be consistent". Its premise does not hold: the two kinds are
+    handed different shapes. A policy's React is handed one stream's book
+    of one or more events (`ReactRequest.events`; `policies.md` §1, "a
+    book per call"; `handler-contract.md` §1); a process manager's
+    business code one stored event per call (`RecordTrigger.trigger`, "the
+    one stored event"; `process-managers.md` §1; `event-receivers.md`
+    §6.3). No shape is consistent with both, so the question is the
+    owner's again. Until ruled, `reactors.md` §2 keeps the draft's one
+    trigger per effect, marked open.
+  - **Q3. The trigger's key.** UUIDv5 under `ANGZARR_COMMAND_NAMESPACE`
+    of the reaction-id name with no index netstring
+    (identity-and-streams.md §3.2); a refusal's, §3.3's refusal name with
+    no index. Why: it is the same for every delivery of the trigger, and
+    never equals an output's id (one netstring fewer). It is the form a
+    process manager's wrapped fact takes; component names are unique, so
+    the two never coincide. Not a fourth namespace, because nothing it
+    would separate collides.
+  - **Q4. The refusal callback is an effect.**
+    `ReactorService.ReactToRefusal` exists, as a policy's does, and the
+    verdict is taken before it (`VerdictRequest.cause` a trigger or a
+    refusal). Why: the refusal is the aggregate's decision, and the
+    reactor's part is what follows it outside: a compensation for a
+    refused command may need the outside system (a refund). Not a pure
+    callback answering outputs only, because the one thing a reactor
+    does that a policy does not is reach outside.
+  - **Q5. A reactor sends to any aggregate**, its sends naming each
+    type, each routed to the aggregate its type's declaration names, as a
+    process manager's; no output_aggregate. Why: the reactor poses, and
+    the aggregate the type names decides.
+  - **Q6. SKIP's outputs travel in the verdict's answer**
+    (`VerdictResponse.outputs`), and only with SKIP. Why: one call, and
+    the outputs of an applied effect are the verdict's knowledge. They
+    are what the verdict finds when it is asked, not a replay of what the
+    applied effect fed back: sometimes the same (an effect whose record is
+    a database the verdict reads back), sometimes not (an outside system
+    whose answer has changed since). The coordinator sends them under
+    their usual reaction ids, so an output at an index already recorded
+    is answered DUPLICATE and the recorded one stands
+    (identity-and-streams.md §7.5), and one at an index nothing was
+    recorded under is a new input. Nothing may assume a SKIP resends the
+    original outputs byte for byte.
+  - **Q7. A reason key for an invalid verdict**,
+    `ANGZARR_REASON_REACTOR_VERDICT_INVALID` (116, INTERNAL), rather than
+    `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`. Why: the operator sees which
+    rule was broken.
+- **The ingester is ON HOLD** (the owner, 2026-12-18): its half below
+  and Q8 to Q13 are the draft, unruled.
 - **The ingester: the inbound mirror of a projector.** Woken by an
   OUTSIDE feed, not by angzarr events. It keeps its own position in that
   feed, and angzarr asks it where it is with decision 14.172's contract
@@ -9893,40 +9965,8 @@ each an open question below, its recommendation applied.
   runs an effect outside; an ingester is woken from outside and runs
   none. Not "translation" for the ingester: the policies page uses it for
   a policy.
-- **Open questions (not ruled; the draft takes the recommended side).**
-  - **Q1. The verdict's default.** `idempotent` unset asks the verdict.
-    (a) Unset asks (the draft). (b) Unset is idempotent, a reactor opting
-    in to a verdict. Recommendation: (a): claiming idempotence is the
-    author's explicit statement, and the default never runs an effect
-    twice without asking.
-  - **Q2. One trigger per effect.** React is handed one stored event
-    (every part of a split one), a book of several handed one at a time.
-    (a) One (the draft). (b) A book, verdicts per event inside it.
-    Recommendation: (a): a verdict and an effect are one trigger's.
-  - **Q3. The trigger's key.** UUIDv5 under `ANGZARR_COMMAND_NAMESPACE`
-    of the reaction-id name with no index netstring (identity-and-streams.md
-    §3.2); a refusal's, §3.3's refusal name with no index. It never
-    equals an output's id (one netstring fewer). It is the form a process
-    manager's wrapped fact takes; component names are unique, so the
-    two never coincide. (a) This. (b) A fourth namespace.
-    Recommendation: (a).
-  - **Q4. The refusal callback is an effect.**
-    `ReactorService.ReactToRefusal` exists, as a policy's does, and the
-    verdict is taken before it (`VerdictRequest.cause` a trigger or a
-    refusal). (a) This. (b) A pure callback, answering outputs only, with
-    no I/O and no verdict. Recommendation: (a): a compensation for a
-    refused command may need the outside system (a refund).
-  - **Q5. A reactor sends to any aggregate**, its sends naming each
-    type, each to the aggregate its type's declaration names, as a
-    process manager's; no output_aggregate. Recommendation: keep.
-  - **Q6. SKIP's outputs travel in the verdict's answer**
-    (`VerdictResponse.outputs`), never with DELIVER. Recommendation: keep:
-    one call, and the outputs of an applied effect are the verdict's
-    knowledge.
-  - **Q7. A reason key for an invalid verdict**,
-    `ANGZARR_REASON_REACTOR_VERDICT_INVALID` (116, INTERNAL), rather than
-    `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`. Recommendation: keep: the
-    operator sees which rule was broken.
+- **The ingester's open questions (on hold, not ruled; the draft takes the
+  recommended side).**
   - **Q8. Read is unary**, answered when the feed has records or empty at
     the call's deadline, one call in flight per feed. (a) Unary (the
     draft). (b) Server-streaming. Recommendation: (a): every component
@@ -9955,8 +9995,8 @@ each an open question below, its recommendation applied.
     Recommendation: keep.
 - Cost: every client library adds `ReactorService` (Verdict only for a
   reactor not declared idempotent) and `IngesterService`; every runtime
-  adds the reactor's step (a verdict before each effect, one trigger at a
-  time) and the ingester's read loop with its position asks; the
+  adds the reactor's step (a verdict before each effect; what it hands
+  per call, Q2, open) and the ingester's read loop with its position asks; the
   generator two kind arms. A reactor not declared idempotent costs a
   round trip per effect.
 - Aligns with: Spatie's and Cratis Chronicle's reactors and Propulsion's
@@ -9980,4 +10020,10 @@ each an open question below, its recommendation applied.
   and §10, `event-receivers.md` (§6.4 new), `handler-contract.md` §1,
   `reason-keys.md` §10.77, the README. Scenarios C-1289 to C-1296
   (`reactor_delivery.feature`, new) and C-1297 to C-1301
-  (`ingester_delivery.feature`, new); none rewritten or retired.
+  (`ingester_delivery.feature`, new); none rewritten or retired. The
+  reactor's rulings of 2026-12-18 change no proto and no scenario:
+  `reactors.md` (the principle at its head; §2's per-call input marked
+  open; §3 and §4, SKIP's outputs not a replay; §4, routing by type),
+  `event-receivers.md` (its status; §6.4's per-call input marked open),
+  `handler-contract.md` §1 (marked open), the coordinator contract's
+  features README.
