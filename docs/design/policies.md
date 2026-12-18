@@ -193,7 +193,7 @@ answers it as it answers events: with outputs (decision 14.140).
     replayed or deleted, when the stream is caught up from its position;
     HALT dead-letters, alerts and stops the whole policy until every
     letter holding it is cleared; PARK halts it while more streams are
-    parked than the park bound (100 by default; decision 14.175;
+    parked than the park bound (100 by default; decision 14.176;
     [bus-interface.md](bus-interface.md) §6;
     [event-receivers.md](event-receivers.md) §5). A trigger that does
     not decode moves past under every setting.

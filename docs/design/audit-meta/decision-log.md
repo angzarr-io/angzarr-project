@@ -8650,7 +8650,7 @@ should".
 
 > **Amended by 14.171 (ruled 2026-12-16):** an inline transient hold, like any work a handler run inline owes, is run at the next start by the restart cursor, or at the stream's next event, whichever comes first.
 
-> **Amended by 14.175 (ruled 2026-12-18):** the halt bit is not memory: a handler is halted exactly while its park marks call for it (under PARK more parked streams than its bound, under HALT any), so a release that brings the parked streams back to the bound lifts it at once, running or restarted, and a restart re-derives nothing. "A restart while 1 to `park_bound` letters remain lifts a PARK-bound halt early" no longer holds: the running runtime lifts it there too.
+> **Amended by 14.176 (ruled 2026-12-18):** the halt bit is not memory: a handler is halted exactly while its park marks call for it (under PARK more parked streams than its bound, under HALT any), so a release that brings the parked streams back to the bound lifts it at once, running or restarted, and a restart re-derives nothing. "A restart while 1 to `park_bound` letters remain lifts a PARK-bound halt early" no longer holds: the running runtime lifts it there too.
 
 **14.166 The owner's rulings, 2026-12-16: an event receiver catches a
 stream up when an event of it arrives, and never at its start; a
@@ -9321,7 +9321,7 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
 
-> **Amended by 14.175 (ruled 2026-12-18):** the park bound's count is the halt itself, not a re-derivation at a restart: a handler is halted while its park marks call for it, running or restarted, and runs again the moment they no longer do.
+> **Amended by 14.176 (ruled 2026-12-18):** the park bound's count is the halt itself, not a re-derivation at a restart: a handler is halted while its park marks call for it, running or restarted, and runs again the moment they no longer do.
 
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
@@ -9986,7 +9986,7 @@ each an open question below, its recommendation applied.
   (`reactor_delivery.feature`, new) and C-1297 to C-1301
   (`ingester_delivery.feature`, new); none rewritten or retired.
 
-**14.175 The owner's ruling, 2026-12-18: a handler is halted exactly
+**14.176 The owner's ruling, 2026-12-18: a handler is halted exactly
 while its parked streams call for it; a halt keeps no memory.** Amends
 14.165 (the halt bit is the runtime's memory; a restart lifting a
 park-bound halt early) and 14.168 (a restart re-derives a halt from the

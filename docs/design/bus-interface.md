@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself, and §2.3's inline hold in memory, are decision 14.165, the halt read from the park marks alone decision 14.175; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16); §8's one hub under two drivers, served and driven, is decision 14.171; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §15 and §16 record the owner's decisions on the transport layer; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself, and §2.3's inline hold in memory, are decision 14.165, the halt read from the park marks alone decision 14.176; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §16.4's restart cursor is the owner's amendment of it (2026-12-16); §8's one hub under two drivers, served and driven, is decision 14.171; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the relayed path's park are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`ReactToRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it
 reads, and how much of them it may have in flight. The bus reads every
@@ -402,7 +402,7 @@ tells a halted handler from one with parked streams by HALTED alone. It
 is read from the park marks when readiness is asked, and clears once they
 no longer call for it (under HALT none left, under PARK no more than the
 park bound): a halt clears itself, and no operator resumes it (§6;
-decisions 14.165 and 14.175).
+decisions 14.165 and 14.176).
 
 **Suspended: SUSPENDED** (decision 14.163). A handler an operator
 suspended (§6.1) reports SUSPENDED, in either mode, and names what is
@@ -611,11 +611,11 @@ last divergence of its policy path, closed by the owner.
     data. It stays halted while more than `park_bound` of its streams are
     parked, and runs again as soon as a release brings them back to the
     bound, the streams still parked each held by its mark (decision
-    14.175).
+    14.176).
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
   - **A halt is read from the park marks** (decisions 14.165, 14.168
-    and 14.175), never stored and never kept in memory: the handler is
+    and 14.176), never stored and never kept in memory: the handler is
     halted exactly while its marks call for it, under PARK while more of
     its streams are parked than its park bound, under HALT while any is.
     A letter holding the handler is one a park mark names (not one whose

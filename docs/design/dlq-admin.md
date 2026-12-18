@@ -178,7 +178,7 @@ parked read again in order ([event-receivers.md](event-receivers.md) §5;
 decision 14.168); a halted handler runs again once its park marks no
 longer call for the halt (under HALT none left, under PARK no more than
 the park bound): a halt is read from the marks, and has no resume of its
-own (decisions 14.165 and 14.175). A replay FAILED or PENDING releases
+own (decisions 14.165 and 14.176). A replay FAILED or PENDING releases
 nothing.
 
 A letter already replayed (decision 14.168). Once a replay of an entry

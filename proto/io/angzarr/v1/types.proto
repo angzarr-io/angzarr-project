@@ -814,7 +814,7 @@ enum ReadinessCondition {
   // sync, decision 14.171): the handler is halted, every stream of it stopped,
   // while its park marks call for it: under HALT while any stream of it is
   // parked, under PARK while more are parked than its park bound. Read
-  // from the marks, never kept apart from them (decision 14.175). Never
+  // from the marks, never kept apart from them (decision 14.176). Never
   // without DEGRADED.
   READINESS_CONDITION_HALTED = 4;
   // Served or inline: an operator suspended it, at one stream or a whole

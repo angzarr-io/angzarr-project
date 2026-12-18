@@ -21,7 +21,7 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   systemic. A halt is never kept apart from the parks: it is read from
   the streams parked, which the position store keeps, so a handler runs
   again as soon as they no longer call for it, and a restart finds it as
-  it was (decisions 14.165, 14.168 and 14.175). Two failures are never held, whatever the setting: an input
+  it was (decisions 14.165, 14.168 and 14.176). Two failures are never held, whatever the setting: an input
   that does not decode, because bad parsing never retries, and a failure
   of the destination of a command or fact the handler sent, which is the
   destination's and moves the sender past while it reports undelivered.

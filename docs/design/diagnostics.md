@@ -166,7 +166,7 @@ The rows, in full:
   replayed or deleted; HALT dead-letters, alerts and stops the whole
   handler while any stream of it is parked; PARK halts it while more
   streams are parked than the park bound (100 by default; decision
-  14.175). A destination's failure never
+  14.176). A destination's failure never
   reaches it: the sender moves past and reports UNDELIVERED.
 - **A process manager**: [process-managers.md](process-managers.md) §2,
   §3 (an instance stream not forked; decision 14.152) and §6.

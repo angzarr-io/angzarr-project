@@ -258,7 +258,7 @@ in its position store, its other streams flowing, and the stream's later
 events are dropped until the letter is replayed or deleted, when the
 stream is caught up from its position; HALT stops the whole PM until every
 letter holding it is cleared; PARK halts it while more streams are parked
-than the park bound (decision 14.175). A refusal's
+than the park bound (decision 14.176). A refusal's
 failure parks the stream of the event that caused the refused command,
 at its position, already past that event. The setting governs only the
 PM's own failures. A trigger that does not decode moves past under every

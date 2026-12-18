@@ -122,7 +122,7 @@ events waiting behind it while the projector's other streams flow, until
 the letter's replay lands or the letter is deleted; HALT keeps it and
 stops the whole projector while any stream of it is parked; and PARK
 halts it while more streams are parked than the park bound (100 by
-default, decision 14.175). A run that does not
+default, decision 14.176). A run that does not
 decode moves past under every setting: bad parsing is never held. The
 letter is the record to replay: a replay re-delivers the book to this
 projector alone, never to every subscriber, and is delivered to a parked
