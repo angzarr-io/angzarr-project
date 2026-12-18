@@ -122,11 +122,14 @@ e45bdfdf-d722-56c8-a4bd-35340c9c3c06; the same trigger in edition
 e2321e9e-d55a-5f48-bbe1-b09081c2e445; component "a,b:c" (name
 ...,1:7,5:a,b:c,1:0,) gives 27ccb6bf-e37e-54bd-b0f0-9eac56ff5f93.
 
-A process manager handed a purge's tombstone once per correlation
+A process manager handed a purge's tombstone on each of its roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
-adds one netstring after the part, ns(the correlation as canonical
-lowercase text), so the outputs two instances send for one tombstone
-never share an id.
+adds one netstring after the part, ns(the root as canonical lowercase
+text). The tombstone is the one trigger handed to more than one root, and
+the name above holds the cause, the component and the index but not the
+sending root, so without it the outputs two roots send for one tombstone
+would share their ids and the second would be answered DUPLICATE at its
+destination.
 
 The name never includes the handler's rules_version or anything else
 about its code, so a re-run reproduces the same ids (§7.4).
@@ -468,7 +471,13 @@ holds events whose EventMeta.causation's id (its command or fact arm) is
 this input's. A process manager's own events (the event arm) carry no
 input id and are not looked up: its position deduplicates (§7.2).
 Every backend keeps an index on (stream, id) for that lookup; it is not
-unique, since one input may produce several events. On a hit the
+unique, since one input may produce several events. Every backend also
+answers, for a process manager's aggregate, which of its streams (its
+roots) hold an event whose EventCause names an event of a given stream
+(EventCause.produced.causation's cover): the lookup that routes a
+purge's tombstone to a process manager (decision 14.174 Q-G;
+[process-managers.md](process-managers.md) §1). How it is indexed is
+the backend's. On a hit the
 coordinator does not run business code: it answers with those events, in
 sequence order, and delivery DUPLICATE (DeliveryOutcome;
 [pipeline.md](pipeline.md) §8). Deduplication is per addressed stream:

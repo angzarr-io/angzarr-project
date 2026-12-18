@@ -120,11 +120,14 @@ Feature: What a call hands an event handler - one event or a book, as it declare
 
   @per_call @meta_events
   @C-1317
-  Scenario Outline: Every event handler is handed every meta-event on the list, whether or not its code names it
+  Scenario Outline: A policy, a projector and a reactor are each handed every meta-event on the list, whether or not its code names it
     # Decision 14.174: the meta-event list (StreamClosed, EditionEnded) is
     # part of every handler's subscription by default, through the one
     # delivery path; a handler naming no arm for one has the generator's,
     # which answers nothing.
+    # A process manager is handed the tombstone on the roots its store
+    # lookup finds (processed_state.feature C-1312), and how an
+    # EditionEnded reaches it is open (decision 14.174 Q-I).
     Given a <kind> "OrderWatcher" following "order" events, whose code names no arm for <meta_event>
     When <meta_event> is appended to a stream "OrderWatcher" follows, by <cause>
     Then "OrderWatcher" is handed the <meta_event> at its sequence and answers nothing
@@ -134,9 +137,7 @@ Feature: What a call hands an event handler - one event or a book, as it declare
       | kind            | meta_event   | cause                        |
       | policy          | StreamClosed | a purge                      |
       | projector       | StreamClosed | a purge                      |
-      | process manager | StreamClosed | a purge                      |
       | reactor         | StreamClosed | a purge                      |
       | policy          | EditionEnded | the end of its edition       |
       | projector       | EditionEnded | the end of its edition       |
-      | process manager | EditionEnded | the end of its edition       |
       | reactor         | EditionEnded | the end of its edition       |

@@ -98,16 +98,18 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     And order "order-1" in main still holds events at sequences 0 to 1
 
   @C-1312
-  Scenario: A process manager is handed a purged stream's tombstone on each workflow that took part in it
-    # Decision 14.174 Q-G: a process manager records each event on the
-    # instance its correlation names, so the tombstone reaches it once per
-    # correlation the purged events carried, each on that workflow.
+  Scenario: A process manager is handed a purged stream's tombstone on each workflow its events caused
+    # Decision 14.174 Q-G: the tombstone reaches the process manager's
+    # roots that recorded an event the purged stream caused, each once; a
+    # root that decided nothing on the stream holds nothing derived from
+    # it, and is not told.
     Given a process manager "Fulfillment" that handles "order" events
-    And order "order-1" holds events of two fulfillments, each with its own correlation and instance of "Fulfillment"
+    And two fulfillments' roots of "Fulfillment" each recorded an event caused by an event of order "order-1"
+    And a third fulfillment's root was handed an event of order "order-1" and decided nothing
     When order "order-1" is purged
-    Then the tombstone of order "order-1" records both correlations
-    And each of the two instances of "Fulfillment" is handed the tombstone once, and records what it decided
-    And no new instance of "Fulfillment" is started for the purge
+    Then each of the two roots is handed the tombstone of order "order-1" once, and records what it decided
+    And the third root is not handed it
+    And no root of "Fulfillment" is started for the purge
 
   @C-1313
   Scenario: A reactor is handed a purged source stream's tombstone, under its verdict
@@ -133,17 +135,18 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     # Decision 14.174: the tombstone is on the meta-event list; ignoring it
     # is the generator's default arm, not a coordinator filter, so the
     # handler is still handed it.
+    # A process manager is handed it on the roots its lookup finds
+    # (C-1312).
     Given a <kind> "OrderWatcher" of aggregate "order" whose code names no tombstone arm, that has processed order "order-1" to sequence 2
     When order "order-1" is purged
     Then "OrderWatcher" is handed the tombstone of order "order-1" at sequence 2 and answers nothing
     And the record of "OrderWatcher" holds order "order-1" at sequence 3
 
     Examples:
-      | kind            |
-      | policy          |
-      | projector       |
-      | process manager |
-      | reactor         |
+      | kind      |
+      | policy    |
+      | projector |
+      | reactor   |
 
   @C-1316
   Scenario: A command resent after its stream's purge is applied after the tombstone

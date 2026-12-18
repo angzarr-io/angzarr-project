@@ -164,17 +164,19 @@ lands with no output and the position moves past: the generator's
 default, which business code overrides by naming one, never a filter of
 the coordinator's. A meta-event carries the meta of the write that
 appended it. A policy, a projector and a reactor are handed a meta-event
-once. A process manager is handed the tombstone once per correlation it
-records (`StreamClosed.correlations`, the distinct correlations of the
-events the purge deleted), each on that correlation's instance
+once. A process manager is handed the tombstone once on each of its roots
+whose recorded events were caused by an event of the purged stream,
+found by a lookup in its own store
 ([process-managers.md](process-managers.md) §1; decision 14.174 Q-G).
 What correlation a policy's or a reactor's output caused by a
 meta-event carries, and how an EditionEnded reaches a process manager,
 are open (decision 14.174 Q-H and Q-I).
 
 The contract: every runtime hands every meta-event on the list to every
-handler kind of its stream (the bus's conformance suite, bus-interface.md
-§13; `per_call_delivery.feature` C-1317).
+handler of its stream (the bus's conformance suite, bus-interface.md
+§13; `per_call_delivery.feature` C-1317 for a policy, a projector and a
+reactor; `processed_state.feature` C-1312 for a process manager's
+roots).
 
 ## 3. A failure
 

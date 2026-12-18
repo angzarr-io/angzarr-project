@@ -10142,7 +10142,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   `bus-interface.md` §13) checks every meta-event on the list handed to
   a projector and a policy alike, and the coordinator contract's
   `per_call_delivery.feature` C-1317, bound by every runtime's
-  conformance, holds every kind to every meta-event on the list;
+  conformance, holds a policy, a projector and a reactor to every
+  meta-event on the list, and `processed_state.feature` C-1312 a process
+  manager's roots to the tombstone;
   `processed_state.feature` C-0773 and C-1312 to C-1315 hold the
   tombstone's cases.
 - **A purge deletes the stream's command ids** (the owner's ruling,
@@ -10223,55 +10225,61 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     consecutive events of the stream are available. Why: business code
     relies on no grouping, so a bound would regulate nothing it can
     observe.
-  - **Q-G. The tombstone reaches a process manager once per correlation
-    in the purged stream** (the owner's ruling, 2026-12-18, "Delivered
-    once per correlation in S"). A process manager records each event on
-    the instance its correlation names (14.168), and a purged stream's
-    events may carry several correlations, the flows it took part in;
-    the purge's own correlation would land the tombstone on a new, empty
-    instance, never on the workflows holding the reference. So a purge
-    records on its tombstone the DISTINCT correlations of the events it
-    deletes (`StreamClosed.correlations`, additive), and a process
-    manager is handed the tombstone once per recorded correlation, each
-    a RecordTrigger on that correlation's instance through the normal
-    recast; a correlation with no instance follows the start rule. A
-    policy, a projector and a reactor are handed it once. Draft
-    mechanics, for the owner's review with it: each delivery is a book
-    of its own, written one instance at a time in the recorded order,
-    the position past the tombstone in the last one's write; a delivery
-    handed again after its write is answered DUPLICATE by the instance's
-    stream holding an event the tombstone caused (one that decided
-    nothing is decided again); its outputs' reaction-id name holds the
-    correlation beside the tombstone (`identity-and-streams.md` §3.2),
-    so two instances' outputs never deduplicate as each other's. The
-    tombstone's own meta is the purge's write's.
-- **Open (not ruled; the draft takes the recommended side).**
+  - **Q-G. The tombstone reaches a process manager by a store lookup**
+    (the owner's rulings, 2026-12-18). A process manager records each
+    event on the root its correlation names (14.168), and a purged
+    stream's events may have reached several roots, the flows it took
+    part in; the purge's own correlation would land the tombstone on a
+    new, empty root, never on the workflows holding the reference. So the
+    process manager's coordinator asks its own store for the roots
+    holding an event whose EventCause names an event of the purged stream
+    (EventCause.produced.causation, an EventRef naming the causing stream
+    and sequence), and hands the tombstone to each once, a RecordTrigger
+    through the normal recast; no root is started for it. Nothing new is
+    written on the tombstone. A policy, a projector and a reactor are
+    handed it once. The store contract gains the lookup from a cause
+    stream to a process manager's roots (`identity-and-streams.md` §7),
+    its schema the backend's. Accepted cost, the owner's choice: a root
+    that was handed the stream's events but decided nothing has no trace
+    of them, since inputs are never stored (14.168), so it is not told;
+    it holds nothing derived from the stream. Mechanics: each delivery is
+    a book of its own, one write per root in the lookup's order, the
+    position past the tombstone in the last one's write, or with no call
+    when the lookup finds none; a delivery handed again after its root's
+    write is answered DUPLICATE by the root's stream holding an event the
+    tombstone caused (one that decided nothing is decided again). Its
+    outputs' reaction-id name holds the root beside the tombstone
+    (`identity-and-streams.md` §3.2), still needed though each root is
+    distinct: the root is in the process manager's write but not in an
+    output's id, which names only its cause, the component and its index,
+    so two roots answering the one tombstone would send the same ids and
+    the second's outputs would be answered DUPLICATE at their
+    destinations. The tombstone is the one trigger handed to more than
+    one root; every other names one by its correlation. Not a list of
+    correlations recorded on the tombstone, because a root is found by
+    what it recorded, and a correlation carried by an event no root
+    acted on would name a workflow with nothing to clear.
+- **Open (not ruled; no option is taken).**
   - **Q-H. The correlation of a policy's or a reactor's output caused by
-    the tombstone.** Handed once, its outputs need one correlation, and a
-    policy's or reactor's output takes its trigger's. (a) The purge's
-    own, the tombstone's meta (the draft): a purge is a new cause, not a
-    step of any flow it deleted, and the tombstone's `correlations` still
-    trace it to them. (b) One output set per recorded correlation: the
-    policy or reactor called once per correlation, as a process manager
-    is, each output set stamped with its correlation; it keeps each flow's
-    correlation on what follows, at the cost of N calls and, for a
-    reactor, N verdicts and effects. (c) Business code names, per output,
-    one of the tombstone's correlations: a new `Output` field.
-    Recommendation: (a), until a policy or reactor needs a flow's
-    correlation, then (b) over (c), since (b) adds no field and matches
-    the process manager.
+    the tombstone.** Handed it once, its outputs need one correlation,
+    and such an output takes its trigger's; the tombstone carries the
+    purge's write's meta and nothing of the flows it deleted. (a) The
+    purge's own correlation, the tombstone's meta: a purge is a new
+    cause, not a step of any flow it deleted. (b) A correlation derived
+    from the tombstone's EventRef, the same on every resend, so outputs of
+    one purge share it whatever the purge's caller sent. (c) Business
+    code names the correlation per output, a new `Output` field. Open:
+    the owner's to choose.
   - **Q-I. How an EditionEnded reaches a process manager.** It is on the
-    meta-event list and carries EndEdition's meta, so it meets the same
-    problem: EndEdition's correlation names no workflow. (a) EndEdition
-    records on each stream's EditionEnded the distinct correlations of
-    that stream's own events in the edition (since its fork; a new
-    `EditionEnded.correlations`, additive), and a process manager is
-    handed it once per correlation, exactly as the tombstone (the
-    draft's proposal; not yet in the protos). (b) It reaches a process
-    manager on EndEdition's correlation, starting an instance only if
-    the PM declares it starting. Recommendation: (a): the workflows
-    running in the edition are the ones that must learn it is over, and
-    one rule for both meta-events.
+    meta-event list and carries EndEdition's meta, whose correlation
+    names no workflow. (a) The same store lookup as the tombstone: the
+    process manager's roots holding an event whose EventCause names an
+    event of the ended stream in that edition, each handed the
+    EditionEnded once, no root started (the recommendation: one rule
+    for both meta-events, nothing new on the event, and the workflows
+    that ran in the edition are the ones to learn it is over). (b) It
+    reaches a process manager on EndEdition's correlation, starting a
+    root only if the process manager declares it starting. Open.
 - Rulings this disturbs: 14.78 and 14.118 (a policy and a projector are
   handed a book only when they declare one; Q-A's default); 14.168 and
   the owner's ruling of 2026-12-10 (a process manager's recorded fact
@@ -10322,8 +10330,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   `event-receivers.md` §2.2 (new, the meta-event list),
   `edition-meta-events.md` §3 and §4, `policies.md` §1,
   `process-managers.md` §1, `reactors.md` §2, `types.proto`'s
-  `StreamClosed` comment and `StreamClosed.correlations` (2, additive;
-  Q-G), `process-managers.md` §1 and `identity-and-streams.md` §3.2
-  (Q-G). The command ids: `identity-and-streams.md`
+  `StreamClosed` comment, `process-managers.md` §1 and
+  `identity-and-streams.md` §3.2 and §7 (Q-G: the store lookup, the root
+  in a tombstone delivery's output ids). The command ids: `identity-and-streams.md`
   §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,
   `backlog.md`, `audit-meta-followups.md`.

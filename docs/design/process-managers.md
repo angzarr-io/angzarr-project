@@ -90,25 +90,28 @@ own business process.
 
 **Meta-events.** Every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) reaches a PM through
-this path. The tombstone of a purged source stream is handed ONCE PER
-CORRELATION it records (`StreamClosed.correlations`, the distinct
-correlations of the events the purge deleted; decision 14.174 Q-G),
-each delivery recorded as a RecordTrigger on that correlation's
-instance, as any trigger: the workflows that took part in the stream
-each learn it is gone. A correlation with no instance follows the start
-rule (§4): it starts one only if the PM declares the tombstone's type
-among its starting types, and is otherwise skipped. A tombstone is
-handed as a book of its own on each instance, never grouped with other
-events. Its deliveries are written in the tombstone's recorded order of
-correlations, one write per instance; the PM's position moves past the
-tombstone in the write of the last. A delivery handed again after its
-instance's write is answered DUPLICATE by the instance's stream holding
-an event caused by the tombstone (EventCause); one that decided nothing
-is decided again, as any zero-event decision. Each delivery's outputs
-take ids whose name holds the correlation beside the tombstone
-([identity-and-streams.md](identity-and-streams.md) §3.2), so two
-instances' outputs never deduplicate as each other's. How an
-EditionEnded reaches a PM is open (decision 14.174 Q-I).
+this path. The tombstone of a purged source stream is routed by a STORE
+LOOKUP (decision 14.174 Q-G): the coordinator asks its own store for
+the PM's roots holding an event whose EventCause names an event of the
+purged stream (EventCause.produced.causation, an EventRef naming the
+causing stream and sequence), and hands the tombstone to each of those
+roots once, as a RecordTrigger through the recast of §1, as any
+trigger: every workflow holding state the stream caused learns it is
+gone. No root is started for it. A root that was handed the stream's
+events but decided nothing holds no trace of them (inputs are never
+stored) and is not told: it holds nothing derived from the stream. Each
+delivery is a book of its own, one write per root, in the lookup's
+order; the PM's position moves past the tombstone in the write of the
+last, or with no call when the lookup finds none. A delivery handed
+again after its root's write is answered DUPLICATE by the root's stream
+holding an event caused by the tombstone; one that decided nothing is
+decided again, as any zero-event decision. Each delivery's outputs take
+ids whose name holds the root beside the tombstone
+([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone
+is the one event handed to more than one root, and an output's id
+otherwise names only its cause, the PM and its index, so two roots'
+outputs for it would deduplicate as each other's. How an EditionEnded
+reaches a PM is open (decision 14.174 Q-I).
 
 ## 2. The pipeline, and what it answers
 

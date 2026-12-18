@@ -199,7 +199,8 @@ message EditionEnded {}
 // sequence, an ordinary event in the EventPage's event arm, with the meta
 // of the purge's write. On the meta-event list: every event handler of the
 // stream is handed it (decision 14.174; docs/design/event-receivers.md
-// §2.2), a process manager once per correlation it records.
+// §2.2), a process manager on each of its roots holding an event the
+// stream caused (docs/design/process-managers.md §1).
 // Sequences never restart; a stream is dense from 0 or from its latest
 // tombstone, and a reader folding it restarts from its default state
 // there. A message of the spec's, so a store holding one is carried across
@@ -207,12 +208,6 @@ message EditionEnded {}
 message StreamClosed {
   // Why the events were deleted: "purged" for a purge.
   string reason = 1;
-  // The distinct correlations of the events the purge deleted, each once,
-  // in the order of its first deleted event (decision 14.174 Q-G). A
-  // process manager is handed the tombstone once per correlation, on that
-  // correlation's instance (docs/design/process-managers.md §1). Empty when
-  // the deleted events carried none.
-  repeated UUID correlations = 2;
 }
 // endregion
 
