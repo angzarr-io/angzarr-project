@@ -28,11 +28,15 @@ are data (ids, counts, type URLs, an aggregate), never a sentence, and the
 same names every time for a given code.
 
 In a message the args are `Diagnostic.typed_args`, a list of
-`DiagnosticArg { name, oneof value { text, int, uint, nested } }` in the
-diagnostic's own order, each typed as the error that produced it holds it
-(a string as `text`, a signed number as `int`, an unsigned one as `uint`,
-a wrapped cause as `nested`, a `Diagnostic`). A cause with no args of its
-own is still `nested`, never its code as text. A name appears once.
+`DiagnosticArg { name, oneof value { text, int, uint, nested, list } }` in
+the diagnostic's own order, each typed as the error that produced it holds
+it (a string as `text`, a signed number as `int`, an unsigned one as
+`uint`, a wrapped cause as `nested`, a `Diagnostic`, an ordered list of
+errors as `list`, a `DiagnosticList` of them in the order they happened). A
+cause with no args of its own is still `nested`, never its code as text;
+a list is always a `list`, even of one error, never its length as text or
+its errors as indexed args (the owner's ruling, 2026-12-17). A name
+appears once.
 
 ## 2. Typed business refusals
 
@@ -85,7 +89,10 @@ cause's code under the arg's name, and each of its args under
 cause as a `nested` arg and is flattened only where text is all there is:
 ErrorInfo metadata (a flat string map), a dead-letter line, and the
 extras of a router or coordinator error (string pairs, written as `text`
-args). The router's own errors never type their extras.
+args). A `list` is flattened there as its length under the arg's name
+("errors" = "[2]") and each of its errors as a wrapped cause under
+"<name>.<index>" ("errors.0", "errors.0.<arg>"); in a message it is never
+flattened. The router's own errors never type their extras.
 
 ## 6. Third-party text: ext_err_txt
 

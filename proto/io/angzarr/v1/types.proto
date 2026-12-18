@@ -221,7 +221,7 @@ message Diagnostic {
 
 // One named argument of a Diagnostic, typed as the error that produced it
 // holds it. A cause that is itself an error is `nested`, even with no
-// arguments of its own.
+// arguments of its own; an ordered list of errors is `list`, even with one.
 message DiagnosticArg {
   string name = 1;
   oneof value {
@@ -229,7 +229,14 @@ message DiagnosticArg {
     sint64 int = 3;
     uint64 uint = 4;
     Diagnostic nested = 5;
+    DiagnosticList list = 6;
   }
+}
+
+// Errors in the order they happened: a failure, then each that followed in
+// its wake. Always a list, even of one error.
+message DiagnosticList {
+  repeated Diagnostic items = 1;
 }
 // endregion
 
