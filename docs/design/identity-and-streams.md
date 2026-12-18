@@ -542,3 +542,9 @@ owned by the deployment. Events record why and under which rules
 (EventMeta); the security log records who. Keeping identity out of the
 event store keeps personal data out of immutable history, so erasing or
 rotating it never rewrites an event (decision 12.3).
+
+Personal data that must be stored is a personal field, sealed under its
+data subject's key and forgotten by destroying that key (decision 14.178,
+draft; [personal-data.md](personal-data.md)). Identifiers (roots,
+correlation ids, input ids, external ids) are never personal data: they
+stay in the clear and survive a shred.

@@ -3,8 +3,8 @@
 What angzarr doesn't have yet, why each one matters, and the shape we expect it to take. Each entry ends
 with what would settle it.
 
-Order: **timers first, then handlers in other processes, then forgetting personal data.** Set-based
-validation and outbound side effects are not yet scheduled.
+Order: **timers first, then handlers in other processes.** Set-based validation and outbound side
+effects are not yet scheduled.
 
 ## Why there is no saga primitive
 
@@ -179,46 +179,6 @@ so a retry stays idempotent. The external system's answer comes back in as a fac
 Settled by: a guide page and one example that sends and retries an external call without sending it twice,
 plus a decision on whether this needs a named component.
 
-## Forgetting personal data (third)
-
-*A GDPR erasure request.*
-
-Event stores are append-only, and ending an edition doesn't cover this: erasure targets one person's
-data across every stream they appear in. History is never deleted: it is ended, superseded or shredded.
-
-Decided technique, and the approach angzarr takes to GDPR erasure: **crypto-shredding.** Personal fields are encrypted with a key per data subject, and
-destroying the key forgets them everywhere at once, without rewriting any stream.
-
-Decided shape:
-
-- **An annotation marks personal data.** A field option on the proto, for example
-  `(angzarr.personal) = { subject: "player_id" }`, marks the field as personal and names the field that
-  identifies the data subject (when the subject is the aggregate itself, the stream's root).
-- **The code generator emits a field map, not crypto.** At build time it emits a static table: which fields
-  of which messages are personal, under which subject.
-- **Shared Rust code in angzarr-core does the encryption,** at the store boundary. It encrypts personal
-  fields on the way into the store (events and snapshots) and decrypts them on the way out. Handlers,
-  policies and projectors in every language see plaintext and never hold a key, including handlers in
-  other processes. There is one crypto implementation and one key store.
-
-Open questions for the design:
-
-- **Ciphertext doesn't fit the field's type** (an encrypted `string` isn't a string). The likely answer is
-  an envelope on the stored page: the field is cleared in the payload, and its ciphertext is kept
-  alongside, keyed by field number.
-- **The erased-field marker.** After shredding, a read gets the field's default value plus a marker that it
-  was erased, so upcasters and projectors can tell "erased" from "never set".
-- **Plaintext copies.** Projections and the outbox hold decrypted data; erasure must purge or rebuild them
-  (the `Purge` port and resume by position give a path).
-- **Searching by a personal field** (an email lookup) needs a separate, non-reversible index.
-
-This isn't needed for the proof of concept, but it is hard to retrofit onto data that is already stored,
-so it should land before real personal data does.
-
-Settled by: a red-reviewed implementation in angzarr-core with the annotation, the generated field map,
-the envelope, and a store-suite check that a shredded subject's fields read back as erased once the key is
-destroyed.
-
 ## A JSONL event store for low-frequency work
 
 *A task log, a config history, a tool that writes a few events a day.*
@@ -270,3 +230,5 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Catch-up subscriptions:** the `Watch` port.
 - **Projection rebuilds:** `Purge` and resume by position.
 - **Compensation:** the refusal path, as described above.
+- **Forgetting personal data:** crypto-shredding, decision 14.178 (draft;
+  `docs/design/personal-data.md`).
