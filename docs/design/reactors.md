@@ -1,8 +1,16 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, draft). The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18; what a reactor is handed per call, §2, open: 14.173 Q2). The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
-A REACTOR IS AN EVENT HANDLER THAT MAY DO I/O. It is woken by angzarr
+A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
+ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
+little business logic as it can and is as near a translator as it can
+be, but for one thing: it interacts with outside systems and their side
+effects, so it is impure, by intent. Everything below follows from that
+split: the effect is the reactor's, every decision on what it found is
+an aggregate's.
+
+A reactor is an event handler that may do I/O. It is woken by angzarr
 events, delivered at least once, and runs an effect outside angzarr:
 writing a file, starting a process, calling an outside service, reading a
 projection. What the effect learns comes back only as commands and facts,
@@ -61,9 +69,10 @@ marks, one delivery path, the failure setting, the retry policy, and the
 transient outbox ([policies.md](policies.md) §5), unchanged. The kind's
 step (event-receivers.md §6.4) differs from a policy's in two things:
 
-- **One trigger per effect.** React is handed one stored event, every
-  part of it when an upcast split it, as a `ReactorTrigger` (the book of
-  that event and its key). A book of several events is handed one event
+- **One trigger per effect** (open: decision 14.173 Q2, what a reactor
+  is handed per call, is not ruled). React is handed one stored event,
+  every part of it when an upcast split it, as a `ReactorTrigger` (the
+  book of that event and its key). A book of several events is handed one event
   at a time, in order: a verdict and an effect are each one trigger's.
 - **A verdict before every effect** (§3).
 
@@ -92,10 +101,13 @@ values:
   DELIVER   run the effect: React (or ReactToRefusal) is called, and its
             outputs sent
   SKIP      the effect is already applied: it is not run; the trigger is
-            handled, and the outputs VerdictResponse carries (the applied
-            effect's, as React would answer them) are sent with their
-            usual keys
+            handled, and the outputs VerdictResponse carries are sent
+            with their usual keys (§4)
 ```
+
+The verdict is no business decision: it says whether the effect is
+applied, nothing of whether what it found is to be accepted, which is the
+destination aggregate's.
 
 There is no third value. "Cannot tell" is the author's choice: DELIVER
 when the effect tolerates running again (an idempotency key passed to
@@ -104,8 +116,9 @@ the outside system), SKIP for at most once. Nothing is guessed silently:
 - A verdict that FAILS (the outside system is unreachable, an error
   status) is the step's failure, retried and then handled under the
   reactor's failure setting, as any (event-receivers.md §3).
-- A verdict left unset (`REACTOR_VERDICT_UNSPECIFIED`), or a DELIVER
-  carrying outputs, is the reactor's bug: INTERNAL
+- Outputs travel in VerdictResponse only with SKIP. A verdict left unset
+  (`REACTOR_VERDICT_UNSPECIFIED`), or a DELIVER carrying outputs, is the
+  reactor's bug: INTERNAL
   ANGZARR_REASON_REACTOR_VERDICT_INVALID, the effect not run, the trigger
   dead-lettered under the failure setting.
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
@@ -139,6 +152,19 @@ reactor, index) (§3.3). So a resend, a
 redelivery's SKIP or a second DELIVER of an idempotent effect, sends the
 same ids, which their destinations answer DUPLICATE.
 
+**A SKIP's outputs are not a replay.** They are what the verdict finds
+when it is asked, which may or may not be what the applied effect fed
+back. They are the same where the effect's record is one the verdict
+reads back (a row of a database the effect wrote); they differ where the
+outside system's answer has changed since (a booking reassigned, a
+balance moved). The coordinator sends them under their usual reaction
+ids all the same, so whatever was already recorded dedupes: an output at
+an index already recorded is answered DUPLICATE and the recorded one
+stands, whatever the SKIP carried
+([identity-and-streams.md](identity-and-streams.md) §7.5), and an output
+at an index nothing was recorded under is a new input, decided as any.
+Nothing may assume a SKIP resends the original outputs byte for byte.
+
 The coordinator checks every answer as a policy's (policies.md §2), each
 failed check the reactor's bug under its failure setting: an output its
 sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a cause not in
@@ -148,7 +174,12 @@ trigger's own stream (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER).
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
 fact where the destination must record what the effect found, a command
-only where it must be able to refuse.
+only where it must be able to refuse: the decision is the destination's,
+never the reactor's.
+
+Each output goes to the aggregate its type's declaration names, to any
+aggregate its sends lists, as a process manager's: a reactor has no
+output_aggregate.
 
 ## 5. Refusals
 
@@ -157,6 +188,9 @@ does ([policies.md](policies.md) §3 and §4), through
 ReactorService.ReactToRefusal, handed the refusal and its key
 (`ReactorRefusal`; the key is §3.3's refusal form with no index
 netstring). It is an effect: the verdict is taken first, as for React.
+The refusal is the aggregate's decision; the reactor's part is what
+follows it outside (a refund for a refused booking, say), which is why
+the callback may do I/O and is verdicted.
 A reactor that sends no command that can refuse is never called on it.
 
 ## 6. Private state

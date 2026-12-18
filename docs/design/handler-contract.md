@@ -30,7 +30,8 @@ receives one shape of input: one stream's EventBook of one or more pages
 (decision 14.118), through one delivery path
 ([event-receivers.md](event-receivers.md)). A policy's and a projector's
 business code is handed that book, a reactor's each event of it with a
-verdict first ([reactors.md](reactors.md)); a process manager's is handed each
+verdict first ([reactors.md](reactors.md); what a reactor is handed per
+call is open, decision 14.173 Q2); a process manager's is handed each
 event of it as a recorded fact.
 An ingester receives no events: its coordinator reads an outside feed
 through IngesterService and records each record as a fact
