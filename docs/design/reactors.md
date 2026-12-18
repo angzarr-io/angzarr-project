@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18; what a reactor is handed per call, §2, open: 14.173 Q2). The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174 (draft). The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -46,7 +46,8 @@ A reactor is declared on an empty marker message, as a policy is
 ```text
   option (io.angzarr.v1.component) = {
     component_name: "reactor-order-shipping"
-    reactor: { sends: "examples.v1.ShipmentBooked" idempotent: true } };
+    reactor: { sends: "examples.v1.ShipmentBooked" idempotent: true
+               per_call: CALL_SHAPE_EVENT } };
 ```
 
 Its sources are derived from the events it names, as every event
@@ -56,9 +57,11 @@ handler's ([component-options.md](component-options.md) §4). It declares:
   sends       the commands and facts it may send, each to the aggregate
               its type's declaration names (any aggregate)
   idempotent  every effect it runs tolerates running again (§3)
+  per_call    what a call hands it, one event (the default) or a book
+              (component-options.md §16; decision 14.174)
 ```
 
-Its descriptor (ReactorDescriptor) copies both, with its input_aggregates
+Its descriptor (ReactorDescriptor) copies all three, with its input_aggregates
 ([component-descriptors.md](component-descriptors.md) §3).
 
 ## 2. Delivery
@@ -69,41 +72,53 @@ marks, one delivery path, the failure setting, the retry policy, and the
 transient outbox ([policies.md](policies.md) §5), unchanged. The kind's
 step (event-receivers.md §6.4) differs from a policy's in two things:
 
-- **One trigger per effect** (open: decision 14.173 Q2, what a reactor
-  is handed per call, is not ruled). React is handed one stored event,
-  every part of it when an upcast split it, as a `ReactorTrigger` (the
-  book of that event and its key). A book of several events is handed one event
-  at a time, in order: a verdict and an effect are each one trigger's.
-- **A verdict before every effect** (§3).
+- **One effect per call, on what the call hands it.** As every event
+  handler, a reactor is handed a book per call, one event or one or more
+  as it declares (per_call; [event-receivers.md](event-receivers.md)
+  §2.1; decision 14.174), as a `ReactorTrigger`: the book, each event
+  whole (every part of it when an upcast split it), and each event's key.
+  The TRIGGER below is that book; under one event, that event.
+- **A verdict before every effect** (§3), one per event of the book.
 
 Delivery is at least once. The coordinator writes nothing before the
 effect: no "started" mark, no claim. The one write is the step's write
 after it (event-receivers.md §2, step 7): the outputs, into the outbox,
-with the position past the trigger. A crash between the effect and that
-write hands the trigger again, and the verdict is asked again.
+with the position past the trigger's last event. A crash between the
+effect and that write hands the trigger's events again, perhaps grouped
+otherwise, and the verdict is asked again.
 
-**The trigger's key.** `ReactorTrigger.key` is the trigger's stable key
-for this reactor: UUIDv5 of the reaction-id name
+**The keys.** `ReactorTrigger.keys` holds one stable key per event of
+the book, in its order: UUIDv5 of the reaction-id name of that event
 ([identity-and-streams.md](identity-and-streams.md) §3.2) with no index
-netstring, so the same for every delivery of the trigger, and never equal
-to an output's id (a name with one netstring fewer). The effect may pass
-it to the outside system as its idempotency key; the verdict may look it
-up there.
+netstring, so the same for every delivery of the event, however it is
+grouped, and never equal to an output's id (a name with one netstring
+fewer). The effect may pass an event's key to the outside system as its
+idempotency key; the verdict may look it up there.
 
 ## 3. The verdict
 
 Before EVERY effect (React, ReactToRefusal) the coordinator takes a
-verdict on the trigger, handing it the trigger and its key exactly as the
-effect would be handed them (`VerdictRequest`). The verdict has two
-values:
+verdict on the trigger, handing it the trigger and its keys exactly as
+the effect would be handed them (`VerdictRequest`), and the verdict
+answers one value per event of the book (`VerdictResponse.verdicts`; one
+for a refusal). A value has two forms:
 
 ```text
-  DELIVER   run the effect: React (or ReactToRefusal) is called, and its
-            outputs sent
-  SKIP      the effect is already applied: it is not run; the trigger is
-            handled, and the outputs VerdictResponse carries are sent
-            with their usual keys (§4)
+  DELIVER   run the effect for the event: React (or ReactToRefusal) is
+            called with it, and its outputs sent
+  SKIP      the effect for the event is already applied: it is not run;
+            the event is handled, and the outputs VerdictResponse carries
+            for it are sent with their usual keys (§4)
 ```
+
+**A book's verdicts.** Any SKIPs come first, then any DELIVERs: a book's
+effect is applied in stream order, so the events already applied are a
+leading run. The coordinator sends the outputs carried for the skipped
+events, hands React the delivered events as its book, and writes both
+answers' outputs with the position past the book in the one write. So a
+crash part-way through a book's effect resumes where the outside system
+says it stopped. All SKIP runs no effect; all DELIVER runs it on the
+whole book.
 
 The verdict is no business decision: it says whether the effect is
 applied, nothing of whether what it found is to be accepted, which is the
@@ -116,10 +131,11 @@ the outside system), SKIP for at most once. Nothing is guessed silently:
 - A verdict that FAILS (the outside system is unreachable, an error
   status) is the step's failure, retried and then handled under the
   reactor's failure setting, as any (event-receivers.md §3).
-- Outputs travel in VerdictResponse only with SKIP. A verdict left unset
-  (`REACTOR_VERDICT_UNSPECIFIED`), or a DELIVER carrying outputs, is the
-  reactor's bug: INTERNAL
-  ANGZARR_REASON_REACTOR_VERDICT_INVALID, the effect not run, the trigger
+- Outputs travel in VerdictResponse only for skipped events, each caused
+  by one. Verdicts not one per event, one left unset
+  (`REACTOR_VERDICT_UNSPECIFIED`), a DELIVER before a SKIP, or an output
+  caused by an event not skipped, is the reactor's bug: INTERNAL
+  ANGZARR_REASON_REACTOR_VERDICT_INVALID, no effect run, the trigger
   dead-lettered under the failure setting.
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
 
@@ -128,8 +144,8 @@ one verdict step and one path after it. Which answers the step is the
 declaration's:
 
 - **Declared idempotent** (ReactorDecl.idempotent). The coordinator
-  answers the verdict itself, in place of ReactorService.Verdict: DELIVER,
-  at once, with no call, no round trip and no latency. The reactor
+  answers the verdict itself, in place of ReactorService.Verdict: DELIVER
+  for every event, at once, with no call, no round trip and no latency. The reactor
   implements no verdict capability: no Verdict method, trait or
   interface. Every delivery runs the effect, a redelivery included.
 - **Not declared idempotent** (the default). The coordinator calls
@@ -140,12 +156,13 @@ declaration's:
 
 What React, ReactToRefusal and a SKIP verdict answer are `Output`s, as a
 policy's ([policies.md](policies.md) §2), each a root, a payload in the
-arm its type declares, and its cause (the trigger, by its sequence in
-the handed book). The coordinator addresses and stamps them as a
-policy's ReactToRefusal outputs: the aggregate its type's declaration
-names, the trigger's edition and correlation, produced provenance naming
-the trigger and the reactor. The id is the reaction id: for React's
-outputs, and a SKIP verdict's on a trigger, (trigger, reactor, index)
+arm its type declares, and its cause (an event of the trigger, by its
+sequence in the handed book; filled by the client library under one
+event). The coordinator addresses and stamps them as a policy's: the
+aggregate its type's declaration names, the cause's edition and
+correlation, produced provenance naming the cause and the reactor. The id
+is the reaction id: for React's outputs, and a SKIP verdict's on a
+trigger, (cause, reactor, index)
 ([identity-and-streams.md](identity-and-streams.md) §3.2); for
 ReactToRefusal's, and a SKIP verdict's on a refusal, (refused command,
 reactor, index) (§3.3). So a resend, a

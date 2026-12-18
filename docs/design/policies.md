@@ -1,6 +1,6 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
@@ -26,11 +26,13 @@ one; a PM subscribes to the events it needs, and sends its own outputs
 
 ## 1. A book per call
 
-The policy's coordinator hands React one source stream's EventBook of one
-or more pages, upcast, in stream order: the events of that stream whose
-types the policy names (decision 14.118). Each output names the event
-that caused it, by its sequence (and part) in that book, so batching
-changes nothing of an output's identity or of the refusal path. A
+The policy's coordinator hands React one source stream's EventBook,
+upcast, in stream order: consecutive events of that stream whose types
+the policy names (decision 14.118), one event or one or more as it
+declares (PolicyDecl.per_call, one event by default; decision 14.174;
+[event-receivers.md](event-receivers.md) §2.1). Each output names the
+event that caused it, by its sequence (and part) in that book, so the
+grouping changes nothing of an output's identity or of the refusal path. A
 position on a stream passes an event only when every output of it is
 sent ([projectors.md](projectors.md); [upcasting.md](upcasting.md) §7 for
 a split event).

@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168, 14.174); §7, a projector keeping its own position, is decision 14.172 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -8,8 +8,12 @@ logic does not care about sync: the coordinator decides.
 ## 1. What Project is handed
 
 Project is handed a run of one stream's events (decision 14.78), in
-order, upcast. A projector folds the run into one write, reading each
-page's context from its EventMeta. The projector persists its read model
+order, upcast: one event, or one or more as the projector declares
+(ProjectorDecl.per_call, one event by default; decision 14.174;
+[event-receivers.md](event-receivers.md) §2.1). A projector folds the run
+into one write, reading each page's context from its EventMeta; a
+projector that declares a book folds long runs with fewer writes, and
+fails, retries and is lettered a run at a time. The projector persists its read model
 and answers the projection; the coordinator builds core's Projection from
 it (§5).
 

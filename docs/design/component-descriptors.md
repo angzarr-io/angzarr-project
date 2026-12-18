@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170 and 14.173). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173 and 14.174). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -48,6 +48,13 @@ may not have it.
 Type identity is a fully-qualified NAME everywhere in a descriptor (the
 state's type_name, a process manager's starting_types), never a type URL
 (decision 14.101).
+
+Every event handler's descriptor (a process manager's, a policy's, a
+projector's, a reactor's) carries per_call, copied from its declaration's
+and never unspecified: whether a call hands it one event or a book
+(decision 14.174; [component-options.md](component-options.md) §16).
+Its coordinator forms what it hands by it, and reads an unspecified one
+as one event.
 
 - **Aggregate.** The aggregate of the stream it owns is copied from its
   declaration (AggregateDecl.aggregate). Required: after the one component

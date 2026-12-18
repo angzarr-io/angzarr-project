@@ -550,7 +550,7 @@ An input in an edition (`edition`) to a stream (`stream`) whose EditionEnded is 
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy or a process manager) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and its own events name no cause (decision 14.168). INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
+An event handler (`component`, a policy or a process manager) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and each of its own events names its cause in that book too (Accepted.causes, one per event; decision 14.174): a cause unset or not in the book, or causes not one per event, is this key; an aggregate, handed no book, answering any cause is this key as well. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
@@ -1032,10 +1032,12 @@ conflict: the stream is left owed and the fault reported. Answered to
 
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
 
-A reactor (`component`) answered ReactorService.Verdict with no verdict
-(REACTOR_VERDICT_UNSPECIFIED), or with outputs beside DELIVER
-(`verdict`, the value it answered; [reactors.md](reactors.md) §3).
-INTERNAL: the reactor's bug. Nothing is guessed: the effect is not run,
+A reactor (`component`) answered ReactorService.Verdict with verdicts
+that are not one per event of its book (one for a refusal), with one
+unset (REACTOR_VERDICT_UNSPECIFIED), with a DELIVER before a SKIP, or
+with an output caused by an event it did not SKIP (`verdict`, the values
+it answered, as text; [reactors.md](reactors.md) §3; decision 14.174).
+INTERNAL: the reactor's bug. Nothing is guessed: no effect is run,
 and the trigger is dead-lettered and follows the reactor's failure
 setting. Never raised for a reactor declared idempotent, whose verdict
 its coordinator answers. Decision 14.173.

@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -24,15 +24,17 @@ each event its coordinator receives wrapped as a fact (RecordTrigger,
 RecordRefusal; decision 14.168): it answers Accepted, its outputs
 (Accepted.outputs) among it, and never refuses.
 
-Every event handler's coordinator (policy, process manager, projector,
-reactor)
-receives one shape of input: one stream's EventBook of one or more pages
-(decision 14.118), through one delivery path
-([event-receivers.md](event-receivers.md)). A policy's and a projector's
-business code is handed that book, a reactor's each event of it with a
-verdict first ([reactors.md](reactors.md); what a reactor is handed per
-call is open, decision 14.173 Q2); a process manager's is handed each
-event of it as a recorded fact.
+Every event handler (policy, process manager, projector, reactor) is
+handed its events through one delivery path
+([event-receivers.md](event-receivers.md)), every call one book: one
+stream's EventBook of consecutive events (decision 14.118). Each declares
+how many a book may hold, one event or one or more (per_call, decision
+14.174; [component-options.md](component-options.md) §16), and the
+generator emits its handler to match. A policy's and a projector's
+business code is handed the book as its request; a reactor's after a
+verdict per event of it ([reactors.md](reactors.md)); a process
+manager's wrapped in one recorded fact, its book one instance's events
+([process-managers.md](process-managers.md)).
 An ingester receives no events: its coordinator reads an outside feed
 through IngesterService and records each record as a fact
 ([ingesters.md](ingesters.md)).

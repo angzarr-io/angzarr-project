@@ -178,8 +178,9 @@ A process manager's coordinator wraps each trigger as a fact it records
 and never stores (decision 14.168; [process-managers.md](process-managers.md)
 §1). That fact's fact_id is still set, as every fact page's is, but it is
 never a deduplication key: for RecordTrigger it is §3.2's id with the
-trigger and the process manager's name and NO index netstring (five
-netstrings, or six for a part other than 0), and for RecordRefusal the
+book's first event as the trigger and the process manager's name and NO
+index netstring (five netstrings, or six for a part other than 0;
+decision 14.174), and for RecordRefusal the
 refused command's form above with no index netstring (two netstrings). A
 name with one netstring fewer never equals an output's, so the wrapped
 fact never shares an id with what the process manager sends.
@@ -286,9 +287,11 @@ receives events only and records each as a fact it never stores
 event's cause is an event: EventCause, the process manager's produced
 provenance (§6.3: the causing event's EventRef, part included, the
 process manager's name, the causing event's depth + 1). The causing event
-is the trigger the recorded fact wraps (RecordTrigger), or, for a refusal
-it records (RecordRefusal), the event that caused the refused command;
-every event of one write shares it (the owner's ruling, 2026-12-10). An
+is an event of the book the recorded fact wraps (RecordTrigger), the one
+its answer names for it (Accepted.causes; decision 14.174), or, for a
+refusal it records (RecordRefusal), the event that caused the refused
+command; never an input (the owner's ruling, 2026-12-10). Every event of
+one write shares it when the book holds one event. An
 EventCause carries no input id: a process manager is deduplicated by its
 position (§7.2). Because a produced input's provenance names the event that caused
 it, and an EventCause names its event, the store holds the whole

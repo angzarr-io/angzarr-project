@@ -10200,8 +10200,9 @@ question below, its recommendation applied.
   `reactor.proto` (`ReactorTrigger.keys` in place of `key`,
   `VerdictResponse.verdicts` in place of `verdict`; in no baseline);
   comments of `policy.proto`, `projector.proto` and
-  `process_manager.proto`. `event-receivers.md` (§2.1 new, §3, §6),
-  `component-options.md` (§3, §11 new), `component-descriptors.md` §3,
+  `process_manager.proto`, and key 116's comment and en-US message.
+  `event-receivers.md` (§2.1 new, §3, §6),
+  `component-options.md` (§3, §16 new), `component-descriptors.md` §3,
   `handler-contract.md` §1, `policies.md` §1, `projectors.md` §1 and
   §4, `process-managers.md` §1, §2 and §4, `reactors.md` §1 to §4,
   `identity-and-streams.md` §3.3 and §5.4, `bus-interface.md` §12,

@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170 and 14.173). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173 and 14.174). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -76,16 +76,19 @@ that may not have it, and there is no per-kind validity table.
 ```text
   aggregate        its aggregate: the stream it OWNS (writes its events to)
   process_manager  its aggregate: its own workflow stream (decision 14.31);
-                   the events that start an instance; what it sends
+                   the events that start an instance; what it sends;
+                   what a call hands it (per_call, §16)
   policy           its output_aggregate: the one aggregate it SENDS commands
-                   and facts to; what it sends
+                   and facts to; what it sends; what a call hands it
+                   (per_call, §16)
   projector        whether it accepts a resequenced replay
                    (accepts_resequenced, decision 14.168;
                    event-receivers.md §4.1); whether it keeps its own
-                   position (keeps_position, decision 14.172)
+                   position (keeps_position, decision 14.172); what a
+                   call hands it (per_call, §16)
   reactor          what it sends, to any aggregate; whether every effect
                    it runs is idempotent (idempotent, decision 14.173;
-                   reactors.md §3)
+                   reactors.md §3); what a call hands it (per_call, §16)
   ingester         the facts it records, to any aggregate (decision
                    14.173; ingesters.md); no events, so no sources
 ```
@@ -637,3 +640,44 @@ payload by number and refuses an input of a rooted type addressed to any
 other stream, whoever sent it: INVALID_ARGUMENT
 ANGZARR_REASON_NOT_ITS_STREAM ([pipeline.md](pipeline.md) §2 and §3).
 
+## 16. What a call hands an event handler
+
+Every event handler (a policy, a projector, a process manager, a
+reactor) declares, on its kind's arm, what one call hands it
+(`per_call`, of the enum `CallShape`; decision 14.174). Every call hands
+it a BOOK, consecutive events of one source stream whose types it
+names, in stream order, upcast, each whole; the declaration says how many
+a book may hold:
+
+```text
+  CALL_SHAPE_EVENT  one: every book it is handed holds one event (every
+                    part of it when an upcast split it). The default:
+                    per_call unset is one event.
+  CALL_SHAPE_BOOK   one or more, how many the coordinator's; business
+                    code relies on no grouping.
+```
+
+```text
+  option (io.angzarr.v1.component) = {
+    component_name: "projector-order-totals"
+    projector: { per_call: CALL_SHAPE_BOOK } };
+```
+
+The generator copies the resolved value into the kind's descriptor
+(`per_call`, never unspecified; [component-descriptors.md](component-descriptors.md)
+§3) and emits the handler to match. For one event, a handler taking one
+typed event: the generated adapter unwraps the book of one and fills
+every cause the answer names (each output's, and each of a process
+manager's events') with that event. For a book, a handler taking the
+typed book, business code naming each cause by its sequence in the book.
+Every client library carries both adapters for every kind.
+
+The request carries a book under both, a book of one being the one-event
+case: the descriptor, not the wire, says the shape, so changing the
+declaration changes no message. Every coordinator honours it the same
+way: the book is the unit of a step, delivered, checked, written,
+retried and lettered whole ([event-receivers.md](event-receivers.md)
+§2.1). A process manager's book holds one instance's events
+([process-managers.md](process-managers.md) §1); a reactor's verdict is
+one per event of its book ([reactors.md](reactors.md) §3). An aggregate
+and an ingester are handed no events and declare no `per_call`.

@@ -1011,10 +1011,11 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    store transport keeps no count, so the hub counts in memory and a
    restart resets the count (Choice B); a broker that counts is
    authoritative.
-7. **One event per Project call.** Distributed, Project is handed a run
-   of one stream's events (projectors.md §1); angzarr-embedded's bus hands
-   runs of one. A run of one is a run, so a projector written for either
-   is correct on both; the coordinator may batch a stream's run.
+7. **What a call hands.** Every event handler declares one event or a
+   book per call (per_call, decision 14.174; event-receivers.md §2.1),
+   honoured by every coordinator. angzarr-embedded's bus may hand books of
+   one to a handler declaring a book: a book of one is a book, so a
+   handler written for either runtime is correct on both.
 8. **The driven hub** (sync inline, §8): every reaction runs before the
    call returns, with no retry or backoff, its failure setting ignored. Distributed
    has no counterpart; its answers are the same (decision 2.1), and an

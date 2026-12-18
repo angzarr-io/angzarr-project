@@ -1,6 +1,6 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172, draft; a reactor, decision 14.173, what it is handed per call open, 14.173 Q2). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172, draft; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174, draft). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
 An event receiver is a projector, a policy, a process manager or a
 reactor. Its
@@ -84,6 +84,43 @@ projector that keeps its own position, whose position step 2 asks it
 for; it is still not handed an event to decide, and it ignores what it
 holds besides (projectors.md §7).
 
+### 2.1 What a call hands: a book
+
+Every kind is handed its events the same way (decision 14.174): each
+call of its step (§6) hands it one BOOK, consecutive events of one
+stream whose types it names, in stream order, upcast, each whole (every
+part of a split event). Its declaration (per_call; component-options.md
+§16) says how many a book may hold: one event, the default, or one or
+more. The steps above run per event; the events that reach step 6
+together, from step 4's position on, are grouped into books by the
+coordinator, with no rule business code may rely on: what arrived
+together, or a catch-up's run, up to its own bound. A redelivery may
+group the same events otherwise. Under one event every book holds one.
+
+A book never holds an event that does not decode: that event is lettered
+alone and passed (§3), and the events before and after it are books of
+their own. A process manager's book never holds two instances' events
+([process-managers.md](process-managers.md) §1).
+
+The book is the unit of the step, for every kind:
+
+```text
+  call       one call of the kind's step, its answer checked as one;
+  write      one write (step 7) holding every output of the book (and a
+             process manager's events), with the position past its last
+             event: it lands whole or not at all, never in part;
+  redelivery a book handed again before its write is handed from the
+             position; its outputs' ids derive from each output's cause,
+             never from the book, so a re-run sends nothing twice;
+  failure    the book fails as one, is retried as one and lettered as
+             one (rejected_events, the book); the setting applies to it
+             (§3). It is not split to find the event that failed: a
+             handler that wants a failure to hold one event declares one
+             event;
+  replay     a letter's book is handed whole, at the position or
+             resequenced (§4.1).
+```
+
 ## 3. A failure
 
 A step that fails is retried under the receiver's retry policy; a
@@ -92,8 +129,10 @@ at once (bus-interface.md §6). Then the setting, on_handler_failure, in
 the write of step 7:
 
 ```text
-  SKIP   the letter, and the position past the event.
-  PARK   the letter, and the stream's park mark naming it (§5).
+  SKIP   the letter, and the position past the event (past a book's
+         last event).
+  PARK   the letter, and the stream's park mark naming it, at the event
+         (a book's first) (§5).
   HALT   the letter, the park mark naming it, and the receiver halted
          (in memory; decision 14.165).
 ```
@@ -325,13 +364,13 @@ other.
 
 ### 6.1 A projector
 
-ProjectorService.Project with a book of the stream's events. Its answer
+ProjectorService.Project with the book (§2.1). Its answer
 is "handled" or a failure; its position is recorded after it
 ([projectors.md](projectors.md) §6).
 
 ### 6.2 A policy
 
-PolicyService.React with a book of the stream's events; its outputs,
+PolicyService.React with the book (§2.1); its outputs,
 checked, addressed and stamped, are written to the outbox in the write
 that moves its position past the trigger, then sent. A refusal of one of
 its commands is handed to ReactToRefusal, whose outputs are written in
@@ -341,24 +380,24 @@ the write that clears the refused command's entry
 ### 6.3 A process manager
 
 The aggregate pipeline, on a fact the coordinator wraps
-([process-managers.md](process-managers.md) §1 and §2): one stored event
-of the source stream as `RecordTrigger`, or a refusal of a command the
-process manager sent as `RecordRefusal`, recorded through
+([process-managers.md](process-managers.md) §1 and §2): the book
+(§2.1; one instance's events) as `RecordTrigger`, or a refusal of a
+command the process manager sent as `RecordRefusal`, recorded through
 CommandHandlerService.Record on the instance's stream. Its deduplication
 is the pipeline's step 3: after the instance's stream is loaded, the
-process manager's position on the trigger's stream is read, and a trigger
+process manager's position on the trigger's stream is read, and a book
 below it is answered DUPLICATE without business code. Its write holds its
-events, its snapshot, its outputs and its position past the trigger, on
+events, its snapshot, its outputs and its position past the book, on
 condition of the head it loaded and the position it read; losing either
 is a lost race, re-run from the load ([pipeline.md](pipeline.md) §4).
 
 ### 6.4 A reactor
 
-What a reactor is handed per call is open (decision 14.173 Q2); the
-draft's: for each event of the book, one at a time: the verdict, then, on
-DELIVER, ReactorService.React with that one event and its key; on SKIP,
-the outputs the verdict carried. The verdict is one step: the
-coordinator answers it DELIVER itself, in place of ReactorService.Verdict,
+The verdict on the book (§2.1), one per event of it, then
+ReactorService.React with the events it DELIVERs as its book, with their
+keys, and the outputs the verdict carried for the events it SKIPs. The
+verdict is one step: the coordinator answers it DELIVER itself, for every
+event, in place of ReactorService.Verdict,
 for a reactor declared idempotent, and calls Verdict for any other. The
 outputs are checked, addressed and stamped as a policy's and written to
 the outbox in the write that moves the position past the trigger; nothing

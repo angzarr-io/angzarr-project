@@ -1,6 +1,6 @@
 # Process managers
 
-**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163, 14.166, 14.168). Its business process serves `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), called on Record only, with the facts of `process_manager.proto` (`RecordTrigger`, `RecordRefusal`).
+**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163, 14.166, 14.168, 14.174). Its business process serves `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), called on Record only, with the facts of `process_manager.proto` (`RecordTrigger`, `RecordRefusal`).
 
 A PROCESS MANAGER IS AN EVENT HANDLER WITH ITS OWN STATE AND ITS OWN
 STREAM, WHICH DECIDES THROUGH THE AGGREGATE PIPELINE (decisions 14.118
@@ -45,7 +45,17 @@ each event through its delivery path ([event-receivers.md](event-receivers.md)
 on its stream is already handled, and one above it catches the stream up
 first.
 
-For each event left, the coordinator records one fact on the instance's
+What it records per call is its declaration's (ProcessManagerDecl.per_call;
+decision 14.174; [event-receivers.md](event-receivers.md) §2.1): one
+event, the default, or a book of one or more. A process manager's book is
+one source stream's consecutive events for ONE instance: an instance is
+keyed by its trigger's correlation, and one write holds one instance's
+stream, so a change of correlation ends a book. Its leading events for a
+correlation with no instance, of a type that starts none, are skipped
+before the book is formed (§4). Below, the TRIGGER is the book: one
+event, or the book's events.
+
+For each book left, the coordinator records one fact on the instance's
 stream (§3), mechanically:
 
 ```text
@@ -53,11 +63,11 @@ stream (§3), mechanically:
     cover      the instance's stream: the PM's aggregate, the trigger's
                edition, the trigger's correlation as root
     page       FactPage
-      payload  RecordTrigger { trigger }: the source stream's book of the
-               one stored event, every part of it when an upcast split
-               it (upcasting.md §7)
-      produced the trigger's EventRef, the PM's registered name, the
-               trigger's depth + 1
+      payload  RecordTrigger { trigger }: the source stream's book, each
+               event whole, every part of it when an upcast split it
+               (upcasting.md §7)
+      produced the book's first event's EventRef, the PM's registered
+               name, that event's depth + 1
       fact_id  derived, never recorded (identity-and-streams.md §3.3)
       correlation_id the trigger's
 ```
@@ -98,10 +108,13 @@ for its deduplication:
 ```
 
 Record answers accepted only (RecordResponse.accepted, an Accepted): the
-PM's own events, its state with them folded in (filled by the client
-library), and its outputs, the commands and facts it sends, each an
-Output (a root, a payload in its kind's arm, and its cause, the trigger's
-sequence, which the client library fills). An Accepted with no event and
+PM's own events, each with its cause in Accepted.causes (an event of the
+book, by its sequence; one per event, in order), its state with them
+folded in (filled by the client library), and its outputs, the commands
+and facts it sends, each an Output (a root, a payload in its kind's arm,
+and its cause, an event of the book). Under one event the client library
+fills every cause with that event; under a book business code names
+them. An Accepted with no event and
 no output is the PM doing nothing: its position still moves past the
 trigger.
 
@@ -112,7 +125,7 @@ decision 14.118:
   - the PM's events, appended at the loaded head;
   - its snapshot, by its storage policy (snapshots.md §2);
   - its outputs, checked, addressed and stamped, as outbox entries;
-  - its position on the trigger's stream, past the trigger;
+  - its position on the trigger's stream, past the book's last event;
   - for a replay, the replay's record (event-receivers.md §4); a replay
     whose event is below the position is resequenced: decided on the
     instance's current state, the position left as it is
@@ -141,10 +154,11 @@ What the coordinator checks of the answer, each the PM's bug (§6):
 an output whose type the PM's sends does not list, INTERNAL
 ANGZARR_REASON_UNDECLARED_OUTPUT; an event that is not one of its own (the
 events it folds, its descriptor's events), INTERNAL
-ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146); an output whose cause is
-unset or is not the trigger's sequence (and part), INTERNAL
-ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream and sequence;
-decision 14.141), the trigger being the book the PM was handed; an
+ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146); an output or an event
+whose cause is unset or is not a page (sequence and part) of the book
+the PM was handed, or an answer whose causes are not one per event,
+INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream and
+sequence; decisions 14.141 and 14.174); an
 output's root, destination or target as a policy's (policies.md §2). Any
 failed check refuses the whole answer: nothing is appended, nothing is
 sent. Conflict modes are an aggregate's only; the generator refuses them
@@ -152,14 +166,15 @@ on a PM.
 
 Its events are ordinary stored events, published like an aggregate's.
 The fact is never stored: the stream holds only the events the PM decided.
-Each event's cause is the trigger, never an input (the owner's ruling,
-2026-12-10): the coordinator stamps EventMeta.causation's event arm,
-EventCause, with produced provenance (the trigger's EventRef, the PM's
-name, the trigger's depth + 1), the correlation and the edition being the
-trigger's ([identity-and-streams.md](identity-and-streams.md) §5.4). One
-Record has one trigger, so every event of one write shares its cause; an
-answer names no cause for an event. An event recorded for a refusal (§5)
-is caused by the event that caused the refused command.
+Each event's cause is an event of the trigger, never an input (the
+owner's ruling, 2026-12-10): the coordinator stamps EventMeta.causation's
+event arm, EventCause, with produced provenance (the EventRef of the
+event its Accepted.causes entry names, the PM's name, that event's depth
++ 1), the correlation and the edition being the trigger's
+([identity-and-streams.md](identity-and-streams.md) §5.4). Under one
+event every event of one write shares its cause; under a book each names
+its own. An event recorded for a refusal (§5) is caused by the event that
+caused the refused command.
 
 ## 3. Stream
 
@@ -189,7 +204,9 @@ starts one only if the PM declares its type as STARTING
 [component-options.md](component-options.md) §9; advertised to the
 coordinator as ProcessManagerDescriptor.starting_types). It is then
 recorded with an empty state. An event of another type for a correlation
-with no instance is not recorded: the coordinator skips it, logs it at
+with no instance is not recorded: the coordinator skips it, before a
+book is formed (a book starts at an event that starts an instance or
+finds one), logs it at
 debug under ANGZARR_REASON_PM_NO_INSTANCE, counts it per (PM, event type)
 and moves the PM's position past it. It is never dead-lettered (the
 owner's ruling Q2, 2026-12-09; Axon ignores, NServiceBus discards).
