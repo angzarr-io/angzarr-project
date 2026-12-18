@@ -5363,6 +5363,8 @@ bools are fine, as they implement fixed rules".
 
 > **Reversed by 14.122 (ruled 2026-12-09):** the three conflict modes are restored, per command, with COMMUTATIVE as declared event-type pairs.
 
+> **Amended by 14.174 (draft, 2026-12-18):** `DeleteDeadLetterResponse` gains a third arm, `requested` (a `DeadLetterDeleteRequested`): the delete recorded and not yet completed, which the bus drives to the letter's component's coordinator. `removed` is answered only when the letter is gone by the answer.
+
 **14.92 The coordinator has no conflict concept.** The owner's
 decision 47, 2026-11-02: "does the coordinator need to care, at all, about
 conflicts, or should we just delegate it?" ... "and let the business logic
@@ -8343,6 +8345,8 @@ and a process manager's like setting.
 
 > **Amended by 14.171 (ruled 2026-12-16):** the failure setting, and the retry policy's backoff, are the served drivers' alone. A handler run inline (a driven hub, sync) is not retried within a call, writes no park mark and is never halted: its failure leaves its work owed, its position at the failed event, run again at the stream's next event or at the next start. A permanent failure is still dead-lettered, its work owed beside the letter; a setting configured for it is ignored while it runs sync and applies once it is served.
 
+> **Amended by 14.174 (draft, 2026-12-18):** a delete releases what its letter holds when its component's coordinator completes it, the bus delivering the recorded request (`DeadLetterDeleteRequested`), not when the admin call answers.
+
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
 conditions drain it, a component's never do; the store's failures split
@@ -9319,6 +9323,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
 
+> **Amended by 14.174 (draft, 2026-12-18):** a letter of a parked stream whose delete is requested is deleted at the next ask, never recorded APPLIED; a delete is a delivery of the letter's stream's lane, settled once its steps are done.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -9813,6 +9819,8 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
 
+> **Amended by 14.174 (draft, 2026-12-18):** a letter deleted is a recorded request the bus delivers to the projector's coordinator, which advances the projector and then removes the letter, settling the delivery only once both are done: a crash between them is completed by the redelivery, and the next ask deletes a letter whose delete is requested, never recording it APPLIED.
+
 **14.173 Two component kinds: the reactor and the ingester (draft).**
 The owner's rulings, 2026-12-17, with the survey of other tools
 (`component-survey/survey.md`, angzarr-logs). The rest of this entry is
@@ -9981,3 +9989,207 @@ each an open question below, its recommendation applied.
   `reason-keys.md` §10.77, the README. Scenarios C-1289 to C-1296
   (`reactor_delivery.feature`, new) and C-1297 to C-1301
   (`ingester_delivery.feature`, new); none rewritten or retired.
+
+> **Amended by 14.174 (draft, 2026-12-18):** an ingester's deleted letter is a recorded request its coordinator completes from the bus: the feed advanced past `after`, then the letter removed, the delivery settled once both are done (Q11's park mark unchanged).
+
+**14.174 A dead letter's delete is recorded, then driven by the bus to
+its component's coordinator (draft).** The owner's ruling, 2026-12-18:
+"Bus driven. Ensure that aggregates, projectors, and policies all use the
+delete event." Amends 14.91 (DeleteDeadLetter's answer, its arms), 14.163
+(a delete releases what its letter holds), 14.168 (a letter settled at
+the next ask of a self-positioned projector), 14.172 as amended (a letter
+deleted: the projector advanced, then the letter removed) and 14.173 (an
+ingester's deleted letter advances its feed). Why: a delete was a
+synchronous admin call doing two steps for a receiver whose position is
+its own (a projector keeping its own position, an ingester): `Advance`,
+then the letter's removal. A crash between them left a letter at or below
+the receiver's position, and the next ask (14.172's settling of a parked
+stream) recorded a replay of it APPLIED, although its event was skipped,
+not applied, and no replay was asked for. Nothing recorded that a delete
+had begun, so nothing could finish it. 14.171 has the bus feed
+everything; the delete joins it. The rest of this entry is the owner's
+ruling as relayed, not quoted, and the draft's choices beyond it, each an
+open question below, its recommendation applied.
+
+- **The call records; the bus does.** DeleteDeadLetter writes
+  `DeadLetterDeleteRequested` (the letter's id, when it was asked) on
+  the letter, in one write of the store that keeps the letter, on
+  condition that the letter is kept, and answers that record
+  (`DeleteDeadLetterResponse.requested`). The bus delivers it to the
+  letter's component's coordinator (its source_component, of its kind),
+  which does the kind's steps and settles the delivery handled only once
+  every step is done. A delete asked again while one is pending answers
+  the record as it is and records nothing new; an id with no letter
+  answers `no_entry`, as before.
+- **The name.** A recorded event is declarative, past tense, subject
+  then participle: `DeadLetterDeleteRequested`. What is stored is the
+  operator's act, which has happened and which the coordinator cannot
+  refuse (it always completes), so it is a fact about the past, not an
+  instruction the receiver may reject: the project's rule keeps a command
+  for a destination that must be able to say no. `DeleteDeadLetter`
+  stays the RPC's name, the imperative request. There is no
+  `DeadLetterDeleted`: the letter's removal is the completion, and a
+  record of it would outlive the letter whose key keep-first frees
+  (14.162).
+- **Where it lives: on the letter.** The request is a field of the
+  stored letter (`StoredDeadLetter.delete_requested`), operational state
+  beside its replay records, never an event in a stream: an operator's
+  act on a handler is no business fact and is kept with positions and
+  letters, never in an aggregate's stream (14.164, 14.165;
+  `bus-interface.md` §6.1), and the request lives and dies with its
+  letter. It is the transactional outbox's shape, which a policy's
+  outputs already have (14.168): written first, relayed by the bus at
+  least once, re-relayed from the store after a crash, idempotent where
+  it lands.
+- **The lane.** It travels in the lane of what the letter concerns: its
+  stream (the payload's cover; an undecodable letter's origin stream), or
+  for an ingester's letter its feed. So it is serialized with that
+  stream's deliveries and with replays of letters on it, one in flight
+  per stream as every delivery is.
+- **The store is the record in every configuration; the bus is the
+  wake.** Verified against the spec: in process the bus keeps nothing
+  and re-reads the store at stored positions (`bus-interface.md` §4,
+  "Read when handed"; §15.6, "the store transport publishes nothing: its
+  scan reads the store, woken by the commit"; `distributed-transport.md`
+  §4). Over a broker the broker holds durably what it was handed (a
+  JetStream durable consumer, redelivered after `AckWait`;
+  `bus-interface.md` §2.2 and §14's mappings), but a publish follows its
+  commit and may be lost or given up, and nothing is lost only because
+  the store holds it (`cross-process-delivery.md` §3; 14.158; §15.6). So
+  the request is written to the store first under every transport, and
+  then:
+  - *in process*, its write wakes the hub as a commit does, and the hub
+    takes its components' pending deletes from the store; driven, the
+    admin call drives the hub until it is quiet, as any committing call
+    does (14.171), so in sync inline the delete is done, or owed, when
+    the call answers;
+  - *over NATS* (and distributed), it is published after its write
+    commits through the publish seam, keyed by its lane, and the lane's
+    owner takes it; a distributed admin call may reach any live
+    instance (`admin.md` §2.5), which records and publishes;
+  - *after a lost publish or a crash*, the coordinator reads its pending
+    deletes at its start, before its first delivery, as it reads the
+    outbox entries a crash left unsent, and delivers each; and wherever
+    the delivery path reads a park mark (step 2), a letter it names
+    whose delete is requested is completed there.
+- **The kind's steps.** Each idempotent, in this order:
+
+  ```text
+    projector keeping   Advance past the letter's event, from the
+    its own position    position it answers; then remove
+    ingester            Advance its feed past the failing record's
+                        `after`; then remove
+    projector, policy,  remove
+    process manager,
+    reactor
+    aggregate           remove (it parks nothing; its sender's
+                        UNDELIVERED stops counting it)
+  ```
+
+  *Remove* is one write: the letter's id out of the stream's park mark
+  (the position past the letter's event if it is at it, for a receiver
+  whose position the coordinator keeps), its held replay dropped, and
+  the letter itself. Where the letters and the positions are two stores
+  (a distributed coordinator's DeadLetterStore beside its position
+  store), the park mark is written first and the letter last, so a
+  redelivery always finds the letter and its request. A letter that
+  parks nothing (SKIP's, bad parsing's, an undecodable entry, a
+  sender's undelivered output) has only the letter to remove.
+- **Idempotent steps.** An Advance at or past where it moves to is a
+  no-op, and `ANGZARR_REASON_POSITION_MOVED` at or past it is covered
+  (14.172 as amended); an id already out of a mark, a held replay
+  already dropped, a letter already removed, each changes nothing; a
+  delivery that finds no letter is settled handled.
+- **Settled only when done; never lettered.** A step that fails (a
+  receiver that does not answer, a sequencing fault, the store
+  unavailable) settles the delivery held, redelivered after the retry
+  policy's delay, with no cap: a delete is never dead-lettered (a letter
+  of a delete would itself need deleting) and never given up. Until it
+  completes the letter still counts (readiness is unchanged by the
+  request), the listing shows its request, and its component reports
+  as the letter makes it. A driven hub does not retry within its call:
+  the delete stays owed, run at the next start or where step 2 next
+  reads the mark.
+- **Settling at the next ask.** 14.172's settling of a parked stream,
+  a letter whose event is at or below a self-positioned receiver's
+  answer, is now by the letter's state: a letter whose delete is
+  requested is deleted (removed, no replay recorded), never recorded
+  APPLIED; any other is recorded APPLIED, as before.
+- **A replay of a letter whose delete is requested** delivers nothing
+  and records nothing: FAILED_PRECONDITION
+  `ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED` (117, `id`). The
+  operator's delete stands; a replay must not hand an event the delete
+  has already advanced a receiver past. A delete asked while a replay is
+  held drops the held replay (as before); one in flight in the lane runs
+  first, or the delete finds its letter gone.
+- **Unchanged.** A delete passes a halt and a suspension, as before: it
+  is completed without waiting for the resume, and the stream it
+  releases is caught up at the resume. A letter whose component no
+  running component is, or whose kind is COMPONENT_KIND_UNSPECIFIED
+  (14.162's "not running", as a replay reads it), has no coordinator to
+  take it: the DLQ admin removes it in the request's write, its mark
+  entry with it, nothing advanced (there is no receiver to tell), and
+  answers `removed`.
+- **Open questions (not ruled; the draft takes the recommended side).**
+  - **Q1. What the call answers.** (a) The recorded request, completion
+    read from the listing (the letter gone) and readiness (the draft);
+    in sync inline the call has driven the hub, so it answers `removed`
+    when every step ran. (b) It waits for completion, with a deadline.
+    Recommendation: (a): no call waits for what the bus does (14.171's
+    "no cascade", 2.1), a replayed command already answers PENDING
+    (`dlq-admin.md` §4), and a deadline that expires answers nothing a
+    poll of the listing would not.
+  - **Q2. Where the request lives.** (a) On the letter (the draft). (b)
+    An event in a dead-letter stream per component, delivered as any
+    event: its position gives redelivery for free, but it is an
+    operator's act written as a stream's event (against 14.164's
+    operational state), adds a kind of stream outside every aggregate
+    (exported, purged, forked by its own rules), outlives its letter,
+    and puts every delete of a component in one lane, so one stuck
+    delete holds the rest and none is serialized with its letter's
+    stream. (c) A letter state alone with no bus delivery, the
+    coordinator scanning pending deletes: no wake but a poll, against
+    "no gap sweep" (14.158). Recommendation: (a).
+  - **Q3. Replay the same way.** A replay has the same two steps (hand
+    the event, record the outcome) and already writes its record first,
+    PENDING (`dlq-admin.md` §2); what it lacks is the bus delivering
+    from that record, so a crash after the record and before the hand
+    leaves it PENDING until the next ask of a self-positioned receiver
+    or for ever for any other. Recommendation: yes, the same mechanism
+    (the PENDING record is the stored request, delivered in the
+    letter's lane, re-read at a start), in a decision of its own; not
+    ruled here.
+  - **Q4. A replay asked of a letter whose delete is requested.** (a) A
+    key of its own, `ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED` (the
+    draft). (b) NOT_FOUND `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`, the
+    letter treated as gone: but it is still listed. (c) Recorded FAILED
+    with that key as its why: a record that goes with the letter.
+    Recommendation: (a).
+- Not the synchronous call kept and a "deleting" mark added beside it:
+  the call would still do the steps on whichever instance it reached,
+  racing the lane's owner, and a crash would leave the mark for nothing
+  to finish. Not a stored completion (`DeadLetterDeleted`): see the
+  name.
+- Cost: every coordinator delivers and settles a delete as a delivery of
+  its lane, reads its pending deletes at its start and at step 2's park
+  mark read; a delete is no longer done when its call answers, except in
+  sync inline; a delete whose step cannot run is retried for ever,
+  visible only as its letter still counting; every client library and
+  console reads a third arm of DeleteDeadLetter's answer.
+- Aligns with: the transactional outbox (a request stored with the
+  state it concerns, relayed at least once, applied idempotently), as
+  14.168 has a policy's outputs; NServiceBus's ServicePulse and
+  ServiceControl, whose archive and retry of failed messages are
+  accepted and then run in the background with their progress shown
+  (knowledge, not re-verified).
+- Consequences in the spec: `dlq_admin.proto` (`DeadLetterDeleteRequested`,
+  `StoredDeadLetter.delete_requested` = 13,
+  `DeleteDeadLetterResponse.requested` = 3), `reasons.proto` key 117
+  with its en-US message, all additive; `dead-letters.md` §1, §8 and §9
+  (new), `dlq-admin.md` §1, §2, §4 and §5, `event-receivers.md` §2, §4
+  and §5, `projectors.md` §7, `ingesters.md` §4, `bus-interface.md`
+  §2.3, §6 and §6.1, `reason-keys.md` §10.78, the DLQ glossary page.
+  14.91, 14.163, 14.168, 14.172 and 14.173 marked amended. Scenarios
+  proposed, not yet in the features
+  (`audit-meta/proposed-scenarios-14.174.md`, C-1302 to C-1309); none
+  rewritten or retired.
