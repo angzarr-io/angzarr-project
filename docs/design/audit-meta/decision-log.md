@@ -1188,7 +1188,7 @@ DUPLICATE.
   workstream, and [idempotency.md](idempotency.md)'s key-store design (now
   rewritten).
 
-> **Amended by 14.174 (the owner's rulings, 2026-12-18):** dedup lasts as long as the stream's history. A purge wipes the stream's command ids with the rest of its data and spends its root, so a command resent after a purge is refused (`ANGZARR_REASON_STREAM_PURGED`, or the sequence conflict when it carries an expected sequence), never applied again.
+> **Amended by 14.174 (the owner's rulings, 2026-12-18):** dedup lasts as long as the stream's history. A purge wipes the stream's command ids with the rest of its data and spends its root, so a command resent after a purge is refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence or without, never applied again.
 
 **12.3 No actor anywhere; who did it goes to security logs.**
 `Provenance.actor`, `Edition.created_by` and `DeadLetterReplay.operator`
@@ -4799,7 +4799,7 @@ positions on its stream).
 
 > **Amended by 14.174 (the owner's ruling, 2026-12-18): every handler is handed the tombstone.** "A policy is not called for it" above is superseded: every event handler (a projector, a policy, a process manager, a reactor) is handed the tombstone at its sequence through the one delivery path, as a meta-event on the list every handler always receives. Business code decides what a deleted stream means; a handler whose code names no tombstone arm has the generator's, which answers nothing. A purge deletes the stream's command ids with its events (as above), so deduplication lasts as long as the stream's history. `processed_state.feature`: C-0773 rewritten. The tombstone is on the meta-event list (`event-receivers.md` §2.2), beside the types a handler names; nothing else is handed unnamed.
 
-> **Amended by 14.174 (the owner's rulings, 2026-12-18): a purge wipes its stream and spends its root.** The 2026-11-25 amendment's "keeps the stream", "a later write continues after it", "a repeat purge … old tombstones stay", "the record is never forgotten for a purge" and its editions sentence are superseded. A purge appends its `StreamClosed` and propagates it to every handler; once propagated, it wipes the stream: every event, the purge event and earlier tombstones, snapshots and the state cache, command ids, dead letters about its events, outbox entries its events caused, and every handler's position on it. One `StreamClosed` is left at sequence 0, the stream's only record, terminal, never handed. The root is the stream's incarnation: it is spent, every input to it refused, and a new life is a new root. In a named edition the wipe takes the edition's stream, its fork included, and leaves the residual in that edition; main's stream is untouched. When the purge event counts as propagated is OPEN. `bus-interface.md` §7; `processed_state.feature` rewritten to it.
+> **Amended by 14.174 (the owner's rulings, 2026-12-18): a purge wipes its stream and spends its root.** The 2026-11-25 amendment's "keeps the stream", "a later write continues after it", "a repeat purge … old tombstones stay", "the record is never forgotten for a purge" and its editions sentence are superseded. A purge appends its `StreamClosed` and propagates it to every handler; once propagated, it wipes the stream: every event, the purge event and earlier tombstones, snapshots and the state cache, command ids, dead letters about its events, outbox entries its events caused, and every handler's position on it. One `StreamClosed` is left at sequence 0, the stream's only record, terminal, never handed. The root is the stream's incarnation: it is spent, every input to it refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` before its expected sequence is judged, and a new life is a new root. In a named edition the wipe takes the edition's stream, its fork included, and leaves the residual in that edition; main's stream is untouched. When the purge event counts as propagated is OPEN. `bus-interface.md` §7; `processed_state.feature` rewritten to it.
 
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
@@ -10166,14 +10166,15 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   - **The root is the incarnation.** A stream's life is its root; a new
     life is a new root, never the old one, and a person's is minted
     (14.178). No epoch is added to the Cover: nothing on the wire
-    changes. A spent root takes no input: one carrying an expected
-    sequence is refused ABORTED `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`,
-    whatever it expects; one that carries none (sequence-finding) is
-    refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` (key 118,
-    args stream; `reason-keys.md` §10.79), the stream's only event being
-    terminal. Both are checked at load, before business code, and from
-    the purge's write on, so an input between the write and the wipe is
-    refused the same. A purge of a spent root writes nothing.
+    changes. A spent root takes no input: EVERY input to it, with an
+    expected sequence or without, is refused FAILED_PRECONDITION
+    `ANGZARR_REASON_STREAM_PURGED` (key 118, args stream;
+    `reason-keys.md` §10.79), the stream's only event being terminal. It
+    is checked at load, before business code and before the expected
+    sequence, which plays no part, and from the purge's write on, so an
+    input between the write and the wipe is refused the same. Why one
+    status, not a sequence conflict for an input with an expected
+    sequence (the owner's ruling, 2026-12-18): the client learns the true reason at once, and does not retry as ABORTED would invite it to. A purge of a spent root writes nothing.
   - **Accepted cost:** a derived root (`compute_root`) of a purged stream
     is never usable again: the same aggregate and key name a spent root.
   - **Why a spent root, not a sequence restarting at 0:** a reaction id

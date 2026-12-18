@@ -559,9 +559,9 @@ Accepted costs (decision 12.2):
   is no expiry and no retention window. A purge wipes the stream's
   command ids with the rest of its data and spends its root
   ([bus-interface.md](bus-interface.md) §7; decision 14.174), so a
-  command resent after a purge is refused, never applied again:
-  `ANGZARR_REASON_STREAM_PURGED`, or the sequence conflict when it
-  carries an expected sequence.
+  command resent after a purge is refused FAILED_PRECONDITION
+  `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence or without,
+  never applied again.
 
 ### 7.6 Refusals and failures leave nothing
 

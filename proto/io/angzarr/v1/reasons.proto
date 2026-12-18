@@ -1003,8 +1003,8 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // An input carrying no expected sequence to a purged stream (`stream`),
-  // its root spent: the stream's only event is its terminal StreamClosed
+  // An input to a purged stream (`stream`), its root spent, with an
+  // expected sequence or without: checked before the expected sequence
   // (decision 14.174). docs/design/reason-keys.md §10.79;
   // docs/design/bus-interface.md §7.
   ANGZARR_REASON_STREAM_PURGED = 118 [(reason) = {

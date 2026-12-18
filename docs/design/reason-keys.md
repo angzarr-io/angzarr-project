@@ -526,7 +526,7 @@ A book holding part 0 of a split event (`stream`, `sequence`), which says it has
 
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
-A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. Also any input carrying an expected sequence to a purged (spent) root, whatever it expects and whatever its mode, checked at load (decision 14.174; [bus-interface.md](bus-interface.md) §7). ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
+A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
 
 ### 10.25 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
 
@@ -1061,13 +1061,13 @@ be declared and the answer still be malformed by its order. Decision
 
 ### 10.79 `ANGZARR_REASON_STREAM_PURGED`
 
-An input carrying no expected sequence (sequence-finding) to a purged
-stream (`stream`): its root is spent, its only event the terminal
-`StreamClosed`, from the purge's write on, before the wipe and after it
+Any input to a purged stream (`stream`), with an expected sequence or
+without: its root is spent, its only event the terminal `StreamClosed`,
+from the purge's write on, before the wipe and after it
 ([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
-load, before business code. FAILED_PRECONDITION. An input carrying an
-expected sequence is answered ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
-instead (§10.24), whatever it expects. A client is answered it; an event
+load, before business code and before the expected sequence, which plays
+no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
+(§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; an event
 handler's command is dead-lettered with it as its reason; an event
 handler's fact so answered is logged and skipped, as for
 ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)

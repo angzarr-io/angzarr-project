@@ -162,9 +162,12 @@ dead letter, and the handler's position moves on.
                       to be forked. source_component of its dead letter
                       is the sending handler.
   Purged root         answered FAILED_PRECONDITION
-                      ANGZARR_REASON_STREAM_PURGED (decision 14.174):
-                      logged and skipped at once, neither retried nor
-                      dead-lettered, since the root is spent.
+                      ANGZARR_REASON_STREAM_PURGED (decision 14.174),
+                      checked before any expected sequence: logged and
+                      skipped at once, neither retried nor
+                      dead-lettered, since the root is spent. A client
+                      is answered it whether its input carries an
+                      expected sequence or not.
   Ended edition       answered FAILED_PRECONDITION
                       ANGZARR_REASON_EDITION_ENDED (the owner's ruling Q4,
                       2026-12-09): logged and skipped at once, neither

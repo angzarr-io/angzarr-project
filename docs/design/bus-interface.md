@@ -749,10 +749,11 @@ wipe; angzarr starts no thread for it.
 
 The root is the stream's incarnation, and a purged root is SPENT. From
 the purge's write on, before and after the wipe, every input to it is
-refused at load, before business code: one carrying an expected sequence
-ABORTED `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`, whatever it expects,
-and one carrying none (sequence-finding) FAILED_PRECONDITION
-`ANGZARR_REASON_STREAM_PURGED` ([pipeline.md](pipeline.md) §3). A new
+refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load,
+before business code and before the expected sequence is judged, so an
+input with an expected sequence and one without (sequence-finding) are
+refused alike, the sequence playing no part ([pipeline.md](pipeline.md)
+§3). Not a sequence conflict, because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A new
 life is a new root: a person's is minted (decision 14.178); a derived
 root (`compute_root`, [identity-and-streams.md](identity-and-streams.md)
 §3.1) of a purged stream names the spent root and is never usable again,

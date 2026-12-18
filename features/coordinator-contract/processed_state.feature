@@ -197,11 +197,13 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   # ---------------------------------------------------------------
 
   @C-1340
-  Scenario: An input carrying an expected sequence to a purged root is a sequence conflict, whatever it expects
-    # Decision 14.174: a spent root has no position an input may expect.
+  Scenario: An input carrying an expected sequence to a purged root is refused as purged, not as a sequence conflict
+    # Decision 14.174: the spent-root check runs before the expected
+    # sequence, which plays no part; the client learns the true reason and
+    # is not invited to retry as a conflict would.
     Given order "order-1" was purged and its purge event propagated
-    When a client's command to order "order-1" expects the sequence after the stream's only record
-    Then it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, before business code
+    When a client's command to order "order-1" carries an expected sequence
+    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
     And order "order-1" still holds only a StreamClosed, at sequence 0
 
   @C-1341
