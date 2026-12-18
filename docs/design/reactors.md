@@ -95,12 +95,12 @@ grouped, and never equal to an output's id (a name with one netstring
 fewer). The effect may pass an event's key to the outside system as its
 idempotency key; the verdict may look it up there.
 
-**A purged source stream.** The tombstone (`io.angzarr.v1.StreamClosed`)
-is an ordinary trigger: handed as any event (decision 14.174;
-[event-receivers.md](event-receivers.md) §2.2), verdicted as any, its
-key derived from its sequence. An effect for a purge (a record deleted
-outside) is the reactor's to run; one whose code names no tombstone arm
-has the generator's, which runs nothing and answers nothing.
+**Meta-events.** Every meta-event on the list
+([event-receivers.md](event-receivers.md) §2.2; decision 14.174) is an
+ordinary trigger: handed as any event, verdicted as any, its key derived
+from its sequence. An effect for one (a record deleted outside for a
+purge's tombstone) is the reactor's to run; one whose code names no arm
+for it has the generator's, which runs nothing and answers nothing.
 
 ## 3. The verdict
 

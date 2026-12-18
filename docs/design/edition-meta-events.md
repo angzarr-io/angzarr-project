@@ -92,9 +92,10 @@ fork's first event (decision 14.107), and `EditionEnded`, its last
   through its `EditionCreated`, and `ListEditions` and `EndEdition`
   enumerate an edition's streams by it.
 - No business code is handed an `EditionCreated`. An `EditionEnded` is
-  handed to the event handlers (policies, process managers, projectors)
-  that follow the stream, in the page's `meta_event` arm: it is how they
-  learn the edition is over. An aggregate's fold never sees either.
+  on the meta-event list ([event-receivers.md](event-receivers.md) §2.2;
+  decision 14.174): every event handler following the stream is handed
+  it, in the page's `meta_event` arm, and it is how they learn the
+  edition is over. An aggregate's fold never sees either.
 - No input carries one: a CommandPage has no meta arm, so a command whose
   payload happens to be an `EditionCreated` is an ordinary command of an
   unknown type.
@@ -106,7 +107,8 @@ append-only and works in the default build, which has no purge.
 `EditionAdminService.EndEdition` enumerates X's forked streams from their
 `EditionCreated` events, as `ListEditions` reads them, and appends one
 `EditionEnded` meta-event to each. Nothing is removed, nothing is
-appended to main, and no policy is called for the ending. Only X's
+appended to main, and EndEdition calls no handler itself: each is handed
+the `EditionEnded` through its own delivery path. Only X's
 streams are touched.
 
 It is idempotent per stream and all or retry (the owner's ruling Q5,

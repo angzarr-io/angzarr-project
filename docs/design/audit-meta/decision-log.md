@@ -4797,7 +4797,7 @@ positions on its stream).
 
 > **Amended (owner ruling 2026-12-11): the tombstone is the spec's message.** The tombstone a purge appends is `io.angzarr.v1.StreamClosed` (`proto/io/angzarr/v1/types.proto`, region `tombstone`), no longer angzarr-ports' own `angzarr.ports.v1.StreamClosed`, so a store holding one exports like any other row and crosses a proto generation by JSONL (14.130, A17).
 
-> **Amended by 14.174 (the owner's ruling, 2026-12-18): every handler is handed the tombstone.** "A policy is not called for it" above is superseded: every event handler (a projector, a policy, a process manager, a reactor) is handed the tombstone at its sequence through the one delivery path, and no kind's coordinator filters an event by type. Business code decides what a deleted stream means; a handler whose code names no tombstone arm has the generator's, which answers nothing. A purge deletes the stream's command ids with its events (as above), so deduplication lasts as long as the stream's history. `processed_state.feature`: C-0773 rewritten.
+> **Amended by 14.174 (the owner's ruling, 2026-12-18): every handler is handed the tombstone.** "A policy is not called for it" above is superseded: every event handler (a projector, a policy, a process manager, a reactor) is handed the tombstone at its sequence through the one delivery path, as a meta-event on the list every handler always receives. Business code decides what a deleted stream means; a handler whose code names no tombstone arm has the generator's, which answers nothing. A purge deletes the stream's command ids with its events (as above), so deduplication lasts as long as the stream's history. `processed_state.feature`: C-0773 rewritten. The tombstone is on the meta-event list (`event-receivers.md` §2.2), beside the types a handler names; nothing else is handed unnamed.
 
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
@@ -10102,30 +10102,49 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   or resequenced (`event-receivers.md` §4.1). The coordinator does not
   split a failed book to find the event that failed (Q-C). With one
   event, the book is that event, and every rule reads as for one event.
-- **Every event, the tombstone included** (the owner's ruling,
-  2026-12-18: "deliver to all handlers, ensure that that's
-  architectural"). Every event handler is handed EVERY event of the
-  streams it reads, through the one path, the tombstone a purge appends
-  (`StreamClosed`) included; no kind's coordinator filters an event by its
-  type before handing it on. Under one event per call the tombstone is a
-  call of its own; in a book, an event of the book; under a reactor's
-  verdict, an ordinary trigger. What a deleted stream means is business
-  code's: a projector drops its view of the stream, and a routing to
-  other aggregates is a policy's or a process manager's command or fact
-  in answer to the tombstone. For an event a handler's code has no arm
-  for, the tombstone among them, the generator emits an arm that answers
-  nothing, so its position moves past it: the generator's behaviour,
-  which business code may override, never a coordinator's filter. Why:
-  a kind that silently drops an event is a delivery rule no other kind
-  has, and a deletion the handlers cannot see is one no downstream
-  aggregate can be told of. Architectural: the bus's conformance suite
-  (`angzarr_bus::contract`, `bus-interface.md` §13) checks that a purged
-  stream hands its tombstone to a projector and a policy alike, and the
-  coordinator contract's `processed_state.feature` (bound by
-  angzarr-embedded-conformance, run by every runtime) holds every kind to
-  it, C-0773 and C-1312 to C-1315. The one rule left that is not
-  business code's is the framework meta-event (an edition's fork), never
-  handed to any kind.
+- **The meta-event list** (the owner's rulings, 2026-12-18: "deliver to
+  all handlers, ensure that that's architectural", then "build the
+  tombstone in as a list of meta-events that they always get. the meta
+  events list is included by default (we may, in the future, make it
+  possible to opt out, but not now)"). Beside the event types it names,
+  every event handler (a policy, a projector, a process manager, a
+  reactor) is handed every event whose type is on the META-EVENT LIST,
+  through the one path, at its sequence: under one event per call a call
+  of its own, in a book an event of the book, under a reactor's verdict
+  an ordinary trigger. The list is part of every handler's subscription
+  by default, and the spec offers no way to leave it out. It is stated
+  once, `event-receivers.md` §2.2, and named everywhere else:
+  - `io.angzarr.v1.StreamClosed`, a purge's tombstone. Why: every
+    handler holds or acts on what the stream said, so every handler must
+    learn it is gone, and a deletion no handler sees is one no other
+    aggregate can be told of.
+  - `io.angzarr.v1.EditionEnded`, an edition's version of the stream
+    over. Why: it was already handed to every event handler following
+    the stream (`edition-meta-events.md` §3; decision 14.129; C-1053),
+    as how a handler learns no more of the edition will come; the list
+    names it so the reactor, a kind added after, receives it too.
+  - Not `io.angzarr.v1.EditionCreated`, an edition's fork point. Why:
+    no business code is handed it (`edition-meta-events.md` §3; C-1052);
+    the stream reads its parent's timeline to it and its own after, so
+    nothing a handler holds changes there, and only the stores act on
+    it.
+
+  The list is by type, whichever arm of the EventPage carries it
+  (StreamClosed the event arm, EditionEnded the meta_event arm). What a
+  meta-event means is business code's: a projector drops its view of a
+  purged stream, and a routing to other aggregates is a policy's or a
+  process manager's command or fact in answer. For each meta-event a
+  handler's code names no arm for, the generator emits one that answers
+  nothing, so its position moves past it: the generator's default, which
+  business code overrides by naming one, never a coordinator's filter. A
+  handler is otherwise handed only the types it names, as before.
+  Architectural: the bus's conformance suite (`angzarr_bus::contract`,
+  `bus-interface.md` §13) checks every meta-event on the list handed to
+  a projector and a policy alike, and the coordinator contract's
+  `per_call_delivery.feature` C-1317, bound by every runtime's
+  conformance, holds every kind to every meta-event on the list;
+  `processed_state.feature` C-0773 and C-1312 to C-1315 hold the
+  tombstone's cases.
 - **A purge deletes the stream's command ids** (the owner's ruling,
   2026-12-18: "Purge deletes them; fix the doc"). Deduplication lasts as
   long as the stream's history, not for ever: a purge removes the
@@ -10204,17 +10223,16 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     consecutive events of the stream are available. Why: business code
     relies on no grouping, so a bound would regulate nothing it can
     observe.
-- **Open (not ruled; the draft takes the recommended side).**
-  - **Q-G. The tombstone's correlation.** A tombstone is written with no
-    meta, so it has no correlation, yet a policy's output takes its
-    trigger's correlation and a process manager's instance is keyed by
-    it. (a) The purge's write stamps the tombstone with meta like any
-    write, its correlation the purge's (the caller's, minted when unset;
-    the draft). (b) Outputs caused by a tombstone take a correlation
-    derived from its EventRef, the tombstone staying bare. Recommendation:
-    (a): a purge is a write like another (14.68), and a process manager
-    reacting to purges then sees each purge as a workflow of its own,
+  - **Q-G. The tombstone's correlation: the purge's.** A purge's write
+    stamps the tombstone with meta like any write, its correlation the
+    purge's (the caller's, minted when unset). Why: a policy's output
+    takes its trigger's correlation and a process manager's instance is
+    keyed by it, and a purge is a write like another (14.68); a process
+    manager reacting to purges sees each purge as a workflow of its own,
     started only if it declares `StreamClosed` among its starting types.
+    Not a correlation derived from the tombstone's EventRef for its
+    outputs alone, because the tombstone would stay the one event with
+    no meta.
 - Rulings this disturbs: 14.78 and 14.118 (a policy and a projector are
   handed a book only when they declare one; Q-A's default); 14.168 and
   the owner's ruling of 2026-12-10 (a process manager's recorded fact
@@ -10225,8 +10243,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   verdict's cases widened to a book). 14.173 Q1, Q4 and Q5 stand
   unchanged. 14.68's 2026-11-25 amendment and decision 46 Q3 (a policy
   not called for the tombstone) and 12.2 (dedup forever), both amended
-  above. 14.118's and 14.168's "the events whose types it names" (a
-  handler is handed every event of its streams). The process manager's
+  above. `edition-meta-events.md` §3's list of the kinds handed an
+  EditionEnded, now the meta-event list's. The process manager's
   start rule (the owner's ruling Q2, 2026-12-09) stays: an event for no
   instance of a type that starts none is skipped by its coordinator, a
   type-based rule that is the instance's, not a delivery filter.
@@ -10259,9 +10277,11 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   Q6); C-0968 (`handling.feature`) and C-0837 to C-0842
   (`projector_delivery.feature`, by its Background) reworded to declare
   a book per call; C-0773 (`processed_state.feature`) rewritten, every
-  handler handed the tombstone, and C-1312 to C-1316 added; none
-  retired. The tombstone: `bus-interface.md` §7 and §13,
-  `event-receivers.md` §2.2 (new), `policies.md` §1,
+  handler handed the tombstone, and C-1312 to C-1316 and C-1317
+  (`per_call_delivery.feature`, every meta-event on the list to every
+  kind) added; none retired. The tombstone: `bus-interface.md` §7 and §13,
+  `event-receivers.md` §2.2 (new, the meta-event list),
+  `edition-meta-events.md` §3 and §4, `policies.md` §1,
   `process-managers.md` §1, `reactors.md` §2, `types.proto`'s
   `StreamClosed` comment (Q-G). The command ids: `identity-and-streams.md`
   §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,

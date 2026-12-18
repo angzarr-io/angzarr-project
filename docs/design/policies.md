@@ -27,9 +27,9 @@ one; a PM subscribes to the events it needs, and sends its own outputs
 ## 1. A book per call
 
 The policy's coordinator hands React one source stream's EventBook,
-upcast, in stream order: consecutive events of that stream, every one
-whatever its type, the tombstone a purge appends included (decisions
-14.118 and 14.174; [event-receivers.md](event-receivers.md) §2.2), one
+upcast, in stream order: consecutive events of that stream whose types
+the policy names (decision 14.118), and every meta-event on the list
+([event-receivers.md](event-receivers.md) §2.2; decision 14.174), one
 event or one or more as it
 declares (PolicyDecl.per_call, one event by default; decision 14.174;
 [event-receivers.md](event-receivers.md) §2.1). Each output names the
@@ -39,13 +39,12 @@ position on a stream passes an event only when every output of it is
 sent ([projectors.md](projectors.md); [upcasting.md](upcasting.md) §7 for
 a split event).
 
-**A purged source stream.** The tombstone (`io.angzarr.v1.StreamClosed`)
-is handed to a policy as any event. What a deleted stream means is
-business code's: a policy that must tell its destination answers the
-tombstone with a command or a fact, each naming the tombstone as its
-cause and stamped with the purge's correlation (decision 14.174 Q-G),
-like any output. One whose code names no tombstone arm has the
-generator's, which answers nothing: its position moves past it.
+**Meta-events.** A policy is handed every meta-event on the list
+([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
+that must tell its destination of one (a purge's tombstone, say) answers
+it with a command or a fact, each naming the meta-event as its cause and
+stamped with its correlation, like any output. One whose code names no
+arm for it has the generator's, which answers nothing.
 
 ## 2. What a policy sends
 

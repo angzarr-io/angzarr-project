@@ -483,8 +483,9 @@ record holds its park mark alone.
   is missed, with the `Watch` change token polled on the caller's timer
   as the fallback (another process's commits). Distributed: the stream
   subscription the coordinator follows (§9).
-- **A framework meta-event** (an edition's fork) is never handed; its
-  sequence counts as handled.
+- **An edition's fork** (`EditionCreated`) is never handed; its sequence
+  counts as handled. Every meta-event on the list is handed to every
+  handler of its stream (event-receivers.md §2.2).
 
 ## 5. A policy's outputs, committed with its position
 
@@ -723,19 +724,11 @@ across a purge, a restart included. There is no special delivery for it,
 and no `Body::Gone`: a `Body` is an event or a reference to one.
 
 - **every event handler** (a projector, a policy, a process manager, a
-  reactor) is handed the tombstone at its sequence like any event, through
-  the one delivery path, and its position moves past it once its step
-  lands; what is written after the purge follows (decision 14.174). Under
-  one event per call the tombstone is a call of its own; under a book it
-  is an event of the book; for a reactor it is an ordinary trigger, under
-  its verdict. No kind's coordinator filters it, or any event, by type
-  ([event-receivers.md](event-receivers.md) §2.2). What a deleted stream
-  means is business code's: a projector drops what it holds of the
-  stream, and a policy or a process manager that must tell another
-  aggregate sends it a command or a fact in answer to the tombstone. A
-  handler whose code names no tombstone arm is generated with one that
-  answers nothing, so its position simply moves past it: the
-  generator's default, never a coordinator's filter;
+  reactor) is handed the tombstone at its sequence, the tombstone being on
+  the meta-event list ([event-receivers.md](event-receivers.md) §2.2;
+  decision 14.174), and its position moves past it once its step lands;
+  what is written after the purge follows. What a deleted stream means is
+  business code's, the generator's default arm answering nothing;
 - **a delivery at a deleted sequence** (below the tombstone: a subscriber
   new to the stream, or a broker's copy of an event the purge removed) is
   no miss: the stream goes on from the tombstone, which is handed in its
@@ -862,7 +855,7 @@ definition, and the bus was reworked to it:
 | Ordering | per stream, never across | compatible | kept (decision 14.96, queries-and-subscriptions.md §5) |
 | At least once, dedup | re-handed until written; a projector skips by (stream, sequence) | compatible | kept; a policy's dedup is its derived ids (§5) |
 | Failure | every error held and re-handed at each poll, forever: no status class, no retry cap, no dead letter, so one bug stalled its stream | needed change | classed by status, retried to the cap, dead-lettered and passed (§6), the kernel's inline-projector loop reused |
-| Purged streams | handed once as gone, forgotten | needed change | the tombstone is an event delivered at its sequence, to every handler kind (§7) |
+| Purged streams | handed once as gone, forgotten | needed change | the tombstone is an event delivered at its sequence, to every handler kind, on the meta-event list (§7) |
 | Wake | `CommitNotify`, the `Watch` poll | unavoidable divergence | the transport's (§12, 5) |
 | Naming and identity | the projector's name keyed its positions; a name was refused twice on one bus, not against the registry | needed change | the name is the component's registered name (the coordinator's projector and policy names); a policy is refused if the registry runs it inline, and any subscription of a remote source is refused |
 | API | its own `Subscription`, `Served` and `follow`/`follow_commits`, served with a catalog and no kernel | needed change | removed: `Bus::new(Host)` implements the trait and has nothing beside it, so an application written to it is written to the trait |
@@ -1068,10 +1061,11 @@ ephemeral subscription's are §17's. The checks:
   dead-lettered and passed, its stream going on;
 - a policy's bug is dead-lettered (the position past it, not run again)
   or held (run again);
-- a purged stream hands its tombstone to every handler of it, a
-  projector and a policy alike, then what follows, each position moving
-  past each (decision 14.174; a bus that skips the tombstone for any kind
-  fails);
+- every meta-event on the list (event-receivers.md §2.2) is handed to
+  every handler of its stream, a projector and a policy alike, whether or
+  not its code names it, then what follows, each position moving past each
+  (decision 14.174; a bus that skips any meta-event on the list for any
+  kind fails);
 - a commit wakes the bus with no poll;
 - over the suite's scripted transport: out-of-order deliveries served in
   stream order from the store, the late originals not handled twice; a

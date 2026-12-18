@@ -117,3 +117,26 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     When the order's events at sequences 3 and 4 are handed to "ShipmentBooker" as one book
     Then no carrier booking is made
     And the book is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID
+
+  @per_call @meta_events
+  @C-1317
+  Scenario Outline: Every event handler is handed every meta-event on the list, whether or not its code names it
+    # Decision 14.174: the meta-event list (StreamClosed, EditionEnded) is
+    # part of every handler's subscription by default, through the one
+    # delivery path; a handler naming no arm for one has the generator's,
+    # which answers nothing.
+    Given a <kind> "OrderWatcher" following "order" events, whose code names no arm for <meta_event>
+    When <meta_event> is appended to a stream "OrderWatcher" follows, by <cause>
+    Then "OrderWatcher" is handed the <meta_event> at its sequence and answers nothing
+    And "OrderWatcher" is past it
+
+    Examples:
+      | kind            | meta_event   | cause                        |
+      | policy          | StreamClosed | a purge                      |
+      | projector       | StreamClosed | a purge                      |
+      | process manager | StreamClosed | a purge                      |
+      | reactor         | StreamClosed | a purge                      |
+      | policy          | EditionEnded | the end of its edition       |
+      | projector       | EditionEnded | the end of its edition       |
+      | process manager | EditionEnded | the end of its edition       |
+      | reactor         | EditionEnded | the end of its edition       |

@@ -75,8 +75,9 @@ a replay), in order:
 
 A dropped event is logged at debug and nothing else: it is no failure, no
 letter and no condition, and it is not lost, since the store holds it
-(§5). A framework meta-event is never handed; its sequence counts as
-handled (bus-interface.md §4).
+(§5). An edition's fork (EditionCreated) is never handed; its sequence
+counts as handled (bus-interface.md §4). Every meta-event on the list is
+handed (§2.2).
 
 Steps 2 to 4 read the store, never the receiver: a receiver is never
 handed an event to decide whether it has seen it. The one exception is a
@@ -88,7 +89,8 @@ holds besides (projectors.md §7).
 
 Every kind is handed its events the same way (decision 14.174): each
 call of its step (§6) hands it one BOOK, consecutive events of one
-stream it reads, in stream order, upcast, each whole (every
+stream whose types it names or are on the meta-event list (§2.2), in
+stream order, upcast, each whole (every
 part of a split event). Its declaration (per_call; component-options.md
 §16) says how many a book may hold: one event, the default, or one or
 more. The steps above run per event; under a book, the consecutive
@@ -121,34 +123,52 @@ The book is the unit of the step, for every kind:
              resequenced (§4.1).
 ```
 
-### 2.2 Every event, the tombstone included
+### 2.2 The meta-event list
 
-A receiver is handed EVERY event of the streams it reads (the streams of
-the aggregates its sources name), through this one path, whatever the
-event's type (decision 14.174, the owner's ruling of 2026-12-18): no
-kind's coordinator filters an event by its type before handing it on.
-The tombstone a purge appends (`io.angzarr.v1.StreamClosed`,
-[bus-interface.md](bus-interface.md) §7) is such an event: every kind is
-handed it at its sequence, a call of its own under one event per call, an
-event of the book under a book, an ordinary trigger under a reactor's
-verdict, and its position moves past it when its step lands.
+Beside the event types it names, every event handler (a policy, a
+projector, a process manager, a reactor) is handed every event whose
+type is on the META-EVENT LIST below, at its sequence, through this one
+path, as any event (decision 14.174, the owner's ruling of 2026-12-18):
+a call of its own under one event per call, an event of the book under a
+book, an ordinary trigger under a reactor's verdict. Its position moves
+past it when its step lands. The list is part of every handler's
+subscription by default; the spec offers no way to leave it out. This
+section is the list's one statement: every other page names it, never
+restates it.
 
-What an event means is business code's. A projector drops what it holds
-of a purged stream; a policy or a process manager that must tell another
-aggregate of the purge sends it a command or a fact in answer to the
-tombstone, as to any event. What the generator emits for an event a
-handler's code has no arm for is an arm that answers nothing (the
-tombstone's default included), so the step lands with no output and the
-position moves past: the generator's behaviour, which business code may
-override, never a filter of the coordinator's.
+```text
+  io.angzarr.v1.StreamClosed   a purge's tombstone: the stream's events
+                               below it are deleted (bus-interface.md §7).
+                               Every handler holds or acts on what the
+                               stream said, so every handler must learn it
+                               is gone.
+  io.angzarr.v1.EditionEnded   an edition's version of the stream is over
+                               (edition-meta-events.md §3 and §4): how a
+                               handler following an edition's stream
+                               learns no more of it will come.
+```
 
-The tombstone carries the meta of the purge's write, its correlation the
-purge's, so an output caused by it is stamped with that correlation and
-a process manager is handed it on that correlation's instance, as any
-event (decision 14.174 Q-G).
+The list is by type, whichever arm of the EventPage carries it
+(StreamClosed the event arm, EditionEnded the meta_event arm). Not on it:
+`io.angzarr.v1.EditionCreated`, an edition's fork point, which no
+business code is handed (edition-meta-events.md §3): the stream reads
+its parent's timeline up to it and its own after it, so nothing a
+handler holds changes there, and the stores act on it alone.
 
-The one rule that is not business code's is the framework meta-event (an
-edition's fork, §2): it is never handed to any kind.
+What a meta-event means is business code's. A projector drops what it
+holds of a purged stream; a policy or a process manager that must tell
+another aggregate sends it a command or a fact in answer, as to any
+event. For each meta-event on the list that a handler's code names no
+arm for, the generator emits an arm that answers nothing, so the step
+lands with no output and the position moves past: the generator's
+default, which business code overrides by naming one, never a filter of
+the coordinator's. A meta-event carries the meta of the write that
+appended it, so its correlation is that write's: a purge's for the
+tombstone (decision 14.174 Q-G), EndEdition's for the EditionEnded.
+
+The contract: every runtime hands every meta-event on the list to every
+handler kind of its stream (the bus's conformance suite, bus-interface.md
+§13; `per_call_delivery.feature` C-1317).
 
 ## 3. A failure
 

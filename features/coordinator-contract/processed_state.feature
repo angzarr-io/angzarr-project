@@ -11,8 +11,8 @@ Feature: Processed state - what a projector or a policy has processed outlives a
   dense from sequence 0 or from its latest tombstone; one whose last event
   is a tombstone is destroyed. Readers receive the tombstone as an ordinary
   event: every event handler (a projector, a policy, a process manager, a
-  reactor) is handed it like any other (no gone book, and no kind filters
-  it; decision 14.174), and an aggregate's state is the default again after
+  reactor) is handed it like any other, being on the meta-event list every
+  handler always receives (no gone book; decision 14.174), and an aggregate's state is the default again after
   it. What a deleted stream means is the handler's business code; one
   that names no tombstone arm answers nothing for it, its position moving
   past. A purge's deleted command ids are gone with its events, so a
@@ -39,8 +39,8 @@ Feature: Processed state - what a projector or a policy has processed outlives a
 
   @C-0773
   Scenario: A policy is handed a purged source stream's tombstone
-    # Decision 14.174: every handler is handed every event of the streams
-    # it reads, the tombstone included; no kind filters it.
+    # Decision 14.174: the tombstone is on the meta-event list, which every
+    # event handler always receives beside the types it names.
     Given a policy "OrderFulfillment" translating from "order" to "inventory" that has processed order "order-1" to sequence 2
     And order "order-1" is purged while "OrderFulfillment" is not running
     When the operator asks for "OrderFulfillment" to be caught up on order "order-1"
@@ -128,8 +128,9 @@ Feature: Processed state - what a projector or a policy has processed outlives a
 
   @C-1315
   Scenario Outline: A handler whose code names no tombstone arm answers nothing for it and moves past
-    # Decision 14.174: ignoring the tombstone is the generator's default
-    # arm, not a coordinator filter: the handler is still handed it.
+    # Decision 14.174: the tombstone is on the meta-event list; ignoring it
+    # is the generator's default arm, not a coordinator filter, so the
+    # handler is still handed it.
     Given a <kind> "OrderWatcher" of aggregate "order" whose code names no tombstone arm, that has processed order "order-1" to sequence 2
     When order "order-1" is purged
     Then "OrderWatcher" is handed the tombstone of order "order-1" at sequence 2 and answers nothing
