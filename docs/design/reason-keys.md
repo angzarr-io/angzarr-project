@@ -1040,6 +1040,15 @@ and the trigger is dead-lettered and follows the reactor's failure
 setting. Never raised for a reactor declared idempotent, whose verdict
 its coordinator answers. Decision 14.173.
 
+### 10.78 `ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED`
+
+ReplayDeadLetter of an entry (`id`) whose delete is requested and not yet
+completed ([dead-letters.md](dead-letters.md) §9): the operator's delete
+stands, and a replay could hand an event the delete has already advanced
+a receiver past. FAILED_PRECONDITION. Nothing is delivered and no replay
+is recorded. Raised by the dead-letter admin; never a dead letter's
+reason. Decision 14.174 (draft).
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

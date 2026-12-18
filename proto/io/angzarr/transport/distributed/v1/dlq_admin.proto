@@ -44,6 +44,28 @@ message StoredDeadLetter {
   // Every replay of this entry, oldest first: when and with what result
   // (who is in the security log; docs/design/dlq-admin.md §2).
   repeated DeadLetterReplay replays = 12;
+  // A delete asked of this entry and not yet completed: set by
+  // DeleteDeadLetter, in one write, and gone with the entry when its
+  // component's coordinator completes the delete; unset when none is
+  // asked (docs/design/dead-letters.md §9; decision 14.174).
+  DeadLetterDeleteRequested delete_requested = 13;
+}
+
+// A delete of a dead-letter entry, recorded (decision 14.174): the
+// operator's act, written on the entry before anything is done, which the
+// bus delivers to the entry's source_component's coordinator in the lane
+// of the entry's stream. The coordinator completes it (advances a
+// receiver that keeps its own position past the entry's event, then
+// removes the entry and its park mark entry) and settles the delivery
+// only once every step is done; each step is idempotent, so a redelivery
+// completes a half-done delete. Declarative: the coordinator cannot
+// refuse it, only complete it. No record of the completion is kept: the
+// entry's absence is it (docs/design/dead-letters.md §9).
+message DeadLetterDeleteRequested {
+  // The entry to delete (StoredDeadLetter.id); the bus carries this
+  // message alone, so it names its entry.
+  int64 id = 1;
+  google.protobuf.Timestamp requested_at = 2; // When the delete was asked
 }
 
 // One replay of a dead-letter entry, recorded in the entry when the replay
@@ -155,16 +177,23 @@ message DeleteDeadLetterRequest {
   int64 id = 1;
 }
 
-// Idempotent: a row was removed, or none matched; either is a success,
-// and the arm says which (decision 14.91: no flag).
+// Idempotent: every outcome is a success, and the arm says what is so
+// when the call answers (decision 14.91: no flag; decision 14.174;
+// docs/design/dlq-admin.md §5).
 message DeleteDeadLetterResponse {
   oneof outcome {
     DeadLetterRemoved removed = 1;
     NoDeadLetter no_entry = 2;
+    // The delete is recorded and not yet completed: the record as
+    // written, or as already written when a delete was pending. Its
+    // completion is read from the listing and from readiness.
+    DeadLetterDeleteRequested requested = 3;
   }
 }
 
-// The row was removed.
+// The row is gone by the answer: the call drove a sync inline hub until
+// it was quiet and every step ran, or the entry's component is not
+// running and the admin removed it in the request's write.
 message DeadLetterRemoved {}
 
 // No row matched the id.
@@ -187,7 +216,9 @@ service DlqAdminService {
     };
   }
 
-  // Delete a single entry. Idempotent.
+  // Record a delete of a single entry, which the bus delivers to the
+  // entry's component's coordinator to complete. Idempotent
+  // (docs/design/dlq-admin.md §5).
   rpc DeleteDeadLetter(DeleteDeadLetterRequest) returns (DeleteDeadLetterResponse) {
     option (google.api.http) = {
       delete: "/v1/admin/dead-letters/{id}"

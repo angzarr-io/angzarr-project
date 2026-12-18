@@ -990,4 +990,13 @@ enum AngzarrReason {
     args: ["component", "verdict"]
     grpc_status: INTERNAL
   }];
+  // Raised by the dead-letter admin.
+  // ReplayDeadLetter of an entry (`id`) whose delete is requested and not
+  // yet completed: nothing is delivered and no replay is recorded. Never a
+  // dead letter's reason. docs/design/reason-keys.md §10.78;
+  // docs/design/dead-letters.md §9 (decision 14.174).
+  ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED = 117 [(reason) = {
+    args: ["id"]
+    grpc_status: FAILED_PRECONDITION
+  }];
 }

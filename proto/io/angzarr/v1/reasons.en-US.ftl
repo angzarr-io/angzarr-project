@@ -151,3 +151,4 @@ ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream },
 ANGZARR_REASON_POSITION_DISCONTINUOUS = { $component } was handed sequence { $found } of { $stream } where { $expected } was due
 ANGZARR_REASON_POSITION_CONFLICT = { $component } already holds { $stream } at { $actual }, past { $expected } where its commit expected it
 ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdict { $verdict }, which is not DELIVER or SKIP, or is DELIVER with outputs: its effect was not run
+ANGZARR_REASON_DEAD_LETTER_DELETE_REQUESTED = dead letter { $id } is being deleted: it is not replayed
