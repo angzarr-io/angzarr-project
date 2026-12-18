@@ -1,0 +1,114 @@
+# PROPOSAL for the owner (decision 14.174, draft): not adopted, no IDs, and
+# named *.feature.proposed so no runner or check reads it. Adopted, it
+# becomes per_call_delivery.feature with the next free C-numbers.
+
+Feature: What a call hands an event handler - one event or a book, as it declares
+  Every event handler (a policy, a projector, a process manager, a
+  reactor) is handed its events by one delivery mechanism, a book of
+  consecutive events of one stream per call. It declares how many a book
+  may hold: one event, the default, or one or more. Every coordinator
+  honours the declaration the same way, and the book is the unit of a
+  step: delivered, written, retried and lettered whole (decision 14.174).
+  See docs/design/event-receivers.md §2.1.
+
+  Background:
+    Given order "0192a6b0-0000-7000-8000-000000000095" recorded "OrderPlaced" at sequence 3 and "OrderAmended" at sequences 4 and 5
+
+  @per_call
+  Scenario Outline: A handler that declares nothing is handed one event per call
+    # Decision 14.174 Q-A: unset is one event, for every kind alike.
+    Given a <kind> "OrderWatcher" of aggregate "order" that declares nothing of what a call hands it
+    When the order's events at sequences 3 to 5 are delivered to "OrderWatcher"
+    Then "OrderWatcher" is called three times, each call handed one event, in order
+
+    Examples:
+      | kind            |
+      | policy          |
+      | projector       |
+      | process manager |
+      | reactor         |
+
+  @per_call
+  Scenario: A handler declaring a book is handed several events in one call, each output naming its own cause
+    # Decision 14.174: a book's outputs keep the ids their causes give
+    # them, so grouping changes nothing a destination sees.
+    Given a policy "OrderForwarder" that declares a book per call and sends one "ReserveStock" for each order event
+    When the order's events at sequences 3 to 5 are delivered to "OrderForwarder" together
+    Then "OrderForwarder" may be handed them in one call
+    And each "ReserveStock" it sends names the event that caused it
+    And each carries the reaction id it would carry had that event been handed alone
+
+  @per_call
+  Scenario: A book handed again grouped otherwise sends nothing twice
+    # Decision 14.174: business code relies on no grouping; a redelivery
+    # may group the same events otherwise.
+    Given a policy "OrderForwarder" that declares a book per call and sends one "ReserveStock" for each order event
+    And "OrderForwarder" answered the book of sequences 3 and 4, and its position did not move past sequence 3
+    When the order's events at sequences 3 to 5 are delivered to "OrderForwarder" again, as one book
+    Then inventory holds one "ReserveStock" for each of sequences 3, 4 and 5
+
+  @per_call
+  Scenario Outline: A failed book is lettered whole, and its failure setting applies to the book
+    # Decision 14.174 Q-C: the book is the unit of failure; it is not
+    # split to find the event that failed.
+    Given a projector "OrderTotals" of aggregate "order" that declares a book per call
+    And "OrderTotals" fails every call that holds sequence 4, past its retry cap, its failure setting <setting>
+    When the order's events at sequences 3 to 5 are handed to "OrderTotals" as one book
+    Then the book of sequences 3 to 5 is dead-lettered as one letter
+    And <outcome>
+
+    Examples:
+      | setting | outcome                                                          |
+      | SKIP    | "OrderTotals" is past sequence 5 of the order                    |
+      | PARK    | the order's stream is parked for "OrderTotals" at sequence 3     |
+
+  @per_call
+  Scenario: A book never holds an event that does not decode
+    # Decision 14.174: bad parsing is never held; the events either side
+    # are handed as books of their own.
+    Given a projector "OrderTotals" of aggregate "order" that declares a book per call
+    And the order's event at sequence 4 does not decode
+    When the order's events at sequences 3 to 5 are delivered to "OrderTotals"
+    Then the event at sequence 4 is lettered alone and passed
+    And no call to "OrderTotals" holds sequence 4
+    And "OrderTotals" is past sequence 5 of the order
+
+  @per_call
+  Scenario: A process manager's book holds one instance's events
+    # Decision 14.174: one write holds one instance's stream, so a change
+    # of correlation ends a book.
+    Given a process manager "Fulfillment" that declares a book per call and handles the order's events
+    And the order's events at sequences 3 and 4 belong to one fulfillment and sequence 5 to another
+    When the order's events at sequences 3 to 5 are delivered to "Fulfillment"
+    Then no call to "Fulfillment" holds events of both fulfillments
+    And each fulfillment records what its own events decided
+
+  @per_call
+  Scenario: A process manager handed a book names each of its events' causes
+    # Decision 14.174: the events of one write share a cause only for a
+    # book of one; each is caused by an event it was handed, never by an input.
+    Given a process manager "Fulfillment" that declares a book per call and records one step for each order event
+    When the order's events at sequences 3 and 4, of one fulfillment, are handed to "Fulfillment" as one book
+    Then the fulfillment records two steps
+    And the first is caused by the order's event at sequence 3 and the second by the one at sequence 4
+
+  @per_call
+  Scenario: A reactor whose book's effect was applied part-way resumes where the outside system stopped
+    # Decision 14.174 Q-D: one verdict per event of the book, the applied
+    # events a leading run.
+    Given a reactor "ShipmentBooker" that declares a book per call and books a carrier for each order event
+    And a carrier booking already exists for the order's event at sequence 3, but none for sequences 4 and 5
+    When the order's events at sequences 3 to 5 are handed to "ShipmentBooker" as one book
+    Then "ShipmentBooker" answers SKIP for sequence 3 and DELIVER for sequences 4 and 5
+    And carrier bookings are made for sequences 4 and 5 only
+    And shipping holds one "ShipmentBooked" for each of sequences 3, 4 and 5
+
+  @per_call
+  Scenario: A reactor's verdicts that skip an event after one it delivers are its bug
+    # Decision 14.174 Q-D: the applied events are a leading run; nothing
+    # else is guessed.
+    Given a reactor "ShipmentBooker" that declares a book per call and books a carrier for each order event
+    And "ShipmentBooker" answers DELIVER for sequence 3 and SKIP for sequence 4
+    When the order's events at sequences 3 and 4 are handed to "ShipmentBooker" as one book
+    Then no carrier booking is made
+    And the book is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID
