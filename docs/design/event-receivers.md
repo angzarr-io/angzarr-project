@@ -137,16 +137,30 @@ section is the list's one statement: every other page names it, never
 restates it.
 
 ```text
-  io.angzarr.v1.StreamClosed   a purge's tombstone: the stream's events
-                               below it are deleted (bus-interface.md §7).
-                               Every handler holds or acts on what the
-                               stream said, so every handler must learn it
-                               is gone.
-  io.angzarr.v1.EditionEnded   an edition's version of the stream is over
-                               (edition-meta-events.md §3 and §4): how a
-                               handler following an edition's stream
-                               learns no more of it will come.
+  io.angzarr.v1.StreamClosed   TERMINAL. A purge's tombstone: the
+                               stream's events below it are deleted
+                               (bus-interface.md §7). Every handler holds
+                               or acts on what the stream said, so every
+                               handler must learn it is gone.
+  io.angzarr.v1.EditionEnded   TERMINAL. The stream is over in its
+                               edition, main included (edition-meta-events.md
+                               §3, §4 and §4.1): how a handler following
+                               the stream learns no more of it will come.
 ```
+
+A TERMINAL meta-event closes the write that appends it: nothing follows
+it in that write, so an answer that decides one decides it last, and the
+coordinator refuses as malformed an answer with an event after it
+(ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST; decision 14.177). Both on the
+list are terminal. What follows the write is each one's own: after an
+`EditionEnded` every input to the stream is refused before business code
+(ANGZARR_REASON_EDITION_ENDED; edition-meta-events.md §2 and §4.1);
+after a `StreamClosed` the stream goes on from the tombstone
+(bus-interface.md §7). An `EditionEnded` is the same event whoever
+wrote it: EndEdition, an operator's end of one stream, or an aggregate's
+or a process manager's own answer, which ends its stream by deciding it
+as the answer's last event (edition-meta-events.md §4.1). A
+`StreamClosed` is written by a purge alone.
 
 The list is by type, whichever arm of the EventPage carries it
 (StreamClosed the event arm, EditionEnded the meta_event arm). Not on it:

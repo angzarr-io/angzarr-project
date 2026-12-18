@@ -993,4 +993,13 @@ enum AngzarrReason {
     args: ["component", "verdict"]
     grpc_status: INTERNAL
   }];
+  // Raised by the coordinator.
+  // A component (`component`) answered an input (`input_type`: a command,
+  // a fact, or a process manager's trigger) with an event after a terminal
+  // meta-event (`event_type`), which must be its answer's last: malformed,
+  // a bug. docs/design/reason-keys.md §10.78 (decision 14.177).
+  ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = 117 [(reason) = {
+    args: ["component", "input_type", "event_type"]
+    grpc_status: INTERNAL
+  }];
 }

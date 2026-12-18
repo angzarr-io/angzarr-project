@@ -146,10 +146,30 @@ Two may end a stream:
   root and edition, main allowed), beside EndEdition in
   EditionAdminService. Idempotent: a stream already ended is answered OK
   and nothing is written.
-- **The aggregate itself**, its business code deciding to end its
-  stream: the coordinator appends the `EditionEnded` after the events
-  the decision answers, in the same write, so the events and the end
-  land together or not at all.
+- **The aggregate itself**, its business code DECIDING the terminal
+  meta-event `EditionEnded` as the last event of its answer (decision
+  14.177; event-receivers.md §2.2): no flag and no type option, the same
+  event EndEdition and an operator's end write. The answer's events and
+  the end land in one write, together or not at all. A process manager,
+  an aggregate under decision 14.168, may end its own root the same way.
+
+The coordinator reads an answer's `io.angzarr.v1.EditionEnded`, the
+spec's own type, by its fully-qualified name (Accepted.events are
+`Any`s, with no arm), and writes it in the EventPage's meta_event arm,
+where the store and the bus tell it apart (decision 14.106). It refuses
+as malformed, INTERNAL `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`, an
+answer with an event after a terminal meta-event (two terminal
+meta-events included): the component's fatal-bug path, as
+`ANGZARR_REASON_UNDECLARED_EVENT`'s (reason-keys.md §10.78), nothing of
+the answer recorded or sent.
+
+A process manager that ends its root is answered for each later trigger
+of that correlation as any input to an ended stream: refused
+`ANGZARR_REASON_EDITION_ENDED` before business code, the trigger
+dead-lettered as rejected_events with that reason, and its failure
+setting (on_handler_failure) then applies, PARK by default
+(process-managers.md §3 and §6; decision 14.177, an accepted
+consequence).
 
 The shapes are proposed, for the owner's review (decision 14.177), and
 are not in the protos:
@@ -168,13 +188,20 @@ are not in the protos:
                          (ANGZARR_REASON_EDITION_NOT_FORKED);
     PERMISSION_DENIED    the caller may not end streams;
     UNAVAILABLE          the append failed (call again).
-
-  message Accepted {            // component/v1/command_handler.proto
-    ...
-    bool end_stream = 5;        // the aggregate's decision: its stream
-                                // ends after these events, in one write
-  }
 ```
+
+How business code builds the terminal meta-event is proposed too, for
+the owner's review (decision 14.177): `EditionEnded` is empty, so the
+answer's last `Any` packs `io.angzarr.v1.EditionEnded {}`; each client
+library offers it ready-made, and the generated answer builder of an
+aggregate and of a process manager offers `end_stream()`, which appends
+it after the events already decided and takes no event after it, so the
+malformed answer cannot be built through the builder. Proposed with it:
+an `EditionEnded` is listed in no emits and is not refused
+`ANGZARR_REASON_UNDECLARED_EVENT`, since every aggregate and process
+manager may end its own stream; a `StreamClosed` in an answer is
+refused `ANGZARR_REASON_UNDECLARED_EVENT`, since only a purge writes it
+and the generator refuses it in an emits.
 
 Ending is one of three operations on a stream's life, kept apart: ENDING
 keeps every event and refuses what follows; a PURGE deletes the events

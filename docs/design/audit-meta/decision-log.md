@@ -10386,34 +10386,72 @@ ended" (main still cannot be forked into, nor ended as a whole).
 - **Who may end a stream: both.** (a) An operator, by an admin request
   naming one stream (aggregate, root, edition, main allowed), beside
   EndEdition in EditionAdminService; a stream already ended is answered
-  OK and nothing is written. (b) The aggregate itself: its business code
-  decides to end its stream, and the coordinator appends the
-  `EditionEnded` after the decided events, in the same write.
+  OK and nothing is written. (b) The aggregate itself, by deciding the
+  terminal meta-event (below).
+- **Terminal meta-events** (the owner's ruling, 2026-12-18). The
+  meta-event list (14.174; `event-receivers.md` §2.2) marks some
+  meta-events TERMINAL: `EditionEnded`, and `StreamClosed` for purge. A
+  terminal meta-event closes the write that appends it; what follows the
+  write is each one's own: after an `EditionEnded` every input is
+  refused, after a `StreamClosed` the stream goes on from the tombstone
+  (14.174; C-1316). Business code
+  ends its own stream by DECIDING `EditionEnded` as the last event of its
+  answer: no field, no type option, and the same event whether EndEdition,
+  an operator's end or an aggregate wrote it. The answer's events and the
+  end land in one write. The coordinator refuses as malformed an answer
+  with an event after a terminal meta-event, which is also an answer whose
+  terminal meta-event is not last: INTERNAL
+  `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST` (key 117, args component,
+  input_type, event_type; `reason-keys.md` §10.78), the component's
+  fatal-bug path, nothing recorded. Not `ANGZARR_REASON_UNDECLARED_EVENT`,
+  because an answer of declared events may still be malformed by its
+  order; no existing key names a malformed answer's order. Not a flag on
+  Accepted, because the ruling makes the end an event business code
+  decides, read where every other decided event is.
+- **A process manager may end its own root** the same way: under 14.168
+  it is an aggregate. An accepted consequence: every later trigger of
+  that correlation is refused `ANGZARR_REASON_EDITION_ENDED` before
+  business code and, the root never reopening, dead-lettered at once as
+  rejected_events, the PM's failure setting (on_handler_failure) applying,
+  PARK by default parking the trigger's source stream
+  (`process-managers.md` §3).
 - **The shapes are proposals, for the owner's review, not in the
   protos** (`edition-meta-events.md` §4.1): `EditionAdminService.EndStream
   (EndStreamRequest { Cover stream = 1 }) returns (EventRef)`, the
   EditionEnded's (the existing one when already ended), post
-  `/v1/admin/streams:end`, permission `end-stream`; and on the
-  aggregate's answer, `Accepted.end_stream` (bool, 5), the stream ending
-  after the answer's events. Not an event-type option marking a terminal
-  event, because the ruling makes ending business code's decision at
-  run time, not a property of a type.
+  `/v1/admin/streams:end`, permission `end-stream`. How business code
+  builds the terminal meta-event: the answer's last `Any` packs the empty
+  `io.angzarr.v1.EditionEnded`, each client library offers it
+  ready-made, and the generated answer builder of an aggregate and of a
+  process manager offers `end_stream()`, appending it last and taking no
+  event after it. With it: an `EditionEnded` is listed in no emits and is
+  exempt from `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamClosed` in an
+  answer is refused that key, a purge alone writing it. The coordinator
+  reads an answer's `EditionEnded` by its fully-qualified name, the
+  answer's events being `Any`s with no arm, and writes it in the
+  meta_event arm (14.106).
 - **`StreamClosed` stays purge-only**, meaning "events deleted"; no new
   reason value. Why (the owner): a reader must know its data was
   erased, as distinct from ended.
 - **Three operations, kept apart.** Ending keeps every event and refuses
   what follows; a purge deletes the events and leaves its tombstone
   (14.68, 14.174); crypto-shredding is specified apart (14.178).
-- Cost: every runtime appends the EditionEnded on an aggregate's ending
-  decision and serves the admin end; a main stream's handlers now meet
-  an EditionEnded.
+- Cost: every runtime writes an answer's EditionEnded, checks that a
+  terminal meta-event is its answer's last, and serves the admin end; a
+  main stream's handlers now meet an EditionEnded; a late event to a
+  process manager's ended root is a letter.
 - Aligns with: Axon Framework's `AggregateLifecycle.markDeleted()`, the
   aggregate's own decision, its events kept and later commands refused,
   as the aggregate's ending here.
 - Consequences in the spec: `edition-meta-events.md` §3, §4.1 (new), §5
   and §7; `types.proto`'s `EditionEnded` comment; `reasons.proto` key 45's
-  comment and its en-US message; `reason-keys.md` §10.29;
-  `process-managers.md` and `event-receivers.md` §2.2 (14.174 Q-I).
-  Scenarios C-1333 to C-1336 (`edition_forks.feature`), and C-1337 (a
-  process manager's roots handed an EditionEnded, 14.174 Q-I); none
-  rewritten or retired.
+  comment and its en-US message; key 117
+  `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST` in `reasons.proto`, its en-US
+  message and `reason-keys.md` §10.78; `reason-keys.md` §10.29;
+  `command_handler.proto`'s Accepted.events comment;
+  `process-managers.md` §2 and §3, and `event-receivers.md` §2.2 (the
+  terminal mark; 14.174 Q-I). Scenarios C-1333 to C-1336 and C-1338 (an
+  event after the EditionEnded refused) and C-1339 (a process manager
+  ends its root; a late event dead-lettered) in `edition_forks.feature`,
+  and C-1337 (a process manager's roots handed an EditionEnded, 14.174
+  Q-I); none rewritten or retired.

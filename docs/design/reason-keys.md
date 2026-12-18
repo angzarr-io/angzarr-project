@@ -546,7 +546,7 @@ ListDeadLetters given a filter or page token (`field`, "filter" or "page_token")
 
 ### 10.29 `ANGZARR_REASON_EDITION_ENDED`
 
-An input to a stream (`stream`) whose EditionEnded is written in its edition (`edition`, empty for main): its edition was ended, or the stream alone, main's included ([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3).
+An input to a stream (`stream`) whose EditionEnded is written in its edition (`edition`, empty for main): its edition was ended, or the stream alone, main's included ([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3). A process manager's trigger whose own root it ended is dead-lettered as rejected_events with it, the PM's failure setting following ([process-managers.md](process-managers.md) §3; decision 14.177).
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
@@ -1041,6 +1041,23 @@ INTERNAL: the reactor's bug. Nothing is guessed: no effect is run,
 and the trigger is dead-lettered and follows the reactor's failure
 setting. Never raised for a reactor declared idempotent, whose verdict
 its coordinator answers. Decision 14.173.
+
+### 10.78 `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`
+
+A component (`component`, an aggregate or a process manager) answered an
+input (`input_type`: a command, a fact, or a process manager's trigger)
+with an event after a terminal meta-event (`event_type`,
+`io.angzarr.v1.EditionEnded`; two terminal meta-events included): a
+terminal meta-event closes the write that appends it, so business code
+deciding one decides it last ([event-receivers.md](event-receivers.md)
+§2.2; [edition-meta-events.md](edition-meta-events.md) §4.1). Malformed:
+a bug. INTERNAL, fatal. The coordinator checks every answer, after the
+answer's rules version (§10.11), and nothing of the answer is recorded
+or sent: no event, and the stream does not end. It takes the component's
+fatal-bug path, as ANGZARR_REASON_UNDECLARED_EVENT (§10.31) does. Not
+ANGZARR_REASON_UNDECLARED_EVENT, because every event of the answer may
+be declared and the answer still be malformed by its order. Decision
+14.177.
 
 ## 11. The local-process transport's keys
 

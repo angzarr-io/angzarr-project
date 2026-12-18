@@ -189,7 +189,10 @@ cause
     event i as an EventPage under the input's cover, at sequence head + i,
     with one EventMeta for the write: the input's id and provenance as its
     causation (CommandCause or FactCause), correlation_id from the input's
-    page, recorded_at, and rules_version from this answer.
+    page, recorded_at, and rules_version from this answer. An event of
+    type io.angzarr.v1.EditionEnded, the terminal meta-event that ends
+    the stream, goes in the page's meta_event arm, and must be the
+    answer's last (edition-meta-events.md §4.1; decision 14.177).
   - State. The accepted state is filled by the client library on every
     answer of an aggregate that declares its state, never by business
     code, and on none of one that declares none (decision 14.170). The
@@ -207,7 +210,8 @@ cause
 The coordinator persists nothing from an answer it cannot accept: a
 rules_version other than the registered one (an empty one included) is a
 handler bug, ANGZARR_REASON_RULES_VERSION_MISMATCH (decision 14.56), and so
-is an undeclared refusal. A caller of Handle, HandleSync, Record or
+are an undeclared refusal and an event after a terminal meta-event
+(ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST). A caller of Handle, HandleSync, Record or
 RecordSync is answered INTERNAL; a HandleAsync command or one an event
 handler sent is dead-lettered and alerted.
 

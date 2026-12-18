@@ -467,13 +467,14 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-1334
-  Scenario: An aggregate that decides to end its stream lands its events and the end in one write
-    # Decision 14.177: the aggregate's own business code may end its
-    # stream; the coordinator appends the EditionEnded after the decided
-    # events, in the same write.
-    Given the "player" aggregate's business code ends its stream when it decides "PlayerRetired"
-    When a client's command makes "player" "p-1" decide "PlayerRetired"
-    Then "PlayerRetired" and an EditionEnded are written to "player" "p-1" together, or neither is
+  Scenario: An aggregate that decides the terminal EditionEnded lands its events and the end in one write
+    # Decision 14.177: business code ends its own stream by deciding the
+    # terminal meta-event EditionEnded as its answer's last event; the
+    # same event an operator's end writes.
+    Given the "player" aggregate's business code answers "PlayerRetired" then an EditionEnded when a player retires
+    When a client's command makes "player" "p-1" retire
+    Then "PlayerRetired" and the EditionEnded are written to "player" "p-1" together, or neither is
+    And the EditionEnded is the last event of "player" "p-1"
     And the next command to "player" "p-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
 
   @editions
@@ -507,3 +508,29 @@ Feature: Editions are explicit per-stream forks
     Then each of the two roots is handed the EditionEnded of "player" "p-1" once
     And the third root is not handed it
     And no root of "Seating" is started for it
+
+  @editions
+  @C-1338
+  Scenario: An answer with an event after its EditionEnded is refused as malformed, and the stream stays open
+    # Decision 14.177: a terminal meta-event closes the write that appends
+    # it, so it must be its answer's last; the order is the component's bug.
+    Given the "player" aggregate's business code answers an EditionEnded then "PlayerRetired" when a player retires
+    When a client's command makes "player" "p-1" retire
+    Then the command is answered INTERNAL with reason ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST
+    And nothing of the answer is written to "player" "p-1"
+    And a later command to "player" "p-1" is handled as before
+
+  @editions
+  @C-1339
+  Scenario: A process manager that ends its root has a late event of that correlation dead-lettered under its failure setting
+    # Decision 14.177, an accepted consequence: a process manager is an
+    # aggregate (14.168) and may end its own root; a later trigger of that
+    # correlation is refused ANGZARR_REASON_EDITION_ENDED before business code, a
+    # permanent cause, so it is a letter.
+    Given a process manager "Seating" whose failure setting is SKIP
+    And "Seating" ended its root for correlation "c-1" by deciding an EditionEnded last
+    When a "player" event of correlation "c-1" reaches "Seating"
+    Then "Seating"'s business code is not called
+    And the event is dead-lettered as rejected_events with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised
+    And "Seating"'s position moves past the event
+    And nothing is appended to the root of "Seating" for correlation "c-1"

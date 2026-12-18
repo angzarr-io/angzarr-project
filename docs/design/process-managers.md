@@ -205,7 +205,9 @@ ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146); an output or an event
 whose cause is unset or is not a page (sequence and part) of the book
 the PM was handed, or an answer whose causes are not one per event,
 INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream and
-sequence; decisions 14.141 and 14.174); an
+sequence; decisions 14.141 and 14.174); an event after a terminal
+meta-event, INTERNAL ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST (decision
+14.177); an
 output's root, destination or target as a policy's (policies.md §2). Any
 failed check refuses the whole answer: nothing is appended, nothing is
 sent. Conflict modes are an aggregate's only; the generator refuses them
@@ -241,6 +243,20 @@ transient, as for a fact (decision 14.148): the step is retried with
 backoff, holding the PM's position on the source stream, and at the
 longer bound the trigger is dead-lettered as rejected_events with that
 reason and alerted, and the position moves past it (decision 14.152).
+
+A PM may END its own root, as an aggregate ends its stream: its answer's
+last event is the terminal meta-event `EditionEnded`
+([edition-meta-events.md](edition-meta-events.md) §4.1; decision
+14.177), written with its other events and outputs in the one write, and
+handed to the event handlers of the PM's stream as any EditionEnded.
+Every later trigger of that correlation is then refused
+FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED before business code,
+and nothing is appended or sent. The root will not reopen, so the cause
+is permanent: the trigger is dead-lettered at once as rejected_events
+with that reason, and the PM's failure setting applies (§6), PARK by
+default parking the trigger's source stream. An accepted consequence of
+the ruling: a PM that ends a root has said no event of that correlation
+should follow, so one that does is a letter for an operator.
 
 ## 4. Starting an instance
 

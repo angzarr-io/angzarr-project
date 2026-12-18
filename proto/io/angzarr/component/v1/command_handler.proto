@@ -77,7 +77,11 @@ message RecordResponse {
 // An accepted input: what business code decided.
 message Accepted {
   // The events, payloads only, in order: empty, one or many. How they are
-  // wrapped: docs/design/handler-contract.md §7.
+  // wrapped: docs/design/handler-contract.md §7. The last may be the
+  // terminal meta-event io.angzarr.v1.EditionEnded, business code's
+  // decision to end its own stream; an event after it is
+  // ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST (decision 14.177;
+  // docs/design/edition-meta-events.md §4.1).
   repeated google.protobuf.Any events = 1;
   // The state with the events folded in, filled by the client library for
   // a component that declares a state; unset for one that declares none.
