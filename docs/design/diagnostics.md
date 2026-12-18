@@ -11,14 +11,25 @@ the code and its args as they are. No free text crosses any boundary:
 not a gRPC status message, not a dead letter, not a response field.
 
 ```text
-  On a gRPC status   the status message IS the reason key; the
-                     google.rpc.ErrorInfo (domain "angzarr.io") carries
+  On a gRPC status   the status message IS the reason key; the details
+                     are one google.rpc.ErrorInfo (domain "angzarr.io"),
                      the same key as its reason and the args as its
-                     metadata. Every distinct condition has its own key:
-                     two conditions never share one and differ only by
-                     text.
+                     metadata, then an io.angzarr.v1.DiagnosticList (type
+                     URL type.googleapis.com/io.angzarr.v1.DiagnosticList)
+                     of the failure's errors, typed: the errors it lists
+                     (a store's cascade: the failed write, then its
+                     rollback's failure), in the order they happened, or,
+                     when it lists none, the one error itself. Every
+                     distinct condition has its own key: two conditions
+                     never share one and differ only by text.
   In a message       a Diagnostic.
 ```
+
+Every failure status carries both details. A reader takes the errors
+from the list: a list of one item whose code is the ErrorInfo's reason is
+that error; any other list is the errors the reason lists. A reader of
+the ErrorInfo alone still reads the error answered, and a status with an
+ErrorInfo and no list is that error alone.
 
 A Diagnostic's code is a stable identifier, never reused for another
 meaning, and a valid Fluent message id. Framework codes are
@@ -55,8 +66,8 @@ typed refusal too. A component's own INVALID_ARGUMENT or ABORTED is
 remapped by the runtime that receives it to INTERNAL
 `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`: its `cause` the component's
 key (the status's name when it carries none), its args `cause.<arg>`
-(flattened as in §5), and `cause.status` the original status's name
-(decision 14.163; [handler-contract.md](handler-contract.md) §6). Every handler bug carries a diagnostic code and its args: its
+(flattened as in §5), `cause.status` the original status's name, and
+the errors it listed still its own (decision 14.163; [handler-contract.md](handler-contract.md) §6). Every handler bug carries a diagnostic code and its args: its
 reason is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, with the handler's own
 code and args as its cause (flattened as in §5; a panic's cause is
 `ANGZARR_REASON_HANDLER_PANICKED`), and what escaped stays in the
@@ -89,10 +100,16 @@ cause's code under the arg's name, and each of its args under
 cause as a `nested` arg and is flattened only where text is all there is:
 ErrorInfo metadata (a flat string map), a dead-letter line, and the
 extras of a router or coordinator error (string pairs, written as `text`
-args). A `list` is flattened there as its length under the arg's name
-("errors" = "[2]") and each of its errors as a wrapped cause under
-"<name>.<index>" ("errors.0", "errors.0.<arg>"); in a message it is never
-flattened. The router's own errors never type their extras.
+args). The router's own errors never type their extras.
+
+A list of errors is never flattened. A failure lists its errors under
+the name "errors"; they travel typed: in a message as its `list` arm, on
+a status as its DiagnosticList (§1), and in a router or coordinator
+error as its own list of errors, each an error of the same shape, never
+in its extras. Where text is all there is, a list is one value, its
+errors in order, each its code and its args as `name=value`, in brackets
+("errors" = "[angzarr-ports-store-conflict expected=1,
+angzarr-ports-store-unavailable class=transient]").
 
 ## 6. Third-party text: ext_err_txt
 
