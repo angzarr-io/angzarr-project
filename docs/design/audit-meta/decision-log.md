@@ -10191,5 +10191,5 @@ open question below, its recommendation applied.
   §2.3, §6 and §6.1, `reason-keys.md` §10.78, the DLQ glossary page.
   14.91, 14.163, 14.168, 14.172 and 14.173 marked amended. Scenarios
   proposed, not yet in the features
-  (`audit-meta/proposed-scenarios-14.174.md`, C-1302 to C-1309); none
-  rewritten or retired.
+  (`audit-meta/proposed-scenarios-14.174.md`, C-1302 to C-1309, and
+  C-0804 rewritten for the `requested` arm); none retired.
