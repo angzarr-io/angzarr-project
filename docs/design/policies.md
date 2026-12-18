@@ -42,8 +42,9 @@ a split event).
 **Meta-events.** A policy is handed every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
 that must tell its destination of one (a purge's tombstone, say) answers
-it with a command or a fact, each naming the meta-event as its cause and
-stamped with its correlation, like any output. One whose code names no
+it with a command or a fact, each naming the meta-event as its cause,
+like any output; the correlation such an output carries is open
+(decision 14.174 Q-H). One whose code names no
 arm for it has the generator's, which answers nothing.
 
 ## 2. What a policy sends

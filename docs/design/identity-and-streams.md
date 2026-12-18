@@ -122,6 +122,12 @@ e45bdfdf-d722-56c8-a4bd-35340c9c3c06; the same trigger in edition
 e2321e9e-d55a-5f48-bbe1-b09081c2e445; component "a,b:c" (name
 ...,1:7,5:a,b:c,1:0,) gives 27ccb6bf-e37e-54bd-b0f0-9eac56ff5f93.
 
+A process manager handed a purge's tombstone once per correlation
+(decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
+adds one netstring after the part, ns(the correlation as canonical
+lowercase text), so the outputs two instances send for one tombstone
+never share an id.
+
 The name never includes the handler's rules_version or anything else
 about its code, so a re-run reproduces the same ids (§7.4).
 

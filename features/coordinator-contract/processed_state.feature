@@ -98,14 +98,16 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     And order "order-1" in main still holds events at sequences 0 to 1
 
   @C-1312
-  Scenario: A process manager is handed a purged source stream's tombstone
-    # Decision 14.174: the tombstone reaches a process manager as any
-    # event, on the purge's correlation; one that starts a workflow on a
-    # purge records what it decides.
-    Given a process manager "Fulfillment" that handles "order" events and starts an instance on a purge
+  Scenario: A process manager is handed a purged stream's tombstone on each workflow that took part in it
+    # Decision 14.174 Q-G: a process manager records each event on the
+    # instance its correlation names, so the tombstone reaches it once per
+    # correlation the purged events carried, each on that workflow.
+    Given a process manager "Fulfillment" that handles "order" events
+    And order "order-1" holds events of two fulfillments, each with its own correlation and instance of "Fulfillment"
     When order "order-1" is purged
-    Then "Fulfillment" is handed the tombstone of order "order-1"
-    And an instance of "Fulfillment" on the purge's correlation records what it decided
+    Then the tombstone of order "order-1" records both correlations
+    And each of the two instances of "Fulfillment" is handed the tombstone once, and records what it decided
+    And no new instance of "Fulfillment" is started for the purge
 
   @C-1313
   Scenario: A reactor is handed a purged source stream's tombstone, under its verdict

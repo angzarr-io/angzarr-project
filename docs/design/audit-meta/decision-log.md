@@ -10223,16 +10223,55 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     consecutive events of the stream are available. Why: business code
     relies on no grouping, so a bound would regulate nothing it can
     observe.
-  - **Q-G. The tombstone's correlation: the purge's.** A purge's write
-    stamps the tombstone with meta like any write, its correlation the
-    purge's (the caller's, minted when unset). Why: a policy's output
-    takes its trigger's correlation and a process manager's instance is
-    keyed by it, and a purge is a write like another (14.68); a process
-    manager reacting to purges sees each purge as a workflow of its own,
-    started only if it declares `StreamClosed` among its starting types.
-    Not a correlation derived from the tombstone's EventRef for its
-    outputs alone, because the tombstone would stay the one event with
-    no meta.
+  - **Q-G. The tombstone reaches a process manager once per correlation
+    in the purged stream** (the owner's ruling, 2026-12-18, "Delivered
+    once per correlation in S"). A process manager records each event on
+    the instance its correlation names (14.168), and a purged stream's
+    events may carry several correlations, the flows it took part in;
+    the purge's own correlation would land the tombstone on a new, empty
+    instance, never on the workflows holding the reference. So a purge
+    records on its tombstone the DISTINCT correlations of the events it
+    deletes (`StreamClosed.correlations`, additive), and a process
+    manager is handed the tombstone once per recorded correlation, each
+    a RecordTrigger on that correlation's instance through the normal
+    recast; a correlation with no instance follows the start rule. A
+    policy, a projector and a reactor are handed it once. Draft
+    mechanics, for the owner's review with it: each delivery is a book
+    of its own, written one instance at a time in the recorded order,
+    the position past the tombstone in the last one's write; a delivery
+    handed again after its write is answered DUPLICATE by the instance's
+    stream holding an event the tombstone caused (one that decided
+    nothing is decided again); its outputs' reaction-id name holds the
+    correlation beside the tombstone (`identity-and-streams.md` §3.2),
+    so two instances' outputs never deduplicate as each other's. The
+    tombstone's own meta is the purge's write's.
+- **Open (not ruled; the draft takes the recommended side).**
+  - **Q-H. The correlation of a policy's or a reactor's output caused by
+    the tombstone.** Handed once, its outputs need one correlation, and a
+    policy's or reactor's output takes its trigger's. (a) The purge's
+    own, the tombstone's meta (the draft): a purge is a new cause, not a
+    step of any flow it deleted, and the tombstone's `correlations` still
+    trace it to them. (b) One output set per recorded correlation: the
+    policy or reactor called once per correlation, as a process manager
+    is, each output set stamped with its correlation; it keeps each flow's
+    correlation on what follows, at the cost of N calls and, for a
+    reactor, N verdicts and effects. (c) Business code names, per output,
+    one of the tombstone's correlations: a new `Output` field.
+    Recommendation: (a), until a policy or reactor needs a flow's
+    correlation, then (b) over (c), since (b) adds no field and matches
+    the process manager.
+  - **Q-I. How an EditionEnded reaches a process manager.** It is on the
+    meta-event list and carries EndEdition's meta, so it meets the same
+    problem: EndEdition's correlation names no workflow. (a) EndEdition
+    records on each stream's EditionEnded the distinct correlations of
+    that stream's own events in the edition (since its fork; a new
+    `EditionEnded.correlations`, additive), and a process manager is
+    handed it once per correlation, exactly as the tombstone (the
+    draft's proposal; not yet in the protos). (b) It reaches a process
+    manager on EndEdition's correlation, starting an instance only if
+    the PM declares it starting. Recommendation: (a): the workflows
+    running in the edition are the ones that must learn it is over, and
+    one rule for both meta-events.
 - Rulings this disturbs: 14.78 and 14.118 (a policy and a projector are
   handed a book only when they declare one; Q-A's default); 14.168 and
   the owner's ruling of 2026-12-10 (a process manager's recorded fact
@@ -10283,6 +10322,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   `event-receivers.md` §2.2 (new, the meta-event list),
   `edition-meta-events.md` §3 and §4, `policies.md` §1,
   `process-managers.md` §1, `reactors.md` §2, `types.proto`'s
-  `StreamClosed` comment (Q-G). The command ids: `identity-and-streams.md`
+  `StreamClosed` comment and `StreamClosed.correlations` (2, additive;
+  Q-G), `process-managers.md` §1 and `identity-and-streams.md` §3.2
+  (Q-G). The command ids: `identity-and-streams.md`
   §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,
   `backlog.md`, `audit-meta-followups.md`.
