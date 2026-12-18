@@ -5881,6 +5881,8 @@ an inclusive sequence.** The owner's review round 9, 2026-11-02.
 
 > **Amended by 14.129 (ruled 2026-12-09):** editions END, never deleted: `EditionEnded` is written into each fork, and the admin RPC is `EndEdition`.
 
+> **Amended (the owner's rulings, 2026-12-18):** every admin call answers the spec's messages, angzarr-embedded's internal admin API included, so `DlqAdminService`'s messages carry all the API answers. `DeadLetterReplay.why` gains the arm `google.protobuf.Any transport = 9`, the letter's why's transport arm (14.107): a failed replay's why is the why of the letter it raised again, which may be a transport's. `StoredDeadLetter` gains `root = 13` (`io.angzarr.v1.UUID`, the stream's root beside `aggregate`), `optional uint64 sequence = 14` (the event the letter is about; unset for a letter about an input, which its payload's `command_id` or `fact_id` places) and `parks = 15` (`io.angzarr.v1.Cover`, the stream the letter parks while it is in that stream's park mark; unset when it parks none; 14.168). Why: an embedded admin answering Rust copies of these messages (a replay whose why had no arm in the spec, a kept letter carrying its root, place and park the spec did not) is a second wire, which the rule that every binary communication is gRPC in the spec forbids; the copies are deleted. A release's catch-up is no part of an answer: the release runs, and what it hands is the handler's, not the call's. Consequences: `dlq_admin.proto`, additive; `dlq-admin.md` §2 and §4. No scenario added, rewritten or retired.
+
 **14.107 Explicit forks only; deletion by enumeration; one why
 for a transport; minimal envelopes.** The owner's review round 10,
 2026-11-02.
