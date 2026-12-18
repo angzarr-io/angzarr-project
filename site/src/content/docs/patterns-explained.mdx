@@ -104,7 +104,7 @@ History is never deleted. It is:
 
 - **ended**: an edition is ended by an `EditionEnded` event on each of its streams, and its history stays readable;
 - **superseded**: a compensating event records the correction (`FundsRefunded`, not a removed `FundsCharged`);
-- **shredded**: personal data is encrypted with a key per data subject, and destroying the key forgets that person's data in every stream at once. Crypto-shredding is angzarr's approach to erasure requests (GDPR); it is planned, and lands before any deployment stores personal data (see the [Roadmap](/roadmap)).
+- **shredded**: a person's data lives in their own aggregate, its events encrypted with that aggregate's keys, and destroying the keys forgets the person; everything else refers to them by the aggregate's id, never by a copy. Crypto-shredding is angzarr's approach to erasure requests (GDPR); it is planned, and lands before any deployment stores personal data (see the [Roadmap](/roadmap)).
 
 Purge is an operator's data-cleanup tool, absent from the default build; it is not part of the event model.
 

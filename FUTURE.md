@@ -230,5 +230,5 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Catch-up subscriptions:** the `Watch` port.
 - **Projection rebuilds:** `Purge` and resume by position.
 - **Compensation:** the refusal path, as described above.
-- **Forgetting personal data:** crypto-shredding, decision 14.178 (draft;
+- **Forgetting personal data:** crypto-shredding an aggregate, decisions 14.115 and 14.178 (drafts;
   `docs/design/personal-data.md`).

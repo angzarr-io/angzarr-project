@@ -9982,213 +9982,173 @@ each an open question below, its recommendation applied.
   (`reactor_delivery.feature`, new) and C-1297 to C-1301
   (`ingester_delivery.feature`, new); none rewritten or retired.
 
-**14.178 Crypto-shredding: forgetting personal data independently of
-purge (draft).** The owner's rulings, 2026-12-18, promoting FUTURE.md's
-"Forgetting personal data" and P5 and P6 of 14.138 ("crypto-shredding is
-the erasure approach, to land before personal data is stored"). Design:
-[personal-data.md](../personal-data.md). (14.174 to 14.177 are on their
-own branches; 14.177 is ending one stream.) The rest of this entry is the
-rulings as relayed, then the draft's normative text and its open
-questions; where a scenario needs a side, the draft takes the recommended
-one. No proto is written: the messages, options and keys named are
-proposals, written once the open questions that shape them are ruled.
+**14.178 Shredding an aggregate: the request, readers, derived copies and
+the modelling rule, over the claim check (draft).** The owner's rulings,
+2026-12-18, promoting FUTURE.md's "Forgetting personal data" and P5 and P6
+of 14.138 ("crypto-shredding is the erasure approach, to land before
+personal data is stored"). Builds on 14.115 (the claim check and its
+encryption layer, a draft on branch `spec/claim-check-shred`, not yet on
+main). Design: [personal-data.md](../personal-data.md). (14.174 to 14.177
+are on their own branches; 14.177 is ending one stream.) No proto is
+written: the messages, fields and keys named are proposals; where a
+scenario needs a side, the draft takes the recommended one.
 
-- **Three operations, separate (the ruling).** ENDING one stream
-  (14.177) appends `EditionEnded`, keeps the events, and works in the
-  plain build. PURGE is feature-gated, deletes events and appends
-  `StreamClosed`. CRYPTO-SHREDDING destroys one data subject's key. Each
-  is independent of the others; shredding works in the default (no-purge)
-  build.
-- **Correlation (the ruling).** The purge's correlation follows
-  identity-and-streams.md §6.2; a caller-supplied erasure-request id is
-  kept. A shred's correlation is the caller's when supplied, otherwise set
-  by the coordinator as a client command's is; the erasure-request id is
-  kept verbatim on the shred record, in the answer and in the security
-  log, and a purge made for the same erasure takes the same correlation.
-- **Personal fields.** A field option `(io.angzarr.v1.personal) = {
-  subject: "<field>" }` (proposed FieldOptions 50113) on a field of an
-  event, a declared state, a command or a fact. `subject` names a sibling
-  `io.angzarr.v1.UUID` field holding the subject id, or is empty for the
-  stream's root (a generation error on a process manager, whose root is a
-  correlation). One subject per field. Marking reaches forward only: pages
-  written before the mark stay in the clear. The generator emits a field
-  map into the descriptor; no client library carries cryptography or
-  holds a key.
-- **Subjects.** A subject id is an opaque UUID, never derived from the
-  person's data. Roots, correlation ids, input ids, `external_id`s and
-  edition names are identifiers, kept in the clear and surviving a shred;
-  keeping personal data out of them is the application's modeling rule
-  (12.3).
-- **Sealing builds on angzarr-sealed** (crates/angzarr-sealed in the code
-  repository, unused until now): a `DataKey` per subject
-  (ChaCha20-Poly1305, random 96-bit nonce, key id, algorithm and data as
-  associated data); the data key kept as a `WrappedKey` under a host's
-  key-encryption key in a mutable key store, never in a stream; its test
-  that shredding the wrapped record leaves the value unrecoverable is the
-  property. The associated data binds a value to its type URL, field path,
-  subject and page. The field is cleared in the payload and its sealed
-  value kept beside it, keyed by path (proposed `EventPage.sealed`,
-  `Snapshot.sealed`, `CommandPage.sealed`). The HPKE half of the crate is
-  not used.
-- **Reading.** `ACTIVE` opens; `SHREDDED` hands the field's default and
-  its path in the page's erased list (proposed `EventPage.erased`;
-  `is_erased(page, path)` in each client library), so erased is told from
-  never set; NO RECORD is an error (proposed
-  `ANGZARR_REASON_SUBJECT_KEY_MISSING`), never an erasure, so a lost key
-  store cannot forget everyone silently; an unreachable key store is
-  UNAVAILABLE (proposed `ANGZARR_REASON_KEY_STORE_UNAVAILABLE`). An
-  upcaster is handed the opened payload and its erased paths and answers
-  its output's; a field filled from an erased one is erased.
-- **The key store is a host port in angzarr-ports** (one trait for a
-  host-given capability): seal-key create-if-absent, open-key by id,
-  idempotent shred (a subject never seen is recorded shredded), state;
-  with a conformance suite. Not in the event store's database (its backups
-  would undo a shred). One key store for every edition. A coordinator's
-  key cache is bounded by the host's clock and dropped at the shred
-  notice.
-- **The shred.** An admin operation (proposed
-  `PersonalDataAdminService.ShredSubject`, permission `shred-subject`;
-  `GetSubject`, `read-subjects`), served by every runtime that seals and
-  by angzarr-embedded's internal admin API. It takes the subject, an
-  optional erasure-request id and an optional correlation id, and answers
-  SHREDDED or ALREADY_SHREDDED, `had_key` and the record's time.
-  INVALID_ARGUMENT, PERMISSION_DENIED (status alone) or UNAVAILABLE (call
-  again); OK only once the key is destroyed. Who asked goes to the
-  security log with the subject id and erasure-request id, never to the
-  data. Nothing is deleted, ended or purged.
-- **Derived copies.** Snapshots, process manager events and state, and
-  commands and facts wherever the framework keeps them (outbox, dead
-  letters) seal their personal fields too. Read models, outside sinks and
-  unmarked derived state are the application's: the shred record is their
-  notice.
-- **Interactions.** Purge deletes sealed fields with their events and
-  leaves the key; a shred deletes nothing; an erasure wanting both makes
-  both calls. Ending is unaffected. Store transfer moves sealed fields as
-  stored and no key; a target without the keys reads KEY_MISSING, never
-  erased. Rows cross a proto generation as any field (14.130).
+- **The shred unit is the aggregate (the ruling).** 14.115 stands: one
+  set of keys per aggregate, the whole payload of a `claimed` event sealed
+  out of line, XChaCha20-Poly1305, no elliptic-curve cryptography (the
+  owner's rulings, 2026-12-07/08). A shred erases one aggregate, `(domain,
+  root)`, in every edition. Not per data subject and per field (a
+  `(personal)` field option and subject ids), because the owner ruled the
+  aggregate the unit.
+- **Three operations, separate (the ruling).** ENDING one stream (14.177)
+  appends `EditionEnded`, keeps the events, and works in the plain build.
+  PURGE is feature-gated, deletes events and appends `StreamClosed`.
+  SHREDDING destroys an aggregate's keys and appends `Shredded`. Each is
+  independent; shredding works in the default (no-purge) build.
+- **PII lives in its person's aggregate (the ruling: normative modelling
+  guidance).** A person's personal data lives in that person's own
+  aggregate, the one whose keys a shred destroys, in `claimed` event
+  types. Other aggregates, process managers, commands and facts sent
+  elsewhere, read-model keys and integration events refer to the person by
+  root id, never by copying PII. The person's root is minted, never
+  derived from their data. This rule is what makes a per-aggregate key
+  sufficient. Stated in `personal-data.md` §2 and the developer guide
+  (`docs/guide/state-and-conflicts.md` §11).
+- **The accepted cost (the ruling).** A person whose data sits in a
+  stream shared with others cannot be erased without erasing that whole
+  stream; keeping each person's data in their own aggregate is the
+  application's modelling concern.
+- **The shred request.** Proposed `StreamAdminService.Shred`, permission
+  `shred-stream`, on the aggregate's own coordinator; angzarr-embedded's
+  internal admin API. It takes aggregate and root (an edition named is
+  INVALID_ARGUMENT: the keys cover every edition), an optional
+  erasure-request id and an optional correlation id; it answers SHREDDED
+  or ALREADY_SHREDDED with the tombstone's EventRef. 14.115's order; OK
+  once the tombstone is appended and the keys destroyed; idempotent.
+  NOT_FOUND for no stream; FAILED_PRECONDITION for a nil-protected domain
+  (proposed `ANGZARR_REASON_SHRED_UNPROTECTED`, the key 14.115 left to the
+  surface), nothing written; UNAVAILABLE (store or proposed
+  `ANGZARR_REASON_KEY_STORE_UNAVAILABLE`), call again. Who asked goes to
+  the security log with the cover and the erasure-request id, never to the
+  data.
+- **Correlation (the ruling).** Follows identity-and-streams.md §6.2: the
+  tombstone's correlation is the caller's when supplied, else set by the
+  coordinator as a client command's. The caller's erasure-request id is
+  kept: on the tombstone, in the answer and in the security log. A purge
+  made for the same erasure takes the same correlation.
+- **Readers.** Claimed pages are passed over (14.115), never handed to
+  business code or an upcaster; the tombstone is handed to every event
+  handler following the stream, in order, as `EditionEnded` is; clear
+  pages stay readable; no input is taken again.
+- **Derived copies.** Snapshots (`claimed_state`) are dropped by the
+  snapshot store at the tombstone. Process manager streams are rooted at a
+  correlation and are not reached; under the rule they hold the root, not
+  a copy. The outbox entries and dead letters bound for the aggregate are
+  removed (14.115); another component's dead letter naming the root is
+  kept. The state cache drops the aggregate. Read models drop the rows
+  keyed by the root on the tombstone, in the commit with their position.
+- **The key store port** is one trait in angzarr-ports (a host-given
+  capability, the IoC rule), per aggregate: create-if-absent, a data-key
+  version, the digest key, an idempotent shred, state; a conformance suite;
+  never in the event store's database; the key-encryption key the host's.
+- **Interactions.** Purge deletes events and destroys no key; a shred
+  deletes no event and is terminal; an erasure wanting both makes both
+  calls under one correlation. An ended stream may be shredded; a shred
+  ends nothing. Store transfer moves claim checks and tombstones, never a
+  key; a target without the keys reads `Pending(KeyMissing)`, never
+  shredded.
 - **Open questions (not ruled; the draft takes the recommended side).**
-  - **Q1. Where sealing happens.** (a) The store boundary, shared Rust
-    wrapping every store (FUTURE.md's sketch): handlers see plaintext,
-    one implementation; but the bus, the gRPC hops and anything read
-    before the store carry plaintext. (b) The coordinator: seals after
-    business code answers, opens after the load, before business code,
-    an upcaster or a delivery; the store, bus, outbox and dead letters
-    hold only the sealed form; it is the one place in every runtime
-    (14.168). (c) The client library: keys in every language, six
-    implementations. Recommendation: (b). Cost: every delivery opens
-    (a key cache), and the coordinator holds keys in memory; the store
-    and its conformance suite are unchanged.
-  - **Q2. The shred record.** (a) A framework meta-event `SubjectShredded
-    { erasure_request_id }` in a framework stream rooted at the subject,
-    appended before the key is destroyed: the commit point, the notice for
-    caches and projectors, and what re-shreds a restored key store (the
-    unpushed claim-check draft's "the tombstone is authoritative",
-    per subject). (b) The key store alone: no record, no notice, a
-    restored key store resurrects the subject. (c) The security log only:
-    not data, so no component can follow it. Recommendation: (a). Cost: a
-    framework stream kind and a third meta-event arm (`MetaEvent` 3), and
-    a crash between the append and the destroy completed by the record's
-    handler.
-  - **Q3. A value for a shredded subject.** (a) Refused, FAILED_PRECONDITION
-    `ANGZARR_REASON_SUBJECT_SHREDDED`: a returning person is a new subject
-    id. (b) A new key generation: the old data stays erased, the new is
-    readable. (c) Stored in the clear. Recommendation: (a): an erased
-    subject never quietly gains data again. Cost: an application mints a
-    new subject id for a returning person; a command answering a personal
-    field for a shredded subject fails rather than being recorded.
-  - **Q4. The erased-field marker.** (a) A list of erased paths on the
-    page handed to business code. (b) Axon's per-field replacement value
-    in the option. (c) Both. Recommendation: (a). Cost: every client
-    library reads one more list and offers `is_erased`; a replacement can
-    be added later as a client-side default.
-  - **Q5. A snapshot holding a shredded subject's field.** (a) Not used:
-    the stream folds from its start and the next snapshot replaces it.
-    (b) Used as opened, erased fields at their defaults. (c) The shred
-    deletes such snapshots. Recommendation: (a): a state value derived
-    from the erased field is recomputed by the fold, never kept. Cost: one
-    full fold per affected stream after a shred; (c) needs an index from
-    subject to snapshots.
-  - **Q6. Read models.** (a) A projector declaring `forgets_subjects` is
-    handed each `SubjectShredded` in order and drops the subject's rows
-    in the commit with its position (the tombstone-as-notice shape 14.172
-    reviews for purge). (b) A `Forget(subject)` callback, out of order,
-    lost on a crash unless outboxed. (c) Rebuild only. Recommendation:
-    (a). Cost: a declaration and a delivery path for one framework stream;
-    a projector not declaring it keeps plaintext until rebuilt.
-  - **Q7. Searching by a personal field.** (a) A read model's lookup,
-    forgotten on the notice. (b) A blind index, HMAC-SHA-256 of the
-    normalised value under a deployment key, which may live in events.
-    (c) Not supported. Recommendation: (a), with (b) only as a later
-    opt-in. Cost: a lookup is eventually consistent; set-based uniqueness
-    by email goes through a reservation (FUTURE.md, set-based validation).
-  - **Q8. Personal data in derived roots.** `compute_root("player",
+  - **Q1. Sequencing with 14.115.** (a) Merge 14.115 first (after it is
+    brought up to main), and land 14.178 as its amendment. (b) 14.178
+    stands alone, restating what it needs of 14.115. (c) Fold both into one
+    decision. Recommendation: (a): 14.178 cites 14.115 throughout and is
+    meaningless without it. Cost: the claim-check branch, local to one
+    clone and 199 commits behind main, collides with main and must be
+    merged forward and renumbered before it can land: `MetaEvent` field 2
+    (`Shredded`; main's `EditionEnded` holds 2), `ANGZARR_REASON_` 42 to
+    44 (main's dead-letter keys hold them), FieldOptions 50112 (`claimed`;
+    main's `root` holds it), and `docs/design/reason-keys.md` §10.24 to
+    §10.26.
+  - **Q2. Where the shred is served.** (a) `StreamAdminService.Shred` on
+    the aggregate's coordinator, which owns its events and appends the
+    tombstone. (b) A service of its own (a `ShredAdminService`) beside it.
+    (c) A command to the aggregate. Recommendation: (a). Cost: one more
+    method and permission on an existing service; (c) is refused because a
+    shred is an operator's act, never business code's, and must work on an
+    aggregate whose handler refuses everything.
+  - **Q3. The erasure-request id on the tombstone.** (a) A field of
+    `Shredded` (`erasure_request_id`), kept with the data. (b) The security
+    log and the answer only. Recommendation: (a): a restored key store
+    re-shredded from the tombstone can be traced to its request. Cost: the
+    caller must not put PII in it (a ticket number, not a name).
+  - **Q4. Clear event types of a person's aggregate.** (a) A domain-level
+    declaration (`claims_all`) that claims every event type and the
+    snapshots. (b) Per type, as 14.115 has it, the author choosing.
+    Recommendation: (a) for a person's aggregate. Cost: every payload of
+    the domain is a blob read; (b) leaves a mis-declared type readable
+    after a shred.
+  - **Q5. Enforcing the PII rule.** (a) Guidance and an LLM review prompt
+    only, as P1 is held. (b) A generator check: a type a claimed event
+    carries (a message type of its fields) is named by no other
+    aggregate's events, state, commands or facts, and by no process
+    manager's state. (c) A field mark (`(personal)`, no cryptography) and a
+    check that a marked field appears only in one aggregate's claimed
+    types, never in a `(root)` field, another component's message or a
+    process manager's state. Recommendation: (a) now, (c) as a later
+    opt-in lint. Cost: (a) relies on review; (b) catches only copies of
+    whole message types, never a copied string; (c) adds an option and
+    checks only what is marked.
+  - **Q6. sealed.proto into the spec.** angzarr-sealed's protos live in
+    the crate (`io.angzarr.sealed.v1`: HPKE `Sealed`, `WrappedKey`,
+    ChaCha20-Poly1305 with 96-bit nonces); 14.115 puts `ClaimCheck` in the
+    spec but leaves the blob body (`key_version`, nonce, ciphertext) and
+    the key record unspecified. (a) The blob body and the wrapped key
+    record become spec messages in `io.angzarr.v1`, symmetric XChaCha20
+    per 14.115, the HPKE fields dropped. (b) Both stay crate-private
+    formats. Recommendation: (a): a blob or a key store backup is read by
+    every implementation and crosses a proto generation. Cost: angzarr-sealed
+    is rewritten to the generated messages and the 192-bit nonce (task
+    pesky-commerce), and ring has no XChaCha20, so a new dependency.
+  - **Q7. The key store port's currency.** (a) Plain keys: wrapping, a
+    KMS's data-key generation or a vault inside the host's implementation,
+    angzarr-sealed's `wrap`/`unwrap` the reference. (b) Wrapped records,
+    angzarr wrapping under a host-given KEK. Recommendation: (a): the host
+    owns credentials and a KMS may never expose its KEK. Cost: each key
+    store implementation owns its wrapping and its shred's completeness.
+  - **Q8. Roots derived from PII.** `compute_root("player",
     "alice@example.com")` is an unkeyed UUIDv5 anyone can recompute from a
-    guessed email; the root is in every cover, position and dead letter and
-    survives both a shred and a purge: pseudonymous personal data under
-    GDPR Recital 26. (a) Forbid: `(root)` and `(personal)` on one field
-    fail generation, and natural-key lookups go through a read model to an
-    opaque subject id. (b) Keyed derivation: HMAC-SHA-256 under a host's
-    root key in place of UUIDv5 for a field marked so; unconfirmable
-    without the key, but roots become deployment-specific (a client
-    library cannot compute one offline, a transfer carries the key) and
-    the deployment can still confirm. (c) Document it only.
-    Recommendation: (a) now; (b) only if a natural-key root is wanted
-    later. Cost: (a) gives up typed roots from an email, and the generator
-    cannot see a personal value in an unmarked root field.
-  - **Q9. sealed.proto into the spec.** It lives in the crate
-    (`io.angzarr.sealed.v1`), while the project's rule is that messages are
-    spec `.proto` files, and a sealed value would sit on every stored page
-    every language decodes. (a) Move `Sealed` (its data-key form) into
-    `io.angzarr.v1` as the stored form, and `WrappedKey` beside it for key
-    store exports; drop the HPKE fields (`Kem`, `Kdf`,
-    `encapsulated_key`). (b) Move both whole. (c) Keep both in the crate.
-    Recommendation: (a). The owner's 2026-12-08 rulings in the unpushed
-    claim-check draft (task earthen-emerald) say no ECC, and task
-    pesky-commerce plans angzarr-sealed symmetric-only; the shred path
-    uses only the symmetric half. Cost: a wire addition to core and a
-    rewrite of the crate to the generated message.
-  - **Q10. The unpushed claim-check draft (14.115, branch
-    spec/claim-check-shred, a local clone only).** It shreds per
-    aggregate, whole payloads out of line in a blob store, XChaCha20 with
-    a per-aggregate key and a keyed digest. (a) This decision is the
-    erasure mechanism (per subject, per field, inline); claim-check's
-    layer 1 (large payloads) stays its own matter and its layer 2 is
-    dropped. (b) Both, field-level for persons and payload-level for
-    aggregates. (c) Claim-check's per-aggregate shred instead. Recommendation:
-    (a): a person's data crosses streams, and GDPR erasure is per person.
-    Cost: the two drafts' tombstone and typed-read work is reconciled into
-    one; the cipher stays angzarr-sealed's ChaCha20-Poly1305, its 2^32
-    values per key far above one subject's.
-  - **Q11. The key store port's currency.** (a) It speaks data keys:
-    wrapping, a KMS's data-key generation or a vault is inside the host's
-    implementation, angzarr-sealed's `wrap`/`unwrap` the reference one.
-    (b) It stores `WrappedKey` records and angzarr wraps them under a
-    host-given KEK. Recommendation: (a): the host owns credentials and a
-    KMS may never expose the KEK. Cost: each key store implementation
-    owns its wrapping and its shred's completeness.
-- **Why.** A value stored in the clear in an immutable stream can never be
-  erased without rewriting history; one sealed under a key that can be
-  destroyed can, everywhere at once, and because the shred is recorded in
-  the stream, a restored backup cannot undo it.
-- **Cost.** A key store the host runs and backs up apart from the event
-  store; a key lookup and an AEAD per personal field on every write and
-  read; plaintext copies outside the store (read models, sinks, unmarked
-  state) are the application's to forget; personal data in identifiers
-  survives (Q8).
-- **Aligns with:** Axon Data Protection's `@PersonalData` and
-  `@DataSubjectId`
-  (https://docs.axoniq.io/axon-framework-reference/5.1/data-protection/annotations/),
-  Verraes' Forgettable Payloads
-  (https://verraes.net/2019/05/eventsourcing-patterns-forgettable-payloads/);
-  diverges from Marten's masking
-  (https://martendb.io/events/protection.html), which rewrites stored
-  events.
+    guessed email; it is the root the rule copies everywhere, and it
+    survives a shred and a purge: pseudonymous personal data under GDPR
+    Recital 26. The rule already forbids it (a person's root is minted).
+    (a) Guidance only. (b) A generator error for a `(root)` field in a
+    person's aggregate's commands and facts, which needs to know which
+    aggregates hold PII (Q4's declaration or Q5's mark). (c) Keyed
+    derivation (HMAC-SHA-256 under a host key) for such roots.
+    Recommendation: (a) now, (b) once Q4 or Q5 gives the generator the
+    knowledge; not (c). Cost: (a) relies on review; (b) gives up typed
+    roots from an email in a person's aggregate; (c) makes roots
+    deployment-specific (no client library computes one offline, a
+    transfer carries the key) and the deployment can still confirm a
+    guess.
+- **Why.** A payload stored in the clear in an immutable stream can never
+  be erased; one sealed under an aggregate's destroyable keys can, and when
+  a person's data lives only in their own aggregate, that aggregate's shred
+  forgets the person.
+- **Cost.** The modelling rule and its accepted cost (above); a key store
+  the host runs and backs up apart from the event store; the cost of
+  14.115 (a blob read and a decryption per claimed page); plaintext copies
+  outside the store are the application's to forget.
+- **Aligns with:** Verraes' Forgettable Payloads
+  (https://verraes.net/2019/05/eventsourcing-patterns-forgettable-payloads/),
+  encrypted; Axon Data Protection
+  (https://docs.axoniq.io/axon-framework-reference/5.1/data-protection/annotations/)
+  in destroying a key to forget, diverging in keying per aggregate rather
+  than per subject field; diverges from Marten's masking
+  (https://martendb.io/events/protection.html), which rewrites events.
 - Consequences in the spec: `personal-data.md` (new);
-  `identity-and-streams.md` §8; FUTURE.md (the section removed, now
-  this). Proposed, not written: `options.proto` (`personal`, 50113),
-  `types.proto` (`SealedField`, `EventPage.sealed` and `.erased`,
-  `Snapshot.sealed`, `CommandPage.sealed`, `MetaEvent.subject_shredded`,
-  `SubjectShredded`), a `PersonalDataAdminService`, the descriptor's field
-  map, `ProjectorDecl.forgets_subjects`, three reason keys. Scenarios
-  C-1350 to C-1362 (`personal_data.feature`, new); none rewritten or
-  retired.
+  `identity-and-streams.md` §8; `docs/guide/state-and-conflicts.md` §11
+  (new); the site's patterns page and event-store glossary entry; FUTURE.md
+  (the section removed). Proposed, not written: `StreamAdminService.Shred`
+  and its messages, `Shredded.erasure_request_id`, two reason keys.
+  Scenarios C-1350 to C-1357 (`shred_request.feature`, new); none
+  rewritten or retired.

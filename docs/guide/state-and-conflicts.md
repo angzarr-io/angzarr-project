@@ -27,7 +27,8 @@ Where this guide and those disagree, they win. Report the disagreement.
 **Status.** This describes the spec as ruled on 2026-12-09 (decision log
 entries 14.84, 14.85, 14.94, 14.104, 14.109, 14.119, 14.120, 14.122 and
 14.124, in `docs/design/audit-meta/decision-log.md`); §10 describes the
-owner's CQRS principles rulings of 2026-12-10 (P1).
+owner's CQRS principles rulings of 2026-12-10 (P1); §11 the owner's
+ruling of 2026-12-18 on personal data (decision 14.178, draft).
 
 ## Contents
 
@@ -41,6 +42,7 @@ owner's CQRS principles rulings of 2026-12-10 (P1).
 8. [Versioning commands](#8-versioning-commands)
 9. [Re-running event handlers](#9-re-running-event-handlers)
 10. [What an event carries: intent plus result](#10-what-an-event-carries-intent-plus-result)
+11. [Personal data lives in its person's aggregate](#11-personal-data-lives-in-its-persons-aggregate)
 
 ## 1. What your handler is handed
 
@@ -432,3 +434,32 @@ Output, per event, the fields to add or remove, with one line of reason.
 Review the answer as you would a colleague's: a missing result makes a
 consumer remember every event it applied; an extra field couples every
 consumer to state the event did not change.
+
+## 11. Personal data lives in its person's aggregate
+
+A person's personal data (name, email, address) lives in that person's own
+aggregate, and only there:
+
+- the person's aggregate records it in event types declared `claimed`, so
+  the payloads are stored encrypted under that aggregate's keys;
+- every other aggregate, process manager, command or fact sent elsewhere,
+  read-model key and integration event refers to the person by the
+  aggregate's root, never by a copy of the data (`PlayerSeated { player }`,
+  not `PlayerSeated { player, email }`);
+- the person's aggregate is rooted at a minted UUID, never at
+  `compute_root` of their email or any other personal value: the root is
+  copied everywhere, survives a shred, and anyone could recompute it from
+  a guess.
+
+**Why.** An erasure request is met by shredding the person's aggregate:
+its keys are destroyed and its claimed payloads can never be read again,
+while no event is deleted. That forgets the person only if every copy of
+their data was under those keys. A copy elsewhere survives the shred.
+
+**The cost.** A stream that holds two people's data (a conversation, a
+joint account whose events name both) cannot forget one of them without
+the other. Model it as two people's aggregates and a shared stream that
+holds their roots.
+
+**How it is held.** By review, as §10 is. The normative text is
+`docs/design/personal-data.md` §2.

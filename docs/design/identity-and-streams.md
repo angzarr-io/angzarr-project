@@ -543,8 +543,10 @@ owned by the deployment. Events record why and under which rules
 event store keeps personal data out of immutable history, so erasing or
 rotating it never rewrites an event (decision 12.3).
 
-Personal data that must be stored is a personal field, sealed under its
-data subject's key and forgotten by destroying that key (decision 14.178,
-draft; [personal-data.md](personal-data.md)). Identifiers (roots,
-correlation ids, input ids, external ids) are never personal data: they
-stay in the clear and survive a shred.
+Personal data that must be stored lives in its person's own aggregate,
+in claimed events sealed under that aggregate's keys, and is forgotten by
+shredding the aggregate (decisions 14.115 and 14.178, drafts;
+[personal-data.md](personal-data.md)). Everything else refers to the
+person by root, and a person's root is minted, never derived from their
+data: identifiers (roots, correlation ids, input ids, external ids) stay
+in the clear and survive a shred.
