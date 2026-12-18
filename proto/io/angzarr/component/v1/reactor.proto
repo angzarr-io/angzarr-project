@@ -25,9 +25,10 @@ service ReactorService {
   // docs/design/reactors.md §3.
   rpc Verdict(VerdictRequest) returns (VerdictResponse);
 
-  // Run the effect for one trigger, answering the commands and facts it
-  // feeds back, each naming the trigger as its cause. Called only after a
-  // DELIVER verdict. docs/design/reactors.md §2 and §4.
+  // Run the effect for one trigger, a book of one event or more as the
+  // reactor declares (ReactorDecl.per_call), answering the commands and
+  // facts it feeds back, each naming its cause in the book. Called only
+  // with the events a verdict DELIVERs. docs/design/reactors.md §2 and §4.
   rpc React(ReactorTrigger) returns (ReactResponse);
 
   // Run the effect for one refusal of a command the reactor sent,
@@ -36,20 +37,24 @@ service ReactorService {
   rpc ReactToRefusal(ReactorRefusal) returns (ReactResponse);
 }
 
-// One trigger as a reactor is handed it: a book of the source stream
-// holding the one stored event (every part of it when an upcast split it),
-// and the trigger's stable key, which the effect may pass to an outside
-// system as its idempotency key. docs/design/reactors.md §2.
+// One trigger as a reactor is handed it: a book of consecutive events of
+// the source stream, one event or one or more as it declares
+// (ReactorDecl.per_call; decision 14.174), each whole (every part of it
+// when an upcast split it), and each event's stable key, which the effect
+// may pass to an outside system as its idempotency key.
+// docs/design/reactors.md §2.
 message ReactorTrigger {
   io.angzarr.v1.EventBook trigger = 1;
-  // UUIDv5 of (the trigger's stream, sequence and part, the reactor's
-  // name): docs/design/identity-and-streams.md §3.2's name with no index
-  // netstring. The same for every delivery of the trigger to this reactor.
-  io.angzarr.v1.UUID key = 2;
+  // One per event of the book, in its order: UUIDv5 of (the event's
+  // stream, sequence and part, the reactor's name),
+  // docs/design/identity-and-streams.md §3.2's name with no index
+  // netstring. The same for every delivery of the event to this reactor,
+  // however it is grouped.
+  repeated io.angzarr.v1.UUID keys = 2;
 }
 
 // One refusal as a reactor is handed it: the refusal of a command it sent,
-// and the refusal's stable key, as ReactorTrigger.key for a refusal:
+// and the refusal's stable key, as ReactorTrigger.keys' for a refusal:
 // docs/design/identity-and-streams.md §3.3's name with no index netstring.
 message ReactorRefusal {
   io.angzarr.v1.RefusedCommand refusal = 1;
@@ -65,14 +70,19 @@ message VerdictRequest {
   }
 }
 
-// What Verdict answers.
+// What Verdict answers. docs/design/reactors.md §3.
 message VerdictResponse {
-  // Required: an unset verdict is the reactor's bug
+  // One per event of the trigger's book, in its order, or one for a
+  // refusal: any SKIPs first, then any DELIVERs (decision 14.174). Another
+  // count, an unspecified verdict, or a DELIVER before a SKIP is the
+  // reactor's bug (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
+  repeated ReactorVerdict verdicts = 1;
+  // Only for the SKIPped: the outputs the verdict finds for the applied
+  // effect, each caused by a SKIPped event, sent under their usual reaction
+  // ids. They may differ from those the effect first fed back; whatever is
+  // already recorded is answered DUPLICATE (decision 14.173 Q6). One caused
+  // by an event not SKIPped is the reactor's bug
   // (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
-  ReactorVerdict verdict = 1;
-  // Only with SKIP: the outputs the applied effect feeds back, as React
-  // would answer them, sent under their usual reaction ids. Set with
-  // DELIVER, it is the reactor's bug (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
   repeated Output outputs = 2;
 }
 
@@ -83,10 +93,10 @@ message VerdictResponse {
 enum ReactorVerdict {
   // Never a verdict: answered, it is the reactor's bug.
   REACTOR_VERDICT_UNSPECIFIED = 0;
-  // The effect is not known to be applied: run it (React or
-  // ReactToRefusal).
+  // The effect is not known to be applied: run it (React, handed the
+  // DELIVERed events as its book, or ReactToRefusal).
   REACTOR_VERDICT_DELIVER = 1;
-  // The effect is already applied: do not run it; the trigger is handled,
-  // and VerdictResponse.outputs are sent.
+  // The effect is already applied: do not run it; the event (or refusal)
+  // is handled, and the VerdictResponse.outputs it causes are sent.
   REACTOR_VERDICT_SKIP = 2;
 }

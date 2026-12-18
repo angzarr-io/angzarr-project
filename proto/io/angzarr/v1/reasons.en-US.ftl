@@ -150,4 +150,4 @@ ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = { $component } keeps its own posi
 ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream }, not at { $expected } where the ask expected it
 ANGZARR_REASON_POSITION_DISCONTINUOUS = { $component } was handed sequence { $found } of { $stream } where { $expected } was due
 ANGZARR_REASON_POSITION_CONFLICT = { $component } already holds { $stream } at { $actual }, past { $expected } where its commit expected it
-ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdict { $verdict }, which is not DELIVER or SKIP, or is DELIVER with outputs: its effect was not run
+ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdicts { $verdict }: not one DELIVER or SKIP per event, SKIPs first, or an output of an event not skipped; no effect was run

@@ -65,6 +65,9 @@ message ProcessManagerDecl {
   repeated string sends = 3;
   // Its state message, as AggregateDecl.state (decision 14.170).
   string state = 4;
+  // What a call hands it: one event or a book (decision 14.174). Its book
+  // holds one instance's events. docs/design/component-options.md §16.
+  CallShape per_call = 5;
 }
 
 // A policy's declaration. Its sources are derived from the events it names
@@ -76,6 +79,9 @@ message PolicyDecl {
   // The fully-qualified names of the commands and facts, of its
   // destination, it may send (decision 14.126). docs/design/component-options.md §10.
   repeated string sends = 2;
+  // What a call hands it: one event or a book (decision 14.174).
+  // docs/design/component-options.md §16.
+  CallShape per_call = 3;
 }
 
 // A projector's declaration. Its sources are derived from the events it
@@ -94,6 +100,9 @@ message ProjectorDecl {
   // it (ProjectorService.Positions) wherever it needs one; unset, angzarr
   // tracks it (decision 14.172; docs/design/projectors.md §7).
   bool keeps_position = 2;
+  // What a call hands it: one event or a book (decision 14.174).
+  // docs/design/component-options.md §16.
+  CallShape per_call = 3;
 }
 
 // A reactor's declaration (decision 14.173). Its sources are derived from
@@ -109,6 +118,27 @@ message ReactorDecl {
   // Unset, the default, it answers ReactorService.Verdict before every
   // effect. docs/design/reactors.md §3.
   bool idempotent = 2;
+  // What a call hands it: one event or a book, a verdict per event of it
+  // (decision 14.174). docs/design/component-options.md §16.
+  CallShape per_call = 3;
+}
+
+// What one call hands an event handler (a policy, a projector, a process
+// manager, a reactor; decision 14.174): always a book of consecutive
+// events of one source stream, holding one event or one or more. Declared
+// on the kind's arm, copied into its descriptor; every coordinator honours
+// it the same way. docs/design/component-options.md §16;
+// docs/design/event-receivers.md §2.1.
+enum CallShape {
+  // Unset: one event. The generator never writes it into a descriptor; a
+  // coordinator reads it as CALL_SHAPE_EVENT.
+  CALL_SHAPE_UNSPECIFIED = 0;
+  // Every book it is handed holds one event (every part of it when an
+  // upcast split it); its generated handler takes one event.
+  CALL_SHAPE_EVENT = 1;
+  // A book holds one or more events, how many the coordinator's; its
+  // generated handler takes the book, and business code names each cause.
+  CALL_SHAPE_BOOK = 2;
 }
 
 // An ingester's declaration (decision 14.173). It names no events: an

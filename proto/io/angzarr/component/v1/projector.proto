@@ -36,8 +36,9 @@ service ProjectorService {
   rpc Advance(AdvanceRequest) returns (AdvanceResponse);
 }
 
-// What Project is handed: one stream's book of events, in order, upcast; no
-// cross-stream order.
+// What Project is handed: one stream's book of consecutive events, in
+// order, upcast: one event, or one or more, as the projector declares
+// (ProjectorDecl.per_call; decision 14.174); no cross-stream order.
 message ProjectRequest {
   io.angzarr.v1.EventBook events = 1;
   // Set when the book is a resequenced replay: one event below the

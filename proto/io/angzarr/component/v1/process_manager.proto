@@ -20,14 +20,17 @@ option ruby_package = "Angzarr::Component";
 // stream keeps the events the process manager decided, each caused by the
 // fact's trigger (EventCause). docs/design/process-managers.md.
 
-// The fact a process manager's coordinator records for one event of a
-// source stream it handles: a FactPage's payload, its provenance produced
-// (the trigger, the process manager's name, the trigger's depth + 1).
+// The fact a process manager's coordinator records for one book of a
+// source stream it handles, one event or one or more of one instance's, as
+// it declares (ProcessManagerDecl.per_call; decision 14.174): a FactPage's
+// payload, its provenance produced (the book's first event, the process
+// manager's name, that event's depth + 1).
 // docs/design/process-managers.md §1.
 message RecordTrigger {
-  // The source stream's book holding the one stored event, every part of
-  // it when an upcast split it, upcast. Its pages are the handed book that
-  // an output's cause names.
+  // The source stream's book: consecutive events of one instance, each
+  // whole (every part of it when an upcast split it), upcast; one event
+  // under CALL_SHAPE_EVENT. Its pages are the handed book that an output's
+  // cause, and an event's (Accepted.causes), names.
   io.angzarr.v1.EventBook trigger = 1;
 }
 

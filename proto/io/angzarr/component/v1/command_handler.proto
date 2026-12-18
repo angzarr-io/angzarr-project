@@ -89,4 +89,12 @@ message Accepted {
   // sends, so any output it answers is ANGZARR_REASON_UNDECLARED_OUTPUT.
   // docs/design/process-managers.md §2.
   repeated Output outputs = 3;
+  // Each event's cause, a process manager's only (decision 14.174): one
+  // per event, in order, each the sequence of an event of the book its
+  // recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), filled
+  // by the client library when the book holds one event. Unset, or not a
+  // page of that book: ANGZARR_REASON_CAUSE_NOT_IN_BOOK. An aggregate is
+  // handed no book: any cause it answers is that key too.
+  // docs/design/process-managers.md §2.
+  repeated io.angzarr.v1.Sequence causes = 4;
 }

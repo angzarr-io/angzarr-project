@@ -688,6 +688,9 @@ message ProcessManagerDescriptor {
   // (docs/design/component-options.md §4); any other event it answers is
   // ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146).
   repeated string events = 6;
+  // Copied from its declaration (ProcessManagerDecl.per_call), never
+  // unspecified (decision 14.174; docs/design/component-options.md §16).
+  CallShape per_call = 7;
 }
 
 // A policy's descriptor: its sources, its one destination, and what it
@@ -702,6 +705,9 @@ message PolicyDescriptor {
   string output_aggregate = 2;
   // As ProcessManagerDescriptor.sends.
   repeated string sends = 3;
+  // Copied from its declaration (PolicyDecl.per_call), never unspecified
+  // (decision 14.174; docs/design/component-options.md §16).
+  CallShape per_call = 4;
 }
 
 // A projector's descriptor: its sources.
@@ -719,6 +725,9 @@ message ProjectorDescriptor {
   // (ProjectorDecl.keeps_position): set, the coordinator keeps no position
   // for it and asks it (decision 14.172; docs/design/projectors.md §7).
   bool keeps_position = 3;
+  // Copied from its declaration (ProjectorDecl.per_call), never
+  // unspecified (decision 14.174; docs/design/component-options.md §16).
+  CallShape per_call = 4;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -736,6 +745,9 @@ message ReactorDescriptor {
   // DELIVER in ReactorService.Verdict's place and never calls it
   // (docs/design/reactors.md §3).
   bool idempotent = 3;
+  // Copied from its declaration (ReactorDecl.per_call), never unspecified
+  // (decision 14.174; docs/design/component-options.md §16).
+  CallShape per_call = 4;
 }
 
 // An ingester's descriptor: what it records (decision 14.173;
