@@ -653,8 +653,8 @@ a book may hold:
   CALL_SHAPE_EVENT  one: every book it is handed holds one event (every
                     part of it when an upcast split it). The default:
                     per_call unset is one event.
-  CALL_SHAPE_BOOK   one or more, how many the coordinator's; business
-                    code relies on no grouping.
+  CALL_SHAPE_BOOK   one or more: the consecutive events available,
+                    with no bound; business code relies on no grouping.
 ```
 
 ```text

@@ -10025,19 +10025,18 @@ recommendation applied.
   features README. Q2's are decision 14.174's.
 
 **14.174 One delivery mechanism: each event handler declares whether a
-call hands it one event or a book (draft).** The owner's ruling,
-2026-12-18, on 14.173's Q2, once it was found that the kinds were handed
+call hands it one event or a book.** The owner's rulings,
+2026-12-18: on 14.173's Q2, once it was found that the kinds were handed
 different shapes (a policy's React and a projector's Project a book, a
 process manager's business code one event): "can we unify the delivery
 mechanism and set up codegen to handle either of them? It's looking like
-both are written, so would be feasible to just do both now." Amends
+both are written, so would be feasible to just do both now."; and on
+this entry's questions, Q-A to Q-F below, the same day. Amends
 14.78 and 14.118 (a projector and a policy always handed a run of one
 stream, a book), 14.168 (a process manager's recorded fact wrapping one
 stored event, and so every event of one write sharing its cause, the
 owner's ruling of 2026-12-10) and 14.173 (a reactor handed one trigger
-per effect; its key, its verdict and a SKIP's outputs per trigger). The
-rest of this entry is the draft's, each choice beyond the ruling an open
-question below, its recommendation applied.
+per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 - **One mechanism.** Every event handler (a policy, a projector, a
   process manager, a reactor) is handed its events by the one delivery
@@ -10076,10 +10075,10 @@ question below, its recommendation applied.
   checked one way (`ANGZARR_REASON_CAUSE_NOT_IN_BOOK`), a letter
   (`rejected_events`, a book) is replayed one way, and changing the
   declaration changes no message.
-- **Which events a book holds** is the coordinator's: what arrived
-  together, or a catch-up's run, up to its own bound (Q-F). Business code
-  relies on no grouping: a redelivery may group the same events
-  otherwise. A book never holds an event that does not decode (it is
+- **Nothing bounds a book** (Q-F): no declared maximum and no
+  coordinator limit. A book is the consecutive events of the stream
+  available to hand. Business code relies on no grouping: a redelivery
+  may group the same events otherwise. A book never holds an event that does not decode (it is
   lettered alone and passed, as now, the events before and after it
   handed as books of their own), nor, for a process manager, two
   instances' events (below). angzarr-embedded's bus may hand books of one
@@ -10138,42 +10137,41 @@ question below, its recommendation applied.
   through a book's effect resumes where the outside system says it
   stopped. A refusal is one refusal under either shape, and its verdict
   is one.
-- **Open questions (not ruled; the draft takes the recommended side).**
-  - **Q-A. The default.** (a) One event (the draft). (b) A book.
-    Recommendation: (a): the owner's words for the reactor were one
-    event per call; it is the simplest handler; and a book's costs (a
-    failure lettering and holding the book's good events with its bad
-    one, business code naming causes) are taken only by an author who
-    declares them. Cost: a policy or a projector that does not declare
-    a book is handed one event per call, more calls and writes for a
-    projector folding a long run.
-  - **Q-B. One request shape or two.** (a) One, a book, a book of one the
-    one-event case (the draft). (b) Two messages per kind, or a oneof of
-    an event and a book. Recommendation: (a): the four requests already
-    carry a book; (b) doubles every request, its checks and its letter
-    for no information the descriptor does not already hold.
-  - **Q-C. A failed book is not split.** (a) The book is lettered and its
-    setting applied whole (the draft). (b) At the cap the coordinator
-    hands the book's events one at a time, to letter only the one that
-    fails. Recommendation: (a): one rule for both shapes, and an author
-    who wants a failure to hold one event declares one event; (b) is a
-    second delivery path, and the effects of a reactor's book would run
-    again event by event.
-  - **Q-D. A reactor's verdict on a book.** (a) One verdict per event,
-    in one call, the applied events a leading run (the draft). (b) One
-    verdict for the whole book: an effect applied part-way cannot be
-    told. (c) A book only for a reactor declared idempotent, the
-    generator refusing `CALL_SHAPE_BOOK` otherwise: no verdict on a book
-    at all. Recommendation: (a), with (c) the fallback if (a)'s ordering
-    rule proves too strict for real outside systems.
-  - **Q-E. The names.** `CallShape`, `per_call`, `CALL_SHAPE_EVENT` and
-    `CALL_SHAPE_BOOK`. Not "delivery": `DeliveryOutcome` already names
+- **The questions, ruled 2026-12-18.**
+  - **Q-A. The default: one event.** `per_call` unset is one event. Why:
+    the owner's words for the reactor were one event per call; it is the
+    simplest handler; and a book's costs (a failure lettering and holding
+    the book's good events with its bad one, business code naming
+    causes) are taken only by an author who declares them. Cost: a policy
+    or a projector that does not declare a book is handed one event per
+    call, more calls and writes for a projector folding a long run.
+  - **Q-B. One wire shape, a book**, a book of one the one-event case.
+    Why: the four requests already carry a book; two messages per kind,
+    or a oneof of an event and a book, would double every request, its
+    checks and its letter for nothing the descriptor does not already
+    say.
+  - **Q-C. A failed book is handled whole**: lettered, and its setting
+    applied, as one; never split to find the event that failed. Why: one
+    rule for both shapes, and an author who wants a failure to hold one
+    event declares one event. Not splitting at the cap, because it is a
+    second delivery path and would run a reactor's effects again event
+    by event.
+  - **Q-D. A reactor's verdicts: one per event, in one call, SKIPs before
+    DELIVERs.** Why: a book's effect is applied in stream order, so the
+    applied events are a leading run, and the verdict says how far the
+    outside system got. Not one verdict for the whole book, because an
+    effect applied part-way could not be told; not a book for an
+    idempotent reactor only, because it would deny the verdict to the
+    reactors that need it.
+  - **Q-E. The names: `CallShape`, `per_call`, `CALL_SHAPE_EVENT`,
+    `CALL_SHAPE_BOOK`.** Not "delivery": `DeliveryOutcome` already names
     what a delivery did. Not "batch": a book is one call, not a batch of
-    them. Recommendation: keep.
-  - **Q-F. A book's bound.** (a) The coordinator's own, nothing declared
-    (the draft). (b) A declared maximum per handler. Recommendation: (a)
-    until a handler needs (b); business code relies on no grouping
-    either way.
+    them.
+  - **Q-F. Nothing bounds a book.** The owner: "don't regulate/limit". No
+    declared maximum and no coordinator limit: a book is whatever
+    consecutive events of the stream are available. Why: business code
+    relies on no grouping, so a bound would regulate nothing it can
+    observe.
 - Rulings this disturbs: 14.78 and 14.118 (a policy and a projector are
   handed a book only when they declare one; Q-A's default); 14.168 and
   the owner's ruling of 2026-12-10 (a process manager's recorded fact
@@ -10206,6 +10204,9 @@ question below, its recommendation applied.
   `handler-contract.md` §1, `policies.md` §1, `projectors.md` §1 and
   §4, `process-managers.md` §1, §2 and §4, `reactors.md` §1 to §4,
   `identity-and-streams.md` §3.3 and §5.4, `bus-interface.md` §12,
-  `reason-keys.md` §10.30 and §10.77. Scenarios proposed
-  (`features/coordinator-contract/per_call_delivery.feature.proposed`),
-  none numbered; none rewritten or retired.
+  `reason-keys.md` §10.30 and §10.77. Scenarios C-1302 to
+  C-1310 (`per_call_delivery.feature`, new) and C-1311
+  (`reactor_delivery.feature`: a SKIP's outputs are not a replay, 14.173
+  Q6); C-0968 (`handling.feature`) and C-0837 to C-0842
+  (`projector_delivery.feature`, by its Background) reworded to declare
+  a book per call; none retired.
