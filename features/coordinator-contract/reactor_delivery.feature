@@ -109,3 +109,21 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
     Then nothing is sent
     And the trigger is dead-lettered with INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT
+
+  # PROPOSAL for the owner (decision 14.173 Q6), not adopted: no ID until
+  # it is. A SKIP's outputs are the verdict's current knowledge, not a
+  # replay of what the applied effect fed back.
+  #
+  # @reactor_delivery
+  # Scenario: A SKIP carrying outputs that differ from those first fed back leaves what was recorded standing
+  #   # Decision 14.173 Q6: the verdict reports what the outside system
+  #   # says now, which may have changed since the effect; sent under
+  #   # their usual reaction ids, what was already recorded dedupes.
+  #   Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced" and shipping recorded "ShipmentBooked" naming that carrier
+  #   And "ShipmentBooker"'s position did not move past sequence 3
+  #   And the booking has since been moved to another carrier outside
+  #   When the order's "OrderPlaced" is delivered to "ShipmentBooker" again
+  #   Then "ShipmentBooker" answers SKIP, carrying "ShipmentBooked" naming the other carrier
+  #   And shipping answers it DUPLICATE
+  #   And shipping holds "ShipmentBooked" once, naming the carrier first booked
+  #   And no carrier booking is made
