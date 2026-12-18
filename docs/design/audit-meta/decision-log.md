@@ -9813,11 +9813,11 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
 
-**14.173 Two component kinds: the reactor (ruled, Q2 open) and the ingester (on hold).**
+**14.173 Two component kinds: the reactor (ruled) and the ingester (on hold).**
 The owner's rulings, 2026-12-17, with the survey of other tools
 (`component-survey/survey.md`, angzarr-logs), and the owner's rulings
-on the reactor's questions, 2026-12-18. The reactor's half is ruled but
-for Q2, whose ruling rests on a premise that does not hold (below). The
+on the reactor's questions, 2026-12-18. The reactor's half is ruled, its
+Q2 by decision 14.174, which also carries Q3, Q6 and Q7 to a book. The
 ingester's half is the draft: the rulings as relayed, not quoted, and
 the draft's choices beyond them, each an open question below, its
 recommendation applied.
@@ -9889,17 +9889,15 @@ recommendation applied.
     idempotent, a reactor opting in to a verdict, because an author who
     left the flag out would have every redelivery re-run its effect
     unasked.
-  - **Q2. What a reactor is handed per call: NOT RULED.** The ruling is
-    one event per call, "the same as policies/pms get -- coordinators
-    should be consistent". Its premise does not hold: the two kinds are
-    handed different shapes. A policy's React is handed one stream's book
-    of one or more events (`ReactRequest.events`; `policies.md` §1, "a
-    book per call"; `handler-contract.md` §1); a process manager's
-    business code one stored event per call (`RecordTrigger.trigger`, "the
-    one stored event"; `process-managers.md` §1; `event-receivers.md`
-    §6.3). No shape is consistent with both, so the question is the
-    owner's again. Until ruled, `reactors.md` §2 keeps the draft's one
-    trigger per effect, marked open.
+  - **Q2. What a reactor is handed per call: as every event handler,
+    what it declares** (decision 14.174). The first ruling, one event per
+    call "the same as policies/pms get", rested on a premise that did not
+    hold: a policy's React and a projector's Project were handed one
+    stream's book of one or more events, a process manager's business
+    code one stored event. The owner's ruling, 2026-12-18: one delivery
+    mechanism for every event handler, each declaring whether a call
+    hands it one event or a book, the generator emitting either. Unset,
+    one event (14.174's Q-A).
   - **Q3. The trigger's key.** UUIDv5 under `ANGZARR_COMMAND_NAMESPACE`
     of the reaction-id name with no index netstring
     (identity-and-streams.md §3.2); a refusal's, §3.3's refusal name with
@@ -9996,7 +9994,7 @@ recommendation applied.
 - Cost: every client library adds `ReactorService` (Verdict only for a
   reactor not declared idempotent) and `IngesterService`; every runtime
   adds the reactor's step (a verdict before each effect; what it hands
-  per call, Q2, open) and the ingester's read loop with its position asks; the
+  per call, decision 14.174) and the ingester's read loop with its position asks; the
   generator two kind arms. A reactor not declared idempotent costs a
   round trip per effect.
 - Aligns with: Spatie's and Cratis Chronicle's reactors and Propulsion's
@@ -10021,9 +10019,192 @@ recommendation applied.
   `reason-keys.md` §10.77, the README. Scenarios C-1289 to C-1296
   (`reactor_delivery.feature`, new) and C-1297 to C-1301
   (`ingester_delivery.feature`, new); none rewritten or retired. The
-  reactor's rulings of 2026-12-18 change no proto and no scenario:
-  `reactors.md` (the principle at its head; §2's per-call input marked
-  open; §3 and §4, SKIP's outputs not a replay; §4, routing by type),
-  `event-receivers.md` (its status; §6.4's per-call input marked open),
-  `handler-contract.md` §1 (marked open), the coordinator contract's
-  features README.
+  reactor's rulings of 2026-12-18 but Q2 change no proto and no
+  scenario: `reactors.md` (the principle at its head; §3 and §4, SKIP's
+  outputs not a replay; §4, routing by type), the coordinator contract's
+  features README. Q2's are decision 14.174's.
+
+**14.174 One delivery mechanism: each event handler declares whether a
+call hands it one event or a book (draft).** The owner's ruling,
+2026-12-18, on 14.173's Q2, once it was found that the kinds were handed
+different shapes (a policy's React and a projector's Project a book, a
+process manager's business code one event): "can we unify the delivery
+mechanism and set up codegen to handle either of them? It's looking like
+both are written, so would be feasible to just do both now." Amends
+14.78 and 14.118 (a projector and a policy always handed a run of one
+stream, a book), 14.168 (a process manager's recorded fact wrapping one
+stored event, and so every event of one write sharing its cause, the
+owner's ruling of 2026-12-10) and 14.173 (a reactor handed one trigger
+per effect; its key, its verdict and a SKIP's outputs per trigger). The
+rest of this entry is the draft's, each choice beyond the ruling an open
+question below, its recommendation applied.
+
+- **One mechanism.** Every event handler (a policy, a projector, a
+  process manager, a reactor) is handed its events by the one delivery
+  path (`event-receivers.md` §2), and every call hands it one BOOK:
+  consecutive events of one source stream whose types it names, in
+  stream order, upcast, each whole (every part of a split event). What
+  the handler declares is how many a book may hold: one event (every book
+  it is handed holds one), or one or more. Every coordinator honours the
+  declaration the same way, in every runtime and mode, and nothing else
+  of delivery differs between the two.
+- **The declaration.** The kind's arm of the component options, as
+  `ProjectorDecl.keeps_position` and `ReactorDecl.idempotent` are:
+  `per_call`, of the enum `CallShape` (`CALL_SHAPE_EVENT`,
+  `CALL_SHAPE_BOOK`; `options.proto`), on `PolicyDecl`, `ProjectorDecl`,
+  `ProcessManagerDecl` and `ReactorDecl`, and copied by the generator
+  into the kind's descriptor (`per_call` on `PolicyDescriptor`,
+  `ProjectorDescriptor`, `ProcessManagerDescriptor` and
+  `ReactorDescriptor`). Never a host setting: the shape is what business
+  code is written against. Not one field of `ComponentOptions`, because
+  an aggregate and an ingester are handed no events, and every other
+  kind's declaration is its arm's.
+- **Its default.** Unset is one event (Q-A). The generator writes the
+  resolved value into the descriptor, never `CALL_SHAPE_UNSPECIFIED`; a
+  coordinator reads an unspecified one as one event.
+- **What the generator emits.** For one event, a handler taking one typed
+  event, its generated adapter unwrapping the book of one and filling
+  every cause the answer names (an output's, and a process manager's
+  event's) with that event. For a book, a handler taking the typed book,
+  business code naming each cause by its sequence in the book. Every
+  client library carries both adapters for every kind.
+- **One request shape, a book** (Q-B). Every kind's request already
+  carries a book: `ReactRequest.events`, `ProjectRequest.events`,
+  `RecordTrigger.trigger`, `ReactorTrigger.trigger`; a book of one is the
+  one-event case. No second message: the descriptor, not the wire, says
+  the shape, so a request is built one way, an answer's causes are
+  checked one way (`ANGZARR_REASON_CAUSE_NOT_IN_BOOK`), a letter
+  (`rejected_events`, a book) is replayed one way, and changing the
+  declaration changes no message.
+- **Which events a book holds** is the coordinator's: what arrived
+  together, or a catch-up's run, up to its own bound (Q-F). Business code
+  relies on no grouping: a redelivery may group the same events
+  otherwise. A book never holds an event that does not decode (it is
+  lettered alone and passed, as now, the events before and after it
+  handed as books of their own), nor, for a process manager, two
+  instances' events (below). angzarr-embedded's bus may hand books of one
+  to a handler declaring a book: a book of one is a book.
+- **The book is the unit of a step, for every kind.** One call, one check
+  of its answer, and one write (`event-receivers.md` §2, step 7) holding
+  every output of the book (and a process manager's events) with the
+  position past its last event: it lands whole or not at all, and there
+  is no partial success. Redelivery: a book below the position is
+  dropped; one handed again before its write is handed from the
+  position, perhaps grouped otherwise, and its outputs keep their
+  reaction ids, which derive from each output's cause, never from the
+  book, so a re-run sends nothing twice. Failure: a book fails as one,
+  is retried as one, and is lettered as one (`rejected_events`, the
+  book), and the failure setting applies to it: SKIP moves the position
+  past its last event, PARK and HALT park the stream at its first, the
+  position unchanged. A replay hands the letter's book, at the position
+  or resequenced (`event-receivers.md` §4.1). The coordinator does not
+  split a failed book to find the event that failed (Q-C). With one
+  event, the book is that event, and every rule reads as for one event.
+- **A process manager under a book.** Its book is one source stream's
+  consecutive events for ONE instance: an instance is keyed by its
+  trigger's correlation, and one write holds one instance's stream, so a
+  change of correlation ends a book. Its leading events of a type that
+  does not start an instance, for a correlation with no instance, are
+  skipped before the book is formed, each under
+  `ANGZARR_REASON_PM_NO_INSTANCE` as now (`process-managers.md` §4). The
+  coordinator records ONE fact for the book, `RecordTrigger` wrapping it,
+  through one Record and one write: its events, its snapshot, its
+  outputs, its position past the book's last event. The wrapped fact's
+  id derives from the book's first event; it is never a deduplication
+  key, the position is. Each event the answer appends names its cause,
+  an event of the book by its sequence, in `Accepted.causes`, one per
+  event, in order (filled by the client library for one event); a cause
+  unset or not in the book is `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`. The
+  coordinator stamps each event's `EventCause` from it, so the events of
+  one write share their cause only when the book holds one event. The
+  2026-12-10 rule stands: a process manager's event is caused by an
+  event it was handed, never by an input. Not one fact and one Record
+  per event inside one write, because business code would still be
+  handed one event, which is not the shape declared.
+- **A reactor under a book** (Q-D). One effect per call: React is handed
+  the book. One key per event (`ReactorTrigger.keys`, in the book's
+  order), each 14.173 Q3's for that event. One Verdict call per book,
+  answering one verdict per event, in order (`VerdictResponse.verdicts`):
+  any SKIPs first, then any DELIVERs, since a book's effect is applied in
+  stream order and the applied events are a leading run. The coordinator
+  sends the outputs carried for the skipped events
+  (`VerdictResponse.outputs`, each caused by a skipped event), hands
+  React the delivered events as its book, and writes both answers'
+  outputs with the position past the book in one write. A count other
+  than the book's, an unspecified verdict, a DELIVER before a SKIP, or a
+  carried output caused by an event not skipped is
+  `ANGZARR_REASON_REACTOR_VERDICT_INVALID`. Why this is coherent: the
+  verdict says how far the book's effect is applied, so a crash part-way
+  through a book's effect resumes where the outside system says it
+  stopped. A refusal is one refusal under either shape, and its verdict
+  is one.
+- **Open questions (not ruled; the draft takes the recommended side).**
+  - **Q-A. The default.** (a) One event (the draft). (b) A book.
+    Recommendation: (a): the owner's words for the reactor were one
+    event per call; it is the simplest handler; and a book's costs (a
+    failure lettering and holding the book's good events with its bad
+    one, business code naming causes) are taken only by an author who
+    declares them. Cost: a policy or a projector that does not declare
+    a book is handed one event per call, more calls and writes for a
+    projector folding a long run.
+  - **Q-B. One request shape or two.** (a) One, a book, a book of one the
+    one-event case (the draft). (b) Two messages per kind, or a oneof of
+    an event and a book. Recommendation: (a): the four requests already
+    carry a book; (b) doubles every request, its checks and its letter
+    for no information the descriptor does not already hold.
+  - **Q-C. A failed book is not split.** (a) The book is lettered and its
+    setting applied whole (the draft). (b) At the cap the coordinator
+    hands the book's events one at a time, to letter only the one that
+    fails. Recommendation: (a): one rule for both shapes, and an author
+    who wants a failure to hold one event declares one event; (b) is a
+    second delivery path, and the effects of a reactor's book would run
+    again event by event.
+  - **Q-D. A reactor's verdict on a book.** (a) One verdict per event,
+    in one call, the applied events a leading run (the draft). (b) One
+    verdict for the whole book: an effect applied part-way cannot be
+    told. (c) A book only for a reactor declared idempotent, the
+    generator refusing `CALL_SHAPE_BOOK` otherwise: no verdict on a book
+    at all. Recommendation: (a), with (c) the fallback if (a)'s ordering
+    rule proves too strict for real outside systems.
+  - **Q-E. The names.** `CallShape`, `per_call`, `CALL_SHAPE_EVENT` and
+    `CALL_SHAPE_BOOK`. Not "delivery": `DeliveryOutcome` already names
+    what a delivery did. Not "batch": a book is one call, not a batch of
+    them. Recommendation: keep.
+  - **Q-F. A book's bound.** (a) The coordinator's own, nothing declared
+    (the draft). (b) A declared maximum per handler. Recommendation: (a)
+    until a handler needs (b); business code relies on no grouping
+    either way.
+- Rulings this disturbs: 14.78 and 14.118 (a policy and a projector are
+  handed a book only when they declare one; Q-A's default); 14.168 and
+  the owner's ruling of 2026-12-10 (a process manager's recorded fact
+  may wrap a book, and the events of one write share their cause only
+  for a book of one); 14.173 Q3 (a key per event of the book, the
+  formula unchanged), Q6 (a SKIP's outputs per skipped event, a response
+  mixing SKIPs and DELIVERs carrying outputs) and Q7 (the invalid
+  verdict's cases widened to a book). 14.173 Q1, Q4 and Q5 stand
+  unchanged.
+- Cost: every client library carries two adapters per event-handler
+  kind; every runtime forms a process manager's books by instance and
+  takes a reactor's verdicts per event; the generator a field per arm;
+  `reactor.proto` reshaped (unreleased: in no baseline); `Accepted` gains
+  `causes`.
+- Aligns with: Spring for Apache Kafka's record and batch listeners (the
+  one-event and the book shape, chosen per listener); Propulsion's
+  handlers, handed a stream's span of events; Axon Framework's event
+  handlers, handed one event, batching only the unit of work.
+- Consequences in the spec: `options.proto` (`CallShape`; `per_call` on
+  `PolicyDecl` 3, `ProjectorDecl` 3, `ProcessManagerDecl` 5,
+  `ReactorDecl` 3), `types.proto` (`per_call` on `ProcessManagerDescriptor`
+  7, `PolicyDescriptor` 4, `ProjectorDescriptor` 4, `ReactorDescriptor`
+  4), `command_handler.proto` (`Accepted.causes` 4), all additive;
+  `reactor.proto` (`ReactorTrigger.keys` in place of `key`,
+  `VerdictResponse.verdicts` in place of `verdict`; in no baseline);
+  comments of `policy.proto`, `projector.proto` and
+  `process_manager.proto`. `event-receivers.md` (§2.1 new, §3, §6),
+  `component-options.md` (§3, §11 new), `component-descriptors.md` §3,
+  `handler-contract.md` §1, `policies.md` §1, `projectors.md` §1 and
+  §4, `process-managers.md` §1, §2 and §4, `reactors.md` §1 to §4,
+  `identity-and-streams.md` §3.3 and §5.4, `bus-interface.md` §12,
+  `reason-keys.md` §10.30 and §10.77. Scenarios proposed
+  (`features/coordinator-contract/per_call_delivery.feature.proposed`),
+  none numbered; none rewritten or retired.
