@@ -70,7 +70,7 @@ model, with the message-id convention of the messaging inboxes.
 | Concurrency | The append's optimistic sequence check: one concurrent delivery commits, and the loser re-runs from the load and lookup and is answered DUPLICATE. This relies on **loading before the lookup**: under READ COMMITTED, a lookup first can miss an original that commits before the load, and the retry, loading the new head, appends with no conflict (applied twice). Loaded first, a commit after the load is either seen by the lookup or fails the retry's append on its expected head. |
 | Rejections and parked facts | Write nothing, so a retry with the same id runs business code again (Wolverine-style release, for free). |
 | `HandleAsync` and DLQ replay | The id is assigned before enqueueing (and stored with the dead letter), so queue redelivery and replay are deduplicated. A client-supplied id is no longer required; the caller supplies one only to make its *own* retries safe. |
-| Retention | **None. Dedup is forever**: the events are permanent, so a command id that applied to a stream never applies to it again. |
+| Retention | **None. Dedup lasts as long as the stream's history**: a command id that applied to a stream never applies to it again while its events are held. A purge deletes the stream's command ids with its events, so a command resent after it is applied after the tombstone (decision 14.174). |
 | PM process events (pass 13, revised in pass 14) | A PM is a domain (decision 14.31, superseding 13.2): its events are its commands' and facts' events, with `causation.command_id`, deduplicated like any domain's. A saga's refusal fact takes the refused command's own id (decision 14.31), so a re-run refused again is deduplicated too; that id is never applied in the refusing stream. There is no trigger lookup and no `triggering_event`. |
 | Event handler re-runs (pass 13) | Same trigger, component and index give the same id, whatever the event handler's rules version, so a re-run always deduplicates. Repairs are new commands. See [Event handler re-runs](#event-handler-re-runs). |
 
@@ -88,8 +88,9 @@ These are the user's, and they are deliberate:
   answered DUPLICATE with the old command's events. A fact source that
   re-sends one `external_id` with a changed payload is treated the same
   way. Clients must mint a new id for every new command.
-- **Dedup is forever.** No expiry, no purge and no retention window. The
-  index grows with the events, not faster.
+- **Dedup lasts as long as the stream's history.** No expiry and no
+  retention window; a purge deletes the stream's command ids with its
+  events (decision 14.174). The index grows with the events, not faster.
 
 ### Alignments
 
@@ -114,7 +115,8 @@ These are the user's, and they are deliberate:
   under a reused key). That would need a stored fingerprint, and so a store.
   The user judged misuse detection not worth one.
 - **No retention** (Stripe keeps keys for 24 hours, NServiceBus for 7 days).
-  The ids are on permanent events, so dedup is permanent, at no extra cost.
+  The ids are on the events, so dedup lasts as long as they do, at no
+  extra cost.
 - **Derived ids for reactions and facts.** KurrentDB and the inboxes use
   whatever id the message carries. angzarr derives reaction and fact ids,
   so a redelivery reproduces the id without anyone storing it. The

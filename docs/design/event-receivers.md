@@ -88,7 +88,7 @@ holds besides (projectors.md §7).
 
 Every kind is handed its events the same way (decision 14.174): each
 call of its step (§6) hands it one BOOK, consecutive events of one
-stream whose types it names, in stream order, upcast, each whole (every
+stream it reads, in stream order, upcast, each whole (every
 part of a split event). Its declaration (per_call; component-options.md
 §16) says how many a book may hold: one event, the default, or one or
 more. The steps above run per event; under a book, the consecutive
@@ -120,6 +120,35 @@ The book is the unit of the step, for every kind:
   replay     a letter's book is handed whole, at the position or
              resequenced (§4.1).
 ```
+
+### 2.2 Every event, the tombstone included
+
+A receiver is handed EVERY event of the streams it reads (the streams of
+the aggregates its sources name), through this one path, whatever the
+event's type (decision 14.174, the owner's ruling of 2026-12-18): no
+kind's coordinator filters an event by its type before handing it on.
+The tombstone a purge appends (`io.angzarr.v1.StreamClosed`,
+[bus-interface.md](bus-interface.md) §7) is such an event: every kind is
+handed it at its sequence, a call of its own under one event per call, an
+event of the book under a book, an ordinary trigger under a reactor's
+verdict, and its position moves past it when its step lands.
+
+What an event means is business code's. A projector drops what it holds
+of a purged stream; a policy or a process manager that must tell another
+aggregate of the purge sends it a command or a fact in answer to the
+tombstone, as to any event. What the generator emits for an event a
+handler's code has no arm for is an arm that answers nothing (the
+tombstone's default included), so the step lands with no output and the
+position moves past: the generator's behaviour, which business code may
+override, never a filter of the coordinator's.
+
+The tombstone carries the meta of the purge's write, its correlation the
+purge's, so an output caused by it is stamped with that correlation and
+a process manager is handed it on that correlation's instance, as any
+event (decision 14.174 Q-G).
+
+The one rule that is not business code's is the framework meta-event (an
+edition's fork, §2): it is never handed to any kind.
 
 ## 3. A failure
 

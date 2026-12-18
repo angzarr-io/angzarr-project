@@ -524,9 +524,12 @@ Accepted costs (decision 12.2):
   fingerprinted. A client must mint a new id for every new command. The
   same holds for a handler re-run whose new code would send different
   outputs (§7.4).
-- Deduplication is FOREVER: the events are permanent, so an id that
-  applied on a stream can never apply on it again. There is no expiry,
-  purge or retention window.
+- Deduplication lasts as long as the stream's history: an id that applied
+  on a stream never applies on it again while its events are held. There
+  is no expiry and no retention window. A purge deletes the stream's
+  events and, with them, its command ids (decision 14.174), so a command
+  resent after a purge is applied again, to the stream after its
+  tombstone.
 
 ### 7.6 Refusals and failures leave nothing
 

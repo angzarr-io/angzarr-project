@@ -645,8 +645,9 @@ ANGZARR_REASON_NOT_ITS_STREAM ([pipeline.md](pipeline.md) §2 and §3).
 Every event handler (a policy, a projector, a process manager, a
 reactor) declares, on its kind's arm, what one call hands it
 (`per_call`, of the enum `CallShape`; decision 14.174). Every call hands
-it a BOOK, consecutive events of one source stream whose types it
-names, in stream order, upcast, each whole; the declaration says how many
+it a BOOK, consecutive events of one source stream it reads, every
+event of it whatever its type, the tombstone a purge appends included
+(event-receivers.md §2.2), in stream order, upcast, each whole; the declaration says how many
 a book may hold:
 
 ```text

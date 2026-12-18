@@ -38,7 +38,8 @@ is recorded once, below.
 - **No claims, no fingerprints, no `record_command`** (pass 12). angzarr-embedded
   deduplicates exactly as angzarr does: by `command_id` on its events, with
   an index on (stream, `command_id`), and the same accepted costs
-  (zero-event decisions re-decided, a reused id undetected, dedup forever).
+  (zero-event decisions re-decided, a reused id undetected, dedup for as
+  long as the stream's history, a purge deleting its ids).
   In-process and atomic, it has no redelivery of its own. The two
   at-least-once edges are covered by ids:
   - **Webhook facts**: the fact's derived `command_id` (UUIDv5 of

@@ -144,7 +144,8 @@ disposition:
   fact-mismatch setting), **KS-12** (causation mismatch): closed. There is
   no fingerprint, and a reused id with a different payload goes undetected
   (an accepted cost).
-- **KS-5** (retention and expiry): closed. Dedup is forever.
+- **KS-5** (retention and expiry): closed. Dedup lasts as long as the
+  stream's history; a purge deletes its ids (decision 14.174).
 - **KS-6** (`HandleAsync` key requirement and backend capability): closed
   and replaced by CI-3.
 - **KS-7** (deterministic serialisation and request keys): closed and
@@ -600,7 +601,7 @@ dead-lettering from core is PR-6.
 - Settled when: `GetDeadLetter` shows a replay going PENDING, then APPLIED.
 
 **DQ-3** [core] **Replay refusals.** Closed by pass 12: dedup by
-`command_id` is permanent, so there is no age refusal, no override and no
+`command_id` lasts as long as the stream's history, so there is no age refusal, no override and no
 client-key requirement (decision 12.2). Delete the refusals if any were
 built.
 

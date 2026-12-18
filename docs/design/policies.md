@@ -27,8 +27,10 @@ one; a PM subscribes to the events it needs, and sends its own outputs
 ## 1. A book per call
 
 The policy's coordinator hands React one source stream's EventBook,
-upcast, in stream order: consecutive events of that stream whose types
-the policy names (decision 14.118), one event or one or more as it
+upcast, in stream order: consecutive events of that stream, every one
+whatever its type, the tombstone a purge appends included (decisions
+14.118 and 14.174; [event-receivers.md](event-receivers.md) §2.2), one
+event or one or more as it
 declares (PolicyDecl.per_call, one event by default; decision 14.174;
 [event-receivers.md](event-receivers.md) §2.1). Each output names the
 event that caused it, by its sequence (and part) in that book, so the
@@ -36,6 +38,14 @@ grouping changes nothing of an output's identity or of the refusal path. A
 position on a stream passes an event only when every output of it is
 sent ([projectors.md](projectors.md); [upcasting.md](upcasting.md) §7 for
 a split event).
+
+**A purged source stream.** The tombstone (`io.angzarr.v1.StreamClosed`)
+is handed to a policy as any event. What a deleted stream means is
+business code's: a policy that must tell its destination answers the
+tombstone with a command or a fact, each naming the tombstone as its
+cause and stamped with the purge's correlation (decision 14.174 Q-G),
+like any output. One whose code names no tombstone arm has the
+generator's, which answers nothing: its position moves past it.
 
 ## 2. What a policy sends
 

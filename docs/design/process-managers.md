@@ -36,9 +36,12 @@ Use one only when a policy and queries are not enough:
 
 ## 1. Inputs: each event, wrapped as a fact
 
-The events a PM handles are those of its source aggregates whose types it
-names (its sources are derived from them,
-ProcessManagerDescriptor.input_aggregates). Its coordinator receives them
+The events a PM is handed are every event of its source aggregates'
+streams, the tombstone a purge appends included (decision 14.174;
+[event-receivers.md](event-receivers.md) §2.2); its sources are derived
+from the events it names (ProcessManagerDescriptor.input_aggregates), and
+its generated handler answers nothing for an event it has no arm for. Its
+coordinator receives them
 as every receiver's does, one stream's book at a time, upcast, and runs
 each event through its delivery path ([event-receivers.md](event-receivers.md)
 §2): a parked stream's event is dropped, an event below the PM's position
@@ -85,6 +88,14 @@ Nothing is sent to a PM:
 A PM's coordinator serves no Handle or Record to any caller
 ([command-handling.md](command-handling.md) §7): its Record call is to its
 own business process.
+
+**A purged source stream.** The tombstone (`io.angzarr.v1.StreamClosed`)
+reaches a PM as any event: it carries the purge's correlation (decision
+14.174 Q-G), so it is recorded on that correlation's instance. A purge
+starts a new one only if the PM declares the tombstone's type among its
+starting types (§4); one that does reacts to the purge as a workflow of
+its own, sending another aggregate a command or a fact if it must. One
+that does not has it skipped by the start rule, its position moving past.
 
 ## 2. The pipeline, and what it answers
 

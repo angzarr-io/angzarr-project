@@ -10,10 +10,13 @@ Feature: Processed state - what a projector or a policy has processed outlives a
   later write continues after it, and the stream stays listed. A stream is
   dense from sequence 0 or from its latest tombstone; one whose last event
   is a tombstone is destroyed. Readers receive the tombstone as an ordinary
-  event: a projector is handed it in a book like any other (no gone book),
-  an aggregate's state is the default again after it, and a policy, which is
-  handed exactly one trigger event per call (ReactRequest; decision 46,
-  Q3), is not called for it. A repeat purge deletes the events written after
+  event: every event handler (a projector, a policy, a process manager, a
+  reactor) is handed it like any other (no gone book, and no kind filters
+  it; decision 14.174), and an aggregate's state is the default again after
+  it. What a deleted stream means is the handler's business code; one
+  that names no tombstone arm answers nothing for it, its position moving
+  past. A purge's deleted command ids are gone with its events, so a
+  command resent after it is applied after the tombstone. A repeat purge deletes the events written after
   the last tombstone and appends a new tombstone only if it deleted any;
   earlier tombstones stay. A purge made while no driver runs is found when
   an event of the stream next arrives, or at a catch-up asked for
@@ -35,13 +38,13 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     And the record of "OrderSummary" holds order "order-1" at sequence 5
 
   @C-0773
-  Scenario: A policy's driver is not called for a purged source stream's tombstone
-    # React takes one trigger event (decision 46, Q3); a tombstone is no
-    # event of the aggregate, so the policy is not called for it.
+  Scenario: A policy is handed a purged source stream's tombstone
+    # Decision 14.174: every handler is handed every event of the streams
+    # it reads, the tombstone included; no kind filters it.
     Given a policy "OrderFulfillment" translating from "order" to "inventory" that has processed order "order-1" to sequence 2
     And order "order-1" is purged while "OrderFulfillment" is not running
     When the operator asks for "OrderFulfillment" to be caught up on order "order-1"
-    Then "OrderFulfillment"'s React is not called for order "order-1"
+    Then "OrderFulfillment"'s React is handed the tombstone of order "order-1" at sequence 2
     And order "order-1" is destroyed: its last event is a tombstone at sequence 2
     And the record of "OrderFulfillment" holds order "order-1" at sequence 3
 
@@ -93,3 +96,58 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     When the edition "what-if" of order "order-1" is purged
     Then the edition "what-if" of order "order-1" ends with a tombstone at sequence 4
     And order "order-1" in main still holds events at sequences 0 to 1
+
+  @C-1312
+  Scenario: A process manager is handed a purged source stream's tombstone
+    # Decision 14.174: the tombstone reaches a process manager as any
+    # event, on the purge's correlation; one that starts a workflow on a
+    # purge records what it decides.
+    Given a process manager "Fulfillment" that handles "order" events and starts an instance on a purge
+    When order "order-1" is purged
+    Then "Fulfillment" is handed the tombstone of order "order-1"
+    And an instance of "Fulfillment" on the purge's correlation records what it decided
+
+  @C-1313
+  Scenario: A reactor is handed a purged source stream's tombstone, under its verdict
+    # Decision 14.174: for a reactor the tombstone is an ordinary trigger,
+    # verdicted before its effect as any.
+    Given a reactor "OrderArchiver" that deletes an order's outside record when its stream is purged
+    And "OrderArchiver" is not declared idempotent
+    When order "order-1" is purged
+    Then "OrderArchiver" is asked for its verdict on the tombstone of order "order-1", and answers DELIVER
+    And the order's outside record is deleted
+
+  @C-1314
+  Scenario: A policy tells another aggregate of a purge with a command
+    # Decision 14.174: routing a deletion to other aggregates is a policy's
+    # or a process manager's answer to the tombstone, never the
+    # coordinator's.
+    Given a policy "OrderFulfillment" translating from "order" to "inventory" that answers an order's purge with "ReleaseReservation"
+    When order "order-1" is purged
+    Then inventory records "ReleaseReservation" once, caused by the tombstone of order "order-1"
+
+  @C-1315
+  Scenario Outline: A handler whose code names no tombstone arm answers nothing for it and moves past
+    # Decision 14.174: ignoring the tombstone is the generator's default
+    # arm, not a coordinator filter: the handler is still handed it.
+    Given a <kind> "OrderWatcher" of aggregate "order" whose code names no tombstone arm, that has processed order "order-1" to sequence 2
+    When order "order-1" is purged
+    Then "OrderWatcher" is handed the tombstone of order "order-1" at sequence 2 and answers nothing
+    And the record of "OrderWatcher" holds order "order-1" at sequence 3
+
+    Examples:
+      | kind            |
+      | policy          |
+      | projector       |
+      | process manager |
+      | reactor         |
+
+  @C-1316
+  Scenario: A command resent after its stream's purge is applied after the tombstone
+    # Decision 14.174: deduplication lasts as long as the stream's history;
+    # a purge deletes the stream's command ids with its events.
+    Given order "order-1" applied a command "c-1" at sequence 0 and holds events to sequence 2
+    And order "order-1" is purged
+    When the command "c-1" is sent to order "order-1" again
+    Then it is applied, not answered DUPLICATE
+    And its events follow the tombstone of order "order-1" at sequence 3

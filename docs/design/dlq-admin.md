@@ -141,8 +141,9 @@ already kept, leaves the entry as it was and ends the replay FAILED, the
 failure its why (§2); one refused ends the replay FAILED, the refusal its
 why.
 
-There is no age limit: deduplication by command_id is permanent, so an
-entry of any age replays safely.
+There is no age limit: deduplication by command_id lasts as long as the
+stream's history, and a purge deletes the letters about the stream with
+its command ids, so an entry of any age replays safely.
 
 Event entries (rejected_events). Re-delivered to the one component that
 failed (AngzarrDeadLetter.source_component), never re-published to every
@@ -206,7 +207,9 @@ Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
 destination's coordinator through Record, as it was, its fact_id and
 provenance kept, and the replay's outcome is Record's answer: APPLIED
 once recorded, DUPLICATE if the fact was recorded already (deduplication
-by fact_id is permanent, so an entry of any age replays safely), or
+by fact_id lasts as long as the stream's history, and a purge deletes
+the letters about the stream with its ids, so an entry of any age replays
+safely), or
 FAILED with the key as answered, the entry kept for another replay.
 
 A receiver that is not running (decision 14.162). An event or refusal

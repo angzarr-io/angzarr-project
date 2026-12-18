@@ -156,7 +156,8 @@ deleted outright, with no `reserved` statements.
     duplicate is answered from those events. `IdempotencyClaim`, the
     fingerprint, retention, the DLQ age refusal and the fact-mismatch rule
     are deleted. Accepted costs: zero-event decisions re-decided, reused
-    ids undetected, dedup forever.
+    ids undetected, dedup for as long as the stream's history (a purge
+    deletes its ids; decision 14.174).
   - **Normative pipeline order**: validate, assign ids, dedup, resolve
     Handling, business code.
   - **`EventMeta` = `{command_id 13, causation_id 15, fact 16,
@@ -380,8 +381,9 @@ markers can go wrong.
   letters; every coordinator writes the authenticated caller to a security
   log (decision 12.3).
 - **Command ids and dedup** (pass 12): one `command_id` per command,
-  deduplicated on the events by (stream, `command_id`), forever (decisions
-  12.1, 12.2).
+  deduplicated on the events by (stream, `command_id`), for as long as the
+  stream's history: a purge deletes its ids with its events (decisions
+  12.1, 12.2 and 14.174).
 - **The default conflict resolution** (pass 12): COMMUTATIVE where the
   state declares conflict units, otherwise STRICT, learnt from
   `ComponentDescriptor.state` (decision 12.7).
