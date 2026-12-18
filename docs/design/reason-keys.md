@@ -526,7 +526,7 @@ A book holding part 0 of a split event (`stream`, `sequence`), which says it has
 
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
-A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
+A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. Also any input carrying an expected sequence to a purged (spent) root, whatever it expects and whatever its mode, checked at load (decision 14.174; [bus-interface.md](bus-interface.md) §7). ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
 
 ### 10.25 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
 
@@ -983,7 +983,7 @@ A replay of a letter whose event lies below its receiver's (`component`)
 position on `stream` that cannot be resequenced
 ([event-receivers.md](event-receivers.md) §4.1): `check` is "projector"
 (a projector that does not declare accepts_resequenced) or "purged" (the
-stream was purged past the event). A stream parked by another letter
+event's stream was purged, its root spent). A stream parked by another letter
 fails nothing: the replay is held PENDING (§4.2 there). FAILED_PRECONDITION:
 the replay is recorded FAILED with it as its why, nothing is delivered,
 and the letter stays. Never a dead letter's reason. Decision 14.168.
@@ -1058,6 +1058,22 @@ fatal-bug path, as ANGZARR_REASON_UNDECLARED_EVENT (§10.31) does. Not
 ANGZARR_REASON_UNDECLARED_EVENT, because every event of the answer may
 be declared and the answer still be malformed by its order. Decision
 14.177.
+
+### 10.79 `ANGZARR_REASON_STREAM_PURGED`
+
+An input carrying no expected sequence (sequence-finding) to a purged
+stream (`stream`): its root is spent, its only event the terminal
+`StreamClosed`, from the purge's write on, before the wipe and after it
+([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
+load, before business code. FAILED_PRECONDITION. An input carrying an
+expected sequence is answered ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
+instead (§10.24), whatever it expects. A client is answered it; an event
+handler's command is dead-lettered with it as its reason; an event
+handler's fact so answered is logged and skipped, as for
+ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)
+§3). Under the proposed propagation bound (decision 14.174, OPEN), it is
+also the reason a handler not past a purge event at the bound is
+dead-lettered it.
 
 ## 11. The local-process transport's keys
 

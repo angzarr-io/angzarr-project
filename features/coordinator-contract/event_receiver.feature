@@ -241,6 +241,6 @@ Feature: Event receiver - one coordinator for every event handler
 
     Examples:
       | state                                                                                   | reason                                                              |
-      | order "order-1" was purged past the OrderPlaced event                                   | ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE with arg check "purged"     |
+      | order "order-1" was purged, and is not yet wiped                                        | ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE with arg check "purged"     |
       | the edition of order "order-1" has ended                                                | ANGZARR_REASON_EDITION_ENDED                                        |
       | "Fulfillment"'s starting types do not list OrderPlaced, and it has no instance for the event's correlation | ANGZARR_REASON_PM_NO_INSTANCE                    |

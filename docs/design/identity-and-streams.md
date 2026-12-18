@@ -135,6 +135,17 @@ destination.
 The name never includes the handler's rules_version or anything else
 about its code, so a re-run reproduces the same ids (§7.4).
 
+The name holds no incarnation: the root is the stream's incarnation
+([bus-interface.md](bus-interface.md) §7). A purged root is spent and
+never written again, so no later event shares an EventRef with a purged
+one, and no output id derived from a purged event is derived again. The
+`StreamClosed` a wipe leaves at sequence 0 is never handed to a handler,
+so no output id is derived from it as an ordinary trigger; a process
+manager handed it by the write-time check
+([process-managers.md](process-managers.md) §1) derives its outputs'
+ids with the root netstring above, a name no output of the purged event
+0 had.
+
 ### 3.3 Fact ids and correlations
 
 ```text
@@ -545,10 +556,12 @@ Accepted costs (decision 12.2):
   outputs (§7.4).
 - Deduplication lasts as long as the stream's history: an id that applied
   on a stream never applies on it again while its events are held. There
-  is no expiry and no retention window. A purge deletes the stream's
-  events and, with them, its command ids (decision 14.174), so a command
-  resent after a purge is applied again, to the stream after its
-  tombstone.
+  is no expiry and no retention window. A purge wipes the stream's
+  command ids with the rest of its data and spends its root
+  ([bus-interface.md](bus-interface.md) §7; decision 14.174), so a
+  command resent after a purge is refused, never applied again:
+  `ANGZARR_REASON_STREAM_PURGED`, or the sequence conflict when it
+  carries an expected sequence.
 
 ### 7.6 Refusals and failures leave nothing
 

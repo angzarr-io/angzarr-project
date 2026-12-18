@@ -152,3 +152,4 @@ ANGZARR_REASON_POSITION_DISCONTINUOUS = { $component } was handed sequence { $fo
 ANGZARR_REASON_POSITION_CONFLICT = { $component } already holds { $stream } at { $actual }, past { $expected } where its commit expected it
 ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdicts { $verdict }: not one DELIVER or SKIP per event, SKIPs first, or an output of an event not skipped; no effect was run
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component
+ANGZARR_REASON_STREAM_PURGED = { $stream } was purged: its root is spent and takes no input; a new life is a new root

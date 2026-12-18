@@ -1188,7 +1188,7 @@ DUPLICATE.
   workstream, and [idempotency.md](idempotency.md)'s key-store design (now
   rewritten).
 
-> **Amended by 14.174 (the owner's ruling, 2026-12-18):** dedup is not forever. It lasts as long as the stream's history: a purge deletes the stream's command ids with its events, and a command resent after a purge is applied to the stream after its tombstone.
+> **Amended by 14.174 (the owner's rulings, 2026-12-18):** dedup lasts as long as the stream's history. A purge wipes the stream's command ids with the rest of its data and spends its root, so a command resent after a purge is refused (`ANGZARR_REASON_STREAM_PURGED`, or the sequence conflict when it carries an expected sequence), never applied again.
 
 **12.3 No actor anywhere; who did it goes to security logs.**
 `Provenance.actor`, `Edition.created_by` and `DeadLetterReplay.operator`
@@ -4798,6 +4798,8 @@ positions on its stream).
 > **Amended (owner ruling 2026-12-11): the tombstone is the spec's message.** The tombstone a purge appends is `io.angzarr.v1.StreamClosed` (`proto/io/angzarr/v1/types.proto`, region `tombstone`), no longer angzarr-ports' own `angzarr.ports.v1.StreamClosed`, so a store holding one exports like any other row and crosses a proto generation by JSONL (14.130, A17).
 
 > **Amended by 14.174 (the owner's ruling, 2026-12-18): every handler is handed the tombstone.** "A policy is not called for it" above is superseded: every event handler (a projector, a policy, a process manager, a reactor) is handed the tombstone at its sequence through the one delivery path, as a meta-event on the list every handler always receives. Business code decides what a deleted stream means; a handler whose code names no tombstone arm has the generator's, which answers nothing. A purge deletes the stream's command ids with its events (as above), so deduplication lasts as long as the stream's history. `processed_state.feature`: C-0773 rewritten. The tombstone is on the meta-event list (`event-receivers.md` §2.2), beside the types a handler names; nothing else is handed unnamed.
+
+> **Amended by 14.174 (the owner's rulings, 2026-12-18): a purge wipes its stream and spends its root.** The 2026-11-25 amendment's "keeps the stream", "a later write continues after it", "a repeat purge … old tombstones stay", "the record is never forgotten for a purge" and its editions sentence are superseded. A purge appends its `StreamClosed` and propagates it to every handler; once propagated, it wipes the stream: every event, the purge event and earlier tombstones, snapshots and the state cache, command ids, dead letters about its events, outbox entries its events caused, and every handler's position on it. One `StreamClosed` is left at sequence 0, the stream's only record, terminal, never handed. The root is the stream's incarnation: it is spent, every input to it refused, and a new life is a new root. In a named edition the wipe takes the edition's stream, its fork included, and leaves the residual in that edition; main's stream is untouched. When the purge event counts as propagated is OPEN. `bus-interface.md` §7; `processed_state.feature` rewritten to it.
 
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
@@ -10147,11 +10149,59 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   manager's roots to the tombstone;
   `processed_state.feature` C-0773 and C-1312 to C-1315 hold the
   tombstone's cases.
-- **A purge deletes the stream's command ids** (the owner's ruling,
-  2026-12-18: "Purge deletes them; fix the doc"). Deduplication lasts as
-  long as the stream's history, not for ever: a purge removes the
-  stream's command ids with its events, and a command resent after a
-  purge is applied to the stream after its tombstone (C-1316).
+- **A purge wipes its stream, and its root is spent** (the owner's
+  rulings, 2026-12-18: "A purge event should be propagated, which wipes
+  itself, tombstones, and all other stream data"; "the root id is the
+  incarnation"). Normative in `bus-interface.md` §7.
+  - **The purge event** is `StreamClosed`, appended at the stream's next
+    sequence and propagated like every meta-event on the list: to every
+    handler, a process manager's roots by the store lookup (Q-G).
+  - **Once propagated, the stream is wiped**: every event, the purge
+    event and any earlier tombstone, snapshots and the state cache,
+    command ids, dead letters about its events, outbox entries its events
+    caused, and every handler's position on it. Then ONE `StreamClosed`
+    is left at sequence 0: the stream's only record, terminal. It is
+    never handed to a handler, since the purge event was propagated
+    before the wipe.
+  - **The root is the incarnation.** A stream's life is its root; a new
+    life is a new root, never the old one, and a person's is minted
+    (14.178). No epoch is added to the Cover: nothing on the wire
+    changes. A spent root takes no input: one carrying an expected
+    sequence is refused ABORTED `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`,
+    whatever it expects; one that carries none (sequence-finding) is
+    refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` (key 118,
+    args stream; `reason-keys.md` §10.79), the stream's only event being
+    terminal. Both are checked at load, before business code, and from
+    the purge's write on, so an input between the write and the wipe is
+    refused the same. A purge of a spent root writes nothing.
+  - **Accepted cost:** a derived root (`compute_root`) of a purged stream
+    is never usable again: the same aggregate and key name a spent root.
+  - **Why a spent root, not a sequence restarting at 0:** a reaction id
+    names its cause by (aggregate, edition, root, sequence, part) with
+    the component and index (`identity-and-streams.md` §3.2), and every
+    destination deduplicates on the ids its stream holds; a restarted
+    stream's event k would send its outputs under the purged event k's
+    ids, answered DUPLICATE and dropped, and every stored EventCause, a
+    handler's position and a broker's late copy naming (stream, k) would
+    name two events. A spent root names one event per EventRef for ever.
+    Not an epoch in the Cover, because it changes every derivation and
+    the wire for what a new root already gives.
+  - **The scope is the stream's own data.** Other streams' business data
+    is not wiped: a process manager's root events, a destination's
+    events, a projection. Clearing those is the meta-event handlers'
+    business code, or crypto-shredding's (14.178).
+  - **OPEN, for the owner: when the purge event is propagated.**
+    Proposed: when every handler registered at the purge's write has its
+    position past it (a process manager's, written with its last root
+    delivery); past a bound, configuration, each handler not past it is
+    dead-lettered the purge event, its reason
+    `ANGZARR_REASON_STREAM_PURGED`, and the wipe proceeds. A handler
+    registered later is handed nothing of the stream. Cost: a parked,
+    halted or stopped handler holds the wipe to the bound; the host
+    drives the wipe (no thread of angzarr's); a distributed runtime asks
+    every handler's position store. Not "published to the bus" or "the
+    outbox drained", because a handler down at the purge would catch up
+    on a wiped stream and never learn of it.
 - **A process manager under a book.** Its book is one source stream's
   consecutive events for ONE instance: an instance is keyed by its
   trigger's correlation, and one write holds one instance's stream, so a
@@ -10271,9 +10321,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     reaches every recipient, which GDPR Art. 19 asks for (the controller
     communicates an erasure to each recipient the data was disclosed
     to; https://gdpr-info.eu/art-19-gdpr/).
-  - **What a purge reached: an admin query, no log** (the owner's
-    ruling, 2026-12-18). No propagation log is kept. The answer is the
-    admin query "everything caused by event E", from the tombstone: the
+  - **What a purge reached: no log; its key OPEN** (the owner's
+    rulings, 2026-12-18). No propagation log is kept. The answer is the
+    admin query "everything caused by event E": the
     process manager events whose EventCause names E, and the events,
     outbox entries and dead letters whose input's produced provenance
     names E. The store contract's causation index widens from a process
@@ -10285,24 +10335,32 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     log: the causation stamps already hold this state; a log would
     duplicate it, would miss the outputs of policies and reactors, which
     stamp causation but keep no root, and would be a new record, kept
-    after the erasure, linking the data subject to workflows.
+    after the erasure, linking the data subject to workflows. OPEN, for
+    the owner: the query cannot be keyed by the propagated purge event's
+    EventRef once the stream is wiped, so a purge's reach is asked (a) by
+    the purged root, every recorded causation naming an event of it; (b)
+    by the purge event's EventRef, answered only until the wipe; or (c)
+    both, (b) before the wipe and (a) after. (a) works for ever, since a
+    spent root names one stream's events only.
   - **Two gaps in the lookup closed** (the owner's ruling, 2026-12-18).
     (a) A write-time check: when a process manager writes an event whose
-    cause is an event of a stream holding a tombstone above that cause's
-    sequence, the coordinator hands that root the tombstone in the same
-    step, answered DUPLICATE if the root already holds an event the
-    tombstone caused. It covers a refusal arriving after the lookup,
-    whose event is caused by the event that caused the refused command
-    (`process-managers.md` §5). (b) The lookup is bounded to causes after
-    the stream's previous tombstone, so a second purge does not tell
-    again the roots the first told. Scenarios C-1330 and C-1331.
+    cause is an event of a purged (spent) or ended stream, the
+    coordinator hands that root the stream's terminal meta-event in the
+    same step (a purged stream's `StreamClosed` as stored, the purge
+    event before the wipe, the residual after), answered DUPLICATE if the
+    root already holds an event caused by that stream's terminal
+    meta-event of that kind. No sequence is compared: the check keys on
+    the stream being spent or ended. It covers a refusal arriving after
+    the lookup, whose event is caused by the event that caused the
+    refused command (`process-managers.md` §5). (b) No bound: a root is
+    purged once, being spent, and an ended stream ends once, so no
+    lookup finds roots an earlier one told. Scenarios C-1330 and C-1331.
   - **Q-I. An EditionEnded reaches a process manager by the same store
     lookup** (the owner's ruling, 2026-12-18, with decision 14.177). The
     roots holding an event caused by an event of the ended stream, in
     its edition (main included, 14.177), are each handed the
     EditionEnded once, as the tombstone is; no root is started. The
-    write-time check and the bound by the previous tombstone apply alike,
-    and so do the DUPLICATE, position and output-id rules. Why: one rule
+    write-time check applies alike, and so do the DUPLICATE, position and output-id rules. Why: one rule
     for both meta-events, nothing new on the event, and the workflows the
     stream's events reached are the ones to learn it is over; EndEdition's
     correlation names no workflow. Scenario C-1337.
@@ -10359,12 +10417,22 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   `StreamClosed` comment, `process-managers.md` §1 and
   `identity-and-streams.md` §3.2 and §7 (Q-G: the store lookup, the root
   in a tombstone delivery's output ids; the causation index widened to
-  every component's, the lookup bounded by the previous tombstone, the
-  write-time check), `admin.md` §1 (what an event reached), and the
-  tombstone's correlation in `event-receivers.md` §2.2 and `policies.md`
-  §1 (Q-H). Scenarios C-1330 to C-1332 (`processed_state.feature`). The command ids: `identity-and-streams.md`
-  §7.5, `dlq-admin.md`, `idempotency.md`, `annals-divergence.md`,
-  `backlog.md`, `audit-meta-followups.md`.
+  every component's, the write-time check), `admin.md` §1 (what an
+  event reached), and the tombstone's correlation in
+  `event-receivers.md` §2.2 and `policies.md` §1 (Q-H). Scenarios C-1330
+  to C-1332 (`processed_state.feature`). The command ids:
+  `identity-and-streams.md` §7.5, `dlq-admin.md`, `idempotency.md`,
+  `annals-divergence.md`, `backlog.md`, `audit-meta-followups.md`. The
+  wipe and the spent root: `bus-interface.md` §7,
+  `identity-and-streams.md` §3.2 and §7.5, `event-receivers.md` §2.2 and
+  §4, `process-managers.md` §1, `pipeline.md` §3, `command-handling.md`
+  §3, `edition-meta-events.md` §4.1, `types.proto`'s `StreamClosed`
+  comment, key 118 `ANGZARR_REASON_STREAM_PURGED` (`reasons.proto`, its
+  en-US message, `reason-keys.md` §10.79) and the comment of key 111's
+  "purged" check; `processed_state.feature` rewritten to the wipe
+  (C-0771, C-0772, C-0773, C-0880, C-0881, C-0882, C-1087, C-1312,
+  C-1316, C-1330, C-1331) and C-1340 to C-1344 added;
+  `event_receiver.feature`'s replay row reworded.
 
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
@@ -10393,8 +10461,8 @@ ended" (main still cannot be forked into, nor ended as a whole).
   meta-events TERMINAL: `EditionEnded`, and `StreamClosed` for purge. A
   terminal meta-event closes the write that appends it; what follows the
   write is each one's own: after an `EditionEnded` every input is
-  refused, after a `StreamClosed` the stream goes on from the tombstone
-  (14.174; C-1316). Business code
+  refused, and a `StreamClosed`, once propagated, wipes its stream and
+  spends its root, every input then refused (14.174). Business code
   ends its own stream by DECIDING `EditionEnded` as the last event of its
   answer: no field, no type option, and the same event whether EndEdition,
   an operator's end or an aggregate wrote it. The answer's events and the

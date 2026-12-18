@@ -57,8 +57,10 @@ doc's; this table names them and the permission each needs.
   whose input's produced provenance names E, each component answering
   from its own store by its causation index
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
-  operator learns what a purge reached, from its tombstone: no
-  propagation log is kept. Its service and RPC are OPEN: the admin
+  operator learns what a purge reached: no propagation log is kept. How
+  a purge's reach is keyed once its stream is wiped is OPEN (decision
+  14.174): by the purged root, by the purge event's EventRef until the
+  wipe, or both. Its service and RPC are OPEN: the admin
   services hold no read of the event store, and the one service that
   does, `EventQueryService` (`GetCorrelatedEvents`), is a query service,
   not the admin surface.

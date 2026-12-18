@@ -119,7 +119,13 @@ and an input in an edition to a stream with no fork there
 FAILED_PRECONDITION `ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load,
 before business code ([edition-meta-events.md](edition-meta-events.md)
 §2), and an input to a stream whose edition has ended
-FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An input of a rooted
+FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An input to a purged
+(spent) root, from the purge's write on, is refused at load, before
+business code and before its conflict mode is judged
+([bus-interface.md](bus-interface.md) §7): one carrying an expected
+sequence ABORTED `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`, whatever it
+expects, and one carrying none FAILED_PRECONDITION
+`ANGZARR_REASON_STREAM_PURGED`. An input of a rooted
 type addressed to another stream than its root field names is malformed
 too, INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4,
 since only the upcast payload can be read: a caller is answered it, and a

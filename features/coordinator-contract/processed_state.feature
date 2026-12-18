@@ -1,41 +1,44 @@
-Feature: Processed state - what a projector or a policy has processed outlives a purge
+Feature: Processed state, and a purge that wipes its stream and spends its root
   The driver of a projector, or of a policy, keeps the record of what its
   handler has processed: every stream it has seen, and where it is on each
   (decision 14.68). A projector's run is recorded only after the
   projector's affirmative answer (decision 14.97;
-  projector_delivery.feature). The record is the driver's own: a purge never
-  touches it. A purge deletes a stream's events, its snapshot, its command
-  ids and its dead letters, and KEEPS the stream: it appends ONE tombstone
-  event at the stream's next sequence, so sequence numbers never restart, a
-  later write continues after it, and the stream stays listed. A stream is
-  dense from sequence 0 or from its latest tombstone; one whose last event
-  is a tombstone is destroyed. Readers receive the tombstone as an ordinary
-  event: every event handler (a projector, a policy, a process manager, a
-  reactor) is handed it like any other, being on the meta-event list every
-  handler always receives (no gone book; decision 14.174), and an aggregate's state is the default again after
-  it. What a deleted stream means is the handler's business code; one
-  that names no tombstone arm answers nothing for it, its position moving
-  past. A purge's deleted command ids are gone with its events, so a
-  command resent after it is applied after the tombstone. A repeat purge deletes the events written after
-  the last tombstone and appends a new tombstone only if it deleted any;
-  earlier tombstones stay. A purge made while no driver runs is found when
-  an event of the stream next arrives, or at a catch-up asked for
-  (decision 14.166), as the tombstone every driver reads next (decision 14.68's
-  gone book and forgetting are superseded).
+  projector_delivery.feature). A purge ends a stream's life and erases it
+  (decision 14.68 as amended by 14.174; bus-interface.md section 7). It
+  appends ONE purge event, a StreamClosed, at the stream's next sequence,
+  on the meta-event list and terminal, and propagates it: every event
+  handler (a projector, a policy, a process manager on the roots its
+  events reached, a reactor) is handed it like any other event, its
+  position moving past it. What a deleted stream means is the handler's
+  business code; one that names no tombstone arm answers nothing for it.
+  Once the purge event is propagated the stream is WIPED: its events, the
+  purge event, its snapshots and cached state, its command ids, the dead
+  letters about its events, the outbox entries its events caused, and
+  every handler's record of it. One StreamClosed is left at sequence 0,
+  the stream's only record, never handed to a handler. The root is the
+  stream's incarnation, and a purged root is SPENT: from the purge's
+  write on, every input to it is refused, and a new life is a new root.
+  Other streams' data that the stream's events caused is not wiped; it is
+  the handlers' to clear. When the purge event counts as propagated is
+  OPEN (decision 14.174).
 
   @C-0771
-  Scenario: A projector's record of a stream outlives the stream's purge
+  Scenario: A projector's record of a stream is wiped with the stream once its purge is propagated
     Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     When order "order-1" is purged
-    Then the record of "OrderSummary" still holds order "order-1" at sequence 3
+    Then "OrderSummary" is handed the purge event of order "order-1" at sequence 3
+    And once the purge event is propagated, the record of "OrderSummary" holds nothing of order "order-1"
 
   @C-0772
-  Scenario: A stream purged while its projector was not running is handed its tombstone when the stream's next event arrives
+  Scenario: A stream purged while its projector was not running is handed its purge event at catch-up, before the wipe
+    # The wipe waits for the purge event to be propagated (decision 14.174,
+    # its definition OPEN), so a handler down at the purge still learns of
+    # it.
     Given a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 3
     And order "order-1" is purged while "OrderSummary" is not running
-    When an event appended to order "order-1" after the purge arrives for "OrderSummary"
-    Then "OrderSummary" is handed the tombstone of order "order-1" at sequence 3, then the event at sequence 4
-    And the record of "OrderSummary" holds order "order-1" at sequence 5
+    When the operator asks for "OrderSummary" to be caught up on order "order-1"
+    Then "OrderSummary" is handed the purge event of order "order-1" at sequence 3
+    And order "order-1" was not wiped before "OrderSummary" was handed it
 
   @C-0773
   Scenario: A policy is handed a purged source stream's tombstone
@@ -45,8 +48,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     And order "order-1" is purged while "OrderFulfillment" is not running
     When the operator asks for "OrderFulfillment" to be caught up on order "order-1"
     Then "OrderFulfillment"'s React is handed the tombstone of order "order-1" at sequence 2
-    And order "order-1" is destroyed: its last event is a tombstone at sequence 2
-    And the record of "OrderFulfillment" holds order "order-1" at sequence 3
+    And the position of "OrderFulfillment" on order "order-1" moves past the tombstone
 
   @C-0774
   Scenario: A stream the record holds and the store still lists is not gone
@@ -56,23 +58,22 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     And the record of "OrderSummary" still holds order "order-1" at sequence 3
 
   @C-0880
-  Scenario: A purge keeps its stream and a later write continues after the tombstone
+  Scenario: A propagated purge leaves one tombstone at sequence 0, the stream's only record, never handed again
+    # Decision 14.174: the wipe removes the purge event with the rest; the
+    # tombstone it leaves stands for it, already handed, so it derives no
+    # output.
     Given order "order-1" holds events at sequences 0 to 2
-    When order "order-1" is purged
-    Then order "order-1" is destroyed: its last event is a tombstone at sequence 3
-    And order "order-1" is still listed
-    When an event is appended to order "order-1"
-    Then order "order-1" holds an event at sequence 4 after the tombstone
+    And a projector "OrderSummary" of aggregate "order"
+    When order "order-1" is purged and its purge event is propagated
+    Then order "order-1" holds only a StreamClosed, at sequence 0
+    And "OrderSummary" was handed the purge event once and is handed nothing of order "order-1" after the wipe
 
   @C-0881
-  Scenario: A repeat purge keeps the first tombstone and adds one only after events it deleted
-    Given order "order-1" holds events at sequences 0 to 2
-    And order "order-1" is purged
+  Scenario: A purged root is purged once: a repeat purge writes nothing
+    Given order "order-1" was purged and its purge event propagated
     When order "order-1" is purged
-    Then order "order-1" holds one tombstone, at sequence 3
-    When an event is appended to order "order-1"
-    And order "order-1" is purged
-    Then order "order-1" holds tombstones at sequences 3 and 5
+    Then order "order-1" still holds only a StreamClosed, at sequence 0
+    And no handler of order "order-1" is handed anything
 
   @C-1087
   Scenario: An ended edition's stream may be purged
@@ -82,19 +83,19 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     Given order "order-1" holds events at sequences 0 to 1
     And order "order-1" is forked into edition "what-if" with one event of its own
     And edition "what-if" is ended
-    When the edition "what-if" of order "order-1" is purged
-    Then the purge succeeds, and the edition "what-if" of order "order-1" ends with a tombstone
+    When the edition "what-if" of order "order-1" is purged and its purge event is propagated
+    Then the purge succeeds, and the edition "what-if" of order "order-1" holds only a StreamClosed, at sequence 0
     And order "order-1" in main still holds events at sequences 0 to 1
 
   @C-0882
-  Scenario: An edition's purge tombstones the edition and keeps its fork
-    # A reader of the edition then reads main's events below the fork (they
-    # are main's), the fork, and the edition's tombstone: the edition's own
-    # history is closed, a fold restarts from the default state there.
+  Scenario: An edition's purge spends the edition's stream and leaves main's
+    # Decision 14.174: the wipe takes the edition's stream, its fork
+    # included; the root is spent in that edition only.
     Given order "order-1" holds events at sequences 0 to 1
     And order "order-1" is forked into edition "what-if" with one event of its own
-    When the edition "what-if" of order "order-1" is purged
-    Then the edition "what-if" of order "order-1" ends with a tombstone at sequence 4
+    When the edition "what-if" of order "order-1" is purged and its purge event is propagated
+    Then the edition "what-if" of order "order-1" holds only a StreamClosed, at sequence 0
+    And a client's command to order "order-1" in edition "what-if" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
     And order "order-1" in main still holds events at sequences 0 to 1
 
   @C-1312
@@ -140,7 +141,7 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     Given a <kind> "OrderWatcher" of aggregate "order" whose code names no tombstone arm, that has processed order "order-1" to sequence 2
     When order "order-1" is purged
     Then "OrderWatcher" is handed the tombstone of order "order-1" at sequence 2 and answers nothing
-    And the record of "OrderWatcher" holds order "order-1" at sequence 3
+    And the position of "OrderWatcher" on order "order-1" moves past the tombstone
 
     Examples:
       | kind      |
@@ -149,37 +150,37 @@ Feature: Processed state - what a projector or a policy has processed outlives a
       | reactor   |
 
   @C-1316
-  Scenario: A command resent after its stream's purge is applied after the tombstone
-    # Decision 14.174: deduplication lasts as long as the stream's history;
-    # a purge deletes the stream's command ids with its events.
-    Given order "order-1" applied a command "c-1" at sequence 0 and holds events to sequence 2
-    And order "order-1" is purged
-    When the command "c-1" is sent to order "order-1" again
-    Then it is applied, not answered DUPLICATE
-    And its events follow the tombstone of order "order-1" at sequence 3
+  Scenario: A command resent after its stream's purge is refused, never applied again
+    # Decision 14.174: the purge spends the root; its command ids are wiped
+    # with the rest, and a new life is a new root.
+    Given order "order-1" applied a command "c-1" and was purged
+    When the command "c-1" is sent to order "order-1" again, with no expected sequence
+    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
+    And order "order-1" holds no event of it
 
   @C-1330
-  Scenario: A refusal recorded after a purge's lookup still hands its root the tombstone, once
+  Scenario: A refusal recorded after a purge's wipe still hands its root the tombstone, once
     # Decision 14.174: a process manager writing an event caused by an
-    # event of a purged stream is handed the tombstone in the same step,
-    # answered DUPLICATE where it already holds it; a refusal's event is
-    # caused by the event that caused the refused command
-    # (process-managers.md §5), so it can arrive after the lookup.
+    # event of a purged (spent) stream is handed the stream's StreamClosed
+    # in the same step, answered DUPLICATE where it already holds one; the
+    # check keys on the root being spent, never on a sequence. A refusal's
+    # event is caused by the event that caused the refused command
+    # (process-managers.md section 5), so it can arrive after the wipe.
     Given a process manager "Fulfillment" whose root recorded an event and sent "ReserveStock" because of an event of order "order-1"
-    And order "order-1" is purged, and its tombstone is handed to that root by the purge's lookup
+    And order "order-1" is purged, its tombstone handed to that root by the purge's lookup, and the stream wiped
     When the "ReserveStock" is refused and the refusal is recorded on that root
-    Then the root is handed the tombstone of order "order-1" again in the same step, and answers it DUPLICATE
-    And the root holds what it decided for the tombstone once
+    Then the root is handed the StreamClosed of order "order-1" in the same step, and answers it DUPLICATE
+    And the root holds what it decided for the purge once
 
   @C-1331
-  Scenario: A second purge does not tell again the roots the first one told
-    # Decision 14.174: the lookup is bounded to causes after the stream's
-    # previous tombstone.
+  Scenario: A purged root is never purged again, so no root is told of it twice
+    # Decision 14.174: a root is spent by its purge, so the process
+    # manager's lookup needs no bound.
     Given a process manager "Fulfillment" whose root recorded an event caused by an event of order "order-1"
-    And order "order-1" was purged, and that root was handed its tombstone
-    And order "order-1" recorded new events after the tombstone, none of which reached that root
+    And order "order-1" was purged, that root was handed its tombstone, and the stream wiped
     When order "order-1" is purged again
-    Then that root is not handed the second tombstone
+    Then nothing is written to order "order-1"
+    And that root is not handed the tombstone again
 
   @C-1332
   Scenario: A policy's output caused by a purge carries the purge's correlation
@@ -190,3 +191,51 @@ Feature: Processed state - what a projector or a policy has processed outlives a
     When order "order-1" is purged under an erasure request's correlation
     Then the tombstone of order "order-1" carries that correlation
     And inventory records "ReleaseReservation" under that correlation
+
+  # ---------------------------------------------------------------
+  # A purged root is spent (decision 14.174)
+  # ---------------------------------------------------------------
+
+  @C-1340
+  Scenario: An input carrying an expected sequence to a purged root is a sequence conflict, whatever it expects
+    # Decision 14.174: a spent root has no position an input may expect.
+    Given order "order-1" was purged and its purge event propagated
+    When a client's command to order "order-1" expects the sequence after the stream's only record
+    Then it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, before business code
+    And order "order-1" still holds only a StreamClosed, at sequence 0
+
+  @C-1341
+  Scenario: A sequence-finding input to a purged root is refused: its only event is terminal
+    # Decision 14.174: a new life is a new root, never the spent one.
+    Given order "order-1" was purged and its purge event propagated
+    When a client's command to order "order-1" carries no expected sequence
+    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
+    And order "order-1" still holds only a StreamClosed, at sequence 0
+
+  @C-1342
+  Scenario: A sequence-finding input to a new root starts a new life
+    # Decision 14.174: the root is the incarnation; a new root shares no
+    # EventRef, and so no output id, with the purged one.
+    Given order "order-1" was purged and its purge event propagated
+    When a client's command to a new order root carries no expected sequence
+    Then it is applied, its events starting at sequence 0 of the new root
+    And order "order-1" still holds only a StreamClosed, at sequence 0
+
+  @C-1343
+  Scenario: An input arriving between a purge's write and its wipe is refused
+    # Decision 14.174: the purge event is terminal, so the root is spent
+    # from the purge's write on.
+    Given order "order-1" was purged, and a projector "OrderSummary" of aggregate "order" has not yet been handed the purge event
+    When a client's command to order "order-1" carries no expected sequence
+    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
+    And nothing follows the purge event of order "order-1"
+
+  @C-1344
+  Scenario: A late copy of a purged stream's event, after the wipe, is dropped
+    # Decision 14.174: the handler's record of the stream is wiped, so a
+    # broker's late copy finds only the residual tombstone and is no miss.
+    Given a policy "OrderFulfillment" translating from "order" to "inventory"
+    And order "order-1" was purged and its purge event propagated
+    When a broker delivers "OrderFulfillment" a late copy of an event of order "order-1"
+    Then "OrderFulfillment"'s React is not called
+    And nothing is dead-lettered and no record of order "order-1" is written for "OrderFulfillment"

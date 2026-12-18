@@ -155,8 +155,10 @@ coordinator refuses as malformed an answer with an event after it
 list are terminal. What follows the write is each one's own: after an
 `EditionEnded` every input to the stream is refused before business code
 (ANGZARR_REASON_EDITION_ENDED; edition-meta-events.md §2 and §4.1);
-after a `StreamClosed` the stream goes on from the tombstone
-(bus-interface.md §7). An `EditionEnded` is the same event whoever
+a `StreamClosed`, once propagated, wipes its stream, which keeps only
+one `StreamClosed` at sequence 0, never handed, and spends its root,
+every input to it then refused (ANGZARR_REASON_STREAM_PURGED;
+bus-interface.md §7). An `EditionEnded` is the same event whoever
 wrote it: EndEdition, an operator's end of one stream, or an aggregate's
 or a process manager's own answer, which ends its stream by deciding it
 as the answer's last event (edition-meta-events.md §4.1). A
@@ -297,8 +299,8 @@ leaves the letter as it was:
              (ProjectorDecl.accepts_resequenced, copied into
              ProjectorDescriptor); a projector that does not is
              ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check "projector";
-  stream     it was not purged past the event (the same key, check
-             "purged"); its edition has not ended
+  stream     its stream was not purged (the same key, check "purged";
+             once wiped, the letter is gone with it); its edition has not ended
              (ANGZARR_REASON_EDITION_ENDED); and it is not parked by
              another letter, which does not fail the replay but HOLDS it
              (§4.2);

@@ -204,9 +204,9 @@ refused `ANGZARR_REASON_UNDECLARED_EVENT`, since only a purge writes it
 and the generator refuses it in an emits.
 
 Ending is one of three operations on a stream's life, kept apart: ENDING
-keeps every event and refuses what follows; a PURGE deletes the events
-(bus-interface.md §7), its tombstone, `StreamClosed`, saying the data
-was erased, which a reader must be able to tell from an end; and
+keeps every event and refuses what follows; a PURGE erases the stream
+and spends its root (bus-interface.md §7), its `StreamClosed` saying
+the data was erased, which a reader must be able to tell from an end; and
 CRYPTO-SHREDDING, specified apart (decision 14.178).
 
 ## 5. The administration RPCs

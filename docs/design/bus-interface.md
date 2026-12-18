@@ -716,23 +716,64 @@ restart does.
 
 ## 7. Purged streams
 
-A purge is a write like another (decision 14.68: it never touches
-positions): the stream's events below its head are deleted and a
-tombstone event (`io.angzarr.v1.StreamClosed`) is appended at the next
-sequence. Sequences never restart, so a subscription's mark stays valid
-across a purge, a restart included. There is no special delivery for it,
-and no `Body::Gone`: a `Body` is an event or a reference to one.
+A purge ends a stream's life and erases it, in two steps (decision 14.68
+as amended by 14.174).
 
-- **every event handler** (a projector, a policy, a process manager, a
-  reactor) is handed the tombstone at its sequence, the tombstone being on
-  the meta-event list ([event-receivers.md](event-receivers.md) §2.2;
-  decision 14.174), and its position moves past it once its step lands;
-  what is written after the purge follows. What a deleted stream means is
-  business code's, the generator's default arm answering nothing;
-- **a delivery at a deleted sequence** (below the tombstone: a subscriber
-  new to the stream, or a broker's copy of an event the purge removed) is
-  no miss: the stream goes on from the tombstone, which is handed in its
-  turn, and nothing is dead-lettered.
+1. **The purge event.** The purge appends one `io.angzarr.v1.StreamClosed`
+   at the stream's next sequence, with the meta of the purge's write. It
+   is on the meta-event list ([event-receivers.md](event-receivers.md)
+   §2.2), and terminal: it is propagated as any event, every event handler
+   (a projector, a policy, a process manager on each of its roots by the
+   store lookup, a reactor) handed it at its sequence, its position
+   moving past it once its step lands. What a deleted stream means is
+   business code's, the generator's default arm answering nothing.
+   There is no special delivery for it, and no `Body::Gone`: a `Body` is
+   an event or a reference to one.
+2. **The wipe.** Once the purge event is propagated, the stream's data
+   is removed: every event, the purge event and any earlier tombstone,
+   its snapshots and its state in any cache, its command ids, the dead
+   letters about its events, the outbox entries its events caused, and
+   every handler's position on it. One `StreamClosed` is then left at
+   sequence 0, the stream's only record: terminal, and never handed to a
+   handler, since the purge event it stands for was handed before the
+   wipe, so it causes no output and no output id is derived from it.
+
+When the purge event counts as propagated is OPEN, for the owner
+(decision 14.174). Proposed: when every handler registered at the
+purge's write has its position past it (a process manager's written with
+its last root delivery); past a bound, configuration, each handler not
+yet past it is dead-lettered the purge event with
+`ANGZARR_REASON_STREAM_PURGED`, and the wipe proceeds. A handler
+registered later is handed nothing of the stream. The host drives the
+wipe; angzarr starts no thread for it.
+
+The root is the stream's incarnation, and a purged root is SPENT. From
+the purge's write on, before and after the wipe, every input to it is
+refused at load, before business code: one carrying an expected sequence
+ABORTED `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`, whatever it expects,
+and one carrying none (sequence-finding) FAILED_PRECONDITION
+`ANGZARR_REASON_STREAM_PURGED` ([pipeline.md](pipeline.md) §3). A new
+life is a new root: a person's is minted (decision 14.178); a derived
+root (`compute_root`, [identity-and-streams.md](identity-and-streams.md)
+§3.1) of a purged stream names the spent root and is never usable again,
+the accepted cost. A purge of a spent root writes nothing. Sequences
+never restart under a root, so an EventRef, an output id derived from
+it, a position and a stored causation each name one event for ever.
+
+- **a delivery of a spent stream's event** (a broker's late copy of an
+  event or of the purge event, or one reaching a handler with no
+  position on the stream) is dropped: the handler's coordinator, finding
+  no position, reads the stream as a catch-up does, finds only the
+  residual `StreamClosed`, and hands nothing; no miss, nothing
+  dead-lettered, no position written.
+- **the scope is the stream's own data.** Other streams' business data
+  is not wiped: a process manager's root events, a destination's events
+  or a projection that the stream's events caused are cleared by the
+  meta-event handlers' business code, or by crypto-shredding (decision
+  14.178).
+- **in a named edition** the wipe takes the edition's stream, its fork
+  included, and leaves the residual at sequence 0 in that edition; the
+  root is spent in that edition, and main's stream is untouched.
 
 ## 8. One hub, two drivers
 
@@ -1320,7 +1361,7 @@ per-stream order.)
   recorded is not; a held one is delivered again, its attempt one more
   where the transport counts, and waits out its delay; credit bounds what
   is unsettled, instances in all and one of a stream; a purged stream
-  delivers its tombstone, then what follows; a transport with nothing to
+  delivers its purge event, and nothing of it after the wipe; a transport with nothing to
   deliver ends only when it is stopped; a stop fired with a delivery
   unsettled takes nothing new, waits for the settlement and ends cleanly; a
   stop fired before the run delivers nothing. A transport is driven as the

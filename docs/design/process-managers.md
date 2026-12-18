@@ -96,10 +96,10 @@ the PM's roots holding an event whose EventCause names an event of the
 purged stream (EventCause.produced.causation, an EventRef naming the
 causing stream and sequence), and hands the tombstone to each of those
 roots once, as a RecordTrigger through the recast of §1, as any
-trigger. The lookup is bounded to causes after the stream's previous
-tombstone, so a second purge does not tell again the roots the first
-one told: every workflow holding state the stream caused learns it is
-gone. No root is started for it. A root that was handed the stream's
+trigger: every workflow holding state the stream caused learns it is
+gone. The lookup needs no bound: a purged root is spent and purged once
+([bus-interface.md](bus-interface.md) §7), so no lookup finds roots an
+earlier one told. No root is started for it. A root that was handed the stream's
 events but decided nothing holds no trace of them (inputs are never
 stored) and is not told: it holds nothing derived from the stream. Each
 delivery is a book of its own, one write per root, in the lookup's
@@ -121,17 +121,21 @@ as every output does (§2).
 14.174 Q-I): the roots holding an event caused by an event of the ended
 stream, in its edition, main included (edition-meta-events.md §4.1),
 each handed the EditionEnded once, as a book of its own, no root started,
-the lookup bounded to causes after the stream's previous tombstone, with
-the same DUPLICATE, position and output-id rules as the tombstone's.
+with the same DUPLICATE, position and output-id rules as the tombstone's.
 
 **A meta-event the lookup could not see.** When a PM writes an event
-whose cause is an event of a stream holding a tombstone or an
-EditionEnded above that cause's sequence (a refusal arriving after the
-lookup, its event caused by the event that caused the refused command,
-§5), the coordinator hands that root the meta-event in the same step,
-after the write, answered DUPLICATE if the root already holds an event
-it caused. So a root that comes to hold state the stream caused is told,
-however late (decision 14.174).
+whose cause is an event of a purged (spent) or an ended stream (a
+refusal arriving after the lookup, its event caused by the event that
+caused the refused command, §5), the coordinator hands that root the
+stream's terminal meta-event in the same step, after the write: a purged
+stream's `StreamClosed` as it is stored, the purge event before the
+wipe or the one left at sequence 0 after it, or an ended stream's
+`EditionEnded`. It is answered DUPLICATE if the root already holds an
+event caused by that stream's terminal meta-event of that type, at
+whatever sequence. No sequence is compared: the check keys on the
+stream being spent or ended, each of which happens once. So a root that
+comes to hold state the stream caused is told, however late (decision
+14.174).
 
 ## 2. The pipeline, and what it answers
 
