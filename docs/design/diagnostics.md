@@ -181,8 +181,9 @@ The rows, in full:
   dead-letters and moves past; PARK, the default, dead-letters, alerts
   and holds that stream, its other streams flowing, until the letter is
   replayed or deleted; HALT dead-letters, alerts and stops the whole
-  handler until every letter holding it is cleared; past the park bound
-  (100 streams by default) PARK halts. A destination's failure never
+  handler while any stream of it is parked; PARK halts it while more
+  streams are parked than the park bound (100 by default; decision
+  14.176). A destination's failure never
   reaches it: the sender moves past and reports UNDELIVERED.
 - **A process manager**: [process-managers.md](process-managers.md) §2,
   §3 (an instance stream not forked; decision 14.152) and §6.

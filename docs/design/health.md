@@ -361,7 +361,9 @@ A handler halted under its failure setting (bus-interface.md §6) is
 alerted when it halts, and no probe shows it afterwards: it touches no
 status (§1). So the runtime also keeps the gauge `angzarr.handler_halted`
 (attribute `component`), 1 while the handler is halted and 0 otherwise,
-for an alert rule to fire on a halt that lasts.
+for an alert rule to fire on a halt that lasts. The halt is read from the
+handler's park marks (bus-interface.md §6; decision 14.176), so the
+gauge is set from them at each park, each release and each start.
 
 ## 8. Children
 
