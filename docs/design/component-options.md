@@ -634,8 +634,8 @@ event handler's output, a client's builder) a root it cannot get wrong:
     generated sender).
 ```
 
-Generated code still fills Output.root (and a client's Cover.root), so the
-wire carries a root as before. The descriptor copies the field by number
+Generated code still fills the root of Output.cover (and a client's
+Cover.root), so the wire carries a root as before. The descriptor copies the field by number
 and kind (RootField; [component-descriptors.md](component-descriptors.md)
 §3), and the coordinator, business-blind, reads it from the upcast
 payload by number and refuses an input of a rooted type addressed to any

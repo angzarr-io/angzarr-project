@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -54,8 +54,9 @@ Its sources are derived from the events it names, as every event
 handler's ([component-options.md](component-options.md) §4). It declares:
 
 ```text
-  sends       the commands and facts it may send, each to the aggregate
-              its type's declaration names (any aggregate)
+  sends       the commands and facts it may send, of any aggregate; the
+              coordinator stamps each output's aggregate from its type's
+              declaration (§4)
   idempotent  every effect it runs tolerates running again (§3)
   per_call    what a call hands it, one event (the default) or a book
               (component-options.md §16; decision 14.174)
@@ -164,12 +165,14 @@ declaration's:
 What React, ReactToRefusal and a SKIP verdict answer are `Output`s, as a
 policy's ([policies.md](policies.md) §2), the purge meta-event sent to
 another stream among them ([bus-interface.md](bus-interface.md) §7.1;
-decision 14.174), each a root, a payload in the
+decision 14.174), each a Cover naming its root, a payload in the
 arm its type declares, and its cause (an event of the trigger, by its
 sequence in the handed book; filled by the client library under one
-event). The coordinator addresses and stamps them as a policy's: the
-aggregate its type's declaration names, the cause's edition and
-correlation, produced provenance naming the cause and the reactor. The id
+event). The coordinator addresses and stamps them as a policy's
+(decision 14.179): over the Cover's, the aggregate its type's
+declaration names (a meta-event payload's, its Cover's) and the cause's
+edition; the cause's correlation, and produced provenance naming the
+cause and the reactor. The id
 is the reaction id: for React's outputs, and a SKIP verdict's on a
 trigger, (cause, reactor, index)
 ([identity-and-streams.md](identity-and-streams.md) §3.2); for
@@ -194,8 +197,8 @@ Nothing may assume a SKIP resends the original outputs byte for byte.
 The coordinator checks every answer as a policy's (policies.md §2), each
 failed check the reactor's bug under its failure setting: an output its
 sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a cause not in
-the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK), a root unset or not
-16 bytes (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT), an output to the
+the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK), a Cover lacking a
+root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT), an output to the
 trigger's own stream (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER).
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
@@ -203,9 +206,9 @@ fact where the destination must record what the effect found, a command
 only where it must be able to refuse: the decision is the destination's,
 never the reactor's.
 
-Each output goes to the aggregate its type's declaration names, to any
-aggregate its sends lists, as a process manager's: a reactor has no
-output_aggregate.
+The coordinator stamps each output's aggregate from its type's
+declaration, any aggregate its sends lists, as a process manager's: a
+reactor has no output_aggregate.
 
 ## 5. Refusals
 

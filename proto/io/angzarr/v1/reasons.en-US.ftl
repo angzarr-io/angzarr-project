@@ -38,7 +38,7 @@ ANGZARR_REASON_UNDO_TARGETS_COMMAND = the undo of step "{ $step }" sends { $comm
 ## Raised by the coordinator.
 
 ANGZARR_REASON_PM_NO_INSTANCE = the process manager has no instance at { $stream }, and a { $type_url } does not start one: start it first
-ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = a policy sent a { $command_type } to aggregate { $aggregate } naming no root: a bug in the policy, which names the root of every command
+ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = an event handler sent a { $command_type } to aggregate { $aggregate } whose Cover lacks a root: a bug in the handler, which names the root of every output
 ANGZARR_REASON_MISSING_RULES_VERSION = component "{ $component }": its descriptor has no rules version
 ANGZARR_REASON_MISSING_STATE_TYPE = component "{ $component }": a { $component_kind } has no state type
 ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE = component "{ $component }": a policy has no output aggregate

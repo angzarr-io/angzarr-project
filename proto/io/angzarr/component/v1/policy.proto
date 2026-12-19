@@ -40,13 +40,22 @@ message ReactResponse {
 }
 
 // One command or fact an event handler sends, in a policy's ReactResponse
-// or a process manager's Accepted (decision 14.168): the destination root,
-// the payload in the arm of its kind, and the event that caused it.
-// Everything else is the coordinator's (docs/design/policies.md §6).
+// or a process manager's Accepted (decision 14.168): the destination
+// stream as a Cover, the payload in the arm of its kind, and the event that
+// caused it. Everything else is the coordinator's (docs/design/policies.md
+// §2 and §6; decision 14.179).
 message Output {
-  // The destination stream's root. Required, 16 bytes
-  // (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
-  io.angzarr.v1.UUID root = 1;
+  reserved 1;
+  reserved "root";
+  // The destination stream. Its root is business code's: required, 16
+  // bytes (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, the Cover lacking a
+  // root). Its edition and aggregate are the coordinator's: it stamps the
+  // trigger's edition, and the aggregate the payload type's declaration
+  // names whenever the type has one, replacing whatever is set here. Only
+  // for a meta-event payload, whose type belongs to no aggregate (a purge
+  // request, a StreamClosed in the command arm), is this aggregate used
+  // (docs/design/bus-interface.md §7.1).
+  io.angzarr.v1.Cover cover = 5;
   oneof body {
     google.protobuf.Any command = 2;
     google.protobuf.Any fact = 3;

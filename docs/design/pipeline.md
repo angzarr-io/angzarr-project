@@ -96,7 +96,7 @@ malformed, refused at step 1, before deduplication or business code:
 
 - a page with no provenance arm, a command's or a fact's alike
   (INVALID_ARGUMENT; the owner's ruling Q10);
-- an event handler's output with no root, whatever its target (INTERNAL
+- an event handler's output whose Cover lacks a root, whatever its target (INTERNAL
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and command_type;
   decision 14.36), refused by the handler's coordinator;
 - an event handler's output of a type its sends does not list (INTERNAL

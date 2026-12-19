@@ -304,9 +304,12 @@ log line, never a status and never a dead letter's reason
 
 ### 10.2 `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`
 
-A policy's output (io.angzarr.component.v1.Output) whose root is unset or
-not 16 bytes: nothing fills one in, for any destination (decision 14.36,
-as amended). Refused by the policy's coordinator, the trigger
+An event handler's output (io.angzarr.component.v1.Output) whose Cover
+lacks a root: the Cover or its root unset, or a root not 16 bytes. The
+root is business code's and nothing fills one in, for any destination
+(decision 14.36, as amended); the Cover's aggregate and edition are the
+coordinator's, stamped (decision 14.179), so `aggregate` names the
+stamped one. Refused by the handler's coordinator, the trigger
 dead-lettered and alerted, nothing delivered. Bug, fatal (decision 14.37).
 (`docs/design/policies.md` §2.)
 

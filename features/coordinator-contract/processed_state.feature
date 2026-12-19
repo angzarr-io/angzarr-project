@@ -325,6 +325,17 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     Then customer "cust-1" refuses the purge meta-event with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and keeps every event
     And "CustomerErasure" dead-letters it, an alert is raised, and its failure setting applies
 
+  @C-1365
+  Scenario: A process manager's purge request goes to the aggregate its Cover names
+    # Decision 14.179: the purge meta-event's type belongs to no aggregate,
+    # so its Cover's aggregate, the process manager's, is the one used; the
+    # root is the Cover's, and the edition the trigger's, stamped.
+    Given a process manager "Fulfillment" recorded an event on a root, caused by an event of order "order-1"
+    And "Fulfillment" answers the purge event of order "order-1" by sending the purge meta-event under a Cover naming aggregate "customer" and root "cust-1"
+    When order "order-1" is purged
+    Then customer "cust-1" on the main timeline is purged, its purge event naming the purge event of order "order-1" as its cause
+    And no other stream is purged
+
   # C-1363 (a purge for an aggregate the handler does not declare,
   # refused) is retired: no declaration gates a purge meta-event (decision
   # 14.174). Its id is never reused.

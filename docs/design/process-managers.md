@@ -1,6 +1,6 @@
 # Process managers
 
-**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163, 14.166, 14.168, 14.174). Its business process serves `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), called on Record only, with the facts of `process_manager.proto` (`RecordTrigger`, `RecordRefusal`).
+**Status:** normative (decisions 14.118, 14.119, 14.122, 14.126, 14.132, 14.152, 14.163, 14.166, 14.168, 14.174, 14.179). Its business process serves `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), called on Record only, with the facts of `process_manager.proto` (`RecordTrigger`, `RecordRefusal`).
 
 A PROCESS MANAGER IS AN EVENT HANDLER WITH ITS OWN STATE AND ITS OWN
 STREAM, WHICH DECIDES THROUGH THE AGGREGATE PIPELINE (decisions 14.118
@@ -163,7 +163,7 @@ Record answers accepted only (RecordResponse.accepted, an Accepted): the
 PM's own events, each with its cause in Accepted.causes (an event of the
 book, by its sequence; one per event, in order), its state with them
 folded in (filled by the client library), and its outputs, the commands
-and facts it sends, each an Output (a root, a payload in its kind's arm,
+and facts it sends, each an Output (a Cover naming its root, a payload in its kind's arm,
 and its cause, an event of the book). Under one event the client library
 fills every cause with that event; under a book business code names
 them. An Accepted with no event and
@@ -196,8 +196,9 @@ left unsent, reading those entries alone (decision 14.166); it does not
 decide again.
 
 The coordinator stamps each output as a policy's
-([policies.md](policies.md) §2): the destination aggregate named by its
-type's declaration, the trigger's edition, a derived id (cause, the PM's
+([policies.md](policies.md) §2; decision 14.179): over the Cover's, the
+destination aggregate named by its type's declaration (a meta-event
+payload's, its Cover's) and the trigger's edition; a derived id (cause, the PM's
 name, index), the trigger's correlation, and produced provenance (the
 trigger, the PM's name, the trigger's depth + 1). A PM never attaches an
 expected sequence: produced provenance has no Handling (decision 14.122).
@@ -217,7 +218,7 @@ INTERNAL ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream and
 sequence; decisions 14.141 and 14.174); an event after a terminal
 meta-event, INTERNAL ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST (decision
 14.177); an
-output's root, destination or target as a policy's (policies.md §2). Any
+output's Cover lacking a root, its destination or target, as a policy's (policies.md §2). Any
 failed check refuses the whole answer: nothing is appended, nothing is
 sent. Conflict modes are an aggregate's only; the generator refuses them
 on a PM.

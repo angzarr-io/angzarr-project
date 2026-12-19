@@ -2,19 +2,22 @@ Feature: Who a policy's output addresses, and the identity it carries
   A policy sends commands, and the facts its destination declares
   (decision 14.69), to aggregates; every rule below holds for its facts as
   for its commands. A policy's answer is a list of Outputs, each the
-  destination stream's root, the payload in the arm of its kind and the
-  event that caused it (io.angzarr.component.v1.Output; decision 14.118),
-  and nothing else: the policy's coordinator addresses and stamps every one
-  as a CommandBook or a reference book (decision 14.119): the destination
-  aggregate (the descriptor's one output aggregate), the trigger's edition, the
-  derived id, the trigger's correlation_id, and the produced provenance:
-  the causing event's EventRef, the policy's component name and the
-  causation depth, one more than the trigger's (decision 14.126). A policy
-  cannot carry another correlation, address another aggregate, or set an
-  identity, a Handling or a fact origin: none of those is representable.
+  destination stream as a Cover, the payload in the arm of its kind and
+  the event that caused it (io.angzarr.component.v1.Output; decisions
+  14.118 and 14.179), and nothing else: the policy's coordinator addresses
+  and stamps every one as a CommandBook or a reference book (decision
+  14.119): over the Cover's, the aggregate its type's declaration names
+  (for React's outputs, the descriptor's one output aggregate) and the
+  trigger's edition; the derived id, the trigger's correlation_id, and
+  the produced provenance: the causing event's EventRef, the policy's
+  component name and the causation depth, one more than the trigger's
+  (decision 14.126). Of the Cover, only the root is the policy's: an
+  aggregate or an edition it sets is replaced. A policy cannot carry
+  another correlation, or set an identity, a Handling or a fact origin:
+  none of those is representable.
   Every output's type is one the policy lists in its `sends`; any other is
   a policy bug (decision 14.126). A policy names its output's root: nothing
-  fills one in, and an output with no root is a policy bug
+  fills one in, and an output whose Cover lacks a root is a policy bug
   (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT). The correlation ids below are
   UUIDs, as in every scenario (decision 14.18).
 
@@ -79,6 +82,24 @@ Feature: Who a policy's output addresses, and the identity it carries
     When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000048" is recorded for order "order-1"
     Then both commands are addressed to aggregate "inventory", roots "inv-7" and "inv-8", on the main timeline
     And nothing is sent to any other aggregate
+
+  @policy_addressing
+  @C-1364
+  Scenario Outline: An aggregate or an edition a policy sets on an output's Cover is replaced by the coordinator's
+    # Decision 14.179: the root is business code's; the coordinator stamps
+    # the trigger's edition and the aggregate the payload type's
+    # declaration names, whatever the Cover names.
+    Given a policy "OrderToInventory" translating from "order" to "inventory"
+    And its business code answers an OrderPlaced event with a ReserveStock command whose Cover names <cover>, root "inv-7"
+    When an OrderPlaced event is recorded for order "order-1" on the main timeline
+    Then "inventory" "inv-7" on the main timeline handles ReserveStock
+    And nothing is sent to any other aggregate or edition
+
+    Examples:
+      | cover                                     |
+      | aggregate "order" and no edition          |
+      | aggregate "inventory" and edition "trial" |
+      | aggregate "order" and edition "trial"     |
 
   @policy_addressing
   @C-0995

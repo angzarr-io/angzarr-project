@@ -1,6 +1,6 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** normative (decision 14.173, draft). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, draft; its facts' Covers stamped, decision 14.179). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's
@@ -34,8 +34,9 @@ An ingester is declared on an empty marker message
 ```
 
 It names no events, so it has no sources; an (event) entry naming it
-fails generation. Its sends are the facts it may record, to any
-aggregate, each to the aggregate its type's declaration names; a command
+fails generation. Its sends are the facts it may record, of any
+aggregate, the coordinator stamping each fact's aggregate from its type's
+declaration (§2); a command
 in them fails generation. Its descriptor (IngesterDescriptor) copies its
 sends ([component-descriptors.md](component-descriptors.md) §3).
 
@@ -70,14 +71,17 @@ returns when the feed has records, so the feed wakes the ingester; an
 outside system that can only be polled is polled by the ingester's own
 code, on the host's clock.
 
-**What the coordinator stamps.** An IngestedFact carries a root, the
-payload and the record's id (`external_id`); the coordinator builds the
-rest, as for an external fact
-([identity-and-streams.md](identity-and-streams.md) §3.3 and §6.4):
+**What the coordinator stamps.** An IngestedFact carries a Cover naming
+its root, the payload and the record's id (`external_id`); the
+coordinator builds the rest, as for an external fact
+([identity-and-streams.md](identity-and-streams.md) §3.3 and §6.4), the
+Cover's aggregate and edition stamped over whatever the ingester set
+(decision 14.179):
 
 ```text
   - aggregate: the one its type's declaration names;
   - edition: main;
+  - root: the Cover's, the ingester's;
   - external provenance: FactOrigin, external_id the record's id,
     description the ingester's name;
   - fact_id: derived from external_id (§3.3), so the record read again
@@ -91,7 +95,7 @@ with another source's prefixes them.
 
 **What the coordinator checks**, each the ingester's bug, under its
 failure setting (§4): a fact its sends does not list
-(ANGZARR_REASON_UNDECLARED_OUTPUT), a root unset or not 16 bytes, an
+(ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a root (unset, or a root not 16 bytes), an
 empty external_id (INVALID_ARGUMENT, identity-and-streams.md §6.5), a
 fact its destination cannot decode or has no handler for.
 

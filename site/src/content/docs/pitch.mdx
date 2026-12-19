@@ -332,7 +332,7 @@ Business processes span several aggregates. A **policy** translates events of it
 
 ```protobuf title="abridged from io/angzarr/component/v1/policy.proto"
 service PolicyService {
-  // One source stream's events in; outputs (a root, a payload and a cause each) for the destination out.
+  // One source stream's events in; outputs (a Cover naming the root, a payload and a cause each) for the destination out.
   rpc React(ReactRequest) returns (ReactResponse);
   // One refusal of a command it sent in; outputs, as React's, to any aggregate its sends lists out.
   rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse);

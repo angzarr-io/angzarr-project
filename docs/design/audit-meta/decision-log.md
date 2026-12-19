@@ -5206,6 +5206,8 @@ layers/more proto ...") and its rulings Q1-Q3, Q5-Q7, #2-#5 (2026-11-02).
 
 > **Superseded by 14.119 (ruled 2026-12-09):** no `ReactionDelivery` and no `Deliver`; commands travel in `CommandBook` and facts in reference books, each page carrying a provenance oneof.
 
+> **Amended by 14.179 (the owner's rulings, 2026-12-18):** an output names its destination stream by a Cover (`Output.cover`, `IngestedFact.cover`), the one field of a response the coordinator stamps: its root is business code's, and its aggregate and edition the coordinator's, replacing whatever is set.
+
 **14.79 A reaction is a ReactionDelivery; Handling is the
 Command's and origin the Fact's.** Decision 46, Q4 (a), as its own commit.
 - `ReactionDelivery { cover, payload, fact, command_id, correlation_id,
@@ -7059,6 +7061,8 @@ owner's ruling R9 detail, 2026-12-10: `rooted_by` moves into the proto.
   {number, kind}`. The check is the coordinator's, not the router's
   (14.102), so it holds for every language and for hand-written code.
 - Additive. Scenarios C-1100 to C-1107; `component-options.md` §15.
+
+> **Amended by 14.179 (the owner's rulings, 2026-12-18):** `Output.root` is replaced by `Output.cover` (a Cover, field 5; 1 reserved); generated code fills its root.
 
 **14.151 A failing refusal callback dead-letters the refused command it
 was handed, one core message.** The owner's rulings, 2026-12-10. Amends
@@ -10030,6 +10034,8 @@ recommendation applied.
   outputs not a replay; §4, routing by type), the coordinator contract's
   features README. Q2's are decision 14.174's.
 
+> **Amended by 14.179 (the owner's rulings, 2026-12-18):** `IngestedFact.root` is replaced by `IngestedFact.cover` (a Cover, field 5; 1 reserved); the coordinator stamps its aggregate, from the fact's type, and its edition, main.
+
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
 2026-12-18: on 14.173's Q2, once it was found that the kinds were handed
@@ -10518,6 +10524,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   C-1316, C-1330, C-1331) and C-1340 to C-1348 added;
   `event_receiver.feature`'s replay row reworded.
 
+> **Amended by 14.179 (the owner's rulings, 2026-12-18):** an Output carries a Cover; a purge request's `StreamClosed`, whose type belongs to no aggregate, goes to the aggregate its Cover names, the component's, at the Cover's root, the coordinator stamping the trigger's edition.
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -10611,3 +10619,58 @@ ended" (main still cannot be forked into, nor ended as a whole).
   ends its root; a late event dead-lettered) in `edition_forks.feature`,
   and C-1337 (a process manager's roots handed an EditionEnded, 14.174
   Q-I); none rewritten or retired.
+
+**14.179 An output names its stream by a Cover; the coordinator stamps
+it.** The owner's rulings, 2026-12-18: Covers are the addressing scheme,
+a single stream always named by a Cover; and "coordinators have the final
+say on routing, control, storage on everything within angzarr (not
+projectors or reactors), etc. The business code is to stay as small and
+focused as it can." Amends 14.78 (a response has no field the coordinator
+stamps), 14.118 (an Output a root, a payload and its cause), 14.150
+(`Output.root` on the wire), 14.173 (`IngestedFact.root`) and 14.174 (the
+purge carrier addressed to "the output's destination stream"). 14.24 (a
+policy's one output aggregate) is left as it is, open with the owner.
+
+- **An output carries a Cover.** `Output.root` (field 1) is replaced by
+  `Output.cover`, an `io.angzarr.v1.Cover` (field 5); 1 and `root` are
+  reserved. `IngestedFact` alike: `cover` (5), 1 and `root` reserved.
+  Business code's part of it is the root, required as before.
+- **Every coordinator stamps the Cover** (a policy's, a process
+  manager's, a reactor's, an ingester's). It always stamps the edition:
+  the trigger's, for an ingester main. It stamps the aggregate the payload
+  type's declaration names whenever the type has one, REPLACING whatever
+  the component set. Only for a meta-event payload, whose type belongs to
+  no aggregate (the purge request, a `StreamClosed` in the command arm,
+  `bus-interface.md` §7.1), is the component's Cover aggregate used. The
+  root is always the component's. Replaced, not refused: the ruling.
+- **The routing consequences.** An output no longer "goes to the
+  aggregate its type's declaration names": the coordinator stamps that
+  aggregate. `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (key 18, its args
+  unchanged) is the output's Cover lacking a root: the Cover or its root
+  unset, or a root not 16 bytes. `ANGZARR_REASON_UNDECLARED_OUTPUT` loses
+  its "a React output of an aggregate other than its destination" clause,
+  since the coordinator stamps the aggregate; it is an output its sends do
+  not list, as before. A policy's React still sends only its destination's
+  types (`component-options.md` §10, decision 14.24, unchanged).
+- Cost: every runtime and client library moves from `Output.root` to
+  `Output.cover`, and from `IngestedFact.root` to `IngestedFact.cover`;
+  a wire break of the component layer, pre-release.
+- Aligns with: Axon Framework's command routing, where the framework
+  routes a command to its aggregate by the command's type and the
+  command names only the target's identifier
+  (`@TargetAggregateIdentifier`), as here the type names the aggregate and
+  business code the root.
+- Consequences in the spec: `policy.proto` (`Output.cover` 5, 1 and
+  `root` reserved), `ingester.proto` (`IngestedFact.cover` 5, 1 and `root`
+  reserved), `command_handler.proto`'s `Accepted.outputs` comment, key
+  18's comment in `reasons.proto` and its en-US message;
+  `policies.md` §2, §3, §4 and §6, `reactors.md` §1 and §4,
+  `process-managers.md` §2, `ingesters.md` §1 and §2,
+  `component-descriptors.md` §3, `component-options.md` §15,
+  `handler-contract.md` §2, `pipeline.md` §3, `reason-keys.md` §10.2,
+  `bus-interface.md` §7.1 (the purge carrier addressed by its Cover's
+  aggregate); the site's policy pages. Scenarios C-1364
+  (`policy_addressing.feature`: a Cover's aggregate and edition replaced)
+  and C-1365 (`processed_state.feature`: a process manager's purge
+  request to its Cover's aggregate); `policy_addressing.feature`'s
+  description reworded; none rewritten or retired.

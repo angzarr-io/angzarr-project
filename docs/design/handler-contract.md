@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -49,9 +49,13 @@ direction:
     coordinator built (CommandBook, ReferenceBook, EventBook), with every
     id, cover, sequence, provenance and EventMeta it stamped or loaded.
   - A response carries only what business code decides: payloads, the
-    post-decision state, a typed refusal, the rules version. It has no
-    field the coordinator stamps (a cover, a sequence, an id, EventMeta),
-    so there is nothing for the coordinator to correct.
+    post-decision state, a typed refusal, the rules version, and an
+    output's destination root. It has no other field the coordinator
+    stamps (a sequence, an id, EventMeta), so there is nothing for the
+    coordinator to correct, save one: an output names its destination
+    stream by a Cover (Output.cover, IngestedFact.cover), whose root is
+    business code's and whose aggregate and edition the coordinator
+    stamps, replacing whatever is set (decision 14.179; policies.md §2).
 ```
 
 The coordinator alone converts between this layer and core's: it wraps

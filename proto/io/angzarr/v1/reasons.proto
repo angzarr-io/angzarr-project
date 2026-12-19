@@ -185,8 +185,8 @@ enum AngzarrReason {
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the coordinator.
-  // A policy's output whose root is unset or not 16 bytes.
-  // docs/design/reason-keys.md §10.2.
+  // An event handler's output whose Cover lacks a root: the Cover or its
+  // root unset, or a root not 16 bytes. docs/design/reason-keys.md §10.2.
   ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = 18 [(reason) = {
     args: ["aggregate", "command_type"]
     grpc_status: INTERNAL

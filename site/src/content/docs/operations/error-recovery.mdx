@@ -198,7 +198,7 @@ Dead letters require manual review. Common actions:
 
 ## Policy Refusals
 
-A target that refuses a policy's command (a business rejection: a business status carrying a typed refusal object) records nothing. There is one refusal path (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers as `React` does: zero or more outputs, each a root, a payload and its cause, to any aggregate the policy's `sends` lists (a compensation fact back to the source among them). The coordinator addresses and stamps them as `React`'s and writes them to the outbox in the same transaction that clears the command's entry. The rules are `docs/design/policies.md` §2 to §4.
+A target that refuses a policy's command (a business rejection: a business status carrying a typed refusal object) records nothing. There is one refusal path (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers as `React` does: zero or more outputs, each a Cover naming its root, a payload and its cause, to any aggregate the policy's `sends` lists (a compensation fact back to the source among them). The coordinator addresses and stamps them as `React`'s and writes them to the outbox in the same transaction that clears the command's entry. The rules are `docs/design/policies.md` §2 to §4.
 
 | What happened | What happens |
 |---------------|--------------|
@@ -216,7 +216,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | A policy's fact its destination cannot be reached for, or to a stream not forked in the edition | Retried with backoff, holding the policy's position, for the longer, transient bound (by default 24 hours, delays of up to 15 minutes); a short outage heals with no dead letter. At the bound it is dead-lettered as `rejected_fact` and alerted, and the policy's position moves on (decision 14.148) |
 | A policy's command or fact of an arm its destination does not declare | Refused `INTERNAL` by the destination (`ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, `ANGZARR_REASON_NO_FACT_HANDLER`); dead-lettered and alerted |
 
-An output carries only a root, a payload and its cause (`io.angzarr.component.v1.Output`): its identity, correlation, edition and a fact's origin are the coordinator's, so a policy cannot set them wrongly.
+An output carries only a Cover, a payload and its cause (`io.angzarr.component.v1.Output`), and of the Cover only the root is the policy's: the Cover's aggregate and edition, the output's identity, correlation and a fact's origin are the coordinator's, stamped over whatever the policy set, so a policy cannot set them wrongly.
 
 ## Process Manager Failures
 

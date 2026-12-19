@@ -87,8 +87,10 @@ message Accepted {
   // a component that declares a state; unset for one that declares none.
   google.protobuf.Any state = 2;
   // The commands and facts the answer sends, a process manager's only
-  // (decision 14.168): each a root, a payload in its kind's arm and its
-  // cause, the trigger the recorded fact wraps. Written to the outbox in
+  // (decision 14.168): each a Cover naming its root, a payload in its
+  // kind's arm and its cause, the trigger the recorded fact wraps; the
+  // Cover's aggregate and edition stamped by the coordinator (decision
+  // 14.179). Written to the outbox in
   // the write that appends the events, and sent after. An aggregate has no
   // sends, so any output it answers is ANGZARR_REASON_UNDECLARED_OUTPUT.
   // docs/design/process-managers.md §2.

@@ -52,14 +52,20 @@ message ReadResponse {
   FeedCursor through = 2;
 }
 
-// One fact an ingester turns a record into: the destination root, the
-// payload, and the record's own id. Everything else is the coordinator's:
-// the aggregate its type's declaration names, FactOrigin (external_id, and
-// the ingester's name as its description), the fact_id derived from
-// external_id (docs/design/identity-and-streams.md §3.3).
+// One fact an ingester turns a record into: the destination stream as a
+// Cover, the payload, and the record's own id. Everything else is the
+// coordinator's: the Cover's aggregate and edition (below), FactOrigin
+// (external_id, and the ingester's name as its description), the fact_id
+// derived from external_id (docs/design/identity-and-streams.md §3.3;
+// docs/design/ingesters.md §2; decision 14.179).
 message IngestedFact {
-  // The destination stream's root. Required, 16 bytes.
-  io.angzarr.v1.UUID root = 1;
+  reserved 1;
+  reserved "root";
+  // The destination stream. Its root is the ingester's: required, 16
+  // bytes. Its edition and aggregate are the coordinator's, replacing
+  // whatever is set here: main, and the aggregate the fact type's
+  // declaration names.
+  io.angzarr.v1.Cover cover = 5;
   // The fact, of a type the ingester's sends lists.
   google.protobuf.Any fact = 2;
   // The outside record's own id, in the outside system's format. Required:

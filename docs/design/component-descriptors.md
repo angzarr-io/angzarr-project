@@ -93,7 +93,8 @@ as one event.
   generator from the events it names
   ([component-options.md](component-options.md) §4). The output_aggregate is
   the one aggregate its commands and facts go to (PolicyDecl.output_aggregate,
-  options.proto; decision 14.24); every Output is addressed to it. Its
+  options.proto; decision 14.24); the coordinator stamps each Output's
+  aggregate from its type's declaration (decision 14.179). Its
   sends are as a process manager's; the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
 - **Projector**: its sources, the aggregates whose events it projects,
@@ -106,14 +107,15 @@ as one event.
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
   events it names, as a projector's. Its sends are as a process
-  manager's: commands and facts, each to the aggregate its type's
-  declaration names. idempotent is copied from ReactorDecl.idempotent:
+  manager's: commands and facts, each output's aggregate stamped by the
+  coordinator from its type's declaration. idempotent is copied from ReactorDecl.idempotent:
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it
   ([reactors.md](reactors.md) §3).
 - **Ingester** (decision 14.173; [ingesters.md](ingesters.md)): woken by
   an outside feed, so it has no sources. Its sends are the facts it may
-  record, facts only, each to the aggregate its type's declaration names.
+  record, facts only, each fact's aggregate stamped by the coordinator
+  from its type's declaration.
   It keeps its own position in its feeds, always: nothing declares it.
 - **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
   process's. Its name is its component's; its aggregate is the one it

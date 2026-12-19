@@ -1,6 +1,6 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
@@ -60,14 +60,20 @@ records it and never refuses. The kind (Output's command or fact arm) is
 the declaration's, which the policy's generated code reads; business code
 never picks it.
 
-An Output carries a root, a payload and its cause and nothing else, so
-its coordinator addresses and stamps every one alike:
+An Output carries a Cover, a payload and its cause and nothing else. Of
+its Cover, the root alone is business code's; the coordinator stamps the
+edition and the aggregate, replacing whatever the policy set, and
+addresses and stamps every output alike (decision 14.179):
 
 ```text
-  - aggregate: the one its type's declaration names: for React's outputs
-    the policy's destination, PolicyDescriptor.output_aggregate; for
-    ReactToRefusal's, any aggregate whose types its sends lists (§3);
-  - edition: the trigger's;
+  - aggregate: the coordinator stamps the one its type's declaration
+    names: for React's outputs the policy's destination,
+    PolicyDescriptor.output_aggregate; for ReactToRefusal's, any
+    aggregate whose types its sends lists (§3). Only for a meta-event
+    payload, whose type belongs to no aggregate (the purge request,
+    bus-interface.md §7.1), is the Cover's aggregate used;
+  - edition: the trigger's, whatever the Cover's;
+  - root: the Cover's, business code's;
   - id: command_id or fact_id derived from (cause, policy, index), the
     index counting the outputs naming the same cause, commands and facts
     together, in the order returned
@@ -105,11 +111,11 @@ and a re-run across the change is answered DUPLICATE.
     (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
     the policy's, so its trigger follows the failure setting (§4).
   - What the coordinator checks of an answer, each a bug of the policy:
-    an output its sends does not list, or a React output of an aggregate
-    other than its destination (ANGZARR_REASON_UNDECLARED_OUTPUT, args
-    component and output_type); a cause that is unset or names a page the
+    an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
+    args component and output_type); a cause that is unset or names a page the
     handed book does not hold (ANGZARR_REASON_CAUSE_NOT_IN_BOOK, args
-    component, stream and sequence; decision 14.141); a root that is unset or not 16 bytes
+    component, stream and sequence; decision 14.141); an output whose Cover lacks a root, the
+    Cover or its root unset or a root not 16 bytes
     (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); an output to the trigger's
     own stream, the same aggregate and root in the trigger's edition
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
@@ -144,9 +150,10 @@ answers it as it answers events: with outputs (decision 14.140).
     and the refusal as a choice of exactly those commands' refusals
     (codegen narrows it from the sends; decision 14.126), so matching is
     exhaustive. It answers as React does (ReactResponse): zero or more
-    outputs, each a root, a payload in the arm its type declares, and its
-    cause (the triggering event, by its sequence in the handed book), to
-    any aggregate whose commands or facts its sends lists.
+    outputs, each a Cover naming its root, a payload in the arm its type
+    declares, and its cause (the triggering event, by its sequence in the
+    handed book), to any aggregate whose commands or facts its sends
+    lists.
   - Compensation back to the source is an output like any other: a fact
     of the source aggregate, addressed to the trigger's root, so the
     source's fact must be in the policy's sends. Nothing is sent to the
@@ -165,8 +172,8 @@ answers it as it answers events: with outputs (decision 14.140).
 
 ```text
   - The coordinator checks, addresses and stamps ReactToRefusal's outputs
-    as React's (§2): the aggregate its type's declaration names, the
-    trigger's edition, the trigger's correlation, and produced provenance
+    as React's (§2): the coordinator stamps the aggregate its type's
+    declaration names and the trigger's edition over the Cover's, the trigger's correlation, and produced provenance
     naming the triggering event and the policy. The id alone differs: it
     is derived from the refused command's id, the policy and the output's
     index (identity-and-streams.md §3.3), never from the trigger, so an
@@ -275,9 +282,9 @@ read-only; a response carries only what business code decides
 
 **React.** React answers the commands and facts for the destination, in
 the order business code returned them, each naming its cause. An empty
-answer: the policy does nothing for these events. The root is required
-for every output: the coordinator fills none in. Generated code fills it
-from the output's (root) field, or from the typed root business code
+answer: the policy does nothing for these events. The Cover's root is
+required for every output: the coordinator fills none in. Generated code
+fills it from the output's (root) field, or from the typed root business code
 gave ([component-options.md](component-options.md) §15), and an output
 whose root is not its root field's is refused at its destination,
 ANGZARR_REASON_NOT_ITS_STREAM, the policy's bad output. What the coordinator stamps and

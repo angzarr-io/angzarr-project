@@ -907,8 +907,12 @@ How it travels and is run (the owner's ruling, decision 14.174):
 
 - **The carrier.** A handler's purge request is an ordinary Output whose
   payload, in the existing `command` arm, is an `Any` of
-  `io.angzarr.v1.StreamClosed` (reason "purged"), addressed to the
-  output's destination stream, its cause the trigger; relayed as any
+  `io.angzarr.v1.StreamClosed` (reason "purged"), addressed by the
+  output's Cover: StreamClosed's type belongs to no aggregate, so the
+  Cover's aggregate, the component's, names the target's aggregate, and
+  its root the target's root, the coordinator stamping the trigger's
+  edition over the Cover's as for every output (decision 14.179;
+  policies.md §2); its cause the trigger; relayed as any
   command, its command_id the reaction id. Command, not fact, because
   the sender must hear a refusal.
 - **The target.** Its coordinator recognises the framework meta-event
