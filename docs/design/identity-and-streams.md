@@ -132,7 +132,7 @@ sending root, so without it the outputs two roots send for one tombstone
 would share their ids and the second would be answered DUPLICATE at its
 destination.
 
-A purge output an event handler sends
+A purge meta-event an event handler sends
 ([bus-interface.md](bus-interface.md) §7.1) takes the same reaction id,
 its index counted with the commands and facts of the answer: the id its
 destination deduplicates on, as any input's, though a purged root
@@ -506,7 +506,7 @@ streams naming the purged stream's events are those streams' and stay.
 So a purge's reach is read after the wipe from the tombstone: the
 events and entries caused by the EventRef its `purge_event` records,
 followed recursively, a downstream `StreamClosed` among them, a purge
-an event handler requested ([bus-interface.md](bus-interface.md) §7.1),
+meta-event an event handler sent ([bus-interface.md](bus-interface.md) §7.1),
 naming the upstream purge as its cause. Pointers run from downstream to upstream,
 as causation does; no recipient list is stored. How it is indexed is
 the backend's. On a hit the

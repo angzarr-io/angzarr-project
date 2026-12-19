@@ -44,10 +44,9 @@ a split event).
 that must tell its destination of one (a purge's tombstone, say) answers
 it with a command or a fact, each naming the meta-event as its cause,
 like any output, and carrying its correlation: for the tombstone, the
-purge's (decision 14.174 Q-H). It may also answer an event with a
-request to purge its destination's stream, a purge output, when it
-declares that it may ([bus-interface.md](bus-interface.md) §7.1;
-decision 14.174, its shape proposed). One whose code names no
+purge's (decision 14.174 Q-H). It may also answer an event by sending
+its destination's stream the purge meta-event, by the ordinary output
+path ([bus-interface.md](bus-interface.md) §7.1; decision 14.174). One whose code names no
 arm for it has the generator's, which answers nothing.
 
 ## 2. What a policy sends

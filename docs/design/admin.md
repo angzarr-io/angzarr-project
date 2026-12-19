@@ -64,7 +64,7 @@ doc's; this table names them and the permission each needs.
   query starts from the EventRef the purged stream's sequence-0
   `StreamClosed` records (`purge_event`) and is followed recursively,
   each thing found asked in turn. A downstream `StreamClosed` it meets
-  is a store that purged too, at an event handler's request
+  is a store that purged too, sent the purge meta-event by an event handler
   ([bus-interface.md](bus-interface.md) §7.1), its meta's causation
   naming the upstream purge, and the walk goes on from the purge event
   it records. Pointers

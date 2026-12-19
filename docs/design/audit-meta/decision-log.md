@@ -10239,37 +10239,41 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     spent but unwiped, a spent root having no next event to carry the
     publish again (angzarr-embedded hands it at the next start, and
     waits).
-- **A purge an event handler requests: cascading erasure** (the owner's
-  ruling, 2026-12-18: yes, a purge output). A policy, a process manager
-  or a reactor (its outputs are the same Output, 14.173) may answer an
-  event with a request to purge another stream; its causation names the
-  triggering event, so a cascade's tombstone names the upstream purge
-  (C-1348). Ruled with it (`bus-interface.md` §7.1): sent through the
-  outbox like any output, its id the reaction id, counted with the
-  commands and facts; the trigger's edition and correlation; a purge
-  output to an already purged root writes nothing; in the plain build it
-  is answered `ANGZARR_REASON_PURGE_NOT_ENABLED` (key 119), the whole
-  answer refused, the trigger dead-lettered and alerted, the failure
-  setting applying; an undeclared one refused
-  `ANGZARR_REASON_UNDECLARED_PURGE` (key 120; not
-  `ANGZARR_REASON_UNDECLARED_OUTPUT`, which names an output type, a
-  purge having none). Accepted costs, the owner's choice: history
-  destroyed at business code's request; a new output kind and its
-  authorisation; a purge storm when a handler misfires. Proposed, the
-  shapes for the owner's review: a third arm of Output.body, `PurgeStream
-  purge = 5` (`PurgeStream { string aggregate = 1 }`), the purged stream
-  the Cover of that aggregate, the trigger's edition and Output.root (the
-  spec has no admin PurgeRequest to reuse: a purge is the host's
-  `App::purge`); a `purges` declaration on PolicyDecl (its
-  output_aggregate only, 14.24), ProcessManagerDecl and ReactorDecl, in
-  their descriptors, checked at registration
-  (`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`) and at every answer; a
-  component declaring `purges` registering in the plain build too. OPEN:
-  a storm guard, since the spec measures a runaway (the depth metric,
-  14.126; the generator's cycle warning) and caps nothing that counts
-  purges, so none of its limits fits; and the distributed relay's purge
-  RPC, to settle when the distributed runtime resumes. Scenarios C-1349
-  and C-1363.
+- **A purge an event handler sends: cascading erasure** (the owner's
+  rulings, 2026-12-18: yes; "Purge is a meta-event and its processing is
+  disabled in the non-purge builds"; no declaration; no storm guard). A
+  policy, a process manager or a reactor (its outputs are the same
+  Output, 14.173) may answer an event by sending another stream the
+  purge meta-event, `StreamClosed`, by the ordinary output path: no new
+  output kind. Its causation names the triggering event, so a cascade's
+  tombstone names the upstream purge (C-1348). Ruled with it
+  (`bus-interface.md` §7.1): sent through the outbox like any output,
+  its id the reaction id; the trigger's edition and correlation; to an
+  already purged root it writes nothing; in the plain build the target
+  refuses it UNIMPLEMENTED `ANGZARR_REASON_PURGE_NOT_ENABLED` (key 119)
+  and removes nothing, and the sender dead-letters the entry as a
+  destination's rejection of its own output (`policies.md` §5), alerted,
+  its failure setting applying. No declaration gates it: not a `purges`
+  declaration, because a declaration is complexity the owner has
+  rejected repeatedly. No storm guard: not a limiter, for the same
+  reason; the remedies are operator suspension and the handler's
+  failure setting. Accepted costs, the owner's choice: history
+  destroyed at business code's request, ungated; and a purge storm when
+  a handler misfires, unguarded. Proposed, for the owner's review: the
+  purge meta-event travels in Output.body's command arm, an `Any` of
+  `io.angzarr.v1.StreamClosed`, recognised by the target's coordinator
+  by its fully-qualified name at validation, before dispatch, as an
+  aggregate's EditionEnded is (14.177), then deduplicated, refused in
+  the plain build or run as a purge with the input's meta; not the
+  MetaEvent message, whose arms are the edition meta-events stored in
+  the meta_event arm, while StreamClosed is stored in the event arm; the
+  command arm, not the fact arm, so the sender hears the target's
+  status; for a process manager's or a reactor's, an additive `string
+  aggregate = 5` on Output naming the target aggregate, which a
+  meta-event's type cannot (a policy's is its output_aggregate); and
+  StreamClosed listed in no `sends`, as EditionEnded is in no emits.
+  OPEN, to settle when the distributed runtime resumes: the distributed
+  target's purge processing. Scenarios C-1348 and C-1349.
 - **A process manager under a book.** Its book is one source stream's
   consecutive events for ONE instance: an instance is keyed by its
   trigger's correlation, and one write holds one instance's stream, so a

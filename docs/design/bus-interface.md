@@ -744,7 +744,7 @@ as amended by 14.174).
    event's EventRef in `StreamClosed.purge_event`; where it is handed
    (a process manager's write-time check, process-managers.md §1) it is
    handed as the purge event, at that EventRef. A cascade reads back
-   from downstream to upstream: a purge an event handler requested
+   from downstream to upstream: a purge meta-event an event handler sent
    (§7.1) carries, in its meta's causation, the triggering event (in a
    cascade, the upstream purge event) as its produced provenance's
    causation (decision 14.174).
@@ -873,98 +873,101 @@ it, a position and a stored causation each name one event for ever.
 
 ### 7.1 A purge an event handler requests: cascading erasure
 
-A policy, a process manager or a reactor may answer an event with a
-request to purge another stream (the owner's ruling, decision 14.174):
-a PURGE OUTPUT, beside the commands and facts it sends. Its causation
-names the triggering event as any output's does, so the downstream
-purge event, and the `StreamClosed` its wipe leaves, carry the upstream
-event (a purge event, in a cascade) as their cause, and what a purge
-reached is read down the chain ([admin.md](admin.md) §1). A projector
-sends nothing and requests no purge; the ingester is on hold (decision
-14.173). Accepted costs, the owner's choice: business code can trigger
-the destruction of history; a new output kind, with its authorisation;
-and a purge storm when a handler misfires.
+A policy, a process manager or a reactor may answer an event by sending
+the purge META-EVENT, `io.angzarr.v1.StreamClosed`, to another stream
+(the owner's rulings, decision 14.174: "Purge is a meta-event and its
+processing is disabled in the non-purge builds"). No new output kind:
+it goes by the output path every command takes. Its causation names the
+triggering event as any output's does, so the downstream purge event,
+and the `StreamClosed` its wipe leaves, carry the upstream event (a
+purge event, in a cascade) as their cause, and what a purge reached is
+read down the chain ([admin.md](admin.md) §1). A projector sends
+nothing; the ingester is on hold (decision 14.173). Accepted costs, the
+owner's choice: business code can trigger the destruction of history,
+with no declaration gating it; and a purge storm when a handler
+misfires, with no storm guard (below).
 
-What is settled: a purge output is checked, addressed, stamped and sent
-as any output, through the transactional outbox
+What is settled: the purge meta-event is checked, addressed, stamped and
+sent as any output, through the transactional outbox
 ([policies.md](policies.md) §5), its id the reaction id of its cause,
-the component and its index, commands, facts and purges counted together
+the component and its index, counted with the answer's other outputs
 ([identity-and-streams.md](identity-and-streams.md) §3.2); it takes its
 trigger's edition and correlation, so an erasure request's id follows
-the chain (decision 14.174 Q-H). Its destination runs the purge as this
-section says. A purge output that reaches an already purged root writes
-nothing (§7): a redelivery, or a second handler's request, finds the
-root spent. In the plain build, which has no purge, a purge output is
-answered `ANGZARR_REASON_PURGE_NOT_ENABLED` and removes nothing: the
-whole answer is refused (nothing appended, nothing sent), the trigger is
-dead-lettered as rejected_events with that reason and alerted, and the
-handler's failure setting applies (on_handler_failure, PARK by default),
-so the letter can be replayed once the application is built with purge.
-An undeclared purge output is refused INTERNAL
-`ANGZARR_REASON_UNDECLARED_PURGE` (args component, aggregate): the
-handler's fatal-bug path, as `ANGZARR_REASON_UNDECLARED_OUTPUT`'s, the
-whole answer refused. Not `ANGZARR_REASON_UNDECLARED_OUTPUT`, because
-that key names an output type the sends do not list, and a purge has no
-type of its own: what it is declared by is the aggregate.
+the chain (decision 14.174 Q-H). A purge that reaches an already purged
+root writes nothing (§7). The code that processes it compiles only with
+the `purge` feature: in the plain build its processing is disabled, and
+the TARGET refuses it UNIMPLEMENTED `ANGZARR_REASON_PURGE_NOT_ENABLED`,
+removing nothing. The sender's coordinator takes that answer as a
+destination rejecting an output as the sender's own (policies.md §5):
+the entry is dead-lettered at the sender and alerted, and the sender's
+failure setting applies at its position (on_handler_failure), so the
+letter can be replayed once the application is built with purge.
 
-The SHAPES are proposed, for the owner's review (decision 14.174), and
-are not in the protos:
+How it travels and is run is PROPOSED, for the owner's review (decision
+14.174), and is not in the protos:
 
-```text
-  message Output {                // component/v1/policy.proto
-    io.angzarr.v1.UUID root = 1;  // the stream to purge's root
-    oneof body {
-      google.protobuf.Any command = 2;
-      google.protobuf.Any fact = 3;
-      PurgeStream purge = 5;      // proposed: a request to purge
-    }
-    io.angzarr.v1.Sequence cause = 4;
-  }
-  message PurgeStream {           // proposed
-    string aggregate = 1;         // the stream to purge's aggregate
-  }
-```
+- **The arm and the envelope.** The purge meta-event travels in
+  Output.body's `command` arm, an `Any` packing `io.angzarr.v1.StreamClosed`
+  (reason "purged"), Output.root the target's root, Output.cause its
+  trigger; relayed as a command, its CommandPage's payload that `Any`,
+  its command_id the reaction id. The parallel is an aggregate's
+  EditionEnded (decision 14.177; edition-meta-events.md §4.1): an `Any`
+  of the spec's own type, recognised by its fully-qualified name where
+  payloads are `Any`s with no meta arm. The command arm, not the fact
+  arm, because the target must be able to answer it a status the sender
+  hears (PURGE_NOT_ENABLED, STREAM_PURGED is not one: a spent root
+  answers it done), and a fact's answers are never the sender's to act
+  on. Not the MetaEvent message: MetaEvent holds the edition meta-events
+  (EditionCreated, EditionEnded), stored in the EventPage's meta_event
+  arm, while StreamClosed is stored in the event arm (§7); sending a
+  MetaEvent with a purge arm would add a second encoding of the purge,
+  and move where a stored StreamClosed lives, which every store
+  carrying one would have to migrate. The `Any` of StreamClosed is what
+  the target appends, unchanged.
+- **The addressing.** An output's destination aggregate is named by its
+  type's declaration (policies.md §2), and StreamClosed belongs to every
+  aggregate, so a purge's target aggregate has no declaration to come
+  from. A policy's is its output_aggregate, its one destination
+  (decision 14.24). A process manager's and a reactor's, which send to
+  any aggregate, needs naming on the output: proposed, an additive
+  `string aggregate = 5` on Output, set only for a payload whose type
+  names no destination (a meta-event), and refused on any other.
+- **The target.** Its coordinator recognises the command's payload as
+  `io.angzarr.v1.StreamClosed` by its fully-qualified type name at
+  validation, before dispatch by type: no business code is called and
+  no command handler is looked up. It deduplicates on the command_id as
+  any input; finds a spent root done, writing nothing; in the plain
+  build refuses PURGE_NOT_ENABLED; otherwise runs the purge (§7): it
+  appends the StreamClosed at the next sequence with the input's meta
+  (its CommandCause, whose produced provenance names the trigger),
+  propagates it and wipes. Through the host's own call
+  (angzarr-embedded's `App::purge`) the same StreamClosed is appended,
+  a client's cause in its meta.
 
-- **The output kind.** A third arm of Output.body, so a purge sits in
-  the answer where commands and facts do (a policy's ReactResponse, a
-  process manager's Accepted, a reactor's React and SKIP outputs), in
-  the one index space, with its cause. The stream it purges is the
-  Cover every admin request names (EndStreamRequest, ForkStreamRequest):
-  its aggregate from PurgeStream, its root from Output.root, its edition
-  the trigger's, as every output's. The spec has no admin PurgeRequest
-  to reuse (a purge is the host's call, angzarr-embedded's `App::purge`),
-  so the shape reuses the Cover's parts and the Output's root, not a
-  second stream identity.
-- **Authorisation.** A declaration, `purges`, on PolicyDecl,
-  ProcessManagerDecl and ReactorDecl, copied into their descriptors: the
-  aggregates the component may purge. A policy's may name only its
-  output_aggregate (decision 14.24: its one destination); a process
-  manager's and a reactor's any aggregate. It is checked at
-  registration, where a `purges` entry naming an aggregate no component
-  of the application has is refused
-  `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`, and at every answer, where a
-  purge of an aggregate not listed is refused
-  `ANGZARR_REASON_UNDECLARED_PURGE`. The generator adds the `purges`
-  edges to the component graph it warns cycles on.
-- **The plain build.** A component declaring `purges` registers in the
-  plain build too, so one application builds both ways; only its purge
-  outputs are refused, as above. The code that removes history compiles
-  only with the `purge` feature.
-- **Where the destination runs it.** angzarr-embedded runs the purge in
-  process, as `App::purge` does. A distributed relay to the destination
-  aggregate's coordinator needs a purge RPC the spec does not have:
-  OPEN, to settle when the distributed runtime resumes.
+**No declaration gates it** (the owner's ruling, decision 14.174). The
+purge meta-event goes by the ordinary output path with no extra gate:
+no component option names the aggregates a component may purge, and no
+key refuses an undeclared purge. Not a declaration, because it is
+complexity the owner has rejected repeatedly. Proposed with the shape,
+for review: StreamClosed is listed in no `sends` and is not refused
+`ANGZARR_REASON_UNDECLARED_OUTPUT`, as an `EditionEnded` is listed in
+no emits (edition-meta-events.md §4.1): it is the spec's meta-event,
+not a type of the destination's.
 
-**The storm guard: none of the existing limits fits; OPEN.** The spec
-measures a runaway and never caps it: a produced input's depth is
-measured as a metric, never capped by the protocol (decision 14.126;
-identity-and-streams.md §6.3), and the generator warns on a cycle in the
-component graph (component-options.md §10). Its other bounds are the
-retry caps, a subscription's credit (instances in flight) and the
-conflict window cap; none counts purges. The operator's remedies are the
-existing ones: suspend the misfiring handler (SuspensionAdminService,
-§6.1), or let its failure setting halt it. Whether a purge needs a limit
-of its own, and which, is the owner's.
+**Where the target runs it, distributed.** A distributed relay carries
+it as a command to the target aggregate's coordinator, whose purge
+processing is OPEN with the rest of the distributed purge, to settle
+when the distributed runtime resumes.
+
+**No storm guard** (the owner's ruling, decision 14.174): an accepted
+cost, beside the others above. Nothing limits how many purges a handler
+sends: a runaway shows as the causation depth metric, never capped
+(decision 14.126; identity-and-streams.md §6.3), and the generator warns
+on a cycle in the component graph (component-options.md §10). The
+remedies are the existing ones: the operator suspends the misfiring
+handler (SuspensionAdminService, §6.1), or its failure setting halts it.
+Not a limiter of its own, because it is a mechanism of the kind the
+owner has ruled out.
 
 ## 8. One hub, two drivers
 

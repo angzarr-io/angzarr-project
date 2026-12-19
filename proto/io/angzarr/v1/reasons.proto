@@ -1012,21 +1012,12 @@ enum AngzarrReason {
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the coordinator.
-  // An event handler (`component`) answered a purge of a stream (`stream`)
-  // in a build without the purge feature: nothing is removed, the whole
-  // answer is refused and the trigger dead-lettered (decision 14.174).
+  // A purge meta-event a component (`component`) sent to a stream
+  // (`stream`), received in a build whose purge processing is disabled:
+  // nothing is removed; the sender dead-letters it (decision 14.174).
   // docs/design/reason-keys.md §10.80; docs/design/bus-interface.md §7.1.
   ANGZARR_REASON_PURGE_NOT_ENABLED = 119 [(reason) = {
     args: ["component", "stream"]
     grpc_status: UNIMPLEMENTED
-  }];
-  // Raised by the coordinator.
-  // An event handler (`component`) answered a purge of a stream of an
-  // aggregate (`aggregate`) its purges do not list: a bug (decision
-  // 14.174). docs/design/reason-keys.md §10.81;
-  // docs/design/bus-interface.md §7.1.
-  ANGZARR_REASON_UNDECLARED_PURGE = 120 [(reason) = {
-    args: ["component", "aggregate"]
-    grpc_status: INTERNAL
   }];
 }

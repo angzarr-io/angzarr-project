@@ -162,10 +162,9 @@ declaration's:
 ## 4. Outputs
 
 What React, ReactToRefusal and a SKIP verdict answer are `Output`s, as a
-policy's ([policies.md](policies.md) §2), a purge output among them when
-the reactor declares it may purge
-([bus-interface.md](bus-interface.md) §7.1; decision 14.174, its shape
-proposed), each a root, a payload in the
+policy's ([policies.md](policies.md) §2), the purge meta-event sent to
+another stream among them ([bus-interface.md](bus-interface.md) §7.1;
+decision 14.174), each a root, a payload in the
 arm its type declares, and its cause (an event of the trigger, by its
 sequence in the handed book; filled by the client library under one
 event). The coordinator addresses and stamps them as a policy's: the

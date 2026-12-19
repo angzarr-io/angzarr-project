@@ -299,10 +299,11 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     # purge event the tombstone records, followed recursively; a downstream
     # purge's tombstone names the upstream purge as its cause. No
     # recipient list is kept.
-    # A policy's purge output (bus-interface.md section 7.1) names its
-    # triggering event as its cause, as any output does.
+    # A policy's purge meta-event, sent by the ordinary output path
+    # (bus-interface.md section 7.1), names its triggering event as its
+    # cause, as any output does.
     Given a process manager "Fulfillment" recorded an event on a root, caused by the purge event of order "order-1"
-    And a policy "CustomerErasure" answered that purge event with a request to purge customer "cust-1"
+    And a policy "CustomerErasure" answered that purge event by sending customer "cust-1" the purge meta-event
     And order "order-1" and customer "cust-1" are both wiped
     When the operator asks what the purge of order "order-1" reached
     Then the answer holds the event of "Fulfillment"'s root and the tombstone of customer "cust-1"
@@ -313,25 +314,17 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   # ---------------------------------------------------------------
 
   @C-1349
-  Scenario: In the build without purge, a handler's purge output is dead-lettered and removes nothing
-    # Decision 14.174: the code that removes history is compiled only with
-    # purge; a purge output is then answered PurgeNotEnabled, the whole
-    # answer refused, and the trigger kept as a letter to replay once the
-    # application is built with purge.
+  Scenario: In the build without purge, a purge meta-event a handler sends removes nothing and is dead-lettered at the sender
+    # Decision 14.174: purge is a meta-event whose processing is disabled
+    # in the build without purge; the target refuses it, and the sender
+    # keeps it as a letter to replay once the application is built with
+    # purge.
     Given the application is built without purge
-    And a policy "CustomerErasure" declared to purge "customer" streams, answering an order's purge with a request to purge customer "cust-1"
+    And a policy "CustomerErasure" that answers an order's purge by sending customer "cust-1" the purge meta-event
     When order "order-1"'s purge event reaches "CustomerErasure"
-    Then the purge event is dead-lettered as rejected_events with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and an alert is raised
-    And customer "cust-1" keeps every event
-    And "CustomerErasure"'s failure setting applies to the trigger
+    Then customer "cust-1" refuses the purge meta-event with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and keeps every event
+    And "CustomerErasure" dead-letters it, an alert is raised, and its failure setting applies
 
-  @C-1363
-  Scenario: A purge output for an aggregate the handler does not declare is refused
-    # Decision 14.174: a component purges only the aggregates its
-    # declaration lists; any other purge output is its bug, and nothing of
-    # the answer is sent.
-    Given a process manager "Fulfillment" that declares no purge of "customer" streams
-    And its business code answers an order event with a request to purge customer "cust-1"
-    When an order event reaches "Fulfillment"
-    Then the answer is refused INTERNAL with reason ANGZARR_REASON_UNDECLARED_PURGE
-    And customer "cust-1" keeps every event, and nothing of the answer is sent
+  # C-1363 (a purge for an aggregate the handler does not declare,
+  # refused) is retired: no declaration gates a purge meta-event (decision
+  # 14.174). Its id is never reused.

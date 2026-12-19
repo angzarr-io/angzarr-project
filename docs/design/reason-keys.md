@@ -1075,26 +1075,16 @@ ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)
 
 ### 10.80 `ANGZARR_REASON_PURGE_NOT_ENABLED`
 
-An event handler (`component`, a policy, a process manager or a reactor)
-answered a purge output for a stream (`stream`) in a build without the
-`purge` feature ([bus-interface.md](bus-interface.md) §7.1; decision
-14.174): nothing is removed. UNIMPLEMENTED, never retried: the whole
-answer is refused (nothing appended, nothing sent), the trigger is
-dead-lettered as rejected_events with it as its reason and alerted, and
-the handler's failure setting applies (on_handler_failure), so the
-letter can be replayed once the application is built with purge. Not the
-handler's bug, and not transient.
-
-### 10.81 `ANGZARR_REASON_UNDECLARED_PURGE`
-
-An event handler (`component`) answered a purge output for a stream of
-an aggregate (`aggregate`) its purges do not list
-([bus-interface.md](bus-interface.md) §7.1; decision 14.174): a bug.
-INTERNAL, fatal: the handler's fatal-bug path, as
-ANGZARR_REASON_UNDECLARED_OUTPUT's (§10.22), the whole answer refused,
-nothing appended or sent, the trigger dead-lettered and alerted. Not
-ANGZARR_REASON_UNDECLARED_OUTPUT, because that key names an output type
-the sends do not list, and a purge has no type of its own.
+A purge meta-event (`io.angzarr.v1.StreamClosed`) a component
+(`component`, a policy, a process manager or a reactor) sent to a stream
+(`stream`), received in a build without the `purge` feature, whose
+purge processing is disabled ([bus-interface.md](bus-interface.md)
+§7.1; decision 14.174): the target removes nothing. UNIMPLEMENTED, never
+retried. The sender's coordinator takes it as a destination rejecting an
+output as the sender's own ([policies.md](policies.md) §5): the entry is
+dead-lettered at the sender and alerted, and the sender's failure
+setting applies at its position (on_handler_failure), so the letter can
+be replayed once the application is built with purge.
 
 ## 11. The local-process transport's keys
 
