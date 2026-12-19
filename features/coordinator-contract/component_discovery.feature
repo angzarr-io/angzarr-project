@@ -95,7 +95,8 @@ Feature: Component discovery - the coordinator asks the business process what it
     # 14.104, C-0836). COMPONENT_KIND_UPCASTER is an upcaster sidecar's,
     # never a business process's (decision 14.155). An aggregate or process
     # manager with no state type is not refused: it declares no state, and
-    # is never snapshotted (decision 14.170).
+    # is never snapshotted (decision 14.170). A policy declares no output
+    # aggregate (decision 14.180), so none is refused for lacking one.
     Given a business binary whose descriptor <fault>
     When the coordinator connects to it
     Then its component is not registered, for reason <reason>
@@ -109,7 +110,6 @@ Feature: Component discovery - the coordinator asks the business process what it
       | sets no kind arm                                       | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
       | is an aggregate naming no aggregate                      | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
       | is a process manager naming no aggregate                  | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
-      | is a policy with no output aggregate                      | ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE |
       | is a policy with no input aggregate                       | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
       | is a projector with no input aggregates                   | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
       | is of COMPONENT_KIND_UPCASTER, which only a sidecar answers | ANGZARR_REASON_DESCRIPTOR_NO_KIND         |

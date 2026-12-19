@@ -42,8 +42,8 @@ The handler types are the implementation's (the trait's associated types
 `Projector` and `Policy`): angzarr core cannot name angzarr-router's
 `ProjectorHandler` and `PolicyComponent`, which depend on it.
 angzarr-embedded serves exactly those (a projector boxed as
-`DynProjectorHandler`; a policy as a `BusPolicy`, its `PolicyComponent`
-with its output aggregate), and so does a coordinator, whose components are those traits
+`DynProjectorHandler`; a policy as a `BusPolicy`, its `PolicyComponent`),
+and so does a coordinator, whose components are those traits
 over gRPC (the host's remote projector and policy). An application is
 generic over a bus whose handler types are those.
 
@@ -1196,8 +1196,8 @@ What we do differently, and why:
   pushes into the bus (§16), the store its canonical source and the
   commit its doorbell in process, and SIMPLE's synchronous projection is
   the command coordinator's (`HandleSync`), not the bus's.
-- **Every output goes to its policy's one output aggregate**, addressed by
-  the kernel or coordinator; evented sent every saga book to its first
+- **Every output goes to the aggregate its type declares**, stamped by
+  the kernel or coordinator (decision 14.179); evented sent every saga book to its first
   configured target.
 
 ## 12. Divergences of angzarr-embedded from the distributed design

@@ -1825,6 +1825,8 @@ already has one destination; no example saga changed. Owner ruling,
 
 > **Amended by 14.39 (pass 14):** the coordinator calls the upcaster sidecar's `UpcasterService`, not its business process's. It also upcasts every incoming command and fact payload before dispatch. The cost moves with it: a sidecar that is down stalls the stream's loads, queries, history reads and deliveries.
 
+> **Dropped as a rule by 14.180 (the owner's ruling, 2026-12-18):** a policy declares no output aggregate and nothing enforces one; each output's aggregate is its type's, stamped by the coordinator (14.179). Kept as guidance, not enforced: "a policy should be single-target, with one policy per target type."
+
 **14.25 The owning coordinator upcasts on every way out of its stream.**
 Amends 14.22 and settles backlog GAP-1's open question. The coordinator of
 the component that owns a stream upcasts that stream's events on every
@@ -6889,6 +6891,8 @@ ruling, 2026-12-10. Amends 14.89 and 14.126 and the one-fact refusal path
 - Scenarios C-0979, C-0833, C-0980, C-0616, C-1076, C-0971, C-0608,
   C-1042, C-1043 and C-1078; `policies.md` §2 to §6.
 
+> **Amended by 14.180 (the owner's ruling, 2026-12-18):** React is no longer narrowed to a destination's sends entries: a policy declares no destination, and React and the refusal callback each answer any entry of its sends. C-1078 reworded.
+
 **14.141 A process manager's answer pairs each event with its cause; a
 bad cause is a bug.** The owner's ruling, 2026-12-10. Amends 14.136.
 - `ProcessManagerResponse.events` is a list of `ProcessManagerEvent {
@@ -10687,3 +10691,43 @@ policy's one output aggregate) is left as it is, open with the owner.
   request to its Cover's aggregate); `policy_addressing.feature`'s
   description reworded; none rewritten or retired. `authority.md` (new),
   linked from the README, `handler-contract.md` §2 and `policies.md` §2.
+
+**14.180 A policy declares no destination; suspension and republishing
+name one stream by its Cover; the root field checks the payload.** The
+owner's rulings, 2026-12-18, folded after 14.179. Drops 14.24 as a rule;
+amends 14.140 (React narrowed to the destination's sends), 14.150 (the
+root field's role) and 14.157 (the output-aggregate checks).
+
+- **14.24 is dropped as a rule.** A policy no longer declares one output
+  aggregate, and nothing enforces one: `PolicyDecl.output_aggregate` (1)
+  and `PolicyDescriptor.output_aggregate` (2) are removed, their numbers
+  and names reserved. Each output's aggregate is its type's, stamped by
+  the coordinator (14.179). Its checks go: the generator's refusal of a
+  policy declaring none and a coordinator's readiness refusal of a
+  descriptor with none (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`, key
+  21), `angzarr lint app`'s and a host's check that some component has it
+  (`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`, key 75), the generator's
+  narrowing of a sends entry and of React's return to it, and the ANZ101
+  warning. Keys 21 and 75 are raised by nothing and stay numbered until
+  the pre-1.0 renumber removes them (14.130), as
+  `ANGZARR_REASON_MISSING_STATE_TYPE` does. Kept as written GUIDANCE in
+  `policies.md` and `authority.md`, not enforced: "a policy should be
+  single-target, with one policy per target type."
+  - Why: the coordinator stamps every output's aggregate from its type
+    (14.179), so a declared destination routes nothing; it only
+    restricted what a policy may send.
+  - Cost: nothing holds a policy to one destination; a policy fanning
+    out is caught by review, not by a tool. Every client library, the
+    generator and every runtime drop the field and its checks.
+  - Consequences: `options.proto`, `types.proto`, the examples'
+    `policies.proto` and the handler-contract fixture's `counter.proto`;
+    keys 21 and 75 (`reasons.proto` comments, `reason-keys.md` §10.5,
+    §10.58, §13 and §13.12); `policies.md` (its head, §2, §6),
+    `component-options.md` §1, §3, §5, §10 and §14,
+    `component-descriptors.md` §3 and §4, `component-registration.md` §6,
+    `distributed-transport.md`, `bus-interface.md` §1 and §11,
+    `reactors.md` §4, `authority.md` §2; the site's policy pages.
+    Scenarios C-0515 and C-0582 retired (never reused); C-1078 reworded
+    (React and the refusal callback each answer any sends entry); C-1033,
+    C-0583, C-0736, C-0687's examples and the Givens of
+    `component_options.feature` reworded to declare no output aggregate.

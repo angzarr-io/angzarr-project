@@ -5,8 +5,8 @@ Feature: Component declarations - lint warnings and errors
   A component is declared on its anchor message by
   (io.angzarr.v1.component): its one required component_name and a kind
   oneof, aggregate { aggregate, state }, process_manager { aggregate, starting_types,
-  sends }, policy { output_aggregate, sends } or projector {} (decisions
-  14.78, 14.87, 14.126, 14.170). An event handler's sources (a policy's, a process
+  sends }, policy { sends } or projector {} (decisions
+  14.78, 14.87, 14.126, 14.170, 14.180). An event handler's sources (a policy's, a process
   manager's, a projector's) are never declared: they are derived from the
   events its (event) entries name, from one aggregate or several (decision
   14.118). A command carries (command), a fact its own option (fact), never
@@ -28,13 +28,10 @@ Feature: Component declarations - lint warnings and errors
     Then lint reports warning ANZ100 naming command "order.ShipOrder" and event "order.OrderShipped"
     And lint exits with status 0
 
-  @C-0515
-  Scenario: A policy targeting an aggregate no aggregate component owns is a lint warning
-    Given an aggregate component "OrderState" owning aggregate "order"
-    And a policy "Fulfillment" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
-    When the protos are linted
-    Then lint reports warning ANZ101 naming "Fulfillment" and output aggregate "inventory"
-    And lint exits with status 0
+  # C-0515 (a policy whose output aggregate no aggregate component owns,
+  # warned ANZ101) is retired: a policy declares no output aggregate
+  # (decision 14.180), and a sends entry naming no aggregate's command or
+  # fact fails generation (C-1043). Its id is never reused.
 
   @C-0516
   Scenario: A policy whose derived source no aggregate produces is a lint warning
@@ -42,7 +39,7 @@ Feature: Component declarations - lint warnings and errors
     # event whose owner is outside the descriptor set names its aggregate by
     # the (event) entry's override.
     Given an aggregate component "InventoryState" owning aggregate "inventory"
-    And a policy "Fulfillment" with output_aggregate "inventory"
+    And a policy "Fulfillment"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
     And no component in the descriptor set folds "order.OrderPlaced"
     When the protos are linted
@@ -89,17 +86,17 @@ Feature: Component declarations - lint warnings and errors
 
     Examples:
       | kind                                     |
-      | a policy with output_aggregate "inventory"  |
+      | a policy                                 |
       | a projector                              |
       | a process manager owning aggregate "fulfillment" |
 
   @C-1038
   Scenario: A policy whose events come from several aggregates has each as a source
     # Every event handler may subscribe to more than one source (decision
-    # 14.118); its destination stays one (output_aggregate).
+    # 14.118).
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
-    And a policy "Fulfillment" with output_aggregate "inventory"
+    And a policy "Fulfillment"
     And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
     When the protos are linted
     Then lint reports no error for "Fulfillment"
@@ -110,7 +107,7 @@ Feature: Component declarations - lint warnings and errors
     # EventConsumer.aggregate is an override only, for an owner outside the
     # descriptor set (decision 14.78).
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And a policy "Fulfillment" with output_aggregate "inventory"
+    And a policy "Fulfillment"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT naming "order.OrderPlaced" and the override on its entry for "Fulfillment"
@@ -129,13 +126,9 @@ Feature: Component declarations - lint warnings and errors
     And no handler is generated for that entry
     And generation exits with status 0
 
-  @C-0582
-  Scenario: A policy declaring no destination aggregate is a lint error
-    Given aggregate components owning aggregates "order" and "inventory"
-    And a policy "Fulfillment" with no output_aggregate whose (event) entries name "order.OrderPlaced"
-    When the protos are linted
-    Then lint reports an error with reason ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE naming "Fulfillment" and its missing output_aggregate
-    And lint exits with a non-zero status
+  # C-0582 (a policy declaring no destination aggregate, refused) is
+  # retired: a policy declares none (decision 14.180). Its id is never
+  # reused.
 
   @C-0859
   Scenario Outline: A component name that is empty or ill-formed fails generation
@@ -249,7 +242,7 @@ Feature: Component declarations - lint warnings and errors
     # Section 4 of component-options.md: an event's owner is the aggregate
     # or process manager that folds it; with none in the set and no
     # EventConsumer.aggregate override, the policy's source is unknown.
-    Given a policy "Fulfillment" with output_aggregate "inventory"
+    Given a policy "Fulfillment"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment"
     And no aggregate or process manager folds "order.OrderPlaced"
     And the entry for "Fulfillment" has no aggregate override
@@ -265,7 +258,7 @@ Feature: Component declarations - lint warnings and errors
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
     And an aggregate component "OrderState" owning aggregate "order" with fact "order.RecordStockUnavailable"
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
     Then "OrderToInventory" must implement one refusal callback taking the refused command and the refusal
@@ -277,7 +270,7 @@ Feature: Component declarations - lint warnings and errors
   Scenario Outline: A sends entry that names no command or fact of an aggregate fails generation
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And an aggregate component "PaymentState" owning aggregate "payment" with command "payment.Charge"
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "<type>"
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_SENDS_NOT_INPUT naming "OrderToInventory" and its sends entry "<type>"
@@ -293,7 +286,7 @@ Feature: Component declarations - lint warnings and errors
     # The coordinator also refuses an unlisted output as a bug
     # (ANGZARR_REASON_UNDECLARED_OUTPUT), for handlers not generated.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock" and fact "inventory.RecordStockHoldRequest"
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
@@ -304,7 +297,7 @@ Feature: Component declarations - lint warnings and errors
     # Cycles are found at generation, not at run time (decision 14.126); a
     # warning, since a game loop is a legitimate cycle.
     Given an aggregate component "TableState" owning aggregate "table" with command "table.DealNext" that emits "table.HandDealt"
-    And a policy "table-loop" with output_aggregate "table" whose (event) entries name "table.HandDealt" and whose sends lists "table.DealNext"
+    And a policy "table-loop" whose (event) entries name "table.HandDealt" and whose sends lists "table.DealNext"
     When the protos are linted
     Then lint reports a warning naming the cycle "table.HandDealt" -> "table-loop" -> "table.DealNext" -> "table.HandDealt"
     And lint exits with status 0
@@ -316,7 +309,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
     And an aggregate component "OrderState" owning aggregate "order" that takes no fact
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
     Then lint reports no error for "OrderToInventory"
     And "OrderToInventory" is generated with no refusal callback
@@ -479,7 +472,7 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "WalletState" owning aggregate "wallet" that folds "wallet.FundsHeld"
     And an aggregate component "TableState" owning aggregate "table" with input "table.<input>"
     And the message "table.<input>" carries <option> naming "TableState"
-    And a policy "WalletToTable" with output_aggregate "table" whose (event) entries name "wallet.FundsHeld" and whose sends lists "table.<input>"
+    And a policy "WalletToTable" whose (event) entries name "wallet.FundsHeld" and whose sends lists "table.<input>"
     When the handler interfaces are generated
     Then the reaction of "WalletToTable" to "wallet.FundsHeld" may return "table.<input>"
     And the generated code of "WalletToTable" sends "table.<input>" in the Output's <arm> arm
@@ -509,17 +502,18 @@ Feature: Component declarations - lint warnings and errors
   # (decision 14.140).
 
   @C-1078
-  Scenario: A policy's sends may list its source's fact, which only its refusal callback may answer
+  Scenario: A policy's sends may list its source's fact, which its reaction and its refusal callback may each answer
     # A policy's ReactToRefusal answers as React does, to any aggregate its
     # sends lists (decision 14.140): a compensation back to the source is
-    # an output, so the source's fact is in the sends. React still sends
-    # to the one destination.
+    # an output, so the source's fact is in the sends. A policy declares no
+    # destination (decision 14.180), so React may send any of its sends
+    # too.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock"
     And an aggregate component "OrderState" owning aggregate "order" with fact "order.RecordStockUnavailable"
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.RecordStockUnavailable"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.RecordStockUnavailable"
     When the handler interfaces are generated
-    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
+    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
     And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
 
   @root_field
@@ -530,7 +524,7 @@ Feature: Component declarations - lint warnings and errors
     # key names its stream by compute_root under the type's aggregate.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock"'s string field "sku" is marked (root)
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" sends a ReserveStock with no root argument
     And the generated code addresses it to the root compute_root("inventory", its sku)
@@ -541,7 +535,7 @@ Feature: Component declarations - lint warnings and errors
     # A root names a stream of one aggregate; a typed root cannot be
     # handed to another aggregate's output.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with <input> "inventory.<message>" marking no root field
-    And a policy "OrderToInventory" with output_aggregate "inventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.<message>"
+    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.<message>"
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" sends a <message> with a root of the "inventory" aggregate's root type
     And the root type is built from a UUID or from a natural key under "inventory"

@@ -326,9 +326,10 @@ it (decision 14.130), so that no other key moves before then.
 
 ### 10.5 `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`
 
-A policy's descriptor with no output aggregate. Readiness. The generator
-refuses a policy declaring none with it, before the descriptor is
-generated (C-0582; decision 14.157).
+Raised by nothing: a policy declares no output aggregate, each output's
+aggregate being its type's (decision 14.180). The key stays live,
+numbered, until the pre-1.0 renumber removes it (decision 14.130), so
+that no other key moves before then.
 
 ### 10.6 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 
@@ -855,14 +856,11 @@ ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14). Decision 14.157.
 
 ### 10.58 `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`
 
-A policy (`component`) an application's configuration lists, whose output
-aggregate (`aggregate`) no component the configuration lists has, in
-process or declared elsewhere: nothing could route its outputs. Raised by
-`angzarr lint app` before the build, and by a runtime's host that checks
-its configuration so at start. It names the declaration the operator
-fixes; ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE (§10.7) is the same
-wiring met later, at one reaction's output, and names that output, as its
-dead letter needs (one key, one arg set: decision 14.88). Decision 14.157.
+Raised by nothing: a policy declares no output aggregate (decision
+14.180), so there is none to find absent; an output no coordinator can
+route is ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE (§10.7). The key
+stays live, numbered, until the pre-1.0 renumber removes it (decision
+14.130), so that no other key moves before then.
 
 ### 10.59 `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
 
@@ -1266,11 +1264,10 @@ contract forbids ([component-options.md](component-options.md) §14). The
 protos are a component's declarations, so each refusal is a
 misconfiguration under a key (decision 14.157): INTERNAL, before anything
 is generated, fixed in the protos. Where a runtime refuses the same
-condition, the generator answers that key: a policy with no output
-aggregate (§10.5), one component_name for two components (§8.11), a
-component with no kind arm (§10.15), and in a generation of policies
-alone a policy's input or output aggregate that no component owns
-(§10.57, §10.58). §13.1 to §13.15 are the conditions only the generator
+condition, the generator answers that key: one component_name for two
+components (§8.11), a component with no kind arm (§10.15), and in a
+generation of policies alone a policy's input aggregate that no component
+owns (§10.57). §13.1 to §13.15 are the conditions only the generator
 sees in the component options, each in its section of
 component-options.md; their scenarios are
 features/codegen/component_options.feature. §13.16 to §13.22 refuse a
@@ -1364,9 +1361,8 @@ aggregate is in another package, so it is this key. C-1111, C-0626.
 ### 13.12 `ANGZARR_REASON_SENDS_NOT_INPUT`
 
 An event handler (`component`) whose sends lists a type (`output_type`)
-that is no command or fact it may send: no aggregate's, or, for a
-policy, not its output aggregate's nor its source's fact (§10; decisions
-14.126, 14.140). Not ANGZARR_REASON_UNDECLARED_OUTPUT (§10.22), an
+that is no command or fact of an aggregate (§10; decisions 14.126,
+14.140, 14.180). Not ANGZARR_REASON_UNDECLARED_OUTPUT (§10.22), an
 answer's output missing from the sends. C-1043.
 
 ### 13.13 `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`

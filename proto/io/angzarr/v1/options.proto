@@ -71,13 +71,13 @@ message ProcessManagerDecl {
 }
 
 // A policy's declaration. Its sources are derived from the events it names
-// (docs/design/component-options.md §4).
+// (docs/design/component-options.md §4); it declares no destination
+// aggregate: each output's is its type's (decision 14.180).
 message PolicyDecl {
-  // The one aggregate it sends commands and facts to (decision 14.24).
-  // Required.
-  string output_aggregate = 1;
-  // The fully-qualified names of the commands and facts, of its
-  // destination, it may send (decision 14.126). docs/design/component-options.md §10.
+  reserved 1;
+  reserved "output_aggregate";
+  // The fully-qualified names of the commands and facts it may send, of
+  // any aggregate (decision 14.126). docs/design/component-options.md §10.
   repeated string sends = 2;
   // What a call hands it: one event or a book (decision 14.174).
   // docs/design/component-options.md §16.

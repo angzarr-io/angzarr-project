@@ -7,7 +7,7 @@ Feature: Who a policy's output addresses, and the identity it carries
   14.118 and 14.179), and nothing else: the policy's coordinator addresses
   and stamps every one as a CommandBook or a reference book (decision
   14.119): over the Cover's, the aggregate its type's declaration names
-  (for React's outputs, the descriptor's one output aggregate) and the
+  (a policy declares no output aggregate, decision 14.180) and the
   trigger's edition; the derived id, the trigger's correlation_id, and
   the produced provenance: the causing event's EventRef, the policy's
   component name and the causation depth, one more than the trigger's
@@ -76,8 +76,8 @@ Feature: Who a policy's output addresses, and the identity it carries
 
   @policy_addressing
   @C-0583
-  Scenario: Every output of a policy is addressed to its one destination by its coordinator
-    Given a policy "OrderToInventory" translating from "order" to "inventory", whose descriptor names output aggregate "inventory"
+  Scenario: Every output of a policy is addressed by its coordinator to the aggregate its type declares
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose sends lists the "inventory" command ReserveStock
     And its business code answers an OrderPlaced event with two command Outputs, ReserveStock for root "inv-7" and ReserveStock for root "inv-8"
     When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000048" is recorded for order "order-1"
     Then both commands are addressed to aggregate "inventory", roots "inv-7" and "inv-8", on the main timeline
@@ -124,7 +124,7 @@ Feature: Who a policy's output addresses, and the identity it carries
   @policy_addressing
   @C-0736
   Scenario: A policy's reaction command for an aggregate its coordinator cannot route is a policy bug
-    Given a policy "OrderToInventory" translating from "order" to "inventory", whose descriptor names output aggregate "inventory"
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose sends lists the "inventory" command ReserveStock
     And no component of "inventory" is registered with the policy's coordinator, and it knows no coordinator for "inventory"
     And its business code answers an OrderPlaced event with a ReserveStock command for "inventory" "inv-7"
     When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000050" is recorded for order "order-1"

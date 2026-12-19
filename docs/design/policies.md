@@ -1,24 +1,26 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
 (decision 14.64).
 
 A policy translates events of its source aggregates into commands and facts
-for its one destination aggregate. Its sources are derived from the events it
+for aggregates. Its sources are derived from the events it
 names (PolicyDescriptor.input_aggregates;
 [component-options.md](component-options.md) §4): like every event
-handler, it may subscribe to more than one (decision 14.118). Its
-destination is declared (PolicyDecl.output_aggregate), and what it may send
-is declared too (its sends, decision 14.126): its destination's commands
-and facts, and whatever its refusal callback sends (a compensation back to
-its source among them, §3). Anything needing several destinations is a
-process manager
-([component-options.md](component-options.md) §5).
+handler, it may subscribe to more than one (decision 14.118). What it may
+send is declared (its sends, decision 14.126): commands and facts of any
+aggregate, a compensation back to its source among them (§3). It
+declares no destination: each output's aggregate is its type's, stamped
+by the coordinator (§2; decisions 14.179 and 14.180).
 
-The destination is an aggregate. It may be one of the policy's
+**Guidance, not enforced** (the owner's ruling, decision 14.180): a
+policy should be single-target, with one policy per target type. Nothing
+checks it.
+
+A destination is an aggregate. It may be one of the policy's
 own source aggregates, at another root than its trigger's (decision 14.69).
 A process manager takes events only (decision 14.118): no policy sends to
 one; a PM subscribes to the events it needs, and sends its own outputs
@@ -68,9 +70,7 @@ addresses and stamps every output alike (decision 14.179;
 
 ```text
   - aggregate: the coordinator stamps the one its type's declaration
-    names: for React's outputs the policy's destination,
-    PolicyDescriptor.output_aggregate; for ReactToRefusal's, any
-    aggregate whose types its sends lists (§3). Only for a meta-event
+    names, any aggregate whose types its sends lists. Only for a meta-event
     payload, whose type belongs to no aggregate (the purge request,
     bus-interface.md §7.1), is the Cover's aggregate used;
   - edition: the trigger's, whatever the Cover's;
@@ -281,7 +281,7 @@ component layer's rule holds for both: a request carries the books,
 read-only; a response carries only what business code decides
 ([handler-contract.md](handler-contract.md) §2).
 
-**React.** React answers the commands and facts for the destination, in
+**React.** React answers the commands and facts for its destinations, in
 the order business code returned them, each naming its cause. An empty
 answer: the policy does nothing for these events. The Cover's root is
 required for every output: the coordinator fills none in. Generated code

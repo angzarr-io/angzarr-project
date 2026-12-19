@@ -4,7 +4,7 @@ title: Policies
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 
-A **policy** is a stateless [message translator](https://eda-visuals.boyney.io/visuals/message-translator-pattern) that bridges [bounded contexts](https://eda-visuals.boyney.io/visuals/messages-between-bounded-context). When events occur in its source aggregates, a policy reacts by sending commands and facts to its one destination aggregate.
+A **policy** is a stateless [message translator](https://eda-visuals.boyney.io/visuals/message-translator-pattern) that bridges [bounded contexts](https://eda-visuals.boyney.io/visuals/messages-between-bounded-context). When events occur in its source aggregates, a policy reacts by sending commands and facts to the aggregates its `sends` lists.
 
 Policies are the bridge between aggregates. Aggregates don't communicate directly. Instead, policies listen to events and build commands and facts for another aggregate. A policy is stateless.
 
@@ -12,11 +12,11 @@ Policies are the bridge between aggregates. Aggregates don't communicate directl
 
 ## Sources and One Destination
 
-A policy translates events of **one or more source aggregates** into commands and facts for its **one destination aggregate** (its `output_aggregate`; decision 14.118). Its sources are never declared: they are derived from the events it names (`PolicyDescriptor.input_aggregates`). A policy emits what its destination declares: a command for a type declared `(command)`, a fact for one declared `(fact)` (decision 14.69).
+A policy translates events of **one or more source aggregates** into commands and facts for the aggregates its `sends` lists; each output's aggregate is its type's, stamped by the coordinator (decisions 14.179 and 14.180). Guidance, not enforced: a policy should be single-target, with one policy per target type. Its sources are never declared: they are derived from the events it names (`PolicyDescriptor.input_aggregates`). A policy emits what its destination declares: a command for a type declared `(command)`, a fact for one declared `(fact)` (decision 14.69).
 
 The destination is an aggregate. A [process manager](/components/process-manager) takes events only, so no policy sends to one: a PM subscribes to the events it needs. Anything that needs several destinations, or state, is a process manager.
 
-The coordinator checks the descriptor when the component registers: one with no source or no output aggregate is a readiness refusal (`ANGZARR_REASON_NO_INPUT_AGGREGATE`, `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`).
+The coordinator checks the descriptor when the component registers: one with no source is a readiness refusal (`ANGZARR_REASON_NO_INPUT_AGGREGATE`).
 
 ---
 
@@ -52,7 +52,7 @@ flowchart LR
     style Output stroke-dasharray: 5 5
 ```
 
-*The dashed aggregate represents the policy's one destination aggregate.*
+*The dashed aggregate represents an aggregate the policy sends to.*
 
 The business code checks nothing and stamps nothing. An output (`io.angzarr.handler.v1.Output`) is a destination root and a payload, nothing else, so the coordinator addresses and stamps every one alike: the destination aggregate, the trigger's edition, the derived `command_id`, the trigger's correlation, the trigger as causation, and a fact's origin. It still checks what a type cannot hold: a root unset or not 16 bytes, an output to the trigger's own stream, a destination it cannot route, a chain too deep. Any failed check is a policy bug: the whole answer is refused `INTERNAL`, nothing is delivered, and the trigger is dead-lettered and alerted (`docs/design/policies.md` §2 and §6; the keys are listed in [Error Recovery](/operations/error-recovery)).
 

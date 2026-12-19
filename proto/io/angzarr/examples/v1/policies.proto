@@ -47,7 +47,7 @@ option ruby_package = "Angzarr::Examples";
 message TableWalletPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-wallet"
-    policy: { output_aggregate: "wallet" }
+    policy: {}
   };
 }
 
@@ -61,7 +61,7 @@ message TableWalletPolicy {
 message TablePlayerPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-player"
-    policy: { output_aggregate: "player" }
+    policy: {}
   };
 }
 
@@ -76,6 +76,6 @@ message TablePlayerPolicy {
 message PlayerTablePolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-player-table"
-    policy: { output_aggregate: "table" }
+    policy: {}
   };
 }

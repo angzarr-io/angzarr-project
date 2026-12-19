@@ -328,7 +328,7 @@ Synchronous projections enable CQRS patterns where commands must return updated 
 
 ## Policy Coordination
 
-Business processes span several aggregates. A **policy** translates events of its source aggregates into commands and facts for its one destination aggregate; its coordinator stamps each output's identity, delivers it through a transactional outbox, and retries retryable failures, so the policy's own logic handles neither persistence nor delivery.
+Business processes span several aggregates. A **policy** translates events of its source aggregates into commands and facts for the aggregates its `sends` lists; its coordinator stamps each output's identity, delivers it through a transactional outbox, and retries retryable failures, so the policy's own logic handles neither persistence nor delivery.
 
 ```protobuf title="abridged from io/angzarr/component/v1/policy.proto"
 service PolicyService {

@@ -716,16 +716,14 @@ message ProcessManagerDescriptor {
   CallShape per_call = 7;
 }
 
-// A policy's descriptor: its sources, its one destination, and what it
-// sends.
+// A policy's descriptor: its sources and what it sends.
 message PolicyDescriptor {
+  reserved 2;
+  reserved "output_aggregate";
   // The aggregates whose events it reacts to: derived by the generator from
   // the events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
-  // The one aggregate its commands and facts go to (PolicyDecl.output_aggregate,
-  // options.proto; decision 14.24). Required.
-  string output_aggregate = 2;
   // As ProcessManagerDescriptor.sends.
   repeated string sends = 3;
   // Copied from its declaration (PolicyDecl.per_call), never unspecified

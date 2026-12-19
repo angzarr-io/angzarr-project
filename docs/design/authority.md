@@ -1,6 +1,6 @@
 # Authority: what is in control of what
 
-**Status:** normative (decision 14.179). An index of the spec's rules,
+**Status:** normative (decisions 14.179 and 14.180). An index of the spec's rules,
 by concern, naming who decides each; every line cites the section that
 holds the rule, and none is stated here alone.
 
@@ -50,6 +50,11 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 | Which types a handler may send | its declared sends, checked by the coordinator (`ANGZARR_REASON_UNDECLARED_OUTPUT`) | component-options.md §10; policies.md §2 |
 | An output routed or refused | the coordinator: an aggregate it cannot route (`ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`), an output to its own trigger (`ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`) | policies.md §2 |
 | A process manager's instance | the coordinator: its root the trigger's correlation, its edition the trigger's | process-managers.md §3 |
+
+Guidance, not enforced (decision 14.180): a policy should be
+single-target, with one policy per target type. A policy declares no
+destination, and nothing checks how many aggregates its sends name
+(policies.md, its head).
 
 ## 3. Identity
 

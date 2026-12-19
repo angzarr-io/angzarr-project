@@ -3,9 +3,9 @@ title: Policy
 ---
 # Policy
 
-Aggregate bridge component. Events from one or more source aggregates in, commands and facts for one destination aggregate out. Stateless translation; across bounded contexts, the anti-corruption layer.
+Aggregate bridge component. Events from one or more source aggregates in, commands and facts for other aggregates out. Stateless translation; across bounded contexts, the anti-corruption layer.
 
-A policy has any number of sources and exactly one destination (decision 14.118). Anything that needs several destinations, or state, is a [process manager](/glossary/process-manager).
+A policy has any number of sources (decision 14.118); a policy should be single-target, with one policy per target type (guidance, not enforced; decision 14.180). Anything that needs state is a [process manager](/glossary/process-manager).
 
 Policies should contain minimal logic — just enough to map fields and construct target commands. If you need conditionals or business rules, that logic belongs in the source aggregate.
 

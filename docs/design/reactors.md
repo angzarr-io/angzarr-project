@@ -207,8 +207,8 @@ only where it must be able to refuse: the decision is the destination's,
 never the reactor's.
 
 The coordinator stamps each output's aggregate from its type's
-declaration, any aggregate its sends lists, as a process manager's: a
-reactor has no output_aggregate.
+declaration, any aggregate its sends lists, as a policy's and a process
+manager's.
 
 ## 5. Refusals
 

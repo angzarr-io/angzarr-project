@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173 and 14.174). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174 and 14.180; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -51,7 +51,7 @@ optimisation, and nothing else changes with it.
     aggregate: { aggregate: "wallet" state: "examples.wallet.state.v1.WalletState" } };
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-wallet"
-    policy: { output_aggregate: "wallet" sends: "examples.v1.HoldFunds" } };
+    policy: { sends: "examples.v1.HoldFunds" } };
   option (io.angzarr.v1.component) = {
     component_name: "projector-table-ledger" projector: {} };
 ```
@@ -78,8 +78,7 @@ that may not have it, and there is no per-kind validity table.
   process_manager  its aggregate: its own workflow stream (decision 14.31);
                    the events that start an instance; what it sends;
                    what a call hands it (per_call, §16)
-  policy           its output_aggregate: the one aggregate it SENDS commands
-                   and facts to; what it sends; what a call hands it
+  policy           what it sends, of any aggregate; what a call hands it
                    (per_call, §16)
   projector        whether it accepts a resequenced replay
                    (accepts_resequenced, decision 14.168;
@@ -99,8 +98,8 @@ What each kind may emit, and what its coordinator checks of it:
   kind             emits                          the coordinator checks
   aggregate        its events                     emits, refuses (§6, §7)
   process manager  its own events; its sends      its events; sends
-  policy           commands and facts to its      sends; its destination;
-                   output_aggregate               causes in the book
+  policy           commands and facts, its        sends; causes in the
+                   sends                          book
   projector        nothing (a projection)         nothing sent
   reactor          commands and facts, its sends, sends; causes in the
                    to any aggregate               book; the verdict
@@ -149,9 +148,6 @@ Each kind's required field:
                                    its events are persisted there and its
                                    state is rebuilt from it. Required. Its
                                    angzarr.io/pm label carries it.
-  PolicyDecl.output_aggregate         the one aggregate it sends commands and
-                                   facts to (decision 14.24). Required: a
-                                   policy declaring none fails generation.
 ```
 
 ## 4. Sources are derived from the events named
@@ -193,12 +189,12 @@ Policies and projectors own no stream.
 Each declaration is one component, served by its own business process
 behind its own coordinator
 ([component-registration.md](component-registration.md) §1). A policy
-translates the events of its sources into commands and facts for exactly
-one destination (output_aggregate). Anything that needs several
-destinations is a process manager. A policy's outputs name only a root
-(io.angzarr.component.v1.Output): the coordinator addresses every one to
-PolicyDescriptor.output_aggregate (decision 14.42). The rest of a policy's
-outputs is `docs/design/policies.md` §2.
+translates the events of its sources into the commands and facts its
+sends lists. It declares no destination: the coordinator stamps each
+output's aggregate from its type's declaration (decisions 14.179 and
+14.180). Guidance, not enforced: a policy should be single-target, with
+one policy per target type. The rest of a policy's outputs is
+`docs/design/policies.md` §2.
 
 A projector's one handler serves all its sources, dispatching each event
 by its type and receiving its source aggregate with it (decision 14.50). Each
@@ -346,7 +342,6 @@ send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
   option (io.angzarr.v1.component) = {
     component_name: "policy-order-inventory"
     policy: {
-      output_aggregate: "inventory"
       sends: "examples.v1.ReserveStock"
       sends: "examples.v1.RecordStockHoldRequest"
     }
@@ -354,8 +349,8 @@ send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
 ```
 
 - Each entry must be a command or fact of an aggregate. A policy's React
-  sends only its output_aggregate's; its refusal callback may send any
-  entry, a compensation fact of its source among them (decision 14.140).
+  and its refusal callback may each send any entry, a compensation fact
+  of its source among them (decisions 14.140 and 14.180).
 - A generated reaction returns a list of a choice of exactly the sends
   types: another output does not compile. A handler not generated that
   answers an unlisted output is a bug, refused at run time
@@ -498,7 +493,6 @@ gathered; each is stated in its section.
       out-of-set component excepted, an aggregate's state included (§3);
     - an empty or ill-formed component_name; two components with one
       name (§3);
-    - a policy declaring no output_aggregate (§3);
     - an event handler naming no event; a consumed event with no owner in
       the set and no override; an override on an event with an owner in
       the set; an event folded by two stateful components (§4, §8);
@@ -511,8 +505,7 @@ gathered; each is stated in its section.
     - a refuses type that does not resolve, or is not a message of the
       command's own aggregate (§11);
     - a starting_types entry that is not an event the PM handles (§9);
-    - a sends entry that is not a command or fact of an aggregate, or,
-      for a policy, not one of its output_aggregate's (§10);
+    - a sends entry that is not a command or fact of an aggregate (§10);
     - a commutes_with entry that is not an event of the same aggregate,
       commutes_with on a process manager's event, or a pair declared on
       one side only (§13);
@@ -520,9 +513,8 @@ gathered; each is stated in its section.
       on a field that is not a string or an io.angzarr.v1.UUID, on a
       repeated or map field or a oneof member, or on two fields of one
       message (§15);
-    - in a generation of policies alone, a policy whose source or
-      output_aggregate no aggregate or process manager of the descriptor
-      set owns (§8).
+    - in a generation of policies alone, a policy whose source no
+      aggregate or process manager of the descriptor set owns (§8).
   The order in which several applicable errors are reported is
   unspecified: a test must not depend on which of them is reported first
   when more than one applies.
@@ -543,8 +535,7 @@ message, an aggregate's state among them, or a command's component that
 is no component, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; an empty or ill-formed
 component_name, `ANGZARR_REASON_COMPONENT_NAME_INVALID`; two components
 with one name, `ANGZARR_REASON_DUPLICATE_COMPONENT`; a component with no
-kind arm, `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; a policy declaring no
-output_aggregate, `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`; an event
+kind arm, `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; an event
 handler naming no event, `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT`; a
 consumed event with no owner and no override,
 `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`; an override on an owned event,
@@ -561,9 +552,8 @@ commuting rules, `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`,
 `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` and
 `ANGZARR_REASON_COMMUTING_ONE_SIDED`; a (root) mark no root derives from,
 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; in a generation of policies alone,
-a source or output aggregate no component owns,
-`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
-`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`; and a hand-written handler
+a source no component owns,
+`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; and a hand-written handler
 routed as the other kind than its message's option (§7; decision
 14.110), `ANGZARR_REASON_HANDLER_KIND_MISMATCH`. The names and types the
 generated code derives from the protos are refused under keys too
@@ -578,9 +568,8 @@ lists that the protos do not declare,
 protos declare that the configuration does not list,
 `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is not an
 aggregate, `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input
-or output aggregate no listed component has,
-`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT` or
-`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`; a configuration that does not
+aggregate no listed component has,
+`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; a configuration that does not
 load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch and none
 given, `EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
 `EMBEDDED_REASON_LAUNCH_EMPTY`.

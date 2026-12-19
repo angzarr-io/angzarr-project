@@ -199,7 +199,7 @@ Snapshots are the framework's optimisation, never business data: every handler a
 |--------|------|-----------------|
 | **State** | Stateless | Own event stream |
 | **Input** | Events of one or more aggregates | Events of one or more aggregates (never a command or a fact) |
-| **Output** | Commands and facts for one destination aggregate | Its own events, and commands and facts to any aggregate, through a transactional outbox |
+| **Output** | Commands and facts for the aggregates its `sends` lists | Its own events, and commands and facts to any aggregate, through a transactional outbox |
 | **Identity** | None | Its own stream's root: the trigger's correlation_id |
 | **Deadlines** | No | Through the scheduler: a deadline is an event of an aggregate the scheduler fired a fact into |
 

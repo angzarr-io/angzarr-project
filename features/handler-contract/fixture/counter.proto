@@ -85,7 +85,7 @@ message CounterState {
 message OrderPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "order-policy"
-    policy: {output_aggregate: "inventory"}
+    policy: {}
   };
 }
 

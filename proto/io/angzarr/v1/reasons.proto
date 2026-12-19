@@ -205,8 +205,8 @@ enum AngzarrReason {
     args: ["component", "component_kind"]
     readiness: {}
   }];
-  // Raised by the coordinator.
-  // A policy's descriptor with no output aggregate.
+  // Raised by nothing: a policy declares no output aggregate (decision
+  // 14.180). Removed at the pre-1.0 renumber (decision 14.130).
   // docs/design/reason-keys.md §10.5.
   ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE = 21 [(reason) = {
     args: ["component"]
@@ -618,11 +618,9 @@ enum AngzarrReason {
     args: ["component", "aggregate"]
     grpc_status: INTERNAL
   }];
-  // Raised by `angzarr lint app`, before the build, and by a runtime's host
-  // that checks its configuration so at start.
-  // A policy (`component`) the configuration lists, whose output aggregate
-  // (`aggregate`) no component the configuration lists has, in process or
-  // declared elsewhere. docs/design/reason-keys.md §10.58.
+  // Raised by nothing: a policy declares no output aggregate (decision
+  // 14.180). Removed at the pre-1.0 renumber (decision 14.130).
+  // docs/design/reason-keys.md §10.58.
   ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT = 75 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: INTERNAL

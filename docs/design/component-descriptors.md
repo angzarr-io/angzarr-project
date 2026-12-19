@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173 and 14.174). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179 and 14.180; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -88,13 +88,12 @@ as one event.
   14.126). Its events are its own: the events it folds
   ([component-options.md](component-options.md) §4), the only events it
   may record.
-- **Policy**: its sources, its one destination and what it sends. The
+- **Policy**: its sources and what it sends. The
   input_aggregates are the aggregates whose events it reacts to, derived by the
   generator from the events it names
-  ([component-options.md](component-options.md) §4). The output_aggregate is
-  the one aggregate its commands and facts go to (PolicyDecl.output_aggregate,
-  options.proto; decision 14.24); the coordinator stamps each Output's
-  aggregate from its type's declaration (decision 14.179). Its
+  ([component-options.md](component-options.md) §4). It names no
+  destination: the coordinator stamps each Output's aggregate from its
+  type's declaration (decisions 14.179 and 14.180). Its
   sends are as a process manager's; the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
 - **Projector**: its sources, the aggregates whose events it projects,
@@ -148,8 +147,6 @@ that has:
   reactor) with no source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
   14.101, one rule, the coordinator's; for a projector also decision
   14.55);
-- a policy with no output_aggregate
-  (`ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`);
 - an ingester whose sends name a command
   (`ANGZARR_REASON_UNDECLARED_OUTPUT`, `output_type` the command):
   an ingester records facts only (decision 14.173);
@@ -169,7 +166,7 @@ descriptor to that component too, each refusal a refusal to register
 (`ANGZARR_REASON_COMPONENT_NOT_DECLARED`), a generated descriptor that does
 not decode (`ANGZARR_REASON_DESCRIPTOR_UNDECODABLE`), another kind than
 the component's (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`), and another
-component of its kind: another aggregate, output aggregate or sources, or
+component of its kind: another aggregate or sources, or
 a restarted child's other name or routing
 (`ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT`).
 
