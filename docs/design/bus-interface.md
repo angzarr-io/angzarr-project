@@ -924,14 +924,6 @@ How it travels and is run is PROPOSED, for the owner's review (decision
   and move where a stored StreamClosed lives, which every store
   carrying one would have to migrate. The `Any` of StreamClosed is what
   the target appends, unchanged.
-- **The addressing.** An output's destination aggregate is named by its
-  type's declaration (policies.md §2), and StreamClosed belongs to every
-  aggregate, so a purge's target aggregate has no declaration to come
-  from. A policy's is its output_aggregate, its one destination
-  (decision 14.24). A process manager's and a reactor's, which send to
-  any aggregate, needs naming on the output: proposed, an additive
-  `string aggregate = 5` on Output, set only for a payload whose type
-  names no destination (a meta-event), and refused on any other.
 - **The target.** Its coordinator recognises the command's payload as
   `io.angzarr.v1.StreamClosed` by its fully-qualified type name at
   validation, before dispatch by type: no business code is called and
@@ -948,9 +940,9 @@ How it travels and is run is PROPOSED, for the owner's review (decision
 purge meta-event goes by the ordinary output path with no extra gate:
 no component option names the aggregates a component may purge, and no
 key refuses an undeclared purge. Not a declaration, because it is
-complexity the owner has rejected repeatedly. Proposed with the shape,
-for review: StreamClosed is listed in no `sends` and is not refused
-`ANGZARR_REASON_UNDECLARED_OUTPUT`, as an `EditionEnded` is listed in
+complexity the owner has rejected repeatedly. StreamClosed is listed in
+no `sends` and is not refused `ANGZARR_REASON_UNDECLARED_OUTPUT` (the
+owner's ruling), as an `EditionEnded` is listed in
 no emits (edition-meta-events.md §4.1): it is the spec's meta-event,
 not a type of the destination's.
 

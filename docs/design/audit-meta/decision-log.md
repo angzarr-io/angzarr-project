@@ -10268,10 +10268,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   MetaEvent message, whose arms are the edition meta-events stored in
   the meta_event arm, while StreamClosed is stored in the event arm; the
   command arm, not the fact arm, so the sender hears the target's
-  status; for a process manager's or a reactor's, an additive `string
-  aggregate = 5` on Output naming the target aggregate, which a
-  meta-event's type cannot (a policy's is its output_aggregate); and
-  StreamClosed listed in no `sends`, as EditionEnded is in no emits.
+  status. Ruled (the owner's ruling, 2026-12-18): StreamClosed is
+  listed in no `sends` and is not refused
+  `ANGZARR_REASON_UNDECLARED_OUTPUT`, as EditionEnded is in no emits.
   OPEN, to settle when the distributed runtime resumes: the distributed
   target's purge processing. Scenarios C-1348 and C-1349.
 - **A process manager under a book.** Its book is one source stream's
@@ -10577,14 +10576,14 @@ ended" (main still cannot be forked into, nor ended as a whole).
   (`ANGZARR_REASON_EDITION_NOT_FORKED`; a purged root
   `ANGZARR_REASON_STREAM_PURGED`), PERMISSION_DENIED and UNAVAILABLE
   (`edition-meta-events.md` §5; `transport/distributed/v1/meta.proto`;
-  `admin.md` §1). Proposed, for the owner's review: how business code
-  builds the terminal meta-event: the answer's last `Any` packs the empty
+  `admin.md` §1). Ruled too (the owner's ruling, 2026-12-18), how
+  business code builds the terminal meta-event: the answer's last `Any` packs the empty
   `io.angzarr.v1.EditionEnded`, each client library offers it
   ready-made, and the generated answer builder of an aggregate and of a
   process manager offers `end_stream()`, appending it last and taking no
   event after it. With it: an `EditionEnded` is listed in no emits and is
   exempt from `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamClosed` in an
-  answer is refused that key, a purge alone writing it. Ruled with the
+  aggregate's answer is refused that key, a purge alone writing it. Ruled with the
   terminal meta-events: the coordinator reads an answer's `EditionEnded` by its fully-qualified name, the
   answer's events being `Any`s with no arm, and writes it in the
   meta_event arm (14.106).

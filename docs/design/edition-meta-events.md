@@ -171,17 +171,17 @@ setting (on_handler_failure) then applies, PARK by default
 (process-managers.md §3 and §6; decision 14.177, an accepted
 consequence).
 
-How business code builds the terminal meta-event is proposed too, for
-the owner's review (decision 14.177): `EditionEnded` is empty, so the
+How business code builds the terminal meta-event (the owner's ruling,
+decision 14.177): `EditionEnded` is empty, so the
 answer's last `Any` packs `io.angzarr.v1.EditionEnded {}`; each client
 library offers it ready-made, and the generated answer builder of an
 aggregate and of a process manager offers `end_stream()`, which appends
 it after the events already decided and takes no event after it, so the
-malformed answer cannot be built through the builder. Proposed with it:
+malformed answer cannot be built through the builder. With it, ruled:
 an `EditionEnded` is listed in no emits and is not refused
 `ANGZARR_REASON_UNDECLARED_EVENT`, since every aggregate and process
-manager may end its own stream; a `StreamClosed` in an answer is
-refused `ANGZARR_REASON_UNDECLARED_EVENT`, since only a purge writes it
+manager may end its own stream; a `StreamClosed` in an aggregate's
+answer is refused `ANGZARR_REASON_UNDECLARED_EVENT`, since only a purge writes it
 and the generator refuses it in an emits.
 
 Ending is one of three operations on a stream's life, kept apart: ENDING
