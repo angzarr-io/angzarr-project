@@ -1073,6 +1073,29 @@ handler's fact so answered is logged and skipped, as for
 ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)
 §3).
 
+### 10.80 `ANGZARR_REASON_PURGE_NOT_ENABLED`
+
+An event handler (`component`, a policy, a process manager or a reactor)
+answered a purge output for a stream (`stream`) in a build without the
+`purge` feature ([bus-interface.md](bus-interface.md) §7.1; decision
+14.174): nothing is removed. UNIMPLEMENTED, never retried: the whole
+answer is refused (nothing appended, nothing sent), the trigger is
+dead-lettered as rejected_events with it as its reason and alerted, and
+the handler's failure setting applies (on_handler_failure), so the
+letter can be replayed once the application is built with purge. Not the
+handler's bug, and not transient.
+
+### 10.81 `ANGZARR_REASON_UNDECLARED_PURGE`
+
+An event handler (`component`) answered a purge output for a stream of
+an aggregate (`aggregate`) its purges do not list
+([bus-interface.md](bus-interface.md) §7.1; decision 14.174): a bug.
+INTERNAL, fatal: the handler's fatal-bug path, as
+ANGZARR_REASON_UNDECLARED_OUTPUT's (§10.22), the whole answer refused,
+nothing appended or sent, the trigger dead-lettered and alerted. Not
+ANGZARR_REASON_UNDECLARED_OUTPUT, because that key names an output type
+the sends do not list, and a purge has no type of its own.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

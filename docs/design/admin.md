@@ -64,10 +64,10 @@ doc's; this table names them and the permission each needs.
   query starts from the EventRef the purged stream's sequence-0
   `StreamClosed` records (`purge_event`) and is followed recursively,
   each thing found asked in turn. A downstream `StreamClosed` it meets
-  would be a store that purged too, its meta's causation naming the
-  upstream purge, the walk going on from the purge event it records:
-  such a cascade depends on a question OPEN for the owner, may an event handler's output request a purge (cascading erasure), and how? No
-  mechanism for it exists. Pointers
+  is a store that purged too, at an event handler's request
+  ([bus-interface.md](bus-interface.md) §7.1), its meta's causation
+  naming the upstream purge, and the walk goes on from the purge event
+  it records. Pointers
   run from downstream to upstream, as causation does. Accepted cost:
   answering needs the causation index in every store along the chain,
   and the walk stops at a store that is gone or offline. Its service and RPC are OPEN: the admin

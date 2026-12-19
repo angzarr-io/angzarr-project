@@ -218,9 +218,10 @@ message StreamClosed {
   // from it (decision 14.174; docs/design/admin.md §1). The purge's own
   // cause is not repeated here: the residual keeps the purge event's
   // EventMeta, whose causation holds it, a client's for a purge an
-  // operator asked for. A purge another purge triggered would name the
-  // upstream purge event there, as produced provenance; whether an event
-  // handler's output may request a purge is OPEN (decision 14.174).
+  // operator asked for. A purge an event handler requested names its
+  // triggering event there (an upstream purge event, in a cascade), as
+  // produced provenance (decision 14.174; docs/design/bus-interface.md
+  // §7.1).
   EventRef purge_event = 2;
 }
 // endregion

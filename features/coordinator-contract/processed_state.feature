@@ -299,13 +299,39 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     # purge event the tombstone records, followed recursively; a downstream
     # purge's tombstone names the upstream purge as its cause. No
     # recipient list is kept.
-    # OPEN (decision 14.174): the cascade step below, and the downstream
-    # tombstone it yields, depend on the question may an event handler's output request a purge (cascading erasure), and how?
-    # No mechanism for it exists; the steps naming customer "cust-1" stand
-    # until it is ruled.
+    # A policy's purge output (bus-interface.md section 7.1) names its
+    # triggering event as its cause, as any output does.
     Given a process manager "Fulfillment" recorded an event on a root, caused by the purge event of order "order-1"
-    And a policy "CustomerErasure" answered that purge event by purging customer "cust-1"
+    And a policy "CustomerErasure" answered that purge event with a request to purge customer "cust-1"
     And order "order-1" and customer "cust-1" are both wiped
     When the operator asks what the purge of order "order-1" reached
     Then the answer holds the event of "Fulfillment"'s root and the tombstone of customer "cust-1"
     And the tombstone of customer "cust-1" names the purge event of order "order-1" as its cause
+
+  # ---------------------------------------------------------------
+  # A purge an event handler requests (decision 14.174)
+  # ---------------------------------------------------------------
+
+  @C-1349
+  Scenario: In the build without purge, a handler's purge output is dead-lettered and removes nothing
+    # Decision 14.174: the code that removes history is compiled only with
+    # purge; a purge output is then answered PurgeNotEnabled, the whole
+    # answer refused, and the trigger kept as a letter to replay once the
+    # application is built with purge.
+    Given the application is built without purge
+    And a policy "CustomerErasure" declared to purge "customer" streams, answering an order's purge with a request to purge customer "cust-1"
+    When order "order-1"'s purge event reaches "CustomerErasure"
+    Then the purge event is dead-lettered as rejected_events with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and an alert is raised
+    And customer "cust-1" keeps every event
+    And "CustomerErasure"'s failure setting applies to the trigger
+
+  @C-1363
+  Scenario: A purge output for an aggregate the handler does not declare is refused
+    # Decision 14.174: a component purges only the aggregates its
+    # declaration lists; any other purge output is its bug, and nothing of
+    # the answer is sent.
+    Given a process manager "Fulfillment" that declares no purge of "customer" streams
+    And its business code answers an order event with a request to purge customer "cust-1"
+    When an order event reaches "Fulfillment"
+    Then the answer is refused INTERNAL with reason ANGZARR_REASON_UNDECLARED_PURGE
+    And customer "cust-1" keeps every event, and nothing of the answer is sent

@@ -202,6 +202,11 @@ name, index), the trigger's correlation, and produced provenance (the
 trigger, the PM's name, the trigger's depth + 1). A PM never attaches an
 expected sequence: produced provenance has no Handling (decision 14.122).
 
+Its outputs may include a purge output, a request to purge another
+stream, as a policy's and a reactor's may
+([bus-interface.md](bus-interface.md) §7.1; decision 14.174, its shape
+proposed).
+
 What the coordinator checks of the answer, each the PM's bug (§6):
 an output whose type the PM's sends does not list, INTERNAL
 ANGZARR_REASON_UNDECLARED_OUTPUT; an event that is not one of its own (the

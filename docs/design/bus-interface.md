@@ -743,11 +743,11 @@ as amended by 14.174).
    causation, correlation and recorded_at), and records the purge
    event's EventRef in `StreamClosed.purge_event`; where it is handed
    (a process manager's write-time check, process-managers.md §1) it is
-   handed as the purge event, at that EventRef. A cascade would read
-   back from downstream to upstream: a purge another purge triggered
-   would carry, in its meta's causation, the upstream purge event as its
-   produced provenance's causation (decision 14.174). Whether one can be
-   is OPEN, for the owner: may an event handler's output request a purge (cascading erasure), and how? No mechanism for it exists.
+   handed as the purge event, at that EventRef. A cascade reads back
+   from downstream to upstream: a purge an event handler requested
+   (§7.1) carries, in its meta's causation, the triggering event (in a
+   cascade, the upstream purge event) as its produced provenance's
+   causation (decision 14.174).
 
 **Propagated means handed to the next hop** (the owner's ruling,
 decision 14.174), in the distributed system. The purge wipes as soon as
@@ -870,6 +870,101 @@ it, a position and a stored causation each name one event for ever.
 - **in a named edition** the wipe takes the edition's stream, its fork
   included, and leaves the residual at sequence 0 in that edition; the
   root is spent in that edition, and main's stream is untouched.
+
+### 7.1 A purge an event handler requests: cascading erasure
+
+A policy, a process manager or a reactor may answer an event with a
+request to purge another stream (the owner's ruling, decision 14.174):
+a PURGE OUTPUT, beside the commands and facts it sends. Its causation
+names the triggering event as any output's does, so the downstream
+purge event, and the `StreamClosed` its wipe leaves, carry the upstream
+event (a purge event, in a cascade) as their cause, and what a purge
+reached is read down the chain ([admin.md](admin.md) §1). A projector
+sends nothing and requests no purge; the ingester is on hold (decision
+14.173). Accepted costs, the owner's choice: business code can trigger
+the destruction of history; a new output kind, with its authorisation;
+and a purge storm when a handler misfires.
+
+What is settled: a purge output is checked, addressed, stamped and sent
+as any output, through the transactional outbox
+([policies.md](policies.md) §5), its id the reaction id of its cause,
+the component and its index, commands, facts and purges counted together
+([identity-and-streams.md](identity-and-streams.md) §3.2); it takes its
+trigger's edition and correlation, so an erasure request's id follows
+the chain (decision 14.174 Q-H). Its destination runs the purge as this
+section says. A purge output that reaches an already purged root writes
+nothing (§7): a redelivery, or a second handler's request, finds the
+root spent. In the plain build, which has no purge, a purge output is
+answered `ANGZARR_REASON_PURGE_NOT_ENABLED` and removes nothing: the
+whole answer is refused (nothing appended, nothing sent), the trigger is
+dead-lettered as rejected_events with that reason and alerted, and the
+handler's failure setting applies (on_handler_failure, PARK by default),
+so the letter can be replayed once the application is built with purge.
+An undeclared purge output is refused INTERNAL
+`ANGZARR_REASON_UNDECLARED_PURGE` (args component, aggregate): the
+handler's fatal-bug path, as `ANGZARR_REASON_UNDECLARED_OUTPUT`'s, the
+whole answer refused. Not `ANGZARR_REASON_UNDECLARED_OUTPUT`, because
+that key names an output type the sends do not list, and a purge has no
+type of its own: what it is declared by is the aggregate.
+
+The SHAPES are proposed, for the owner's review (decision 14.174), and
+are not in the protos:
+
+```text
+  message Output {                // component/v1/policy.proto
+    io.angzarr.v1.UUID root = 1;  // the stream to purge's root
+    oneof body {
+      google.protobuf.Any command = 2;
+      google.protobuf.Any fact = 3;
+      PurgeStream purge = 5;      // proposed: a request to purge
+    }
+    io.angzarr.v1.Sequence cause = 4;
+  }
+  message PurgeStream {           // proposed
+    string aggregate = 1;         // the stream to purge's aggregate
+  }
+```
+
+- **The output kind.** A third arm of Output.body, so a purge sits in
+  the answer where commands and facts do (a policy's ReactResponse, a
+  process manager's Accepted, a reactor's React and SKIP outputs), in
+  the one index space, with its cause. The stream it purges is the
+  Cover every admin request names (EndStreamRequest, ForkStreamRequest):
+  its aggregate from PurgeStream, its root from Output.root, its edition
+  the trigger's, as every output's. The spec has no admin PurgeRequest
+  to reuse (a purge is the host's call, angzarr-embedded's `App::purge`),
+  so the shape reuses the Cover's parts and the Output's root, not a
+  second stream identity.
+- **Authorisation.** A declaration, `purges`, on PolicyDecl,
+  ProcessManagerDecl and ReactorDecl, copied into their descriptors: the
+  aggregates the component may purge. A policy's may name only its
+  output_aggregate (decision 14.24: its one destination); a process
+  manager's and a reactor's any aggregate. It is checked at
+  registration, where a `purges` entry naming an aggregate no component
+  of the application has is refused
+  `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`, and at every answer, where a
+  purge of an aggregate not listed is refused
+  `ANGZARR_REASON_UNDECLARED_PURGE`. The generator adds the `purges`
+  edges to the component graph it warns cycles on.
+- **The plain build.** A component declaring `purges` registers in the
+  plain build too, so one application builds both ways; only its purge
+  outputs are refused, as above. The code that removes history compiles
+  only with the `purge` feature.
+- **Where the destination runs it.** angzarr-embedded runs the purge in
+  process, as `App::purge` does. A distributed relay to the destination
+  aggregate's coordinator needs a purge RPC the spec does not have:
+  OPEN, to settle when the distributed runtime resumes.
+
+**The storm guard: none of the existing limits fits; OPEN.** The spec
+measures a runaway and never caps it: a produced input's depth is
+measured as a metric, never capped by the protocol (decision 14.126;
+identity-and-streams.md §6.3), and the generator warns on a cycle in the
+component graph (component-options.md §10). Its other bounds are the
+retry caps, a subscription's credit (instances in flight) and the
+conflict window cap; none counts purges. The operator's remedies are the
+existing ones: suspend the misfiring handler (SuspensionAdminService,
+§6.1), or let its failure setting halt it. Whether a purge needs a limit
+of its own, and which, is the owner's.
 
 ## 8. One hub, two drivers
 

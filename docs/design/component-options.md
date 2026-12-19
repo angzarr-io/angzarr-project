@@ -338,7 +338,10 @@ Each component that sends (a policy, a process manager, a reactor, an
 ingester) declares the commands and facts it may send: PolicyDecl.sends,
 ProcessManagerDecl.sends, ReactorDecl.sends and IngesterDecl.sends
 (decisions 14.126 and 14.173). A projector sends nothing; an ingester
-sends facts only.
+sends facts only. A policy, a process manager and a reactor may also
+request purges of the aggregates they declare they may purge
+([bus-interface.md](bus-interface.md) §7.1; decision 14.174): the
+declaration, `purges`, is proposed, for the owner's review.
 
 ```text
   option (io.angzarr.v1.component) = {

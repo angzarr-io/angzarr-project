@@ -10239,6 +10239,37 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     spent but unwiped, a spent root having no next event to carry the
     publish again (angzarr-embedded hands it at the next start, and
     waits).
+- **A purge an event handler requests: cascading erasure** (the owner's
+  ruling, 2026-12-18: yes, a purge output). A policy, a process manager
+  or a reactor (its outputs are the same Output, 14.173) may answer an
+  event with a request to purge another stream; its causation names the
+  triggering event, so a cascade's tombstone names the upstream purge
+  (C-1348). Ruled with it (`bus-interface.md` §7.1): sent through the
+  outbox like any output, its id the reaction id, counted with the
+  commands and facts; the trigger's edition and correlation; a purge
+  output to an already purged root writes nothing; in the plain build it
+  is answered `ANGZARR_REASON_PURGE_NOT_ENABLED` (key 119), the whole
+  answer refused, the trigger dead-lettered and alerted, the failure
+  setting applying; an undeclared one refused
+  `ANGZARR_REASON_UNDECLARED_PURGE` (key 120; not
+  `ANGZARR_REASON_UNDECLARED_OUTPUT`, which names an output type, a
+  purge having none). Accepted costs, the owner's choice: history
+  destroyed at business code's request; a new output kind and its
+  authorisation; a purge storm when a handler misfires. Proposed, the
+  shapes for the owner's review: a third arm of Output.body, `PurgeStream
+  purge = 5` (`PurgeStream { string aggregate = 1 }`), the purged stream
+  the Cover of that aggregate, the trigger's edition and Output.root (the
+  spec has no admin PurgeRequest to reuse: a purge is the host's
+  `App::purge`); a `purges` declaration on PolicyDecl (its
+  output_aggregate only, 14.24), ProcessManagerDecl and ReactorDecl, in
+  their descriptors, checked at registration
+  (`ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`) and at every answer; a
+  component declaring `purges` registering in the plain build too. OPEN:
+  a storm guard, since the spec measures a runaway (the depth metric,
+  14.126; the generator's cycle warning) and caps nothing that counts
+  purges, so none of its limits fits; and the distributed relay's purge
+  RPC, to settle when the distributed runtime resumes. Scenarios C-1349
+  and C-1363.
 - **A process manager under a book.** Its book is one source stream's
   consecutive events for ONE instance: an instance is keyed by its
   trigger's correlation, and one write holds one instance's stream, so a
@@ -10381,9 +10412,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     not a second field: one copy, where every event's cause already is.
     The query starts from `purge_event` and is followed recursively; a
     downstream `StreamClosed` it meets is a store that purged too, naming
-    the upstream purge as its cause. That cascade depends on a question
-    OPEN for the owner: may an event handler's output request a purge (cascading erasure), and how? No mechanism for it exists; until it is
-    ruled, a purge's cause is a client's. Pointers run from downstream to
+    the upstream purge as its cause, a purge an event handler requested
+    (below). Pointers run from downstream to
     upstream, as causation does; no recipient list is stored anywhere.
     Why (the owner): causation already holds it. Accepted cost: answering
     needs the causation index in every store along the chain, and the
