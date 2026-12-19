@@ -10652,6 +10652,18 @@ policy's one output aggregate) is left as it is, open with the owner.
   since the coordinator stamps the aggregate; it is an output its sends do
   not list, as before. A policy's React still sends only its destination's
   types (`component-options.md` §10, decision 14.24, unchanged).
+- **Who decides what: `authority.md`** (the owner's words above). A new
+  normative page, `docs/design/authority.md`, states for each concern
+  (routing and addressing, identity, storage, delivery with retries and
+  dead letters, concurrency, meta-events, editions, purge and ending) who
+  decides it, each line citing the section that holds the rule; it adds
+  no rule. Business code decides only what is business: an aggregate's
+  accept or refuse and its events, a handler's outputs with their roots
+  and payloads; a projector and a reactor own their outside effects,
+  their positions, delivery and dead letters staying the coordinator's.
+  Not a section of `handler-contract.md`, because that page is the
+  boundary's messages, and the concerns here reach storage, delivery,
+  editions and purge.
 - Cost: every runtime and client library moves from `Output.root` to
   `Output.cover`, and from `IngestedFact.root` to `IngestedFact.cover`;
   a wire break of the component layer, pre-release.
@@ -10673,4 +10685,5 @@ policy's one output aggregate) is left as it is, open with the owner.
   (`policy_addressing.feature`: a Cover's aggregate and edition replaced)
   and C-1365 (`processed_state.feature`: a process manager's purge
   request to its Cover's aggregate); `policy_addressing.feature`'s
-  description reworded; none rewritten or retired.
+  description reworded; none rewritten or retired. `authority.md` (new),
+  linked from the README, `handler-contract.md` §2 and `policies.md` §2.

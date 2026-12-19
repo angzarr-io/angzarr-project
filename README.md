@@ -11,6 +11,7 @@ Core resources for the [Angzarr](https://angzarr.io) polyglot event-sourcing fra
 
   Each transport imports only component and core, never the other transport.
 - **`features/`** — Cucumber/Gherkin specs shared across language implementations
+- **`docs/design/`** — the normative design; who decides what, concern by concern, is [docs/design/authority.md](docs/design/authority.md) (decision 14.179)
 
 ## Development
 

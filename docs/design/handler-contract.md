@@ -58,6 +58,8 @@ direction:
     stamps, replacing whatever is set (decision 14.179; policies.md §2).
 ```
 
+Who decides what, concern by concern, is [authority.md](authority.md).
+
 The coordinator alone converts between this layer and core's: it wraps
 each payload a response returns in core's EventPage, Snapshot, CommandBook
 or ReferenceBook, never transforming the payload.

@@ -63,7 +63,8 @@ never picks it.
 An Output carries a Cover, a payload and its cause and nothing else. Of
 its Cover, the root alone is business code's; the coordinator stamps the
 edition and the aggregate, replacing whatever the policy set, and
-addresses and stamps every output alike (decision 14.179):
+addresses and stamps every output alike (decision 14.179;
+[authority.md](authority.md) §2):
 
 ```text
   - aggregate: the coordinator stamps the one its type's declaration
