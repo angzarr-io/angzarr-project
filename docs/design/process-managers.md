@@ -129,8 +129,9 @@ refusal arriving after the lookup, its event caused by the event that
 caused the refused command, §5), the coordinator hands that root the
 stream's terminal meta-event in the same step, after the write: a purged
 stream's `StreamClosed` as it is stored, the purge event before the
-wipe or the one left at sequence 0 after it, or an ended stream's
-`EditionEnded`. It is answered DUPLICATE if the root already holds an
+wipe, or after it the one left at sequence 0, handed as the purge event
+at the EventRef it records (`StreamClosed.purge_event`), or an ended
+stream's `EditionEnded`. It is answered DUPLICATE if the root already holds an
 event caused by that stream's terminal meta-event of that type, at
 whatever sequence. No sequence is compared: the check keys on the
 stream being spent or ended, each of which happens once. So a root that

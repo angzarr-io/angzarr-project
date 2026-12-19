@@ -139,12 +139,13 @@ The name holds no incarnation: the root is the stream's incarnation
 ([bus-interface.md](bus-interface.md) §7). A purged root is spent and
 never written again, so no later event shares an EventRef with a purged
 one, and no output id derived from a purged event is derived again. The
-`StreamClosed` a wipe leaves at sequence 0 is never handed to a handler,
-so no output id is derived from it as an ordinary trigger; a process
-manager handed it by the write-time check
-([process-managers.md](process-managers.md) §1) derives its outputs'
-ids with the root netstring above, a name no output of the purged event
-0 had.
+`StreamClosed` a wipe leaves at sequence 0 is never handed to a handler
+as a trigger of its own, so no output id is derived from its sequence 0;
+a process manager handed it by the write-time check
+([process-managers.md](process-managers.md) §1) is handed it as the
+purge event, at the EventRef `StreamClosed.purge_event` records, and
+derives its outputs' ids from that EventRef with the root netstring
+above, the ids a delivery before the wipe would have had.
 
 ### 3.3 Fact ids and correlations
 
@@ -492,7 +493,16 @@ entries, dead letters) whose produced provenance does. It serves the
 lookup that routes a purge's tombstone to a process manager's roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
 and the admin query of what an event reached
-([admin.md](admin.md) §1). How it is indexed is the backend's. On a hit the
+([admin.md](admin.md) §1). A wipe removes the index's entries for the
+purged stream's own events and keeps the entry of the `StreamClosed` it
+leaves, whose meta keeps the purge's causation; entries in other
+streams naming the purged stream's events are those streams' and stay.
+So a purge's reach is read after the wipe from the tombstone: the
+events and entries caused by the EventRef its `purge_event` records,
+followed recursively, a downstream `StreamClosed` among them naming the
+upstream purge as its cause. Pointers run from downstream to upstream,
+as causation does; no recipient list is stored. How it is indexed is
+the backend's. On a hit the
 coordinator does not run business code: it answers with those events, in
 sequence order, and delivery DUPLICATE (DeliveryOutcome;
 [pipeline.md](pipeline.md) §8). Deduplication is per addressed stream:

@@ -737,9 +737,16 @@ as amended by 14.174).
    entries the purge event itself caused (a policy's or a process
    manager's answer to it) are its propagation, never wiped: they are
    relayed as any entry. One `StreamClosed` is then left at sequence 0,
-   the stream's only record: terminal, and never handed to a handler,
-   since the purge event it stands for was sent along before the wipe,
-   so it causes no output and no output id is derived from it.
+   the stream's only record: terminal, and never handed to a handler as
+   a trigger of its own, since the purge event it stands for was sent
+   along before the wipe. It keeps the purge event's EventMeta (its
+   causation, correlation and recorded_at), and records the purge
+   event's EventRef in `StreamClosed.purge_event`; where it is handed
+   (a process manager's write-time check, process-managers.md §1) it is
+   handed as the purge event, at that EventRef. So a cascade reads back
+   from downstream to upstream: a purge another purge triggered carries,
+   in its meta's causation, the upstream purge event as its produced
+   provenance's causation (decision 14.174).
 
 **Propagated means handed to the next hop** (the owner's ruling,
 decision 14.174), in the distributed system. The purge wipes as soon as
@@ -810,10 +817,10 @@ run before every handler is handed it. The options:
   on a purged root with no position is handed the residual
   `StreamClosed` once, presented as the purge event at the sequence it
   had, so its outputs take the ids a timely handler's would and are
-  answered DUPLICATE where one was already sent. It needs that sequence
-  recorded on the residual (an additive field of `StreamClosed`): handed
-  as sequence 0, its outputs' ids would be those of the wiped event 0's
-  outputs (identity-and-streams.md §3.2), answered DUPLICATE and dropped.
+  answered DUPLICATE where one was already sent. It reads that EventRef
+  from the residual (`StreamClosed.purge_event`): handed as sequence 0,
+  its outputs' ids would be those of the wiped event 0's outputs
+  (identity-and-streams.md §3.2), answered DUPLICATE and dropped.
   It changes C-1344 (the late copy is then the occasion of this
   handing), and a handler that handled the purge before the wipe is
   handed it again, its position being wiped.

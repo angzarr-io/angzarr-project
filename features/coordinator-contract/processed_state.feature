@@ -69,14 +69,15 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And the record of "OrderSummary" still holds order "order-1" at sequence 3
 
   @C-0880
-  Scenario: A propagated purge leaves one tombstone at sequence 0, the stream's only record, never handed again
+  Scenario: A wiped stream keeps one tombstone at sequence 0, naming its purge event, never handed again
     # Decision 14.174: the wipe removes the purge event with the rest; the
-    # tombstone it leaves stands for it, already handed, so it derives no
-    # output.
+    # tombstone it leaves stands for it, keeps its meta and records its
+    # EventRef, the start of what the purge reached, and derives no output.
     Given order "order-1" holds events at sequences 0 to 2
     And a projector "OrderSummary" of aggregate "order"
-    When order "order-1" is purged and its purge event is propagated
+    When order "order-1" is purged and its stream is wiped
     Then order "order-1" holds only a StreamClosed, at sequence 0
+    And that StreamClosed records the purge event's place, order "order-1" at sequence 3, and keeps the purge event's meta
     And "OrderSummary" was handed the purge event once and is handed nothing of order "order-1" after the wipe
 
   @C-0881
@@ -291,3 +292,16 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And a client's command to order "order-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
     When the letter is replayed and "OrderSummary" handles the purge event of order "order-1"
     Then order "order-1" is wiped, and holds only a StreamClosed, at sequence 0
+
+  @C-1348
+  Scenario: After the wipe, what a purge reached is read back from its tombstone along the causes
+    # Decision 14.174: the reach is the by-cause query started from the
+    # purge event the tombstone records, followed recursively; a downstream
+    # purge's tombstone names the upstream purge as its cause. No
+    # recipient list is kept.
+    Given a process manager "Fulfillment" recorded an event on a root, caused by the purge event of order "order-1"
+    And a policy "CustomerErasure" answered that purge event by purging customer "cust-1"
+    And order "order-1" and customer "cust-1" are both wiped
+    When the operator asks what the purge of order "order-1" reached
+    Then the answer holds the event of "Fulfillment"'s root and the tombstone of customer "cust-1"
+    And the tombstone of customer "cust-1" names the purge event of order "order-1" as its cause

@@ -57,10 +57,17 @@ doc's; this table names them and the permission each needs.
   whose input's produced provenance names E, each component answering
   from its own store by its causation index
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
-  operator learns what a purge reached: no propagation log is kept. How
-  a purge's reach is keyed once its stream is wiped is OPEN (decision
-  14.174): by the purged root, by the purge event's EventRef until the
-  wipe, or both. Its service and RPC are OPEN: the admin
+  operator learns what a purge reached: no propagation log and no
+  recipient list is kept, since causation already holds it. After the
+  wipe a purge's reach is a cause-linked chain (decision 14.174): the
+  query starts from the EventRef the purged stream's sequence-0
+  `StreamClosed` records (`purge_event`) and is followed recursively,
+  each thing found asked in turn; a downstream `StreamClosed` it meets is
+  a store that purged too, its meta's causation naming the upstream
+  purge, and the walk goes on from the purge event it records. Pointers
+  run from downstream to upstream, as causation does. Accepted cost:
+  answering needs the causation index in every store along the chain,
+  and the walk stops at a store that is gone or offline. Its service and RPC are OPEN: the admin
   services hold no read of the event store, and the one service that
   does, `EventQueryService` (`GetCorrelatedEvents`), is a query service,
   not the admin surface.

@@ -211,6 +211,16 @@ message EditionEnded {}
 message StreamClosed {
   // Why the events were deleted: "purged" for a purge.
   string reason = 1;
+  // Set on the StreamClosed a wipe leaves at sequence 0 alone, unset on
+  // the purge event: the EventRef the purge event had (its stream and its
+  // sequence before the wipe). What the purge caused names that EventRef
+  // as its cause, so the by-cause query of what a purge reached starts
+  // from it (decision 14.174; docs/design/admin.md §1). The purge's own
+  // cause, when another purge triggered it, is not repeated here: the
+  // residual keeps the purge event's EventMeta, whose causation's
+  // produced provenance names the upstream purge event; a purge an
+  // operator asked for has a client cause there.
+  EventRef purge_event = 2;
 }
 // endregion
 
