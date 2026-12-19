@@ -903,38 +903,25 @@ the entry is dead-lettered at the sender and alerted, and the sender's
 failure setting applies at its position (on_handler_failure), so the
 letter can be replayed once the application is built with purge.
 
-How it travels and is run is PROPOSED, for the owner's review (decision
-14.174), and is not in the protos:
+How it travels and is run (the owner's ruling, decision 14.174):
 
-- **The arm and the envelope.** The purge meta-event travels in
-  Output.body's `command` arm, an `Any` packing `io.angzarr.v1.StreamClosed`
-  (reason "purged"), Output.root the target's root, Output.cause its
-  trigger; relayed as a command, its CommandPage's payload that `Any`,
-  its command_id the reaction id. The parallel is an aggregate's
-  EditionEnded (decision 14.177; edition-meta-events.md §4.1): an `Any`
-  of the spec's own type, recognised by its fully-qualified name where
-  payloads are `Any`s with no meta arm. The command arm, not the fact
-  arm, because the target must be able to answer it a status the sender
-  hears (PURGE_NOT_ENABLED, STREAM_PURGED is not one: a spent root
-  answers it done), and a fact's answers are never the sender's to act
-  on. Not the MetaEvent message: MetaEvent holds the edition meta-events
-  (EditionCreated, EditionEnded), stored in the EventPage's meta_event
-  arm, while StreamClosed is stored in the event arm (§7); sending a
-  MetaEvent with a purge arm would add a second encoding of the purge,
-  and move where a stored StreamClosed lives, which every store
-  carrying one would have to migrate. The `Any` of StreamClosed is what
-  the target appends, unchanged.
-- **The target.** Its coordinator recognises the command's payload as
-  `io.angzarr.v1.StreamClosed` by its fully-qualified type name at
-  validation, before dispatch by type: no business code is called and
-  no command handler is looked up. It deduplicates on the command_id as
-  any input; finds a spent root done, writing nothing; in the plain
-  build refuses PURGE_NOT_ENABLED; otherwise runs the purge (§7): it
-  appends the StreamClosed at the next sequence with the input's meta
-  (its CommandCause, whose produced provenance names the trigger),
-  propagates it and wipes. Through the host's own call
-  (angzarr-embedded's `App::purge`) the same StreamClosed is appended,
-  a client's cause in its meta.
+- **The carrier.** A handler's purge request is an ordinary Output whose
+  payload, in the existing `command` arm, is an `Any` of
+  `io.angzarr.v1.StreamClosed` (reason "purged"), addressed to the
+  output's destination stream, its cause the trigger; relayed as any
+  command, its command_id the reaction id. Command, not fact, because
+  the sender must hear a refusal.
+- **The target.** Its coordinator recognises the framework meta-event
+  by its full type name and handles it itself, never dispatching it to
+  business code: the same rule as an aggregate's EditionEnded (decision
+  14.177; edition-meta-events.md §4.1). It deduplicates on the
+  command_id as any input; finds a spent root done, writing nothing; in
+  the plain build refuses `ANGZARR_REASON_PURGE_NOT_ENABLED`, as above;
+  otherwise runs the purge (§7): it appends the StreamClosed at the next
+  sequence with the input's meta (its CommandCause, whose produced
+  provenance names the trigger), propagates it and wipes. Through the
+  host's own call (angzarr-embedded's `App::purge`) the same
+  StreamClosed is appended, a client's cause in its meta.
 
 **No declaration gates it** (the owner's ruling, decision 14.174). The
 purge meta-event goes by the ordinary output path with no extra gate:

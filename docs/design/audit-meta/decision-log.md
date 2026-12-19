@@ -10259,18 +10259,17 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   reason; the remedies are operator suspension and the handler's
   failure setting. Accepted costs, the owner's choice: history
   destroyed at business code's request, ungated; and a purge storm when
-  a handler misfires, unguarded. Proposed, for the owner's review: the
-  purge meta-event travels in Output.body's command arm, an `Any` of
-  `io.angzarr.v1.StreamClosed`, recognised by the target's coordinator
-  by its fully-qualified name at validation, before dispatch, as an
-  aggregate's EditionEnded is (14.177), then deduplicated, refused in
-  the plain build or run as a purge with the input's meta; not the
-  MetaEvent message, whose arms are the edition meta-events stored in
-  the meta_event arm, while StreamClosed is stored in the event arm; the
-  command arm, not the fact arm, so the sender hears the target's
-  status. Ruled (the owner's ruling, 2026-12-18): StreamClosed is
-  listed in no `sends` and is not refused
-  `ANGZARR_REASON_UNDECLARED_OUTPUT`, as EditionEnded is in no emits.
+  a handler misfires, unguarded. Ruled too, the carrier (the owner's
+  ruling, 2026-12-18): an ordinary Output whose payload, in the existing
+  command arm, is an `Any` of `io.angzarr.v1.StreamClosed`, addressed to
+  the output's destination stream; command, not fact, because the
+  sender must hear a refusal. The target's coordinator recognises the
+  framework meta-event by its full type name and handles it itself,
+  never dispatching it to business code, the same rule as an
+  aggregate's EditionEnded (14.177): deduplicated, refused in the plain
+  build, or run as a purge with the input's meta. StreamClosed is listed
+  in no `sends` and is not refused `ANGZARR_REASON_UNDECLARED_OUTPUT`,
+  as EditionEnded is in no emits.
   OPEN, to settle when the distributed runtime resumes: the distributed
   target's purge processing. Scenarios C-1348 and C-1349.
 - **A process manager under a book.** Its book is one source stream's
