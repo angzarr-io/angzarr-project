@@ -407,9 +407,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // An input of a type (`input_type`) that marks a (root) field, addressed
-  // to a stream (`stream`) other than the one the field's value (`key`, as
-  // text) names: malformed. docs/design/reason-keys.md §10.32.
+  // An input of a type (`input_type`) that marks a (root) field whose
+  // payload disagrees with its stamped Cover (`stream`): the field's value
+  // (`key`, as text) names another root. Malformed. docs/design/reason-keys.md §10.32.
   ANGZARR_REASON_NOT_ITS_STREAM = 48 [(reason) = {
     args: ["stream", "input_type", "key"]
     grpc_status: INVALID_ARGUMENT
@@ -846,10 +846,10 @@ enum AngzarrReason {
   }];
   // Raised by the runtime's admin operations.
   // A resume of a suspension that is not in place: for `component` (empty:
-  // every event handler), of `aggregate`, at `root` (empty: the whole
-  // aggregate). docs/design/reason-keys.md §10.62.
+  // every event handler), of the whole `aggregate` or of one `stream`
+  // (empty: the whole aggregate). docs/design/reason-keys.md §10.62.
   ANGZARR_REASON_SUSPENSION_NOT_FOUND = 101 [(reason) = {
-    args: ["component", "aggregate", "root"]
+    args: ["component", "aggregate", "stream"]
     grpc_status: NOT_FOUND
   }];
   // Raised by the runtime's admin operations.

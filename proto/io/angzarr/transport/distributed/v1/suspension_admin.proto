@@ -20,14 +20,16 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // ----- SuspendStream ----------------------------------------------------
 
-// One stream: an aggregate's root, in every edition.
+// One stream, named by its Cover: exactly that stream, in its edition
+// (unset: main) (decision 14.180).
 message SuspendStreamRequest {
+  reserved 2, 3;
+  reserved "aggregate", "root";
   // The event handler, by its registered name. Unset: every event handler
-  // the runtime runs that reads `aggregate` (a distributed coordinator runs
-  // one, its own).
+  // the runtime runs that reads the stream's aggregate (a distributed
+  // coordinator runs one, its own).
   optional string component = 1;
-  string aggregate = 2;
-  io.angzarr.v1.UUID root = 3;
+  io.angzarr.v1.Cover stream = 4;
 }
 
 // ----- SuspendAggregate -------------------------------------------------
@@ -43,11 +45,15 @@ message SuspendAggregateRequest {
 
 // Exactly the suspension to lift, named as it was put in place.
 message ResumeSuspensionRequest {
+  reserved 3;
+  reserved "root";
   // As SuspendStreamRequest.component.
   optional string component = 1;
+  // The suspended aggregate, whole: read only when `stream` is unset.
   string aggregate = 2;
-  // The suspended root; unset: the suspension of the whole aggregate.
-  io.angzarr.v1.UUID root = 3;
+  // The suspended stream, in its edition (unset: main); unset: the
+  // suspension of the whole `aggregate`.
+  io.angzarr.v1.Cover stream = 4;
 }
 
 // ----- Service ----------------------------------------------------------

@@ -3,8 +3,8 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
   2026-12-14, decision 14.163). A failure halt clears itself once every
   letter holding it is cleared, and has no resume of its own (decision
   14.165). SuspendStream and SuspendAggregate suspend one event handler,
-  or every handler reading the scope, at one aggregate root or a whole
-  aggregate: a state apart from a halt, commanded, lifted only by its
+  or every handler reading the scope, at one stream, in its edition
+  (decision 14.180), or a whole aggregate: a state apart from a halt, commanded, lifted only by its
   explicit ResumeSuspension, never by clearing letters. It takes effect at
   once on everything of the scope not yet handled, events already queued,
   read ahead or waiting in a stream's catch-up included; a step already in

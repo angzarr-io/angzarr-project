@@ -1,6 +1,6 @@
 # The admin surface: the admin application and the internal admin API
 
-**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)), `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)) and `EditionAdminService` ([edition-meta-events.md](edition-meta-events.md) §5). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
+**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)), `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)) and `EditionAdminService` ([edition-meta-events.md](edition-meta-events.md) §5). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
 What an operator does to a running application, and how the call reaches
 the component that does it. The operations are the same in every runtime
@@ -333,8 +333,8 @@ operations, their semantics, permissions and keys unchanged:
 
 - **The answer.** SuspendStream and SuspendAggregate answer the
   suspension in place, core's `Suspension` (its component, empty for
-  every handler; its aggregate; its root, unset for the whole
-  aggregate), the same whether it was put in place now or was already.
+  every handler; its stream, a Cover in its edition, or, unset, its
+  aggregate, suspended whole), the same whether it was put in place now or was already.
   They answer once no step of the scope is in flight (§6.1). Every
   method answers its plain result (decision 14.106).
 - **An unset component.** In angzarr-embedded, every event handler the
@@ -345,7 +345,8 @@ operations, their semantics, permissions and keys unchanged:
   component the runtime does not run is NOT_FOUND
   `ANGZARR_REASON_COMPONENT_NOT_FOUND`.
 - **A malformed request.** A missing aggregate, a SuspendStream with no
-  root, a root not 16 bytes, a component set but empty: INVALID_ARGUMENT
+  stream or its stream's root unset or not 16 bytes, a component set but
+  empty: INVALID_ARGUMENT
   `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID` (`field`).
 - **Other failures**, as §6.1 has them:
   `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`,
@@ -361,10 +362,12 @@ operations, their semantics, permissions and keys unchanged:
 from a point (2), decided on the aggregate's coordinator: it republishes
 an aggregate's stored events onto the bus, so every subscription
 receives them again as ordinary deliveries. Its permission is
-`republish`; its path `POST /v1/admin/streams/{aggregate}:republish`.
+`republish`; its path `POST /v1/admin/streams:republish`.
 
-- **What.** One stream (`root`), or every stream of the aggregate, in one
-  edition (unset: main), from `from_sequence` to before `to_sequence`
+- **What.** Its scope is a oneof (decision 14.180): one stream, named by
+  its Cover (`stream`), in its edition, or every stream of an aggregate
+  in one edition (`filter`, an `AggregateFilter` of aggregate and
+  edition; unset edition: main), from `from_sequence` to before `to_sequence`
   (unset: each stream's head, read when that stream's republish starts).
   A stream at or past its end publishes nothing and is answered with
   `published` 0.
@@ -380,8 +383,9 @@ receives them again as ordinary deliveries. Its permission is
   hands no handler an event it already handled.
 - **Cancelling** ends the call after the event in hand; the answers
   already streamed say where each stream stopped.
-- **Failures.** A missing or malformed field (no aggregate, no
-  `from_sequence`, a root not 16 bytes, an edition set but empty, a
+- **Failures.** A missing or malformed field (no scope, no aggregate, no
+  `from_sequence`, a stream's root unset or not 16 bytes, an edition set
+  but empty, a
   `to_sequence` below `from_sequence`): INVALID_ARGUMENT
   `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID` (`field`). An aggregate
   whose events the runtime does not own: FAILED_PRECONDITION

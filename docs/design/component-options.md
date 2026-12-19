@@ -577,10 +577,13 @@ given, `EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
 ## 15. Root fields
 
 (io.angzarr.v1.root) marks the ONE field of a command or fact message
-that names the stream the input lands on (the owner's ruling R9,
-2026-12-10; decision 14.150). The proto is the only place a declaration
-lives, so this is the declaration a natural-key root check needs; no
-language's code carries its own.
+that names its stream's root (the owner's ruling R9, 2026-12-10; decision
+14.150). The Cover addresses the input (decision 14.179); the root field
+has two roles (decision 14.180): generated code fills the Cover's root
+from it, and the coordinator checks that the payload agrees with the
+stamped Cover. The proto is the only place a declaration lives, so this
+is the declaration a natural-key root check needs; no language's code
+carries its own.
 
 ```text
   message ReserveStock {
@@ -623,13 +626,15 @@ event handler's output, a client's builder) a root it cannot get wrong:
     generated sender).
 ```
 
-Generated code still fills the root of Output.cover (and a client's
-Cover.root), so the wire carries a root as before. The descriptor copies the field by number
-and kind (RootField; [component-descriptors.md](component-descriptors.md)
-§3), and the coordinator, business-blind, reads it from the upcast
-payload by number and refuses an input of a rooted type addressed to any
-other stream, whoever sent it: INVALID_ARGUMENT
-ANGZARR_REASON_NOT_ITS_STREAM ([pipeline.md](pipeline.md) §2 and §3).
+Generated code fills the root of Output.cover (and a client's
+Cover.root) from the field, so the wire carries a root as before. The
+descriptor copies the field by number and kind (RootField;
+[component-descriptors.md](component-descriptors.md) §3), and the
+coordinator, business-blind, reads it from the upcast payload by number
+and checks that it agrees with the stamped Cover the input carries,
+refusing an input of a rooted type whose field names another root,
+whoever sent it: INVALID_ARGUMENT ANGZARR_REASON_NOT_ITS_STREAM
+([pipeline.md](pipeline.md) §2 and §3).
 
 ## 16. What a call hands an event handler
 

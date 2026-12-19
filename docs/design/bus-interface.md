@@ -404,7 +404,7 @@ halt clears itself, and no operator resumes it (§6; decision 14.165).
 
 **Suspended: SUSPENDED** (decision 14.163). A handler an operator
 suspended (§6.1) reports SUSPENDED, in either mode, and names what is
-suspended in `suspended_streams` (one Cover per root) and
+suspended in `suspended_streams` (one Cover per stream, in its edition) and
 `suspended_aggregates` (an aggregate suspended whole), never in its held
 streams: a suspension is commanded, not a failure, and takes no letter.
 A handler both halted and suspended reports HALTED and SUSPENDED.
@@ -649,16 +649,16 @@ A caller not allowed one is answered PERMISSION_DENIED, the status alone
 INVALID_ARGUMENT `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`.
 
 ```text
-  SuspendStream(component?, aggregate, root)
-                                          permission suspend-stream
+  SuspendStream(component?, stream)      permission suspend-stream
   SuspendAggregate(component?, aggregate) permission suspend-aggregate
-  ResumeSuspension(component?, aggregate, root?)
+  ResumeSuspension(component?, aggregate | stream)
                                           permission resume-suspension
 ```
 
 **SuspendStream and SuspendAggregate** put a suspension in place: one
-stream (an aggregate's root, in every edition) or a whole aggregate
-(every stream of the domain), for one event handler, named, or, with no
+stream, named by its Cover, exactly that stream in its edition (unset:
+main; decision 14.180), or a whole aggregate, a filter (every stream of
+the domain), for one event handler, named, or, with no
 component, for every event handler that reads it (in a distributed
 coordinator, which runs one, its own). A handler is
 suspended on a stream while any suspension covers it. A suspension
@@ -693,11 +693,11 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   each stream caught up from its position.
 
 **ResumeSuspension** lifts exactly the suspension it names (the same
-component or every handler, aggregate, and root or the whole aggregate),
+component or every handler, and the stream or the whole aggregate),
 and nothing else: a stream another suspension covers stays suspended.
 Everything that waited then runs in order from each stream's position,
 pending replays first. One not in place: NOT_FOUND
-`ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `root`,
+`ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `stream`,
 each empty where the suspension names none).
 
 **Operational state, never an aggregate's.** A suspension and its

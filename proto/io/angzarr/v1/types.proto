@@ -883,8 +883,8 @@ message ComponentReadiness {
   // Halted, the stream whose failure halted it and every parked stream.
   // Never counted in unreplayed_letters.
   repeated Cover held_streams = 6;
-  // The streams an operator suspended for it, one root each; never in
-  // held_streams (decision 14.163).
+  // The streams an operator suspended for it, each in its edition; never
+  // in held_streams (decisions 14.163 and 14.180).
   repeated Cover suspended_streams = 7;
   // The aggregates an operator suspended for it whole, every stream of
   // each (decision 14.163).
@@ -966,11 +966,15 @@ message RuntimeReadiness {
 // runtime's operational state, never an aggregate's event (decision
 // 14.165).
 message Suspension {
+  reserved 3;
+  reserved "root";
   // The event handler suspended, by its registered name; empty: every
-  // event handler that reads `aggregate`.
+  // event handler that reads the aggregate suspended.
   string component = 1;
+  // The aggregate suspended whole; set only when `stream` is unset.
   string aggregate = 2;
-  // The root suspended, in every edition; unset: the whole aggregate.
-  UUID root = 3;
+  // The stream suspended, in its edition (unset: main) (decision 14.180);
+  // unset: the whole `aggregate`.
+  Cover stream = 4;
 }
 // endregion

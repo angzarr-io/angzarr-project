@@ -20,20 +20,31 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // ----- Republish --------------------------------------------------------
 
-// What to republish: one stream, or every stream of an aggregate in one
-// edition, from a sequence to an end.
+// What to republish: one stream, named by its Cover, or every stream of an
+// aggregate in one edition, from a sequence to an end (decision 14.180).
+// The aggregate is one the runtime owns (a coordinator, its own).
 message RepublishRequest {
-  // The aggregate, one the runtime owns (a coordinator, its own).
-  string aggregate = 1;
-  // One stream's root; unset: every stream of the aggregate in `edition`.
-  io.angzarr.v1.UUID root = 2;
-  // The edition; unset: the main timeline (a set edition is non-empty).
-  optional string edition = 3;
+  reserved 1, 2, 3;
+  reserved "aggregate", "root", "edition";
+  oneof scope {
+    // One stream, in its edition (unset: main).
+    io.angzarr.v1.Cover stream = 6;
+    // Every stream of an aggregate in one edition: a filter, never a
+    // Cover.
+    AggregateFilter filter = 7;
+  }
   // The first sequence republished in each stream.
   io.angzarr.v1.Sequence from_sequence = 4;
   // The sequence republishing stops before; unset: each stream's head, as
   // read when that stream's republish starts.
   io.angzarr.v1.Sequence to_sequence = 5;
+}
+
+// Every stream of one aggregate in one edition.
+message AggregateFilter {
+  string aggregate = 1;
+  // The edition; unset: the main timeline (a set edition is non-empty).
+  optional string edition = 2;
 }
 
 // One stream's republish, answered once that stream's republish ends.
@@ -60,7 +71,7 @@ service StreamAdminService {
   // republish; docs/design/admin.md §5).
   rpc Republish(RepublishRequest) returns (stream StreamRepublish) {
     option (google.api.http) = {
-      post: "/v1/admin/streams/{aggregate}:republish"
+      post: "/v1/admin/streams:republish"
       body: "*"
     };
   }

@@ -46,10 +46,11 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    payload are upcast through the component's upcaster
                    sidecar (decision 14.39; upcasting.md) before anything
                    below judges them;
-  4. check         an input of a type marking a (root) field addressed to
-                   the stream that field names, read from the upcast
-                   payload (INVALID_ARGUMENT
-                   ANGZARR_REASON_NOT_ITS_STREAM; decision 14.150;
+  4. check         an input of a type marking a (root) field agrees with
+                   its stamped Cover: the field, read from the upcast
+                   payload, names the Cover's root (INVALID_ARGUMENT
+                   ANGZARR_REASON_NOT_ITS_STREAM; decisions 14.150 and
+                   14.180;
                    component-options.md §15); then a command's expected
                    sequence, judged against the head step 3 loaded under
                    its conflict mode (§5);

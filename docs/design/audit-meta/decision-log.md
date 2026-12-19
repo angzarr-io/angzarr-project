@@ -7068,6 +7068,8 @@ owner's ruling R9 detail, 2026-12-10: `rooted_by` moves into the proto.
 
 > **Amended by 14.179 (the owner's rulings, 2026-12-18):** `Output.root` is replaced by `Output.cover` (a Cover, field 5; 1 reserved); generated code fills its root.
 
+> **Amended by 14.180 (the owner's ruling, 2026-12-18):** the (root) field is kept; its role is to fill the Cover's root in generated code and to let the coordinator check that a payload agrees with the stamped Cover.
+
 **14.151 A failing refusal callback dead-letters the refused command it
 was handed, one core message.** The owner's rulings, 2026-12-10. Amends
 14.89, 14.118 and 14.140.
@@ -9028,6 +9030,8 @@ What this decision draws from them (docs/design/admin.md):
 
 > **Amended (the owner's ruling, 2026-12-16):** the imperative names reach the fixtures and docs: every fact named in the past tense (or as a state) in a feature, a fixture proto under `features/` or a site page is renamed `Record<Something>` (or the example wallet's own `ReleaseHold`), and no event is renamed. Where a fixture fact was recorded as itself, the event it records keeps the old, past-tense name (`orders.v1.RecordItemDelivery` records the new event `ItemDelivered`). The scheduler's core fact is renamed with them (`RecordAlarm`, under 14.90). Scenario text changes; no scenario id moves.
 
+> **Amended by 14.180 (the owner's rulings, 2026-12-18):** SuspendStream names one stream by its Cover, exactly that stream in its edition (unset: main), not a root in every edition; ResumeSuspension and `Suspension` name it so, and `ANGZARR_REASON_SUSPENSION_NOT_FOUND` takes `stream` for `root`. Republish's scope is a oneof: a Cover, or an `AggregateFilter` of aggregate and edition.
+
 **14.168 The owner's rulings, 2026-12-16: one coordinator for every
 event receiver; a process manager decides through the aggregate
 pipeline, each trigger wrapped as a fact; nothing already handled is
@@ -10731,3 +10735,33 @@ root field's role) and 14.157 (the output-aggregate checks).
     (React and the refusal callback each answer any sends entry); C-1033,
     C-0583, C-0736, C-0687's examples and the Givens of
     `component_options.feature` reworded to declare no output aggregate.
+- **Suspension is per Cover, one edition.** `SuspendStreamRequest` takes
+  a Cover (`stream`, 4; `aggregate` 2 and `root` 3 reserved) and suspends
+  exactly that stream in its edition, unset main, where it suspended a
+  root in every edition. As far as the single-stream form needs:
+  `ResumeSuspensionRequest` and core's `Suspension` name a suspended
+  stream by a Cover (`stream`, 4; `root` 3 reserved), `aggregate` (2)
+  kept for the aggregate-wide one; `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
+  (key 101) takes `stream` in place of `root` (args component, aggregate,
+  stream; `scripts/check_reason_keys.py`'s pin moved with it). The
+  aggregate-wide suspend stays a filter: `SuspendAggregateRequest`
+  unchanged. Consequences: `suspension_admin.proto`, `types.proto`
+  (`Suspension`, the `suspended_streams` comment), key 101's comment and
+  en-US message, `bus-interface.md` §2.3 and §6.1, `admin.md` §4,
+  `reason-keys.md` §10.62 and §10.69, `handler_suspension.feature`'s
+  description.
+- **Republish names its scope by a oneof.** `RepublishRequest.scope` is
+  a Cover (`stream`, 6) for one stream, or an `AggregateFilter`
+  (`filter`, 7: aggregate and edition) for every stream of an aggregate
+  in one edition; `aggregate` 1, `root` 2 and `edition` 3 reserved. The
+  path loses its `{aggregate}`: `POST /v1/admin/streams:republish`, as
+  EndStream's `streams:end`. The filter's member is `filter`, not
+  `aggregate`, because a reserved name cannot be reused. Consequences:
+  `stream_admin.proto`, `admin.md` §5, `reason-keys.md` §10.70.
+- **The (root) field option is kept** (14.150), its role restated: it
+  fills the Cover's root in generated code, and lets the coordinator
+  check that a payload agrees with the stamped Cover
+  (`ANGZARR_REASON_NOT_ITS_STREAM`, unchanged). Consequences:
+  `options.proto`'s `root` comment, key 48's comment,
+  `component-options.md` §15, `pipeline.md` §2, `reason-keys.md` §10.32.
+- No scenario added or changed for these three.

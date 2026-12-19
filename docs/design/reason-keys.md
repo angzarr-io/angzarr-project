@@ -562,7 +562,7 @@ A component (`component`) answered an input (`input_type`: a command, a fact, or
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
-An input (`input_type`, a command or a fact) whose type marks a (root) field, addressed to a stream (`stream`) other than the one that field names (decision 14.150; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; a command no caller waits for is dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
+An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; a command no caller waits for is dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
 
 ### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
 
@@ -893,8 +893,8 @@ reason. Decision 14.162.
 ### 10.62 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
 
 ResumeSuspension given a suspension not in place: for `component`
-(empty: every event handler), of `aggregate`, at `root` (empty: the
-whole aggregate) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
+(empty: every event handler), of the whole `aggregate` or of one
+`stream`, in its edition (empty: the whole aggregate; decision 14.180) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
 Never a dead letter's reason. Decision 14.163.
 
 ### 10.63 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
@@ -957,15 +957,16 @@ or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5 and
 
 SuspendStream, SuspendAggregate or ResumeSuspension given a request
 field (`field`, its name) missing or malformed: no aggregate, a
-SuspendStream with no root, a root not 16 bytes, a component set but
+SuspendStream with no stream, a stream's root unset or not 16 bytes, a component set but
 empty ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
 letter's reason. Decision 14.167.
 
 ### 10.70 `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
 
 Republish given a request field (`field`, its name) missing or
-malformed: no aggregate, no `from_sequence`, a root not 16 bytes, an
-edition set but empty, a `to_sequence` below `from_sequence`
+malformed: no scope, no aggregate, no `from_sequence`, a stream's root
+unset or not 16 bytes, an edition set but empty, a `to_sequence` below
+`from_sequence`
 ([admin.md](admin.md) §5). INVALID_ARGUMENT. Never a dead letter's
 reason. Decision 14.167.
 

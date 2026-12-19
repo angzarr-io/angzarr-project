@@ -453,11 +453,11 @@ class CheckReasonKeysTest(unittest.TestCase):
             ),
             "ANGZARR_REASON_COMPONENT_NOT_FOUND": ("NOT_FOUND", ["component"]),
             "ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID": ("INVALID_ARGUMENT", []),
-            # 14.163: an admin resume of a suspension not in place, and a
-            # suspension of a scope unread
+            # 14.163: an admin resume of a suspension not in place (its
+            # stream a Cover, 14.180), and a suspension of a scope unread
             "ANGZARR_REASON_SUSPENSION_NOT_FOUND": (
                 "NOT_FOUND",
-                ["component", "aggregate", "root"],
+                ["component", "aggregate", "stream"],
             ),
             "ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD": (
                 "FAILED_PRECONDITION",
