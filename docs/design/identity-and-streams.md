@@ -499,8 +499,9 @@ leaves, whose meta keeps the purge's causation; entries in other
 streams naming the purged stream's events are those streams' and stay.
 So a purge's reach is read after the wipe from the tombstone: the
 events and entries caused by the EventRef its `purge_event` records,
-followed recursively, a downstream `StreamClosed` among them naming the
-upstream purge as its cause. Pointers run from downstream to upstream,
+followed recursively, a downstream `StreamClosed` among them, were a
+purge triggered by another (OPEN: may an event handler's output request a purge (cascading erasure), and how?), naming the upstream purge
+as its cause. Pointers run from downstream to upstream,
 as causation does; no recipient list is stored. How it is indexed is
 the backend's. On a hit the
 coordinator does not run business code: it answers with those events, in

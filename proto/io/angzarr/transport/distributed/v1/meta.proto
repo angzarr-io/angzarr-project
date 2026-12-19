@@ -17,8 +17,9 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // (io/angzarr/v1/meta.proto; decision 14.64).
 
 // region edition_admin
-// EditionAdminService: forks streams into editions, lists editions, and
-// ends them (docs/design/edition-meta-events.md).
+// EditionAdminService: forks streams into editions, lists editions, ends
+// them, and ends one stream in its edition, main included
+// (docs/design/edition-meta-events.md).
 service EditionAdminService {
   // Fork one stream into an edition at the stated fork_sequence, creating
   // the edition if needed; answers the fork event's EventRef. Behaviour and
@@ -43,6 +44,17 @@ service EditionAdminService {
   rpc EndEdition(EndEditionRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {
       post: "/v1/admin/editions/{name}:end"
+      body: "*"
+    };
+  }
+  // End one stream in its edition, main included: append one EditionEnded
+  // at its next sequence, every event kept (decision 14.177). Answers the
+  // EditionEnded's EventRef, the existing one when the stream had already
+  // ended. Behaviour and status codes: docs/design/edition-meta-events.md
+  // §4.1 and §5.
+  rpc EndStream(EndStreamRequest) returns (io.angzarr.v1.EventRef) {
+    option (google.api.http) = {
+      post: "/v1/admin/streams:end"
       body: "*"
     };
   }
@@ -73,5 +85,12 @@ message ListEditionsResponse {
 
 message EndEditionRequest {
   string name = 1; // The edition name: required, non-empty
+}
+
+// What EndStream takes: the one stream to end.
+message EndStreamRequest {
+  // The stream: aggregate and root required; edition unset is main, a set
+  // edition non-empty and the stream forked there.
+  io.angzarr.v1.Cover stream = 1;
 }
 // endregion

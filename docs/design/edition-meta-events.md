@@ -142,10 +142,10 @@ every one, is unchanged (§4).
 
 Two may end a stream:
 
-- **An operator**, by an admin request naming the stream (aggregate,
-  root and edition, main allowed), beside EndEdition in
-  EditionAdminService. Idempotent: a stream already ended is answered OK
-  and nothing is written.
+- **An operator**, by EditionAdminService.EndStream (§5), naming the
+  stream (aggregate, root and edition, main allowed), beside EndEdition.
+  Idempotent: a stream already ended is answered OK and nothing is
+  written.
 - **The aggregate itself**, its business code DECIDING the terminal
   meta-event `EditionEnded` as the last event of its answer (decision
   14.177; event-receivers.md §2.2): no flag and no type option, the same
@@ -170,25 +170,6 @@ dead-lettered as rejected_events with that reason, and its failure
 setting (on_handler_failure) then applies, PARK by default
 (process-managers.md §3 and §6; decision 14.177, an accepted
 consequence).
-
-The shapes are proposed, for the owner's review (decision 14.177), and
-are not in the protos:
-
-```text
-  rpc EndStream(EndStreamRequest) returns (io.angzarr.v1.EventRef)
-    post "/v1/admin/streams:end", permission end-stream
-  message EndStreamRequest {
-    io.angzarr.v1.Cover stream = 1;  // aggregate and root required;
-                                     // edition unset is main
-  }
-    answers the EditionEnded's EventRef (the existing one when the
-    stream had already ended);
-    INVALID_ARGUMENT     no aggregate or root, or edition set empty;
-    FAILED_PRECONDITION  a named edition's stream not forked there
-                         (ANGZARR_REASON_EDITION_NOT_FORKED);
-    PERMISSION_DENIED    the caller may not end streams;
-    UNAVAILABLE          the append failed (call again).
-```
 
 How business code builds the terminal meta-event is proposed too, for
 the owner's review (decision 14.177): `EditionEnded` is empty, so the
@@ -282,6 +263,27 @@ ListEditions does, and appends an EditionEnded to each not yet ended
 ```
 
 An edition already ended is answered OK and nothing is written.
+
+EndStream ends one stream in its edition, main included (§4.1; decision
+14.177): it appends one EditionEnded at the stream's next sequence,
+every event kept, and answers its EventRef; a stream already ended is
+answered OK with the existing EditionEnded's EventRef, and nothing is
+written. `POST /v1/admin/streams:end`, permission `end-stream`
+([admin.md](admin.md) §1). The request's stream names the aggregate and
+root (required) and the edition (unset is main).
+
+```text
+  INVALID_ARGUMENT     the cover names no aggregate or root, or its
+                       edition is set empty;
+  FAILED_PRECONDITION  a named edition's stream not forked there
+                       (ANGZARR_REASON_EDITION_NOT_FORKED), or a purged
+                       root (ANGZARR_REASON_STREAM_PURGED; bus-interface.md
+                       §7);
+  PERMISSION_DENIED    the caller is not allowed to end streams (decision
+                       14.143);
+  UNAVAILABLE          the append failed
+                       (ANGZARR_REASON_STORE_UNAVAILABLE): call again.
+```
 
 ## 6. An edition is core, and part of stream identity
 

@@ -216,10 +216,11 @@ message StreamClosed {
   // sequence before the wipe). What the purge caused names that EventRef
   // as its cause, so the by-cause query of what a purge reached starts
   // from it (decision 14.174; docs/design/admin.md §1). The purge's own
-  // cause, when another purge triggered it, is not repeated here: the
-  // residual keeps the purge event's EventMeta, whose causation's
-  // produced provenance names the upstream purge event; a purge an
-  // operator asked for has a client cause there.
+  // cause is not repeated here: the residual keeps the purge event's
+  // EventMeta, whose causation holds it, a client's for a purge an
+  // operator asked for. A purge another purge triggered would name the
+  // upstream purge event there, as produced provenance; whether an event
+  // handler's output may request a purge is OPEN (decision 14.174).
   EventRef purge_event = 2;
 }
 // endregion

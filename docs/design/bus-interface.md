@@ -743,10 +743,11 @@ as amended by 14.174).
    causation, correlation and recorded_at), and records the purge
    event's EventRef in `StreamClosed.purge_event`; where it is handed
    (a process manager's write-time check, process-managers.md §1) it is
-   handed as the purge event, at that EventRef. So a cascade reads back
-   from downstream to upstream: a purge another purge triggered carries,
-   in its meta's causation, the upstream purge event as its produced
-   provenance's causation (decision 14.174).
+   handed as the purge event, at that EventRef. A cascade would read
+   back from downstream to upstream: a purge another purge triggered
+   would carry, in its meta's causation, the upstream purge event as its
+   produced provenance's causation (decision 14.174). Whether one can be
+   is OPEN, for the owner: may an event handler's output request a purge (cascading erasure), and how? No mechanism for it exists.
 
 **Propagated means handed to the next hop** (the owner's ruling,
 decision 14.174), in the distributed system. The purge wipes as soon as

@@ -10381,7 +10381,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     not a second field: one copy, where every event's cause already is.
     The query starts from `purge_event` and is followed recursively; a
     downstream `StreamClosed` it meets is a store that purged too, naming
-    the upstream purge as its cause. Pointers run from downstream to
+    the upstream purge as its cause. That cascade depends on a question
+    OPEN for the owner: may an event handler's output request a purge (cascading erasure), and how? No mechanism for it exists; until it is
+    ruled, a purge's cause is a client's. Pointers run from downstream to
     upstream, as causation does; no recipient list is stored anywhere.
     Why (the owner): causation already holds it. Accepted cost: answering
     needs the causation index in every store along the chain, and the
@@ -10474,7 +10476,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   `identity-and-streams.md` §3.2 and §7.5, `event-receivers.md` §2.2 and
   §4, `process-managers.md` §1, `pipeline.md` §3, `command-handling.md`
   §3, `edition-meta-events.md` §4.1, `types.proto`'s `StreamClosed`
-  comment and its field `purge_event` (2, additive), `admin.md` §1 and
+  comment and its field `purge_event` (2, additive), EndStream and
+  EndStreamRequest in `transport/distributed/v1/meta.proto` (14.177),
+  `admin.md` §1 and
   `identity-and-streams.md` §7 (the reach as a cause-linked chain), key 118 `ANGZARR_REASON_STREAM_PURGED` (`reasons.proto`, its
   en-US message, `reason-keys.md` §10.79) and the comment of key 111's
   "purged" check; `processed_state.feature` rewritten to the wipe
@@ -10531,19 +10535,23 @@ ended" (main still cannot be forked into, nor ended as a whole).
   rejected_events, the PM's failure setting (on_handler_failure) applying,
   PARK by default parking the trigger's source stream
   (`process-managers.md` §3).
-- **The shapes are proposals, for the owner's review, not in the
-  protos** (`edition-meta-events.md` §4.1): `EditionAdminService.EndStream
-  (EndStreamRequest { Cover stream = 1 }) returns (EventRef)`, the
-  EditionEnded's (the existing one when already ended), post
-  `/v1/admin/streams:end`, permission `end-stream`. How business code
+- **The admin shape, accepted** (the owner's ruling, 2026-12-18):
+  `EditionAdminService.EndStream(EndStreamRequest { Cover stream = 1 })
+  returns (EventRef)`, the EditionEnded's (the existing one when already
+  ended), `POST /v1/admin/streams:end`, permission `end-stream`, its
+  refusals INVALID_ARGUMENT, FAILED_PRECONDITION
+  (`ANGZARR_REASON_EDITION_NOT_FORKED`; a purged root
+  `ANGZARR_REASON_STREAM_PURGED`), PERMISSION_DENIED and UNAVAILABLE
+  (`edition-meta-events.md` §5; `transport/distributed/v1/meta.proto`;
+  `admin.md` §1). Proposed, for the owner's review: how business code
   builds the terminal meta-event: the answer's last `Any` packs the empty
   `io.angzarr.v1.EditionEnded`, each client library offers it
   ready-made, and the generated answer builder of an aggregate and of a
   process manager offers `end_stream()`, appending it last and taking no
   event after it. With it: an `EditionEnded` is listed in no emits and is
   exempt from `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamClosed` in an
-  answer is refused that key, a purge alone writing it. The coordinator
-  reads an answer's `EditionEnded` by its fully-qualified name, the
+  answer is refused that key, a purge alone writing it. Ruled with the
+  terminal meta-events: the coordinator reads an answer's `EditionEnded` by its fully-qualified name, the
   answer's events being `Any`s with no arm, and writes it in the
   meta_event arm (14.106).
 - **`StreamClosed` stays purge-only**, meaning "events deleted"; no new

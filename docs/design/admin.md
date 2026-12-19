@@ -36,6 +36,7 @@ doc's; this table names them and the permission each needs.
   EditionAdminService     ForkStream                 fork-stream
                           ListEditions               read-editions
                           EndEdition                 end-edition
+                          EndStream                  end-stream
   grpc.health.v1.Health   Check, Watch               read-health
   AdminRegistryService    ListAdminRegistrations     read-registrations
 ```
@@ -62,9 +63,11 @@ doc's; this table names them and the permission each needs.
   wipe a purge's reach is a cause-linked chain (decision 14.174): the
   query starts from the EventRef the purged stream's sequence-0
   `StreamClosed` records (`purge_event`) and is followed recursively,
-  each thing found asked in turn; a downstream `StreamClosed` it meets is
-  a store that purged too, its meta's causation naming the upstream
-  purge, and the walk goes on from the purge event it records. Pointers
+  each thing found asked in turn. A downstream `StreamClosed` it meets
+  would be a store that purged too, its meta's causation naming the
+  upstream purge, the walk going on from the purge event it records:
+  such a cascade depends on a question OPEN for the owner, may an event handler's output request a purge (cascading erasure), and how? No
+  mechanism for it exists. Pointers
   run from downstream to upstream, as causation does. Accepted cost:
   answering needs the causation index in every store along the chain,
   and the walk stops at a store that is gone or offline. Its service and RPC are OPEN: the admin

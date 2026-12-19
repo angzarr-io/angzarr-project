@@ -299,6 +299,10 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     # purge event the tombstone records, followed recursively; a downstream
     # purge's tombstone names the upstream purge as its cause. No
     # recipient list is kept.
+    # OPEN (decision 14.174): the cascade step below, and the downstream
+    # tombstone it yields, depend on the question may an event handler's output request a purge (cascading erasure), and how?
+    # No mechanism for it exists; the steps naming customer "cust-1" stand
+    # until it is ruled.
     Given a process manager "Fulfillment" recorded an event on a root, caused by the purge event of order "order-1"
     And a policy "CustomerErasure" answered that purge event by purging customer "cust-1"
     And order "order-1" and customer "cust-1" are both wiped
