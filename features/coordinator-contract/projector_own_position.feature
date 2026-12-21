@@ -8,7 +8,11 @@ Feature: A projector that keeps its own position - its view and its position in 
   (its start, a catch-up, the restart read, readiness, a replay) it asks
   the projector. A projector that does not declare it is tracked by
   angzarr exactly as any other event receiver. Each delivery carries its
-  stream and sequence either way. See docs/design/projectors.md §7.
+  stream and sequence either way. An event angzarr moves a receiver past
+  without handing it is recorded by the projector, its view unchanged;
+  and a projector switched to or from keeping its own position finds no
+  position of it kept by angzarr from before. See
+  docs/design/projectors.md §7.
 
   Background:
     Given a projector "OrderSummary" of aggregate "order" that keeps its own position
@@ -183,3 +187,43 @@ Feature: A projector that keeps its own position - its view and its position in 
     Then the failure is dead-lettered
     And "OrderSummary" holds the stream at sequence 2, its view unchanged
     And sequence 3 is handed to "OrderSummary" next
+
+  @projector_own_position
+  @C-1430
+  Scenario Outline: An event that does not decode moves a projector past it, its view unchanged, whatever the setting
+    # Decision 14.172, Q1: bad parsing is never held, and the projector
+    # holds its own position, so the pass is its to record.
+    Given "OrderSummary" follows <setting> and holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
+    And the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000070" does not decode
+    When the events of order "0192a6b0-0000-7000-8000-000000000070" arrive for "OrderSummary"
+    Then exactly one dead letter holds the event at sequence 2, its reason ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event"
+    And "OrderSummary" holds the stream at sequence 2, its view unchanged
+    And sequence 3 is handed to "OrderSummary" next
+
+    Examples:
+      | setting |
+      | SKIP    |
+      | PARK    |
+      | HALT    |
+
+  @projector_own_position
+  @C-1431
+  Scenario: A projector's first start keeping its own position leaves no position of it in the coordinator's record
+    # Decision 14.172, Q3: a position nothing reads goes stale, so it is
+    # not kept to be read again; a park mark is not a position, and stays.
+    Given a projector "OrderAudit" of aggregate "order" that did not declare it keeps its own position
+    And the record of "OrderAudit" held order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 3, and a park mark on order "0192a6b0-0000-7000-8000-000000000071"
+    When "OrderAudit" starts declaring it keeps its own position
+    Then the coordinator's record holds no position of "OrderAudit"
+    And the park mark of "OrderAudit" on order "0192a6b0-0000-7000-8000-000000000071" is kept
+
+  @projector_own_position
+  @C-1432
+  Scenario: A projector switched back from keeping its own position reads no stale position
+    # Decision 14.172, Q3: what the coordinator held from before the
+    # switch stopped there, so the projector starts over as a new one.
+    Given a projector "OrderAudit" of aggregate "order" that the coordinator tracked to order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 3
+    And "OrderAudit" was then started declaring it keeps its own position, and order "0192a6b0-0000-7000-8000-000000000070" recorded events to sequence 4
+    When "OrderAudit" starts again, no longer declaring it keeps its own position
+    Then order "0192a6b0-0000-7000-8000-000000000070" is handed to "OrderAudit" from sequence 0
+    And "OrderAudit" is never asked for its position
