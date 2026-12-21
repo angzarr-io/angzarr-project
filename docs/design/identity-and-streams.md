@@ -499,7 +499,7 @@ entries, dead letters) whose produced provenance does. It serves the
 lookup that routes a purge's tombstone to a process manager's roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
 and the admin query of what an event reached
-([admin.md](admin.md) §1). A wipe removes the index's entries for the
+([admin.md](admin.md) §1 and §6). A wipe removes the index's entries for the
 purged stream's own events and keeps the entry of the `StreamClosed` it
 leaves, whose meta keeps the purge's causation; entries in other
 streams naming the purged stream's events are those streams' and stay.

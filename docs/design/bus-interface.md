@@ -883,7 +883,8 @@ it goes by the output path every command takes. Its causation names the
 triggering event as any output's does, so the downstream purge event,
 and the `StreamClosed` its wipe leaves, carry the upstream event (a
 purge event, in a cascade) as their cause, and what a purge reached is
-read down the chain ([admin.md](admin.md) §1). A projector sends
+read down the chain ([admin.md](admin.md) §1; served by the admin
+application, §6, decision 14.182). A projector sends
 nothing; the ingester is on hold (decision 14.173). Accepted costs, the
 owner's choice: business code can trigger the destruction of history,
 with no declaration gating it; and a purge storm when a handler

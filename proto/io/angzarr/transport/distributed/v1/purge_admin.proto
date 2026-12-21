@@ -1,0 +1,77 @@
+// Purge admin service: what a purge reached (decisions 14.174 and 14.182).
+// Served by the admin application itself, not forwarded to one component:
+// the answer is a cause-linked chain that runs through many components'
+// stores, walked from the purged stream's tombstone (the sequence-0
+// StreamClosed and the purge event it records, StreamClosed.purge_event)
+// by each store's causation index (docs/design/identity-and-streams.md §7).
+// angzarr-embedded provides it in process, as its internal admin API
+// (docs/design/admin.md §3). Semantics: docs/design/admin.md §6.
+
+syntax = "proto3";
+
+package io.angzarr.transport.distributed.v1;
+
+import "google/api/annotations.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// ----- GetPurgeReach ----------------------------------------------------
+
+// The purged stream, by its Cover, in its edition (unset: main).
+message GetPurgeReachRequest {
+  io.angzarr.v1.Cover stream = 1;
+}
+
+// One thing the walk found: a stored event, a pending outbox entry or a
+// kept dead letter whose recorded causation names `cause`.
+message PurgeReached {
+  // The event it was found caused by: the purge event, or an event the
+  // walk found before it.
+  io.angzarr.v1.EventRef cause = 1;
+  // The component whose store answered it.
+  string component = 2;
+  oneof found {
+    // A stored event. A downstream StreamClosed among them is a stream
+    // that was purged too; the walk goes on from the purge event it
+    // records.
+    io.angzarr.v1.EventRef event = 3;
+    // A pending outbox entry, by its id.
+    io.angzarr.v1.UUID outbox_entry = 4;
+    // A kept dead letter, by its id in that component's store
+    // (DlqAdminService.GetDeadLetter).
+    int64 dead_letter = 5;
+  }
+}
+
+// The chain as found.
+message PurgeReach {
+  // The purged stream, as asked.
+  io.angzarr.v1.Cover stream = 1;
+  // The purge event its tombstone records, where the walk starts. Unset
+  // for a stream that holds no tombstone: nothing is reached.
+  io.angzarr.v1.EventRef purge_event = 2;
+  // What the walk found, in the order found, each after its cause.
+  repeated PurgeReached reached = 3;
+  // The components whose stores did not answer, by name, in name order:
+  // the walk stopped there, and what lies beyond them is not in `reached`.
+  repeated string unanswered = 4;
+}
+
+// ----- Service ----------------------------------------------------------
+
+service PurgeAdminService {
+  // What a purge reached: the cause-linked chain from the purged stream's
+  // tombstone, followed recursively (permission read-purge-reach;
+  // docs/design/admin.md §6).
+  rpc GetPurgeReach(GetPurgeReachRequest) returns (PurgeReach) {
+    option (google.api.http) = {
+      post: "/v1/admin/purges:reach"
+      body: "*"
+    };
+  }
+}

@@ -1,6 +1,6 @@
 # The admin surface: the admin application and the internal admin API
 
-**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)), `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)) and `EditionAdminService` ([edition-meta-events.md](edition-meta-events.md) §5). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
+**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)), `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)) and `EditionAdminService` ([edition-meta-events.md](edition-meta-events.md) §5). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
 What an operator does to a running application, and how the call reaches
 the component that does it. The operations are the same in every runtime
@@ -39,6 +39,7 @@ doc's; this table names them and the permission each needs.
                           EndStream                  end-stream
   grpc.health.v1.Health   Check, Watch               read-health
   AdminRegistryService    ListAdminRegistrations     read-registrations
+  PurgeAdminService       GetPurgeReach              read-purge-reach
 ```
 
 - **What each component serves.** Every runtime that keeps dead letters
@@ -70,10 +71,10 @@ doc's; this table names them and the permission each needs.
   it records. Pointers
   run from downstream to upstream, as causation does. Accepted cost:
   answering needs the causation index in every store along the chain,
-  and the walk stops at a store that is gone or offline. Its service and RPC are OPEN: the admin
-  services hold no read of the event store, and the one service that
-  does, `EventQueryService` (`GetCorrelatedEvents`), is a query service,
-  not the admin surface.
+  and the walk stops at a store that is gone or offline. It is served
+  by the admin application, `PurgeAdminService.GetPurgeReach` (§6;
+  decision 14.182), not by `EventQueryService`, which is a query
+  service, not the admin surface.
 - **Who called** goes to the security log, never into the data
   ([identity-and-streams.md](identity-and-streams.md) §8): not into a
   dead letter's replay record, a suspension or a registration.
@@ -96,8 +97,9 @@ keys in that package's `DistributedReason`, because the admin
 application exists only in the distributed transport: angzarr-embedded
 has none (§3), so nothing of it belongs in core, and it sits beside the
 admin services it forwards. Not a package of its own, because it adds
-one service and six keys and imports nothing the transport package does
-not (decision 14.64: each transport imports only component and core).
+two services (its registry and its purge query, §6) and six keys and
+imports nothing the transport package does not (decision 14.64: each
+transport imports only component and core).
 
 ### 2.2 Registration
 
@@ -198,7 +200,8 @@ only that the instance stopped renewing.
 ### 2.5 Forwarding a human's call
 
 The admin application serves, to humans, every service it learned (§2.3)
-and its own `ListAdminRegistrations`, and forwards each call unchanged:
+and its own `ListAdminRegistrations` and `GetPurgeReach` (§6), and
+forwards each call to a learned service unchanged:
 the same method, the same request bytes, the deadline and cancellation,
 a streaming call as a stream.
 
@@ -397,3 +400,39 @@ receives them again as ordinary deliveries. Its permission is
   §16.10 describes its twin: each subscription's store transport
   delivers the scope's streams again from `from_sequence`, settling what
   is below its mark.
+
+## 6. What a purge reached
+
+`PurgeAdminService.GetPurgeReach` answers what a purge reached (§1;
+decision 14.174), as the admin application's own RPC (decision 14.182):
+it is served by the admin application, never forwarded to one
+component, because its answer runs through many components' stores.
+Its permission is `read-purge-reach`; its path
+`POST /v1/admin/purges:reach`.
+
+- **What.** The request names the purged stream by its Cover, in its
+  edition (unset: main). The answer (`PurgeReach`) is the chain as
+  found: the purge event the stream's sequence-0 `StreamClosed` records
+  (`purge_event`), and each thing found (`PurgeReached`): its cause, the
+  component whose store answered it, and what it is, a stored event, a
+  pending outbox entry by its id, or a kept dead letter by its id in
+  that component's store. The order is the order found, each after its
+  cause.
+- **How.** From the purge event, each store is asked by its causation
+  index what it holds caused by the event in hand
+  ([identity-and-streams.md](identity-and-streams.md) §7), and every
+  event found is asked in turn. A downstream `StreamClosed` found is a
+  stream purged too; the walk goes on from the purge event it records.
+  Which call the admin application makes of each component's store is
+  OPEN (decision 14.182): no admin service of a component answers by
+  causation yet.
+- **Where it stops.** A component whose store does not answer is listed
+  in `unanswered`, and nothing beyond it is followed: the accepted cost
+  of keeping no propagation log (§1).
+- **A stream not purged** holds no tombstone: `purge_event` is unset and
+  nothing is reached (OPEN, decision 14.182: whether that is an error).
+- **Failures.** UNAUTHENTICATED and PERMISSION_DENIED as every human call
+  (§2.6). Its keys for a malformed request (a stream with no aggregate,
+  or a root unset or not 16 bytes) are OPEN (decision 14.182).
+- **In angzarr-embedded** it is an operation of the internal admin API
+  (§3), walking the runtime's own stores, with the same answer.

@@ -9034,6 +9034,8 @@ What this decision draws from them (docs/design/admin.md):
 
 > **Amended by 14.180 (the owner's rulings, 2026-12-18):** SuspendStream names one stream by its Cover, exactly that stream in its edition (unset: main), not a root in every edition; ResumeSuspension and `Suspension` name it so, and `ANGZARR_REASON_SUSPENSION_NOT_FOUND` takes `stream` for `root`. Republish's scope is a oneof: a Cover, or an `AggregateFilter` of aggregate and edition.
 
+> **Amended by 14.182 (the owner's ruling, 2026-12-20):** the admin application serves one query of its own beside its registry, `PurgeAdminService.GetPurgeReach`, what a purge reached, walked by the admin application itself, never forwarded (`admin.md` §6).
+
 **14.168 The owner's rulings, 2026-12-16: one coordinator for every
 event receiver; a process manager decides through the aggregate
 pipeline, each trigger wrapped as a fact; nothing already handled is
@@ -10544,6 +10546,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** the wipe's "snapshots" are every holder's: each reactor's kept state for the purged stream goes with its position on it (`bus-interface.md` §7).
 
+> **Amended by 14.182 (the owner's ruling, 2026-12-20):** the query of what a purge reached is no longer OPEN: it is the admin application's `PurgeAdminService.GetPurgeReach` (`purge_admin.proto`), its request the purged stream's Cover, its answer the chain as found (`admin.md` §6), not on `EventQueryService`; the per-store call it makes, a stream not purged and its failure keys stay OPEN.
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -10882,3 +10886,52 @@ a reactor's state too) and 14.174 (what a purge's wipe takes).
   Scenarios C-1410 to C-1415 (`reactor_delivery.feature`) added, its
   description and the coordinator contract's README following; C-1295
   (rebuilding private state) unchanged; none rewritten or retired.
+
+**14.182 What a purge reached is an RPC of the admin application.** The
+owner's ruling, 2026-12-20, on the service 14.174 left OPEN for the query
+"what did this purge reach?": it is an RPC on the admin application
+(14.167: its own container in distributed mode, an internal API in
+embedded mode), not on `EventQueryService`. Amends 14.174 (its service
+and RPC OPEN) and 14.167 (the admin application serves its registry
+alone, and forwards everything else).
+- **The RPC.** `PurgeAdminService.GetPurgeReach`
+  (`transport/distributed/v1/purge_admin.proto`), permission
+  `read-purge-reach`, `POST /v1/admin/purges:reach`. The request names
+  the purged stream by its Cover (`GetPurgeReachRequest.stream`); the
+  answer, `PurgeReach`, is the chain as found: the purge event the
+  tombstone records, each thing found (`PurgeReached`: its cause, the
+  component whose store answered, and a stored event, a pending outbox
+  entry by id or a kept dead letter by its store's id), in the order
+  found, and the components whose stores did not answer (`unanswered`),
+  where the walk stopped.
+- **Served by the admin application, not forwarded.** Its answer runs
+  through many components' stores, so no one component can answer it;
+  the admin application walks the chain itself. In angzarr-embedded it
+  is an operation of the internal admin API, walking the runtime's own
+  stores. Its own service in the distributed transport's package, beside
+  `AdminRegistryService`: not a method on that service, because that one
+  is the components' registry.
+- **OPEN, the per-store call.** The admin application keeps no store
+  (14.167), and no admin service of a component answers by causation;
+  which call it makes of each component's store is the owner's.
+- **OPEN, a stream not purged.** Taken, the smallest: it holds no
+  tombstone, `purge_event` is unset and nothing is reached; whether it
+  is an error instead is the owner's.
+- **OPEN, the failure keys.** A malformed request (no aggregate; a root
+  unset or not 16 bytes) needs an INVALID_ARGUMENT key; none is taken on
+  this branch, since core's live keys are numbered densely and the next
+  numbers are held by other drafts. UNAUTHENTICATED and PERMISSION_DENIED
+  are every human call's (`admin.md` §2.6).
+- Cost: the admin application, otherwise a forwarder, now reads (through
+  the OPEN per-store call) every store along a chain; an answer is as
+  complete as the stores that answer.
+- Aligns with: the GDPR's Art. 19 duty to tell each recipient of an
+  erasure (https://gdpr-info.eu/art-19-gdpr/), answered here from the
+  causation every store already holds, as 14.174 has it.
+- Consequences in the spec: `purge_admin.proto` (new: `PurgeAdminService`,
+  `GetPurgeReachRequest`, `PurgeReach`, `PurgeReached`), additive;
+  `admin.md` (status, §1's table and its OPEN text closed, §2.1, §2.5,
+  §6 new), `identity-and-streams.md` §7 and `bus-interface.md` §7.1
+  (their links). No scenario added: C-1348 (`processed_state.feature`)
+  already asks what a purge reached and is answered along the causes;
+  how the query is served is not a business outcome.
