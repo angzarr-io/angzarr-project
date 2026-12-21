@@ -1,6 +1,7 @@
 syntax = "proto3";
 package io.angzarr.component.v1;
 
+import "google/protobuf/any.proto";
 import "io/angzarr/component/v1/policy.proto";
 import "io/angzarr/v1/types.proto";
 
@@ -17,7 +18,10 @@ option ruby_package = "Angzarr::Component";
 // commands and facts, which its coordinator sends keyed by their reaction
 // ids. Before every effect the coordinator asks Verdict; a reactor
 // declared idempotent (ReactorDecl.idempotent) serves no Verdict, and its
-// coordinator answers DELIVER in Verdict's place, with no call.
+// coordinator answers DELIVER in Verdict's place, with no call. A reactor
+// that declares a state (ReactorDecl.state) is handed it with every call
+// and returns it with React's and ReactToRefusal's answers (decision
+// 14.181; docs/design/reactors.md §6).
 service ReactorService {
   // Whether the effect for a trigger (or a refusal) is to run: DELIVER or
   // SKIP. Called before every React and ReactToRefusal of a reactor not
@@ -29,12 +33,12 @@ service ReactorService {
   // reactor declares (ReactorDecl.per_call), answering the commands and
   // facts it feeds back, each naming its cause in the book. Called only
   // with the events a verdict DELIVERs. docs/design/reactors.md §2 and §4.
-  rpc React(ReactorTrigger) returns (ReactResponse);
+  rpc React(ReactorTrigger) returns (ReactorResponse);
 
   // Run the effect for one refusal of a command the reactor sent,
   // answering as React does. Called only after a DELIVER verdict.
   // docs/design/reactors.md §5.
-  rpc ReactToRefusal(ReactorRefusal) returns (ReactResponse);
+  rpc ReactToRefusal(ReactorRefusal) returns (ReactorResponse);
 }
 
 // One trigger as a reactor is handed it: a book of consecutive events of
@@ -51,6 +55,11 @@ message ReactorTrigger {
   // netstring. The same for every delivery of the event to this reactor,
   // however it is grouped.
   repeated io.angzarr.v1.UUID keys = 2;
+  // Its kept state for the book's stream, as last stored with its position
+  // on it, when it declares a state and one passed the snapshot checks
+  // (docs/design/snapshots.md §3 and §6); unset otherwise, and before its
+  // first answer on the stream. Decision 14.181.
+  io.angzarr.v1.Snapshot state = 3;
 }
 
 // One refusal as a reactor is handed it: the refusal of a command it sent,
@@ -59,10 +68,29 @@ message ReactorTrigger {
 message ReactorRefusal {
   io.angzarr.v1.RefusedCommand refusal = 1;
   io.angzarr.v1.UUID key = 2;
+  // Its kept state for the stream of the refusal's trigger
+  // (RefusedCommand.trigger), as ReactorTrigger.state. Decision 14.181.
+  io.angzarr.v1.Snapshot state = 3;
+}
+
+// What React and ReactToRefusal answer: the commands and facts the effect
+// feeds back (docs/design/reactors.md §4) and, for a reactor that declares
+// a state, its new state for the stream, which the coordinator stores in
+// the write that records the outputs and moves the position (decision
+// 14.181; docs/design/reactors.md §6). Not a policy's ReactResponse,
+// because a policy keeps no state.
+message ReactorResponse {
+  repeated Output outputs = 1;
+  // Its new kept state, as the state the call was handed with this call's
+  // effect applied; filled by the client library for a reactor that
+  // declares a state, unset for one that declares none. Of any type but
+  // the registered one, ANGZARR_REASON_STATE_TYPE_MISMATCH.
+  google.protobuf.Any state = 2;
 }
 
 // What Verdict asks about: the trigger or the refusal whose effect is next,
-// exactly as React or ReactToRefusal would be handed it.
+// exactly as React or ReactToRefusal would be handed it, its kept state
+// included, so a redelivery may be judged from recorded state.
 message VerdictRequest {
   oneof cause {
     ReactorTrigger trigger = 1;

@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactResponse` and `Output`, a policy's (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -60,9 +60,13 @@ handler's ([component-options.md](component-options.md) §4). It declares:
   idempotent  every effect it runs tolerates running again (§3)
   per_call    what a call hands it, one event (the default) or a book
               (component-options.md §16; decision 14.174)
+  state       its kept state message, if it keeps one: handed with each
+              call and returned with each answer, one per source stream
+              (§6; decision 14.181)
 ```
 
-Its descriptor (ReactorDescriptor) copies all three, with its input_aggregates
+Its descriptor (ReactorDescriptor) copies all four, the state as a
+StateDescriptor, with its input_aggregates
 ([component-descriptors.md](component-descriptors.md) §3).
 
 ## 2. Delivery
@@ -78,7 +82,9 @@ step (event-receivers.md §6.4) differs from a policy's in two things:
   as it declares (per_call; [event-receivers.md](event-receivers.md)
   §2.1; decision 14.174), as a `ReactorTrigger`: the book, each event
   whole (every part of it when an upcast split it), and each event's key.
-  The TRIGGER below is that book; under one event, that event.
+  The TRIGGER below is that book; under one event, that event. A
+  reactor that declares a state is handed its state for the book's
+  stream with it (§6).
 - **A verdict before every effect** (§3), one per event of the book.
 
 Delivery is at least once. The coordinator writes nothing before the
@@ -86,7 +92,9 @@ effect: no "started" mark, no claim. The one write is the step's write
 after it (event-receivers.md §2, step 7): the outputs, into the outbox,
 with the position past the trigger's last event. A crash between the
 effect and that write hands the trigger's events again, perhaps grouped
-otherwise, and the verdict is asked again.
+otherwise, and the verdict is asked again. A reactor's kept state is in
+that write too (§6), so the redelivery is handed the state as it was
+before the trigger.
 
 **The keys.** `ReactorTrigger.keys` holds one stable key per event of
 the book, in its order: UUIDv5 of the reaction-id name of that event
@@ -222,11 +230,67 @@ follows it outside (a refund for a refused booking, say), which is why
 the callback may do I/O and is verdicted.
 A reactor that sends no command that can refuse is never called on it.
 
-## 6. Private state
+## 6. Kept state, and private caches
 
-A reactor may keep private in-memory state (a cache, a connection's
-session). It is its own: never declared, never snapshotted, never handed
-to another component, and rebuildable. Rebuilding it NEVER re-runs I/O:
+**Kept state is declared** (decision 14.181). A reactor that keeps state
+between calls names its state message in its declaration
+(`ReactorDecl.state`, as an aggregate's `state`;
+[component-options.md](component-options.md) §3), and its descriptor
+carries it (`ReactorDescriptor.state`). One that names none keeps no
+state of angzarr's.
+
+- **State in, state out.** Every call hands the reactor its current
+  state for the trigger's stream with the trigger: React's
+  `ReactorTrigger.state`; ReactToRefusal's `ReactorRefusal.state`, the
+  state for the stream of the refusal's trigger
+  (`RefusedCommand.trigger`); and the verdict's, which is handed the
+  trigger or the refusal exactly as the effect would be (§3), so a
+  redelivery's SKIP or DELIVER may be judged from recorded state. React
+  and ReactToRefusal return its new state with their outputs
+  (`ReactorResponse.state`), filled by the client library on every
+  answer, as an aggregate's state is. There is no fold step and no
+  event stream of its own: the state is what the last answer returned.
+  Before its first answer on a stream it is handed none, and starts from
+  its state message's default.
+- **One state per source stream**, keyed by the reactor's name and the
+  trigger's Cover, its edition included, beside its position on that
+  stream. Concurrency across streams is unchanged: two streams' states
+  are two keys, and one stream's state is never handed for another's
+  trigger. Within a stream, how a ReactToRefusal's state write orders
+  against a delivery on the same stream is OPEN (decision 14.181); until
+  ruled, a refusal is handled in its trigger's stream's turn, never at
+  once with a delivery on that stream.
+- **Written with the position.** The coordinator writes the returned
+  state in the step's one write ([event-receivers.md](event-receivers.md)
+  §2, step 7), with the reactor's position past the book and its
+  outputs' outbox entries; for ReactToRefusal, in the write that records
+  its outputs and clears the refused command's entry
+  ([policies.md](policies.md) §5). So the state, the position and the
+  outbox never disagree after a crash: a trigger handed again is handed
+  the state as it stood before it. A book whose every event the verdict
+  SKIPs runs no effect, and its write moves the position with the state
+  unchanged.
+- **Stored by the snapshot machinery** ([snapshots.md](snapshots.md)
+  §6): one Snapshot record per (reactor, source stream), its sequence the
+  last event of the stream the reactor handled and its rules version the
+  answer's; offered under the same validity checks
+  ([snapshots.md](snapshots.md) §3); held, if at all, in the state cache
+  in snapshot form ([pipeline.md](pipeline.md) §4). A stored state that
+  fails a check is not handed: the reactor is handed none, as before its
+  first answer (OPEN, decision 14.181).
+- **Its answer's state is checked** as an aggregate's: of a type other
+  than the registered one, the reactor's bug
+  `ANGZARR_REASON_STATE_TYPE_MISMATCH`, under its failure setting, nothing
+  written. An answer with its state unset from a reactor that declares
+  one keeps the state it was handed (OPEN, decision 14.181).
+- **A purge takes it.** A purge's wipe removes the stream's snapshots,
+  every reactor's kept state for the stream among them, with every
+  handler's position on it ([bus-interface.md](bus-interface.md) §7).
+
+**Private caches.** Beside its kept state, a reactor may keep private
+in-memory state (a cache, a connection's session). It is its own: never
+declared, never snapshotted, never handed to another component, and
+rebuildable. Rebuilding it NEVER re-runs I/O:
 the coordinator hands a reactor only triggers its position has not
 passed (event-receivers.md §4), so a restart, a rebuild of its state or
 a catch-up of another component hands it nothing it has handled. Only a
@@ -247,7 +311,7 @@ moves past under every setting. A destination's failure moves it past
 whatever its setting, as for a policy (policies.md §4).
 
 Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no
-state of their own) and Propulsion's reactor; Temporal's activity for
-the effect's role. Chronicle's reactors are re-run and must be
+state of their own; a reactor here keeps state only by declaring it) and
+Propulsion's reactor; Temporal's activity for the effect's role. Chronicle's reactors are re-run and must be
 idempotent; Spatie's are never replayed. angzarr hands a reactor only
 what it has not handled, and asks before every effect.

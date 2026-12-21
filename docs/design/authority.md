@@ -1,6 +1,6 @@
 # Authority: what is in control of what
 
-**Status:** normative (decisions 14.179 and 14.180). An index of the spec's rules,
+**Status:** normative (decisions 14.179, 14.180 and 14.181). An index of the spec's rules,
 by concern, naming who decides each; every line cites the section that
 holds the rule, and none is stated here alone.
 
@@ -29,7 +29,7 @@ Only what is business:
 | An event handler (a policy, a process manager, a reactor) | its outputs: each one's payload and its destination root, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; process-managers.md §2; reactors.md §4 |
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
-| A reactor | its effect outside angzarr, and its verdict, whether an effect is already applied | reactors.md §3; reactors.md §6 (its private state) |
+| A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its kept state's next value, which it returns with each answer | reactors.md §3; reactors.md §6 (its kept state and private caches) |
 | An ingester | the facts it turns an outside feed's records into, each with its root and the record's id | ingesters.md §2 |
 
 A projector and a reactor own their OUTSIDE effects, the read model and
@@ -71,7 +71,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | Events | the coordinator appends an answer's events, wrapped as pages, at the head it loaded | pipeline.md §4; handler-contract.md §7 |
-| Snapshots | the coordinator, by the storage policy configured per aggregate or process manager; business code never decides whether or when. The declaration's `state` opts a component in | snapshots.md §1 and §2; handler-contract.md §7 |
+| Snapshots | the coordinator, by the storage policy configured per aggregate or process manager; business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
 | State cache | the coordinator, bounded by its host's byte budget | pipeline.md §4 |
 | Positions | the coordinator's position store, written with a policy's and a process manager's outputs, after a projector's answer; a projector declaring `keeps_position` keeps its own, which the coordinator asks, and an ingester keeps its own in each outside feed | event-receivers.md §1; projectors.md §7; ingesters.md §3 |
 | Outbox | the coordinator stores each output, addressed and stamped, with the position, then sends and clears it | policies.md §5 |

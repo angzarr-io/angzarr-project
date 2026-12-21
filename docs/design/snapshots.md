@@ -1,24 +1,27 @@
 # Snapshots: where they come from and when one is offered
 
-**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166, through the same Record, decision 14.168; snapshotted only when its state is declared, decision 14.170). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
+**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166, through the same Record, decision 14.168; snapshotted only when its state is declared, decision 14.170; a reactor's kept state stored as a snapshot per source stream, decision 14.181). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
 
 ## 1. A framework optimisation
 
 A Snapshot is the state of an aggregate's stream, or of a process
 manager's instance stream, at a given sequence number: one mechanism for
-both (decision 14.166). A projector's state is never snapshotted here: a
-projector owns its own. State must be a protobuf Message to serialize
-into Any.
+both (decision 14.166). The same record holds a reactor's kept state for
+one source stream (§6; decision 14.181). A projector's state is never
+snapshotted here: a projector owns its own. State must be a protobuf
+Message to serialize into Any.
 
-Only a component that declares its state is snapshotted: an aggregate's
-or a process manager's declaration names its state message (`state`,
+Only a component that declares its state is snapshotted: an aggregate's,
+a process manager's or a reactor's declaration names its state message (`state`,
 [component-options.md](component-options.md) §3; decision 14.170), which
 is the type it is snapshotted as. One that declares none is never
 snapshotted: its descriptor carries no StateDescriptor, its answers carry
 no state, nothing is written, offered or held in a runtime's state cache
 for its streams, and every load folds its stream from the first event.
 
-Snapshots are a framework optimisation, never business data. How often
+An aggregate's and a process manager's snapshots are a framework
+optimisation, never business data (a reactor's kept state is the one
+copy of it, §6). How often
 they are taken and how many are kept is framework/storage policy,
 configured per aggregate or process manager and following the edition's storage configuration;
 the default keeps the newest snapshot only. Business milestones are
@@ -107,3 +110,44 @@ its sequence (the last event folded into `state`) has
 EventMeta.recorded_at <= T, i.e. iff the snapshot lies within the prefix
 recorded by T ([queries-and-subscriptions.md](queries-and-subscriptions.md)
 §3).
+
+A query never answers a reactor's kept state (§6): a query of a stream
+offers that stream's own snapshot, the one its aggregate wrote.
+
+## 6. A reactor's kept state
+
+A reactor that declares a state (`ReactorDecl.state`;
+[reactors.md](reactors.md) §6) keeps one state per source stream, and
+the coordinator stores it in the snapshot record (decision 14.181), not
+in a store of its own:
+
+- **The record.** A Snapshot: `state` what the reactor's last answer on
+  the stream returned (ReactorResponse.state), `sequence` the last event
+  of the stream the reactor handled, `rules_version` that answer's,
+  stamped by the coordinator.
+- **The key.** A snapshot is keyed by its stream and its holder: for an
+  aggregate's or a process manager's, the stream's own component, which
+  is the stream's one holder; for a reactor's kept state, the reactor's
+  name, on the source stream, as its position is keyed. So a reactor's
+  state on an aggregate's stream never displaces that aggregate's
+  snapshot of the same Cover, nor another reactor's. The holder is a
+  change of the store contract, OPEN (decision 14.181).
+- **When it is written.** On every answer of React and ReactToRefusal,
+  in the step's one write with the reactor's position and its outbox
+  entries ([event-receivers.md](event-receivers.md) §2, step 7): the
+  storage policy's frequency does not apply, since no fold rebuilds the
+  state and a state written apart from its position would disagree with
+  it after a crash. The newest is kept; nothing older is.
+- **When it is offered.** With each call on the stream
+  (ReactorTrigger.state, ReactorRefusal.state), under the validity checks
+  of §3 against the reactor's registration (its
+  `ReactorDescriptor.state` and rules version). One that fails a check is
+  not offered, and the reactor is handed no state, as before its first
+  answer on the stream: there are no pages to fold instead, so that state
+  is lost to it. Whether a reactor's state is to be held to the rules
+  version check at all is OPEN (decision 14.181).
+- **The state cache** may hold it, keyed as it is stored, in snapshot
+  form ([pipeline.md](pipeline.md) §4).
+- **A purge takes it.** A purge's wipe removes the stream's snapshots,
+  every holder's, the reactors' kept states among them
+  ([bus-interface.md](bus-interface.md) §7).

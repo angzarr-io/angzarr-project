@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174 and 14.180; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174, 14.180 and 14.181; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
@@ -13,7 +13,7 @@ generator holds a descriptor set to. The refusal path at run time is
 A component (aggregate, policy, process manager, projector, reactor,
 ingester) is declared by
 annotating a MESSAGE — its state message or a marker for the stateful
-kinds, a marker message for the stateless policy, reactor and ingester —
+kinds, a marker message for the policy, reactor and ingester —
 with
 (io.angzarr.v1.component). Its
 commands, facts and events are other messages carrying
@@ -41,7 +41,12 @@ state type is not offered; [snapshots.md](snapshots.md) §3) while the
 inputs, refusals and events, and every option naming the anchor, stay as
 they are. A component naming no state folds its events into its anchor
 and is never snapshotted: state is declared to opt in to snapshots, an
-optimisation, and nothing else changes with it.
+optimisation, and nothing else changes with it. A reactor names its kept
+state the same way (`ReactorDecl.state`, decision 14.181): its anchor
+stays a marker, and the state, one per source stream, is handed with
+each call, returned with each answer and stored as a snapshot beside its
+position ([reactors.md](reactors.md) §6); naming none, it keeps no state
+of angzarr's.
 
 ```text
   option (io.angzarr.v1.component) = {
@@ -87,7 +92,9 @@ that may not have it, and there is no per-kind validity table.
                    call hands it (per_call, §16)
   reactor          what it sends, to any aggregate; whether every effect
                    it runs is idempotent (idempotent, decision 14.173;
-                   reactors.md §3); what a call hands it (per_call, §16)
+                   reactors.md §3); what a call hands it (per_call, §16);
+                   its kept state, if any (state, decision 14.181;
+                   reactors.md §6)
   ingester         the facts it records, to any aggregate (decision
                    14.173; ingesters.md); no events, so no sources
 ```
@@ -144,6 +151,11 @@ Each kind's required field:
                                    events fold into the anchor and it is
                                    never snapshotted. One naming no message
                                    fails generation.
+  ReactorDecl.state                   its kept state message, as above:
+                                   one per source stream, handed with
+                                   each call and stored as a snapshot
+                                   (decision 14.181; reactors.md §6).
+                                   Optional: unset, it keeps none.
   ProcessManagerDecl.aggregate        the aggregate of its own workflow stream:
                                    its events are persisted there and its
                                    state is rebuilt from it. Required. Its
@@ -439,7 +451,8 @@ which takes the refused command, a choice of exactly the commands in its
 sends that can refuse, and the refusal, a choice of exactly those
 commands' refuses types, so matching is exhaustive with no hand-written
 bug branch. It answers outputs (zero or more commands and facts of its
-sends, to any aggregate they name; a policy's ReactResponse, a process
+sends, to any aggregate they name; a policy's ReactResponse, a reactor's
+ReactorResponse with its kept state (decision 14.181), a process
 manager's Accepted, with its own events, when its coordinator records
 the refusal as the fact RecordRefusal, decision 14.168) or a Bug, and
 cannot decline. A sent command

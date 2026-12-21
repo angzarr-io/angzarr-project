@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179 and 14.180; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179, 14.180 and 14.181; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -110,7 +110,9 @@ as one event.
   coordinator from its type's declaration. idempotent is copied from ReactorDecl.idempotent:
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it
-  ([reactors.md](reactors.md) §3).
+  ([reactors.md](reactors.md) §3). Its state, a StateDescriptor, is its
+  kept state's type as ReactorDecl.state names it, absent for one that
+  keeps none (decision 14.181; [reactors.md](reactors.md) §6).
 - **Ingester** (decision 14.173; [ingesters.md](ingesters.md)): woken by
   an outside feed, so it has no sources. Its sends are the facts it may
   record, facts only, each fact's aggregate stamped by the coordinator
@@ -127,8 +129,9 @@ as one event.
 A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
-message an aggregate's or process manager's declaration names as its state
-(`state`, which may be its anchor), and is absent for one that names none,
+message an aggregate's, process manager's or reactor's declaration names
+as its state (`state`, which may be an aggregate's or a process manager's
+anchor; decision 14.181 for a reactor's), and is absent for one that names none,
 which is never snapshotted (decision 14.170;
 [component-options.md](component-options.md) §3).
 

@@ -2,7 +2,9 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
   A reactor is the event handler that may do I/O (decision 14.173): woken
   by angzarr events, delivered at least once, it runs an effect outside
   angzarr and feeds back only commands and facts, each keyed by its
-  reaction id, so a resend is a duplicate. Before every effect a verdict
+  reaction id, so a resend is a duplicate. One that declares a kept state
+  is handed it with every call and returns it with each answer, one per
+  source stream, stored with its position (decision 14.181). Before every effect a verdict
   is taken on the trigger, DELIVER or SKIP: a reactor not declared
   idempotent answers ReactorService.Verdict; for one declared idempotent
   the coordinator answers DELIVER itself, never calling it. Nothing is
@@ -124,3 +126,86 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     And shipping answers it DUPLICATE
     And shipping holds "ShipmentBooked" once, naming the carrier first booked
     And no carrier booking is made
+
+  # ---------------------------------------------------------------
+  # A reactor's kept state (decision 14.181): declared, handed with
+  # every call and returned with each answer, one per source stream,
+  # written with its position.
+  # ---------------------------------------------------------------
+
+  @reactor_delivery
+  @C-1410
+  Scenario: A reactor's kept state is handed to it with each delivery and replaced by what it returns
+    # Decision 14.181: state in, state out; there is no fold, so the
+    # state a delivery is handed is what the last answer on the stream
+    # returned.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And the order recorded "OrderAmended" at sequence 4
+    When the order's "OrderAmended" is delivered to "ShipmentBooker"
+    Then "ShipmentBooker" is handed the state naming carrier "Swift" with the trigger, its verdict included
+    And the state it returns is the state handed with its next delivery of the order
+
+  @reactor_delivery
+  @C-1411
+  Scenario: A reactor's kept state survives its restart
+    # Decision 14.181: the state is stored by the coordinator, not held
+    # by the reactor, so a restart loses nothing of it.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And "ShipmentBooker" has since restarted
+    And the order recorded "OrderAmended" at sequence 4
+    When the order's "OrderAmended" is delivered to "ShipmentBooker"
+    Then "ShipmentBooker" is handed the state naming carrier "Swift" with the trigger
+
+  @reactor_delivery
+  @C-1412
+  Scenario: After a crash between an effect and its record, the state handed again matches the position
+    # Decision 14.181: the state is written with the position and the
+    # outbox entries, all or none, so a redelivered trigger is handed the
+    # state as it stood before that trigger, never one ahead of it.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And the order recorded "OrderAmended" at sequence 4
+    And "ShipmentBooker" ran its effect for the order's "OrderAmended", and stopped before its answer was recorded
+    When the order's "OrderAmended" is delivered to "ShipmentBooker" again
+    Then "ShipmentBooker" is asked for its verdict with the state naming carrier "Swift" alone
+    And once its answer is recorded, its state and its position on the order both stand past sequence 4
+
+  @reactor_delivery
+  @C-1413
+  Scenario: One stream's kept state is never handed for another stream's trigger
+    # Decision 14.181: one state per source stream, keyed by the reactor
+    # and the stream, as its position is.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And order "0192a6b0-0000-7000-8000-000000000091" recorded "OrderPlaced" at sequence 0
+    When order "0192a6b0-0000-7000-8000-000000000091"'s "OrderPlaced" is delivered to "ShipmentBooker"
+    Then "ShipmentBooker" is handed no state with it
+    And its state for order "0192a6b0-0000-7000-8000-000000000090" still names carrier "Swift"
+
+  @reactor_delivery
+  @C-1414
+  Scenario: A reactor's kept state on a stream it shares with the aggregate leaves the aggregate's own snapshot as it is
+    # Decision 14.181: the state is stored as a snapshot of the source
+    # stream, held by the reactor; the aggregate's snapshot of the same
+    # stream is the aggregate's, and neither displaces the other.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And the order's aggregate wrote a snapshot of the order at sequence 3
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    When the order is next handed a command
+    Then the order's aggregate is offered its own snapshot at sequence 3
+    And "ShipmentBooker"'s state for the order still names carrier "Swift"
+
+  @reactor_delivery
+  @C-1415
+  Scenario: A purged source stream takes the reactor's kept state for it
+    # Decision 14.181 with 14.174: a purge wipes the stream's snapshots,
+    # every holder's, with every handler's position on it, so nothing a
+    # reactor kept of an erased stream outlives it.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And "ShipmentBooker" holds a kept state for another order
+    When the order is purged and its stream is wiped
+    Then no kept state of "ShipmentBooker" for the order remains
+    And its kept state for the other order is as it was

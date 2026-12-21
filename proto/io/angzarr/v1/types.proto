@@ -342,7 +342,9 @@ message EventCause {
 // docs/design/snapshots.md.
 message Snapshot {
   // Sequence of the last event folded into `state`
-  // (docs/design/snapshots.md §2, and §5 for a TemporalQuery).
+  // (docs/design/snapshots.md §2, and §5 for a TemporalQuery); for a
+  // reactor's kept state, the last event of the source stream it handled
+  // (docs/design/snapshots.md §6; decision 14.181).
   Sequence sequence = 1;
   // The folded state. The name its type URL ends in is the state type
   // recorded with the snapshot (docs/design/snapshots.md §3).
@@ -769,6 +771,9 @@ message ReactorDescriptor {
   // Copied from its declaration (ReactorDecl.per_call), never unspecified
   // (decision 14.174; docs/design/component-options.md §16).
   CallShape per_call = 4;
+  // Its kept state's type, as AggregateDescriptor.state; absent for one
+  // that keeps none (ReactorDecl.state; decision 14.181).
+  StateDescriptor state = 5;
 }
 
 // An ingester's descriptor: what it records (decision 14.173;

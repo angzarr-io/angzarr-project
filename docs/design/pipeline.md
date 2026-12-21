@@ -148,8 +148,9 @@ other stream's writes matter.
 
 A stream is loaded when an input for it arrives, never at the
 coordinator's start (decision 14.166). A coordinator MAY hold the state
-of aggregates and process managers, never a projector's (a projector
-owns its own), in a cache bounded by a byte budget its host gives,
+of aggregates and process managers, and a reactor's kept state per
+source stream ([snapshots.md](snapshots.md) §6; decision 14.181), never
+a projector's (a projector owns its own), in a cache bounded by a byte budget its host gives,
 dropping the least recently used. The cached state is in snapshot form:
 the same state, sequence and rules version a snapshot stores, subject
 to the same validity checks ([snapshots.md](snapshots.md) §2 and §3),

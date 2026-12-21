@@ -8830,6 +8830,8 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.172 (draft, 2026-12-16):** a catch-up and the restart read of a projector that keeps its own position ask it for its positions (in one batch at the restart read) instead of reading them from the store; the restart cursor stays the bus's.
 
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** the snapshot record holds a reactor's kept state too, one per (reactor, source stream), stored, offered and cached as an aggregate's and a process manager's state is (`snapshots.md` §6); how it is keyed apart from the source aggregate's own snapshot is OPEN.
+
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
 which left the admin application, how components register with it and
@@ -9337,6 +9339,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
 
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** the one write holds a reactor's kept state too, with its position and its outbox entries (`event-receivers.md` §2, step 7; `reactors.md` §6).
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -9425,6 +9429,8 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   (`coordinator-contract/rules_version.feature`) added; C-0687's two
   MISSING_STATE_TYPE rows removed (`component_discovery.feature`);
   C-0716's rows carry a state no longer.
+
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor declares its kept state the same way, `ReactorDecl.state` (4), carried as `ReactorDescriptor.state` (5); declared, it is handed with each call, returned with each answer and stored as a snapshot per source stream beside its position (`reactors.md` §6).
 
 **14.171 The owner's rulings, 2026-12-16: in embedded the bus feeds
 everything; one hub, two drivers; inline and distributed are one choice
@@ -10044,6 +10050,8 @@ recommendation applied.
 
 > **Amended by 14.179 (the owner's rulings, 2026-12-18):** `IngestedFact.root` is replaced by `IngestedFact.cover` (a Cover, field 5; 1 reserved); the coordinator stamps its aggregate, from the fact's type, and its edition, main.
 
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** "Private state" above holds for a reactor's in-memory caches only. A reactor may keep state of angzarr's by declaring it (`ReactorDecl.state`): handed with each call, the verdict's included, returned with React's and ReactToRefusal's answers (`ReactorResponse`), one per source stream, stored as a snapshot in the write that moves its position and records its outbox entries (`reactors.md` §6).
+
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
 2026-12-18: on 14.173's Q2, once it was found that the kinds were handed
@@ -10534,6 +10542,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.179 (the owner's rulings, 2026-12-18):** an Output carries a Cover; a purge request's `StreamClosed`, whose type belongs to no aggregate, goes to the aggregate its Cover names, the component's, at the Cover's root, the coordinator stamping the trigger's edition.
 
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** the wipe's "snapshots" are every holder's: each reactor's kept state for the purged stream goes with its position on it (`bus-interface.md` §7).
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -10765,3 +10775,110 @@ root field's role) and 14.157 (the output-aggregate checks).
   `options.proto`'s `root` comment, key 48's comment,
   `component-options.md` §15, `pipeline.md` §2, `reason-keys.md` §10.32.
 - No scenario added or changed for these three.
+
+**14.181 A reactor's kept state: declared, handed and returned with each
+call, stored as a snapshot beside its position.** The owner's rulings,
+2026-12-20, as relayed, not quoted, but for the one line quoted below.
+Amends 14.173 (a reactor's in-memory state "never snapshotted"), 14.170
+(a third kind declares its state), 14.166 and 14.168 (the snapshot one
+mechanism for an aggregate's and a process manager's stream: it now holds
+a reactor's state too) and 14.174 (what a purge's wipe takes).
+- **The declaration.** `ReactorDecl` gains `string state = 4`, the
+  fully-qualified name of its state message, as `AggregateDecl.state` and
+  `ProcessManagerDecl.state` (14.170); `ReactorDescriptor` gains
+  `StateDescriptor state = 5`. Unset, the reactor keeps no state of
+  angzarr's. Its anchor stays a marker message.
+- **State in, state out.** Every call hands the reactor its current state
+  with the trigger: `ReactorTrigger.state` (3) and `ReactorRefusal.state`
+  (3), each an `io.angzarr.v1.Snapshot`; the verdict sees it, since
+  `VerdictRequest` carries the trigger or refusal whole, so a
+  redelivery's SKIP or DELIVER can be judged from recorded state. React
+  and ReactToRefusal answer a new message, `ReactorResponse` (`outputs`
+  1, `state` 2, an `Any`), filled by the client library on every answer
+  as an aggregate's state is. There is no fold step and no event stream
+  of its own. Not a field on the policy's `ReactResponse`, because a
+  policy keeps no state and would carry a field it must never set.
+- **Durability.** The coordinator writes the returned state in the SAME
+  write as the reactor's position and its outbox entries (the step's one
+  write, `event-receivers.md` §2, step 7), so the three never disagree
+  after a crash: a redelivered trigger is handed the state as it stood
+  before it. A ReactToRefusal's state is written in the write that
+  records its outputs and clears the refused command's entry.
+- **Scope: one state per source stream**, keyed by the reactor's name
+  and the trigger's Cover, beside its position for that stream; a
+  refusal's, by its trigger's (`RefusedCommand.trigger`) Cover.
+  Concurrency across streams is unchanged.
+- **Stored by the snapshot machinery.** The owner: "we should be able to
+  use angzarr's aggregate snapshot code". The state is a `Snapshot`
+  record (`sequence` the last event of the source stream the reactor
+  handled, `state`, `rules_version` the answer's), written, offered under
+  the validity checks of `snapshots.md` §3 and held in the state cache as
+  an aggregate's is; not a parallel store. Because no fold rebuilds it
+  and it must agree with the position, it is written on every answer,
+  never by the storage policy's frequency, the newest kept.
+- **A purge takes it.** The wipe removes the stream's snapshots, every
+  holder's, so each reactor's state for the purged stream goes with its
+  position on it (`bus-interface.md` §7).
+- **Private caches stay allowed**, rebuildable, never declared and never
+  snapshotted, as 14.173 had them; rebuilding one runs no I/O.
+- **OPEN, the store contract: a snapshot's holder.** The spec keys a
+  snapshot by its stream alone: "A Snapshot is the state of an
+  aggregate's stream, or of a process manager's instance stream, at a
+  given sequence number" (`snapshots.md` §1), one per stream. So does
+  angzarr core: `SnapshotStore::read_snapshot(stream: StreamRef)` and
+  `write_snapshot(stream, snapshot)` (`crates/angzarr-ports/src/store.rs`,
+  "The newest snapshot per stream"), and `angzarr-store-sqlite`'s
+  `snapshots` table, `PRIMARY KEY (domain, edition, root)`
+  (`migrations/sqlite/0001_initial_schema.sql`). A process manager's
+  snapshot lives on its own instance stream, so it never meets its
+  sources'; a reactor has no stream of its own, and its state keyed by
+  the source Cover alone would collide with the source aggregate's own
+  snapshot of that Cover, and with every other reactor's. The minimal
+  change, written into `snapshots.md` §6 and marked OPEN there: a
+  snapshot is keyed by (holder, stream), the holder empty for the
+  stream's own component (its aggregate, or a process manager on its
+  instance stream) and the reactor's name for a reactor's state, as a
+  position is keyed by (handler, stream) (`PositionKey`). That changes
+  the store contract (the port's key, every backend's schema, a new
+  migration, the export and import rows), so it is the owner's to rule.
+  Also found, for the owner: core writes a snapshot "by its own call,
+  never in a `Write` (ruling 5)" (`store.rs`), where 14.168 already puts
+  a process manager's snapshot in its one write and this ruling puts a
+  reactor's state there; the port's `Write` has no snapshot.
+- **OPEN, the validity checks.** A reactor's state is held to
+  `snapshots.md` §3 as any snapshot (taken: the smallest change, one
+  mechanism). A state that fails a check is not handed, and with no
+  pages to fold it is lost to the reactor; whether its rules-version
+  check should apply at all is the owner's.
+- **OPEN, an answer with its state unset** from a reactor that declares
+  one: taken, the state it was handed stands (nothing written over it).
+- **OPEN, a refusal against a delivery on the same stream.** Both write
+  the stream's state; taken, a refusal is handled in its trigger's
+  stream's turn, never at once with a delivery on it.
+- **OPEN, crypto-shredding** (14.178, not on this branch): the state is a
+  snapshot of the source stream, so whatever a shred does to that
+  stream's snapshots it does to the state; nothing more is said here.
+- Cost: every client library, the generator and every runtime carry a
+  reactor's state in and out, and answer `ReactorResponse` where they
+  answered `ReactResponse` for a reactor (a wire break of the reactor
+  service, pre-release); a reactor's coordinator reads and writes a
+  snapshot on every call; and, once the holder is ruled, the store
+  contract widens.
+- Aligns with: Restate's virtual objects, whose per-key state is
+  committed atomically with the handler's journal, as the state here is
+  with the position and outbox; and Kafka Streams' state stores, a
+  processor's per-key state written with its offsets in one transaction
+  under exactly-once (knowledge, not re-verified).
+- Consequences in the spec: `options.proto` (`ReactorDecl.state` 4),
+  `types.proto` (`ReactorDescriptor.state` 5, `Snapshot.sequence`'s
+  comment), `reactor.proto` (`ReactorTrigger.state` 3,
+  `ReactorRefusal.state` 3, `ReactorResponse`, React and ReactToRefusal
+  returning it), all additive but the two return types; `reactors.md`
+  (its status line, §1, §2, §6 rewritten as kept state and private
+  caches), `snapshots.md` (status, §1, §5, §6 new), `component-options.md`
+  (status, §1, §3), `component-descriptors.md` (status, §3),
+  `event-receivers.md` (status, §2 step 7, §6.4), `pipeline.md` §4's
+  cache, `bus-interface.md` §7's wipe, `authority.md` §1 and §4.
+  Scenarios C-1410 to C-1415 (`reactor_delivery.feature`) added, its
+  description and the coordinator contract's README following; C-1295
+  (rebuilding private state) unchanged; none rewritten or retired.

@@ -121,6 +121,12 @@ message ReactorDecl {
   // What a call hands it: one event or a book, a verdict per event of it
   // (decision 14.174). docs/design/component-options.md §16.
   CallShape per_call = 3;
+  // The fully-qualified name of its kept state message, in any package, as
+  // AggregateDecl.state: handed to it with every call and returned with
+  // React's and ReactToRefusal's answers, one per source stream, stored as
+  // a snapshot beside its position on that stream (decision 14.181).
+  // Unset: it keeps no state. docs/design/reactors.md §6.
+  string state = 4;
 }
 
 // What one call hands an event handler (a policy, a projector, a process
