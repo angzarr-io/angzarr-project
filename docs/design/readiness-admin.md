@@ -227,7 +227,10 @@ nothing handed.
 event ([bus-interface.md](bus-interface.md) §6): under SKIP the event is
 dead-lettered, the position moves past it and the stream goes on, its
 letter counted in `dead_lettered`; an event that does not decode is
-dead-lettered and passed under every setting; under PARK it is
+dead-lettered and passed under every setting (for a projector that keeps
+its own position, the pass is told to it, `ProjectorService.Advance`,
+and it records the event applied, its view unchanged;
+[projectors.md](projectors.md) §7); under PARK it is
 dead-lettered and the stream parked (HELD); under HALT it is
 dead-lettered and the receiver halted (HALTED). Its letters count in
 the receiver's readiness as any letter does.

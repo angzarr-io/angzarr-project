@@ -1,6 +1,6 @@
 # Projectors: delivery, positions and per-stream projection
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (draft). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168); §7, a projector keeping its own position, is decision 14.172 (ruled 2026-12-16, its open questions 2026-12-17 and 2026-12-20). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models. Client
 logic does not care about sync: the coordinator decides.
@@ -160,7 +160,7 @@ projectors again. That key is never a dead letter's reason (decision
 
 ## 7. A projector that keeps its own position
 
-Decision 14.172 (draft). A projector MAY keep its own position:
+Decision 14.172. A projector MAY keep its own position:
 ProjectorDecl.keeps_position (options.proto), copied into
 ProjectorDescriptor.keeps_position, which a client library's projector
 handler answers (unset by default). Its view lives in a database of its
@@ -252,9 +252,25 @@ starts from 0 silently.
 - **HandleSync** hands a named projector the call's book whatever its
   position, as §4 has it; one that keeps its own ignores what it holds and
   answers its projection.
+- **A served hub's walk.** Within a serve the hub carries each stream's
+  walk (its fill's next sequence) from the projector's answer, advancing
+  it as each book is answered, so a lane does not ask before every book.
+  It is the serve's memory, never written and never read at a later
+  serve, which asks again.
 - **A projector that clears itself** (a shape change: it drops its
   tables) answers every stream unset, and is handed each from its start
-  at the next ask.
+  at the next ask. A shape change is a deployment, so a restart: under a
+  serve that goes on, the walk the hub carries is not refolded until the
+  next serve.
+- **Switching the opt-in.** At the first start that declares
+  keeps_position, the coordinator deletes the positions it holds under
+  the projector's name, before it asks or hands anything; its park
+  marks, letters, replay records, suspensions and the restart cursor
+  stay. The delete is idempotent, so a crash before it lands repeats it
+  at the next start. A projector switched back to undeclared has no
+  position in the coordinator's store, and each stream is handed from
+  its start, as a new projector's is: it rebuilds its view, or reflects
+  events twice.
 - **Purge** (for owner review, decision 14.172): the tombstone is the
   notice, handed in stream order as any event; the projector drops the
   stream's rows and records the tombstone's sequence in one commit.

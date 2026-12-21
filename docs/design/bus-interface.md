@@ -462,7 +462,9 @@ A projector that keeps its own position (decision 14.172; projectors.md
 §7) has no mark in the store: the bus asks it for its positions
 (`ProjectorService.Positions`, in batches) wherever it would read one,
 keeps no copy between serves, and writes none after it answers. Its
-record holds its park mark alone.
+record holds its park mark alone; a position written under its name
+before it declared keeps_position is deleted at its first start that
+declares it (projectors.md §7).
 
 ## 4. Delivery
 
@@ -2325,7 +2327,9 @@ declaring `keeps_position` is its own tracker: `load` asks it
 `record` writes nothing, the projector having committed its position
 with its view; not atomic with outputs, so projectors only. The hub
 carries a stream's walk within a serve from the answer it was given and
-asks again at the next serve (open question, decision 14.172 Q2).
+asks again at the next serve: the walk is the serve's memory, never
+written, and a projector that clears itself does so at a deployment, so
+a restart, whose serve asks.
 
 **Conformance.** `contract::positions` (`positions_contract!`) holds any
 tracker to: a stream starts at 0 and holds what is recorded; marks are per
