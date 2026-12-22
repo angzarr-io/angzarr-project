@@ -151,13 +151,13 @@ aggregates and process managers (decision 14.181):
   state written apart from its position would disagree with it after a
   crash. The newest is kept; nothing older is.
 - **When it is offered.** With each call on the stream
-  (ReactorTrigger.state, ReactorRefusal.state), under the validity checks
-  of §3 against the reactor's registration (its
-  `ReactorDescriptor.state` and rules version). One that fails a check is
-  not offered, and the reactor is handed no state, as before its first
-  answer on the stream: there are no pages to fold instead, so that state
-  is lost to it. Whether a reactor's state is to be held to the rules
-  version check at all is OPEN (decision 14.181).
+  (ReactorTrigger.state, ReactorRefusal.state), upcast as stored, whatever
+  rules version wrote it: check 2 of §3 does not apply, since it discards
+  state so that it is refolded, and there are no pages to refold this
+  from. One whose type, upcast, is not the registered one
+  (`ReactorDescriptor.state`), or that does not decode, is the reactor's
+  failure (ANGZARR_REASON_REACTOR_STATE_UNREADABLE), never handed as no
+  state ([reactors.md](reactors.md) §6; decision 14.181).
 - **The state cache** may hold it, per reactor and source stream, in
   snapshot form ([pipeline.md](pipeline.md) §4).
 - **A purge takes it.** A purge's wipe removes every reactor's kept state

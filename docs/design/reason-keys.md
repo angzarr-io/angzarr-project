@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164, 14.165, 14.170, 14.184). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164, 14.165, 14.170, 14.181, 14.184). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -1089,6 +1089,33 @@ output as the sender's own ([policies.md](policies.md) §5): the entry is
 dead-lettered at the sender and alerted, and the sender's failure
 setting applies at its position (on_handler_failure), so the letter can
 be replayed once the application is built with purge.
+
+### 10.81 `ANGZARR_REASON_REACTOR_STATE_UNSET`
+
+A reactor (`component`) that declares a kept state (`registered`, its
+StateDescriptor.type_name) answered React or ReactToRefusal for a trigger
+of `stream` with ReactorResponse.state unset ([reactors.md](reactors.md)
+§6; decision 14.181). INTERNAL, fatal: the reactor's bug. The whole answer
+is refused: nothing is sent or stored, the state it was handed stands, and
+the trigger is dead-lettered and follows the reactor's failure setting. An
+empty state message is not unset: it is how a reactor clears its state.
+Not ANGZARR_REASON_STATE_TYPE_MISMATCH (§10.17), because there is no state
+whose type could differ. C-1440.
+
+### 10.82 `ANGZARR_REASON_REACTOR_STATE_UNREADABLE`
+
+The kept state stored for a reactor (`component`) on `stream` cannot be
+handed to it: upcast as stored, its type (`state_type`, the name its type
+URL ends in) is not the one the reactor declares (`registered`), found by
+its coordinator, or it does not decode as it, found by its router
+(`ext_err_txt`, the protobuf library's text; empty when the type is what
+differs) ([reactors.md](reactors.md) §6; decision 14.181). INTERNAL,
+fatal: the reactor's failure, since it must read what its older releases
+wrote or ship an upcaster for it. No effect is run, and the trigger is
+dead-lettered and follows the reactor's failure setting. Not
+ANGZARR_REASON_PAYLOAD_UNDECODABLE (§8.5), which moves past its payload
+under every setting: here the trigger is sound, and a mended reactor can
+handle it. C-1439.
 
 ## 11. The local-process transport's keys
 

@@ -155,7 +155,8 @@ source stream ([snapshots.md](snapshots.md) §6; decision 14.181), never
 a projector's (a projector owns its own), in a cache bounded by a byte budget its host gives,
 dropping the least recently used. The cached state is in snapshot form:
 the same state, sequence and rules version a snapshot stores, subject
-to the same validity checks ([snapshots.md](snapshots.md) §2 and §3),
+to the same validity checks ([snapshots.md](snapshots.md) §2 and §3; a
+reactor's, §6),
 so a cached entry is a snapshot held in memory, and a component that
 declares no state, never snapshotted, is never cached either (decision
 14.170). It is filled on demand,

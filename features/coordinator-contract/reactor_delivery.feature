@@ -251,3 +251,62 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     When the order's "OrderAmended" is delivered to "ShipmentBooker" and to "ReceiptMailer"
     Then "ShipmentBooker" is handed the state naming carrier "Swift" with the trigger
     And "ReceiptMailer" is handed the state naming receipt "R-1" with it
+
+  @reactor_delivery
+  @C-1438
+  Scenario: A state an older release kept is handed to the reactor all the same
+    # Decision 14.181: nothing can rebuild a reactor's state, so a newer
+    # rules version never discards it, as it does an aggregate's snapshot.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And "ShipmentBooker" has since moved from rules version "1.4.0" to "2.0.0"
+    And the order recorded "OrderAmended" at sequence 4
+    When the order's "OrderAmended" is delivered to "ShipmentBooker"
+    Then "ShipmentBooker" is handed the state naming carrier "Swift" with the trigger
+
+  @reactor_delivery
+  @C-1439
+  Scenario Outline: A kept state the reactor cannot read is its failure, never no state
+    # Decision 14.181: handed as no state, the reactor would act as if it
+    # had done nothing for the order.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And "ShipmentBooker"'s failure setting is PARK
+    And the state kept for the order <fault>
+    And the order recorded "OrderAmended" at sequence 4
+    When the order's "OrderAmended" is delivered to "ShipmentBooker"
+    Then no carrier booking is made and nothing is sent
+    And the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE and alerted
+    And the order's stream is parked for "ShipmentBooker" at sequence 4
+    And the state kept for the order is as it was
+
+    Examples:
+      | fault                                                              |
+      | is of a type "ShipmentBooker" no longer declares, with no upcaster |
+      | does not decode                                                    |
+
+  @reactor_delivery
+  @C-1440
+  Scenario: An answer that leaves out the declared state is refused whole
+    # Decision 14.181: leaving the state out is no way to keep or to clear
+    # it; clearing is returning an empty state.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And "ShipmentBooker"'s failure setting is PARK
+    And the order recorded "OrderAmended" at sequence 4
+    When "ShipmentBooker" answers the order's "OrderAmended" with "ShipmentBooked" and no state
+    Then nothing is sent
+    And the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNSET and alerted
+    And the order's stream is parked for "ShipmentBooker" at sequence 4
+    And its state for the order still names carrier "Swift"
+
+  @reactor_delivery
+  @C-1441
+  Scenario: A SKIP leaves the kept state as it is
+    # Decision 14.181: a verdict returns no state, and that is no bug.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And the order recorded "OrderAmended" at sequence 4
+    When "ShipmentBooker" answers SKIP for the order's "OrderAmended"
+    Then the trigger is handled: "ShipmentBooker" is past sequence 4 of the order
+    And its state for the order still names carrier "Swift"

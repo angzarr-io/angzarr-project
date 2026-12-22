@@ -1018,4 +1018,26 @@ enum AngzarrReason {
     args: ["component", "stream"]
     grpc_status: UNIMPLEMENTED
   }];
+  // Raised by a reactor's coordinator.
+  // A reactor (`component`) that declares a kept state (`registered`)
+  // answered React or ReactToRefusal for a trigger of `stream` with no
+  // state. Its bug: the whole answer is refused, the state it was handed
+  // stands, and its trigger follows its failure setting.
+  // docs/design/reason-keys.md §10.81; docs/design/reactors.md §6
+  // (decision 14.181).
+  ANGZARR_REASON_REACTOR_STATE_UNSET = 120 [(reason) = {
+    args: ["component", "stream", "registered"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by a reactor's coordinator, or by its router.
+  // The kept state stored for a reactor (`component`) on `stream`, upcast,
+  // is of a type (`state_type`) other than the one it declares
+  // (`registered`), or does not decode as it (`ext_err_txt`, empty when the
+  // type is what differs). Its failure: no effect is run, and its trigger
+  // follows its failure setting. docs/design/reason-keys.md §10.82;
+  // docs/design/reactors.md §6 (decision 14.181).
+  ANGZARR_REASON_REACTOR_STATE_UNREADABLE = 121 [(reason) = {
+    args: ["component", "stream", "registered", "state_type", "ext_err_txt"]
+    grpc_status: INTERNAL
+  }];
 }

@@ -56,9 +56,11 @@ message ReactorTrigger {
   // however it is grouped.
   repeated io.angzarr.v1.UUID keys = 2;
   // Its kept state for the book's stream, as last stored with its position
-  // on it, when it declares a state and one passed the snapshot checks
-  // (docs/design/snapshots.md §3 and §6); unset otherwise, and before its
-  // first answer on the stream. Decision 14.181.
+  // on it, upcast, whatever rules version wrote it
+  // (docs/design/reactors.md §6); unset for a reactor that declares none,
+  // and before its first answer on the stream. One that cannot be read is
+  // its failure, ANGZARR_REASON_REACTOR_STATE_UNREADABLE, never unset.
+  // Decision 14.181.
   io.angzarr.v1.Snapshot state = 3;
 }
 
@@ -83,8 +85,10 @@ message ReactorResponse {
   repeated Output outputs = 1;
   // Its new kept state, as the state the call was handed with this call's
   // effect applied; filled by the client library for a reactor that
-  // declares a state, unset for one that declares none. Of any type but
-  // the registered one, ANGZARR_REASON_STATE_TYPE_MISMATCH.
+  // declares a state, unset for one that declares none. An empty state
+  // message clears it; unset from one that declares a state is its bug,
+  // ANGZARR_REASON_REACTOR_STATE_UNSET. Of any type but the registered
+  // one, ANGZARR_REASON_STATE_TYPE_MISMATCH.
   google.protobuf.Any state = 2;
 }
 

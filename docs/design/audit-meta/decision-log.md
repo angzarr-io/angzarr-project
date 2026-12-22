@@ -8838,7 +8838,7 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.172 (draft, 2026-12-16):** a catch-up and the restart read of a projector that keeps its own position ask it for its positions (in one batch at the restart read) instead of reading them from the store; the restart cursor stays the bus's.
 
-> **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor's kept state is a `Snapshot` too, one per (reactor, source stream), offered and cached as an aggregate's and a process manager's state is, and stored apart from their snapshots (`snapshots.md` §6).
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor's kept state is a `Snapshot` too, one per (reactor, source stream), cached as an aggregate's and a process manager's state is, handed under its own checks, and stored apart from their snapshots (`snapshots.md` §6).
 
 > **Amended by 14.183 (the owner's ruling, 2026-12-22):** the state cache is updated with a step's new state only after the step's write has committed (`pipeline.md` §4).
 
@@ -10836,8 +10836,8 @@ takes).
   `rules_version` the answer's), one per (reactor, source stream), kept
   apart from the aggregates' and process managers' snapshots, so it never
   meets the source aggregate's snapshot of that stream or another
-  reactor's state for it. It is offered under the validity checks of
-  `snapshots.md` §3 and held in the state cache as an aggregate's is.
+  reactor's state for it. It is held in the state cache as an aggregate's
+  is.
   Because no fold rebuilds it and it must agree with the position, it is
   written on every answer, never by the storage policy, the newest kept.
 - **The store contract is the commit, not the place** (the same ruling).
@@ -10856,16 +10856,31 @@ takes).
   purged stream, with its position on it (`bus-interface.md` §7).
 - **Private caches stay allowed**, rebuildable, never declared and never
   snapshotted, as 14.173 had them; rebuilding one runs no I/O.
-- **OPEN, the validity checks.** A reactor's state is held to
-  `snapshots.md` §3 as any snapshot (taken: the smallest change, one
-  mechanism). A state that fails a check is not handed, and with no
-  pages to fold it is lost to the reactor; whether its rules-version
-  check should apply at all is the owner's.
-- **OPEN, an answer with its state unset** from a reactor that declares
-  one: taken, the state it was handed stands (nothing written over it).
-- **OPEN, a refusal against a delivery on the same stream.** Both write
-  the stream's state; taken, a refusal is handled in its trigger's
-  stream's turn, never at once with a delivery on it.
+- **No rules-version check** (the owner's ruling, 2026-12-22). That check
+  discards state computed under old rules so that it is refolded, and
+  nothing refolds this. `rules_version` is still recorded. The state is
+  upcast as stored; if its type then is not the declared one, or it does
+  not decode, that is the reactor's failure under its failure setting, no
+  effect run, never silently no state: INTERNAL
+  `ANGZARR_REASON_REACTOR_STATE_UNREADABLE` (new, 121). Not
+  `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, which moves the position past its
+  payload under every setting, nor `ANGZARR_REASON_STATE_TYPE_MISMATCH`,
+  which is an answer's. Cost: a reactor must read the state its older
+  releases wrote, or ship an upcaster for it.
+- **An answer with its state unset is a bug** (the owner's ruling,
+  2026-12-22), of React or ReactToRefusal, from a reactor that declares
+  one: INTERNAL `ANGZARR_REASON_REACTOR_STATE_UNSET` (new, 120). The whole
+  answer is refused, nothing sent or stored, the state it was handed
+  stands, and the trigger follows the failure setting. Clearing is
+  returning an empty state message. The client library fills it in, so
+  only a hand-written reactor meets this. A verdict returns no state: a
+  SKIP leaves the kept one as it is. A state answered by a reactor that
+  declares none is neither checked, written nor cached, as every
+  component's is (14.170). Two keys, not one: the stored state's fault and
+  the answer's have different remedies.
+- **A refusal and a delivery on one stream never run at once**: a refusal
+  is handled in its trigger's stream's turn. Each reads and replaces the
+  same state, so running both at once would lose one's change.
 - **OPEN, crypto-shredding** (14.178, not on this branch): the state is
   derived from the source stream's events but stored apart from that
   stream's snapshots, so what a shred does to those does not of itself
@@ -10885,13 +10900,15 @@ takes).
   `types.proto` (`ReactorDescriptor.state` 5, `Snapshot.sequence`'s
   comment), `reactor.proto` (`ReactorTrigger.state` 3,
   `ReactorRefusal.state` 3, `ReactorResponse`, React and ReactToRefusal
-  returning it), all additive but the two return types; `reactors.md`
+  returning it), all additive but the two return types; `reasons.proto`
+  keys 120 and 121 with their en-US messages, `reason-keys.md` §10.81 and
+  §10.82; `upcasting.md` §2 and §3.1; `reactors.md`
   (its status line, §1, §2, §6 rewritten as kept state and private
   caches), `snapshots.md` (status, §1, §5, §6 new), `component-options.md`
   (status, §1, §3), `component-descriptors.md` (status, §3),
   `event-receivers.md` (status, §2 step 7, §6.4), `pipeline.md` §4's
   cache, `bus-interface.md` §7's wipe, `authority.md` §1 and §4.
-  Scenarios C-1410 to C-1415, C-1433 and C-1434
+  Scenarios C-1410 to C-1415, C-1433, C-1434 and C-1438 to C-1441
   (`reactor_delivery.feature`) added, its
   description and the coordinator contract's README following; C-1295
   (rebuilding private state) unchanged; none rewritten or retired.

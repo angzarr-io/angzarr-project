@@ -44,8 +44,9 @@ rebuild) alike, and a stored snapshot's state wherever one is offered
 rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
-stream (policies, process managers, projectors) therefore only ever see
-current event shapes and have no upcasters of their own. Stored events
+stream (policies, process managers, projectors, reactors) therefore only ever
+see current event shapes and have no upcasters of their own for them; a
+reactor's upcasts its kept state alone (§3.1). Stored events
 are never rewritten: upcasting happens on the way out.
 
 ## 3. Commands and facts
@@ -86,6 +87,11 @@ a rule's from_type. The snapshot's validity is then judged on the upcast
 state ([snapshots.md](snapshots.md) §3); the stored snapshot is never
 rewritten. A split answered for a snapshot's state (more than one
 payload) is a rule bug (§5): a state is one message. Scenario: C-1251.
+
+A reactor's kept state ([reactors.md](reactors.md) §6; decision 14.181)
+is upcast the same way, by the reactor's own upcaster, before it is
+handed; one that then is not of the declared type, or does not decode, is
+the reactor's failure, since nothing can refold it.
 
 ## 4. Prefer, in order
 

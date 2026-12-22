@@ -154,3 +154,5 @@ ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdicts { 
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component
 ANGZARR_REASON_STREAM_PURGED = { $stream } was purged: its root is spent and takes no input; a new life is a new root
 ANGZARR_REASON_PURGE_NOT_ENABLED = { $component } sent a purge to { $stream }, but this build does not process purges: nothing was removed
+ANGZARR_REASON_REACTOR_STATE_UNSET = { $component } answered no { $registered } for { $stream }, though it declares one: a bug in the reactor; nothing was sent or kept, and an empty state is how it clears one
+ANGZARR_REASON_REACTOR_STATE_UNREADABLE = the state kept for { $component } on { $stream }, a { $state_type }, does not read as the { $registered } it declares: read the old state, or add the upcaster it needs; { $ext_err_txt }

@@ -281,10 +281,10 @@ state of angzarr's.
   trigger's Cover, its edition included, beside its position on that
   stream. Concurrency across streams is unchanged: two streams' states
   are two keys, and one stream's state is never handed for another's
-  trigger. Within a stream, how a ReactToRefusal's state write orders
-  against a delivery on the same stream is OPEN (decision 14.181); until
-  ruled, a refusal is handled in its trigger's stream's turn, never at
-  once with a delivery on that stream.
+  trigger. Within a stream, a refusal is handled in its trigger's
+  stream's turn, never at once with a delivery on that stream: each reads
+  and replaces the same state, so running both at once would lose one's
+  change.
 - **Written with the position.** The coordinator writes the returned
   state in the step's one write ([event-receivers.md](event-receivers.md)
   §2, step 7), with the reactor's position past the book and its
@@ -294,22 +294,37 @@ state of angzarr's.
   outbox never disagree after a crash: a trigger handed again is handed
   the state as it stood before it. A book whose every event the verdict
   SKIPs runs no effect, and its write moves the position with the state
-  unchanged.
+  unchanged: a verdict returns no state, so a SKIP leaves the kept one as
+  it is.
 - **Stored as a Snapshot, apart from the aggregates' and process
   managers' snapshots** ([snapshots.md](snapshots.md) §6): one per
   (reactor, source stream), its sequence the last event of the stream the
   reactor handled and its rules version the answer's; where it is kept is
   the storage engine's, provided it commits with the position and the
-  outbox entries. It is offered under the same validity checks
-  ([snapshots.md](snapshots.md) §3); held, if at all, in the state cache
-  in snapshot form ([pipeline.md](pipeline.md) §4). A stored state that
-  fails a check is not handed: the reactor is handed none, as before its
-  first answer (OPEN, decision 14.181).
+  outbox entries. It is held, if at all, in the state cache in snapshot
+  form ([pipeline.md](pipeline.md) §4).
+- **Handed whatever rules version wrote it.** The rules-version check of
+  a snapshot ([snapshots.md](snapshots.md) §3) does not apply: it
+  discards state so that it is refolded, and nothing refolds this. The
+  state is upcast as stored ([upcasting.md](upcasting.md) §3.1). If its
+  type then is not the declared one, or it does not decode, the reactor
+  has failed, INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE: no effect
+  is run, and the trigger follows its failure setting. It is never handed
+  as no state. So a reactor must read the state its older releases wrote,
+  or ship an upcaster for it.
 - **Its answer's state is checked** as an aggregate's: of a type other
   than the registered one, the reactor's bug
   `ANGZARR_REASON_STATE_TYPE_MISMATCH`, under its failure setting, nothing
-  written. An answer with its state unset from a reactor that declares
-  one keeps the state it was handed (OPEN, decision 14.181).
+  written. An answer of React or ReactToRefusal with its state unset, from
+  a reactor that declares one, is its bug too, INTERNAL
+  ANGZARR_REASON_REACTOR_STATE_UNSET: the whole answer is refused,
+  nothing is sent or stored, the state it was handed stands, and the
+  trigger follows the failure setting. A reactor clears its state by
+  returning an empty state message. The client library fills the state in
+  on every answer, so only a hand-written reactor meets this. A state
+  answered by a reactor that declares none is not checked, and is neither
+  written nor cached (decision 14.170;
+  [component-descriptors.md](component-descriptors.md) §4).
 - **A purge takes it.** A purge's wipe removes every reactor's kept state
   for the stream, with every handler's position on it ([bus-interface.md](bus-interface.md) §7).
 
