@@ -83,12 +83,13 @@ message BehindStream {
   io.angzarr.v1.Cover cover = 1;
   // The receiver's position in the stream: the next sequence it is to be
   // handed. Unset: it holds no position there, and is owed the stream from
-  // sequence 0.
+  // sequence 0, an edition's from its fork point
+  // (docs/design/event-receivers.md §1).
   io.angzarr.v1.Sequence position = 2;
   // The stream's head, as EventQueryService.ListStreams answered it.
   io.angzarr.v1.Sequence next_sequence = 3;
-  // How many events it is behind: next_sequence less position (less 0
-  // when position is unset).
+  // How many events it is behind: next_sequence less position (less 0, or
+  // an edition's fork point, when position is unset).
   uint64 behind = 4;
 }
 

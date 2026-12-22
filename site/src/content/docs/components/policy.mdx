@@ -54,7 +54,7 @@ flowchart LR
 
 *The dashed aggregate represents an aggregate the policy sends to.*
 
-The business code checks nothing and stamps nothing. An output (`io.angzarr.handler.v1.Output`) is a destination root and a payload, nothing else, so the coordinator addresses and stamps every one alike: the destination aggregate, the trigger's edition, the derived `command_id`, the trigger's correlation, the trigger as causation, and a fact's origin. It still checks what a type cannot hold: a root unset or not 16 bytes, an output to the trigger's own stream, a destination it cannot route, a chain too deep. Any failed check is a policy bug: the whole answer is refused `INTERNAL`, nothing is delivered, and the trigger is dead-lettered and alerted (`docs/design/policies.md` §2 and §6; the keys are listed in [Error Recovery](/operations/error-recovery)).
+The business code checks nothing and stamps nothing. An output (`io.angzarr.handler.v1.Output`) is a destination root and a payload, nothing else, so the coordinator addresses and stamps every one alike: the destination aggregate, the trigger's edition, the derived `command_id`, the trigger's correlation, the trigger as causation, and a fact's origin. It still checks what a type cannot hold: a root unset or not 16 bytes, an output to the trigger's own stream, a destination it cannot route. Any failed check is a policy bug: the whole answer is refused `INTERNAL`, nothing is delivered, and the trigger is dead-lettered and alerted (`docs/design/policies.md` §2 and §6; the keys are listed in [Error Recovery](/operations/error-recovery)).
 
 ---
 

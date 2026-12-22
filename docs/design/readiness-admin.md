@@ -156,7 +156,9 @@ source aggregate's streams with their heads
 process, the store's same listing), compares each head with its own
 position, and streams a `BehindStream` for each stream behind: its
 cover, the receiver's position (unset where it holds none, owed from
-sequence 0), the stream's `next_sequence` and `behind`, the difference.
+sequence 0, an edition's stream from its fork point;
+[event-receivers.md](event-receivers.md) §1), the stream's
+`next_sequence` and `behind`, the events owed.
 A stream the receiver is level with is not answered, nor is one a purge
 has wiped, which owes no handler anything
 ([bus-interface.md](bus-interface.md) §7). `aggregate`, when
@@ -188,7 +190,8 @@ CatchUp names the receiver and a scope: one stream (`stream`, a cover
 of an aggregate it reads), or every stream behind (`behind`, of one
 source aggregate or of every one: what ListBehindStreams would answer
 when the call starts). Each stream is read from the receiver's
-position, from sequence 0 where it holds none, to the head read at the
+position, from sequence 0 where it holds none (an edition's stream, from
+its fork point), to the head read at the
 stream's start, and its events are handed in order, as an arriving
 event's catch-up hands them: the same call, the same positions, the
 same failure setting. One `StreamCatchUp` is streamed as each stream's

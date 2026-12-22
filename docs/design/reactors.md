@@ -216,7 +216,9 @@ trigger's stream fails (policies.md §2) is not a reactor's. Nothing
 refuses a reactor's self-loop at run time: the generator warns on a cycle
 of sends and subscriptions
 ([component-options.md](component-options.md) §10), and the causation
-depth metric shows a runaway (decision 14.126). A reactor should not
+depth metric shows a runaway (decision 14.126). Under a driven hub
+([bus-interface.md](bus-interface.md) §8) the call that starts such a loop
+does not return while it runs. A reactor should not
 subscribe to the types it reports to the same stream.
 
 **The purge meta-event is no exception** (decision 14.184): a reactor may
@@ -283,7 +285,8 @@ state of angzarr's.
   its state message's default.
 - **One state per source stream**, keyed by the reactor's name and the
   trigger's Cover, its edition included, beside its position on that
-  stream. Concurrency across streams is unchanged: two streams' states
+  stream: its first trigger on an edition's stream is handed none,
+  whatever it keeps for the parent's. Concurrency across streams is unchanged: two streams' states
   are two keys, and one stream's state is never handed for another's
   trigger. Within a stream, a refusal is handled in its trigger's
   stream's turn, never at once with a delivery on that stream: each reads

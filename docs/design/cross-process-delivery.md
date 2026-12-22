@@ -92,7 +92,9 @@ it first reads the stream from its position up to the event (the bus's
 fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
 `GetEvents` or the store directly in process), hands those events in
 order, then hands the event. A receiver with no position in the stream,
-one added over existing history, reads it from sequence 0. This is the
+one added over existing history, reads it from sequence 0, an edition's
+stream from its fork point ([event-receivers.md](event-receivers.md) §1).
+This is the
 one catch-up, the same inline and served, embedded and distributed.
 
 - **Only what changed since the cursor at a start.** At its start, a

@@ -9878,6 +9878,8 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
 
+> **Corrected (2026-12-22, a repair of the text, not a ruling):** (1) the settling of a crash between two commits, above, tells a replay from a delete: a letter of a parked stream whose event the projector is past is recorded APPLIED only where a replay of it is PENDING; with none its delete was cut short, and is finished. (2) A letter kept for a run the projector is moved past is kept before `Advance` is asked, so a crash leaves no run passed with no letter. (3) The passes include an event of a type the projector does not name and an edition's fork. (4) Q3's cost holds for switching the opt-in on as well: a view already built, for which the projector answers unset, reflects events twice unless it starts empty. (`projectors.md` §7, `event-receivers.md` §4.)
+
 **14.173 Two component kinds: the reactor (ruled) and the ingester (on hold).**
 The owner's rulings, 2026-12-17, with the survey of other tools
 (`component-survey/survey.md`, angzarr-logs), and the owner's rulings
@@ -11036,6 +11038,8 @@ kept state; the rule is now every kind's.
   wire change. Scenario C-1435 (`rules_version.feature`) added; none
   rewritten or retired.
 
+> **Corrected (2026-12-22, a repair of the text, not a ruling):** the cost is not always one failed step. A snapshot refused for its size fails every later step of the stream that has one due, until the storage policy or the state changes; a reactor's kept state, written on every answer, has no policy to leave it out (`snapshots.md` §2 and §6).
+
 **14.184 A reactor may answer its trigger's own stream.** The owner's
 rulings, 2026-12-22, as relayed, not quoted. Amends 14.71 (a policy never
 addresses its trigger's own stream), which 14.173 applied to reactors by
@@ -11068,6 +11072,8 @@ meta-event sent to another stream).
   `reason-keys.md` (status, §10.13). No wire change, no key added or retired.
   Scenarios C-1436 (`reactor_delivery.feature`) and C-1437
   (`processed_state.feature`) added; none rewritten or retired.
+
+> **Corrected (2026-12-22, a repair of the text, not a ruling):** under a driven hub (14.171) the call that starts a self-loop does not return while it runs, since it drives the hub until it is quiet. `ChainTooDeep`, a limit 14.126 removed, is gone from `bus-interface.md`.
 
 **14.185 A purge waits for the outputs its stream's events caused.** The
 owner's rulings, 2026-12-22, as relayed, not quoted. Amends 14.174 (the

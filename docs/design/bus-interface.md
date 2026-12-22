@@ -379,7 +379,7 @@ cap (§16.4). **A held stream makes the handler DEGRADED**, served or
 inline, whatever held its position (a trigger parked under PARK, a
 message an aggregate rejected as the handler's own output included; a
 failure of a handler run inline, whose work stays owed;
-`ChainTooDeep`; a store failure; §6), and its readiness names the stream
+a store failure; §6), and its readiness names the stream
 in its held streams, so a host tells a handler that is stuck from one
 that is busy. DEGRADED's count is
 still its letters alone: a held inline stream adds to the held streams,
@@ -562,12 +562,12 @@ last divergence of its policy path, closed by the owner.
   §6 say. A command its destination fails as its own bug, at the retry
   cap or at the race re-run cap is the destination's: dead-lettered,
   the policy UNDELIVERED for it, and the position moves past the
-  trigger whatever the setting (decision 14.163). A chain too deep
-  (`ChainTooDeep`) or a store failure holds the position. A policy or
+  trigger whatever the setting (decision 14.163). A store failure holds
+  the position. A policy or
   process manager whose position stays, inline or served, reports
   DEGRADED, the stream held (§2.3). The bus reads where the
   position ended: moved past, the trigger is done; held by a store
-  failure or a chain too deep, it is handed again at the next poll;
+  failure, it is handed again at the next poll;
   parked, it waits for its letter. Every one is reported in `Served`'s
   failures. Distributed: the same rules, by the policy coordinator.
 - **The failure setting: SKIP, PARK or HALT** (decision 14.163). Every
@@ -2075,7 +2075,8 @@ Step by step, in the push shape:
    sequence.
 8. **The catch-up is this call** (decision 14.166): a subscription at its
    mark whose first delivery of a stream is ahead fills `mark..k` first,
-   a stream with no position from sequence 0. A start (a serve, a
+   a stream with no position from sequence 0 (an edition's from its fork
+   point, event-receivers.md §1). A start (a serve, a
    rejoin, a restart) lists no stream: the store transport, woken by a
    commit, delivers that stream from its mark; a broker's gap at the
    tail is filled when the stream's next event arrives, or at a catch-up

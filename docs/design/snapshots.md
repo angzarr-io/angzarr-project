@@ -46,7 +46,9 @@ and a process manager's outputs and position with them; there is no
 separate snapshot write (decision 14.183). One that cannot be written
 fails the step, which lands nothing, as when any write is refused
 ([health.md](health.md) §5), though the snapshot itself could be rebuilt
-from the events. So a step costs one commit, and a slower writer, losing
+from the events. One refused for its size is refused again at every later
+step of the stream that has one due, until the storage policy or the
+state changes. So a step costs one commit, and a slower writer, losing
 the race at its append, never replaces a newer snapshot with an older one.
 
 Neither side asks: there is no request flag. The coordinator decides when to
@@ -149,7 +151,9 @@ aggregates and process managers (decision 14.181):
   entries ([event-receivers.md](event-receivers.md) §2, step 7): the
   storage policy does not apply, since no fold rebuilds the state and a
   state written apart from its position would disagree with it after a
-  crash. The newest is kept; nothing older is.
+  crash. So a state the store refuses for its size stops the reactor on
+  that stream, no policy leaving it out, until its answer's state is one
+  the store takes. The newest is kept; nothing older is.
 - **When it is offered.** With each call on the stream
   (ReactorTrigger.state, ReactorRefusal.state), upcast as stored, whatever
   rules version wrote it: check 2 of §3 does not apply, since it discards

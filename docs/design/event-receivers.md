@@ -32,7 +32,12 @@ Beside the records it keeps each letter's REPLAY RECORDS (dlq-admin.md
 DUPLICATE (§4).
 
 A stream is (aggregate, edition, root): a root in two editions is two
-records. The store is the receiver's own: a policy's and a process
+records. An edition's stream starts, for every receiver, at its fork
+point: the pages below it are its parent's, handed under the parent's
+cover (decision 14.142; [queries-and-subscriptions.md](queries-and-subscriptions.md)
+§6) and never as the edition's. So a stream handed "from its start" or
+"from sequence 0", here or on any page, is an edition's from its fork
+point. The store is the receiver's own: a policy's and a process
 manager's positions are written in the write that holds their outputs
 (and a process manager's events), a projector's after its answer, in its
 coordinator's store (decision 14.97). An export carries the records and
@@ -62,7 +67,8 @@ a replay), in order:
                 from the record and the position from the projector,
                 asked (projectors.md §7).
   3. parked     the park mark is not empty: the event is DROPPED (§5). A
-                replay passes this step.
+                replay, and the events it catches up first (step 5), pass
+                this step.
   4. handled    the event's sequence is below the position: already
                 handled, DROPPED (§4). The position is absolute: a replay
                 of an event below it is never handed at its sequence; it
@@ -74,7 +80,10 @@ a replay), in order:
   7. write      the step's one write: its position, and as the kind has
                 them its outputs, its events, its snapshot or a
                 reactor's kept state, its letter, its park mark and a
-                replay's record. All of it lands, or none of it.
+                replay's record. All of it lands, or none of it. A
+                projector that keeps its own position holds that part
+                itself: a letter kept for a run it is moved past is kept
+                first (projectors.md §7).
 ```
 
 A dropped event is logged at debug and nothing else: it is no failure, no
@@ -269,9 +278,10 @@ have been. A replay's record is written in the replayed step's own write
 second loses the write's condition and, run again, finds the first's
 record. A replay never moves a position back. A projector that keeps its
 own position records the replayed event in its own write, apart from the
-replay's record: a crash between them is settled at the next ask, a
+replay's record: a crash between them is settled at the next ask. A
 letter of a parked stream whose event is at or below its answered
-position recorded APPLIED and released, nothing handed (projectors.md
+position has its PENDING replay recorded APPLIED, or, with none, its
+delete finished; either way it is released, nothing handed (projectors.md
 §7).
 
 ### 4.1 Resequencing: a replay below the position

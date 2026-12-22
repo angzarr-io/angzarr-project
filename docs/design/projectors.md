@@ -176,7 +176,7 @@ Unset, the default, the coordinator tracks it as §4 says.
 
 - Per stream, it stores the last sequence it applied (the book's
   `next_sequence` minus one, so a sequence a book counts but does not
-  hand, a meta-event, is counted) in the transaction that writes its
+  hand, an event of a type it does not name, is counted) in the transaction that writes its
   view, once per delivered book.
 - It ignores any page at or below what it holds: a book handed again
   changes nothing and is answered as handled.
@@ -245,8 +245,11 @@ starts from 0 silently.
   its sequence, the projector recording it in its own write and the
   coordinator the replay's record and the mark's release in its own: a
   crash between them leaves a mark naming a letter whose event the
-  projector has applied, and the next ask settles it, recording the
-  replay APPLIED and releasing the mark, nothing handed. A resequenced
+  projector has applied, its replay still PENDING, and the next ask
+  settles it, recording the replay APPLIED and releasing the mark,
+  nothing handed. A letter so passed with no replay PENDING is one whose
+  delete was cut short (a pass, below): the next ask removes it and
+  releases the mark, recording no replay. A resequenced
   replay (event-receivers.md §4.1) is handed with `resequenced` set: the
   projector applies it although it is below what it holds, its position
   unchanged.
@@ -271,10 +274,15 @@ starts from 0 silently.
   the projector's name, before it asks or hands anything; its park
   marks, letters, replay records, suspensions and the restart cursor
   stay. The delete is idempotent, so a crash before it lands repeats it
-  at the next start. A projector switched back to undeclared has no
-  position in the coordinator's store, and each stream is handed from
-  its start, as a new projector's is: it rebuilds its view, or reflects
-  events twice.
+  at the next start. From then on the projector's own answers are all
+  there is, so they must match its view: a view built before the switch,
+  for which it answers no position, is handed each stream from its start
+  and reflects events twice unless it starts empty; so does one that
+  answers a position kept from an earlier period of keeping its own,
+  handed again what it applied since. A projector switched back to
+  undeclared has no position in the coordinator's store, and each stream
+  is handed from its start, as a new projector's is: it rebuilds its
+  view, or reflects events twice.
 - **Purge** (for owner review, decision 14.172): the tombstone is the
   notice, handed in stream order as any event; the projector drops the
   stream's rows and records the tombstone's sequence in one commit.
@@ -287,12 +295,17 @@ starts from 0 silently.
   back.
 - **A pass**: where the coordinator moves a receiver past an event
   without handing it (a letter deleted, SKIP, a run that does not
-  decode, a destination's failure), it tells the projector so,
+  decode, a destination's failure, an event of a type it does not name,
+  an edition's fork), it tells the projector so,
   `ProjectorService.Advance`, from the position it read; the projector
-  records the event as applied, its view unchanged. A letter deleted
-  advances it before the letter is removed, so a failure between the two
-  leaves the letter, which the next ask settles; never the events handed
-  again.
+  records the event as applied, its view unchanged. A letter for a run it
+  is moved past (SKIP, a run that does not decode) is kept before the
+  projector is advanced: a crash between the two hands the run again, and
+  a failure raised again finds its letter kept
+  ([dead-letters.md](dead-letters.md) §7), so no run is passed with no
+  letter. A letter deleted advances it before the letter is removed, so a
+  failure between the two leaves the letter, which the next ask settles
+  by removing it (above); never the events handed again.
 - **Its sequencing faults are the coordinator's own.** A fault it
   answers to `Positions`, `ListPositions` or `Advance` is handled as the
   coordinator handles its own of that kind, never as a position
