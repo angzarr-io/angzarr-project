@@ -6139,6 +6139,8 @@ Facts the earlier passes or the design note got wrong:
   `components/commands-vs-facts.md` claims otherwise, and must lose that
   section (backlog DOC-3).
 
+> **Amended by 14.181 (the owner's ruling, 2026-12-22):** a row holding a reactor's kept state, a `Snapshot`, carries the `wire` stamp too; the outbox and dead letters stay without one (`wire-versioning.md` §3 and §4).
+
 **14.112 The whole repository is Apache-2.0 OR BSD-3-Clause.** Owner ruling,
 2026-11-20. Amends 14.57 and 14.58.
 - **The rule.** The spec, docs site, protos, contracts and build images are
@@ -10844,6 +10846,10 @@ takes).
   in the database file that holds the reactor's position and outbox, not
   in an attached file, because a transaction across attached files is not
   crash-atomic in WAL mode.
+- **Its rows carry the `wire` stamp** (the owner's ruling, 2026-12-22), as
+  events' and snapshots' do (`wire-versioning.md` §3 and §4): the state is
+  long-lived and cannot be rebuilt, so a later format change must be able
+  to tell and convert old rows.
 - **A purge takes it.** The wipe removes each reactor's state for the
   purged stream, with its position on it (`bus-interface.md` §7).
 - **Private caches stay allowed**, rebuildable, never declared and never
