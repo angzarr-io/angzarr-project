@@ -173,7 +173,8 @@ answers it as it answers events: with outputs (decision 14.140).
 
 ```text
   - The coordinator checks, addresses and stamps ReactToRefusal's outputs
-    as React's (§2): the coordinator stamps the aggregate its type's
+    as React's (§2), except that the trigger's own stream is allowed: a
+    compensation goes back there (§3): the coordinator stamps the aggregate its type's
     declaration names and the trigger's edition over the Cover's, the trigger's correlation, and produced provenance
     naming the triggering event and the policy. The id alone differs: it
     is derived from the refused command's id, the policy and the output's
