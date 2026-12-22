@@ -1,6 +1,6 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** normative (decision 14.173, draft; its facts' Covers stamped, decision 14.179). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
+**Status:** ON HOLD, not normative: nothing here is to be built (decision 14.173). The owner answered against this draft: "angzarr should hold last ingested position and park. the ingester business logic should return a pkey for the entity and position, outputting facts and that pkey/position", through the policy's step and the outbox. The draft has the ingester keep its own position (its head, §2 to §4). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's

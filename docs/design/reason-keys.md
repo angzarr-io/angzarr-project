@@ -431,7 +431,7 @@ A policy's reaction, a command or a fact, addressed to its trigger's own
 stream (`stream`: the trigger's aggregate and root, and its edition, which
 every output is stamped with), of type `command_type`. A policy may
 address its own aggregate at another root, never the stream that triggered
-it, but for a refusal callback's compensation, a command or a fact
+it, but for a refusal callback's compensation, a fact, never a command
 ([policies.md](policies.md) §4); the rule is a policy's alone, and a reactor's output may (decision
 14.184; [reactors.md](reactors.md) §4). Refused by the policy's coordinator
 (io.angzarr.component.v1.ReactResponse, the output stamped with the

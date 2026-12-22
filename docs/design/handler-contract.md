@@ -35,9 +35,8 @@ business code is handed the book as its request; a reactor's after a
 verdict per event of it ([reactors.md](reactors.md)); a process
 manager's wrapped in one recorded fact, its book one instance's events
 ([process-managers.md](process-managers.md)).
-An ingester receives no events: its coordinator reads an outside feed
-through IngesterService and records each record as a fact
-([ingesters.md](ingesters.md)).
+An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
+an outside feed's records reach angzarr through it as facts.
 
 ## 2. The layer rule
 

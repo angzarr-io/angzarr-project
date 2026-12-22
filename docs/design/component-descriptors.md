@@ -113,11 +113,10 @@ as one event.
   ([reactors.md](reactors.md) §3). Its state, a StateDescriptor, is its
   kept state's type as ReactorDecl.state names it, absent for one that
   keeps none (decision 14.181; [reactors.md](reactors.md) §6).
-- **Ingester** (decision 14.173; [ingesters.md](ingesters.md)): woken by
+- **Ingester** (on hold, not normative; decision 14.173; [ingesters.md](ingesters.md)): woken by
   an outside feed, so it has no sources. Its sends are the facts it may
   record, facts only, each fact's aggregate stamped by the coordinator
   from its type's declaration.
-  It keeps its own position in its feeds, always: nothing declares it.
 - **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
   process's. Its name is its component's; its aggregate is the one it
   upcasts for; its rules are each the type it takes and the types it may

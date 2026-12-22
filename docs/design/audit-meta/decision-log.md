@@ -4929,7 +4929,7 @@ a policy never addresses its trigger's exact stream").
 
 > **Amended by 14.184 (the owner's ruling, 2026-12-22):** the rule is a policy's alone: a reactor, whose outputs 14.173 has checked as a policy's, may send commands and facts to its trigger's own stream.
 
-> **Clarified (2026-12-22):** the rule is React's. A refusal callback's command or fact may name the trigger's own stream, since a compensation is a fact of the source aggregate addressed to the trigger's root (`policies.md` §3; C-0608); its purge meta-event may not (14.174).
+> **Clarified (2026-12-22; no ruling changes the rule for a command):** a refusal callback's FACT may name the trigger's own stream, since a compensation is a fact of the source aggregate addressed to the trigger's root (`policies.md` §3; C-0608). Its command may not, the purge meta-event included: the rule holds for it as for React's.
 
 **14.72 A fact its business process answers with a rejection is
 dead-lettered.** Ruled by the owner, 2026-11-02, on the escalation of
@@ -9878,7 +9878,7 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
 
-> **Corrected (2026-12-22, a repair of the text, not a ruling):** (1) the settling of a crash between two commits, above, tells a replay from a delete: a letter of a parked stream whose event the projector is past is recorded APPLIED only where a replay of it is PENDING; with none its delete was cut short, and is finished. (2) A letter kept for a run the projector is moved past is kept before `Advance` is asked, so a crash leaves no run passed with no letter. (3) The passes include an event of a type the projector does not name and an edition's fork. (4) Q3's cost holds for switching the opt-in on as well: a view already built, for which the projector answers unset, reflects events twice unless it starts empty. (`projectors.md` §7, `event-receivers.md` §4.)
+> **Corrected (2026-12-22, a repair of the text, not a ruling):** (1) the settling of a crash between two commits, above, tells a replay from a delete: a letter of a parked stream whose event the projector is past is recorded APPLIED only where a replay of it is PENDING; with none its delete was cut short, and is finished. (2) A letter kept for a run the projector is moved past is kept before `Advance` is asked, so a crash leaves no run passed with no letter. (3) The passes include an event of a type the projector does not name and an edition's fork. (4) Q3's cost holds for switching the opt-in on as well: a view already built, for which the projector answers unset, reflects events twice unless it starts empty. (`projectors.md` §7, `event-receivers.md` §4.) (5) Of the two parts marked above for owner review, a purge's notice is settled by the owner's rulings in 14.174 (every handler is handed the tombstone; the purge then wipes the stream, so the store does not keep it); the rebuild that clears stays for review.
 
 **14.173 Two component kinds: the reactor (ruled) and the ingester (on hold).**
 The owner's rulings, 2026-12-17, with the survey of other tools
@@ -10001,8 +10001,13 @@ recommendation applied.
     `ANGZARR_REASON_REACTOR_VERDICT_INVALID` (116, INTERNAL), rather than
     `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`. Why: the operator sees which
     rule was broken.
-- **The ingester is ON HOLD** (the owner, 2026-12-18): its half below
-  and Q8 to Q13 are the draft, unruled.
+- **The ingester is ON HOLD** (the owner, 2026-12-18: "ok, lets hold
+  ingest for now"): its half below and Q8 to Q13 are the draft, and the
+  owner answered against it the same day: "angzarr should hold last
+  ingested position and park. the ingester business logic should return a
+  pkey for the entity and position, outputting facts and that
+  pkey/position", choosing to reuse the policy's step and the outbox.
+  The draft's ingester keeps its own position, and its coordinator pulls.
 - **The ingester: the inbound mirror of a projector.** Woken by an
   OUTSIDE feed, not by angzarr events. It keeps its own position in that
   feed, and angzarr asks it where it is with decision 14.172's contract
@@ -10218,8 +10223,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   tombstone's cases.
 - **A purge wipes its stream, and its root is spent** (the owner's
   rulings, 2026-12-18: "A purge event should be propagated, which wipes
-  itself, tombstones, and all other stream data"; "the root id is the
-  incarnation"). Normative in `bus-interface.md` §7.
+  itself, tombstones, and all other stream data"; on what tells a stream's
+  old life from a new one, "aggregate id should be that id, should it
+  not?"). Normative in `bus-interface.md` §7.
   - **The purge event** is `StreamClosed`, appended at the stream's next
     sequence and propagated like every meta-event on the list: to every
     handler, a process manager's roots by the store lookup (Q-G).
@@ -10231,8 +10237,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     never handed to a handler, since the purge event was propagated
     before the wipe.
   - **The root is the incarnation.** A stream's life is its root; a new
-    life is a new root, never the old one, and a person's is minted
-    (14.178). No epoch is added to the Cover: nothing on the wire
+    life is a new root, never the old one. No epoch is added to the Cover: nothing on the wire
     changes. A spent root takes no input: EVERY input to it, with an
     expected sequence or without, is refused FAILED_PRECONDITION
     `ANGZARR_REASON_STREAM_PURGED` (key 118, args stream;
@@ -10257,11 +10262,11 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   - **The scope is the stream's own data.** Other streams' business data
     is not wiped: a process manager's root events, a destination's
     events, a projection. Clearing those is the meta-event handlers'
-    business code, or crypto-shredding's (14.178).
+    business code, or crypto-shredding's, specified apart.
   - **Propagated means handed to the next hop, in the distributed
-    system** (the owner's ruling, 2026-12-18: "an angzarr purge deletes
-    as soon as it has ensured the purge event is sent along to whomever
-    or wherever is next in the chain"). Once the next hop has durably
+    system** (the owner's ruling, 2026-12-18: "they delete as soon as they
+    ensure that the message is sent along to whomever/wherever is next in
+    the chain/hop"). Once the next hop has durably
     accepted the purge event, the wipe runs. The next hop and its
     acceptance (`bus-interface.md` §7): the broker, its publish
     confirmation; a process manager's lookup, the position past the
@@ -10299,7 +10304,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     answered DUPLICATE and dropped), C-1344 changing; (b) a by-value
     purge event handed to a handler with no position on a spent root
     without gap repair, for by-value transports only; (c) accepted cost,
-    left to crypto-shredding (14.178) or an operator. Settled for
+    left to crypto-shredding, specified apart, or an operator. Settled for
     angzarr-embedded by the ruling above, a parked, halted or owed
     subscription included. Also OPEN, distributed only, to settle when
     it resumes: a purge whose publish is given up, leaving the root
@@ -10307,8 +10312,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     publish again (angzarr-embedded hands it at the next start, and
     waits).
 - **A purge an event handler sends: cascading erasure** (the owner's
-  rulings, 2026-12-18: yes; "Purge is a meta-event and its processing is
-  disabled in the non-purge builds"; no declaration; no storm guard). A
+  rulings, 2026-12-18: yes; "purge is a meta-event and its processing is
+  disabled in the non purge builds"; no declaration). A
   policy, a process manager or a reactor (its outputs are the same
   Output, 14.173) may answer an event by sending another stream the
   purge meta-event, `StreamClosed`, by the ordinary output path: no new
@@ -10322,8 +10327,9 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
   destination's rejection of its own output (`policies.md` §5), alerted,
   its failure setting applying. No declaration gates it: not a `purges`
   declaration, because a declaration is complexity the owner has
-  rejected repeatedly. No storm guard: not a limiter, for the same
-  reason; the remedies are operator suspension and the handler's
+  rejected repeatedly. No storm guard, the writer's reading of the same
+  words, not a ruling: the owner accepted a purge storm as a stated cost
+  of the output, and no guard was put to the owner; the remedies are operator suspension and the handler's
   failure setting. Accepted costs, the owner's choice: history
   destroyed at business code's request, ungated; and a purge storm when
   a handler misfires, unguarded. Ruled too, the carrier (the owner's
@@ -10404,7 +10410,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     idempotent reactor only, because it would deny the verdict to the
     reactors that need it.
   - **Q-E. The names: `CallShape`, `per_call`, `CALL_SHAPE_EVENT`,
-    `CALL_SHAPE_BOOK`.** Not "delivery": `DeliveryOutcome` already names
+    `CALL_SHAPE_BOOK`** (the writer's names; the owner's answer to Q-E and
+    Q-F was Q-F's). Not "delivery": `DeliveryOutcome` already names
     what a delivery did. Not "batch": a book is one call, not a batch of
     them.
   - **Q-F. Nothing bounds a book.** The owner: "don't regulate/limit". No
@@ -10484,7 +10491,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
     the upstream purge as its cause, a purge an event handler requested
     (below). Pointers run from downstream to
     upstream, as causation does; no recipient list is stored anywhere.
-    Why (the owner): causation already holds it. Accepted cost: answering
+    Why: causation already holds it. Accepted cost: answering
     needs the causation index in every store along the chain, and the
     walk stops at a store that is gone or offline. A process manager
     handed the residual by the write-time check is handed it as the
@@ -10638,7 +10645,7 @@ ended" (main still cannot be forked into, nor ended as a whole).
   Accepted, because the ruling makes the end an event business code
   decides, read where every other decided event is.
 - **A process manager may end its own root** the same way: under 14.168
-  it is an aggregate. An accepted consequence: every later trigger of
+  it is an aggregate. A consequence: every later trigger of
   that correlation is refused `ANGZARR_REASON_EDITION_ENDED` before
   business code and, the root never reopening, dead-lettered at once as
   rejected_events, the PM's failure setting (on_handler_failure) applying,
@@ -10664,11 +10671,11 @@ ended" (main still cannot be forked into, nor ended as a whole).
   answer's events being `Any`s with no arm, and writes it in the
   meta_event arm (14.106).
 - **`StreamClosed` stays purge-only**, meaning "events deleted"; no new
-  reason value. Why (the owner): a reader must know its data was
+  reason value. Why: a reader must know its data was
   erased, as distinct from ended.
 - **Three operations, kept apart.** Ending keeps every event and refuses
   what follows; a purge deletes the events and leaves its tombstone
-  (14.68, 14.174); crypto-shredding is specified apart (14.178).
+  (14.68, 14.174); crypto-shredding is specified apart.
 - Cost: every runtime writes an answer's EditionEnded, checks that a
   terminal meta-event is its answer's last, and serves the admin end; a
   main stream's handlers now meet an EditionEnded; a late event to a
@@ -10693,7 +10700,7 @@ ended" (main still cannot be forked into, nor ended as a whole).
 it.** The owner's rulings, 2026-12-18: Covers are the addressing scheme,
 a single stream always named by a Cover; and "coordinators have the final
 say on routing, control, storage on everything within angzarr (not
-projectors or reactors), etc. The business code is to stay as small and
+projectors or reactors), etc. The business code is to [stay] as small and
 focused as it can." Amends 14.78 (a response has no field the coordinator
 stamps), 14.118 (an Output a root, a payload and its cause), 14.150
 (`Output.root` on the wire), 14.173 (`IngestedFact.root`) and 14.174 (the
@@ -10895,7 +10902,8 @@ takes).
   upcast as stored; if its type then is not the declared one, or it does
   not decode, that is the reactor's failure under its failure setting, no
   effect run, never silently no state: INTERNAL
-  `ANGZARR_REASON_REACTOR_STATE_UNREADABLE` (new, 121). Not
+  `ANGZARR_REASON_REACTOR_STATE_UNREADABLE` (new, 121; the key is the
+  writer's). Not
   `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, which moves the position past its
   payload under every setting, nor `ANGZARR_REASON_STATE_TYPE_MISMATCH`,
   which is an answer's. Cost: a reactor must read the state its older
@@ -10911,10 +10919,11 @@ takes).
   declares none is neither checked, written nor cached, as every
   component's is (14.170). Two keys, not one: the stored state's fault and
   the answer's have different remedies.
-- **A refusal and a delivery on one stream never run at once**: a refusal
+- **A refusal and a delivery on one stream never run at once** (the
+  writer's, not a ruling): a refusal
   is handled in its trigger's stream's turn. Each reads and replaces the
   same state, so running both at once would lose one's change.
-- **OPEN, crypto-shredding** (14.178, not on this branch): the state is
+- **OPEN, crypto-shredding** (specified apart, not in this log): the state is
   derived from the source stream's events but stored apart from that
   stream's snapshots, so what a shred does to those does not of itself
   reach it; what a shred does to a reactor's kept state is the owner's.

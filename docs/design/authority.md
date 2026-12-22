@@ -6,17 +6,18 @@ holds the rule, and none is stated here alone.
 
 The principle, the owner's (2026-12-18): "coordinators have the final
 say on routing, control, storage on everything within angzarr (not
-projectors or reactors), etc. The business code is to stay as small and
+projectors or reactors), etc. The business code is to [stay] as small and
 focused as it can."
 
 Three parties appear below. The COORDINATOR is every kind's (an
 aggregate's, a policy's, a process manager's, a projector's, a
-reactor's, an ingester's), configured by its host where a setting is
+reactor's), configured by its host where a setting is
 named. BUSINESS CODE is what a component's author writes and its client
 library runs. A DECLARATION is the component's options and its types'
 (component-options.md), copied by the generator into the descriptor the
 coordinator reads (component-descriptors.md): the author writes it, the
-coordinator enforces it.
+coordinator enforces it. The ingester is on hold ([ingesters.md](ingesters.md);
+decision 14.173), so nothing here says who decides what for one.
 
 ## 1. What business code decides
 
@@ -30,7 +31,6 @@ Only what is business:
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
 | A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its kept state's next value, which it returns with each answer | reactors.md §3; reactors.md §6 (its kept state and private caches) |
-| An ingester | the facts it turns an outside feed's records into, each with its root and the record's id | ingesters.md §2 |
 
 A projector and a reactor own their OUTSIDE effects, the read model and
 the outside I/O. The coordinator still owns their positions, their
@@ -43,7 +43,7 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 | Concern | Who decides | Where |
 |---|---|---|
 | An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; only a meta-event payload (a purge request) takes its Cover's aggregate | policies.md §2; bus-interface.md §7.1 |
-| An output's edition | the coordinator: the trigger's (an ingester's facts: main), replacing the Cover's | policies.md §2; ingesters.md §2 |
+| An output's edition | the coordinator: the trigger's, replacing the Cover's | policies.md §2 |
 | An output's root | business code; nothing fills one in (`ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`) | policies.md §2 and §6 |
 | A rooted type's stream | the declaration's (root) field; generated code derives the root, and the coordinator refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |
 | Command or fact | the destination type's declaration, picked by generated code, never business code | policies.md §2 |
@@ -73,7 +73,7 @@ destination, and nothing checks how many aggregates its sends name
 | Events | the coordinator appends an answer's events, wrapped as pages, at the head it loaded | pipeline.md §4; handler-contract.md §7 |
 | Snapshots | the coordinator, by the storage policy configured per aggregate or process manager, one that is due committing in the step's one write (decision 14.183); business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
 | State cache | the coordinator, bounded by its host's byte budget | pipeline.md §4 |
-| Positions | the coordinator's position store, written with a policy's and a process manager's outputs, after a projector's answer; a projector declaring `keeps_position` keeps its own, which the coordinator asks, and an ingester keeps its own in each outside feed | event-receivers.md §1; projectors.md §7; ingesters.md §3 |
+| Positions | the coordinator's position store, written with a policy's and a process manager's outputs, after a projector's answer; a projector declaring `keeps_position` keeps its own, which the coordinator asks | event-receivers.md §1; projectors.md §7 |
 | Outbox | the coordinator stores each output, addressed and stamped, with the position, then sends and clears it | policies.md §5 |
 
 ## 5. Delivery, retries and dead-lettering

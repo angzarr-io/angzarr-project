@@ -173,10 +173,10 @@ answers it as it answers events: with outputs (decision 14.140).
 
 ```text
   - The coordinator checks, addresses and stamps ReactToRefusal's outputs
-    as React's (§2), except that a command or fact to the trigger's own
-    stream is allowed: a compensation goes back there (§3). The purge
-    meta-event to it stays refused
-    (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.174). The
+    as React's (§2), except that a FACT to the trigger's own stream is
+    allowed: a compensation goes back there (§3). A command to it, the
+    purge meta-event included, stays refused
+    (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71). The
     coordinator stamps the aggregate its type's
     declaration names and the trigger's edition over the Cover's, the trigger's correlation, and produced provenance
     naming the triggering event and the policy. The id alone differs: it

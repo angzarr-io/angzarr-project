@@ -888,8 +888,8 @@ run before every handler is handed it. The options:
   durable consumers), not the in-process transport nor one carrying
   references, whose reference resolves against the wiped store.
 - **(c) Accepted cost.** A handler not past the purge event at the wipe
-  never learns of it; what it derived is left to crypto-shredding
-  (decision 14.178) or an operator.
+  never learns of it; what it derived is left to crypto-shredding,
+  specified apart, or an operator.
 
 Also OPEN, distributed only, to settle when the distributed runtime
 resumes: a purge whose publish is given up, which leaves the stream
@@ -905,7 +905,7 @@ before business code and before the expected sequence is judged, so an
 input with an expected sequence and one without (sequence-finding) are
 refused alike, the sequence playing no part ([pipeline.md](pipeline.md)
 §3). Not a sequence conflict, because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A new
-life is a new root: a person's is minted (decision 14.178); a derived
+life is a new root; a derived
 root (`compute_root`, [identity-and-streams.md](identity-and-streams.md)
 §3.1) of a purged stream names the spent root and is never usable again,
 the accepted cost. A purge of a spent root writes nothing. Sequences
@@ -928,8 +928,8 @@ it, a position and a stored causation each name one event for ever.
 - **the scope is the stream's own data.** Other streams' business data
   is not wiped: a process manager's root events, a destination's events
   or a projection that the stream's events caused are cleared by the
-  meta-event handlers' business code, or by crypto-shredding (decision
-  14.178).
+  meta-event handlers' business code, or by crypto-shredding, specified
+  apart.
 - **in a named edition** the wipe takes the edition's stream, its fork
   included, and leaves the residual at sequence 0 in that edition; the
   root is spent in that edition, and main's stream is untouched.
@@ -939,8 +939,8 @@ it, a position and a stored causation each name one event for ever.
 A policy, a process manager or a reactor may answer an event by sending
 the purge META-EVENT, `io.angzarr.v1.StreamClosed`, to another stream, a
 reactor to its trigger's own as well (decision 14.184)
-(the owner's rulings, decision 14.174: "Purge is a meta-event and its
-processing is disabled in the non-purge builds"). No new output kind:
+(the owner's rulings, decision 14.174: "purge is a meta-event and its
+processing is disabled in the non purge builds"). No new output kind:
 it goes by the output path every command takes. Its causation names the
 triggering event as any output's does, so the downstream purge event,
 and the `StreamClosed` its wipe leaves, carry the upstream event (a
@@ -1008,15 +1008,16 @@ it as a command to the target aggregate's coordinator, whose purge
 processing is OPEN with the rest of the distributed purge, to settle
 when the distributed runtime resumes.
 
-**No storm guard** (the owner's ruling, decision 14.174): an accepted
-cost, beside the others above. Nothing limits how many purges a handler
+**No storm guard** (decision 14.174): the owner chose the purge output
+with a purge storm when a handler misfires stated as its cost, and no
+guard is added. Nothing limits how many purges a handler
 sends: a runaway shows as the causation depth metric, never capped
 (decision 14.126; identity-and-streams.md §6.3), and the generator warns
 on a cycle in the component graph (component-options.md §10). The
 remedies are the existing ones: the operator suspends the misfiring
 handler (SuspensionAdminService, §6.1), or its failure setting halts it.
-Not a limiter of its own, because it is a mechanism of the kind the
-owner has ruled out.
+Not a limiter of its own, because it would be one more mechanism for what
+those already remedy.
 
 ## 8. One hub, two drivers
 

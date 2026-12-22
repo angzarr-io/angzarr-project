@@ -780,7 +780,7 @@ message ReactorDescriptor {
   StateDescriptor state = 5;
 }
 
-// An ingester's descriptor: what it records (decision 14.173;
+// An ingester's descriptor: what it records (decision 14.173, on hold;
 // docs/design/ingesters.md). It has no sources: an outside feed wakes it.
 message IngesterDescriptor {
   // The facts it may record, copied from its declaration's sends: facts

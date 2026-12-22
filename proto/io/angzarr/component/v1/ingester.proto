@@ -10,6 +10,9 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
+// ON HOLD, not normative: the owner answered against this draft (decision
+// 14.173; docs/design/ingesters.md, its status).
+//
 // IngesterService: an ingester's business logic, the one service its
 // business process serves for it (decision 14.173;
 // docs/design/ingesters.md). An ingester is the inbound mirror of a

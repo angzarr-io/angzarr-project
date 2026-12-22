@@ -264,7 +264,7 @@ Feature: Component declarations - lint warnings and errors
     Then "OrderToInventory" must implement one refusal callback taking the refused command and the refusal
     And the refused command is a choice of exactly "inventory.ReserveStock"
     And the refusal is a choice of exactly "inventory.OutOfStock" and "inventory.SkuUnknown"
-    And the callback answers a list of a choice of exactly its sends types, or a Bug, and cannot decline the refusal
+    And the callback answers a list of a choice of exactly its sends types and the purge meta-event, or a Bug, and cannot decline the refusal
 
   @C-1043
   Scenario Outline: A sends entry that names no command or fact of an aggregate fails generation

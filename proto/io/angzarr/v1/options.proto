@@ -148,7 +148,7 @@ enum CallShape {
   CALL_SHAPE_BOOK = 2;
 }
 
-// An ingester's declaration (decision 14.173). It names no events: an
+// An ingester's declaration (decision 14.173; on hold, not normative). It names no events: an
 // outside feed wakes it (docs/design/ingesters.md).
 message IngesterDecl {
   // The fully-qualified names of the facts it may record, to any aggregate;

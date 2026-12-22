@@ -1,4 +1,6 @@
 Feature: An ingester - an outside feed's records, recorded as facts
+  ON HOLD, not normative (decision 14.173): the owner answered against
+  this draft, which has the ingester keep its own position.
   An ingester is the inbound mirror of a projector (decision 14.173):
   woken by an outside feed, never by angzarr events, it turns the feed's
   records into facts, each keyed by the record's own id, so a record read

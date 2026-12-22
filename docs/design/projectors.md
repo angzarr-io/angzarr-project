@@ -283,7 +283,7 @@ starts from 0 silently.
   undeclared has no position in the coordinator's store, and each stream
   is handed from its start, as a new projector's is: it rebuilds its
   view, or reflects events twice.
-- **Purge** (for owner review, decision 14.172): the tombstone is the
+- **Purge** (decisions 14.172 and 14.174): the tombstone is the
   notice, handed in stream order as any event; the projector drops the
   stream's rows and records the tombstone's sequence in one commit.
 - **Rebuild** (for owner review, decision 14.172): a catch-up asked from

@@ -96,7 +96,8 @@ that may not have it, and there is no per-kind validity table.
                    its kept state, if any (state, decision 14.181;
                    reactors.md §6)
   ingester         the facts it records, to any aggregate (decision
-                   14.173; ingesters.md); no events, so no sources
+                   14.173; on hold, ingesters.md); no events, so no
+                   sources
 ```
 
 What each kind may emit, and what its coordinator checks of it:

@@ -265,7 +265,7 @@ FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED before business code,
 and nothing is appended or sent. The root will not reopen, so the cause
 is permanent: the trigger is dead-lettered at once as rejected_events
 with that reason, and the PM's failure setting applies (§6), PARK by
-default parking the trigger's source stream. An accepted consequence of
+default parking the trigger's source stream. A consequence of
 the ruling: a PM that ends a root has said no event of that correlation
 should follow, so one that does is a letter for an operator.
 

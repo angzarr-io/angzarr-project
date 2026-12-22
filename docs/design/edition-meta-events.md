@@ -175,7 +175,7 @@ of that correlation as any input to an ended stream: refused
 `ANGZARR_REASON_EDITION_ENDED` before business code, the trigger
 dead-lettered as rejected_events with that reason, and its failure
 setting (on_handler_failure) then applies, PARK by default
-(process-managers.md §3 and §6; decision 14.177, an accepted
+(process-managers.md §3 and §6; decision 14.177, a
 consequence).
 
 How business code builds the terminal meta-event (the owner's ruling,
@@ -197,7 +197,7 @@ Ending is one of three operations on a stream's life, kept apart: ENDING
 keeps every event and refuses what follows; a PURGE erases the stream
 and spends its root (bus-interface.md §7), its `StreamClosed` saying
 the data was erased, which a reader must be able to tell from an end; and
-CRYPTO-SHREDDING, specified apart (decision 14.178).
+CRYPTO-SHREDDING, specified apart.
 
 ## 5. The administration RPCs
 

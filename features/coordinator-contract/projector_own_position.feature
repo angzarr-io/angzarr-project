@@ -115,10 +115,10 @@ Feature: A projector that keeps its own position - its view and its position in 
     Then the record of "OrderAudit" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 5
     And "OrderAudit" is never asked for its position
 
-  @projector_own_position @owner_review
+  @projector_own_position
   @C-1283
   Scenario: A purged stream's tombstone tells the projector to drop the stream's view
-    # Decision 14.172, for owner review: the tombstone is the stream's own
+    # Decisions 14.172 and 14.174: the tombstone is the stream's own
     # reset, handed in order, so no second notice can disagree with it.
     Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 4
     And order "0192a6b0-0000-7000-8000-000000000070" was purged while the coordinator was down
