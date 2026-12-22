@@ -4927,6 +4927,8 @@ a policy never addresses its trigger's exact stream").
 
 > **Extended by 14.110 (ruled 2026-11-07):** a fact handler's whole failure surface is a `Bug`: a classified bug keeps its code, args and retryable status on the wire, an unclassified one is the unhandled-handler-error reason with no cause, and the type holds no refusal.
 
+> **Amended by 14.184 (the owner's ruling, 2026-12-22):** the rule is a policy's alone: a reactor, whose outputs 14.173 has checked as a policy's, may send commands and facts to its trigger's own stream.
+
 **14.72 A fact its business process answers with a rejection is
 dead-lettered.** Ruled by the owner, 2026-11-02, on the escalation of
 14.69's implementation ("2 should dead-letter"), overturning that
@@ -10058,6 +10060,8 @@ recommendation applied.
 
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** "Private state" above holds for a reactor's in-memory caches only. A reactor may keep state of angzarr's by declaring it (`ReactorDecl.state`): handed with each call, the verdict's included, returned with React's and ReactToRefusal's answers (`ReactorResponse`), one per source stream, stored as a snapshot in the write that moves its position and records its outbox entries (`reactors.md` §6).
 
+> **Amended by 14.184 (the owner's ruling, 2026-12-22):** a reactor's outputs are checked as a policy's but for 14.71's rule: they may name the trigger's own stream (`reactors.md` §4).
+
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
 2026-12-18: on 14.173's Q2, once it was found that the kinds were handed
@@ -10972,3 +10976,33 @@ kept state; the rule is now every kind's.
   `event-receivers.md` §2 and `process-managers.md` §2 already say it. No
   wire change. Scenario C-1435 (`rules_version.feature`) added; none
   rewritten or retired.
+
+**14.184 A reactor may answer its trigger's own stream.** The owner's
+ruling, 2026-12-22, as relayed, not quoted. Amends 14.71 (a policy never
+addresses its trigger's own stream), which 14.173 applied to reactors by
+checking their outputs as a policy's.
+- **The rule.** A reactor may send commands and facts to the stream that
+  triggered it. It covers every output a reactor makes: React's,
+  ReactToRefusal's and a SKIP verdict's. Policies keep 14.71 unchanged,
+  with `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER` and C-0784.
+- Why: a reactor exists to do something outside and report back, and the
+  stream that asked is the usual one to report to (a run's stop
+  requested, then its exit). A policy is a translator, and answering its
+  own trigger's stream would let it decide for that aggregate.
+- Not dropped for policies too, because of that side door (14.71). Not
+  facts only, because a fact loops as a command does.
+- Cost, accepted knowingly: nothing refuses a reactor's self-loop at run
+  time. 14.126 has no depth limit: the generator warns on a cycle of sends
+  and subscriptions, and the causation depth metric shows a runaway. A
+  reactor should not subscribe to the types it reports to the same
+  stream; that is guidance, and nothing checks it.
+- **OPEN, a purge of the trigger's own stream.** 14.174 has a reactor
+  send the purge meta-event to ANOTHER stream (`bus-interface.md` §7.1).
+  14.71's check was what refused a reactor's to its trigger's own; with it
+  gone nothing does. Whether this ruling, on commands and facts, covers
+  the purge meta-event is the owner's.
+- Consequences in the spec: `reactors.md` (status, §4),
+  `event-receivers.md` (status, §6.4), `authority.md` (status, §2),
+  `reason-keys.md` (status, §10.13). No wire change, no key added or retired.
+  Scenario C-1436 (`reactor_delivery.feature`) added; none rewritten or
+  retired.

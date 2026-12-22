@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -206,8 +206,19 @@ The coordinator checks every answer as a policy's (policies.md §2), each
 failed check the reactor's bug under its failure setting: an output its
 sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a cause not in
 the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK), a Cover lacking a
-root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT), an output to the
-trigger's own stream (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER).
+root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
+
+**The trigger's own stream is a destination like any other** (decision
+14.184): a reactor reports what happened outside, and the stream that
+asked is the usual one to report to (a run's stop requested, then its
+exit). So every output, React's, ReactToRefusal's and a SKIP verdict's,
+a command or a fact, may name it; the check a policy's output to its
+trigger's stream fails (policies.md §2) is not a reactor's. Nothing
+refuses a reactor's self-loop at run time: the generator warns on a cycle
+of sends and subscriptions
+([component-options.md](component-options.md) §10), and the causation
+depth metric shows a runaway (decision 14.126). A reactor should not
+subscribe to the types it reports to the same stream.
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
 fact where the destination must record what the effect found, a command

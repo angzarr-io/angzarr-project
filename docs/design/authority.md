@@ -1,6 +1,6 @@
 # Authority: what is in control of what
 
-**Status:** normative (decisions 14.179, 14.180 and 14.181). An index of the spec's rules,
+**Status:** normative (decisions 14.179, 14.180, 14.181, 14.183 and 14.184). An index of the spec's rules,
 by concern, naming who decides each; every line cites the section that
 holds the rule, and none is stated here alone.
 
@@ -48,7 +48,7 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 | A rooted type's stream | the declaration's (root) field; generated code derives the root, and the coordinator refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |
 | Command or fact | the destination type's declaration, picked by generated code, never business code | policies.md §2 |
 | Which types a handler may send | its declared sends, checked by the coordinator (`ANGZARR_REASON_UNDECLARED_OUTPUT`) | component-options.md §10; policies.md §2 |
-| An output routed or refused | the coordinator: an aggregate it cannot route (`ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`), an output to its own trigger (`ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`) | policies.md §2 |
+| An output routed or refused | the coordinator: an aggregate it cannot route (`ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`), a policy's output to its trigger's own stream (`ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`), which a reactor's may name (decision 14.184) | policies.md §2; reactors.md §4 |
 | A process manager's instance | the coordinator: its root the trigger's correlation, its edition the trigger's | process-managers.md §3 |
 
 Guidance, not enforced (decision 14.180): a policy should be

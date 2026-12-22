@@ -127,6 +127,24 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     And shipping holds "ShipmentBooked" once, naming the carrier first booked
     And no carrier booking is made
 
+  @reactor_delivery
+  @C-1436
+  Scenario Outline: A reactor reports back to the stream that triggered it
+    # Decision 14.184: the stream that asked is the usual one to report
+    # to. A policy's output to its trigger's stream is still a bug
+    # (C-0784).
+    Given "ShipmentBooker" may also send the <arm> <output> to aggregate "order"
+    When the order's "OrderPlaced" is delivered to "ShipmentBooker", which <answer> <output> for that same order
+    Then the order handles <output> once, what it decides recorded after sequence 3
+    And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
+    And nothing is dead-lettered
+
+    Examples:
+      | arm     | output        | answer                      |
+      | fact    | RecordBooking | runs its effect and answers |
+      | command | ConfirmOrder  | runs its effect and answers |
+      | fact    | RecordBooking | answers SKIP, carrying      |
+
   # ---------------------------------------------------------------
   # A reactor's kept state (decision 14.181): declared, handed with
   # every call and returned with each answer, one per source stream,

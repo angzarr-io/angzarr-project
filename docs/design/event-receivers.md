@@ -1,6 +1,6 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172, draft; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172, draft; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
 An event receiver is a projector, a policy, a process manager or a
 reactor. Its
@@ -482,7 +482,8 @@ state, written in the step's write with the position and the outputs
 verdict is one step: the coordinator answers it DELIVER itself, for every
 event, in place of ReactorService.Verdict,
 for a reactor declared idempotent, and calls Verdict for any other. The
-outputs are checked, addressed and stamped as a policy's and written to
+outputs are checked, addressed and stamped as a policy's, but may name
+the trigger's own stream (decision 14.184), and written to
 the outbox in the write that moves the position past the trigger; nothing
 is written before the effect. A refusal of one of its commands is handed
 to ReactorService.ReactToRefusal after its own verdict
