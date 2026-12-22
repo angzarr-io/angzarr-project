@@ -108,10 +108,12 @@ a replay), in order:
                 handled, DROPPED (§4). The position is absolute: a replay
                 of an event below it is never handed at its sequence; it
                 is resequenced instead (§4.1).
-  5. catch up   the sequence is above the position: the stream's events
+    5. catch up   the sequence is above the position: the stream's events
                 from the position up to it (from the start time, where the
                 stream has no position, §1.1) are read from the store and go
                 through steps 3 to 7 first, in order (decision 14.166).
+                A purged stream holds none of them: its purge event is
+                handed in their place (bus-interface.md §7).
   6. step       the kind's step (§6), with the retry policy around it.
   7. write      the step's one write: its position, and as the kind has
                 them its outputs, its events, its snapshot or a
@@ -204,10 +206,9 @@ coordinator refuses as malformed an answer with an event after it
 list are terminal. What follows the write is each one's own: after an
 `EditionEnded` every input to the stream is refused before business code
 (ANGZARR_REASON_EDITION_ENDED; edition-meta-events.md §2 and §4.1);
-a `StreamClosed`, once propagated and the outputs the stream's events
-caused settled, wipes its stream, which keeps only
-one `StreamClosed` at sequence 0, never handed, and spends its root,
-every input to it then refused (ANGZARR_REASON_STREAM_PURGED;
+a `StreamClosed` is all that is left of its stream, erased in the
+purge's one write: it is stored at sequence 0, handed as the purge event at
+the EventRef it records, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
 bus-interface.md §7). An `EditionEnded` is the same event whoever
 wrote it: EndEdition, an operator's end of one stream, or an aggregate's
 or a process manager's own answer, which ends its stream by deciding it
@@ -230,7 +231,8 @@ lands with no output and the position moves past: the generator's
 default, which business code overrides by naming one, never a filter of
 the coordinator's. A meta-event carries the meta of the write that
 appended it. A policy, a projector and a reactor are handed a meta-event
-once. A process manager is handed the tombstone once on each of its roots
+once, however far behind on the stream they were: of a purged stream it is
+the one event left to hand. A process manager is handed the tombstone once on each of its roots
 whose recorded events were caused by an event of the purged stream,
 found by a lookup in its own store
 ([process-managers.md](process-managers.md) §1; decision 14.174 Q-G).
@@ -352,8 +354,7 @@ leaves the letter as it was:
              (ProjectorDecl.accepts_resequenced, copied into
              ProjectorDescriptor); a projector that does not is
              ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check "projector";
-  stream     its stream was not purged (the same key, check "purged";
-             once wiped, the letter is gone with it); its edition has not ended
+    stream     its edition has not ended
              (ANGZARR_REASON_EDITION_ENDED); and it is not parked by
              another letter, which does not fail the replay but HOLDS it
              (§4.2);

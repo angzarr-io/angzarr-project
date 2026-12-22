@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, one live copy the host's to ensure, and the replay of its letters, decision 14.190; a purge waiting for its unsent outputs, decision 14.185. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, one live copy the host's to ensure, and the replay of its letters, decision 14.190; a purge erasing its unsent outputs and kept state, decision 14.191. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -238,18 +238,16 @@ subscribe to the types it reports to the same stream.
 purge the stream that triggered it, with no check of its own, as when a
 stream asks to be erased and the reactor has cleaned up outside. The
 purge's own rules then hold ([bus-interface.md](bus-interface.md) §7).
-The tombstone is a trigger of the reactor's as any (§2), handed with the
-state its last answer on the stream left. Its step's write moves its
-position past the tombstone and stores the state it returns, and the wipe
-removes both. The outputs it sent for the stream's events are settled
-before the wipe, so its report that it cleaned up is not lost (decision
-14.185). In angzarr-embedded the wipe waits for that write too, as for
-every handler's; in the distributed system it does not, and what a
-handler not yet past the purge event is left with is OPEN there. The
+The purge event is a trigger of the reactor's as any (§2), but handed with
+no kept state, which the purge erased, and a state returned for it is not
+kept. The purge waits for nothing (decision 14.191): what the reactor had
+decided to send for the stream's events and had not yet sent is erased. So
+a report that it cleaned up, sent beside the purge request, may be lost;
+one sent in answer to the purge event is not. The
 root is spent from the purge's write, so any other output to the stream
 arriving after it is refused, and a second purge writes nothing. The
 cost, accepted: a faulty reactor can destroy the stream that woke it,
-with its own kept state and position there.
+with its own kept state there.
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
 fact where the destination must record what the effect found, a command
@@ -271,8 +269,8 @@ The refusal is the aggregate's decision; the reactor's part is what
 follows it outside (a refund for a refused booking, say), which is why
 the callback may do I/O and is verdicted.
 A reactor that sends no command that can refuse is never called on it, and
-none is for a command replayed after its trigger's stream was wiped
-([dlq-admin.md](dlq-admin.md) §4; decision 14.185).
+none is for a command replayed after its trigger's stream was purged
+([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
 
 ## 6. Kept state, and private caches
 
@@ -355,8 +353,10 @@ state of angzarr's.
   answered by a reactor that declares none is not checked, and is neither
   written nor cached (decision 14.170;
   [component-descriptors.md](component-descriptors.md) §4).
-- **A purge takes it.** A purge's wipe removes every reactor's kept state
-  for the stream, with every handler's position on it ([bus-interface.md](bus-interface.md) §7).
+- **A purge takes it.** A purge erases every reactor's kept state for the
+  stream; one kept in a store the purge's write does not reach is erased
+  when the purge event reaches the reactor's coordinator
+  ([bus-interface.md](bus-interface.md) §7).
 
 **One live copy is the host's to ensure** (decision 14.190). The check on
 the state protects the state, NOT the outside effect. Two live copies of

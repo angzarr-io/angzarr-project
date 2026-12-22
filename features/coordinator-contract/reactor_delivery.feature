@@ -217,13 +217,13 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
   @reactor_delivery
   @C-1415
   Scenario: A purged source stream takes the reactor's kept state for it
-    # Decision 14.181 with 14.174: a purge wipes what every reactor kept
+    # Decision 14.181 with 14.174: a purge erases what every reactor kept
     # of the stream with every handler's position on it, so nothing a
     # reactor kept of an erased stream outlives it.
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
     And "ShipmentBooker" holds a kept state for another order
-    When the order is purged and its stream is wiped
+    When the order is purged
     Then no kept state of "ShipmentBooker" for the order remains
     And its kept state for the other order is as it was
 

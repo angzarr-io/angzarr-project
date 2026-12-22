@@ -145,13 +145,11 @@ The name holds no incarnation: the root is the stream's incarnation
 ([bus-interface.md](bus-interface.md) §7). A purged root is spent and
 never written again, so no later event shares an EventRef with a purged
 one, and no output id derived from a purged event is derived again. The
-`StreamClosed` a wipe leaves at sequence 0 is never handed to a handler
-as a trigger of its own, so no output id is derived from its sequence 0;
-a process manager handed it by the write-time check
-([process-managers.md](process-managers.md) §1) is handed it as the
-purge event, at the EventRef `StreamClosed.purge_event` records, and
-derives its outputs' ids from that EventRef with the root netstring
-above, the ids a delivery before the wipe would have had.
+`StreamClosed` a purge leaves at sequence 0 is handed to every handler as
+the purge event, at the EventRef `StreamClosed.purge_event` records
+([bus-interface.md](bus-interface.md) §7), so its outputs' ids derive from
+that EventRef (a process manager's with the root netstring above), never
+from sequence 0, whose event was another's.
 
 ### 3.3 Fact ids and correlations
 
@@ -501,11 +499,11 @@ entries, dead letters) whose produced provenance does. It serves the
 lookup that routes a purge's tombstone to a process manager's roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
 and the admin query of what an event reached
-([admin.md](admin.md) §1 and §6). A wipe removes the index's entries for the
+([admin.md](admin.md) §1 and §6). A purge removes the index's entries for the
 purged stream's own events and keeps the entry of the `StreamClosed` it
 leaves, whose meta keeps the purge's causation; entries in other
 streams naming the purged stream's events are those streams' and stay.
-So a purge's reach is read after the wipe from the tombstone: the
+So a purge's reach is read after it from the tombstone: the
 events and entries caused by the EventRef its `purge_event` records,
 followed recursively, a downstream `StreamClosed` among them, a purge
 meta-event an event handler sent ([bus-interface.md](bus-interface.md) §7.1),
@@ -575,7 +573,7 @@ Accepted costs (decision 12.2):
   outputs (§7.4).
 - Deduplication lasts as long as the stream's history: an id that applied
   on a stream never applies on it again while its events are held. There
-  is no expiry and no retention window. A purge wipes the stream's
+  is no expiry and no retention window. A purge erases the stream's
   command ids with the rest of its data and spends its root
   ([bus-interface.md](bus-interface.md) §7; decision 14.174), so a
   command resent after a purge is refused FAILED_PRECONDITION

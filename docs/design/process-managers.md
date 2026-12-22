@@ -123,14 +123,19 @@ stream, in its edition, main included (edition-meta-events.md §4.1),
 each handed the EditionEnded once, as a book of its own, no root started,
 with the same DUPLICATE, position and output-id rules as the tombstone's.
 
+**A root that has ended** (§3) takes nothing more. One the lookup finds is
+logged and skipped, not dead-lettered and parking nothing, the other
+roots handed theirs (decision 14.191): the process manager ended it, so
+there is no one left to tell. The same holds of an EditionEnded.
+
 **A meta-event the lookup could not see.** When a PM writes an event
-whose cause is an event of a purged (spent) or an ended stream (a
-refusal arriving after the lookup, its event caused by the event that
+whose cause is an event of a purged (spent) or an ended stream (for a
+purged stream, a step in flight when it was purged; for an ended one, also
+a refusal arriving after the lookup, its event caused by the event that
 caused the refused command, §5), the coordinator hands that root the
 stream's terminal meta-event in the same step, and both answers land in
 the step's one write, or neither does: a purged
-stream's `StreamClosed` as it is stored, the purge event before the
-wipe, or after it the one left at sequence 0, handed as the purge event
+stream's `StreamClosed`, the one left at sequence 0, handed as the purge event
 at the EventRef it records (`StreamClosed.purge_event`), or an ended
 stream's `EditionEnded`. It is answered DUPLICATE if the root already holds an
 event caused by that stream's terminal meta-event of that type, at
@@ -205,9 +210,9 @@ name, index), the trigger's correlation, and produced provenance (the
 trigger, the PM's name, the trigger's depth + 1). A PM never attaches an
 expected sequence: produced provenance has no Handling (decision 14.122).
 
-Its outputs may include the purge meta-event sent to another stream, as
-a policy's and a reactor's may ([bus-interface.md](bus-interface.md)
-§7.1; decision 14.174).
+Its outputs may include the purge meta-event, sent to another stream as a
+policy's may, or to its trigger's own as a reactor's may
+([bus-interface.md](bus-interface.md) §7.1; decisions 14.174 and 14.191).
 
 What the coordinator checks of the answer, each the PM's bug (§6):
 an output whose type the PM's sends does not list, INTERNAL
@@ -310,10 +315,10 @@ ids derive from the refused command's id, not the trigger
 never shares an id with an output of the same trigger. It never writes a
 fact to its own stream.
 
-A command replayed from its dead letter after a purge wiped the stream
+A command replayed from its dead letter after a purge of the stream
 whose event caused it, and refused, is not recorded on the instance, though
 the instance's own stream lives: the refusal is the replay's outcome, for
-the operator ([dlq-admin.md](dlq-admin.md) §4; decision 14.185). The purge
+the operator ([dlq-admin.md](dlq-admin.md) §4; decision 14.191). The purge
 handed an instance holding an event the stream caused its tombstone (§1),
 its occasion to act.
 

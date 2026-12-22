@@ -54,7 +54,8 @@ The RPCs:
 ListStreams is answered without reading events: its cost is per stream,
 never per event; how a store does that is the store's. Each head is the
 stream's next_sequence, as a GetEventBook of the stream would answer it,
-a purge's tombstone counted. It is what a coordinator compares with its
+a purged stream's one past its purge event, though it holds one event, at
+sequence 0 ([bus-interface.md](bus-interface.md) §7). It is what a coordinator compares with its
 receiver's positions to answer which streams are behind
 ([readiness-admin.md](readiness-admin.md) §5), only when asked: no
 receiver lists streams at its start (decision 14.166).

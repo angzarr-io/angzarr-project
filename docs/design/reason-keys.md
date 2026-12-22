@@ -992,8 +992,9 @@ aggregate's own coordinator. Never a dead letter's reason. Decision
 A replay of a letter whose event lies below its receiver's (`component`)
 position on `stream` that cannot be resequenced
 ([event-receivers.md](event-receivers.md) §4.1): `check` is "projector"
-(a projector that does not declare accepts_resequenced) or "purged" (the
-event's stream was purged, its root spent). A stream parked by another letter
+(a projector that does not declare accepts_resequenced), the one value
+there is: a purge erases the letters about its stream, so none is left to
+replay. A stream parked by another letter
 fails nothing: the replay is held PENDING (§4.2 there). FAILED_PRECONDITION:
 the replay is recorded FAILED with it as its why, nothing is delivered,
 and the letter stays. Never a dead letter's reason. Decision 14.168.
@@ -1075,7 +1076,7 @@ be declared and the answer still be malformed by its order. Decision
 Any input but a purge, which finds the root done and writes nothing
 ([bus-interface.md](bus-interface.md) §7.1), to a purged stream
 (`stream`), with an expected sequence or without: its root is spent, its only event the terminal `StreamClosed`,
-from the purge's write on, before the wipe and after it
+from the purge's write on
 ([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
 load, before business code and before the expected sequence, which plays
 no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
@@ -1091,8 +1092,8 @@ A purge meta-event (`io.angzarr.v1.StreamClosed`) a component
 (`component`, a policy, a process manager or a reactor) sent to a stream
 (`stream`), received in a build without the `purge` feature, whose
 purge processing is disabled ([bus-interface.md](bus-interface.md)
-§7.1; decision 14.174): the target removes nothing. UNIMPLEMENTED, never
-retried. The sender's coordinator takes it as a destination rejecting an
+§7.1; decision 14.174): the target removes nothing. FAILED_PRECONDITION, the sender's
+error, never retried: the build is what must change, not the call. The sender's coordinator takes it as a destination rejecting an
 output as the sender's own ([policies.md](policies.md) §5): the entry is
 dead-lettered at the sender and alerted, and the sender's failure
 setting applies at its position (on_handler_failure), so the letter can

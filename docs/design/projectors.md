@@ -287,9 +287,11 @@ starts from 0 silently.
   undeclared has no position in the coordinator's store, and each stream
   is handed from its start, as a new projector's is: it rebuilds its
   view, or reflects events twice.
-- **Purge** (decisions 14.172 and 14.174): the tombstone is the
-  notice, handed in stream order as any event; the projector drops the
-  stream's rows and records the tombstone's sequence in one commit.
+- **Purge** (decisions 14.172 and 14.174): the purge event is the
+  notice, handed at its own sequence, one past the stream's last event,
+  whatever the projector's position: the events between are erased, and
+  are no gap for its own check. The projector drops the
+  stream's rows and records the purge event's sequence in one commit.
 - **Rebuild** (for owner review, decision 14.172): a catch-up asked from
   the start (`CatchUpRequest.from_start`;
   [readiness-admin.md](readiness-admin.md) §6) first tells the projector

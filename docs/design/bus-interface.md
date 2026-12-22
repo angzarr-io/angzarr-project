@@ -718,252 +718,186 @@ restart does.
 
 ## 7. Purged streams
 
-A purge ends a stream's life and erases it, in two steps (decision 14.68
-as amended by 14.174).
+A purge ends a stream's life and erases it, in ONE write, and waits for
+nothing (decisions 14.68, 14.174 and 14.191). It is unconditional: no
+handler, message, suspension, park or halt holds it, there is no
+unfinished purge, no repeat that finishes one, and nothing of it to do at
+a start. An operator who wants to know first what is still undelivered
+asks ([admin.md](admin.md) §6); whether to go on is then the operator's,
+and asking them to confirm is their tool's.
 
-1. **The purge event.** The purge appends one `io.angzarr.v1.StreamClosed`
-   at the stream's next sequence, with the meta of the purge's write. It
-   is on the meta-event list ([event-receivers.md](event-receivers.md)
-   §2.2), and terminal: it is propagated as any event, every event handler
-   (a projector, a policy, a process manager on each of its roots by the
-   store lookup, a reactor) handed it at its sequence, its position
-   moving past it once its step lands. What a deleted stream means is
-   business code's, the generator's default arm answering nothing.
-   There is no special delivery for it, and no `Body::Gone`: a `Body` is
-   an event or a reference to one.
-2. **The wipe.** Once the purge event is propagated, and every output
-   the stream's events caused is settled (below), the stream's data is
-   removed: every event, the purge event and any earlier tombstone,
-   its snapshots, each reactor's kept state for it (decision 14.181) and
-   its state in any cache, its command ids, the dead
-   letters about its events, and every handler's position on it. It
-   deletes no outbox entry. The entries the purge event itself caused (a
-   handler's answer to it) are its propagation: they are relayed as any
-   entry, and the wipe does not wait for them. One `StreamClosed` is then left at sequence 0,
-   the stream's only record: terminal, and never handed to a handler as
-   a trigger of its own, since the purge event it stands for was sent
-   along before the wipe. It keeps the purge event's EventMeta (its
-   causation, correlation and recorded_at), and records the purge
-   event's EventRef in `StreamClosed.purge_event`; where it is handed
-   (a process manager's write-time check, process-managers.md §1) it is
-   handed as the purge event, at that EventRef. A cascade reads back
-   from downstream to upstream: a purge meta-event an event handler sent
-   (§7.1) carries, in its meta's causation, the triggering event (in a
-   cascade, the upstream purge event) as its produced provenance's
-   causation (decision 14.174).
+**The write.** It erases:
 
-**The wipe waits for unsent outputs** (decision 14.185). Every outbox
-entry an event of the stream below the purge event caused is relayed as
-any entry, and the wipe waits until each is cleared: its destination
-answered it (a refusal, once the refusal callback's own outputs, entries
-the same event caused, are cleared too), or it was dead-lettered at its
-retry limit ([policies.md](policies.md) §5;
-[command-handling.md](command-handling.md) §3). So nothing a handler
-decided to send vanishes, a reactor's report that it cleaned up included.
-Cost, accepted: an unreachable destination delays the erasure up to the
-retry limit: for a fact, 24 hours by default; for a command, the retry
-cap, in angzarr-embedded `OnRetryable.max_retries` (3 by default). A
-host that removes the cap (`max_retries` 0, or a `RetryPolicy` with none;
-§6) removes the bound. So does a driven hub (§8), which retries nothing in
-a call and so reaches no retry limit: an entry whose send failed for a
-passing cause stays pending until the runtime's next start sends it again
-(§5), and the wipe waits with it.
+- every event of the stream, its snapshots, its state in any cache, and its
+  command ids;
+- every message its events caused that is not yet sent ("outbox/pending
+  items are removed as part of purge"), a suspended handler's included;
+- every handler's part for the stream that is kept in the same store: its
+  position, its park marks, and a reactor's kept state (decision 14.181);
+- the dead letters about its events (`rejected_events`,
+  `rejected_refusal`, `undecodable`), and those addressed TO it (a
+  `rejected_command` or `rejected_fact` whose stream it is). They hold what
+  the purge erases, or could only be refused. Erasing a letter releases
+  what it held, as deleting one does.
 
-- **An output that gave up is kept past the wipe.** Its letter
-  (`rejected_command`, `rejected_fact`) concerns its destination's
-  stream ([dead-letters.md](dead-letters.md) §1), so it is not about the
-  purged stream's events and the wipe leaves it. A `rejected_command`
-  replayed after the wipe and refused has the refusal recorded as the
-  replay's outcome, and its sender's refusal callback is not called
-  ([dlq-admin.md](dlq-admin.md) §4).
-- **The letters about its own events are deleted**: `rejected_events`,
-  `rejected_refusal`, and the `undecodable` of an entry they caused. They
-  hold the data the purge erases, and the handler has moved on. Not
-  holding the wipe for them, because one ignored letter would block an
-  erasure for good; not keeping them, because the erased events would live
-  on. Cost, accepted: an operator who had not looked loses the record of
-  that failure.
-- **A suspension holds the wipe** until its resume, with no time limit:
-  it keeps the handler's entries from being relayed (§6.1). PARK and HALT
-  hold events back, not the relay (§6); a halted handler holds the wipe
-  until its halt is cleared, as it must confirm the purge event, and a
-  refusal it is owed waits likewise.
-- **A purge its own stream's event asked for** (§7.1: a reactor purging
-  its trigger's stream) is such an entry. It is answered once the purge
-  event is written, since the root is spent from then and a repeat of the
-  request finds the purge done, so the wipe never waits for itself.
+It leaves one `io.angzarr.v1.StreamClosed` at sequence 0, the stream's
+only record. That is all or nothing: a purge that fails has erased
+nothing. The cost, accepted: a message a handler decided to send, a
+reactor's report that it cleaned up among them, is not sent if the purge
+comes first.
 
-**OPEN, to settle when the distributed runtime resumes** (decision
-14.185): how the wipe learns that the entries are cleared, each being in
-its handler's own coordinator's store, which the purged stream's
-coordinator does not read. Either way no unsent entry is deleted. The
-options: (a) the purged stream's coordinator wipes at the next hop's
-acceptance, as below, and each handler's coordinator removes what it
-keeps of the stream once its own entries are cleared; (b) the purged
-stream's coordinator waits to be told by every handler's, a new message,
-and a wait for every handler.
+**The purge event.** The purge has a place in the stream: the next sequence
+it had. `StreamClosed.purge_event` records that EventRef, and the
+StreamClosed holds the purge write's EventMeta (its causation, correlation
+and recorded_at). Everywhere else the purge event is that EventRef, never
+sequence 0: it is what handlers are handed, what their outputs name as
+their cause and derive their ids from, and what a refusal of one of those
+outputs has for its trigger. It is terminal and on the meta-event list
+([event-receivers.md](event-receivers.md) §2.2), and is published and
+handed as any event.
 
-**Propagated means handed to the next hop** (the owner's ruling,
-decision 14.174), in the distributed system. The purge wipes as soon as
-it has ensured its purge event is sent along to whatever is next in the
-chain, and that hop has durably accepted it: a hop-by-hop handoff, never
-a wait for every handler to be past it. The next hop, and the
-acknowledgement that is its acceptance:
+**Every handler of the stream is handed the purge event**, and nothing else
+of it. A handler is owed it until its position is past the purge event,
+wherever it was before: up to date, lagging, or never on the stream. The
+events it had not reached are gone, and their absence is not a gap or a
+miss (§16.4, item 6).
 
-```text
-  the broker         the broker's durable queue or topic, the bus
-  (RabbitMQ;         envelope carrying the event by value, published
-  paused, specced)   after the commit through the publish seam
-                     (cross-process-delivery.md §3): accepted by its
-                     publish confirmation (AMQP publisher confirms;
-                     JetStream's publish acknowledgement; Kafka's
-                     acknowledged produce). A publish that fails is
-                     retried, then reported (decision 14.158), and is not
-                     an acceptance: the stream is not wiped.
-  the outbox relay   the destination's coordinator, for an output the
-                     purge event caused: accepted when the destination
-                     answers it (applied, DUPLICATE or refused) and the
-                     entry is cleared (policies.md §5). It is a hop of
-                     the purge's propagation onward, never a condition of
-                     the wipe.
-  a process          the process manager's coordinator: accepted when its
-  manager's lookup   position moves past the purge event, in the write of
-                     its last root delivery, or with no call when the
-                     lookup finds no root (process-managers.md §1). Its
-                     roots are found in its own store, which the wipe
-                     does not touch, so the write-time check still hands
-                     a late root the purge (process-managers.md §1).
-```
+- **How it is found.** By the paths that catch any stream up from the
+  handler's position (event-receivers.md §2, step 5): an arriving event,
+  the restart cursor at a start, a suspension's resume, a park's release, a
+  halt's end, and a catch-up an operator asks. A read that finds no event at
+  or past the position reads sequence 0, and the StreamClosed there is
+  handed as the purge event, at the EventRef it records. So a publish that
+  was lost delays the telling and loses nothing.
+- **A suspended handler** is handed it at its resume. The purge has erased
+  its pending messages and its position on the stream all the same.
+- **A parked stream** is released, its letters erased; **a halt** held by
+  those letters alone ends. A replay held or pending for one of them is
+  gone with it.
+- **The stream's head stays one past its purge event**, so the diagnostic
+  of behind streams, the restart cursor and `ListStreams` compare a purged
+  stream truthfully: a handler that has not handled the purge event is
+  behind by it, one that has is level
+  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §1).
+- **A late copy** of an erased event, by value or by reference, is never
+  handed: the handler is handed the purge event if it is still owed it, and
+  nothing otherwise. Nothing is dead-lettered.
 
-**angzarr-embedded waits for every handler instead** (the owner's
-ruling, decision 14.174; a divergence, §12 item 9). Its bus is in
-process: every subscription's position is the hub's, in its operational
-store (§8), so it can tell when each has the purge event. It wipes only
-once every event handler registered for the stream (each projector,
-policy and reactor, and each process manager through its lookup) has
-CONFIRMED the purge event: handled it, its position written past it; and
-only once no outbox entry the stream's earlier events caused is pending
-(above), which the same store tells it. A
-parked or halted subscription holds the wipe until its letter is
-released and it is caught up through the purge event; a delivery a
-driven hub leaves owed holds it until it is handed again, at the next
-start by the restart cursor (§16.4) if no event of the stream comes. The
-root is spent from the purge's write, so every input meanwhile is
-refused. This holds in all three of its configurations, NATS included:
-a purge event whose publish is given up is handed at the next start, as
-any unpublished event (cross-process-delivery.md §3), and the wipe waits
-for it. Whatever drives the hub runs the wipe, in the step after the
-last confirmation or the last entry cleared; angzarr starts no thread for it.
+**A step in flight when the purge lands.** Its write is conditional on the
+position it read, and a reactor's on the kept state as well
+(event-receivers.md §4; [reactors.md](reactors.md) §6). The purge erased
+both, so the write lands nothing; the handler reads again and is handed the
+purge event. An effect a reactor already ran outside is not undone; the
+purge event is its occasion to clean up. A handler on its first step of
+the stream had no position to lose, so its write can land after the
+purge: what it left is erased when the purge event reaches it, by the next
+rule, and a process manager's is found by the write-time check
+([process-managers.md](process-managers.md) §1).
 
-**OPEN, to settle when the distributed runtime resumes** (decision
-14.174): what the hop handoff leaves a handler that has not handled the
-purge event when the wipe runs (down, parked, halted or behind). A
-delivery carries the event by value (`Body::Event`: the distributed bus
-envelope, a broker's durable consumer) unless its transport carries
-references (`Body::Reference`, resolved against the store); every hub
-repairs a gap from the store, filling the sequences between the
-subscription's position and the delivery (§14, §16.4). The wipe deletes
-the handler's position with the stream, so a by-value purge event
-reaching a handler that was down, after the wipe, sits past a gap from
-sequence 0; gap repair reads that gap from the wiped store, finds only
-the residual `StreamClosed`, and the delivery is dropped (C-1344). The
-broker accepts before any consumer handles the event, so the wipe can
-run before every handler is handed it. The options:
+**What a handler still keeps when the purge event reaches it** is erased
+then, before it is handed the event: its unsent messages the stream's
+events caused, a reactor's kept state, and its letters about the stream.
+That is the whole of the erasure for a handler with a store of its own (a
+distributed coordinator's, a remote runner's), whose part the purge's
+write cannot reach. It is done when the event reaches its coordinator,
+suspended, parked or halted or not: a suspension holds the handing, never
+the erasure. Doing it again changes nothing.
 
-- **(a) The residual is handed at a catch-up.** A handler catching up
-  on a purged root with no position is handed the residual
-  `StreamClosed` once, presented as the purge event at the sequence it
-  had, so its outputs take the ids a timely handler's would and are
-  answered DUPLICATE where one was already sent. It reads that EventRef
-  from the residual (`StreamClosed.purge_event`): handed as sequence 0,
-  its outputs' ids would be those of the wiped event 0's outputs
-  (identity-and-streams.md §3.2), answered DUPLICATE and dropped.
-  It changes C-1344 (the late copy is then the occasion of this
-  handing), and a handler that handled the purge before the wipe is
-  handed it again, its position being wiped.
-- **(b) A by-value purge event is handed without gap repair.** A
-  delivery carrying the purge event's body, to a handler with no
-  position on a spent root, is handed as delivered, no gap repaired
-  below it. It covers by-value transports (the bus envelope, a broker's
-  durable consumers), not the in-process transport nor one carrying
-  references, whose reference resolves against the wiped store.
-- **(c) Accepted cost.** A handler not past the purge event at the wipe
-  never learns of it; what it derived is left to crypto-shredding,
-  specified apart, or an operator.
+**What the purge event itself causes is sent as any message** (a policy's
+answer to it, a process manager's, a reactor's report). None of it is an
+event of the erased stream's, so the purge erases none of it. A refusal of
+one reaches its sender's refusal callback with the purge event as its
+trigger. A reactor is handed the purge event with no kept state, that
+being erased, and a state it returns for it is not kept: the stream is
+over.
 
-Also OPEN, distributed only, to settle when the distributed runtime
-resumes: a purge whose publish is given up, which leaves the stream
-spent but unwiped, since a spent root has no next event to carry the
-publish again: the purge's publish retried until accepted, a repeat
-purge of a spent unwiped root publishing it again, or the operator's
-remedy.
+**A message already sent** when the purge lands is its destination's. Its
+answer finds nothing pending and is dropped: a refusal of it is recorded
+nowhere, and no refusal callback is called.
 
-The root is the stream's incarnation, and a purged root is SPENT. From
-the purge's write on, before and after the wipe, every input to it but
-another purge (below) is refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load,
-before business code and before the expected sequence is judged, so an
-input with an expected sequence and one without (sequence-finding) are
-refused alike, the sequence playing no part ([pipeline.md](pipeline.md)
-§3). Not a sequence conflict, because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A new
-life is a new root; a derived
-root (`compute_root`, [identity-and-streams.md](identity-and-streams.md)
-§3.1) of a purged stream names the spent root and is never usable again,
-the accepted cost. A purge of a spent root writes nothing. Sequences
-never restart under a root, so an EventRef, an output id derived from
-it, a position and a stored causation each name one event for ever.
+**A letter addressed to another stream** (a `rejected_command` or
+`rejected_fact` the stream's events caused) is that stream's
+([dead-letters.md](dead-letters.md) §1), and is kept. A
+`rejected_command` replayed after the purge and refused has the refusal
+recorded as the replay's outcome, and its sender's refusal callback is not
+called ([dlq-admin.md](dlq-admin.md) §4).
 
-- **a delivery of a spent stream's event** (a late copy of an event or
-  of the purge event, by value or by reference, reaching a handler whose
-  position the wipe deleted) is dropped: it sits past a gap from
-  sequence 0, gap repair reads the gap from the store and finds only the
-  residual `StreamClosed`, and nothing is handed; no miss, nothing
-  dead-lettered, no position written.
-- **a wiped stream owes no handler anything**: its head counts the
-  residual, which is never handed, and no handler has a position on it,
-  yet it is never behind. The restart read and the cursor's advance
-  (§16.4, item 9) and the behind-streams diagnostic
-  ([readiness-admin.md](readiness-admin.md) §5) count it level (what the
-  distributed wipe leaves a handler not yet past the purge event is OPEN,
-  above).
+**Main, while editions forked from it exist, is not purged** (decision
+14.192). The purge of a stream that any edition's stream was forked from is
+refused FAILED_PRECONDITION, loudly, naming each such edition and the
+sequence it forks at, and erases nothing: below its fork point an edition's
+stream IS its parent's timeline
+([edition-meta-events.md](edition-meta-events.md) §1), so the purge would
+erase history the edition still reads. Where the editions' streams are
+kept in the stream's own store the check is part of the purge's write, so a
+fork made at the same moment is either named or itself refused; **OPEN**
+for editions kept in another store
+([edition-meta-events.md](edition-meta-events.md) §9), where one write
+cannot cover both. An ended edition still exists, its events kept, and counts; one
+whose stream was itself purged holds no fork of it, and does not. So the
+operator purges each named edition's stream first. A purge an event handler
+sent (§7.1) is refused the same, and is its sender's error. **OPEN:** the
+refusal's reason key, and its args.
+
+**The root is spent.** The root is the stream's incarnation, and from the
+purge's write on every input to a purged root but another purge is refused
+FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load, before business
+code and before the expected sequence is judged, so an input with an
+expected sequence and one without (sequence-finding) are refused alike, the
+sequence playing no part ([pipeline.md](pipeline.md) §3). Not a sequence
+conflict, because the client learns the true reason at once, and does not
+retry as ABORTED would invite it to. An edition cannot be forked from it
+either, the same refusal. A new life is a new root; a derived root
+(`compute_root`, [identity-and-streams.md](identity-and-streams.md) §3.1)
+of a purged stream names the spent root and is never usable again, the
+accepted cost. A purge of a spent root writes nothing and tells no one
+again. Sequences never restart under a root, so an EventRef, an output id
+derived from it, a position and a stored causation each name one event for
+ever.
+
 - **the scope is the stream's own data.** Other streams' business data
-  is not wiped: a process manager's root events, a destination's events
+  is not erased: a process manager's root events, a destination's events
   or a projection that the stream's events caused are cleared by the
   meta-event handlers' business code, or by crypto-shredding, specified
   apart.
-- **in a named edition** the wipe takes the edition's stream, its fork
-  included, and leaves the residual at sequence 0 in that edition; the
+- **in a named edition** the purge takes the edition's stream, its fork
+  included, and leaves the StreamClosed at sequence 0 in that edition; the
   root is spent in that edition, and main's stream is untouched.
+- **the same in every runtime**: angzarr-embedded and the distributed
+  system differ in which handlers share the stream's store, and so in what
+  the one write reaches, never in what is erased.
 
 ### 7.1 A purge an event handler requests: cascading erasure
 
 A policy, a process manager or a reactor may answer an event by sending
 the purge META-EVENT, `io.angzarr.v1.StreamClosed`, to another stream, a
-reactor to its trigger's own as well (decision 14.184)
+reactor or a process manager to its trigger's own as well (decisions
+14.184 and 14.191)
 (the owner's rulings, decision 14.174: "purge is a meta-event and its
 processing is disabled in the non purge builds"). No new output kind:
 it goes by the output path every command takes. Its causation names the
 triggering event as any output's does, so the downstream purge event,
-and the `StreamClosed` its wipe leaves, carry the upstream event (a
+which the `StreamClosed` it leaves stands for, carries the upstream event (a
 purge event, in a cascade) as their cause, and what a purge reached is
 read down the chain ([admin.md](admin.md) §1; served by the admin
 application, §6, decision 14.182). A projector sends
 nothing; the ingester is on hold (decision 14.173). Accepted costs, the
 owner's choice: business code can trigger the destruction of history,
-with no declaration gating it; a faulty reactor can destroy the stream
-that woke it, with its own kept state and position there; and a purge
+with no declaration gating it and no check of who may (below); a faulty
+reactor or process manager can destroy the stream that woke it; and a purge
 storm when a handler misfires, with no storm guard (below).
 
 What is settled: the purge meta-event is checked, addressed, stamped and
-sent as any output, through the transactional outbox
-([policies.md](policies.md) §5), its id the reaction id of its cause,
+sent as any output ([policies.md](policies.md) §5), its id the reaction id of its cause,
 the component and its index, counted with the answer's other outputs
 ([identity-and-streams.md](identity-and-streams.md) §3.2); it takes its
 trigger's edition and correlation, so an erasure request's id follows
 the chain (decision 14.174 Q-H). A purge that reaches an already purged
 root writes nothing (§7). The code that processes it compiles only with
 the `purge` feature: in the plain build its processing is disabled, and
-the TARGET refuses it UNIMPLEMENTED `ANGZARR_REASON_PURGE_NOT_ENABLED`,
-removing nothing. The sender's coordinator takes that answer as a
+the TARGET refuses it FAILED_PRECONDITION
+`ANGZARR_REASON_PURGE_NOT_ENABLED`, removing nothing: the sender's error,
+never retried. The sender's coordinator takes that answer as a
 destination rejecting an output as the sender's own (policies.md §5):
 the entry is dead-lettered at the sender and alerted, and the sender's
 failure setting applies at its position (on_handler_failure), so the
@@ -987,11 +921,12 @@ How it travels and is run (the owner's ruling, decision 14.174):
   14.177; edition-meta-events.md §4.1). It deduplicates on the
   command_id as any input; finds a spent root done, writing nothing; in
   the plain build refuses `ANGZARR_REASON_PURGE_NOT_ENABLED`, as above;
-  otherwise runs the purge (§7): it appends the StreamClosed at the next
-  sequence with the input's meta (its CommandCause, whose produced
-  provenance names the trigger), propagates it and wipes. Through the
-  host's own call (angzarr-embedded's `App::purge`) the same
-  StreamClosed is appended, a client's cause in its meta.
+  otherwise runs the purge (§7), one write whose StreamClosed holds the input's
+  meta (its CommandCause, whose produced provenance names the trigger).
+  That write answers the request, so a purge of the sender's own trigger's
+  stream leaves no request behind it. The host's own call
+  (angzarr-embedded's `App::purge`) runs the same purge, a client's cause
+  in its meta.
 
 **No declaration gates it** (the owner's ruling, decision 14.174). The
 purge meta-event goes by the ordinary output path with no extra gate:
@@ -1003,10 +938,16 @@ owner's ruling), as an `EditionEnded` is listed in
 no emits (edition-meta-events.md §4.1): it is the spec's meta-event,
 not a type of the destination's.
 
-**Where the target runs it, distributed.** A distributed relay carries
-it as a command to the target aggregate's coordinator, whose purge
-processing is OPEN with the rest of the distributed purge, to settle
-when the distributed runtime resumes.
+**No check of who may** (decision 14.191): the target purges for any
+sender whose message reaches it, the output's provenance recorded and not
+judged. Cost, accepted: a misaddressed or a hostile purge destroys as a
+rightful one does. What the target trusts is what it trusts for every
+command ([authority.md](authority.md) §9).
+
+**Where the target runs it, distributed.** It is carried as a command to
+the target aggregate's coordinator, which runs the purge in its own store;
+every other component erases its part when the purge event reaches it
+(§7).
 
 **No storm guard** (decision 14.174): the owner chose the purge output
 with a purge storm when a handler misfires stated as its cost, and no
@@ -1311,17 +1252,6 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    application moves to async in-process, which behaves as distributed
    does, by the driver alone.
 
-9. **When a purge wipes** (decision 14.174; §7). Distributed, once
-   the next hop has durably accepted the purge event; angzarr-embedded,
-   only once every event handler has confirmed it, a parked or halted
-   one included, and every output the stream's events caused is settled
-   (decision 14.185; how the distributed wipe waits for those is OPEN). Necessary: the hop-by-hop handoff leaves a handler not
-   yet past the purge event without it (OPEN until the distributed
-   runtime resumes), and angzarr-embedded's hub holds every
-   subscription's position in process, so it can wait for each. The
-   embedded runtime tags the distributed scenarios C-1345 and C-1346 and
-   is bound to C-0772 and C-1347.
-
 **Removed by the owner: per-stream credit above one.** The earlier bus
 let a projector of independent work items ask for up to 64 events of one
 stream in flight, finishing out of order, its position a mark and a
@@ -1618,7 +1548,7 @@ per-stream order.)
   recorded is not; a held one is delivered again, its attempt one more
   where the transport counts, and waits out its delay; credit bounds what
   is unsettled, instances in all and one of a stream; a purged stream
-  delivers its purge event, and nothing of it after the wipe; a transport with nothing to
+  delivers its purge event, and nothing else of it; a transport with nothing to
   deliver ends only when it is stopped; a stop fired with a delivery
   unsettled takes nothing new, waits for the settlement and ends cleanly; a
   stop fired before the run delivers nothing. A transport is driven as the
@@ -2069,7 +1999,8 @@ Step by step, in the push shape:
 5. **When the driver's own sequence is handled**, its call returns its
    settlement; if deliveries still wait ahead, the lowest waiting call
    becomes the driver.
-6. **A miss** (the source has no sequence `s`): the series stops at `s`.
+6. **A miss** (the source has no sequence `s`, and no purge event stands in
+   for it, §7): the series stops at `s`.
    The stream holds, `s` is never skipped. Every waiting call is answered
    `Held { after }` (its delivery redelivered later; the fill starts again
    then), its attempt counted; at the cap each is answered `DeadLettered`,
@@ -2097,8 +2028,9 @@ Step by step, in the push shape:
    cursor is saved per subscription, in the operational store beside
    positions (a table of its own), and advanced only once nothing up to
    it is owed: every stream of its scope that changed since it is at or
-   past its head in the subscription's marks, or was wiped by a purge and
-   owes nothing (§7), checked at a quiet point
+   past its
+   head in the subscription's marks, a purged stream's one past its
+   purge event (§7), checked at a quiet point
    of the serve and at a clean stop. A second crash reads a longer
    window; the marks deduplicate what it hands again. A subscription
    with no cursor (its first serve) saves the feed's position and

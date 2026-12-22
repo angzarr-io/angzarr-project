@@ -927,9 +927,8 @@ enum AngzarrReason {
   // Raised by the dead-letter admin's replay.
   // A replay of a letter whose event is below its receiver's position
   // (`component`, on `stream`) that cannot be resequenced: `check` names
-  // what failed, "projector" (a projector that does not declare
-  // accepts_resequenced) or "purged" (the event's stream was purged,
-  // its root spent). The replay's why, recorded FAILED;
+    // what failed, "projector" (a projector that does not declare
+  // accepts_resequenced), the one value there is. The replay's why, recorded FAILED;
   // never a dead letter's reason. docs/design/reason-keys.md §10.72;
   // docs/design/event-receivers.md §4.1 (decision 14.168).
   ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE = 111 [(reason) = {
@@ -1014,11 +1013,12 @@ enum AngzarrReason {
   // Raised by the coordinator.
   // A purge meta-event a component (`component`) sent to a stream
   // (`stream`), received in a build whose purge processing is disabled:
-  // nothing is removed; the sender dead-letters it (decision 14.174).
+  // nothing is removed; the sender's error, which it dead-letters and never
+  // retries (decisions 14.174 and 14.191).
   // docs/design/reason-keys.md §10.80; docs/design/bus-interface.md §7.1.
   ANGZARR_REASON_PURGE_NOT_ENABLED = 119 [(reason) = {
     args: ["component", "stream"]
-    grpc_status: UNIMPLEMENTED
+    grpc_status: FAILED_PRECONDITION
   }];
   // Raised by a reactor's coordinator.
   // A reactor (`component`) that declares a kept state (`registered`)

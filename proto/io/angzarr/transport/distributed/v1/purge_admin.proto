@@ -1,4 +1,6 @@
-// Purge admin service: what a purge reached (decisions 14.174 and 14.182).
+// Purge admin service: what a purge reached, or, asked before it, what the
+// stream's events caused that is still undelivered (decisions 14.174, 14.182
+// and 14.191).
 // Served by the admin application itself, not forwarded to one component:
 // the answer is a cause-linked chain that runs through many components'
 // stores, walked from the purged stream's tombstone (the sequence-0
@@ -22,7 +24,7 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // ----- GetPurgeReach ----------------------------------------------------
 
-// The purged stream, by its Cover, in its edition (unset: main).
+// The stream, purged or not, by its Cover, in its edition (unset: main).
 message GetPurgeReachRequest {
   io.angzarr.v1.Cover stream = 1;
 }
@@ -30,15 +32,16 @@ message GetPurgeReachRequest {
 // One thing the walk found: a stored event, a pending outbox entry or a
 // kept dead letter whose recorded causation names `cause`.
 message PurgeReached {
-  // The event it was found caused by: the purge event, or an event the
-  // walk found before it.
+    // The event it was found caused by: the purge event, or an event the
+  // walk found before it; for a stream not purged, an event of that stream.
   io.angzarr.v1.EventRef cause = 1;
   // The component whose store answered it.
   string component = 2;
   oneof found {
-    // A stored event. A downstream StreamClosed among them is a stream
-    // that was purged too; the walk goes on from the purge event it
-    // records.
+        // A stored event. A downstream StreamClosed among them is a stream
+    // that was purged too, given as the EventRef its purge event has
+    // (StreamClosed.purge_event), from which the walk goes on. None for a
+    // stream not purged.
     io.angzarr.v1.EventRef event = 3;
     // A pending outbox entry, by its id.
     io.angzarr.v1.UUID outbox_entry = 4;
@@ -48,13 +51,15 @@ message PurgeReached {
   }
 }
 
-// The chain as found.
+// The chain as found: what is still linked by its recorded cause, never a
+// proof that nothing else remains.
 message PurgeReach {
-  // The purged stream, as asked.
+    // The stream, as asked.
   io.angzarr.v1.Cover stream = 1;
   // The purge event its tombstone records, where the walk starts. Unset
-  // for a stream that holds no tombstone: nothing is reached, and that is
-  // no error.
+  // for a stream not purged: `reached` then holds what its events caused
+  // that is undelivered, the pending messages a purge would erase and the
+  // kept dead letters, and holding none is no error.
   io.angzarr.v1.EventRef purge_event = 2;
   // What the walk found, in the order found, each after its cause.
   repeated PurgeReached reached = 3;
@@ -66,8 +71,9 @@ message PurgeReach {
 // ----- Service ----------------------------------------------------------
 
 service PurgeAdminService {
-  // What a purge reached: the cause-linked chain from the purged stream's
-  // tombstone, followed recursively (permission read-purge-reach;
+    // What a purge reached: the cause-linked chain from the purged stream's
+  // tombstone, followed recursively. Of a stream not purged, what a purge
+  // would leave undelivered; it changes nothing (permission read-purge-reach;
   // docs/design/admin.md §6).
   rpc GetPurgeReach(GetPurgeReachRequest) returns (PurgeReach) {
     option (google.api.http) = {

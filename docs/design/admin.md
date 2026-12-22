@@ -60,12 +60,12 @@ doc's; this table names them and the permission each needs.
   from its own store by its causation index
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
   operator learns what a purge reached: no propagation log and no
-  recipient list is kept, since causation already holds it. After the
-  wipe a purge's reach is a cause-linked chain (decision 14.174): the
+  recipient list is kept, since causation already holds it. After a
+  purge its reach is a cause-linked chain (decision 14.174): the
   query starts from the EventRef the purged stream's sequence-0
   `StreamClosed` records (`purge_event`) and is followed recursively,
   each thing found asked in turn. A downstream `StreamClosed` it meets
-  is a store that purged too, sent the purge meta-event by an event handler
+  is a stream that was purged too, sent the purge meta-event by an event handler
   ([bus-interface.md](bus-interface.md) §7.1), its meta's causation
   naming the upstream purge, and the walk goes on from the purge event
   it records. Pointers
@@ -403,14 +403,25 @@ receives them again as ordinary deliveries. Its permission is
 
 ## 6. What a purge reached
 
-`PurgeAdminService.GetPurgeReach` answers what a purge reached (§1;
-decision 14.174), as the admin application's own RPC (decision 14.182):
+`PurgeAdminService.GetPurgeReach` answers what a purge reached, or, asked
+before the purge, what it would leave undelivered (§1;
+decisions 14.174 and 14.191), as the admin application's own RPC (decision 14.182):
 it is served by the admin application, never forwarded to one
 component, because its answer runs through many components' stores.
 Its permission is `read-purge-reach`; its path
 `POST /v1/admin/purges:reach`.
 
-- **What.** The request names the purged stream by its Cover, in its
+- **Before a purge.** A purge waits for nothing and erases what is not yet
+  sent ([bus-interface.md](bus-interface.md) §7), so an operator can look
+  first. Asked of a stream not purged, the answer leaves `purge_event`
+  unset and lists in `reached` what the stream's events caused that is
+  still undelivered: each pending message, which the purge would erase, and
+  each kept dead letter. Asking changes nothing and holds nothing: more may
+  be recorded before the purge runs. Whether to go on, and asking the
+  operator to confirm, is the operator's tool's. Handlers merely behind on
+  the stream are ListBehindStreams' answer
+  ([readiness-admin.md](readiness-admin.md) §5).
+- **After it: what.** The request names the purged stream by its Cover, in its
   edition (unset: main). The answer (`PurgeReach`) is the chain as
   found: the purge event the stream's sequence-0 `StreamClosed` records
   (`purge_event`), and each thing found (`PurgeReached`): its cause, the
@@ -422,16 +433,22 @@ Its permission is `read-purge-reach`; its path
   index what it holds caused by the event in hand
   ([identity-and-streams.md](identity-and-streams.md) §7), and every
   event found is asked in turn. A downstream `StreamClosed` found is a
-  stream purged too; the walk goes on from the purge event it records.
-  Which call the admin application makes of each component's store is
-  OPEN (decision 14.182): no admin service of a component answers by
-  causation yet.
+  stream purged too: it is reported as the EventRef its purge event has
+  (`purge_event`), never as sequence 0, and the walk goes on from that
+  EventRef, which is what its own effects name as their cause.
+  Which call the admin application makes of another process's store is
+  OPEN until the distributed runtime resumes (decisions 14.182 and
+  14.191): no admin service of a component answers by causation yet. Until
+  one does, every such component is listed in `unanswered`.
 - **Where it stops.** A component whose store does not answer is listed
   in `unanswered`, and nothing beyond it is followed: the accepted cost
   of keeping no propagation log (§1).
-- **A stream not purged** holds no tombstone: `purge_event` is unset and
-  nothing is reached. It is an answer, not an error, so a mistyped root
-  looks the same.
+- **What it proves.** It answers what is still linked, not that nothing
+  else exists: a thing whose record of its cause was itself erased, a
+  component in `unanswered`, and an effect outside angzarr are not in it.
+  It is no proof that an erasure is complete.
+- **A stream not purged with nothing undelivered** answers nothing, and
+  that is an answer, not an error, so a mistyped root looks the same.
 - **Failures.** UNAUTHENTICATED and PERMISSION_DENIED as every human call
   (§2.6). Its keys for a malformed request (a stream with no aggregate,
   or a root unset or not 16 bytes) are OPEN (decision 14.182).

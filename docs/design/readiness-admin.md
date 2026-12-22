@@ -161,9 +161,10 @@ sequence 0, an edition's stream from its fork point;
 `next_sequence` and `behind`, the events between them. A receiver given
 a start time ([event-receivers.md](event-receivers.md) §1.1) is owed none
 recorded before it; the listing reads no event, so it counts them all.
-A stream the receiver is level with is not answered, nor is one a purge
-has wiped, which owes no handler anything
-([bus-interface.md](bus-interface.md) §7). `aggregate`, when
+A stream the receiver is level with is not answered. A purged stream is
+behind for a receiver not yet past its purge event, which is all it is
+owed. `behind` counts places in the stream, those of erased events
+included ([bus-interface.md](bus-interface.md) §7). `aggregate`, when
 set, names one source aggregate to compare; unset, every one the
 receiver reads.
 

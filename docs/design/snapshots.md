@@ -171,6 +171,6 @@ aggregates and process managers (decision 14.181):
   state ([reactors.md](reactors.md) §6; decision 14.181).
 - **The state cache** may hold it, per reactor and source stream, in
   snapshot form ([pipeline.md](pipeline.md) §4).
-- **A purge takes it.** A purge's wipe removes every reactor's kept state
+- **A purge takes it.** A purge erases every reactor's kept state
   for the stream, with the stream's snapshots
   ([bus-interface.md](bus-interface.md) §7).

@@ -96,7 +96,8 @@ message ListStreamsRequest {
 message StreamHead {
   io.angzarr.v1.Cover cover = 1;
   // The stream's head: the sequence its next event takes (its last
-  // event's + 1, a tombstone's included), as EventBook.next_sequence.
+    // event's + 1; a purged stream's, its purge event's + 1), as
+  // EventBook.next_sequence.
   io.angzarr.v1.Sequence next_sequence = 2;
 }
 

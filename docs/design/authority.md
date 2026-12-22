@@ -116,6 +116,6 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | A purge requested | the host's call, or an event handler's output carrying the purge meta-event | bus-interface.md §7 and §7.1 |
-| A purge run | the target's coordinator: appends the purge event, propagates it, wipes the stream, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
+| A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream and its unsent messages in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`), and while an edition forked from the stream exists | bus-interface.md §7 and §7.1 |
 | A spent root's inputs | the coordinator refuses every one (`ANGZARR_REASON_STREAM_PURGED`) | bus-interface.md §7 |
 | Ending one stream | an operator (EndStream), or the aggregate deciding `EditionEnded`; the coordinator refuses every later input (`ANGZARR_REASON_EDITION_ENDED`) | edition-meta-events.md §4.1 and §5 |

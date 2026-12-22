@@ -200,23 +200,23 @@ message EditionEnded {}
 
 // region tombstone
 // A purge's event (decision 14.68, as amended by 14.174;
-// docs/design/bus-interface.md §7): appended at the stream's next
-// sequence, an ordinary event in the EventPage's event arm, with the meta
-// of the purge's write. On the meta-event list, and terminal: every event
+// docs/design/bus-interface.md §7): an ordinary event in the EventPage's
+// event arm, with the meta of the purge's write, its place the stream's
+// next sequence. On the meta-event list, and terminal: every event
 // handler of the stream is handed it (docs/design/event-receivers.md
 // §2.2), a process manager on each of its roots holding an event the
-// stream caused (docs/design/process-managers.md §1). Once it is
-// propagated, and every output the stream's events caused is settled
-// (decision 14.185), the stream is wiped, it included, and one StreamClosed is
-// left at sequence 0, the stream's only record, never handed; the root is
+// stream caused (docs/design/process-managers.md §1). One write erases
+// the stream and the unsent messages its events caused, waiting for nothing
+// (decision 14.191), and leaves one StreamClosed at sequence 0, the
+// stream's only record, handed as the purge event it records; the root is
 // spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED). A message of the spec's, so a store holding one is carried across
 // a proto generation like any other row (decision 14.130).
 message StreamClosed {
   // Why the events were deleted: "purged" for a purge.
   string reason = 1;
-  // Set on the StreamClosed a wipe leaves at sequence 0 alone, unset on
-  // the purge event: the EventRef the purge event had (its stream and its
-  // sequence before the wipe). What the purge caused names that EventRef
+    // Set on the StreamClosed a purge leaves at sequence 0 alone, unset on
+  // the purge event as handed and on a purge request: the EventRef the
+  // purge event has (its stream and its place in it). What the purge caused names that EventRef
   // as its cause, so the by-cause query of what a purge reached starts
   // from it (decision 14.174; docs/design/admin.md §1). The purge's own
   // cause is not repeated here: the residual keeps the purge event's

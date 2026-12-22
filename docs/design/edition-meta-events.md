@@ -32,7 +32,10 @@ up to each fork point, walked back to main, then its own events.
 The parent is authoritative, period (the owner, 2026-11-02: "the parent
 should never have any concept of forks/branches. It is authoritative,
 period."): main's stream holds nothing of any edition, records no fork,
-and is never written, read for, or held back by an edition's lifecycle. A
+and is never written, read for, or held back by an edition's lifecycle,
+but for one thing: it is not purged while a stream forked from it exists,
+since the purge would erase the history that stream reads (decision
+14.192; [bus-interface.md](bus-interface.md) §7). A
 store accepts any stated sequence at or below the parent's head for that
 stream (the sequence the parent's version would use next) and refuses one above it as a
 conflict; it never moves a fork to the head. The fork point is per stream:
@@ -246,9 +249,10 @@ test-and-set), writing nothing.
   ALREADY_EXISTS       the stream is already forked in this edition;
   FAILED_PRECONDITION  the parent does not hold the stream
                        (ANGZARR_REASON_EDITION_NOT_FORKED), or the
-                       stream was purged in this edition, its root spent
-                       there (ANGZARR_REASON_STREAM_PURGED;
-                       bus-interface.md §7);
+                       stream was purged in this edition or in its
+                       parent, its root spent there
+                       (ANGZARR_REASON_STREAM_PURGED, naming the purged
+                       stream; bus-interface.md §7);
   ABORTED              fork_sequence is above the parent's head for the
                        stream;
   PERMISSION_DENIED    the caller is not allowed to fork.
@@ -335,7 +339,11 @@ Listing editions and checking that one exists query X's own creation
 events. X's outbox entries, positions and deliveries are X's, kept apart
 from main's. Main's coordinators, projectors and readers behave exactly as
 if no edition existed: creating and ending an edition leaves main's
-streams, outbox and positions byte-for-byte unchanged.
+streams, outbox and positions byte-for-byte unchanged. The one exception
+is a purge of a main stream, which looks for editions' streams forked from
+it and is refused while one exists, ended ones included (decision 14.192;
+[bus-interface.md](bus-interface.md) §7): it reads the editions' own
+creation events, and main still records nothing of them.
 
 ## 8. What-if execution
 

@@ -1,6 +1,6 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.185). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
@@ -198,10 +198,10 @@ answers it as it answers events: with outputs (decision 14.140).
   - A fact never loops: it is never refused. A command a ReactToRefusal
     answer sends may itself be refused, and comes back the same way; the
     causation depth (identity-and-streams.md §6.3) shows a runaway.
-  - A command replayed from its dead letter after a purge wiped the
-    trigger's stream, and refused, does not reach ReactToRefusal: the
+  - A command replayed from its dead letter after the trigger's stream was
+    purged, and refused, does not reach ReactToRefusal: the
     refusal is the replay's outcome, for the operator
-    ([dlq-admin.md](dlq-admin.md) §4; decision 14.185).
+    ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
   - Only a refusal reaches ReactToRefusal. A status is no business answer:
     a command that reaches the race re-run cap is dead-lettered and
     alerted; a fatal bug (INTERNAL, UNKNOWN,
@@ -280,9 +280,10 @@ as one before the write does (decision 14.168). A destination's failure
 moves the policy past in any case (§4), so on that the relayed path and a
 step run inline agree.
 
-A purge of the trigger's stream deletes no entry: its wipe waits until
-every entry the stream's events caused is cleared
-([bus-interface.md](bus-interface.md) §7; decision 14.185).
+A purge of the trigger's stream erases every message its events caused that
+is not yet sent, a suspended policy's included, and waits for none; what the
+policy sends because of the purge event itself is sent as any
+([bus-interface.md](bus-interface.md) §7; decision 14.191).
 
 An entry whose stored bytes do not decode has no typed book to send. It
 is never relayed and never retried: it is dead-lettered as `undecodable`

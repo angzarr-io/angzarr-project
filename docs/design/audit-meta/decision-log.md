@@ -3499,6 +3499,8 @@ shape below, guarding by length, was approved with its red tests.
 - Cost: every caller passes a head, so a caller that held none now makes a
   read first. A purge that loses a race is retried, not merged.
 
+> **Amended by 14.192 (the owner's ruling, 2026-12-22):** the purge of a stream editions were forked from is refused while any of them exists, each edition and its fork point named.
+
 **14.44 The reason keys are proto enums, one per owner, under buf's
 standard names.** Owner rulings, 2026-10-30. Amends 14.37 and 14.42.
 - **The ruling.** `catalog/reasons.toml`, its gate
@@ -4810,6 +4812,8 @@ positions on its stream).
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
 > **Amended by 14.172 (ruled 2026-12-20):** a projector declaring `keeps_position` keeps its record itself, in its own database, in the transaction that writes its view; its driver keeps none and asks it (`ProjectorService.Positions`).
+
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** the purge is one write and waits for nothing; a handler not yet past the purge event is handed it later, from the tombstone.
 
 **14.69 A policy emits what its destination declares.** Ruled by the
 owner, 2026-11-01, on the 2026-10-31 run's decision 28, as re-ruled ("a
@@ -9361,6 +9365,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.190 (the owner's rulings, 2026-12-22):** a resequenced replay is a reactor's too, on its kept state as it is now.
 
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** a replay is no longer checked against a purge of its stream: the purge erases the letters about it.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -10614,6 +10620,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.185 (the owner's ruling, 2026-12-22):** the wipe deletes no outbox entry: it waits until each one the stream's events below the purge event caused is settled or dead-lettered at its retry limit (`bus-interface.md` §7).
 
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** a purge is one write, unconditional: there is no step between the purge event and the erasure. The StreamClosed at sequence 0 IS handed, as the purge event at the EventRef it records. `ANGZARR_REASON_PURGE_NOT_ENABLED` is FAILED_PRECONDITION.
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -10707,6 +10715,8 @@ ended" (main still cannot be forked into, nor ended as a whole).
   ends its root; a late event dead-lettered) in `edition_forks.feature`,
   and C-1337 (a process manager's roots handed an EditionEnded, 14.174
   Q-I); none rewritten or retired.
+
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** a process manager's root that has itself ended is logged and skipped when told of an EditionEnded, as of a purge.
 
 **14.179 An output names its stream by a Cover; the coordinator stamps
 it.** The owner's rulings, 2026-12-18: Covers are the addressing scheme,
@@ -10971,6 +10981,8 @@ takes).
 
 > **Amended by 14.190 (the owner's rulings, 2026-12-22):** "a verdict returns no state" is replaced: a SKIP may return one (`VerdictResponse.state`, 3), optional. A kept state is replaced only if it is still the version the step was handed, the refusal write included.
 
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** a reactor is handed the purge event with no kept state, which the purge erased, and a state it returns for it is not kept.
+
 **14.182 What a purge reached is an RPC of the admin application.** The
 owner's ruling, 2026-12-20, on the service 14.174 left OPEN for the query
 "what did this purge reach?": it is an RPC on the admin application
@@ -11020,6 +11032,8 @@ alone, and forwards everything else).
   already asks what a purge reached and is answered along the causes;
   how the query is served is not a business outcome. C-1445, a stream not
   purged, beside it.
+
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** GetPurgeReach may be asked before the purge, and then answers what the stream's events caused that is undelivered.
 
 **14.183 A snapshot commits in the step's one write.** The owner's
 ruling, 2026-12-22, as relayed, not quoted. Amends 14.40 (its Writing,
@@ -11102,6 +11116,8 @@ meta-event sent to another stream).
 
 > **Corrected (2026-12-22, a repair of the text, not a ruling):** under a driven hub (14.171) the call that starts a self-loop does not return while it runs, since it drives the hub until it is quiet. `bus-interface.md` no longer names a chain too deep, since 14.126 measures depth and limits it nowhere.
 
+> **Amended by 14.191 (the owner's rulings, 2026-12-22):** what a reactor had not yet sent goes with the stream it purges, and it is handed the purge event with no kept state. A process manager may purge its trigger's stream too.
+
 **14.185 A purge waits for the outputs its stream's events caused.** The
 owner's rulings, 2026-12-22, as relayed, not quoted. Amends 14.174 (the
 wipe took the outbox entries the stream's events caused) and 14.89 (a
@@ -11151,6 +11167,8 @@ refusal reaches its sender's one callback).
   records comes before the wipe, which now waits for it.
 
 > **Corrected (2026-12-22, a repair of the text, not a ruling):** the cost above is bounded by the retry limit only where sends are retried. A driven hub (14.171) retries nothing in a call, so an entry it could not send waits for the runtime's next start, and the wipe with it (`bus-interface.md` §7).
+
+> **Replaced by 14.191 (the owner's rulings, 2026-12-22):** a purge waits for nothing, and what its stream's events caused and is not yet sent is erased in its one write.
 
 **14.186 One code feeds events into every component, with a start time,
 local or remote.** The owner's rulings, 2026-12-22. Amends 14.65 (key 16
@@ -11277,3 +11295,88 @@ rulings, 2026-12-22. Amends 14.168, 14.173 and 14.181.
   `dlq-admin.md` §4, key 116's comment and `reason-keys.md` §10.77. No key.
   Scenarios C-1460 to C-1463 (`reactor_delivery.feature`) added; C-1412 and
   C-1441 rewritten.
+
+**14.191 A purge is one write and waits for nothing.** The owner's
+rulings, 2026-12-22. Replaces 14.185; amends 14.68, 14.168, 14.174, 14.177,
+14.181, 14.182 and 14.184.
+- **Unconditional.** "we probably (evaluate this) need a synchronous walk to
+  show what remains undelivered for a purge that an operator can run
+  (without a --yes) to confirm, then a purge is unconditional". Evaluated,
+  and chosen:
+  - GetPurgeReach may be asked before the purge too, and shows what is
+    undelivered. The confirmation is the operator's tool's.
+  - One write erases the stream and its unsent messages and waits for
+    nothing: "suspended items still purge. outbox/pending items are removed
+    as part of purge". No unfinished purge, no repeat to finish one,
+    nothing at a start.
+  - A suspended or lagging handler is handed the purge event the tombstone
+    records when it next runs the stream. Events it had not reached are
+    gone.
+  - What the purge event itself causes is sent as any message.
+  - A handler with a store of its own erases its part when the purge event
+    reaches it, suspended or not.
+- **A process manager's root that has ended** is logged and skipped when
+  told of a purge. The writer's consequence: of an EditionEnded too, since
+  one lookup and one rule serve both.
+- **No check of who may purge**; taskloom unburned-shawl holds the question.
+- **OPEN:** how the walk reads another process's store, until the
+  distributed runtime resumes; such components are listed in `unanswered`.
+- **Defaults, announced and awaiting the owner:**
+  - letters addressed TO a purged stream are erased with it;
+  - `ANGZARR_REASON_PURGE_NOT_ENABLED` is FAILED_PRECONDITION, the sender's
+    error, never retried;
+  - GetPurgeReach is "what is still linked", not proof of completeness;
+  - a StreamClosed is reported, and walked from, by its purge event's
+    EventRef;
+  - a process manager may purge its trigger's stream, as a reactor may.
+- Why unconditional: a purge that waits is held for ever by one suspended
+  handler or one unreachable destination, and an erasure must be done when
+  it is said to be.
+- Not a hold with a time limit, because whatever is erased at its end is
+  what the operator could have been shown at its start.
+- Not an answer to a late refusal, because the event that would give it
+  meaning is erased.
+- Costs, accepted: a message a handler had decided to send is lost with the
+  stream; a lagging handler never sees the events it had not reached; an
+  outside effect of a reactor already run stays; two runtimes no longer
+  differ, so the distributed one's own rules for when a purge erases go.
+- The writer's consequences: a step in flight finds what its write was
+  conditional on gone and lands nothing; what a handler still keeps of the
+  stream is erased when the purge event reaches it, whatever its store,
+  which also covers a first step in flight; a purged stream's head stays
+  one past its purge event, so a handler not told of it counts as behind;
+  `REPLAY_NOT_RESEQUENCEABLE` loses its "purged" check, no letter being
+  left to replay.
+- Consequences in the spec: `bus-interface.md` §7, §7.1, §12 and §16,
+  `event-receivers.md` §2, §2.2 and §4.1, `process-managers.md` §1 and §2,
+  `policies.md`, `reactors.md` §4 to §6, `projectors.md` §7, `snapshots.md` §6,
+  `admin.md` §1 and §6, `dlq-admin.md` §4, `identity-and-streams.md` §3.2
+  and §7, `queries-and-subscriptions.md` §1, `readiness-admin.md` §5,
+  `authority.md` §9, `reason-keys.md` §10.72, §10.79 and §10.80; key 119's
+  status; comments in `types.proto`, `reasons.proto`, `query.proto` and
+  `purge_admin.proto`. No message, field, RPC or key. Scenarios C-1464 to
+  C-1468 (`processed_state.feature`) added; C-0771, C-0772, C-0773, C-0880,
+  C-1246, C-1344, C-1347, C-1348, C-1415, C-1442, C-1443 and C-1445
+  rewritten; C-1330, C-1343, C-1345 and C-1346 retired.
+
+**14.192 A stream editions were forked from is not purged while they
+exist.** The owner's ruling, 2026-12-22: "refuse loudly while editions
+exist, name editions and divergence points". Amends 14.43.
+- **The rule.** FAILED_PRECONDITION, each edition's fork and its sequence
+  named, nothing erased. It holds of any parent, a named edition's stream
+  included.
+- Why: an edition reads its parent's events below its fork, so the purge
+  would erase history the edition still shows.
+- Not copying the history into the edition first, because the data a purge
+  exists to erase would live on.
+- Cost: main's "knows nothing of editions" has this one exception; the
+  lookup reads the editions' own streams, and main still records nothing.
+- **Defaults, announced and awaiting the owner:** an ended edition still
+  counts as existing; forking from a purged stream is refused
+  `ANGZARR_REASON_STREAM_PURGED`.
+- **OPEN:** the refusal's reason key and args, and the check where the
+  editions are kept in another store than the stream.
+- Consequences in the spec: `bus-interface.md` §7,
+  `edition-meta-events.md` §1, §5 and §7, `authority.md` §9. No wire change,
+  no key. Scenarios C-1469 to C-1471 (`processed_state.feature`) added;
+  none rewritten or retired.
