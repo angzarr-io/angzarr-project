@@ -156,7 +156,8 @@ coordinator refuses as malformed an answer with an event after it
 list are terminal. What follows the write is each one's own: after an
 `EditionEnded` every input to the stream is refused before business code
 (ANGZARR_REASON_EDITION_ENDED; edition-meta-events.md §2 and §4.1);
-a `StreamClosed`, once propagated, wipes its stream, which keeps only
+a `StreamClosed`, once propagated and the outputs the stream's events
+caused settled, wipes its stream, which keeps only
 one `StreamClosed` at sequence 0, never handed, and spends its root,
 every input to it then refused (ANGZARR_REASON_STREAM_PURGED;
 bus-interface.md §7). An `EditionEnded` is the same event whoever

@@ -729,15 +729,15 @@ as amended by 14.174).
    business code's, the generator's default arm answering nothing.
    There is no special delivery for it, and no `Body::Gone`: a `Body` is
    an event or a reference to one.
-2. **The wipe.** Once the purge event is propagated, the stream's data
-   is removed: every event, the purge event and any earlier tombstone,
+2. **The wipe.** Once the purge event is propagated, and every output
+   the stream's events caused is settled (below), the stream's data is
+   removed: every event, the purge event and any earlier tombstone,
    its snapshots, each reactor's kept state for it (decision 14.181) and
    its state in any cache, its command ids, the dead
-   letters about its events, the outbox entries its events below the
-   purge event caused, and every handler's position on it. The outbox
-   entries the purge event itself caused (a policy's or a process
-   manager's answer to it) are its propagation, never wiped: they are
-   relayed as any entry. One `StreamClosed` is then left at sequence 0,
+   letters about its events, and every handler's position on it. It
+   deletes no outbox entry. The entries the purge event itself caused (a
+   handler's answer to it) are its propagation: they are relayed as any
+   entry, and the wipe does not wait for them. One `StreamClosed` is then left at sequence 0,
    the stream's only record: terminal, and never handed to a handler as
    a trigger of its own, since the purge event it stands for was sent
    along before the wipe. It keeps the purge event's EventMeta (its
@@ -749,6 +749,42 @@ as amended by 14.174).
    (§7.1) carries, in its meta's causation, the triggering event (in a
    cascade, the upstream purge event) as its produced provenance's
    causation (decision 14.174).
+
+**The wipe waits for unsent outputs** (decision 14.185). Every outbox
+entry an event of the stream below the purge event caused is relayed as
+any entry, and the wipe waits until each is cleared: its destination
+answered it (a refusal, once the refusal callback's own outputs, entries
+the same event caused, are cleared too), or it was dead-lettered at its
+retry limit ([policies.md](policies.md) §5;
+[command-handling.md](command-handling.md) §3). So nothing a handler
+decided to send vanishes, a reactor's report that it cleaned up included.
+Cost, accepted: an unreachable destination delays the erasure up to the
+retry limit, 24 hours by default for a fact; for a command under a retry
+policy with no cap (§6) there is none.
+
+- **An output that gave up is kept past the wipe.** Its letter
+  (`rejected_command`, `rejected_fact`) concerns its destination's
+  stream ([dead-letters.md](dead-letters.md) §1), so it is not about the
+  purged stream's events and the wipe leaves it. The letters about them
+  are those holding them: `rejected_events`, `rejected_refusal`, and the
+  `undecodable` of an entry they caused.
+- **A suspension holds the wipe** until its resume, with no time limit:
+  it keeps the handler's entries from being relayed (§6.1). PARK and HALT
+  hold events back, not the relay (§6).
+- **A purge its own stream's event asked for** (§7.1: a reactor purging
+  its trigger's stream) is such an entry. It is answered once the purge
+  event is written, since the root is spent from then and a repeat of the
+  request finds the purge done, so the wipe never waits for itself.
+
+**OPEN, to settle when the distributed runtime resumes** (decision
+14.185): how the wipe learns that the entries are cleared, each being in
+its handler's own coordinator's store, which the purged stream's
+coordinator does not read. Either way no unsent entry is deleted. The
+options: (a) the purged stream's coordinator wipes at the next hop's
+acceptance, as below, and each handler's coordinator removes what it
+keeps of the stream once its own entries are cleared; (b) the purged
+stream's coordinator waits to be told by every handler's, a new message,
+and a wait for every handler.
 
 **Propagated means handed to the next hop** (the owner's ruling,
 decision 14.174), in the distributed system. The purge wipes as soon as
@@ -788,7 +824,9 @@ process: every subscription's position is the hub's, in its operational
 store (§8), so it can tell when each has the purge event. It wipes only
 once every event handler registered for the stream (each projector,
 policy and reactor, and each process manager through its lookup) has
-CONFIRMED the purge event: handled it, its position written past it. A
+CONFIRMED the purge event: handled it, its position written past it; and
+only once no outbox entry the stream's earlier events caused is pending
+(above), which the same store tells it. A
 parked or halted subscription holds the wipe until its letter is
 released and it is caught up through the purge event; a delivery a
 driven hub leaves owed holds it until it is handed again, at the next
@@ -798,7 +836,7 @@ refused. This holds in all three of its configurations, NATS included:
 a purge event whose publish is given up is handed at the next start, as
 any unpublished event (cross-process-delivery.md §3), and the wipe waits
 for it. Whatever drives the hub runs the wipe, in the step after the
-last confirmation; angzarr starts no thread for it.
+last confirmation or the last entry cleared; angzarr starts no thread for it.
 
 **OPEN, to settle when the distributed runtime resumes** (decision
 14.174): what the hop handoff leaves a handler that has not handled the
@@ -1249,7 +1287,8 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
 9. **When a purge wipes** (decision 14.174; §7). Distributed, once
    the next hop has durably accepted the purge event; angzarr-embedded,
    only once every event handler has confirmed it, a parked or halted
-   one included. Necessary: the hop-by-hop handoff leaves a handler not
+   one included, and every output the stream's events caused is settled
+   (decision 14.185; how the distributed wipe waits for those is OPEN). Necessary: the hop-by-hop handoff leaves a handler not
    yet past the purge event without it (OPEN until the distributed
    runtime resumes), and angzarr-embedded's hub holds every
    subscription's position in process, so it can wait for each. The

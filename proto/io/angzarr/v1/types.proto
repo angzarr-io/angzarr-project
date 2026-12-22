@@ -204,7 +204,8 @@ message EditionEnded {}
 // handler of the stream is handed it (docs/design/event-receivers.md
 // §2.2), a process manager on each of its roots holding an event the
 // stream caused (docs/design/process-managers.md §1). Once it is
-// propagated the stream is wiped, it included, and one StreamClosed is
+// propagated, and every output the stream's events caused is settled
+// (decision 14.185), the stream is wiped, it included, and one StreamClosed is
 // left at sequence 0, the stream's only record, never handed; the root is
 // spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED). A message of the spec's, so a store holding one is carried across
 // a proto generation like any other row (decision 14.130).

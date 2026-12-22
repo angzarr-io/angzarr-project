@@ -11,10 +11,11 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   events reached, a reactor) is handed it like any other event, its
   position moving past it. What a deleted stream means is the handler's
   business code; one that names no tombstone arm answers nothing for it.
-  Once the purge event is propagated the stream is WIPED: its events, the
-  purge event, its snapshots and cached state, its command ids, the dead
-  letters about its events, the outbox entries its events caused, and
-  every handler's record of it. One StreamClosed is left at sequence 0,
+  Once the purge event is propagated, and every output its events caused
+  is sent and settled or given up as a dead letter (decision 14.185), the
+  stream is WIPED: its events, the purge event, its snapshots and cached
+  state, its command ids, the dead letters about its events, and every
+  handler's record of it. One StreamClosed is left at sequence 0,
   the stream's only record, never handed to a handler. The root is the
   stream's incarnation, and a purged root is SPENT: from the purge's
   write on, every input to it is refused, and a new life is a new root.
@@ -24,7 +25,8 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
   wipes once the next hop has durably accepted the purge event, what that
   leaves a handler not yet past it OPEN until the distributed runtime
   resumes; angzarr-embedded wipes only once every event handler has
-  confirmed the purge event, a parked or halted one included. A scenario
+  confirmed the purge event, a parked or halted one included. How the
+  distributed wipe waits for unsent outputs is OPEN too. A scenario
   handing the purge event to a handler that was not running holds by the
   embedded wait.
 
@@ -171,15 +173,16 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And order "order-1" holds no event of it
 
   @C-1330
-  Scenario: A refusal recorded after a purge's wipe still hands its root the tombstone, once
+  Scenario: A refusal recorded after a purge reached its root still hands it the tombstone, once
     # Decision 14.174: a process manager writing an event caused by an
     # event of a purged (spent) stream is handed the stream's StreamClosed
     # in the same step, answered DUPLICATE where it already holds one; the
     # check keys on the root being spent, never on a sequence. A refusal's
     # event is caused by the event that caused the refused command
-    # (process-managers.md section 5), so it can arrive after the wipe.
+    # (process-managers.md section 5), so it can arrive after the purge's
+    # lookup; the wipe waits for the refused command (decision 14.185).
     Given a process manager "Fulfillment" whose root recorded an event and sent "ReserveStock" because of an event of order "order-1"
-    And order "order-1" is purged, its tombstone handed to that root by the purge's lookup, and the stream wiped
+    And order "order-1" is purged, its tombstone handed to that root by the purge's lookup, and is not yet wiped
     When the "ReserveStock" is refused and the refusal is recorded on that root
     Then the root is handed the StreamClosed of order "order-1" in the same step, and answers it DUPLICATE
     And the root holds what it decided for the purge once
@@ -349,6 +352,32 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And customer "cust-1" is purged, its purge event naming its "ErasureRequested" as its cause
     And "CustomerEraser" is handed the purge event of customer "cust-1"
     And once customer "cust-1" is wiped, nothing "CustomerEraser" kept of it remains
+
+  @C-1442
+  Scenario: A purge is not wiped before what its stream's events caused is sent
+    # Decision 14.185: nothing a handler decided to send vanishes with the
+    # stream that caused it, a report that it cleaned up least of all.
+    Given an angzarr-embedded application
+    And a reactor "CustomerEraser" that answered customer "cust-1"'s "ErasureRequested" by deleting the customer's outside record and reporting the fact "OutsideRecordDeleted" to erasure register "reg-1"
+    And erasure register "reg-1" is unreachable
+    When customer "cust-1" is purged and every event handler has confirmed its purge event
+    Then customer "cust-1" is not wiped
+    When erasure register "reg-1" becomes reachable again
+    Then erasure register "reg-1" records "OutsideRecordDeleted" once
+    And customer "cust-1" is wiped, and holds only a StreamClosed, at sequence 0
+
+  @C-1443
+  Scenario: An output given up at its retry limit no longer delays the wipe, and its dead letter outlives it
+    # Decision 14.185: the accepted cost is a delay up to the retry limit.
+    # The letter is about the register it was sent to, so the wipe of the
+    # customer leaves it to be replayed.
+    Given an angzarr-embedded application
+    And a reactor "CustomerEraser" that answered customer "cust-1"'s "ErasureRequested" by reporting the fact "OutsideRecordDeleted" to erasure register "reg-1"
+    And customer "cust-1" is purged and every event handler has confirmed its purge event
+    When erasure register "reg-1" stays unreachable past the fact's retry limit
+    Then the fact "OutsideRecordDeleted" is dead-lettered and alerted
+    And customer "cust-1" is wiped, and holds only a StreamClosed, at sequence 0
+    And the dead letter is kept, and once erasure register "reg-1" is reachable its replay records "OutsideRecordDeleted"
 
   # C-1363 (a purge for an aggregate the handler does not declare,
   # refused) is retired: no declaration gates a purge meta-event (decision

@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a purge waiting for its unsent outputs, decision 14.185. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -226,7 +226,9 @@ purge's own rules then hold ([bus-interface.md](bus-interface.md) §7).
 The tombstone is a trigger of the reactor's as any (§2), handed with the
 state its last answer on the stream left. Its step's write moves its
 position past the tombstone and stores the state it returns, and the wipe
-removes both. In angzarr-embedded the wipe waits for that write, as for
+removes both. The outputs it sent for the stream's events are settled
+before the wipe, so its report that it cleaned up is not lost (decision
+14.185). In angzarr-embedded the wipe waits for that write too, as for
 every handler's; in the distributed system it does not, and what a
 handler not yet past the purge event is left with is OPEN there. The
 root is spent from the purge's write, so any other output to the stream

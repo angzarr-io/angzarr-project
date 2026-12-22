@@ -1,6 +1,6 @@
 # Policies: translation, refusals and the transient outbox
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.185). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
@@ -268,6 +268,10 @@ position is, so a failure while relaying holds the stream's later events
 as one before the write does (decision 14.168). A destination's failure
 moves the policy past in any case (§4), so on that the relayed path and a
 step run inline agree.
+
+A purge of the trigger's stream deletes no entry: its wipe waits until
+every entry the stream's events caused is cleared
+([bus-interface.md](bus-interface.md) §7; decision 14.185).
 
 An entry whose stored bytes do not decode has no typed book to send. It
 is never relayed and never retried: it is dead-lettered as `undecodable`

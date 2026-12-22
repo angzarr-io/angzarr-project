@@ -10562,6 +10562,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.184 (the owner's ruling, 2026-12-22):** a reactor may send the purge meta-event to its trigger's own stream too; a policy and a process manager send it to another stream, as above (`bus-interface.md` §7.1).
 
+> **Amended by 14.185 (the owner's ruling, 2026-12-22):** the wipe deletes no outbox entry: it waits until each one the stream's events below the purge event caused is settled or dead-lettered at its retry limit (`bus-interface.md` §7).
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -11036,3 +11038,30 @@ meta-event sent to another stream).
   `reason-keys.md` (status, §10.13). No wire change, no key added or retired.
   Scenarios C-1436 (`reactor_delivery.feature`) and C-1437
   (`processed_state.feature`) added; none rewritten or retired.
+
+**14.185 A purge waits for the outputs its stream's events caused.** The
+owner's ruling, 2026-12-22, as relayed, not quoted. Amends 14.174 (the
+wipe took the outbox entries the stream's events caused).
+- **The rule.** The wipe waits not only for the handlers' steps but for
+  every outbox entry an event of the stream caused, until it is sent and
+  settled or dead-lettered at its retry limit. It deletes none.
+- Why: nothing a handler decided to send vanishes, a reactor's own report
+  that it cleaned up included.
+- Cost, accepted: an unreachable destination delays the erasure up to the
+  retry limit, 24 hours by default for a fact (14.149).
+- **Met with the rest of `bus-interface.md` §7.** The entries the purge
+  event itself caused are its propagation, relayed as any and not waited
+  for (14.174). A given-up output's letter concerns its destination's
+  stream (`dead-letters.md` §1), so the wipe leaves it. PARK and HALT hold
+  events back, not the relay; a suspension holds both (14.163), so the wipe
+  waits for its resume.
+  A purge a reactor asked of its trigger's own stream (14.184) is settled
+  by the purge event's write, not by the wipe.
+- **OPEN, to settle when the distributed runtime resumes:** how the wipe
+  learns that entries in the handlers' own stores are settled
+  (`bus-interface.md` §7 holds the options).
+- Consequences in the spec: `bus-interface.md` §7 and §12 item 9,
+  `policies.md` §5, `reactors.md` §4, `event-receivers.md` §2.2, `types.proto`'s StreamClosed comment.
+  No wire change, no key. Scenarios C-1442 and C-1443
+  (`processed_state.feature`) added; C-1330 rewritten: the refusal it
+  records comes before the wipe, which now waits for it.
