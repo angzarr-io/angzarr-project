@@ -9671,21 +9671,20 @@ constraints as relayed on 2026-12-16, not quoted.
   tables) answers every stream unset and is handed each from its start
   at the next ask: angzarr holds nothing that says otherwise.
 - **The open questions, ruled.** The owner's answers of 2026-12-20, as
-  relayed, not quoted; Q1's of 2026-12-17 is the amendment below.
+  relayed, not quoted; Q1's of 2026-12-17, confirmed 2026-12-22.
   - **Q1. Moving past an event angzarr cannot pass** (SKIP, a run that
     does not decode, a destination's failure: 14.163 moves a receiver
     past the event, and angzarr holds no position to write for a
     self-positioned projector). Ruled (c) on 2026-12-17 (the amendment
-    below): the coordinator tells the projector, `ProjectorService.Advance`,
-    from the position it read, and the projector records the event as
-    applied, its view unchanged. The answer of 2026-12-20 gives (a), a
-    book with no pages and `next_sequence` past the event, which the
-    projector records as any book, no wire change. The two disagree, and
-    the spec keeps (c), which is on the wire and which
-    `IngesterService.Advance` mirrors (14.173): OPEN for the owner. The
-    outcome is one either way: the projector holds the stream past the
-    event, its view unchanged, and the next event is handed next (C-1288,
-    C-1430). Why (c): a book with no pages cannot be told from a run the
+    below) and confirmed on 2026-12-22: the coordinator tells the
+    projector, `ProjectorService.Advance`, from the position it read, and
+    the projector records the event as applied, its view unchanged. The
+    projector holds the stream past the event and the next event is
+    handed next (C-1288, C-1430). Cost: one more call to answer, by the
+    step `Project`'s own transaction already takes (move the position
+    from the one held to the new one), without the view. Not (a), a book
+    with no pages and `next_sequence` past the event, no wire change.
+    Why (c): a book with no pages cannot be told from a run the
     projector applied, so a projector that dedupes by its position can
     neither tell "moved past" from "handed" nor refuse a pass from a
     position it is not at (the amendment's reason). Not (b), refusing
