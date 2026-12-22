@@ -983,8 +983,9 @@ enum AngzarrReason {
   // Raised by a reactor's coordinator.
   // A reactor (`component`) answered ReactorService.Verdict with verdicts
   // that are not one per event of its book (one for a refusal), with one
-  // unspecified, with a DELIVER before a SKIP, or with an output caused by
-  // an event not SKIPped (`verdict`, the values it answered, as text). Its
+  // unspecified, with a DELIVER before a SKIP, with an output caused by an
+  // event not SKIPped, or with a state and nothing SKIPped (`verdict`, the
+  // values it answered, as text). Its
   // bug: nothing is guessed, no effect is run, and its trigger follows its
   // failure setting. docs/design/reason-keys.md §10.77;
   // docs/design/reactors.md §3 (decisions 14.173 and 14.174).

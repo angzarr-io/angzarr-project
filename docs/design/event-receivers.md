@@ -346,7 +346,8 @@ leaves the letter as it was:
   receiver   the letter's component runs, with its kind
              (ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN, §7 of
              dead-letters.md);
-  kind       the receiver is a policy or a process manager, or a projector
+    kind       the receiver is a policy, a process manager or a reactor,
+             or a projector
              whose descriptor declares accepts_resequenced
              (ProjectorDecl.accepts_resequenced, copied into
              ProjectorDescriptor); a projector that does not is
@@ -396,6 +397,14 @@ mode, and the generator refuses a mode on a process manager (decision
              current state by the same path. Its outputs and the
              replay's record are one outbox write; the position is not
              written.
+    reactor    its verdict first, on the letter's event (or, for a
+             rejected_refusal, on the refusal), then on DELIVER its React
+             (or ReactToRefusal), each handed the kept state as it is now
+             (reactors.md §6 and §7). The state it returns, its outputs,
+             their ids as the first attempt's, and the replay's record
+             are one write, landing only if the state is still the one it
+             was handed, and otherwise done again on the new one, verdict
+             first; the position is not written.
   projector  declaring accepts_resequenced: Project, handed a book of the
              letter's event alone with ProjectRequest.resequenced set.
              The projector owns its read model and its state, which the
@@ -528,7 +537,9 @@ ReactorService.React with the events it DELIVERs as its book, with their
 keys, and the outputs the verdict carried for the events it SKIPs. A
 reactor that declares a state is handed its kept state for the stream
 with every call, the verdict's included, and React returns its new
-state, written in the step's write with the position and the outputs
+state, as a verdict that SKIPs may, written in the step's write with the
+position and the outputs, on condition that the state is still the
+version the step was handed
 ([reactors.md](reactors.md) §6; decision 14.181). The
 verdict is one step: the coordinator answers it DELIVER itself, for every
 event, in place of ReactorService.Verdict,

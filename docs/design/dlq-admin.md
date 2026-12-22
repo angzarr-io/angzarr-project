@@ -160,7 +160,8 @@ serving it, as that serve hands an event (decision 14.167;
 component's position (written under SKIP, or after an outbox write) is
 never handed back at its sequence: the replay is resequenced, validated
 against the component's current state and reattempted on it, the
-position untouched: a policy's and a process manager's, and a
+position untouched: a policy's, a process manager's and a reactor's
+(decision 14.190), and a
 projector's that declares accepts_resequenced; one that does not is
 recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept.
 Every resequenced replay is recorded, and answered, with the warning
@@ -199,9 +200,11 @@ suspension is resumed, ahead of the stream's waiting events, and its
 outcome recorded then. A delete of it is done at once.
 
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
-one policy or process manager that failed
+one policy, process manager or reactor that failed
 (AngzarrDeadLetter.source_component), a policy's through its
-ReactToRefusal, handed the RefusedCommand as it was, and a process
+ReactToRefusal, handed the RefusedCommand as it was, a reactor's through
+its verdict and then its ReactToRefusal, handed the kept state as it is
+now ([reactors.md](reactors.md) §7; decision 14.190), and a process
 manager's recorded again as the fact RecordRefusal, its instance's stream
 loaded afresh by the aggregate pipeline (decision 14.168;
 [process-managers.md](process-managers.md) §5): the callback that failed

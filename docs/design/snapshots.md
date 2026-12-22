@@ -134,7 +134,8 @@ the coordinator stores it as a Snapshot, apart from the snapshots of
 aggregates and process managers (decision 14.181):
 
 - **The message.** A Snapshot: `state` what the reactor's last answer on
-  the stream returned (ReactorResponse.state), `sequence` the last event
+  the stream returned (ReactorResponse.state, or VerdictResponse.state
+  where a SKIP returned one), `sequence` the last event
   of the stream the reactor handled, `rules_version` that answer's,
   stamped by the coordinator.
 - **Where it is stored.** Apart from the snapshots of §2, sharing the
@@ -148,13 +149,18 @@ aggregates and process managers (decision 14.181):
   the reactor's position and outbox, because a transaction across
   attached files is not crash-atomic in WAL mode.
 - **When it is written.** On every answer of React and ReactToRefusal,
-  in the step's one write with the reactor's position and its outbox
+  and of a SKIP verdict that returns a state (decision 14.190), in the step's one write with the reactor's position and its outbox
   entries ([event-receivers.md](event-receivers.md) §2, step 7): the
   storage policy does not apply, since no fold rebuilds the state and a
   state written apart from its position would disagree with it after a
   crash. A state the store refuses for its size is the reactor's bug,
   fatal and not retried (decision 14.189): the step fails, and its failure
   setting says what follows. The newest is kept; nothing older is.
+- **What it replaces.** Only the version the step was handed: the store
+  keeps a counter beside each reactor's state, on no message, and refuses
+  the whole write if the state has been replaced since; the step is then
+  done again on the new one ([reactors.md](reactors.md) §6; decision
+  14.190).
 - **When it is offered.** With each call on the stream
   (ReactorTrigger.state, ReactorRefusal.state), upcast as stored, whatever
   rules version wrote it: check 2 of §3 does not apply, since it discards

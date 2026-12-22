@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a purge waiting for its unsent outputs, decision 14.185. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, one live copy the host's to ensure, and the replay of its letters, decision 14.190; a purge waiting for its unsent outputs, decision 14.185. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -123,14 +123,16 @@ for a refusal). A value has two forms:
   DELIVER   run the effect for the event: React (or ReactToRefusal) is
             called with it, and its outputs sent
   SKIP      the effect for the event is already applied: it is not run;
-            the event is handled, and the outputs VerdictResponse carries
-            for it are sent with their usual keys (§4)
+            the event is handled, the outputs VerdictResponse carries
+            for it are sent with their usual keys (§4), and the state it
+            carries, if any, replaces the kept one (§6)
 ```
 
 **A book's verdicts.** Any SKIPs come first, then any DELIVERs: a book's
 effect is applied in stream order, so the events already applied are a
 leading run. The coordinator sends the outputs carried for the skipped
-events, hands React the delivered events as its book, and writes both
+events, hands React the delivered events as its book, with the state the
+verdict returned where it returned one, and writes both
 answers' outputs with the position past the book in the one write. So a
 crash part-way through a book's effect resumes where the outside system
 says it stopped. All SKIP runs no effect; all DELIVER runs it on the
@@ -153,7 +155,17 @@ the outside system), SKIP for at most once. Nothing is guessed silently:
   caused by an event not skipped, is the reactor's bug: INTERNAL
   ANGZARR_REASON_REACTOR_VERDICT_INVALID, no effect run, the trigger
   dead-lettered under the failure setting.
+- A state returned with nothing SKIPped is the same bug: a state is what
+  a SKIP found, and React returns its own.
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
+
+**A SKIP may return state** (`VerdictResponse.state`; decision 14.190).
+Reactors deal with nondeterministic external systems: what a verdict
+finds outside may be an error, or a change someone else made, that the
+reactor must remember although it runs no effect (a booking moved to
+another carrier, a charge already refunded). So a verdict that SKIPs may
+return the reactor's new kept state beside its outputs. It is optional,
+unlike React's: left unset, the kept state stays as it is.
 
 **The verdict is one step, whoever answers it.** The delivery path has
 one verdict step and one path after it. Which answers the step is the
@@ -291,19 +303,28 @@ state of angzarr's.
   are two keys, and one stream's state is never handed for another's
   trigger. Within a stream, a refusal is handled in its trigger's
   stream's turn, never at once with a delivery on that stream: each reads
-  and replaces the same state, so running both at once would lose one's
-  change.
+  and replaces the same state.
+- **Checked before it is replaced** (decision 14.190). The coordinator
+  keeps a counter with each kept state, raised by every write that
+  replaces it, and a step's write lands only if the state is still the
+  version the step read; otherwise it lands nothing, and the step is done
+  again from the start on the new state, its verdict first. This covers
+  the write of a refusal's answer and of a replay's, which move no
+  position, so that no condition on the position guards them. The counter
+  is the store's: it is on no message, and the reactor never sees it. No
+  effect is undone by it (one live copy, below).
 - **Written with the position.** The coordinator writes the returned
   state in the step's one write ([event-receivers.md](event-receivers.md)
   §2, step 7), with the reactor's position past the book and its
   outputs' outbox entries; for ReactToRefusal, in the write that records
   its outputs and clears the refused command's entry
-  ([policies.md](policies.md) §5). So the state, the position and the
-  outbox never disagree after a crash: a trigger handed again is handed
-  the state as it stood before it. A book whose every event the verdict
-  SKIPs runs no effect, and its write moves the position with the state
-  unchanged: a verdict returns no state, so a SKIP leaves the kept one as
-  it is.
+  ([policies.md](policies.md) §5). So a crash leaves the state, the position and the outputs as one
+  step left them, and a trigger handed again is handed the last state
+  stored. That may be later than the trigger's first delivery: a refusal's
+  answer or a replay's replaces the state and moves no position. A book
+  whose every event the verdict SKIPs runs no effect, and its write moves
+  the position with the state the verdict returned, or, returning none,
+  with the kept one unchanged (§3).
 - **Stored as a Snapshot, apart from the aggregates' and process
   managers' snapshots** ([snapshots.md](snapshots.md) §6): one per
   (reactor, source stream), its sequence the last event of the stream the
@@ -320,7 +341,8 @@ state of angzarr's.
   is run, and the trigger follows its failure setting. It is never handed
   as no state. So a reactor must read the state its older releases wrote,
   or ship an upcaster for it.
-- **Its answer's state is checked** as an aggregate's: of a type other
+- **Its answer's state is checked** as an aggregate's, a SKIP verdict's
+  included: of a type other
   than the registered one, the reactor's bug
   `ANGZARR_REASON_STATE_TYPE_MISMATCH`, under its failure setting, nothing
   written. An answer of React or ReactToRefusal with its state unset, from
@@ -335,6 +357,24 @@ state of angzarr's.
   [component-descriptors.md](component-descriptors.md) §4).
 - **A purge takes it.** A purge's wipe removes every reactor's kept state
   for the stream, with every handler's position on it ([bus-interface.md](bus-interface.md) §7).
+
+**One live copy is the host's to ensure** (decision 14.190). The check on
+the state protects the state, NOT the outside effect. Two live copies of
+one reactor, handed the same trigger, both take their verdict and both
+run the effect before either writes; one write is then refused, its state
+and outputs lost to the other's, but both effects have happened. angzarr
+cannot take an effect back, and does not know that a second copy lives.
+
+So a reactor that must have ONE live copy (it owns a process, a device, a
+connection with one permitted holder) relies on its host: **the hosting
+system MUST ensure that a second copy never starts while the first
+lives**, by holding a lock of its own before it starts the reactor and
+keeping it until the reactor has stopped. angzarr offers no declaration
+and no lease for it. Not a lease of angzarr's, because a lease can expire
+under a copy that is only slow, which leaves two; the host sees the
+process and the outside system, and can fence both. A reactor whose
+effects tolerate running twice (an idempotency key passed outside, §2)
+needs no such lock.
 
 **Private caches.** Beside its kept state, a reactor may keep private
 in-memory state (a cache, a connection's session). It is its own: never
@@ -358,6 +398,16 @@ SKIP letters the trigger and moves past; PARK, the default, parks the
 trigger's stream; HALT stops the reactor. A trigger that does not decode
 moves past under every setting. A destination's failure moves it past
 whatever its setting, as for a policy (policies.md §4).
+
+**Its letters can be replayed** (decision 14.190), a refusal's included,
+by [event-receivers.md](event-receivers.md) §4 and §4.1. One whose event
+is below its position is resequenced: the verdict is asked first, as
+before every effect, and on DELIVER the effect runs, handed the kept state
+as it is NOW, never as it was when the letter was written. The state it
+returns is stored, its outputs are sent under their usual ids, and the
+position is unchanged. The replay carries the resequenced warning, as any
+handler's does. A reactor declared idempotent runs its effect on every
+replay.
 
 Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no
 state of their own; a reactor here keeps state only by declaring it) and

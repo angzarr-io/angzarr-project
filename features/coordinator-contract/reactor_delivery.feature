@@ -178,10 +178,10 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
 
   @reactor_delivery
   @C-1412
-  Scenario: After a crash between an effect and its record, the state handed again matches the position
+  Scenario: After a crash between an effect and its record, the trigger is handed again with the state last stored
     # Decision 14.181: the state is written with the position and the
-    # outbox entries, all or none, so a redelivered trigger is handed the
-    # state as it stood before that trigger, never one ahead of it.
+    # outputs, all or none, so nothing of the unrecorded answer is handed
+    # back as if it had been.
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
     And the order recorded "OrderAmended" at sequence 4
@@ -302,11 +302,80 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
 
   @reactor_delivery
   @C-1441
-  Scenario: A SKIP leaves the kept state as it is
-    # Decision 14.181: a verdict returns no state, and that is no bug.
+  Scenario: A SKIP that returns no state leaves the kept one as it is
+    # Decision 14.190: a SKIP's state is optional; leaving it out is no bug,
+    # as it is for an effect's answer (C-1440).
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
     And the order recorded "OrderAmended" at sequence 4
-    When "ShipmentBooker" answers SKIP for the order's "OrderAmended"
+    When "ShipmentBooker" answers SKIP for the order's "OrderAmended", with no state
+
     Then the trigger is handled: "ShipmentBooker" is past sequence 4 of the order
     And its state for the order still names carrier "Swift"
+
+  @reactor_delivery
+  @C-1460
+  Scenario: A SKIP that returns a state replaces the kept one, no effect run
+    # Decision 14.190: reactors deal with nondeterministic external
+    # systems, so a verdict that runs nothing may still find a change made
+    # outside that the reactor must remember.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And the booking has since been moved outside to carrier "Heron"
+    And the order recorded "OrderAmended" at sequence 4
+    When "ShipmentBooker" answers SKIP for the order's "OrderAmended", with a state naming carrier "Heron"
+    Then no carrier booking is made
+    And the trigger is handled: "ShipmentBooker" is past sequence 4 of the order
+    And its state for the order names carrier "Heron"
+
+  @reactor_delivery
+  @C-1461
+  Scenario: A verdict that returns a state and skips nothing is the reactor's bug
+    # Decision 14.190: the effect returns the state it leaves; two answers
+    # for one trigger would leave no saying which stands.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    When "ShipmentBooker" answers DELIVER for the order's "OrderPlaced", with a state
+    Then no carrier booking is made
+    And the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID
+    And no state is kept for the order
+
+  @reactor_delivery
+  @C-1462
+  Scenario Outline: An answer made on a state replaced meanwhile is not stored over it
+    # Decision 14.190: a refusal's answer and a replay's move no position,
+    # so only the state itself can tell that another answer landed first.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" was handed <input> with its state for the order naming carrier "Swift"
+    And that state was replaced by one naming carrier "Heron" before it answered
+    When "ShipmentBooker" answers with a state of its own
+    Then nothing of that answer is stored or sent
+    And "ShipmentBooker" is asked for its verdict on it again, with the state naming carrier "Heron"
+
+    Examples:
+      | input                                   |
+      | the order's "OrderAmended"              |
+      | a refusal of a command it sent          |
+      | the replay of one of its letters        |
+
+  # ---------------------------------------------------------------
+  # Replays of a reactor's letters (decision 14.190)
+  # ---------------------------------------------------------------
+
+  @reactor_delivery
+  @C-1463
+  Scenario Outline: A letter of a reactor is replayed on its current state, its verdict first
+    # Decision 14.190: the outside system has moved on since the letter,
+    # so the reactor judges it again and remembers what it does now.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" failed on <input> of the order, which was dead-lettered
+    And "ShipmentBooker" has since handled later events of the order, its state naming carrier "Heron"
+    When the operator replays the letter
+    Then "ShipmentBooker" is asked for its verdict on it with the state naming carrier "Heron", and answers DELIVER
+    And its effect runs, and the state it returns is its state for the order
+    And its position on the order is unchanged
+    And the replay is recorded applied, with the warning that it ran out of order
+
+    Examples:
+      | input                          |
+      | an event                       |
+      | a refusal of a command it sent |

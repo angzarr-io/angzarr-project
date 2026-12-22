@@ -9359,6 +9359,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.186 (the owner's rulings, 2026-12-22):** the receiver's coordinator may be given a start time, and a remote receiver is fed by the same path (`event-receivers.md` §1.1; `bus-interface.md` §16.10).
 
+> **Amended by 14.190 (the owner's rulings, 2026-12-22):** a resequenced replay is a reactor's too, on its kept state as it is now.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -10109,6 +10111,8 @@ recommendation applied.
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** "Private state" above holds for a reactor's in-memory caches only. A reactor may keep state of angzarr's by declaring it (`ReactorDecl.state`): handed with each call, the verdict's included, returned with React's and ReactToRefusal's answers (`ReactorResponse`), one per source stream, stored as a snapshot in the write that moves its position and records its outbox entries (`reactors.md` §6).
 
 > **Amended by 14.184 (the owner's ruling, 2026-12-22):** a reactor's outputs are checked as a policy's but for 14.71's rule: they may name the trigger's own stream (`reactors.md` §4).
+
+> **Amended by 14.190 (the owner's rulings, 2026-12-22):** a SKIP verdict may return a state beside its outputs, and a reactor's letters are replayed, refusal letters included. A reactor that must have one live copy relies on its host.
 
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
@@ -10965,6 +10969,8 @@ takes).
   description and the coordinator contract's README following; C-1295
   (rebuilding private state) unchanged; none rewritten or retired.
 
+> **Amended by 14.190 (the owner's rulings, 2026-12-22):** "a verdict returns no state" is replaced: a SKIP may return one (`VerdictResponse.state`, 3), optional. A kept state is replaced only if it is still the version the step was handed, the refusal write included.
+
 **14.182 What a purge reached is an RPC of the admin application.** The
 owner's ruling, 2026-12-20, on the service 14.174 left OPEN for the query
 "what did this purge reach?": it is an RPC on the admin application
@@ -11234,3 +11240,40 @@ owner's choice, 2026-12-22. Amends 14.183.
 - Consequences in the spec: `health.md` §5, `snapshots.md` §2 and §6,
   `event-receivers.md` §3. No wire change, no key. Scenario C-1456
   (`handler_failure.feature`) added; none rewritten or retired.
+
+**14.190 A reactor's state: a SKIP may return it, it is checked before it
+is replaced, and one live copy is the host's to ensure.** The owner's
+rulings, 2026-12-22. Amends 14.168, 14.173 and 14.181.
+- **SKIP may return state** (chosen): one optional field beside the
+  outputs; absent, the state stays. "document why. reactors deal with
+  nondeterministic external systems. sometimes skip/no execution may pick
+  up on erroneous or external changes".
+  - Optional where React's is required, because most SKIPs learn nothing,
+    and a missing state must not be read as an empty one.
+  - The writer's consequences: when a book's SKIPs are followed by
+    DELIVERs, React is handed the state the verdict returned; a state with
+    nothing SKIPped is `ANGZARR_REASON_REACTOR_VERDICT_INVALID`.
+- **State is checked before it is replaced.** A counter, a write failing if
+  the state is not the version read, then redone on the new state. It
+  covers the refusal write, which moves no position.
+  - Not the position alone, because a refusal's answer and a replay's
+    replace the state and leave the position as it was.
+- **Single-actor reactors.** "hosting system ensures, but it needs to be
+  documented". The check protects the state, not the outside effect: two
+  live copies both run the effect before either write is refused. A
+  reactor that must have one live copy relies on its host, which holds its
+  own lock before starting it. angzarr has no declaration or lease for it.
+- **A reactor's letter can be replayed**, refusal letters included
+  (chosen): asked its verdict first, then run on its current state; the
+  state it returns is saved, the position unchanged.
+- Cost, accepted: a step redone after a lost state check has run its
+  effect once already; its verdict is what keeps it from running twice.
+- Aligns with: Temporal's activities, retried on new input and never
+  undone; Kubernetes controllers, whose `resourceVersion` refuses a write
+  made on a stale read.
+- Consequences in the spec: `reactor.proto` (`VerdictResponse.state`, 3,
+  additive; comments), `reactors.md` §3, §6 and §7, `event-receivers.md`
+  §4.1 and §6.4, `snapshots.md` §6, `dead-letters.md` §2 and §7,
+  `dlq-admin.md` §4, key 116's comment and `reason-keys.md` §10.77. No key.
+  Scenarios C-1460 to C-1463 (`reactor_delivery.feature`) added; C-1412 and
+  C-1441 rewritten.

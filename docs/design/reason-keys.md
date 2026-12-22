@@ -1044,8 +1044,9 @@ conflict: the stream is left owed and the fault reported. Answered to
 
 A reactor (`component`) answered ReactorService.Verdict with verdicts
 that are not one per event of its book (one for a refusal), with one
-unset (REACTOR_VERDICT_UNSPECIFIED), with a DELIVER before a SKIP, or
-with an output caused by an event it did not SKIP (`verdict`, the values
+unset (REACTOR_VERDICT_UNSPECIFIED), with a DELIVER before a SKIP,
+with an output caused by an event it did not SKIP, or with a state and
+nothing SKIPped (`verdict`, the values
 it answered, as text; [reactors.md](reactors.md) §3; decision 14.174).
 INTERNAL: the reactor's bug. Nothing is guessed: no effect is run,
 and the trigger is dead-lettered and follows the reactor's failure

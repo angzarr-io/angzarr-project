@@ -73,8 +73,8 @@ bare.
                           step 2) and its provenance as sent, a client's
                           Handling included.
   rejected_events         the book of events an event handler failed on
-                          (a policy's, a process manager's or a
-                          projector's).
+                          (a policy's, a process manager's, a
+                          reactor's or a projector's).
   rejected_fact           a fact an event handler sent that could not be
                           recorded within its bound: the ReferenceBook as
                           sent, its fact_id and produced provenance kept
@@ -89,8 +89,8 @@ bare.
                           handed, the trigger's book, the refused command
                           as sent and the typed refusal, and for a process
                           manager its instance's stream (decision 14.151).
-                          Its source_component is the policy or the
-                          process manager.
+                          Its source_component is the policy, the
+                          process manager or the reactor.
   undecodable             an outbox entry (a command or fact a policy or
                           process manager produced, held until relayed;
                           policies.md §5) whose bytes do not decode
@@ -245,12 +245,14 @@ the original did apply after all.
                           that fails again ends the replay FAILED, its
                           key the why, and the entry stays (decision
                           14.147).
-  rejected_refusal        re-delivered to the one policy or process manager
-                          that failed (source_component) through its
+  rejected_refusal        re-delivered to the one policy, process manager
+                          or reactor that failed (source_component) through its
                           ReactToRefusal, handed the RefusedCommand as it
                           was (a process manager's recorded again as the
                           fact RecordRefusal, its instance's stream loaded
-                          afresh; decision 14.168), so the callback that
+                          afresh; decision 14.168; a reactor's verdicted
+                          first and handed its kept state as it is now;
+                          decision 14.190), so the callback that
                           failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
                           so a replay sends nothing twice. One whose
@@ -276,8 +278,8 @@ destination deduplicates the resend by its id as well. A letter whose
 event is below its receiver's position (written under SKIP, or after an
 outbox write) is never handed back at its sequence: its replay is
 RESEQUENCED, validated against the receiver's current state and
-reattempted on it, a policy's, a process manager's and a projector's
-that declares accepts_resequenced; any other projector's is recorded
+reattempted on it, a policy's, a process manager's, a reactor's and a
+projector's that declares accepts_resequenced; any other projector's is recorded
 FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE. Each carries the warning
 REPLAY_WARNING_RESEQUENCED, and one whose stream another letter parks is
 held PENDING until that stream is released
