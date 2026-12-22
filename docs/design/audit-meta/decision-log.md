@@ -4929,6 +4929,8 @@ a policy never addresses its trigger's exact stream").
 
 > **Amended by 14.184 (the owner's ruling, 2026-12-22):** the rule is a policy's alone: a reactor, whose outputs 14.173 has checked as a policy's, may send commands and facts to its trigger's own stream.
 
+> **Clarified (2026-12-22):** the rule is React's. A refusal callback's command or fact may name the trigger's own stream, since a compensation is a fact of the source aggregate addressed to the trigger's root (`policies.md` §3; C-0608); its purge meta-event may not (14.174).
+
 **14.72 A fact its business process answers with a rejection is
 dead-lettered.** Ruled by the owner, 2026-11-02, on the escalation of
 14.69's implementation ("2 should dead-letter"), overturning that
