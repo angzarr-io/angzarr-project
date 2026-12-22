@@ -10852,9 +10852,10 @@ takes).
 - **OPEN, a refusal against a delivery on the same stream.** Both write
   the stream's state; taken, a refusal is handled in its trigger's
   stream's turn, never at once with a delivery on it.
-- **OPEN, crypto-shredding** (14.178, not on this branch): the state is a
-  snapshot of the source stream, so whatever a shred does to that
-  stream's snapshots it does to the state; nothing more is said here.
+- **OPEN, crypto-shredding** (14.178, not on this branch): the state is
+  derived from the source stream's events but stored apart from that
+  stream's snapshots, so what a shred does to those does not of itself
+  reach it; what a shred does to a reactor's kept state is the owner's.
 - Cost: every client library, the generator and every runtime carry a
   reactor's state in and out, and answer `ReactorResponse` where they
   answered `ReactResponse` for a reactor (a wire break of the reactor
