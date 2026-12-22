@@ -524,7 +524,7 @@ A command's handler answered refused with a refusal (`refusal_type`) that the co
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
-An event handler (`component`, a policy or a process manager) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
+An event handler (`component`, a policy, a process manager or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), the purge meta-event excepted, which no sends lists ([bus-interface.md](bus-interface.md) §7.1): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
 ### 10.23 `ANGZARR_REASON_SPLIT_INCOMPLETE`
 
@@ -552,11 +552,11 @@ ListDeadLetters given a filter or page token (`field`, "filter" or "page_token")
 
 ### 10.29 `ANGZARR_REASON_EDITION_ENDED`
 
-An input to a stream (`stream`) whose EditionEnded is written in its edition (`edition`, empty for main): its edition was ended, or the stream alone, main's included ([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3). A process manager's trigger whose own root it ended is dead-lettered as rejected_events with it, the PM's failure setting following ([process-managers.md](process-managers.md) §3; decision 14.177).
+An input, but a purge ([edition-meta-events.md](edition-meta-events.md) §4), to a stream (`stream`) whose EditionEnded is written in its edition (`edition`, empty for main): its edition was ended, or the stream alone, main's included ([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3). A process manager's trigger whose own root it ended is dead-lettered as rejected_events with it, the PM's failure setting following ([process-managers.md](process-managers.md) §3; decision 14.177).
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy or a process manager) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and each of its own events names its cause in that book too (Accepted.causes, one per event; decision 14.174): a cause unset or not in the book, or causes not one per event, is this key; an aggregate, handed no book, answering any cause is this key as well. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
+An event handler (`component`, a policy, a process manager or a reactor) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and each of its own events names its cause in that book too (Accepted.causes, one per event; decision 14.174): a cause unset or not in the book, or causes not one per event, is this key; an aggregate, handed no book, answering any cause is this key as well. For causes not one per event `sequence` is empty, there being no one page to name; for an aggregate `stream` and `sequence` both are. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
@@ -1065,8 +1065,9 @@ be declared and the answer still be malformed by its order. Decision
 
 ### 10.79 `ANGZARR_REASON_STREAM_PURGED`
 
-Any input to a purged stream (`stream`), with an expected sequence or
-without: its root is spent, its only event the terminal `StreamClosed`,
+Any input but a purge, which finds the root done and writes nothing
+([bus-interface.md](bus-interface.md) §7.1), to a purged stream
+(`stream`), with an expected sequence or without: its root is spent, its only event the terminal `StreamClosed`,
 from the purge's write on, before the wipe and after it
 ([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
 load, before business code and before the expected sequence, which plays

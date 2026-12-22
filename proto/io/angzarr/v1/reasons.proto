@@ -382,7 +382,7 @@ enum AngzarrReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
-  // An input to a stream (`stream`) that has ended in its edition
+  // An input but a purge to a stream (`stream`) that has ended in its edition
   // (`edition`, empty for main): its edition ended, or the stream alone
   // (decision 14.177). docs/design/reason-keys.md §10.29.
   ANGZARR_REASON_EDITION_ENDED = 45 [(reason) = {
@@ -1001,7 +1001,7 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // An input to a purged stream (`stream`), its root spent, with an
+  // An input but a purge to a purged stream (`stream`), its root spent, with an
   // expected sequence or without: checked before the expected sequence
   // (decision 14.174). docs/design/reason-keys.md §10.79;
   // docs/design/bus-interface.md §7.

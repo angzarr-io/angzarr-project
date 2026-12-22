@@ -1,8 +1,8 @@
 # Coordinator-contract feature: edition propagation across cross-aggregate
 # emissions. When a policy reacts to an event in edition X, its
 # coordinator stamps edition X onto every output it addresses (a policy's
-# commands and facts, and its refusal facts): an Output carries only a root
-# and a payload, so a policy cannot name an edition (decision 14.78). A
+# commands and facts, and its refusal callback's), over whatever edition
+# the output's Cover names (decision 14.179). A
 # process manager's events land in its input's edition, like any aggregate's;
 # a handler answers payloads only, so it cannot name a cover either.
 #
@@ -54,9 +54,9 @@ Feature: Edition propagation across cross-aggregate emissions
     Then the delivered fact's cover has edition "speculative"
 
   # C-0140 (a policy's command naming another edition than its trigger's
-  # refused) is retired: an Output holds only a root and a payload, so a
-  # policy cannot name an edition; its coordinator stamps the trigger's
-  # (decision 14.78; docs/design/policies.md §6).
+  # refused) is retired: an edition an Output's Cover names is not refused
+  # but replaced, its coordinator stamping the trigger's (C-1364; decision
+  # 14.179; docs/design/policies.md §2).
 
   @C-0141
   Scenario: Policy propagates main-timeline (empty) edition unchanged

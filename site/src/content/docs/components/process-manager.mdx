@@ -165,7 +165,7 @@ A PM declares which event types are **starting** events, by name (`ProcessManage
 # The PM records what happened and sends the next step.
 def on_hand_complete(event: HandComplete, state: WorkflowState):
     return [PotAwarded(player_root=event.winner_root, amount=event.pot)], [
-        Output(root=event.winner_root,
+        Output(cover=Cover(root=event.winner_root),
                command=TransferChips(amount=event.pot)),
     ]
 ```

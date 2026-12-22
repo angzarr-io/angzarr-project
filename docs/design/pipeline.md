@@ -127,7 +127,9 @@ FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An input to a purged
 business code and before its conflict mode is judged
 ([bus-interface.md](bus-interface.md) §7): FAILED_PRECONDITION
 `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence or without, the
-expected sequence never judged (§5). An input of a rooted
+expected sequence never judged (§5). A purge is neither refusal's: it
+purges an ended stream, and finds a spent root done, writing nothing
+([bus-interface.md](bus-interface.md) §7.1). An input of a rooted
 type addressed to another stream than its root field names is malformed
 too, INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4,
 since only the upcast payload can be read: a caller is answered it, and a

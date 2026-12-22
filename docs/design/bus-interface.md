@@ -899,8 +899,8 @@ purge of a spent unwiped root publishing it again, or the operator's
 remedy.
 
 The root is the stream's incarnation, and a purged root is SPENT. From
-the purge's write on, before and after the wipe, every input to it is
-refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load,
+the purge's write on, before and after the wipe, every input to it but
+another purge (below) is refused FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load,
 before business code and before the expected sequence is judged, so an
 input with an expected sequence and one without (sequence-finding) are
 refused alike, the sequence playing no part ([pipeline.md](pipeline.md)

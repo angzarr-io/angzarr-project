@@ -66,8 +66,8 @@ edition created should be an error").
 - The same rule refuses an input in an edition that was never created:
   no stream of it holds an `EditionCreated`.
 
-An input in X (main included, §4.1) to a stream whose `EditionEnded` is
-written is answered
+An input in X (main included, §4.1), but a purge (§4), to a stream whose
+`EditionEnded` is written is answered
 FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED` (args `stream`,
 `edition`), checked per stream when it is loaded, before business code
 (the owner's ruling Q4, 2026-12-09). A client is answered it; an event
@@ -85,11 +85,14 @@ edition no stream is forked in is refused NOT_FOUND.
 A meta-event is a real event, appended to a stream and stamped like any
 other, but the framework's, not an aggregate's. It is told apart by TYPE: an
 EventPage's body is `oneof { google.protobuf.Any event; MetaEvent
-meta_event }` (decision 14.106). There are two: `EditionCreated`, a
+meta_event }` (decision 14.106). The `meta_event` arm has two:
+`EditionCreated`, a
 fork's first event (decision 14.107), and `EditionEnded`, the last event
 of an ended stream, in its edition, main included: a fork's when its
 edition ends (decision 14.129), or any one stream's when that stream is
-ended (§4.1; decision 14.177).
+ended (§4.1; decision 14.177). A purge's `StreamClosed`
+([bus-interface.md](bus-interface.md) §7) is the framework's too, told by
+its type in the `event` arm.
 
 - Stores act on the `meta_event` arm: a store reads an edition stream
   through its `EditionCreated`, and `ListEditions` and `EndEdition`
@@ -99,9 +102,10 @@ ended (§4.1; decision 14.177).
   decision 14.174): every event handler following the stream is handed
   it, in the page's `meta_event` arm, and it is how they learn the
   stream is over in its edition. An aggregate's fold never sees either.
-- No input carries one: a CommandPage has no meta arm, so a command whose
-  payload happens to be an `EditionCreated` is an ordinary command of an
-  unknown type.
+- No input carries either: a CommandPage has no meta arm, so a command
+  whose payload happens to be an `EditionCreated` is an ordinary command of
+  an unknown type. A purge request does carry a `StreamClosed`, as its
+  command ([bus-interface.md](bus-interface.md) §7.1).
 
 ## 4. Ending by enumeration
 
@@ -124,7 +128,9 @@ calls again.
 
 Purging an ended edition's stream is allowed in the build variants that
 have purge (the `purge` feature; decision 14.144): an ended stream is
-purged as any stream is, and its `EditionEnded` is no bar to it. The
+purged as any stream is, by the host's call or by a purge an
+event handler sends ([bus-interface.md](bus-interface.md) §7.1), and its
+`EditionEnded` is no bar to it. The
 default build has no purge.
 
 ### 4.1 Ending one stream
@@ -132,7 +138,8 @@ default build has no purge.
 Main is an edition: the unnamed one, Cover.edition unset (§6). Any one
 stream may be ENDED in its edition, main included (decision 14.177): one
 `EditionEnded` is appended to that stream at its next sequence, every
-event kept. Every later input to it is refused FAILED_PRECONDITION
+event kept. Every later input to it but a purge (§4) is refused
+FAILED_PRECONDITION
 `ANGZARR_REASON_EDITION_ENDED` before business code (§2), as for a
 stream of an ended edition; every event handler of it is handed the
 `EditionEnded` (§3). It appends and removes nothing else, so it works in
@@ -177,12 +184,14 @@ answer's last `Any` packs `io.angzarr.v1.EditionEnded {}`; each client
 library offers it ready-made, and the generated answer builder of an
 aggregate and of a process manager offers `end_stream()`, which appends
 it after the events already decided and takes no event after it, so the
-malformed answer cannot be built through the builder. With it, ruled:
+malformed answer cannot be built through the builder. A process manager's,
+under a book, takes the end's cause too, as each of its events names one
+([process-managers.md](process-managers.md) §2). With it, ruled:
 an `EditionEnded` is listed in no emits and is not refused
 `ANGZARR_REASON_UNDECLARED_EVENT`, since every aggregate and process
 manager may end its own stream; a `StreamClosed` in an aggregate's
-answer is refused `ANGZARR_REASON_UNDECLARED_EVENT`, since only a purge writes it
-and the generator refuses it in an emits.
+answer is refused `ANGZARR_REASON_UNDECLARED_EVENT`, since only a purge
+writes it.
 
 Ending is one of three operations on a stream's life, kept apart: ENDING
 keeps every event and refuses what follows; a PURGE erases the stream

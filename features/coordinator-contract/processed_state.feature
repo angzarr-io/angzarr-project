@@ -323,8 +323,8 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     # keeps it as a letter to replay once the application is built with
     # purge.
     Given the application is built without purge
-    And a policy "CustomerErasure" that answers an order's purge by sending customer "cust-1" the purge meta-event
-    When order "order-1"'s purge event reaches "CustomerErasure"
+    And a policy "CustomerErasure" that answers an order's "ErasureRequested" by sending customer "cust-1" the purge meta-event
+    When order "order-1" records "ErasureRequested"
     Then customer "cust-1" refuses the purge meta-event with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and keeps every event
     And "CustomerErasure" dead-letters it, an alert is raised, and its failure setting applies
 

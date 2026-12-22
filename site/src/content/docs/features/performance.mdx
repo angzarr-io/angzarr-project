@@ -263,9 +263,9 @@ Facts represent things that have already happened—the aggregate cannot reject 
 A policy emits what its destination declares (decision 14.69): a command for a type the destination declares a command, which it may refuse, and a fact for one it declares a fact, which it records. When a command is refused, its one refusal callback answers with outputs as `React` does, to any aggregate its `sends` lists, a compensation fact back to the source among them.
 
 ```python title="illustrative - policy reacting with an output"
-# The output names only the destination root and the payload;
+# Of the output's Cover, business code gives only the destination root;
 # the coordinator addresses and stamps the rest.
-return [Output(root=player_root, command=DeductChips(amount=100))]
+return [Output(cover=Cover(root=player_root), command=DeductChips(amount=100))]
 ```
 
 See **[Commands vs Facts](/features/facts)** for idempotency handling, external system integration, and detailed examples.
@@ -281,7 +281,7 @@ This enables complex orchestration patterns:
 PMs scale the same way as aggregates—each correlation ID is independent. A PM instance can handle any correlation ID; the event store partitions by root.
 
 :::note
-Policies are stateless translators (one aggregate → one aggregate). When you need to correlate events across multiple aggregates or maintain workflow state, use a process manager. The correlation ID is your aggregate root.
+Policies are stateless translators. When you need to correlate events across multiple aggregates or maintain workflow state, use a process manager. The correlation ID is your aggregate root.
 :::
 
 ---

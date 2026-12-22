@@ -394,7 +394,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
 
   @policy
   @C-0969
-  Scenario: A policy's outputs are a root, a payload and their cause, answered as business code returned them
+  Scenario: A policy's outputs are a Cover naming a root, a payload and their cause, answered as business code returned them
     # The coordinator addresses, stamps and checks every output, a missing
     # root included (coordinator-contract policy_addressing.feature).
     Given an "order-fulfillment" policy translating "order" events into "inventory" inputs

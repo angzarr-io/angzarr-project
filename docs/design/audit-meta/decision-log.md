@@ -11073,7 +11073,7 @@ meta-event sent to another stream).
   Scenarios C-1436 (`reactor_delivery.feature`) and C-1437
   (`processed_state.feature`) added; none rewritten or retired.
 
-> **Corrected (2026-12-22, a repair of the text, not a ruling):** under a driven hub (14.171) the call that starts a self-loop does not return while it runs, since it drives the hub until it is quiet. `ChainTooDeep`, a limit 14.126 removed, is gone from `bus-interface.md`.
+> **Corrected (2026-12-22, a repair of the text, not a ruling):** under a driven hub (14.171) the call that starts a self-loop does not return while it runs, since it drives the hub until it is quiet. `bus-interface.md` no longer names a chain too deep, since 14.126 measures depth and limits it nowhere.
 
 **14.185 A purge waits for the outputs its stream's events caused.** The
 owner's rulings, 2026-12-22, as relayed, not quoted. Amends 14.174 (the

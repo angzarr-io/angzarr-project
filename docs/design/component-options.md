@@ -364,7 +364,9 @@ send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
   and its refusal callback may each send any entry, a compensation fact
   of its source among them (decisions 14.140 and 14.180).
 - A generated reaction returns a list of a choice of exactly the sends
-  types: another output does not compile. A handler not generated that
+  types and the purge meta-event, which takes a typed root (§15) of the
+  aggregate to purge, whichever that is, and fills the Cover's aggregate
+  and root from it: another output does not compile. A handler not generated that
   answers an unlisted output is a bug, refused at run time
   ANGZARR_REASON_UNDECLARED_OUTPUT.
 - The sends narrow the one refusal callback to the refusals of the sent

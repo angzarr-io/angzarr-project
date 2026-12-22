@@ -266,7 +266,7 @@ def refused(self, command, refusal, ctx):
         case (JoinTable(), SeatTaken()):
             # The table refused the seat: tell the wallet to release the hold.
             # ReleaseHold must be in the policy's sends.
-            return [Output(root=command.wallet_root,
+            return [Output(cover=Cover(root=command.wallet_root),
                            fact=ReleaseHold(hold_id=command.hold_id))]
         case _:
             raise Bug.unhandled()

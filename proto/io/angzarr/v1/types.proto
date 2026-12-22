@@ -104,7 +104,9 @@ message Sequence {
 // recorded). docs/design/identity-and-streams.md §5.2.
 message EventPage {
   // What the event is (decision 14.106): an aggregate's event, or the
-  // framework's meta-event. Business code is handed only the event arm.
+  // framework's meta-event. An aggregate's business code is handed only
+  // the event arm; an event handler is handed an EditionEnded too
+  // (docs/design/event-receivers.md §2.2).
   oneof body {
     // An aggregate's event. Its type URL names the event type and version
     // (versioned packages: pkg.v1.Foo -> pkg.v2.Foo).

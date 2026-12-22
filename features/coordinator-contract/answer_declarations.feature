@@ -57,6 +57,24 @@ Feature: Answer declarations - every answer is checked against what its componen
       | no events         | the command is accepted and no events are persisted                                                                                         |
       | an ItemAdded event | no events are persisted, and the caller is answered INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, input_type NoteSeen and event_type ItemAdded |
 
+  @answer_declarations
+  @C-1447
+  Scenario: An aggregate cannot declare its own stream purged
+    # Decision 14.177: an aggregate may end its stream, but only a purge
+    # writes a StreamClosed, which says the data was erased.
+    When business code answers an AddItem command for order "order-1", sent awaiting the decision, with an ItemAdded event and a StreamClosed
+    Then no events are persisted
+    And the caller is answered INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, component "order", input_type AddItem and event_type io.angzarr.v1.StreamClosed
+
+  @answer_declarations
+  @C-1448
+  Scenario: An aggregate's answer that names a cause for its event is refused as a bug
+    # Decision 14.174: only a process manager's events name their causes;
+    # an aggregate's are caused by the input it decided.
+    When business code answers an AddItem command for order "order-1", sent awaiting the decision, with an ItemAdded event that names sequence 0 as its cause
+    Then no events are persisted
+    And the caller is answered INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, component "order", its stream and sequence empty
+
   @answer_declarations @process_manager
   @C-1092
   Scenario: A process manager answered with an event of its own it does not declare is refused as a bug

@@ -20,7 +20,7 @@ Beside the other event handlers ([event-receivers.md](event-receivers.md)):
 
 ```text
   policy           the pure rule: one stream's events to commands and
-                   facts for one aggregate; no I/O (policies.md)
+                   facts; no I/O (policies.md)
   process manager  keeps event-sourced state on its own stream; no I/O
                    (process-managers.md)
   projector        folds events into outside output; sends nothing

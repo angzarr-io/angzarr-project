@@ -26,6 +26,18 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And no dead letter is written and no alert is raised
 
   @handler_suspension
+  @C-1446
+  Scenario: A suspension of a stream in one edition leaves its other editions running
+    # Decision 14.180: a suspension names one stream by its Cover, and a
+    # stream in another edition is another stream.
+    Given a projector "OrderSummary" of aggregate "order"
+    And order "order-1" is forked into edition "what-if"
+    And an operator suspended "OrderSummary" at order "order-1" in edition "what-if"
+    When order "order-1" records OrderConfirmed in main and OrderCancelled in edition "what-if"
+    Then "OrderSummary" projects the OrderConfirmed event of order "order-1" in main
+    And no event of order "order-1" in edition "what-if" is handed to "OrderSummary"
+
+  @handler_suspension
   @C-1177
   Scenario: A suspension of an aggregate stops every stream of that domain
     # The whole domain waits for the handler; its other sources flow.

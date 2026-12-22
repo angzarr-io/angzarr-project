@@ -3,8 +3,8 @@ Feature: Order policy dispatch
   mechanisms every router implements identically: React is handed one
   stream's book of events, one event or one or more as the policy
   declares (decisions 14.118 and 14.174), and a declared source event
-  answers an Output holding only the destination root, the payload in its
-  arm, a command or a fact (decisions 14.78 and 14.91), and the event that
+  answers an Output holding a Cover naming the destination root, the
+  payload in its arm, a command or a fact (decisions 14.91 and 14.179), and the event that
   caused it, passed through unstamped
   and unchecked (the coordinator addresses, checks and stamps it, decision
   14.42); its handler sees the triggering event's sequence, and an

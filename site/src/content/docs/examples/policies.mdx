@@ -19,7 +19,7 @@ When a table starts a hand, the **table-hand policy** translates the table aggre
 Policies are classes with handler decorators — the same OO pattern as aggregates. All six languages use this.
 
 :::caution[No current policy example]
-The example repositories' policy code still names a policy a saga, builds `CommandBook`s and reads destination sequences; the contract has none of those (an output is a destination root and a payload, and the coordinator stamps the rest). No example is shown until the repositories are reworked; the contract is `docs/design/policies.md`.
+The example repositories' policy code still names a policy a saga, builds `CommandBook`s and reads destination sequences; the contract has none of those (an output is a Cover naming the destination root, a payload and its cause, and the coordinator stamps the rest). No example is shown until the repositories are reworked; the contract is `docs/design/policies.md`.
 :::
 
 ---
@@ -35,7 +35,7 @@ When a policy's command is refused, the target records nothing, and the policy's
 1. **Stateless** — Each event processed independently
 2. **Minimal logic** — Just translate fields between aggregates
 3. **Any sources** — Events from one or more aggregates
-4. **Single destination** — Commands to one aggregate only
+4. **Single target, as guidance** — A policy should send to one aggregate, with one policy per target type; nothing checks it
 5. **No destination state** — The coordinator stamps each command's identity; the destination appends it at its head
 
 ---

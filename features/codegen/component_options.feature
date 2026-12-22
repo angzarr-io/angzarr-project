@@ -284,12 +284,14 @@ Feature: Component declarations - lint warnings and errors
   @C-1044
   Scenario: A generated reaction can return only what the handler sends
     # The coordinator also refuses an unlisted output as a bug
-    # (ANGZARR_REASON_UNDECLARED_OUTPUT), for handlers not generated.
+    # (ANGZARR_REASON_UNDECLARED_OUTPUT), for handlers not generated. The
+    # purge meta-event is listed in no sends, and any handler that sends
+    # may send it (decision 14.174); its typed root names the aggregate.
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock" and fact "inventory.RecordStockHoldRequest"
     And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
-    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock"
+    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock" and the purge meta-event under a typed root
     And a reaction returning "inventory.RecordStockHoldRequest" does not compile
 
   @C-1045
@@ -513,8 +515,8 @@ Feature: Component declarations - lint warnings and errors
     And an aggregate component "OrderState" owning aggregate "order" with fact "order.RecordStockUnavailable"
     And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.RecordStockUnavailable"
     When the handler interfaces are generated
-    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
-    And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
+    Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock", "order.RecordStockUnavailable" and the purge meta-event under a typed root
+    And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock", "order.RecordStockUnavailable" and the purge meta-event under a typed root
 
   @root_field
   @C-1100

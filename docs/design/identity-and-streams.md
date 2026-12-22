@@ -281,8 +281,10 @@ EventMeta.recorded_at, and any business time (e.g. when an external fact
 originally occurred) belongs in the event payload.
 
 An event's body is an aggregate's event or the framework's meta-event
-(decision 14.106); the client library hands business code only the
-event arm.
+(decision 14.106); the client library hands an aggregate's business code
+only the event arm, and an event handler's the meta-events on the list
+too, whichever arm carries them ([event-receivers.md](event-receivers.md)
+§2.2).
 
 An event's sequence is its position in its stream (aggregate, edition,
 root). It is always definite: assigned by the framework when the event is
