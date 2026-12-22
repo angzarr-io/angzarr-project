@@ -270,10 +270,12 @@ state of angzarr's.
   the state as it stood before it. A book whose every event the verdict
   SKIPs runs no effect, and its write moves the position with the state
   unchanged.
-- **Stored by the snapshot machinery** ([snapshots.md](snapshots.md)
-  §6): one Snapshot record per (reactor, source stream), its sequence the
-  last event of the stream the reactor handled and its rules version the
-  answer's; offered under the same validity checks
+- **Stored as a Snapshot, apart from the aggregates' and process
+  managers' snapshots** ([snapshots.md](snapshots.md) §6): one per
+  (reactor, source stream), its sequence the last event of the stream the
+  reactor handled and its rules version the answer's; where it is kept is
+  the storage engine's, provided it commits with the position and the
+  outbox entries. It is offered under the same validity checks
   ([snapshots.md](snapshots.md) §3); held, if at all, in the state cache
   in snapshot form ([pipeline.md](pipeline.md) §4). A stored state that
   fails a check is not handed: the reactor is handed none, as before its
@@ -283,9 +285,8 @@ state of angzarr's.
   `ANGZARR_REASON_STATE_TYPE_MISMATCH`, under its failure setting, nothing
   written. An answer with its state unset from a reactor that declares
   one keeps the state it was handed (OPEN, decision 14.181).
-- **A purge takes it.** A purge's wipe removes the stream's snapshots,
-  every reactor's kept state for the stream among them, with every
-  handler's position on it ([bus-interface.md](bus-interface.md) §7).
+- **A purge takes it.** A purge's wipe removes every reactor's kept state
+  for the stream, with every handler's position on it ([bus-interface.md](bus-interface.md) §7).
 
 **Private caches.** Beside its kept state, a reactor may keep private
 in-memory state (a cache, a connection's session). It is its own: never

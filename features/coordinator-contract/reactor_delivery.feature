@@ -187,9 +187,8 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
   @reactor_delivery
   @C-1414
   Scenario: A reactor's kept state on a stream it shares with the aggregate leaves the aggregate's own snapshot as it is
-    # Decision 14.181: the state is stored as a snapshot of the source
-    # stream, held by the reactor; the aggregate's snapshot of the same
-    # stream is the aggregate's, and neither displaces the other.
+    # Decision 14.181: the reactor's state for a stream is its own, kept
+    # apart from the aggregate's snapshot of that stream.
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And the order's aggregate wrote a snapshot of the order at sequence 3
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
@@ -200,8 +199,8 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
   @reactor_delivery
   @C-1415
   Scenario: A purged source stream takes the reactor's kept state for it
-    # Decision 14.181 with 14.174: a purge wipes the stream's snapshots,
-    # every holder's, with every handler's position on it, so nothing a
+    # Decision 14.181 with 14.174: a purge wipes what every reactor kept
+    # of the stream with every handler's position on it, so nothing a
     # reactor kept of an erased stream outlives it.
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
@@ -209,3 +208,28 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     When the order is purged and its stream is wiped
     Then no kept state of "ShipmentBooker" for the order remains
     And its kept state for the other order is as it was
+
+  @reactor_delivery
+  @C-1433
+  Scenario: A later snapshot of the aggregate leaves a reactor's kept state for its stream as it is
+    # Decision 14.181: C-1414 the other way round. The aggregate's newest
+    # snapshot replaces its own older one, never what a reactor kept.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And the order recorded "OrderAmended" at sequence 4, its aggregate's snapshot taken there
+    When the order's "OrderAmended" is delivered to "ShipmentBooker"
+    Then "ShipmentBooker" is handed the state naming carrier "Swift" with the trigger
+
+  @reactor_delivery
+  @C-1434
+  Scenario: Two reactors on one stream each keep a state of their own
+    # Decision 14.181: one state per reactor and source stream, so one
+    # reactor's answer never replaces, or is handed as, another's state.
+    Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
+    And a reactor "ReceiptMailer" on aggregate "order" declares a kept state: the receipts it has mailed for an order
+    And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
+    And "ReceiptMailer" handled the order's "OrderPlaced", returning a state naming receipt "R-1"
+    And the order recorded "OrderAmended" at sequence 4
+    When the order's "OrderAmended" is delivered to "ShipmentBooker" and to "ReceiptMailer"
+    Then "ShipmentBooker" is handed the state naming carrier "Swift" with the trigger
+    And "ReceiptMailer" is handed the state naming receipt "R-1" with it

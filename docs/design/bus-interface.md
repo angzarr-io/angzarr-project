@@ -731,9 +731,8 @@ as amended by 14.174).
    an event or a reference to one.
 2. **The wipe.** Once the purge event is propagated, the stream's data
    is removed: every event, the purge event and any earlier tombstone,
-   its snapshots (every holder's, each reactor's kept state for the
-   stream among them, decision 14.181) and its state in any cache, its
-   command ids, the dead
+   its snapshots, each reactor's kept state for it (decision 14.181) and
+   its state in any cache, its command ids, the dead
    letters about its events, the outbox entries its events below the
    purge event caused, and every handler's position on it. The outbox
    entries the purge event itself caused (a policy's or a process

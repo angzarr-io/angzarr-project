@@ -8830,7 +8830,7 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.172 (draft, 2026-12-16):** a catch-up and the restart read of a projector that keeps its own position ask it for its positions (in one batch at the restart read) instead of reading them from the store; the restart cursor stays the bus's.
 
-> **Amended by 14.181 (the owner's rulings, 2026-12-20):** the snapshot record holds a reactor's kept state too, one per (reactor, source stream), stored, offered and cached as an aggregate's and a process manager's state is (`snapshots.md` §6); how it is keyed apart from the source aggregate's own snapshot is OPEN.
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor's kept state is a `Snapshot` too, one per (reactor, source stream), offered and cached as an aggregate's and a process manager's state is, and stored apart from their snapshots (`snapshots.md` §6).
 
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
@@ -10544,7 +10544,7 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.179 (the owner's rulings, 2026-12-18):** an Output carries a Cover; a purge request's `StreamClosed`, whose type belongs to no aggregate, goes to the aggregate its Cover names, the component's, at the Cover's root, the coordinator stamping the trigger's edition.
 
-> **Amended by 14.181 (the owner's rulings, 2026-12-20):** the wipe's "snapshots" are every holder's: each reactor's kept state for the purged stream goes with its position on it (`bus-interface.md` §7).
+> **Amended by 14.181 (the owner's rulings, 2026-12-20):** the wipe takes each reactor's kept state for the purged stream too, with its position on it (`bus-interface.md` §7).
 
 > **Amended by 14.182 (the owner's ruling, 2026-12-20):** the query of what a purge reached is no longer OPEN: it is the admin application's `PurgeAdminService.GetPurgeReach` (`purge_admin.proto`), its request the purged stream's Cover, its answer the chain as found (`admin.md` §6), not on `EventQueryService`; the per-store call it makes, a stream not purged and its failure keys stay OPEN.
 
@@ -10782,11 +10782,13 @@ root field's role) and 14.157 (the output-aggregate checks).
 
 **14.181 A reactor's kept state: declared, handed and returned with each
 call, stored as a snapshot beside its position.** The owner's rulings,
-2026-12-20, as relayed, not quoted, but for the one line quoted below.
+2026-12-20, and for its storage 2026-12-22, as relayed, not quoted, but
+for the lines quoted below.
 Amends 14.173 (a reactor's in-memory state "never snapshotted"), 14.170
 (a third kind declares its state), 14.166 and 14.168 (the snapshot one
-mechanism for an aggregate's and a process manager's stream: it now holds
-a reactor's state too) and 14.174 (what a purge's wipe takes).
+mechanism for an aggregate's and a process manager's stream: its message
+and code now serve a reactor's state too) and 14.174 (what a purge's wipe
+takes).
 - **The declaration.** `ReactorDecl` gains `string state = 4`, the
   fully-qualified name of its state message, as `AggregateDecl.state` and
   `ProcessManagerDecl.state` (14.170); `ReactorDescriptor` gains
@@ -10812,43 +10814,30 @@ a reactor's state too) and 14.174 (what a purge's wipe takes).
   and the trigger's Cover, beside its position for that stream; a
   refusal's, by its trigger's (`RefusedCommand.trigger`) Cover.
   Concurrency across streams is unchanged.
-- **Stored by the snapshot machinery.** The owner: "we should be able to
-  use angzarr's aggregate snapshot code". The state is a `Snapshot`
-  record (`sequence` the last event of the source stream the reactor
-  handled, `state`, `rules_version` the answer's), written, offered under
-  the validity checks of `snapshots.md` §3 and held in the state cache as
-  an aggregate's is; not a parallel store. Because no fold rebuilds it
-  and it must agree with the position, it is written on every answer,
-  never by the storage policy's frequency, the newest kept.
-- **A purge takes it.** The wipe removes the stream's snapshots, every
-  holder's, so each reactor's state for the purged stream goes with its
-  position on it (`bus-interface.md` §7).
+- **Stored apart, by the same code** (the owner's ruling, 2026-12-22). The
+  owner: "separate state table/database. we reuse *code*, not the
+  aggregate table structure, but the persist/ser/deser code". The state is
+  a `Snapshot` message on the wire and in storage (`sequence` the last
+  event of the source stream the reactor handled, `state`,
+  `rules_version` the answer's), one per (reactor, source stream), kept
+  apart from the aggregates' and process managers' snapshots, so it never
+  meets the source aggregate's snapshot of that stream or another
+  reactor's state for it. It is offered under the validity checks of
+  `snapshots.md` §3 and held in the state cache as an aggregate's is.
+  Because no fold rebuilds it and it must agree with the position, it is
+  written on every answer, never by the storage policy, the newest kept.
+- **The store contract is the commit, not the place** (the same ruling).
+  The position, the outbox entries and the state commit atomically; where
+  the state is kept and how that is achieved is each storage engine's
+  (the owner: "possibly different locations or software-stored
+  transactions in other engines"). SQLite keeps it in a table of its own
+  in the database file that holds the reactor's position and outbox, not
+  in an attached file, because a transaction across attached files is not
+  crash-atomic in WAL mode.
+- **A purge takes it.** The wipe removes each reactor's state for the
+  purged stream, with its position on it (`bus-interface.md` §7).
 - **Private caches stay allowed**, rebuildable, never declared and never
   snapshotted, as 14.173 had them; rebuilding one runs no I/O.
-- **OPEN, the store contract: a snapshot's holder.** The spec keys a
-  snapshot by its stream alone: "A Snapshot is the state of an
-  aggregate's stream, or of a process manager's instance stream, at a
-  given sequence number" (`snapshots.md` §1), one per stream. So does
-  angzarr core: `SnapshotStore::read_snapshot(stream: StreamRef)` and
-  `write_snapshot(stream, snapshot)` (`crates/angzarr-ports/src/store.rs`,
-  "The newest snapshot per stream"), and `angzarr-store-sqlite`'s
-  `snapshots` table, `PRIMARY KEY (domain, edition, root)`
-  (`migrations/sqlite/0001_initial_schema.sql`). A process manager's
-  snapshot lives on its own instance stream, so it never meets its
-  sources'; a reactor has no stream of its own, and its state keyed by
-  the source Cover alone would collide with the source aggregate's own
-  snapshot of that Cover, and with every other reactor's. The minimal
-  change, written into `snapshots.md` §6 and marked OPEN there: a
-  snapshot is keyed by (holder, stream), the holder empty for the
-  stream's own component (its aggregate, or a process manager on its
-  instance stream) and the reactor's name for a reactor's state, as a
-  position is keyed by (handler, stream) (`PositionKey`). That changes
-  the store contract (the port's key, every backend's schema, a new
-  migration, the export and import rows), so it is the owner's to rule.
-  Also found, for the owner: core writes a snapshot "by its own call,
-  never in a `Write` (ruling 5)" (`store.rs`), where 14.168 already puts
-  a process manager's snapshot in its one write and this ruling puts a
-  reactor's state there; the port's `Write` has no snapshot.
 - **OPEN, the validity checks.** A reactor's state is held to
   `snapshots.md` §3 as any snapshot (taken: the smallest change, one
   mechanism). A state that fails a check is not handed, and with no
@@ -10865,9 +10854,9 @@ a reactor's state too) and 14.174 (what a purge's wipe takes).
 - Cost: every client library, the generator and every runtime carry a
   reactor's state in and out, and answer `ReactorResponse` where they
   answered `ReactResponse` for a reactor (a wire break of the reactor
-  service, pre-release); a reactor's coordinator reads and writes a
-  snapshot on every call; and, once the holder is ruled, the store
-  contract widens.
+  service, pre-release); a reactor's coordinator reads and writes its
+  state on every call; and every storage engine gains a place for it that
+  commits with the position and the outbox.
 - Aligns with: Restate's virtual objects, whose per-key state is
   committed atomically with the handler's journal, as the state here is
   with the position and outbox; and Kafka Streams' state stores, a
@@ -10883,7 +10872,8 @@ a reactor's state too) and 14.174 (what a purge's wipe takes).
   (status, §1, §3), `component-descriptors.md` (status, §3),
   `event-receivers.md` (status, §2 step 7, §6.4), `pipeline.md` §4's
   cache, `bus-interface.md` §7's wipe, `authority.md` §1 and §4.
-  Scenarios C-1410 to C-1415 (`reactor_delivery.feature`) added, its
+  Scenarios C-1410 to C-1415, C-1433 and C-1434
+  (`reactor_delivery.feature`) added, its
   description and the coordinator contract's README following; C-1295
   (rebuilding private state) unchanged; none rewritten or retired.
 
