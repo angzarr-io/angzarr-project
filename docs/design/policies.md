@@ -70,9 +70,13 @@ addresses and stamps every output alike (decision 14.179;
 
 ```text
   - aggregate: the coordinator stamps the one its type's declaration
-    names, any aggregate whose types its sends lists. Only for a meta-event
-    payload, whose type belongs to no aggregate (the purge request,
-    bus-interface.md §7.1), is the Cover's aggregate used;
+    names, any aggregate whose types its sends lists. Where this
+    process has no declaration of the type, the Cover's aggregate is
+    used, and the coordinator that receives the output accepts or
+    refuses it (decision 14.187): a meta-event's type, which belongs to
+    no aggregate (the purge request, bus-interface.md §7.1), and a type
+    of an aggregate another process holds. A Cover naming no aggregate
+    there is a destination it cannot route (§6's check, below);
   - edition: the trigger's, whatever the Cover's;
   - root: the Cover's, business code's;
   - id: command_id or fact_id derived from (cause, policy, index), the
@@ -106,7 +110,8 @@ and a re-run across the change is answered DUPLICATE.
     always moves past: its trigger is dead-lettered and the position
     moves past it under every setting
     ([command-handling.md](command-handling.md) §3; decision 14.163).
-  - A command or fact of a type the destination does not declare (a fact
+  - A command or fact of a type the destination does not declare (a type
+    sent to the aggregate its Cover names, that aggregate not taking it; a fact
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router
     (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
@@ -121,7 +126,9 @@ and a re-run across the change is answered DUPLICATE.
     own stream, the same aggregate and root in the trigger's edition
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
     destination it cannot route
-    (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE). Any failed check refuses the whole
+    (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE), one that has no
+    aggregate, its type undeclared here and its Cover naming none,
+    included. Any failed check refuses the whole
     answer INTERNAL: nothing is sent, and the book is dead-lettered and
     alerted (decisions 14.24, 14.36).
 ```
@@ -178,7 +185,7 @@ answers it as it answers events: with outputs (decision 14.140).
     purge meta-event included, stays refused
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71). The
     coordinator stamps the aggregate its type's
-    declaration names and the trigger's edition over the Cover's, the trigger's correlation, and produced provenance
+    declaration names (§2) and the trigger's edition over the Cover's, the trigger's correlation, and produced provenance
     naming the triggering event and the policy. The id alone differs: it
     is derived from the refused command's id, the policy and the output's
     index (identity-and-streams.md §3.3), never from the trigger, so an

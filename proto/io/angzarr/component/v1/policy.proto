@@ -51,10 +51,11 @@ message Output {
   // bytes (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, the Cover lacking a
   // root). Its edition and aggregate are the coordinator's: it stamps the
   // trigger's edition, and the aggregate the payload type's declaration
-  // names whenever the type has one, replacing whatever is set here. Only
-  // for a meta-event payload, whose type belongs to no aggregate (a purge
-  // request, a StreamClosed in the command arm), is this aggregate used
-  // (docs/design/bus-interface.md §7.1).
+  // names whenever its process has one, replacing whatever is set here.
+  // Where it has none (a purge request, a StreamClosed in the command arm,
+  // docs/design/bus-interface.md §7.1; a type of an aggregate another
+  // process holds) this aggregate is used, and the coordinator that
+  // receives the output accepts or refuses it (decision 14.187).
   io.angzarr.v1.Cover cover = 5;
   oneof body {
     google.protobuf.Any command = 2;

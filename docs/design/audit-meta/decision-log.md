@@ -4711,6 +4711,8 @@ Amends 14.60.
 
 > **Amended by 14.157 (ruled 2026-12-12):** the validator's reach is every misconfiguration, and only that: something wrong in what a host or its configuration declares, found before what it declares serves, refused under a spec key by every runtime, and by `angzarr lint app` for the same condition before the build. A start that fails for the machine around the host (a configuration file it cannot read, a launch program not found, a socket directory not private to its owner, a store whose migrations are pending or newer than the build) is no misconfiguration, and keeps its implementation's code.
 
+> **Amended by 14.186 (the owner's rulings, 2026-12-22):** `ANGZARR_REASON_REMOTE_SOURCE` (key 16) no longer refuses every handler of a remote source: a policy, a projector or a reactor whose host gives its hub the other coordinator's stream is served. A process manager stays refused.
+
 **14.66 The E2 divergences, settled.** Ruled by the owner, 2026-11-01, on
 the 2026-10-31 run's decision 26, group by group. Amends 14.32 (the main
 timeline's spellings), 14.40 (snapshot selection) and 14.42 (COMMUTATIVE's
@@ -9355,6 +9357,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** the one write holds a reactor's kept state too, with its position and its outbox entries (`event-receivers.md` §2, step 7; `reactors.md` §6).
 
+> **Amended by 14.186 (the owner's rulings, 2026-12-22):** the receiver's coordinator may be given a start time, and a remote receiver is fed by the same path (`event-receivers.md` §1.1; `bus-interface.md` §16.10).
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -10764,6 +10768,8 @@ policy's one output aggregate) is left as it is, open with the owner.
   description reworded; none rewritten or retired. `authority.md` (new),
   linked from the README, `handler-contract.md` §2 and `policies.md` §2.
 
+> **Amended by 14.187 (the owner's choice, 2026-12-22):** the Cover's aggregate is used wherever the payload type has no declaration in the sender's process, not for a meta-event alone.
+
 **14.180 A policy declares no destination; suspension and republishing
 name one stream by its Cover; the root field checks the payload.** The
 owner's rulings, 2026-12-18, folded after 14.179. Drops 14.24 as a rule;
@@ -11133,3 +11139,61 @@ refusal reaches its sender's one callback).
   records comes before the wipe, which now waits for it.
 
 > **Corrected (2026-12-22, a repair of the text, not a ruling):** the cost above is bounded by the retry limit only where sends are retried. A driven hub (14.171) retries nothing in a call, so an entry it could not send waits for the runtime's next start, and the wipe with it (`bus-interface.md` §7).
+
+**14.186 One code feeds events into every component, with a start time,
+local or remote.** The owner's rulings, 2026-12-22. Amends 14.65 (key 16
+refused every handler of a remote source), 14.168 and the ruling in
+`bus-interface.md` §16.10 that kept `EventStreamService.Subscribe` outside
+the bus.
+- **A start time is the coordinator's.** "start time needs to be part of
+  coordinator code -- one code system for feeding events into components".
+  A host may give a coordinator one fixed, saved instant; events recorded
+  before it are not handed. Unset, nothing changes. It applies to a stream
+  the receiver has no position on (the writer's reading: a position is
+  already the answer to where the receiver is).
+  - Why: a handler that filtered for itself would be a second feed.
+  - Cost, accepted: angzarr cannot tell a saved instant from "now" given
+    at each launch, which drops events; the text warns. The diagnostic of
+    behind streams reads no event, so it lists a stream older than the
+    start time.
+- **One feed path, local or remote** (chosen). A hub may be fed by another
+  coordinator's `Subscribe`, and reads that coordinator only to fill gaps.
+  - Not a separate path for remote handlers, because each delivery
+    guarantee would be built and proved twice.
+- **Who owns a remote handler.** "runner owns it, it gets events from bus
+  like any other component. it injects facts back to daemon/aggregates".
+  Its hub, positions, undelivered outputs and letters are in the runner's
+  process and store.
+- **Defaults, announced 2026-12-22, awaiting the owner:** a process
+  manager stays refused on a remote source; a new remote handler is
+  handed the whole history, from the start time where one is set.
+- Aligns with: EventStoreDB's catch-up subscriptions, which start from a
+  given point and keep their own checkpoint; Kafka's `offsetsForTimes`,
+  where a consumer with no committed offset begins at a timestamp.
+- Consequences in the spec: `event-receivers.md` §1, §1.1 (new) and §2,
+  `bus-interface.md` §9, §10, §16.4, §16.7, §16.10, §16.11 and the
+  Backlog, `cross-process-delivery.md` §4 and §5, `readiness-admin.md` §5
+  and §6, `reason-keys.md` §9.5 and key 16's comment. No wire change, no
+  key. Scenarios C-1449 to C-1452 (`catch_up.feature`) added; none
+  rewritten or retired.
+
+**14.187 An output of a type its sender does not know goes where its Cover
+says.** The owner's choice, 2026-12-22. Amends 14.179.
+- **The rule.** Where the payload type has no declaration in the sender's
+  process, the aggregate the output's Cover names is used, as already for
+  a meta-event; the receiving coordinator accepts or refuses. Where the
+  type is declared, its declaration's aggregate still replaces the
+  Cover's.
+- Why: a sender in one process may send to an aggregate another process
+  holds, whose declarations it does not have, and the aggregate that owns
+  the type is the one that can judge it.
+- Not refused at the sender, because that would need every process to hold
+  every other's declarations.
+- Cost: a wrong aggregate on such an output is found at the destination,
+  not before it is sent.
+- Consequences in the spec: `policies.md` §2, §4 and §6, `process-managers.md`
+  §2, `reactors.md` §4, `authority.md` §2, `component-descriptors.md` §3,
+  `component-options.md`, `distributed-transport.md`, `reason-keys.md`
+  §10.7, `Output.cover`'s comment (`policy.proto`). No wire change, no key.
+  Scenario C-1453 (`policy_addressing.feature`) added; none rewritten or
+  retired.

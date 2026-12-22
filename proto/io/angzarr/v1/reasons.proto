@@ -170,8 +170,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // A policy or projector (`component`) reading the events of `aggregate`,
-  // which a coordinator elsewhere handles. docs/design/reason-keys.md §9.5.
+  // An event handler (`component`) reading the events of `aggregate`, which
+  // a coordinator elsewhere handles, and given no stream from it; a process
+  // manager, given one or not. docs/design/reason-keys.md §9.5.
   ANGZARR_REASON_REMOTE_SOURCE = 16 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: INTERNAL

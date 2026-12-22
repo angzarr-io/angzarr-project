@@ -265,10 +265,12 @@ registered (decision 14.65).
 
 ### 9.5 `ANGZARR_REASON_REMOTE_SOURCE`
 
-A policy or projector here (`component`) reading the events of `aggregate`,
-which a coordinator elsewhere handles: its events are never written or
-read here, so the component would never run. Refused at registration, and
-nothing is registered (decision 14.65).
+An event handler here (`component`) reading the events of `aggregate`,
+which a coordinator elsewhere handles, that its host gives no stream
+from that coordinator ([bus-interface.md](bus-interface.md) §16.10): no
+event of it would ever arrive, so the component would never run. A
+process manager is refused with it whatever its host gives. Refused at
+registration, and nothing is registered (decisions 14.65 and 14.186).
 
 ### 9.6 `ANGZARR_REASON_UNDO_TARGETS_COMMAND`
 
@@ -341,7 +343,9 @@ What happens at the cap follows the delivery mode (decision 14.120): a waiting c
 
 A reaction command (a policy's) addressed to an aggregate its coordinator
 cannot route: no component of the aggregate is registered with it, and it
-knows no coordinator for the aggregate elsewhere. Found when the policy's
+knows no coordinator for the aggregate elsewhere; or it names none
+(`aggregate` empty), its type undeclared in this process and its Cover
+naming no aggregate (decision 14.187). Found when the policy's
 answer is checked (io.angzarr.component.v1.ReactResponse): refused, its
 trigger dead-lettered with this key as its AngzarrDeadLetter.reason, and
 alerted. Never delivered. Bug, fatal (decision 14.37): a deployment that

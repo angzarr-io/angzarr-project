@@ -93,7 +93,8 @@ fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
 `GetEvents` or the store directly in process), hands those events in
 order, then hands the event. A receiver with no position in the stream,
 one added over existing history, reads it from sequence 0, an edition's
-stream from its fork point ([event-receivers.md](event-receivers.md) §1).
+stream from its fork point, or from the start time its host gives
+([event-receivers.md](event-receivers.md) §1 and §1.1).
 This is the
 one catch-up, the same inline and served, embedded and distributed.
 
@@ -149,9 +150,14 @@ way a browser does.
   own cursors losing nothing
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
 - **Not a second live protocol.** There is no Follow and no push from a
-  writer to remote projectors: a remote event handler either joins the bus
-  or subscribes. `angzarr-store-remote` is the broker-free Subscribe client
-  (licence group B).
+  writer to remote projectors. `angzarr-store-remote` is the broker-free
+  Subscribe client (licence group B).
+- **A remote event handler is fed by its own hub** (decision 14.186),
+  over the broker or, with none, over this stream
+  ([bus-interface.md](bus-interface.md) §16.10): the hub keeps the
+  positions, and reads the coordinator only for gaps. The handler's
+  process owns it, and its outputs go back as facts and commands. A
+  process manager is refused on a remote source.
 
 ## 6. Presence is not core
 

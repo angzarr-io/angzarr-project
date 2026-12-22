@@ -198,8 +198,9 @@ decide again.
 
 The coordinator stamps each output as a policy's
 ([policies.md](policies.md) §2; decision 14.179): over the Cover's, the
-destination aggregate named by its type's declaration (a meta-event
-payload's, its Cover's) and the trigger's edition; a derived id (cause, the PM's
+destination aggregate named by its type's declaration (its Cover's,
+where this process has no declaration of the type, a meta-event's among
+them; decision 14.187) and the trigger's edition; a derived id (cause, the PM's
 name, index), the trigger's correlation, and produced provenance (the
 trigger, the PM's name, the trigger's depth + 1). A PM never attaches an
 expected sequence: produced provenance has no Handling (decision 14.122).

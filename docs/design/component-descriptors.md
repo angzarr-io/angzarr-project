@@ -93,7 +93,8 @@ as one event.
   generator from the events it names
   ([component-options.md](component-options.md) §4). It names no
   destination: the coordinator stamps each Output's aggregate from its
-  type's declaration (decisions 14.179 and 14.180). Its
+  type's declaration, or from its Cover where the type has none in this
+  process (decisions 14.179, 14.180 and 14.187). Its
   sends are as a process manager's; the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
 - **Projector**: its sources, the aggregates whose events it projects,

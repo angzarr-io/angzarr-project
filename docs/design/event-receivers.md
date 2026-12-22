@@ -1,6 +1,6 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; the start time, one feed for every receiver, decision 14.186; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
 An event receiver is a projector, a policy, a process manager or a
 reactor. Its
@@ -22,7 +22,8 @@ store, its operational store (decisions 14.164 and 14.165):
   position   the next sequence the receiver is to be handed on the stream
              (a mark: every sequence below it is handled or passed, the
              position itself is not; bus-interface.md §3). Unset: the
-             receiver has handled nothing of the stream.
+             receiver has handled nothing of the stream, and begins at
+             its start, or at the start time (§1.1).
   park mark  the dead letters that parked the stream at its position,
              each by its id; empty when the stream is not parked (§5).
 ```
@@ -52,6 +53,40 @@ declared keeps_position is deleted at its first start that declares it,
 its park marks, letters and replay records kept, so a projector switched
 back reads no stale position: each stream is handed from its start.
 
+### 1.1 The start time
+
+A host may give a receiver's coordinator a START TIME (decision 14.186):
+one instant, UTC. Events recorded before it (EventMeta.recorded_at,
+[identity-and-streams.md](identity-and-streams.md) §5) are never handed to
+the receiver. Unset, the default, every stream is handed from its start.
+It is the coordinator's, the same for every kind, local or remote
+([bus-interface.md](bus-interface.md) §16.10), served or driven, and no
+receiver filters for itself: one code feeds events into components.
+
+- **Where it applies.** To a stream the receiver has no position on: the
+  coordinator begins it at its first event recorded at or after the start
+  time. recorded_at never decreases along a stream, so the events before
+  the start time are the stream's first ones and nothing is skipped
+  between two events handed. A stream with a position goes on from its
+  position; the start time neither moves it nor passes an event of it.
+- **What is recorded.** Nothing, for the events before it: the stream
+  still has no position, and the first step that lands on it writes one,
+  past what it was handed. A projector that keeps its own position is
+  first advanced to the first event handed
+  ([projectors.md](projectors.md) §7), so its own check finds no gap.
+- **A fixed, saved instant.** The host saves it and gives the same one at
+  every launch. A host that gives "now" at each launch drops whatever was
+  recorded while it was down on every stream it has no position on, and
+  an event whose first step failed. angzarr cannot tell the two apart, so
+  it checks nothing.
+- **Nothing owed.** A stream whose events are all older owes the receiver
+  nothing: a catch-up of it hands nothing, and it does not hold back the
+  restart cursor. ListBehindStreams compares heads with positions and
+  reads no event, so it still lists such a stream
+  ([readiness-admin.md](readiness-admin.md) §5).
+- **A new receiver** gets every stream's whole history, or its history
+  from the start time where one is given, a remote receiver included.
+
 ## 2. One delivery path
 
 For each event that arrives for the receiver (from the bus, a catch-up or
@@ -74,7 +109,8 @@ a replay), in order:
                 of an event below it is never handed at its sequence; it
                 is resequenced instead (§4.1).
   5. catch up   the sequence is above the position: the stream's events
-                from the position up to it are read from the store and go
+                from the position up to it (from the start time, where the
+                stream has no position, §1.1) are read from the store and go
                 through steps 3 to 7 first, in order (decision 14.166).
   6. step       the kind's step (§6), with the retry policy around it.
   7. write      the step's one write: its position, and as the kind has

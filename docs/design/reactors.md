@@ -177,7 +177,8 @@ arm its type declares, and its cause (an event of the trigger, by its
 sequence in the handed book; filled by the client library under one
 event). The coordinator addresses and stamps them as a policy's
 (decision 14.179): over the Cover's, the aggregate its type's
-declaration names (a meta-event payload's, its Cover's) and the cause's
+declaration names (its Cover's, where this process has no declaration of
+the type, a meta-event's among them; decision 14.187) and the cause's
 edition; the cause's correlation, and produced provenance naming the
 cause and the reactor. The id
 is the reaction id: for React's outputs, and a SKIP verdict's on a

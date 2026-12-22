@@ -52,7 +52,8 @@ policy's PolicyService.React one source stream's book at a time, checks
 each answer's outputs (a listed type, a root, not the trigger's own
 stream, a routable destination;
 [policies.md](policies.md) §2), and addresses and stamps each one: the
-Cover's aggregate from its type's declaration and the trigger's edition
+Cover's aggregate from its type's declaration, kept where the type has
+none in this process (decision 14.187), and the trigger's edition
 (decision 14.179), the
 derived id ([identity-and-streams.md](identity-and-streams.md) §3.2), the
 trigger's correlation_id and produced provenance (the cause, the policy's

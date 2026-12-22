@@ -158,7 +158,9 @@ position, and streams a `BehindStream` for each stream behind: its
 cover, the receiver's position (unset where it holds none, owed from
 sequence 0, an edition's stream from its fork point;
 [event-receivers.md](event-receivers.md) §1), the stream's
-`next_sequence` and `behind`, the events owed.
+`next_sequence` and `behind`, the events between them. A receiver given
+a start time ([event-receivers.md](event-receivers.md) §1.1) is owed none
+recorded before it; the listing reads no event, so it counts them all.
 A stream the receiver is level with is not answered, nor is one a purge
 has wiped, which owes no handler anything
 ([bus-interface.md](bus-interface.md) §7). `aggregate`, when
@@ -191,7 +193,7 @@ of an aggregate it reads), or every stream behind (`behind`, of one
 source aggregate or of every one: what ListBehindStreams would answer
 when the call starts). Each stream is read from the receiver's
 position, from sequence 0 where it holds none (an edition's stream, from
-its fork point), to the head read at the
+its fork point; from the start time, where one is given), to the head read at the
 stream's start, and its events are handed in order, as an arriving
 event's catch-up hands them: the same call, the same positions, the
 same failure setting. One `StreamCatchUp` is streamed as each stream's
@@ -222,7 +224,7 @@ rebuild of a projector that keeps its own position
 ([projectors.md](projectors.md) §7). The projector is first told to
 clear the scope (`ProjectorService.Clear`: the named stream, or `all`
 for `behind`), and only once it answers is each stream handed from
-sequence 0. Asked of any other receiver: INVALID_ARGUMENT
+sequence 0, or from the start time where one is given. Asked of any other receiver: INVALID_ARGUMENT
 `ANGZARR_REASON_CATCH_UP_REQUEST_INVALID` (`field` "from_start"),
 nothing handed, since angzarr never moves a position back. A Clear that
 fails: UNAVAILABLE `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`,

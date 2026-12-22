@@ -42,7 +42,7 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 
 | Concern | Who decides | Where |
 |---|---|---|
-| An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; only a meta-event payload (a purge request) takes its Cover's aggregate | policies.md §2; bus-interface.md §7.1 |
+| An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; where its process has no declaration of the type (a purge request; a type of an aggregate another process holds) the Cover's aggregate, which the receiving coordinator accepts or refuses | policies.md §2; bus-interface.md §7.1 |
 | An output's edition | the coordinator: the trigger's, replacing the Cover's | policies.md §2 |
 | An output's root | business code; nothing fills one in (`ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`) | policies.md §2 and §6 |
 | A rooted type's stream | the declaration's (root) field; generated code derives the root, and the coordinator refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |

@@ -76,6 +76,52 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" has been handed nothing of it
 
   # ---------------------------------------------------------------
+  # The start time (event-receivers.md §1.1)
+  # ---------------------------------------------------------------
+
+  @catch_up @start_time
+  @C-1449
+  Scenario: A handler given a start time is handed nothing recorded before it
+    # Decision 14.186: one code feeds events into every handler, so where a
+    # handler begins is its coordinator's to keep, never the handler's.
+    Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", and those at 3 and 4 after it
+    And "OrderSummary" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
+    Then "OrderSummary" is handed the events at sequences 3 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+    And the record of "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000090" at next_sequence 6
+
+  @catch_up @start_time
+  @C-1450
+  Scenario: A start time passes nothing of a stream the handler has already begun
+    # A later start time must not lose events the handler still owes.
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
+    And "OrderSummary"'s start time is later than the event at sequence 4 of it was recorded
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
+    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+
+  # ---------------------------------------------------------------
+  # A remote source (bus-interface.md §16.10)
+  # ---------------------------------------------------------------
+
+  @catch_up @remote_source
+  @C-1451
+  Scenario: A handler in another process is fed as a local one is, from its own position
+    # Decision 14.186: one feed path, so a remote handler misses nothing
+    # and repeats nothing for the same reasons a local one does.
+    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
+    And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
+    When its stream is lost and restored, and the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" is recorded
+    Then "OrderArchive" is handed the events at sequences 3 to 5 of order "0192a6b0-0000-7000-8000-000000000090", each exactly once, in sequence order
+
+  @catch_up @remote_source
+  @C-1452
+  Scenario: A process manager reading an aggregate a coordinator elsewhere holds is refused
+    Given aggregate "order" is held by a coordinator elsewhere, whose stream the host gives
+    When a process manager "Fulfillment" handling events of aggregate "order" is registered
+    Then the registration is refused INTERNAL ANGZARR_REASON_REMOTE_SOURCE, naming "Fulfillment" and "order"
+    And nothing is registered
+
+  # ---------------------------------------------------------------
   # The restart cursor: a start reads what changed since its place
   # ---------------------------------------------------------------
 

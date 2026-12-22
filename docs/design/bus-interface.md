@@ -974,7 +974,7 @@ How it travels and is run (the owner's ruling, decision 14.174):
 - **The carrier.** A handler's purge request is an ordinary Output whose
   payload, in the existing `command` arm, is an `Any` of
   `io.angzarr.v1.StreamClosed` (reason "purged"), addressed by the
-  output's Cover: StreamClosed's type belongs to no aggregate, so the
+  output's Cover: StreamClosed's type is declared by no aggregate, so the
   Cover's aggregate, the component's, names the target's aggregate, and
   its root the target's root, the coordinator stamping the trigger's
   edition over the Cover's as for every output (decision 14.179;
@@ -1111,8 +1111,8 @@ The coordinator implements the same trait:
   its `PositionStore` after the affirmative answer. The mark is the
   coordinator's, never the client's cursor. It is the `Hub`'s role, with
   the component clients as its `Dispatch`: credit and positions are the
-  coordinator's, never the client's. `EventStreamService.Subscribe` is not
-  the bus's (§16.10, Backlog).
+  coordinator's, never the client's. A hub may be fed by another
+  coordinator's `EventStreamService.Subscribe` (§16.10).
 - **Policy subscriptions**: `PolicyService.React` per owed trigger, the
   outputs checked, addressed and stamped (the same rules and ids as
   angzarr-embedded's kernel), written to the outbox with the checkpoint in
@@ -1142,7 +1142,7 @@ definition, and the bus was reworked to it:
 | Failure | every error held and re-handed at each poll, forever: no status class, no retry cap, no dead letter, so one bug stalled its stream | needed change | classed by status, retried to the cap, dead-lettered and passed (§6), the kernel's inline-projector loop reused |
 | Purged streams | handed once as gone, forgotten | needed change | the tombstone is an event delivered at its sequence, to every handler kind, on the meta-event list (§7) |
 | Wake | `CommitNotify`, the `Watch` poll | unavoidable divergence | the transport's (§12, 5) |
-| Naming and identity | the projector's name keyed its positions; a name was refused twice on one bus, not against the registry | needed change | the name is the component's registered name (the coordinator's projector and policy names); a policy is refused if the registry runs it inline, and any subscription of a remote source is refused |
+| Naming and identity | the projector's name keyed its positions; a name was refused twice on one bus, not against the registry | needed change | the name is the component's registered name (the coordinator's projector and policy names); a policy is refused if the registry runs it inline, and a process manager's subscription of a remote source is refused (§16.10) |
 | API | its own `Subscription`, `Served` and `follow`/`follow_commits`, served with a catalog and no kernel | needed change | removed: `Bus::new(Host)` implements the trait and has nothing beside it, so an application written to it is written to the trait |
 
 ## 11. The Go predecessor (evented)
@@ -1264,7 +1264,8 @@ What we do differently, and why:
   commit its doorbell in process, and SIMPLE's synchronous projection is
   the command coordinator's (`HandleSync`), not the bus's.
 - **Every output goes to the aggregate its type declares**, stamped by
-  the kernel or coordinator (decision 14.179); evented sent every saga book to its first
+  the kernel or coordinator (decision 14.179; its Cover's, where this
+  process has no declaration of the type, decision 14.187); evented sent every saga book to its first
   configured target.
 
 ## 12. Divergences of angzarr-embedded from the distributed design
@@ -2076,8 +2077,9 @@ Step by step, in the push shape:
    sequence.
 8. **The catch-up is this call** (decision 14.166): a subscription at its
    mark whose first delivery of a stream is ahead fills `mark..k` first,
-   a stream with no position from sequence 0 (an edition's from its fork
-   point, event-receivers.md §1). A start (a serve, a
+      a stream with no position from sequence 0 (an edition's from its fork
+   point, and from the start time where one is given,
+   event-receivers.md §1 and §1.1). A start (a serve, a
    rejoin, a restart) lists no stream: the store transport, woken by a
    commit, delivers that stream from its mark; a broker's gap at the
    tail is filled when the stream's next event arrives, or at a catch-up
@@ -2247,7 +2249,7 @@ each injected, each local or remote on its own:
 | **event reads** | `Recover` (a stream's `from..to`, in bounded batches) and `Resolve` (the event at a sequence, for references) | `StoreRead` over the store's `EventRead` | `StoreRead` over `QueryClient: EventRead`, the `EventQueryService` client (below) |
 | **positions** | each subscription's mark per stream: read (`PositionStore`, `Processed` at open) and written (`Write::positions`); a policy's outbox written with it | the store's `PositionStore` and `Outbox` | wherever the coordinator keeps its checkpoints: its own store |
 | **listing and heads** | the scope's streams and each one's head: the store transport's scan of a committed stream, and the coordinator's diagnostic of behind streams on request (never a start) | `ReadStore` (`covers`, `head`) | `EventQueryService.ListStreams`, each stream with its head (`StreamHead`) |
-| **wake** | what tells the bus something was committed | `CommitNotify`, `Watch` | none: the transport (a broker, the bus envelope) is the wake |
+| **wake** | what tells the bus something was committed | `CommitNotify`, `Watch` | none: the transport (a broker, the bus envelope, another coordinator's event stream, §16.10) is the wake |
 
 ```rust
 pub struct Hub<'h, T: Transport, P /* positions */, D: Dispatch, R /* reads */ = StoreRead<'h, P>> { .. }
@@ -2416,13 +2418,36 @@ Two more ways for missing events to reach a hub. Both are specification;
 the direct send's proto is in the Backlog (below), the republish's is
 `stream_admin.proto` (decision 14.167).
 
-**`EventStreamService.Subscribe` is outside the bus** (the owner's
-ruling). The bus does not use it: not as a transport, not as a recovery
-source, and its catch-up is not an acknowledgement. A hub
-recovers through `Recover` (`GetEvents` remotely, through `EventRead` over
-the query client, 16.7) and is woken by its transport. Whether
-`Subscribe` is kept for client-facing use, narrowed, or removed is a
-Backlog question, answered from what uses it.
+**A hub may be fed by another coordinator's stream** (decision 14.186).
+There is one feed path for every handler, local or remote: a handler
+whose source aggregates a coordinator elsewhere holds is run by a hub in
+its own process, whose transport is that coordinator's
+`EventStreamService.Subscribe`. Everything else is the hub's as for any
+transport: the delivery path of [event-receivers.md](event-receivers.md)
+§2, positions, failures, dead letters, the start time.
+
+- **Whose what.** The runner's process owns the handler: its hub, its
+  positions, its outputs not yet delivered, its dead letters, in the
+  runner's own store. It gets events from the bus as any other component
+  does, and sends its outputs back to the source's coordinator, or any
+  other destination's, as facts and commands through Record and Handle.
+- **The stream is a wake with its event, not a settlement.** Subscribe
+  has no acknowledgement (§16.11, 6): what the runner handled is its own
+  position's to say. A dropped stream is opened again from the runner's
+  positions.
+- **Gaps only.** The hub reads the other coordinator (`Recover`, over
+  `GetEvents`, §16.7) only for the events between its position and one
+  that arrived. An arrived event that continues the position is handed
+  as it came, with no read.
+- **No process manager.** A process manager's subscription of a remote
+  source is refused at registration, ANGZARR_REASON_REMOTE_SOURCE, as is
+  any handler's whose host gives it no stream from the coordinator that
+  holds its source ([reason-keys.md](reason-keys.md) §9.5).
+- Not a feed of its own for remote handlers, because the two would drift:
+  each guarantee above would have to be built and proved twice.
+
+What client-facing use of `Subscribe` keeps is a Backlog question,
+answered from what uses it.
 
 **1. Direct send (a send the source starts).** For a source to push to a
 hub that did not ask (an operator's repair, a coordinator sending a late
@@ -2525,8 +2550,8 @@ What it changes in this note:
    merely blocked is not dead-lettered by the broker's policy instead of
    the hub's.
 6. **gRPC `Subscribe` has no in-band ack**: an ESDB-style catch-up, it
-   cannot settle a delivery. The bus does not use it (16.10); it is
-   outside the bus.
+   cannot settle a delivery. A hub fed by it (16.10) is woken and
+   handed events by it, and keeps by its own positions what is handled.
 7. **Settle handles carry their subscription's epoch** (Eventuous's
    resubscribe race): a settlement from an earlier serve is a no-op.
 8. **The pump's permits set the broker's window**: NATS `MaxAckPending`,
@@ -2649,9 +2674,8 @@ the durable path.
 
 Parked by the owner; no further design here.
 
-- **`EventStreamService.Subscribe`: keep, narrow or remove**, for
-  client-facing use only (the bus does not use it, 16.10); decided from
-  what uses it.
+- **`EventStreamService.Subscribe`'s client-facing use: keep or narrow**
+  (a hub may be fed by it, 16.10); decided from what uses it.
 - **Client-facing and internal gRPC, split**: the existing inventory
   stands as is, not extended.
 - **`HandleAsync`'s wording**, as a nudge (enqueue and return), not a

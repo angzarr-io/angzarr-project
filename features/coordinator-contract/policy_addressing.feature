@@ -7,12 +7,14 @@ Feature: Who a policy's output addresses, and the identity it carries
   14.118 and 14.179), and nothing else: the policy's coordinator addresses
   and stamps every one as a CommandBook or a reference book (decision
   14.119): over the Cover's, the aggregate its type's declaration names
-  (a policy declares no output aggregate, decision 14.180) and the
+  (a policy declares no output aggregate, decision 14.180; where the
+  policy's process has no declaration of the type, the Cover's is kept,
+  decision 14.187) and the
   trigger's edition; the derived id, the trigger's correlation_id, and
   the produced provenance: the causing event's EventRef, the policy's
   component name and the causation depth, one more than the trigger's
-  (decision 14.126). Of the Cover, only the root is the policy's: an
-  aggregate or an edition it sets is replaced. A policy cannot carry
+  (decision 14.126). Of the Cover, only the root is otherwise the policy's:
+  an aggregate or an edition it sets is replaced. A policy cannot carry
   another correlation, or set an identity, a Handling or a fact origin:
   none of those is representable.
   Every output's type is one the policy lists in its `sends`; any other is
@@ -100,6 +102,22 @@ Feature: Who a policy's output addresses, and the identity it carries
       | aggregate "order" and no edition          |
       | aggregate "inventory" and edition "trial" |
       | aggregate "order" and edition "trial"     |
+
+  @policy_addressing
+  @C-1453
+  Scenario Outline: An output of a type its sender's process does not know goes to the aggregate its Cover names, which decides it
+    # Decision 14.187: the sender has no declaration to read, and the
+    # aggregate that owns the type is the one that can judge it.
+    Given a policy "OrderToBilling" whose sends lists IssueInvoice, a command of an aggregate another process holds, with no declaration of it in the policy's process
+    And its business code answers an OrderPlaced event with an IssueInvoice command whose Cover names aggregate <aggregate>, root "bill-1"
+    When an OrderPlaced event is recorded for order "order-1"
+    Then <outcome>
+
+    Examples:
+      | aggregate                               | outcome                                                                                                                       |
+      | "billing", which declares IssueInvoice  | "billing" "bill-1" handles IssueInvoice                                                                                       |
+      | "audit", which does not                 | "audit"'s coordinator refuses it as a command it does not take, and the trigger follows "OrderToBilling"'s failure setting    |
+      | unset                                   | the policy's answer fails INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, and nothing is sent                       |
 
   @policy_addressing
   @C-0995

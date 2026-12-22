@@ -204,8 +204,8 @@ behind its own coordinator
 ([component-registration.md](component-registration.md) §1). A policy
 translates the events of its sources into the commands and facts its
 sends lists. It declares no destination: the coordinator stamps each
-output's aggregate from its type's declaration (decisions 14.179 and
-14.180). Guidance, not enforced: a policy should be single-target, with
+output's aggregate from its type's declaration, or from its Cover where
+the type has none in this process (decisions 14.179, 14.180 and 14.187). Guidance, not enforced: a policy should be single-target, with
 one policy per target type. The rest of a policy's outputs is
 `docs/design/policies.md` §2.
 
