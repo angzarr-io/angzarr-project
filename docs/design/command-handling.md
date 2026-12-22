@@ -375,6 +375,17 @@ project the persisted events; their results come back in the accepted
 arm's projections, one per named projector. A refused command waits for
 nothing. A name listed twice is waited for once.
 
+The events reach a named projector through the one delivery path
+([event-receivers.md](event-receivers.md) §2; decision 14.188), never
+beside it: from the projector's position, what it had not yet handled of
+the stream handed first, in order, then the call's events, each handed
+once. A projector whose position is already past them was handed them by
+another delivery, or an earlier try of the same call: it is handed
+nothing, and its Projection is answered with its next_sequence and no
+projection. One that cannot be handed them now, its stream parked or
+suspended, or itself halted, fails the call as one that failed does
+(below), nothing handed; the command stands.
+
 Record. Record one fact and answer its events and delivery, APPLIED or
 DUPLICATE. Any status means the fact was not recorded: its sender
 retries, and the coordinator logs the failure; nothing is dead-lettered

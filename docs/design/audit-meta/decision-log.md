@@ -9625,6 +9625,8 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.172 (ruled 2026-12-20):** a projector that keeps its own position keeps it across a move by itself; what the hub keeps under its name is its park marks, cursor, letters and suspensions, never a position. Within a serve the hub carries each stream's walk from the projector's answer, asking again at the next serve.
 
+> **Amended by 14.188 (the owner's choice, 2026-12-22):** HandleSync hands a named projector its events from its position, whichever driver runs it.
+
 **14.172 A projector may keep its own position.** The owner's
 ruling, 2026-12-16, with the constraints of its first consumer
 (ctxloom) folded in; its open questions answered by the owner on
@@ -9883,6 +9885,8 @@ constraints as relayed on 2026-12-16, not quoted.
 > **Amended (the owner's ruling, 2026-12-17):** Q1 is ruled (c): a pass is its own RPC, `ProjectorService.Advance` (`AdvanceRequest`: the stream, `past`, the event moved past, `held`, the position the coordinator read, and the store's identity; `AdvanceResponse`, empty). Where the coordinator moves a self-positioned projector past an event without handing it, it tells it so: a letter deleted (the projector advanced before the letter is removed, so a failure between them leaves the letter for the next ask to settle, never its events handed again) and a failure SKIP passes, as a run that does not decode and a destination's failure. The projector at or past `past` changes nothing; at `held` it records `past` in one commit, its view unchanged; anywhere else it refuses. And its sequencing faults are exported, one key per kind the coordinator's own checks tell apart, FAILED_PRECONDITION, `expected` and `actual` (or `found`) as next sequences: `ANGZARR_REASON_POSITION_MOVED` (113; its position is not where an ask expected it: another instance moved it, or the ask would move it backwards), `ANGZARR_REASON_POSITION_DISCONTINUOUS` (114; what it was handed does not continue its position: a gap or out of order) and `ANGZARR_REASON_POSITION_CONFLICT` (115; a duplicate: its commit found the event already held). One answered to `Positions`, `ListPositions` or `Advance` is handled as the coordinator handles its own of that kind (a move at or past the advance covers it; otherwise the position is read again, or the stream left owed and the fault reported), never as `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`, which stays the key of a projector that did not answer; one answered to `Project` is its failure, as any, dead-lettered under its failure setting. Why: a book with no pages (Q1's (a)) is indistinguishable from a run the projector applied, so a projector that dedupes by its position cannot tell "moved past" from "handed", nor refuse a pass from a position it is not at; and a fault the coordinator cannot tell from a failure to answer is retried for ever as a transient one, its kind lost. Not four keys (a gap and out of order apart): the coordinator's check is one, sequence found where another was due, and the args tell the two apart. Cost: every client library answers `Advance` beside `Positions` for a projector declaring `keeps_position`, and maps its own sequencing checks onto the three keys. Consequences: `projector.proto` (`Advance`, `AdvanceRequest`, `AdvanceResponse`), `reasons.proto` keys 113 to 115 with their en-US messages, both additive; `projectors.md` §7 (Q1's pass replaced), `reason-keys.md` §10.74 to §10.76. Scenarios C-1285 to C-1288 (`projector_own_position.feature`) added; none rewritten or retired.
 
 > **Corrected (2026-12-22, a repair of the text, not a ruling):** (1) the settling of a crash between two commits, above, tells a replay from a delete: a letter of a parked stream whose event the projector is past is recorded APPLIED only where a replay of it is PENDING; with none its delete was cut short, and is finished. (2) A letter kept for a run the projector is moved past is kept before `Advance` is asked, so a crash leaves no run passed with no letter. (3) The passes include an event of a type the projector does not name and an edition's fork. (4) Q3's cost holds for switching the opt-in on as well: a view already built, for which the projector answers unset, reflects events twice unless it starts empty. (`projectors.md` §7, `event-receivers.md` §4.) (5) Of the two parts marked above for owner review, a purge's notice is settled by the owner's rulings in 14.174 (every handler is handed the tombstone; the purge then wipes the stream, so the store does not keep it); the rebuild that clears stays for review.
+
+> **Amended by 14.188 (the owner's choice, 2026-12-22):** "HandleSync hands a named projector the call's book whatever its position" is replaced: it hands from the projector's position, catching up first.
 
 **14.173 Two component kinds: the reactor (ruled) and the ingester (on hold).**
 The owner's rulings, 2026-12-17, with the survey of other tools
@@ -11055,6 +11059,8 @@ kept state; the rule is now every kind's.
 
 > **Corrected (2026-12-22, a repair of the text, not a ruling):** the cost is not always one failed step. A snapshot refused for its size fails every later step of the stream that has one due, until the storage policy or the state changes; a reactor's kept state, written on every answer, has no policy to leave it out (`snapshots.md` §2 and §6).
 
+> **Amended by 14.189 (the owner's choice, 2026-12-22):** a write refused for its size is the component's bug, fatal, not a store failure to retry.
+
 **14.184 A reactor may answer its trigger's own stream.** The owner's
 rulings, 2026-12-22, as relayed, not quoted. Amends 14.71 (a policy never
 addresses its trigger's own stream), which 14.173 applied to reactors by
@@ -11197,3 +11203,34 @@ says.** The owner's choice, 2026-12-22. Amends 14.179.
   §10.7, `Output.cover`'s comment (`policy.proto`). No wire change, no key.
   Scenario C-1453 (`policy_addressing.feature`) added; none rewritten or
   retired.
+
+**14.188 HandleSync goes through the one feed.** The owner's choice,
+2026-12-22. Amends 14.172.
+- **The rule.** A named projector is handed the stream from its own
+  position, caught up first; a parked or halted one fails the call
+  (`ANGZARR_REASON_SYNC_PROJECTION_FAILED`), the command standing.
+- Why: a book handed beside the feed runs ahead of what the projector
+  still owes, out of order, and again when the feed reaches it.
+- The writer's two consequences: a suspended stream fails the call as a
+  parked one does, since nothing of it may be handed; and a projector
+  already past the call's events is handed nothing, its `Projection`
+  answered with its position and `projection` unset.
+- Cost: a caller naming a projector far behind waits for its catch-up.
+- Consequences in the spec: `command-handling.md` §10, `projectors.md` §5
+  to §7, `bus-interface.md` §8, `distributed-transport.md` §3,
+  `reason-keys.md` §10.18, comments of `ProjectorCoordinatorService.HandleSync`
+  and `Projection.projection`. No wire change, no key. Scenarios C-1457 to
+  C-1459 (`sync_modes.feature`) added; none rewritten or retired.
+
+**14.189 A write refused for its size is the component's bug.** The
+owner's choice, 2026-12-22. Amends 14.183.
+- **The rule.** Not retried; the component's failure setting applies.
+- Why: the same bytes are refused every time, and the store is well.
+- Not the unwritable class (`health.md` §5), because that is retried and
+  drains the runtime for one component's answer.
+- **OPEN:** the store port's variant for it, and a reason key of its own;
+  until then the letter's reason is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`
+  with the store's code as its cause.
+- Consequences in the spec: `health.md` §5, `snapshots.md` §2 and §6,
+  `event-receivers.md` §3. No wire change, no key. Scenario C-1456
+  (`handler_failure.feature`) added; none rewritten or retired.

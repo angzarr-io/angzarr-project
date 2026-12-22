@@ -1063,7 +1063,8 @@ transitively: what a reaction sends is decided by its target and the
 reactions to that run in turn, until the hub is quiet. The call's answer
 is its mode's (command-handling.md §1): Handle answers its own decision,
 HandleSync adds its named projectors' projections and fails
-`ANGZARR_REASON_SYNC_PROJECTION_FAILED` when one of them fails. Any
+`ANGZARR_REASON_SYNC_PROJECTION_FAILED` when one of them fails or cannot
+be handed the call's events (command-handling.md §10). Any
 other failure downstream is not the caller's error: the call answers its
 decision and the work stays owed, the receiver's position staying at the
 event it failed on, run again at the stream's next event, which catches

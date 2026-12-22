@@ -13,7 +13,9 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // ProjectorCoordinatorService: orchestrates projection processing
 service ProjectorCoordinatorService {
-  // Synchronous processing: project the events and return the projection
+  // Synchronous processing: project the events and return the projection.
+  // Handed from the projector's position, what it owed of the stream first;
+  // a stream parked or suspended, or a projector halted, fails the call
   // (docs/design/distributed-transport.md §3).
   rpc HandleSync(io.angzarr.v1.EventBook) returns (io.angzarr.v1.Projection) {
     option (google.api.http) = {

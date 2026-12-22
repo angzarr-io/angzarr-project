@@ -279,7 +279,8 @@ letter (decision 14.165).
 Bad parsing is never held: a trigger that does not decode is lettered
 and passed under every setting, and parks nothing (decision 14.163). A
 destination's failure moves the sender past whatever its setting
-(bus-interface.md §6).
+(bus-interface.md §6). A write the store refuses for its size is the
+component's own failure, fatal ([health.md](health.md) §5).
 
 ## 4. Already handled
 

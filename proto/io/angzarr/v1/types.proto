@@ -382,6 +382,8 @@ message Projection {
   // stream's next_sequence once the projected events are applied, i.e. the
   // sequence of the last projected event + 1.
   Sequence next_sequence = 3;
+  // Unset where a synchronous call's events were already projected: the
+  // projector is not handed them again (docs/design/command-handling.md §10).
   google.protobuf.Any projection = 4;
 }
 

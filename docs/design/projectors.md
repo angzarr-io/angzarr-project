@@ -81,7 +81,9 @@ ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE (decision 14.168;
 What Project answers is the projection, and nothing the coordinator knows.
 The coordinator builds core's Projection from it: cover the run's,
 projector the component's registered name, next_sequence the last page's
-sequence + 1. That is what HandleSync answers its caller
+sequence + 1. A HandleSync whose events the projector was already past
+answers next_sequence its position and no projection
+([command-handling.md](command-handling.md) §10). That is what HandleSync answers its caller
 (io.angzarr.transport.distributed.v1.CommandSyncResult.projections) and
 what the projector's position records.
 
@@ -156,7 +158,8 @@ HALTED besides
 14.163).
 
 A projector a caller waits for (HandleSync, RecordSync) that fails after
-the decision commits fails that call with UNAVAILABLE
+the decision commits, or that cannot be handed the call's events because
+its stream is parked or suspended or it is halted, fails that call with UNAVAILABLE
 ANGZARR_REASON_SYNC_PROJECTION_FAILED: the decision stays committed, and
 the caller's retry with the same id is answered DUPLICATE and waits on the
 projectors again. That key is never a dead letter's reason (decision
@@ -256,9 +259,10 @@ starts from 0 silently.
 - **Run inline** (decision 14.171): a failure leaves its position where
   its own commit left it, the stream held in the runtime's memory and
   run at its next event or at the next start, which asks.
-- **HandleSync** hands a named projector the call's book whatever its
-  position, as §4 has it; one that keeps its own ignores what it holds and
-  answers its projection.
+- **HandleSync** hands a named projector the stream from its position,
+  as any delivery does ([command-handling.md](command-handling.md) §10;
+  decision 14.188): asked where it is, it is caught up and then handed the
+  call's events, and handed nothing it holds.
 - **A served hub's walk.** Within a serve the hub carries each stream's
   walk (its fill's next sequence) from the projector's answer, advancing
   it as each book is answered, so a lane does not ask before every book.
@@ -295,7 +299,7 @@ starts from 0 silently.
   back.
 - **A pass**: where the coordinator moves a receiver past an event
   without handing it (a letter deleted, SKIP, a run that does not
-  decode, a destination's failure, an event of a type it does not name,
+  decode, an event of a type it does not name,
   an edition's fork), it tells the projector so,
   `ProjectorService.Advance`, from the position it read; the projector
   records the event as applied, its view unchanged. A letter for a run it

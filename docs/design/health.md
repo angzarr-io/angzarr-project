@@ -272,10 +272,11 @@ adapter.
 | unwritable | the medium refuses: full, an I/O error, read-only, cannot open | `Unavailable { class: unwritable, cause }` | retry | UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE` | UNWRITABLE on a write, STORE_UNREADABLE on a read (§4) |
 | damaged | the content is not what was written | `Damaged { cause }` | bug | DATA_LOSS `ANGZARR_REASON_STORE_DAMAGED` | at open, the start fails; running, STORE_DAMAGED, alerted |
 | lost | the connection is gone, or must be reopened; a later success is not to be trusted | `Lost { cause }` | retry, by the caller, once restarted | UNAVAILABLE `ANGZARR_REASON_STORE_LOST` | STORE_LOST, liveness |
+| oversized | the write is larger than the store takes: the component's answer, not the store, is at fault | OPEN: the port has no variant that tells it apart | bug | INTERNAL `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, its cause the store's own code | nothing |
 | refused at open | migrations not run; a backup the open must take cannot be created | `MigrationsPending { pending }`, `BackupUncreatable { target, cause }` | invalid | (at open only) | the start fails |
 
 Codes: `...-store-unavailable` (its `class` arg `transient` or
-`unwritable`), `...-store-damaged`, `...-store-lost`,
+`unwritable`),  `...-store-damaged`, `...-store-lost`,
 `...-store-migrations-pending`, `...-store-backup-uncreatable`.
 
 **The reference adapter's table (SQLite), by extended result code**
@@ -287,6 +288,7 @@ documentation.
 |---|---|---|
 | SQLITE_BUSY, SQLITE_LOCKED and their extended codes | transient | contention: a COMMIT answered BUSY "remains active and ... can be retried" (lang_transaction) |
 | SQLITE_FULL | unwritable | the disk or a quota is full |
+| SQLITE_TOOBIG | oversized | a value or a statement past SQLite's length limit: the same bytes are refused every time |
 | SQLITE_IOERR and its extended codes, but for the three below | unwritable | the medium failed the call |
 | SQLITE_READONLY and its extended codes, but for DBMOVED | unwritable | the file, its filesystem or the database is read-only |
 | SQLITE_CANTOPEN, at runtime | unwritable | a file the store needs cannot be opened (a full or read-only directory) |
@@ -306,6 +308,14 @@ documentation.
   or may not have landed. Retried as every retryable store failure is
   (reason-keys.md §10.9; bus-interface.md §2.2), the transaction redone
   whole (§4).
+- **Oversized, the component's bug** (decision 14.189). The same write is
+  refused for its size every time, so it is never retried: the step
+  fails, fatal, and lands nothing. An event handler's follows its failure
+  setting ([bus-interface.md](bus-interface.md) §6); an aggregate's is
+  answered to its caller as the handler's bug, or dead-lettered where none
+  waits. Never the store's failure: it sets no condition of the runtime,
+  and stops no other write. **OPEN:** the variant and code by which a
+  store says so, and whether the letter carries a reason key of its own.
 - **Damaged, a bug's class.** Never retried in hope: an operator
   repairs or restores the store. Found at open, the open refuses it and
   the runtime never reports ready. Found while running, a call that met

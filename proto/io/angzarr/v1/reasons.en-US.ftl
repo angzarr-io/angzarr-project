@@ -32,7 +32,7 @@ ANGZARR_REASON_UPCASTER_WITH_COMPONENT = component "{ $component }" is hosted be
 ANGZARR_REASON_NO_COMPONENTS_REGISTERED = no component is registered with the host: register one
 ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = an upcaster is given for aggregate { $aggregate }, which no component here handles
 ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = the upcaster registered for aggregate { $aggregate } upcasts { $upcaster }'s payloads
-ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of aggregate { $aggregate }, which a coordinator elsewhere handles: they are never written or read here
+ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of aggregate { $aggregate }, which a coordinator elsewhere handles: none of them can reach it here
 ANGZARR_REASON_UNDO_TARGETS_COMMAND = the undo of step "{ $step }" sends { $command_type }, a command its destination may refuse: an undo sends a fact
 
 ## Raised by the coordinator.

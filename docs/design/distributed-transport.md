@@ -83,8 +83,9 @@ moves with its outbox entries, in order. A policy scales by streams.
 
 ProjectorCoordinatorService orchestrates projection processing.
 
-- HandleSync: synchronous processing: project the events and return the
-  projection. "Sync" is in the name; the request is the EventBook itself,
+- HandleSync: synchronous processing: project the events, handed from
+  the projector's position through the one delivery path, and return the
+  projection ([command-handling.md](command-handling.md) §10). "Sync" is in the name; the request is the EventBook itself,
   with no mode wrapper. The command coordinator's HandleSync (SIMPLE)
   calls this for each projector its caller named; an error status here
   fails that HandleSync with UNAVAILABLE

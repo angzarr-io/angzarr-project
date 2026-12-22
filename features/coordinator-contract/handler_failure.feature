@@ -208,6 +208,24 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
       | HALT    | every write of the ReserveStock command loses its race until the race re-run cap           | ANGZARR_REASON_RETRY_CAP_EXHAUSTED      |
 
   @handler_failure
+  @C-1456
+  Scenario Outline: A write the store refuses for its size is the component's bug, not retried
+    # Decision 14.189: the same bytes are refused every time, so a retry
+    # would only delay the letter.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is <setting>, whose answer to an OrderPlaced event is larger than the store takes
+    When order "order-1" records OrderPlaced and then OrderConfirmed
+    Then the policy is handed the OrderPlaced event once, and nothing of its answer is saved or sent
+    And the OrderPlaced event is dead-lettered as rejected_events, and an alert is raised
+    And <what follows>
+    And the runtime reports its store writable
+
+    Examples:
+      | setting | what follows                                        |
+      | SKIP    | the policy is handed the OrderConfirmed event       |
+      | PARK    | order "order-1" is parked for "OrderToInventory"    |
+      | HALT    | "OrderToInventory" is halted                        |
+
+  @handler_failure
   @C-1167
   Scenario Outline: An output its destination rejects as the sender's own follows the sender's setting
     # A status of the caller's class, an unknown command type or an input
