@@ -1,6 +1,6 @@
 # The input pipeline: handling, validation, concurrency and outcomes
 
-**Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46, 14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122, 14.124, 14.168, 14.170). Covers how one command or fact is processed, in every runtime and every mode: the pipeline, what is malformed, the per-stream optimistic append and race re-runs, the expected sequence, dispatch by verb and type, and what the runtime answers. The messages are `types.proto`'s `concurrency`, `handling`, `command_page`, `fact_page`, `command_book` and `outcome` regions. The call modes and status codes are [command-handling.md](command-handling.md); identity and deduplication are [identity-and-streams.md](identity-and-streams.md).
+**Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46, 14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122, 14.124, 14.168, 14.170, 14.183). Covers how one command or fact is processed, in every runtime and every mode: the pipeline, what is malformed, the per-stream optimistic append and race re-runs, the expected sequence, dispatch by verb and type, and what the runtime answers. The messages are `types.proto`'s `concurrency`, `handling`, `command_page`, `fact_page`, `command_book` and `outcome` regions. The call modes and status codes are [command-handling.md](command-handling.md); identity and deduplication are [identity-and-streams.md](identity-and-streams.md).
 
 ## 1. Two inputs and their provenance
 
@@ -55,7 +55,9 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    sequence, judged against the head step 3 loaded under
                    its conflict mode (§5);
   5. business code CommandHandlerService.Handle for a command, Record for
-                   a fact, then the append at the head step 3 loaded.
+                   a fact, then the append at the head step 3 loaded, a
+                   snapshot that is due in the same write (snapshots.md
+                   §2; decision 14.183).
 ```
 
 A process manager runs the same pipeline on each event it receives,
@@ -157,7 +159,9 @@ to the same validity checks ([snapshots.md](snapshots.md) §2 and §3),
 so a cached entry is a snapshot held in memory, and a component that
 declares no state, never snapshotted, is never cached either (decision
 14.170). It is filled on demand,
-when an input for its stream arrives, and never warmed at a start. A
+when an input for its stream arrives, and never warmed at a start, and a
+step's new state replaces the entry only after the step's write has
+committed (decision 14.183). A
 cached state is still appended at the head it was folded to, and a lost
 race re-runs on the new head as below. The cache is the
 implementation's; it is no contract and has no wire.

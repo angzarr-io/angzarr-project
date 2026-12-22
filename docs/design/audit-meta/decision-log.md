@@ -3158,6 +3158,8 @@ is given.** Owner ruling, 2026-10-29. Amends 14.1 and 14.12, and the
 
 > **Amended by 14.170 (ruled 2026-12-16):** the state is returned only by a component that declares one (`state`); one that declares none is never snapshotted.
 
+> **Amended by 14.183 (the owner's ruling, 2026-12-22):** a snapshot that is due commits in the same write as the step's events; one that cannot be written fails the step.
+
 **14.41 angzarr-embedded's host applies a remote process manager's start
 rule, and carries policy and projector children.** Owner rulings,
 2026-10-29 (plan `router-call-model`, and the review of the red tests on
@@ -8832,6 +8834,8 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor's kept state is a `Snapshot` too, one per (reactor, source stream), offered and cached as an aggregate's and a process manager's state is, and stored apart from their snapshots (`snapshots.md` §6).
 
+> **Amended by 14.183 (the owner's ruling, 2026-12-22):** the state cache is updated with a step's new state only after the step's write has committed (`pipeline.md` §4).
+
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
 which left the admin application, how components register with it and
@@ -10925,3 +10929,45 @@ alone, and forwards everything else).
   (their links). No scenario added: C-1348 (`processed_state.feature`)
   already asks what a purge reached and is answered along the causes;
   how the query is served is not a business outcome.
+
+**14.183 A snapshot commits in the step's one write.** The owner's
+ruling, 2026-12-22, as relayed, not quoted. Amends 14.40 (its Writing,
+which left the write open) and 14.166 (when the state cache is updated).
+14.168 already has it for a process manager and 14.181 for a reactor's
+kept state; the rule is now every kind's.
+- **One write.** When a snapshot is due it commits in the same write as
+  the step's events: an aggregate's with its events, a process manager's
+  with its events, outputs and position, a reactor's kept state with its
+  position and outbox entries. There is no separate snapshot write.
+- **When one is due is unchanged.** The storage policy decides it for an
+  aggregate and a process manager; a reactor's kept state is written on
+  every answer (14.181).
+- **A snapshot that cannot be written fails the step**, which lands
+  nothing: no event, no output, no position. It is answered and retried
+  as any write the store refuses (`health.md` §5).
+- **The state cache follows the commit.** A runtime updates its cached
+  state only after the step's write has committed, so a cache never holds
+  a state whose write failed.
+- **An aggregate's or a process manager's snapshot stays an
+  optimisation**, rebuildable from its events: deleting one, or not
+  offering one, loses nothing. Only a reactor's kept state is the one copy
+  of itself.
+- Why: one commit per command, not two; a slower writer can no longer
+  replace a newer snapshot with an older one, since its write loses the
+  race at the append and its snapshot with it; and a reactor's state
+  cannot be rebuilt from anything, so it can never be left behind.
+- Not a second write whose failure is logged and ignored, because it
+  costs a commit of its own and can land out of order.
+- Cost, accepted: a step whose events could be stored fails when its
+  snapshot cannot be, though the snapshot is only an optimisation.
+- Aligns with: Marten's inline projections, an aggregate's stored state
+  updated in the transaction that appends its events; diverges from Axon
+  Framework, which snapshots apart from the append (knowledge, not
+  re-verified).
+- Consequences in the spec: `snapshots.md` (status, §2), `pipeline.md`
+  (status, §2 step 5, §4's cache), `handler-contract.md` (status, §7),
+  `authority.md` §4, the state guide's §7
+  (`docs/guide/state-and-conflicts.md`) and `FUTURE.md`'s snapshot line;
+  `event-receivers.md` §2 and `process-managers.md` §2 already say it. No
+  wire change. Scenario C-1435 (`rules_version.feature`) added; none
+  rewritten or retired.

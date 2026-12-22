@@ -258,7 +258,7 @@ Settled by: the owner's decision making it normative, then its specification.
 
 Not gaps, listed so they aren't rediscovered as missing:
 
-- **Snapshots:** separate from the event write, in the storage contract.
+- **Snapshots:** one that is due commits in the same write as the step's events (decision 14.183).
 - **Upcasters:** event and command upcasting, by the coordinator through
   the component's upcaster sidecar (decision 14.39); never in the router.
 - **No dual write:** the store is the log. Events are published after their write commits, and every

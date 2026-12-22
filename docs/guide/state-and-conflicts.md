@@ -274,7 +274,8 @@ Your handler cannot choose a cover, a sequence or meta.
 Snapshots are a framework optimisation, never business data
 (`docs/design/snapshots.md`). Because the client library returns the state
 on every answer, the coordinator can store it as a snapshot whenever its
-storage policy says to (by default it keeps the newest only), and offer it
+storage policy says to (by default it keeps the newest only), in the same
+write as the events, so both are stored or neither is, and offer it
 with the next delivery, dropping the pages it covers. Neither side asks for
 one, and your handler never checks one.
 

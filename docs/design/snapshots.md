@@ -1,6 +1,6 @@
 # Snapshots: where they come from and when one is offered
 
-**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166, through the same Record, decision 14.168; snapshotted only when its state is declared, decision 14.170; a reactor's kept state, a Snapshot per source stream stored apart, decision 14.181). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
+**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166, through the same Record, decision 14.168; snapshotted only when its state is declared, decision 14.170; a reactor's kept state, a Snapshot per source stream stored apart, decision 14.181; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
 
 ## 1. A framework optimisation
 
@@ -39,8 +39,17 @@ coordinator persists it per the component's storage policy, the
 aggregate's or the process manager's (default: keep the newest only), setting sequence (the last event folded in) and
 rules_version (the response's, in full, stamped by the coordinator, never
 by business code), and offers the stored bytes, unchanged, with the next
-delivery to that stream, subject to the validity checks (§3). Neither
-side asks: there is no request flag. The coordinator decides when to
+delivery to that stream, subject to the validity checks (§3).
+
+A snapshot that is due commits in the same write as the step's events,
+and a process manager's outputs and position with them; there is no
+separate snapshot write (decision 14.183). One that cannot be written
+fails the step, which lands nothing, as when any write is refused
+([health.md](health.md) §5), though the snapshot itself could be rebuilt
+from the events. So a step costs one commit, and a slower writer, losing
+the race at its append, never replaces a newer snapshot with an older one.
+
+Neither side asks: there is no request flag. The coordinator decides when to
 write one; the client library never does. A delivery that offers a
 snapshot carries only the pages after it: the coordinator drops the pages
 it covers, and the client library folds what it is given (decision

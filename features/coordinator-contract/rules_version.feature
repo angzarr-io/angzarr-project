@@ -295,3 +295,14 @@ Feature: Rules version - recording who decided, and choosing snapshots
     Then order "order-1" has exactly one stored snapshot
     And it is the state returned with the third answer
 
+  @snapshot_source
+  @C-1435
+  Scenario: A command whose snapshot cannot be stored records none of its events
+    # Decision 14.183: a snapshot that is due is recorded with the answer's
+    # events or neither is, so a snapshot failure is the command's failure.
+    Given a snapshot of order "order-1" is due with its next answer
+    And that snapshot cannot be stored
+    When an AddItem command is handled for order "order-1"
+    Then the command fails as one whose events cannot be stored does
+    And order "order-1" holds no event of it, and its stored snapshot is as it was
+
