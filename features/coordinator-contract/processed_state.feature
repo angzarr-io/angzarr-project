@@ -379,6 +379,33 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     And customer "cust-1" is wiped, and holds only a StreamClosed, at sequence 0
     And the dead letter is kept, and once erasure register "reg-1" is reachable its replay records "OutsideRecordDeleted"
 
+  @C-1444
+  Scenario Outline: A command replayed after its source stream was wiped, and refused, is the operator's to act on
+    # Decision 14.185: the event that caused the command is erased, so its
+    # sender is not asked to answer the refusal. The replay stays allowed:
+    # the destination may still need the command.
+    Given <sender> sent inventory "sku-1" the command "ReserveStock" because of an event of order "order-1"
+    And "ReserveStock" was given up at its retry limit and kept as a dead letter
+    And order "order-1" was then purged and wiped
+    When the operator replays the dead letter, and inventory "sku-1" refuses "ReserveStock" with OutOfStock
+    Then the replay is recorded failed, its why the refusal OutOfStock
+    And the refusal is not handed to <sender>
+    And the dead letter is kept
+
+    Examples:
+      | sender                              |
+      | the policy "OrderFulfillment"       |
+      | the process manager "Fulfillment"   |
+      | the reactor "StockBooker"           |
+
+  @C-1445
+  Scenario: Asking what the purge of a stream never purged reached is answered empty
+    # Decision 14.182: an empty answer, not an error.
+    Given order "order-2" has events and was never purged
+    When the operator asks what the purge of order "order-2" reached
+    Then the answer names no purge event and nothing reached
+    And it is not an error
+
   # C-1363 (a purge for an aggregate the handler does not declare,
   # refused) is retired: no declaration gates a purge meta-event (decision
   # 14.174). Its id is never reused.

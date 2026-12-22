@@ -308,6 +308,13 @@ ids derive from the refused command's id, not the trigger
 never shares an id with an output of the same trigger. It never writes a
 fact to its own stream.
 
+A command replayed from its dead letter after a purge wiped the stream
+whose event caused it, and refused, is not recorded on the instance, though
+the instance's own stream lives: the refusal is the replay's outcome, for
+the operator ([dlq-admin.md](dlq-admin.md) §4; decision 14.185). The purge
+handed an instance holding an event the stream caused its tombstone (§1),
+its occasion to act.
+
 There is no compensation or notification channel (the owner's ruling Q6,
 2026-12-09). A PM's step completes when the step's destination records the
 event that says so, which the PM handles and records as its own event. A

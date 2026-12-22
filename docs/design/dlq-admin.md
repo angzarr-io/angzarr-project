@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167 and 14.168). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167, 14.168 and 14.185). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
 
 The Dead Letter Queue admin service serves an operations console
 (`angzarr-status`), which calls it through the admin application in a
@@ -139,7 +139,12 @@ mode. A replayed command that fails again is retried or dead-lettered
 like any asynchronous command, and its letter, raised again under the key
 already kept, leaves the entry as it was and ends the replay FAILED, the
 failure its why (§2); one refused ends the replay FAILED, the refusal its
-why.
+why. Where a purge has wiped the stream whose event caused the command,
+that record is all: the refusal callback of the policy, process manager
+or reactor that sent it is not called (decision 14.185), since its trigger
+is erased and that stream takes nothing more. The replay itself is
+allowed, since the destination may still need the command. Cost, accepted:
+a handler that would have compensated another stream is not asked.
 
 There is no age limit: deduplication by command_id lasts as long as the
 stream's history, and a purge deletes the letters about the stream with

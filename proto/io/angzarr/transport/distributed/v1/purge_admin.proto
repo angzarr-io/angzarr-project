@@ -53,7 +53,8 @@ message PurgeReach {
   // The purged stream, as asked.
   io.angzarr.v1.Cover stream = 1;
   // The purge event its tombstone records, where the walk starts. Unset
-  // for a stream that holds no tombstone: nothing is reached.
+  // for a stream that holds no tombstone: nothing is reached, and that is
+  // no error.
   io.angzarr.v1.EventRef purge_event = 2;
   // What the walk found, in the order found, each after its cause.
   repeated PurgeReached reached = 3;

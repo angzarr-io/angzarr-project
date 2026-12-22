@@ -255,7 +255,9 @@ netstring). It is an effect: the verdict is taken first, as for React.
 The refusal is the aggregate's decision; the reactor's part is what
 follows it outside (a refund for a refused booking, say), which is why
 the callback may do I/O and is verdicted.
-A reactor that sends no command that can refuse is never called on it.
+A reactor that sends no command that can refuse is never called on it, and
+none is for a command replayed after its trigger's stream was wiped
+([dlq-admin.md](dlq-admin.md) §4; decision 14.185).
 
 ## 6. Kept state, and private caches
 

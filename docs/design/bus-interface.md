@@ -759,18 +759,30 @@ retry limit ([policies.md](policies.md) §5;
 [command-handling.md](command-handling.md) §3). So nothing a handler
 decided to send vanishes, a reactor's report that it cleaned up included.
 Cost, accepted: an unreachable destination delays the erasure up to the
-retry limit, 24 hours by default for a fact; for a command under a retry
-policy with no cap (§6) there is none.
+retry limit: for a fact, 24 hours by default; for a command, the retry
+cap, in angzarr-embedded `OnRetryable.max_retries` (3 by default). Only a
+host that removes the cap (`max_retries` 0, or a `RetryPolicy` with none;
+§6) removes the bound.
 
 - **An output that gave up is kept past the wipe.** Its letter
   (`rejected_command`, `rejected_fact`) concerns its destination's
   stream ([dead-letters.md](dead-letters.md) §1), so it is not about the
-  purged stream's events and the wipe leaves it. The letters about them
-  are those holding them: `rejected_events`, `rejected_refusal`, and the
-  `undecodable` of an entry they caused.
+  purged stream's events and the wipe leaves it. A `rejected_command`
+  replayed after the wipe and refused has the refusal recorded as the
+  replay's outcome, and its sender's refusal callback is not called
+  ([dlq-admin.md](dlq-admin.md) §4).
+- **The letters about its own events are deleted**: `rejected_events`,
+  `rejected_refusal`, and the `undecodable` of an entry they caused. They
+  hold the data the purge erases, and the handler has moved on. Not
+  holding the wipe for them, because one ignored letter would block an
+  erasure for good; not keeping them, because the erased events would live
+  on. Cost, accepted: an operator who had not looked loses the record of
+  that failure.
 - **A suspension holds the wipe** until its resume, with no time limit:
   it keeps the handler's entries from being relayed (§6.1). PARK and HALT
-  hold events back, not the relay (§6).
+  hold events back, not the relay (§6); a halted handler holds the wipe
+  until its halt is cleared, as it must confirm the purge event, and a
+  refusal it is owed waits likewise.
 - **A purge its own stream's event asked for** (§7.1: a reactor purging
   its trigger's stream) is such an entry. It is answered once the purge
   event is written, since the root is spent from then and a repeat of the

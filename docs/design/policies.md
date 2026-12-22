@@ -191,6 +191,10 @@ answers it as it answers events: with outputs (decision 14.140).
   - A fact never loops: it is never refused. A command a ReactToRefusal
     answer sends may itself be refused, and comes back the same way; the
     causation depth (identity-and-streams.md §6.3) shows a runaway.
+  - A command replayed from its dead letter after a purge wiped the
+    trigger's stream, and refused, does not reach ReactToRefusal: the
+    refusal is the replay's outcome, for the operator
+    ([dlq-admin.md](dlq-admin.md) §4; decision 14.185).
   - Only a refusal reaches ReactToRefusal. A status is no business answer:
     a command that reaches the race re-run cap is dead-lettered and
     alerted; a fatal bug (INTERNAL, UNKNOWN,
@@ -301,7 +305,8 @@ checks is §2.
 
 **ReactToRefusal.** ReactToRefusal answers one refusal of the policy's
 command as React answers events: with outputs (§3). It is called by the
-policy's coordinator only, for every refusal of one of its commands and
+policy's coordinator only, for every refusal of one of its commands (but
+a replayed one's whose trigger was erased, §4) and
 for nothing else. The business process runs the policy's one refusal
 callback and answers its outputs (ReactResponse). An error status is a
 policy bug: its request dead-lettered (rejected_refusal) and alerted

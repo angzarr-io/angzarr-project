@@ -5326,6 +5326,8 @@ per policy; a refused move stands the hand.** Owner rulings, 2026-11-02.
 
 > **Amended by 14.125 (ruled 2026-12-09):** the scheduler is a domain; alarms are set and cancelled by commands and fire a fact into the requesting domain.
 
+> **Amended by 14.185 (the owner's ruling, 2026-12-22):** a command replayed from its dead letter after its trigger's stream was wiped, and refused, does not reach the refusal callback: the refusal is the replay's outcome (`dlq-admin.md` §4).
+
 **14.90 The scheduler's time facts.** The owner's direction,
 2026-11-02 ("external, firing facts (datetime reached) into the domains
 that asked for them"; "we'll want proto for those time facts").
@@ -10942,9 +10944,9 @@ alone, and forwards everything else).
 - **OPEN, the per-store call.** The admin application keeps no store
   (14.167), and no admin service of a component answers by causation;
   which call it makes of each component's store is the owner's.
-- **OPEN, a stream not purged.** Taken, the smallest: it holds no
-  tombstone, `purge_event` is unset and nothing is reached; whether it
-  is an error instead is the owner's.
+- **A stream not purged is an empty answer** (the owner's ruling,
+  2026-12-22): it holds no tombstone, `purge_event` is unset and nothing
+  is reached; no error, no key. Cost: a mistyped id looks the same.
 - **OPEN, the failure keys.** A malformed request (no aggregate; a root
   unset or not 16 bytes) needs an INVALID_ARGUMENT key; none is taken on
   this branch, since core's live keys are numbered densely and the next
@@ -10962,7 +10964,8 @@ alone, and forwards everything else).
   §6 new), `identity-and-streams.md` §7 and `bus-interface.md` §7.1
   (their links). No scenario added: C-1348 (`processed_state.feature`)
   already asks what a purge reached and is answered along the causes;
-  how the query is served is not a business outcome.
+  how the query is served is not a business outcome. C-1445, a stream not
+  purged, beside it.
 
 **14.183 A snapshot commits in the step's one write.** The owner's
 ruling, 2026-12-22, as relayed, not quoted. Amends 14.40 (its Writing,
@@ -11040,28 +11043,49 @@ meta-event sent to another stream).
   (`processed_state.feature`) added; none rewritten or retired.
 
 **14.185 A purge waits for the outputs its stream's events caused.** The
-owner's ruling, 2026-12-22, as relayed, not quoted. Amends 14.174 (the
-wipe took the outbox entries the stream's events caused).
+owner's rulings, 2026-12-22, as relayed, not quoted. Amends 14.174 (the
+wipe took the outbox entries the stream's events caused) and 14.89 (a
+refusal reaches its sender's one callback).
 - **The rule.** The wipe waits not only for the handlers' steps but for
   every outbox entry an event of the stream caused, until it is sent and
   settled or dead-lettered at its retry limit. It deletes none.
 - Why: nothing a handler decided to send vanishes, a reactor's own report
   that it cleaned up included.
 - Cost, accepted: an unreachable destination delays the erasure up to the
-  retry limit, 24 hours by default for a fact (14.149).
+  retry limit: 24 hours by default for a fact (14.149), the retry cap for
+  a command (in angzarr-embedded `OnRetryable.max_retries`, 3 by default),
+  unbounded only where a host removes the cap.
+- **Dead letters about the purged stream's own events are deleted** by the
+  wipe: `rejected_events`, `rejected_refusal`, and the `undecodable` of an
+  entry they caused. Why: they hold the data the purge erases, and the
+  handler was set to move on. Not holding the wipe, because one ignored
+  letter would block an erasure for good; not keeping them, because the
+  erased events would live on. Cost: an operator who had not looked loses
+  the record of that failure.
+- **A kept `rejected_command` replayed after the wipe and refused**: the
+  refusal is recorded as the replay's outcome (FAILED, the refusal its
+  why), and the refusal callback of the policy, process manager or reactor
+  that sent it is not called. Why: its trigger is erased, and the source
+  stream takes nothing more. Not calling it with the StreamClosed, because
+  every callback would have to cope with a missing trigger; not forbidding
+  the replay, because the destination may still need the command. Cost: a
+  handler that would have compensated another stream is not asked.
 - **Met with the rest of `bus-interface.md` §7.** The entries the purge
   event itself caused are its propagation, relayed as any and not waited
   for (14.174). A given-up output's letter concerns its destination's
   stream (`dead-letters.md` §1), so the wipe leaves it. PARK and HALT hold
   events back, not the relay; a suspension holds both (14.163), so the wipe
-  waits for its resume.
+  waits for its resume. A halted handler holds the wipe until its halt is
+  cleared, as it must confirm the purge event, and a refusal it is owed
+  waits likewise.
   A purge a reactor asked of its trigger's own stream (14.184) is settled
   by the purge event's write, not by the wipe.
 - **OPEN, to settle when the distributed runtime resumes:** how the wipe
   learns that entries in the handlers' own stores are settled
   (`bus-interface.md` §7 holds the options).
 - Consequences in the spec: `bus-interface.md` §7 and §12 item 9,
-  `policies.md` §5, `reactors.md` §4, `event-receivers.md` §2.2, `types.proto`'s StreamClosed comment.
-  No wire change, no key. Scenarios C-1442 and C-1443
+  `policies.md` §4 to §6, `process-managers.md` §5, `reactors.md` §4 and
+  §5, `dlq-admin.md` §4, `event-receivers.md` §2.2, `types.proto`'s StreamClosed comment.
+  No wire change, no key. Scenarios C-1442 to C-1444
   (`processed_state.feature`) added; C-1330 rewritten: the refusal it
   records comes before the wipe, which now waits for it.

@@ -430,7 +430,8 @@ Its permission is `read-purge-reach`; its path
   in `unanswered`, and nothing beyond it is followed: the accepted cost
   of keeping no propagation log (§1).
 - **A stream not purged** holds no tombstone: `purge_event` is unset and
-  nothing is reached (OPEN, decision 14.182: whether that is an error).
+  nothing is reached. It is an answer, not an error, so a mistyped root
+  looks the same.
 - **Failures.** UNAUTHENTICATED and PERMISSION_DENIED as every human call
   (§2.6). Its keys for a malformed request (a stream with no aggregate,
   or a root unset or not 16 bytes) are OPEN (decision 14.182).
