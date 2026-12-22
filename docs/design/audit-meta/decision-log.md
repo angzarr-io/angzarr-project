@@ -10556,6 +10556,8 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.182 (the owner's ruling, 2026-12-20):** the query of what a purge reached is no longer OPEN: it is the admin application's `PurgeAdminService.GetPurgeReach` (`purge_admin.proto`), its request the purged stream's Cover, its answer the chain as found (`admin.md` §6), not on `EventQueryService`; the per-store call it makes, a stream not purged and its failure keys stay OPEN.
 
+> **Amended by 14.184 (the owner's ruling, 2026-12-22):** a reactor may send the purge meta-event to its trigger's own stream too; a policy and a process manager send it to another stream, as above (`bus-interface.md` §7.1).
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -10978,9 +10980,10 @@ kept state; the rule is now every kind's.
   rewritten or retired.
 
 **14.184 A reactor may answer its trigger's own stream.** The owner's
-ruling, 2026-12-22, as relayed, not quoted. Amends 14.71 (a policy never
+rulings, 2026-12-22, as relayed, not quoted. Amends 14.71 (a policy never
 addresses its trigger's own stream), which 14.173 applied to reactors by
-checking their outputs as a policy's.
+checking their outputs as a policy's, and 14.174 (a reactor's purge
+meta-event sent to another stream).
 - **The rule.** A reactor may send commands and facts to the stream that
   triggered it. It covers every output a reactor makes: React's,
   ReactToRefusal's and a SKIP verdict's. Policies keep 14.71 unchanged,
@@ -10996,13 +10999,15 @@ checking their outputs as a policy's.
   and subscriptions, and the causation depth metric shows a runaway. A
   reactor should not subscribe to the types it reports to the same
   stream; that is guidance, and nothing checks it.
-- **OPEN, a purge of the trigger's own stream.** 14.174 has a reactor
-  send the purge meta-event to ANOTHER stream (`bus-interface.md` §7.1).
-  14.71's check was what refused a reactor's to its trigger's own; with it
-  gone nothing does. Whether this ruling, on commands and facts, covers
-  the purge meta-event is the owner's.
+- **The purge meta-event included.** A reactor may purge its trigger's
+  own stream, with no check of its own. Why: one rule for a reactor's
+  outputs; a stream that asks to be erased is purged once the reactor has
+  cleaned up outside; and it can already purge every other stream. A
+  policy and a process manager stay as 14.174 has them. Cost, accepted: a
+  faulty reactor can destroy the stream that woke it, with its own state
+  and position there.
 - Consequences in the spec: `reactors.md` (status, §4),
-  `event-receivers.md` (status, §6.4), `authority.md` (status, §2),
+  `bus-interface.md` §7.1, `event-receivers.md` (status, §6.4), `authority.md` (status, §2),
   `reason-keys.md` (status, §10.13). No wire change, no key added or retired.
-  Scenario C-1436 (`reactor_delivery.feature`) added; none rewritten or
-  retired.
+  Scenarios C-1436 (`reactor_delivery.feature`) and C-1437
+  (`processed_state.feature`) added; none rewritten or retired.

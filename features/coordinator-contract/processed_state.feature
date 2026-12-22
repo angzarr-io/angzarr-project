@@ -336,6 +336,20 @@ Feature: Processed state, and a purge that wipes its stream and spends its root
     Then customer "cust-1" on the main timeline is purged, its purge event naming the purge event of order "order-1" as its cause
     And no other stream is purged
 
+  @C-1437
+  Scenario: A reactor purges the stream that triggered it once it has cleaned up outside
+    # Decision 14.184: a reactor's outputs may name its trigger's own
+    # stream, the purge meta-event included. The reactor is handed the
+    # purge event as every event handler is, and the wipe takes what it
+    # kept of the stream (C-1415).
+    Given a reactor "CustomerEraser" that answers "ErasureRequested" by deleting the customer's outside record and sending that same customer the purge meta-event
+    And customer "cust-1" recorded "ErasureRequested"
+    When customer "cust-1"'s "ErasureRequested" is delivered to "CustomerEraser"
+    Then the outside record of customer "cust-1" is deleted
+    And customer "cust-1" is purged, its purge event naming its "ErasureRequested" as its cause
+    And "CustomerEraser" is handed the purge event of customer "cust-1"
+    And once customer "cust-1" is wiped, nothing "CustomerEraser" kept of it remains
+
   # C-1363 (a purge for an aggregate the handler does not declare,
   # refused) is retired: no declaration gates a purge meta-event (decision
   # 14.174). Its id is never reused.

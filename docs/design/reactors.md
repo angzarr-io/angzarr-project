@@ -171,8 +171,7 @@ declaration's:
 ## 4. Outputs
 
 What React, ReactToRefusal and a SKIP verdict answer are `Output`s, as a
-policy's ([policies.md](policies.md) §2), the purge meta-event sent to
-another stream among them ([bus-interface.md](bus-interface.md) §7.1;
+policy's ([policies.md](policies.md) §2), the purge meta-event among them ([bus-interface.md](bus-interface.md) §7.1;
 decision 14.174), each a Cover naming its root, a payload in the
 arm its type declares, and its cause (an event of the trigger, by its
 sequence in the handed book; filled by the client library under one
@@ -219,6 +218,21 @@ of sends and subscriptions
 ([component-options.md](component-options.md) §10), and the causation
 depth metric shows a runaway (decision 14.126). A reactor should not
 subscribe to the types it reports to the same stream.
+
+**The purge meta-event is no exception** (decision 14.184): a reactor may
+purge the stream that triggered it, with no check of its own, as when a
+stream asks to be erased and the reactor has cleaned up outside. The
+purge's own rules then hold ([bus-interface.md](bus-interface.md) §7).
+The tombstone is a trigger of the reactor's as any (§2), handed with the
+state its last answer on the stream left. Its step's write moves its
+position past the tombstone and stores the state it returns, and the wipe
+removes both. In angzarr-embedded the wipe waits for that write, as for
+every handler's; in the distributed system it does not, and what a
+handler not yet past the purge event is left with is OPEN there. The
+root is spent from the purge's write, so any other output to the stream
+arriving after it is refused, and a second purge writes nothing. The
+cost, accepted: a faulty reactor can destroy the stream that woke it,
+with its own kept state and position there.
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
 fact where the destination must record what the effect found, a command

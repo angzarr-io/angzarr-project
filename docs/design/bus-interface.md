@@ -875,7 +875,8 @@ it, a position and a stored causation each name one event for ever.
 ### 7.1 A purge an event handler requests: cascading erasure
 
 A policy, a process manager or a reactor may answer an event by sending
-the purge META-EVENT, `io.angzarr.v1.StreamClosed`, to another stream
+the purge META-EVENT, `io.angzarr.v1.StreamClosed`, to another stream, a
+reactor to its trigger's own as well (decision 14.184)
 (the owner's rulings, decision 14.174: "Purge is a meta-event and its
 processing is disabled in the non-purge builds"). No new output kind:
 it goes by the output path every command takes. Its causation names the
@@ -886,8 +887,9 @@ read down the chain ([admin.md](admin.md) §1; served by the admin
 application, §6, decision 14.182). A projector sends
 nothing; the ingester is on hold (decision 14.173). Accepted costs, the
 owner's choice: business code can trigger the destruction of history,
-with no declaration gating it; and a purge storm when a handler
-misfires, with no storm guard (below).
+with no declaration gating it; a faulty reactor can destroy the stream
+that woke it, with its own kept state and position there; and a purge
+storm when a handler misfires, with no storm guard (below).
 
 What is settled: the purge meta-event is checked, addressed, stamped and
 sent as any output, through the transactional outbox
