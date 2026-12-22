@@ -762,9 +762,12 @@ retry limit ([policies.md](policies.md) §5;
 decided to send vanishes, a reactor's report that it cleaned up included.
 Cost, accepted: an unreachable destination delays the erasure up to the
 retry limit: for a fact, 24 hours by default; for a command, the retry
-cap, in angzarr-embedded `OnRetryable.max_retries` (3 by default). Only a
+cap, in angzarr-embedded `OnRetryable.max_retries` (3 by default). A
 host that removes the cap (`max_retries` 0, or a `RetryPolicy` with none;
-§6) removes the bound.
+§6) removes the bound. So does a driven hub (§8), which retries nothing in
+a call and so reaches no retry limit: an entry whose send failed for a
+passing cause stays pending until the runtime's next start sends it again
+(§5), and the wipe waits with it.
 
 - **An output that gave up is kept past the wipe.** Its letter
   (`rejected_command`, `rejected_fact`) concerns its destination's
@@ -915,6 +918,13 @@ it, a position and a stored causation each name one event for ever.
   sequence 0, gap repair reads the gap from the store and finds only the
   residual `StreamClosed`, and nothing is handed; no miss, nothing
   dead-lettered, no position written.
+- **a wiped stream owes no handler anything**: its head counts the
+  residual, which is never handed, and no handler has a position on it,
+  yet it is never behind. The restart read and the cursor's advance
+  (§16.4, item 9) and the behind-streams diagnostic
+  ([readiness-admin.md](readiness-admin.md) §5) count it level (what the
+  distributed wipe leaves a handler not yet past the purge event is OPEN,
+  above).
 - **the scope is the stream's own data.** Other streams' business data
   is not wiped: a process manager's root events, a destination's events
   or a projection that the stream's events caused are cleared by the
@@ -2082,7 +2092,8 @@ Step by step, in the push shape:
    cursor is saved per subscription, in the operational store beside
    positions (a table of its own), and advanced only once nothing up to
    it is owed: every stream of its scope that changed since it is at or
-   past its head in the subscription's marks, checked at a quiet point
+   past its head in the subscription's marks, or was wiped by a purge and
+   owes nothing (§7), checked at a quiet point
    of the serve and at a clean stop. A second crash reads a longer
    window; the marks deduplicate what it hands again. A subscription
    with no cursor (its first serve) saves the feed's position and

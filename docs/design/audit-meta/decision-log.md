@@ -11116,3 +11116,5 @@ refusal reaches its sender's one callback).
   No wire change, no key. Scenarios C-1442 to C-1444
   (`processed_state.feature`) added; C-1330 rewritten: the refusal it
   records comes before the wipe, which now waits for it.
+
+> **Corrected (2026-12-22, a repair of the text, not a ruling):** the cost above is bounded by the retry limit only where sends are retried. A driven hub (14.171) retries nothing in a call, so an entry it could not send waits for the runtime's next start, and the wipe with it (`bus-interface.md` §7).

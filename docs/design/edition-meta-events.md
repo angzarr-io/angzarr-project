@@ -236,7 +236,10 @@ test-and-set), writing nothing.
                        the edition itself;
   ALREADY_EXISTS       the stream is already forked in this edition;
   FAILED_PRECONDITION  the parent does not hold the stream
-                       (ANGZARR_REASON_EDITION_NOT_FORKED);
+                       (ANGZARR_REASON_EDITION_NOT_FORKED), or the
+                       stream was purged in this edition, its root spent
+                       there (ANGZARR_REASON_STREAM_PURGED;
+                       bus-interface.md §7);
   ABORTED              fork_sequence is above the parent's head for the
                        stream;
   PERMISSION_DENIED    the caller is not allowed to fork.

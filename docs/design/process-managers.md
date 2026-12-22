@@ -127,7 +127,8 @@ with the same DUPLICATE, position and output-id rules as the tombstone's.
 whose cause is an event of a purged (spent) or an ended stream (a
 refusal arriving after the lookup, its event caused by the event that
 caused the refused command, §5), the coordinator hands that root the
-stream's terminal meta-event in the same step, after the write: a purged
+stream's terminal meta-event in the same step, and both answers land in
+the step's one write, or neither does: a purged
 stream's `StreamClosed` as it is stored, the purge event before the
 wipe, or after it the one left at sequence 0, handed as the purge event
 at the EventRef it records (`StreamClosed.purge_event`), or an ended

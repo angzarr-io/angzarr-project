@@ -157,7 +157,9 @@ process, the store's same listing), compares each head with its own
 position, and streams a `BehindStream` for each stream behind: its
 cover, the receiver's position (unset where it holds none, owed from
 sequence 0), the stream's `next_sequence` and `behind`, the difference.
-A stream the receiver is level with is not answered. `aggregate`, when
+A stream the receiver is level with is not answered, nor is one a purge
+has wiped, which owes no handler anything
+([bus-interface.md](bus-interface.md) §7). `aggregate`, when
 set, names one source aggregate to compare; unset, every one the
 receiver reads.
 
