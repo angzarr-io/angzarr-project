@@ -258,7 +258,8 @@ message DiagnosticArg {
 }
 
 // Errors in the order they happened: a failure, then each that followed in
-// its wake. Always a list, even of one error.
+// its wake. Always a list, even of one error. Also every failure status's
+// detail, beside its one google.rpc.ErrorInfo (diagnostics.md §1).
 message DiagnosticList {
   repeated Diagnostic items = 1;
 }
