@@ -4807,7 +4807,7 @@ positions on its stream).
 
 > **Amended by 14.91 (ruled 2026-11-02):** "what its destination declares" is the destination's `(command)` or `(fact)` option; the policy's output and a ReactionDelivery carry `oneof body { command; fact }`, not a payload and a flag.
 
-> **Amended by 14.172 (draft, 2026-12-16):** a projector declaring `keeps_position` keeps its record itself, in its own database, in the transaction that writes its view; its driver keeps none and asks it (`ProjectorService.Positions`).
+> **Amended by 14.172 (ruled 2026-12-20):** a projector declaring `keeps_position` keeps its record itself, in its own database, in the transaction that writes its view; its driver keeps none and asks it (`ProjectorService.Positions`).
 
 **14.69 A policy emits what its destination declares.** Ruled by the
 owner, 2026-11-01, on the 2026-10-31 run's decision 28, as re-ruled ("a
@@ -5532,7 +5532,7 @@ run is marked only after its affirmative answer.** The owner's review round
 
 > **Reversed by 14.121 (ruled 2026-12-09):** two verbs, `Handle` for commands and `Record` for facts; easy conversion is no longer a design goal.
 
-> **Amended by 14.172 (draft, 2026-12-16):** a projector declaring `keeps_position` records its own position in the write of its view; the coordinator records none for it, and an error from it means its position did not move.
+> **Amended by 14.172 (ruled 2026-12-20):** a projector declaring `keeps_position` records its own position in the write of its view; the coordinator records none for it, and an error from it means its position did not move.
 
 **14.98 One verb for commands and facts: HandleInput.** The
 owner's review round 4, 2026-11-02: "I want fact and command to use the
@@ -8838,7 +8838,7 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.171 (ruled 2026-12-16):** the restart cursor is every receiver's: a driven hub keeps it as a served one does, the runtime's start driving it through the restart read, so an inline handler's owed work is handed at the next start too (`divergence_inline_restart` retired).
 
-> **Amended by 14.172 (draft, 2026-12-16):** a catch-up and the restart read of a projector that keeps its own position ask it for its positions (in one batch at the restart read) instead of reading them from the store; the restart cursor stays the bus's.
+> **Amended by 14.172 (ruled 2026-12-20):** a catch-up and the restart read of a projector that keeps its own position ask it for its positions (in one batch at the restart read) instead of reading them from the store; the restart cursor stays the bus's.
 
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor's kept state is a `Snapshot` too, one per (reactor, source stream), cached as an aggregate's and a process manager's state is, handed under its own checks, and stored apart from their snapshots (`snapshots.md` §6).
 
@@ -9351,7 +9351,7 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.171 (ruled 2026-12-16):** the coordinator of a receiver run inline is the bus's driven hub, never the kernel's chain, which goes; and the failure setting (§3 of `event-receivers.md`) is the served drivers': a receiver run inline ignores it, writes no park mark and is never halted, and a permanent failure of it is dead-lettered with its work left owed.
 
-> **Amended by 14.172 (draft, 2026-12-16):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask.
+> **Amended by 14.172 (ruled 2026-12-20):** the position store holds no position of a projector that keeps its own, only its park marks and replay records; step 2 of the delivery path asks it for its position, and it ignores what it holds; a letter of a parked stream whose event it has applied is recorded APPLIED at the next ask. A position written under its name before it opted in is deleted at its first start opted in, its park marks, letters and replay records kept.
 
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** the one write holds a reactor's kept state too, with its position and its outbox entries (`event-receivers.md` §2, step 7; `reactors.md` §6).
 
@@ -9619,11 +9619,12 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
   The descriptions of `sync_modes.feature`, `readiness.feature`,
   `handler_failure.feature` and `catch_up.feature` follow.
 
-> **Amended by 14.172 (draft, 2026-12-16):** a projector that keeps its own position keeps it across a move by itself; what the hub keeps under its name is its park marks, cursor, letters and suspensions, never a position.
+> **Amended by 14.172 (ruled 2026-12-20):** a projector that keeps its own position keeps it across a move by itself; what the hub keeps under its name is its park marks, cursor, letters and suspensions, never a position. Within a serve the hub carries each stream's walk from the projector's answer, asking again at the next serve.
 
-**14.172 A projector may keep its own position (draft).** The owner's
+**14.172 A projector may keep its own position.** The owner's
 ruling, 2026-12-16, with the constraints of its first consumer
-(ctxloom) folded in. Amends 14.68 (a projector's driver keeps its
+(ctxloom) folded in; its open questions answered by the owner on
+2026-12-17 (Q1) and 2026-12-20 (Q1 to Q3), below. Amends 14.68 (a projector's driver keeps its
 record), 14.97 (the position recorded by the coordinator after the
 answer), 14.166 and its amendment (the position read at a catch-up and
 at the restart read), 14.168 (the position store holds every receiver's
@@ -9707,31 +9708,51 @@ constraints as relayed on 2026-12-16, not quoted.
 - **A projector that clears itself** (a shape change, say: it drops its
   tables) answers every stream unset and is handed each from its start
   at the next ask: angzarr holds nothing that says otherwise.
-- **Open questions (not ruled; the draft takes the recommended side).**
-  - **Q1. Moving past an event angzarr cannot pass.** SKIP, a run that
-    does not decode, and a destination's failure move a receiver past an
-    event (14.163): angzarr writes the position past it. It holds none
-    for a self-positioned projector. (a) Hand it a pass: a book with no
-    pages and `next_sequence` past the event, which the projector
-    records as any book, its view unchanged; no wire change. (b) Refuse
-    SKIP for a self-positioned projector at start, and park an
-    undecodable run instead, against "bad parsing is never held". (c) A
-    `Pass` RPC of its own. Recommendation: (a), the book already says
-    where the stream is.
-  - **Q2. The hub's walk within a serve.** A served hub carries each
-    stream's walk (its fill's next sequence) from the answer, advancing
-    it as each book is answered, so a lane does not ask before every
-    book. That is memory of the serve, never written and never read at a
-    later serve; but a projector that clears itself while served is not
-    refolded until its next serve. (a) Keep the walk, the next serve
-    asking again. (b) Ask before every fill. Recommendation: (a); a shape
-    change is a deployment, so a restart.
-  - **Q3. Switching the opt-in.** A projector switched to keep its own
-    position leaves angzarr's records under its name, which nothing
-    reads; switched back, they are read again, stale. (a) Delete them at
-    the first start opted in. (b) Leave them, and refuse a start opted
-    out that finds records written before an opted-in start. (c) Leave
-    them; the operator's. Recommendation: (a).
+- **The open questions, ruled.** The owner's answers of 2026-12-20, as
+  relayed, not quoted; Q1's of 2026-12-17, confirmed 2026-12-22.
+  - **Q1. Moving past an event angzarr cannot pass** (SKIP, a run that
+    does not decode, a destination's failure: 14.163 moves a receiver
+    past the event, and angzarr holds no position to write for a
+    self-positioned projector). Ruled (c) on 2026-12-17 (the amendment
+    below) and confirmed on 2026-12-22: the coordinator tells the
+    projector, `ProjectorService.Advance`, from the position it read, and
+    the projector records the event as applied, its view unchanged. The
+    projector holds the stream past the event and the next event is
+    handed next (C-1288, C-1430). Cost: one more call to answer, by the
+    step `Project`'s own transaction already takes (move the position
+    from the one held to the new one), without the view. Not (a), a book
+    with no pages and `next_sequence` past the event, no wire change.
+    Why (c): a book with no pages cannot be told from a run the
+    projector applied, so a projector that dedupes by its position can
+    neither tell "moved past" from "handed" nor refuse a pass from a
+    position it is not at (the amendment's reason). Not (b), refusing
+    SKIP for a self-positioned projector at start and parking an
+    undecodable run, because bad parsing is never held.
+  - **Q2. The hub's walk within a serve.** Ruled (a): a served hub carries
+    each stream's walk (its fill's next sequence) from the projector's
+    answer, advancing it as each book is answered; that is memory of the
+    serve, never written and never read at a later serve, which asks
+    again. Why: a shape change, the one way a projector clears itself
+    under a serve, is a deployment, so a restart, whose serve asks. Not
+    (b), an ask before every fill, because it costs a call per book to
+    catch a change that a restart already catches. Cost: a projector that
+    clears itself while served is not refolded until its next serve.
+  - **Q3. Switching the opt-in.** Ruled (a): at the first start opted in,
+    angzarr deletes the positions it holds under the projector's name,
+    before it asks or hands anything; its park marks, letters, replay
+    records, suspensions and the restart cursor stay, since none is a
+    position. The delete is idempotent: a crash before it lands repeats
+    it at the next start, and a later start opted in finds nothing to
+    delete. Switched back, the projector has no position in angzarr, and
+    each stream is handed from its start, as a new projector's is. Why:
+    records nothing reads stop at the switch, so read again they are
+    stale, a partial redelivery nobody can tell from a live one. Not (b),
+    refusing a start opted out that finds records written before an
+    opted-in start, because it adds a start check and still leaves the
+    records to the operator. Not (c), leaving them to the operator,
+    because switching back would then read them silently. Cost: a
+    projector switched back is handed every stream from its start, so it
+    rebuilds its view (its own code) or reflects events twice.
 - Not a two-phase commit between angzarr's store and the projector's:
   the projector's one transaction is cheaper and has no coordinator to
   lose. Not a shadow copy of the projector's positions in angzarr: two
@@ -9760,7 +9781,13 @@ constraints as relayed on 2026-12-16, not quoted.
   `bus-interface.md` §3, §16.4 and §17, `reason-keys.md` §10.73. 14.68,
   14.97, 14.166, 14.168 and 14.171 marked amended. Scenarios C-1274 to
   C-1278 and C-1280 to C-1282 (`projector_own_position.feature`, new);
-  no scenario rewritten or retired.
+  no scenario rewritten or retired. The rulings of 2026-12-20:
+  `projectors.md` §7 (the walk, the switch), `event-receivers.md` §1,
+  `bus-interface.md` §3 and §17, `readiness-admin.md` §6 (a pass in a
+  catch-up); the amendments of 14.68, 14.97, 14.166, 14.168 and 14.171
+  marked ruled. Scenarios C-1430 (a run that does not decode passes a
+  self-positioned projector, under every failure setting), C-1431 and
+  C-1432 (the switch) added; none rewritten or retired.
 - **For owner review: the store's identity** (ctxloom's constraint 5;
   the owner, 2026-12-16: unsure, built, flagged for review).
   - *The rule.* Every event store keeps an identity, a UUID minted when
