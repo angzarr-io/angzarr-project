@@ -1,6 +1,6 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; the start time, one feed for every receiver, decision 14.186; its waiting mark, decision 14.199; an event waits until it is handled, decision 14.197; a projector keeping its own position, decision 14.172; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; the start time, one feed for every receiver, decision 14.186; its waiting mark, decision 14.199; the halt read from the park marks, decision 14.176; an event waits until it is handled, decision 14.197; a projector keeping its own position, decision 14.172; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
 An event receiver is a projector, a policy, a process manager or a reactor.
 Its coordinator is the runtime that hands it events: angzarr-embedded's bus,
@@ -107,10 +107,14 @@ holds one of two things and nothing else:
   (bus-interface.md §2.1). On condition that the position is still what was
   read, so a slow copy cannot mark a stream another has moved.
 - **No stream slips past a release.** A receiver that finds a stream halted or
-  suspended saves the mark, and then looks at the halt and the suspensions
-  again, going on with the stream if they are over. A release ends the halt or
-  the suspension first, and lists the marks after. So one of the two sees the
-  stream, whichever comes first.
+  suspended saves the mark, and then reads the halt, from the park marks (§5),
+  and the suspensions again, going on with the stream if they are over. What
+  ends a halt is the release's own write, the one that takes the letter from a
+  park mark; what ends a suspension is its removal. The release reads the halt
+  and lists the waiting marks only after that write. So one of the two sees
+  the stream, whichever comes first. The halt is never judged from what was
+  parked before the write, so of two releases that land together the later
+  finds it over.
 - **Left as it is** while it stands: a second failure under another code
   writes nothing. Two exceptions: "unfinished" becomes the failure's code when
   an attempt fails, and the write that parks the stream sets its own failure's
@@ -327,8 +331,8 @@ of step 7:
 ```text
   PARK   the letter, and the stream's park mark naming it, at the event
          (a book's first) (§5).
-  HALT   the letter, the park mark naming it, and the receiver halted
-         (in memory; decision 14.165).
+  HALT   the letter, and the park mark naming it, which halts the receiver
+         (§5; decision 14.176).
 ```
 
 Nothing moves the receiver past an event by itself: it waits until it is
@@ -562,13 +566,18 @@ other.
 - **Two letters, one stream.** A stream can be parked by more than one
   letter (a refusal callback failing for a command of an earlier trigger
   while the stream is parked); it stays parked until the mark is empty.
-- **The park bound** counts parked streams: a failure that would park
-  one more than `park_bound` halts the receiver instead (bus-interface.md
-  §6).
-- **A restart** keeps every park mark, since the store does. The halt,
-  held in memory, is re-derived from the marks: under PARK the receiver
-  is halted again if more streams are parked than its bound; under HALT,
-  if any is (decision 14.165, the marks taking the letters' place).
+- **The park bound** counts parked streams: the receiver is halted while
+  more than `park_bound` of its streams are parked, and runs again as
+  soon as a release brings them back to the bound (bus-interface.md §6;
+  decision 14.176).
+- **A restart** keeps every park mark, since the store does, and so
+  every halt: the halt is read from the park marks, under PARK while more
+  streams are parked than the bound, under HALT while any is, never kept
+  in memory (decisions 14.165 and 14.176).
+- **Seen from both sides.** A stored letter names the stream it parks
+  (StoredDeadLetter.parks, [dlq-admin.md](dlq-admin.md) §2) exactly while the
+  stream's park mark names the letter, and that stream's HeldStream says
+  `parked` exactly while the mark names any.
 - **Readiness.** A parked stream carries its waiting mark (§1.2) beside its
   park mark, so it is a held stream: the receiver reports DEGRADED and names
   it, with the failure's code, in ComponentReadiness's `held`

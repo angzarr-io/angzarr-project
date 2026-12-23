@@ -60,6 +60,19 @@ decodes `payload`, and the Anys inside it, with descriptors (decision
 14.106: there is no server-rendered view). What kind of failure a
 dead letter is, is its reason's key.
 
+Beside the payload, an entry names where its letter is kept: `aggregate`
+and `root`, the stream it concerns (`aggregate` empty and `root` unset
+for a letter about no stream: an undecodable outbox entry with no trigger on
+record, decision 14.160); `sequence`, the event on that stream it is
+about, unset for a letter about an input to the stream, which its
+payload's command_id or fact_id places; and `parks`, the stream it parks
+for its source_component while it is in that stream's park mark, unset
+when it parks none ([event-receivers.md](event-receivers.md) §4.2 and §5;
+decision 14.168). It is the fact readiness gives from the stream's side: a
+HeldStream is `parked` exactly while some letter's `parks` names it
+([bus-interface.md](bus-interface.md) §2.3). A console reads where a letter sits, and what it holds,
+without decoding the payload.
+
 `payload` itself never changes; replays are recorded beside it, in
 StoredDeadLetter.replays: every replay of the entry, oldest first, the
 record of when it was replayed and with what result (who replayed it is
@@ -139,7 +152,10 @@ mode. A replayed command that fails again is retried or dead-lettered
 like any asynchronous command, and its letter, raised again under the key
 already kept, leaves the entry as it was and ends the replay FAILED, the
 failure its why (§2); one refused ends the replay FAILED, the refusal its
-why. Where a purge has erased the stream whose event caused the command,
+why. A replay's why has the arms the letter's why has (a reason, a refusal,
+or a transport's own why, packed, its key implied by its type; decision
+14.107): the letter a failed replay raises again may carry any of them, and
+the replay records it as raised. Where a purge has erased the stream whose event caused the command,
 that record is all: the refusal callback of the policy, process manager
 or reactor that sent it is not called (decision 14.191), since its trigger
 is erased and that stream takes nothing more. The replay itself is
@@ -178,9 +194,11 @@ removed from the stream's park mark, in the write of the step it
 replayed, and with no letter left in the mark the stream is released and
 caught up at once from its position, the events dropped while it was
 parked read again in order ([event-receivers.md](event-receivers.md) §5;
-decision 14.168); a halted handler runs again once no letter holding it
-is left: a halt clears itself, and has no resume of its own (decision
-14.165). A replay FAILED or PENDING releases nothing.
+decision 14.168); a halted handler runs again once its park marks no
+longer call for the halt (under HALT none left, under PARK no more than
+the park bound): a halt is read from the marks, and has no resume of its
+own (decisions 14.165 and 14.176). A replay FAILED or PENDING releases
+nothing.
 
 A letter already replayed (decision 14.168). Once a replay of an entry
 is recorded APPLIED or DUPLICATE, ReplayDeadLetter of it again delivers

@@ -44,6 +44,22 @@ message StoredDeadLetter {
   // Every replay of this entry, oldest first: when and with what result
   // (who is in the security log; docs/design/dlq-admin.md §2).
   repeated DeadLetterReplay replays = 12;
+  // The root of the stream the letter concerns, `aggregate`'s
+  // (docs/design/dead-letters.md §1); unset for a letter about no stream
+  // (an undecodable outbox entry with no trigger on record; decision
+  // 14.160).
+  io.angzarr.v1.UUID root = 13;
+  // Where on its stream the letter is: the sequence of the event it is
+  // about (a policy's trigger, the first of a handler's events); unset
+  // for a letter about an input to its stream, placed by the command_id
+  // or fact_id its payload carries (docs/design/dlq-admin.md §2).
+  optional uint64 sequence = 14;
+  // The stream this letter parks for its source_component, while the
+  // letter is in that stream's park mark; unset when it parks none. While
+  // it is set, the stream is among that component's
+  // ComponentReadiness.held, `parked`
+  // (docs/design/event-receivers.md §4.2 and §5; decision 14.168).
+  io.angzarr.v1.Cover parks = 15;
 }
 
 // One replay of a dead-letter entry, recorded in the entry when the replay
@@ -53,11 +69,15 @@ message DeadLetterReplay {
   ReplayOutcome outcome = 2; // PENDING until the replayed delivery is decided
   google.protobuf.Timestamp outcome_at = 3; // When outcome left PENDING
   // Why the replay ended as it did, never text (decision 14.37): a key and
-  // its args, or the typed refusal a replayed command was answered with
-  // (decision 14.124). Unset while PENDING and when nothing needs saying.
+  // its args, the typed refusal a replayed command was answered with
+  // (decision 14.124), or a transport's own why, packed, its key implied by
+  // its type, as the letter the failed replay raised again carries it
+  // (AngzarrDeadLetter.why's transport arm; decision 14.107). Unset while
+  // PENDING and when nothing needs saying.
   oneof why {
     io.angzarr.v1.Diagnostic reason = 4;
     google.protobuf.Any refusal = 5;
+    google.protobuf.Any transport = 9;
   }
   // What the operator is warned of, set when the replay is requested and
   // kept in the record (decision 14.168): REPLAY_WARNING_RESEQUENCED on

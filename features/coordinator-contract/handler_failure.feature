@@ -14,15 +14,16 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
     while the handler's other streams flow, until a replay of the letter
     lands or the letter is deleted, when the stream is caught up from its
     position, in order (decision 14.168);
-  - HALT stops the whole handler until every letter holding it is
-    replayed or deleted: a halt clears itself, and no operator resumes
-    it.
+  - HALT stops the whole handler while any stream of it is parked, until
+    every letter holding it is replayed or deleted: a halt clears itself,
+    and no operator resumes it.
 
   A handler may park at most its park bound of streams (100 by default);
-  a failure past it halts the handler, since so many failures at once are
-  systemic. A halt is held in the runtime's memory: after a restart it is
-  re-derived from the streams still parked, which the position store
-  keeps (decisions 14.165 and 14.168). A failure of the destination of a
+  while more are parked it is halted, since so many failures at once are
+  systemic. A halt is never kept apart from the parks: it is read from
+  the streams parked, so a handler runs again as soon as they no longer
+  call for it, and a restart finds it as it was (decisions 14.165, 14.168
+  and 14.176). A failure of the destination of a
   command or fact the handler sent is the destination's: the message is
   sent again until it is answered, and at a time limit it is dead-lettered,
   the sender going on and reporting undelivered.
@@ -91,9 +92,11 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
 
   @handler_failure
   @C-1162
-  Scenario Outline: A halted handler runs again only once every letter holding it is cleared
-    # No resume call: the letters are the record of what stopped it, and
-    # clearing the last of them is the operator's signal.
+  Scenario Outline: A halted handler runs again once its parked streams no longer call for the halt
+    # No resume call and nothing remembered: the halt is read from the
+    # streams parked, so the release that brings them back within the
+    # bound runs the handler again, the stream still parked waiting on its
+    # own letter, and a release that lands nothing keeps it halted.
     Given a policy "OrderToInventory" whose failure setting is PARK and whose park bound is 1, its stream order "order-3" parked by a letter
     And "OrderToInventory" was halted by a failure on order "order-1" past its park bound, kept as a letter
     And order "order-2" recorded OrderPlaced while it was halted
@@ -102,7 +105,8 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
 
     Examples:
       | cleared                                                                       | outcome                                                                                           |
-      | the letter for order "order-1" is replayed and the replay is recorded applied | "OrderToInventory" stays halted, and the OrderPlaced event of order "order-2" is not handed to it |
+      | the letter for order "order-1" is replayed and the replay is recorded failed  | "OrderToInventory" stays halted, and the OrderPlaced event of order "order-2" is not handed to it |
+      | the letter for order "order-1" is replayed and the replay is recorded applied | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
       | both letters are replayed and each replay is recorded applied                 | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
       | both letters are deleted                                                      | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
 
@@ -125,9 +129,9 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
   @handler_failure
   @C-1206
   Scenario Outline: After a restart a handler is halted again while its parked streams still call for it
-    # The halt is the runtime's memory, never stored: a restart re-derives
-    # it from the streams still parked, so a halt they still justify
-    # survives the restart.
+    # The halt is read from the streams parked, never kept apart from
+    # them: a restart finds what the running runtime found, so a halt the
+    # parked streams still call for survives the restart.
     Given a policy "OrderToInventory" whose failure setting is <setting> and whose park bound is 1
     And "OrderToInventory" was halted, with <letters> still holding it
     And order "order-9" recorded OrderPlaced while it was halted
@@ -141,12 +145,14 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
 
   @handler_failure
   @C-1207
-  Scenario: A restart lifts a park-bound halt once the letters left are within the bound
-    # The owner accepts it: the bound measures failures at once, and the
-    # letters left are within it, each still parking its own stream.
+  Scenario: A restart finds running a handler a release brought back within its park bound
+    # One rule, running and at a restart: the release that brought the
+    # parked streams back within the bound ran the handler again, and a
+    # restart neither halts it again nor loses what it was handed, the
+    # stream left parked still held by its letter.
     Given a policy "OrderToInventory" whose failure setting is PARK and whose park bound is 1
-    And "OrderToInventory" was halted past its park bound, with only the letter of order "order-1" still holding it
-    And order "order-9" recorded OrderPlaced while it was halted
+    And "OrderToInventory" was halted past its park bound, and order "order-9" recorded OrderPlaced while it was halted
+    And its letters were then cleared until only the letter of order "order-1" was left
     When the runtime restarts
     Then "OrderToInventory" is not halted, and it is handed the OrderPlaced event of order "order-9"
     And the stream order "order-1" stays parked until its letter is cleared

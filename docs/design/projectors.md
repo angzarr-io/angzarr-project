@@ -122,9 +122,9 @@ handler has (on_handler_failure; decision 14.163;
 [bus-interface.md](bus-interface.md) §6): PARK, the default, keeps it and
 holds that stream at the run, its later events waiting behind it while the
 projector's other streams flow, until the letter's replay lands or the letter
-is deleted; HALT keeps it and stops the whole projector until every letter
-holding it is cleared; past the park bound (100 streams by default) PARK
-halts. A run that does not decode is a fatal failure like any other (decision
+is deleted; HALT keeps it and stops the whole projector while any stream of
+it is parked; and PARK halts it while more streams are parked than the park
+bound (100 by default, decision 14.176). A run that does not decode is a fatal failure like any other (decision
 14.197). The letter is the record to replay: a replay re-delivers the book to
 this projector alone, never to every subscriber, and is delivered to a parked
 stream or a halted projector alike ([dead-letters.md](dead-letters.md) §7).

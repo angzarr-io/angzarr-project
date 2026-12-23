@@ -888,10 +888,10 @@ enum ReadinessCondition {
   // it, or waits in a message outbox, and is DEGRADED (decisions 14.194 and
   // 14.195).
   READINESS_CONDITION_UNDELIVERED = 3;
-  // The handler is halted, every stream of it stopped, by a failure under
-  // its failure setting's HALT or by one past its park bound, until every
-  // letter holding it is replayed or deleted. Held in the runtime's memory,
-  // re-derived from its letters at a restart. Never without DEGRADED.
+  // The handler is halted, every stream of it stopped, while its park marks
+  // call for it: under HALT while any stream of it is parked, under PARK
+  // while more are parked than its park bound. Read from the marks, never
+  // kept apart from them (decision 14.176). Never without DEGRADED.
   READINESS_CONDITION_HALTED = 4;
   // An operator suspended it, at one stream or a whole aggregate it reads,
   // until an explicit resume of that suspension. Everything of the scope not
@@ -949,7 +949,8 @@ message HeldStream {
   // and a letter or the log holds them.
   string code = 2;
   // Whether letters park the stream (its park mark names one), so that it
-  // waits for a person. Unset, it is not parked: it is being tried again,
+  // waits for a person. Each of those letters names the stream in its
+  // StoredDeadLetter.parks. Unset, it is not parked: it is being tried again,
   // or waits for its handler to go on (the handler halted by another
   // stream, or suspended).
   bool parked = 3;

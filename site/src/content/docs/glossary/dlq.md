@@ -43,7 +43,7 @@ The admin API (`DlqAdminService`) is served at `/v1/admin/dead-letters` over HTT
 
 ### A letter that holds its handler
 
-An event handler's own failure is dead-lettered, and then parked or halted as its `on_handler_failure` setting says (decisions 14.163 and 14.197). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once every letter holding it is cleared. An event that does not decode is a failure like any other: it waits for a build that reads it and a replay, or for you to move past it.
+An event handler's own failure is dead-lettered, and then parked or halted as its `on_handler_failure` setting says (decisions 14.163 and 14.197). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once its parked streams no longer call for the halt: none under `HALT`, no more than the bound under `PARK`. An event that does not decode is a failure like any other: it waits for a build that reads it and a replay, or for you to move past it.
 
 ## Topic Structure
 

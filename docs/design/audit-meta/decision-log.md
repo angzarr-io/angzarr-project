@@ -5905,6 +5905,8 @@ an inclusive sequence.** The owner's review round 9, 2026-11-02.
 
 > **Amended by 14.129 (ruled 2026-12-09):** editions END, never deleted: `EditionEnded` is written into each fork, and the admin RPC is `EndEdition`.
 
+> **Amended (the owner's rulings, 2026-12-18):** every admin call answers the spec's messages, angzarr-embedded's internal admin API included, so `DlqAdminService`'s messages carry all the API answers. `DeadLetterReplay.why` gains the arm `google.protobuf.Any transport = 9`, the letter's why's transport arm (14.107): a failed replay's why is the why of the letter it raised again, which may be a transport's. `StoredDeadLetter` gains `root = 13` (`io.angzarr.v1.UUID`, the stream's root beside `aggregate`), `optional uint64 sequence = 14` (the event the letter is about; unset for a letter about an input, which its payload's `command_id` or `fact_id` places) and `parks = 15` (`io.angzarr.v1.Cover`, the stream the letter parks while it is in that stream's park mark; unset when it parks none; 14.168). Why: an embedded admin answering Rust copies of these messages (a replay whose why had no arm in the spec, a kept letter carrying its root, place and park the spec did not) is a second wire, which the rule that every binary communication is gRPC in the spec forbids; the copies are deleted. A release's catch-up is no part of an answer: the release runs, and what it hands is the handler's, not the call's. Consequences: `dlq_admin.proto`, additive; `dlq-admin.md` §2 and §4. No scenario added, rewritten or retired.
+
 **14.107 Explicit forks only; deletion by enumeration; one why
 for a transport; minimal envelopes.** The owner's review round 10,
 2026-11-02.
@@ -8716,7 +8718,9 @@ should".
 
 > **Amended by 14.171 (ruled 2026-12-16):** an inline transient hold, like any work a handler run inline owes, is run at the next start by the restart cursor, or at the stream's next event, whichever comes first.
 
-> **Amended by 14.199 (the owner's ruling, 2026-12-23):** a halt is re-derived at a start from the handler's marks, as its letters give them.
+> **Amended by 14.176 (ruled 2026-12-18):** the halt bit is not memory: a handler is halted exactly while its park marks call for it (under PARK more parked streams than its bound, under HALT any), so a release that brings the parked streams back to the bound lifts it at once, running or restarted, and a restart re-derives nothing. "A restart while 1 to `park_bound` letters remain lifts a PARK-bound halt early" no longer holds: the running runtime lifts it there too.
+
+> **Amended by 14.199 (the owner's ruling, 2026-12-23):** each stream a halt keeps waiting is given the waiting mark, and the end of the halt goes on with the marked streams.
 
 **14.166 The owner's rulings, 2026-12-16: an event receiver catches a
 stream up when an event of it arrives, and never at its start; a
@@ -9406,6 +9410,8 @@ What this decision draws from them (`event-receivers.md`, new;
 > **Amended by 14.191 (the owner's rulings, 2026-12-22):** a replay is no longer checked against a purge of its stream: the purge erases the letters about it.
 
 > **Amended by 14.194 (the owner's ruling, 2026-12-22):** a step's outputs are in its one write only where a message outbox is composed; sent directly, they are taken before it.
+
+> **Amended by 14.176 (ruled 2026-12-18):** the park bound's count is the halt itself, not a re-derivation at a restart: a handler is halted while its park marks call for it, running or restarted, and runs again the moment they no longer do.
 
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
@@ -10668,6 +10674,72 @@ per effect; its key, its verdict and a SKIP's outputs per trigger).
 
 > **Amended by 14.191 (the owner's rulings, 2026-12-22):** a purge is one write, unconditional: there is no step between the purge event and the erasure. The StreamClosed at sequence 0 IS handed, as the purge event at the EventRef it records. `ANGZARR_REASON_PURGE_NOT_ENABLED` is FAILED_PRECONDITION.
 
+**14.176 The owner's ruling, 2026-12-18: a handler is halted exactly
+while its parked streams call for it; a halt keeps no memory.** Amends
+14.165 (the halt bit is the runtime's memory; a restart lifting a
+park-bound halt early) and 14.168 (a restart re-derives a halt from the
+park marks). The owner, on the rule that kept a handler halted from its
+halt until no stream was parked: that hysteresis "is not a good thing".
+
+- **The rule.** A handler is halted if and only if its park marks, read
+  from its position store, call for it: under PARK while more of its
+  streams are parked than its park bound; under HALT while any is; under
+  SKIP never. A release that brings the parked streams back to the bound
+  lets the handler run again at once, the streams still parked each held
+  by its mark. One rule, running and at a restart: a restart finds the
+  handler halted exactly when the running runtime would have it halted,
+  and re-derives nothing.
+- **No memory.** The runtime keeps no halted set. Its delivery, its
+  readiness (HALTED) and the gauge `angzarr.handler_halted` each read the
+  halt from the marks: the delivery before each step, the readiness when
+  asked, the gauge at each park, release and start. A failure whose park
+  leaves its handler halted, read after the park's write, raises the
+  halt's alert; a release landing before that read may leave the handler
+  within its bound, and then it is not halted and nothing is alerted. So
+  the count need not be read in the park's write.
+- **The lift's catch-up.** An event of a stream not parked that arrives
+  while its handler is halted is dropped, as a parked stream's is, and
+  read again from the store. A release that lifts a halt (the parked
+  streams one past the halt before it, within it after) catches the
+  handler up on every stream it is behind on (14.166's catch-up), and
+  any other release on its released stream alone. A start catches up
+  each handler with a stream parked and no halt, for a crash between a
+  release and its catch-up.
+- Not hysteresis, because it kept a state the store did not: a restart
+  lost it, so a running runtime and a restarted one disagreed on the
+  same marks (C-1207 recorded the disagreement), and keeping it beside
+  concurrent parks and releases took an atomic count in the park's write.
+  A handler back within its bound is in the state its bound allows. Not
+  a durable halt mark, for 14.165's reason: the marks already record it.
+- Cost: a handler hovering at its bound halts and runs again as streams
+  are parked and released, alerting at each halt; an operator clearing
+  letters after a bad deploy sees the handler run again once the parked
+  streams are back to the bound, not once the last is cleared; each
+  delivery step of a handler under PARK or HALT reads its parked streams
+  (it already did).
+- Aligns with: Axon Framework's sequenced dead-letter queue, which
+  decides whether a sequence is held by asking the queue, never from a
+  flag kept beside it (14.165), now for the whole handler as for a
+  stream; and a Kubernetes readiness condition, recomputed from the
+  current probe outcome rather than latched (knowledge, not re-verified).
+- Consequences: no wire change; `types.proto`'s HALTED comment.
+  `bus-interface.md` §2.3 and §6 (the halt, the park bound, operational
+  state), `event-receivers.md` §5, `dead-letters.md` §1, `dlq-admin.md`
+  §4, `projectors.md` §6, `policies.md` §4, `process-managers.md`,
+  `diagnostics.md`, `health.md` §7, the site's error-recovery page and its
+  DLQ glossary entry. 14.165 and 14.168
+  marked amended. Scenarios C-1162 (the release that brings the parked
+  streams within the bound runs the handler again; a failed replay keeps
+  it halted) and C-1207 (a restart keeps the halt the running runtime
+  has, its Given now the release that ran it again) rewritten, their ids
+  kept, and C-1206's comment; the `handler_failure.feature` and
+  `handler_suspension.feature` descriptions and the features README
+  follow. None added or retired.
+
+> **Amended by 14.197 (the owner's rulings, 2026-12-22 and 2026-12-23):** there is no SKIP; the settings are PARK and HALT.
+
+> **Amended by 14.199 (the owner's ruling, 2026-12-23):** the lift's catch-up goes by the waiting marks. A stream not parked that gets an event while its handler is halted, or has work owed when it halts, is given the mark, once; the release that ends the halt goes on with the marked streams and looks at no other, and a start reads the marks alone. The halt itself is as above, read from the park marks: the waiting mark never calls for one.
+
 **14.177 Ending one stream; main is an edition.** The owner's rulings,
 2026-12-18. Main is an edition: the unnamed one, Cover.edition unset.
 Amends 14.129 (an EditionEnded appended only by EndEdition, to a named
@@ -11609,7 +11681,7 @@ handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   C-0995 and C-1088 for the names alone.
 
 **14.197 No failure setting skips an event.** The owner's rulings,
-2026-12-22. Amends 14.160, 14.163, 14.172 and 14.173.
+2026-12-22. Amends 14.160, 14.163, 14.172, 14.173 and 14.176.
 - **SKIP is removed** from on_handler_failure: PARK, the default, and HALT
   remain. An event waits until it is handled, or a person moves past it by
   deleting its letter.
@@ -11664,9 +11736,9 @@ amends 14.161 and 14.186.
 
 **14.199 A stream that waits is marked; a start reads only the marks.** The
 owner's rulings, 2026-12-22 and 2026-12-23. Replaces the change feed and
-cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165 and 14.171.
-- **No list of changes and no check at a start.** "we accept the restart
-  after crash problem. admin can fix it by redispatching".
+cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
+- **No list of changes and no check at a start.** "we accept the restart after
+  crash problem. admin can fix it by redispatching".
 - **The mark.** When a handler's stream gets stuck, whatever the cause and
   whatever feeds it, one mark beside its position says so, and goes when the
   stream is caught up: "that mark is universal, not tied to bus". Nothing is

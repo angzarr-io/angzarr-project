@@ -393,13 +393,14 @@ What follows is its failure setting's, the one every event handler has
 its position store, its other streams flowing, and the stream's later events
 wait until the letter is replayed or deleted, when the stream is caught up
 from its position; HALT stops the whole PM until every letter holding it is
-cleared; past the park bound PARK halts. A refusal's failure parks the stream
-of the event that caused the refused command, at the position it finds. The
-setting governs only the PM's own failures. A command or fact it sent that its
-destination has not taken, for a cause that may pass, is the destination's
-failure: it is sent again for as long as the host lets it, and at a time limit
-it is dead-lettered and the PM reports UNDELIVERED for the letter, whatever
-its setting ([policies.md](policies.md) §4 and §5;
+cleared; PARK halts it while more streams are parked than the park bound
+(decision 14.176). A refusal's failure parks the stream of the event that
+caused the refused command, at the position it finds. The setting governs only
+the PM's own failures. A command or fact it sent that its destination has not
+taken, for a cause that may pass, is the destination's failure: it is sent
+again for as long as the host lets it, and at a time limit it is dead-lettered
+and the PM reports UNDELIVERED for the letter, whatever its setting
+([policies.md](policies.md) §4 and §5;
 [command-handling.md](command-handling.md) §3).
 
 ## 7. Deduplication

@@ -283,9 +283,9 @@ answers it with outputs (decision 14.140).
     position store, its later events waiting while the policy's other
     streams flow, until the letter is replayed or deleted, when the stream
     is caught up from its position; HALT dead-letters, alerts and stops
-    the whole policy until every letter holding it is cleared; past the
-    park bound (100 streams by default) PARK halts
-    ([bus-interface.md](bus-interface.md) §6;
+    the whole policy until every letter holding it is cleared; PARK halts it
+    while more streams are parked than the park bound (100 by default;
+    decision 14.176; [bus-interface.md](bus-interface.md) §6;
     [event-receivers.md](event-receivers.md) §5). Nothing moves past an
     event by itself: it waits until it is handled or a person moves past
     it.
