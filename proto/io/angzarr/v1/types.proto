@@ -912,18 +912,34 @@ message ComponentReadiness {
   // whose page's produced provenance names it, unreplayed as above. Set
   // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // The streams held at a failure: parked (a park mark in its position
-  // store, decision 14.168) or whose position stays at the failure; any
-  // makes the handler DEGRADED.
-  // Halted, the stream whose failure halted it and every parked stream.
-  // Never counted in unreplayed_letters.
-  repeated Cover held_streams = 6;
+  // Never set: the held streams are held's, which says why. Removed when
+  // the protos' baseline next moves.
+  repeated Cover held_streams = 6 [deprecated = true];
   // The streams an operator suspended for it, each in its edition; never
-  // in held_streams (decisions 14.163 and 14.180).
+  // in held (decisions 14.163 and 14.180).
   repeated Cover suspended_streams = 7;
   // The aggregates an operator suspended for it whole, every stream of
   // each (decision 14.163).
   repeated string suspended_aggregates = 8;
+  // The streams that are held: each whose waiting mark holds a failure's
+  // code, whatever wrote it (an attempt that will be made again, a message
+  // not taken, a missing sequence, a letter that parks the stream; decision
+  // 14.199, docs/design/event-receivers.md §1.2). Any makes the handler
+  // DEGRADED. Never one whose mark says only that work is owed, and never
+  // counted in unreplayed_letters.
+  repeated HeldStream held = 9;
+}
+
+// One stream an event receiver is stopped on by a failure (decision 14.199;
+// docs/design/event-receivers.md §1.2). Never stored in this form.
+message HeldStream {
+  Cover stream = 1; // The stream, in its edition
+  // The stable code of the failure that stopped it. The code alone: an
+  // error's args can quote an event, and a letter or the log holds them.
+  string code = 2;
+  // Whether letters park the stream (its park mark names one), so that it
+  // waits for a person; unset, it is being tried again.
+  bool parked = 3;
 }
 
 // One condition of a runtime's own readiness, the process's rather than a
