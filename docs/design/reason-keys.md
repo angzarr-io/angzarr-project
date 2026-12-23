@@ -1181,8 +1181,9 @@ component (`component`) answered; `cause` is the store's own code
 write is refused every time, so it is never retried and nothing of it lands.
 An event handler's follows its failure setting, its letter carrying this key;
 an aggregate's is answered to its caller, or dead-lettered with it where no
-caller waits for a client's command; for a message an event handler sent, what
-follows is OPEN ([command-handling.md](command-handling.md) §3). Not
+caller waits for a client's command; a message an event handler sent is
+sent again, as after any bug of the destination's
+([command-handling.md](command-handling.md) §3; decision 14.207). Not
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component answered: what
 it answered is what is refused. C-1472.
 

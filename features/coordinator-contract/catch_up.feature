@@ -214,6 +214,18 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And the operator who asks which streams "OrderSummary" is behind on is answered order "0192a6b0-0000-7000-8000-000000000090", 1 event behind
     And a catch-up asked for it hands "OrderSummary" the event at sequence 4
 
+  @catch_up
+  @C-1525
+  Scenario: An event another process committed over the same store waits for its stream's next event or an operator
+    # Decision 14.206, the cost accepted: nothing polls the store. One
+    # process owns a store's handlers; the others send it their commands.
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 4
+    When another process over the same store commits the event at sequence 4
+    Then "OrderSummary" is handed nothing
+    And the operator who asks which streams "OrderSummary" is behind on is answered order "0192a6b0-0000-7000-8000-000000000090", 1 event behind
+    When the event at sequence 5 is committed in the process that runs "OrderSummary"
+    Then "OrderSummary" is handed the events at sequences 4 and 5, in order, each once
+
   @catch_up @waiting_mark
   @C-1480
   Scenario: A crash part-way through what was waiting loses none of it

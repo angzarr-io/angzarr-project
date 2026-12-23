@@ -13,7 +13,8 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   unreplayed letters, its undelivered outputs and its held streams. None
   hides another. A letter stops counting once a replay of it lands or it is
   deleted. A sender's letter is never the aggregate's. A held stream names
-  why it is held, by the code of the failure, and whether it is parked, so
+  why it is held, by the code of the failure, the aggregate it waits for
+  where it sent one a message, and whether it is parked, so
   waiting for a person. A stream with work owed and nothing wrong is not
   held (decision 14.199). Reading the readiness changes nothing (decision
   14.201). No condition says a
@@ -86,19 +87,19 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   @readiness
   @C-1138
   Scenario Outline: A handler holding a stream at a failure reports degraded, naming the stream and why
-    # Decision 14.199: one list, whatever stopped the stream, so an
-    # operator sees which streams wait, for what, and whether for a person.
+    # Decisions 14.199 and 14.208: one list, whatever stopped the stream, so
+    # an operator sees which streams wait, for what, and whether for a person.
     Given <handler>
     And <stopped> on order "0192a6b0-0000-7000-8000-000000000096"
     When its readiness is asked
-    Then it reports degraded and no other condition, with order "0192a6b0-0000-7000-8000-000000000096" among its held streams, its code <code>, <parked>
+    Then it reports degraded and no other condition, with order "0192a6b0-0000-7000-8000-000000000096" among its held streams, its code <code>, <parked>, <waits for>
     And its health is still serving
 
     Examples:
-      | handler                                                                       | stopped                                                                         | code                                   | parked     |
-      | a projector "OrderSummary" of aggregate "order"                               | it keeps failing UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | not parked |
-      | a policy "OrderToInventory" from aggregate "order", its outputs sent directly | the command it sent for an event is not answered, its destination away          | ANGZARR_REASON_HANDLER_UNAVAILABLE     | not parked |
-      | a projector "OrderSummary" of aggregate "order"                               | it failed on an event that does not decode                                      | ANGZARR_REASON_PAYLOAD_UNDECODABLE     | parked     |
+      | handler                                                                       | stopped                                                                         | code                                   | parked     | waits for                         |
+      | a projector "OrderSummary" of aggregate "order"                               | it keeps failing UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | not parked | naming no aggregate it waits for  |
+      | a policy "OrderToInventory" from "order" to "inventory", outputs sent directly | the command it sent for an event is not answered, its destination away          | ANGZARR_REASON_HANDLER_UNAVAILABLE     | not parked | waiting for aggregate "inventory" |
+      | a projector "OrderSummary" of aggregate "order"                               | it failed on an event that does not decode                                      | ANGZARR_REASON_PAYLOAD_UNDECODABLE     | parked     | naming no aggregate it waits for  |
 
   @readiness
   @C-1500

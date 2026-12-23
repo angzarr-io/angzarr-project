@@ -322,9 +322,9 @@ documentation.
   fails, fatal, and lands nothing. An event handler's follows its failure
   setting ([bus-interface.md](bus-interface.md) §6); an aggregate's is
   answered to its caller as the handler's bug, or dead-lettered where no
-  caller waits for a client's command; where an event handler sent the
-  message, what follows is OPEN ([command-handling.md](command-handling.md)
-  §3). Never the store's failure: it sets no condition of the runtime, and
+  caller waits for a client's command; a message an event handler sent is
+  sent again, its sender's stream waiting
+  ([command-handling.md](command-handling.md) §3; decision 14.207). Never the store's failure: it sets no condition of the runtime, and
   stops no other write. Every store tells it apart from its other failures;
   the key names the component, the stream and the store's own cause.
 - **Damaged, a bug's class.** Never retried in hope: an operator

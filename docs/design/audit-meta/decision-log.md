@@ -11657,6 +11657,8 @@ owner's rulings, 2026-12-22. Replaces the bounds of 14.147, 14.148 and
   C-0630, C-0835, C-0977, C-1012, C-1051, C-1095, C-1096, C-1098, C-1099,
   C-1110, C-1121, C-1135 and C-1166 rewritten.
 
+> **Amended by 14.207 (the owner's choice, 2026-12-23):** the OPEN is closed: such a message waits like any other.
+
 **14.196 One refusal callback, HandleRefusal, and an expected sequence a
 handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
 14.122 (e2), 14.137, 14.140 and 14.193.
@@ -11766,6 +11768,8 @@ amends 14.161 and 14.186.
 
 > **Amended by 14.203 (the owner's rulings, 2026-12-23):** the runtime, not the host, reconnects a component in another process.
 
+> **Amended by 14.206 (the owner's choice, 2026-12-23):** a commit by another process over the same store is handled at its stream's next event, or at an operator's catch-up.
+
 **14.199 A stream that waits is marked; a start reads only the marks.** The
 owner's rulings, 2026-12-22 and 2026-12-23. Replaces the change feed and
 cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
@@ -11807,6 +11811,10 @@ cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
   C-1277 and C-1279 rewritten; C-1262 to C-1264 retired.
 
 > **Amended by 14.202 (the owner's rulings, 2026-12-23):** what an outage cannot lose is a stream the publisher has tried; and a purged stream's subscriber that was away is not told on connecting.
+
+> **Amended by 14.206 (the owner's choice, 2026-12-23):** the same holds of an event another process committed over the same store.
+
+> **Amended by 14.208 (the owner's choice, 2026-12-23):** a held stream names the aggregate it waits for, `HeldStream.target_aggregate`. What is shown for a message held in a message outbox stays OPEN.
 
 **14.200 A full disk is found mended by a small test write; three reason
 keys.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.164 and
@@ -11965,3 +11973,33 @@ leaves a letter of the event.** The owner's choice, 2026-12-23. Closes
 - Cost: calls that never stop coming keep the waiting streams waiting.
 - Consequences in the spec: `command-handling.md` §10, `bus-interface.md`
   §15.7, `projectors.md` §7. No wire change. Scenario C-1522 added.
+
+**14.206 A commit by another process over the same store waits.** The owner's
+choice, 2026-12-23. Amends 14.198 and 14.199.
+- It is handled at its stream's next event in the process that runs the
+  handlers, or at an operator's catch-up. No polling.
+- So one process owns a store's handlers, and others send it commands.
+- Cost, accepted: until then the event is unhandled, and only the diagnostic
+  shows it.
+- Consequences in the spec: `bus-interface.md` §4. No wire change. Scenario
+  C-1525 added.
+
+**14.207 A message that makes its target write too much waits like any
+other.** The owner's choice, 2026-12-23. Closes 14.195's OPEN.
+- The sender's stream waits, as for any other bug of the target's; the target
+  does not retry the write by itself (14.189).
+- Not a letter at once, because later messages would arrive although this one
+  did not.
+- Cost: the target decides again at each attempt, until a new build.
+- Consequences in the spec: `command-handling.md` §3, `health.md` §5,
+  `reason-keys.md` §10.84. No wire change. Scenario C-1526 added.
+
+**14.208 A held stream names the aggregate it waits for.** The owner's choice,
+2026-12-23. Amends 14.199, closing half of its OPEN.
+- `HeldStream.target_aggregate` (4): the aggregate that has not taken the
+  message the handler sent it; unset when the failure is the handler's own.
+  The waiting mark keeps it beside the failure's code.
+- Why: a code such as "unavailable" does not say what is unavailable.
+- What the list shows for a message held in a message outbox stays OPEN.
+- Consequences in the spec: `bus-interface.md` §2.3, `event-receivers.md`
+  §1.2. Wire, additive: the field. C-1138 extended.

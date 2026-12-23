@@ -967,6 +967,10 @@ message HeldStream {
   // or waits for its handler to go on (the handler halted by another
   // stream, or suspended).
   bool parked = 3;
+  // The aggregate the stream waits for: the one that has not taken a message
+  // the handler sent it. Unset when the failure is the handler's own
+  // (decision 14.208).
+  string target_aggregate = 4;
 }
 
 // One condition of a runtime's own readiness, the process's rather than a

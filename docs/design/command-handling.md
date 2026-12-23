@@ -178,11 +178,12 @@ wait begins, and the handler is DEGRADED until it ends
                       class: never sent again (below).
 ```
 
-- **OPEN:** an aggregate's write that is larger than its store takes
-  (ANGZARR_REASON_WRITE_TOO_LARGE; [health.md](health.md) §5), caused by a
-  command or fact an event handler sent: whether the message is sent again as
-  after any other bug of the destination's, or is given up at once with a
-  letter. The write itself is never retried.
+**A message that makes its target write more than its store takes**
+(ANGZARR_REASON_WRITE_TOO_LARGE; [health.md](health.md) §5; decision 14.207)
+meets a bug of the destination's like any other: the target does not retry the
+write by itself, the message is sent again, and the sender's stream waits
+until a new build of the target mends it. The cost: the target decides again,
+for nothing, at each attempt.
 
 **A host may set a time limit** for what its handlers retry, their own steps
 and their messages alike, in seconds, beside the retry policy, never a wire

@@ -101,7 +101,9 @@ holds one of two things and nothing else:
   the failure    the stable code of the failure that stopped it. The code
                  alone, never a message or an arg: those can quote an
                  event's content, which a purge must not leave behind. The
-                 whole error is in the log, the alert and the letter.
+                 whole error is in the log, the alert and the letter. Beside
+                 it, where a message the receiver sent was not taken, the
+                 name of the aggregate it was sent to (decision 14.208).
   unfinished     work is owed on the stream, and nothing of its own is
                  wrong.
 ```
@@ -122,10 +124,10 @@ holds one of two things and nothing else:
   the stream, whichever comes first. The halt is never judged from what was
   parked before the write, so of two releases that land together the later
   finds it over.
-- **Left as it is** while it stands: a second failure under another code
-  writes nothing. Two exceptions: "unfinished" becomes the failure's code when
-  an attempt fails, and the write that parks the stream sets its own failure's
-  code, so a parked stream never names a cause that has passed.
+- **Left as it is** while it stands: a second failure under another code, or
+  of another target, writes nothing. Two exceptions: "unfinished" becomes the
+  failure's code when an attempt fails, and the write that parks the stream
+  sets its own failure's code, each with its target or none, so a parked stream never names a cause that has passed.
 - **Removed** only by a step that read to the END of the stream, in the write
   that moves the position. Removed at the first move instead, a crash after it
   would leave nothing to say that the rest is owed. A step that moves without

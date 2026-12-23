@@ -313,6 +313,19 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
     And nothing is persisted, and the runtime reports its store writable
 
   @handler_failure
+  @C-1526
+  Scenario: A message that makes its target write more than its store takes waits for the target to be mended
+    # Decision 14.207: one rule for every bug of a destination's. A letter
+    # at once would let later messages arrive although this one did not.
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose outputs are sent directly
+    And "inventory" answers its ReserveStock command with more than its store takes
+    When order "order-1" records OrderPlaced and then OrderConfirmed
+    Then the command is sent again with a growing delay, and nothing is dead-lettered
+    And "OrderToInventory" is not handed OrderConfirmed, and holds order "order-1", waiting for aggregate "inventory"
+    When a new build of "inventory" answers the command with what its store takes
+    Then the command is applied once, and "OrderToInventory" is handed OrderConfirmed
+
+  @handler_failure
   @C-1167
   Scenario Outline: An output its destination rejects as the sender's own follows the sender's setting
     # A status of the caller's class, an unknown command type or an input

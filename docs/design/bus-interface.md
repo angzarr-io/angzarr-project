@@ -404,7 +404,7 @@ succeed and is being tried again (§2.2), a message its destination has not
 taken (§5), a missing sequence (§16.4), a stream parked under the failure
 setting's PARK (§6). **A held stream makes the handler DEGRADED**, whatever
 held it. Its readiness lists held streams (`held`), each with the failure's
-code and whether letters park it, so a host tells a handler that is stuck from
+code, the aggregate it waits for, and whether letters park it, so a host tells a handler that is stuck from
 one that is busy, and an operator what waits for a person. The list is read
 from the waiting marks, whatever wrote them. One that is not parked is being
 tried again, or waits for its handler to go on (halted by another stream, or
@@ -418,11 +418,14 @@ its position without reaching the end of the stream turns the mark to
   message is sent until it is answered (§5), one destination that is away can
   hold every stream that sends to it. Until this is settled a reader must not
   take `held` for every held stream, nor its length for their number.
-- **OPEN:** whether a held stream names the destination that has not taken its
-  message, which its code does not say; and what the list shows for a message
-  waiting in a message outbox (§5). That one makes the handler DEGRADED and
-  leaves no waiting mark on a source stream, since the position has passed its
-  trigger, so `held` may be empty beside DEGRADED.
+- **What it waits for** (decision 14.208). A stream held because an aggregate
+  has not taken the message the handler sent it names that aggregate
+  (`HeldStream.target_aggregate`), so an operator sees which destination to
+  mend. Unset when the failure is the handler's own.
+- **OPEN:** what the list shows for a message waiting in a message outbox
+  (§5). It makes the handler DEGRADED and leaves no waiting mark on a source
+  stream, since the position has passed its trigger, so `held` may be empty
+  beside DEGRADED.
 
 **Halted: HALTED** (decision 14.163). A handler halted under the failure
 setting's HALT, or because more of its streams are parked than its park bound
@@ -527,9 +530,11 @@ declared keeps_position is deleted at its first start that declares it
   tells where to read, not what was written, so telling too much is
   harmless, and there is no list of recent changes beside the store. A
   call that is cancelled while its commit runs tells it all the same. A
-  commit another process made tells this one nothing: a process that
-  writes to a store runs that store's handlers itself, or sends its
-  commands to the process that does. Over a broker: the message (§9).
+  commit another process made over the same store tells this one nothing,
+  and nothing polls for it: it is handled here at its stream's next event,
+  or at an operator's catch-up (readiness-admin.md §6), an accepted cost
+  (decision 14.206). So one process owns a store's handlers, and the others
+  send it their commands. Over a broker: the message (§9).
 - **An edition's fork** (`EditionCreated`) is never handed; its sequence
   counts as handled. Every meta-event on the list is handed to every
   handler of its stream (event-receivers.md §2.2).
