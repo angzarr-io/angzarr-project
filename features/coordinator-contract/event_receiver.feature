@@ -6,8 +6,7 @@ Feature: Event receiver - one coordinator for every event handler
   the receiver's position store. From them alone it decides, before
   anything is handed, whether an event is handed at all:
 
-  - an event the receiver has already handled is never handed again, and
-    a letter whose replay has landed is never replayed again: a second
+  - a letter whose replay has landed is never replayed again: a second
     replay is a no-op with a recorded outcome;
   - the position wins: an event below it is never handed again at its
     sequence. A letter whose event is below it is resequenced on replay,
@@ -30,23 +29,6 @@ Feature: Event receiver - one coordinator for every event handler
     And a policy "OrderToInventory" translating from "order" to "inventory" that sends ReserveStock on OrderPlaced
     And a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced and OrderConfirmed of "order", that sends ReserveStock to "inventory" on OrderPlaced
     And a projector "OrderSummary" of aggregate "order"
-
-  @event_receiver @already_handled
-  @C-1238
-  Scenario Outline: An event a receiver has already handled is never handed to it again, whatever its kind
-    # The coordinator's rule, once, for every kind (decision 14.168): the
-    # receiver's position says what it has handled, so no handler is ever
-    # asked whether it has seen an event.
-    Given <receiver> has handled the OrderPlaced event at sequence 0 of order "order-1"
-    When the bus delivers that OrderPlaced event to <receiver> again
-    Then <receiver> is not handed it
-    And nothing is written, sent or dead-lettered for it
-
-    Examples:
-      | receiver           |
-      | "OrderSummary"     |
-      | "OrderToInventory" |
-      | "Fulfillment"      |
 
   @event_receiver @already_handled @replay
   @C-1239
@@ -239,3 +221,34 @@ Feature: Event receiver - one coordinator for every event handler
       | state                                                                                   | reason                                                              |
       | the edition of order "order-1" has ended                                                | ANGZARR_REASON_EDITION_ENDED                                        |
       | "Fulfillment"'s starting types do not list OrderPlaced, and it has no instance for the event's correlation | ANGZARR_REASON_PM_NO_INSTANCE                    |
+
+  @BUS-ORDER-002
+  Rule: A handler is given an event again only if it failed on it, or if angzarr crashed before its handling was saved; a message that does not reach its target is sent again without asking the handler
+
+    Business code need not ask "have I seen this?", except about an outside
+    effect that a crash may repeat. A replay that a person asks for is not
+    covered here. That a message is sent again is shown by C-1166.
+
+  @event_receiver @already_handled
+  @C-1238
+  Scenario Outline: An event a receiver has already handled is never handed to it again, whatever its kind
+    Given <receiver> has handled the OrderPlaced event at sequence 0 of order "order-1"
+    When the bus delivers that OrderPlaced event to <receiver> again
+    Then <receiver> is not handed it
+    And nothing is written, sent or dead-lettered for it, and the position of <receiver> is unchanged
+
+    Examples:
+      | receiver           |
+      | "OrderSummary"     |
+      | "OrderToInventory" |
+      | "Fulfillment"      |
+
+  @event_receiver @already_handled
+  @C-0838
+  Scenario: Work done but not saved before a crash is given again
+    Given order "0192a6b0-0000-7000-8000-000000000090" holds events at sequences 0 to 4, and "OrderSummary" has processed it to next_sequence 2
+    And "OrderSummary" wrote its read model for the event at sequence 2, and the coordinator crashed before recording that
+    And the coordinator has restarted
+    When the event at sequence 5 of it arrives for "OrderSummary"
+    Then "OrderSummary" is handed the events at sequences 2 to 5, each carrying its stream and sequence
+    And its record then holds the order at next_sequence 6

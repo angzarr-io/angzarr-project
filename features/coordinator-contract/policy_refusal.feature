@@ -73,30 +73,6 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And the stake's hold is released
 
   @policy_refusal
-  @C-0616
-  Scenario: Through a message outbox, a crash while a refusal is being answered sends the command again, and its compensation once
-    # Decision 14.194: with a message outbox the refusal is a step of its
-    # own, and the command stays saved until the answer's outputs are.
-    Given "BuyInToWallet"'s outputs go through a message outbox
-    And wallet "p-1" has too little available to hold 500
-    And the policy's coordinator crashes after HandleRefusal answers and before its answer is saved
-    When the coordinator restarts
-    Then HoldFunds is sent again and refused again
-    And "buy-in" records the RecordHoldDecline fact once
-
-  @policy_refusal
-  @C-1488
-  Scenario: Sent directly, a refusal is answered before the event that caused the command counts as handled
-    # Decision 14.194: the policy's business is done when everything it
-    # answered, the answer to a refusal included, has been taken.
-    Given "BuyInToWallet"'s outputs are sent directly
-    And wallet "p-1" has too little available to hold 500
-    And "buy-in" cannot be reached for the RecordHoldDecline fact
-    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then "BuyInToWallet"'s position does not pass the BuyInStarted event
-    And once "buy-in" can be reached, it records the RecordHoldDecline fact once, and the position passes the BuyInStarted event
-
-  @policy_refusal
   @C-0981
   Scenario Outline: Only a refused answer reaches HandleRefusal; a destination that fails does not
     # Decision 14.124: an OK body is the business's answer, final and never

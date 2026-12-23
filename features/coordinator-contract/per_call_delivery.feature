@@ -11,21 +11,6 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     Given order "0192a6b0-0000-7000-8000-000000000095" recorded "OrderPlaced" at sequence 3 and "OrderAmended" at sequences 4 and 5
 
   @per_call
-  @C-1302
-  Scenario Outline: A handler that declares nothing is handed one event per call
-    # Decision 14.174 unset is one event, for every kind alike.
-    Given a <kind> "OrderWatcher" of aggregate "order" that declares nothing of what a call hands it
-    When the order's events at sequences 3 to 5 are delivered to "OrderWatcher"
-    Then "OrderWatcher" is called three times, each call handed one event, in order
-
-    Examples:
-      | kind            |
-      | policy          |
-      | projector       |
-      | process manager |
-      | reactor         |
-
-  @per_call
   @C-1303
   Scenario: A handler declaring a book is handed several events in one call, each output naming its own cause
     # Decision 14.174: a book's outputs keep the ids their causes give

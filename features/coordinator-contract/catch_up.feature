@@ -1,16 +1,8 @@
 Feature: Catch-up - an event receiver catches a stream up when an event of it arrives
-  An event receiver (a policy, a process manager, a projector) catches a
-  stream up when an event of that stream arrives for it: it first reads
-  the stream from its position, then handles the event (decision 14.166).
   A start, a serve or a reconnect lists no stream: a receiver goes on with
   the streams it was stopped on, which it marked when it stopped, and looks
   for nothing else (decision 14.199), so a start costs the same whatever the
-  store holds. Business code cannot tell a
-  caught-up event from an arriving one: both are one stream's EventBook
-  through the same call. A handler's position is kept per (handler,
-  stream) and marked only after the handler answers success (decision
-  14.123), so nothing is handled twice or skipped. There is no store-wide
-  position and no order across streams.
+  store holds.
 
   A stream no new event arrives on stays behind until one does. The
   coordinator that keeps the receiver's positions answers, when asked,
@@ -21,49 +13,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Background:
     Given a projector "OrderSummary" of aggregate "order"
     And order "0192a6b0-0000-7000-8000-000000000090" holds events at sequences 0 to 4
-
-  # ---------------------------------------------------------------
-  # The catch-up: an event arrives for a stream
-  # ---------------------------------------------------------------
-
-  @catch_up
-  @C-0958
-  Scenario: An event of a stream the handler is behind on is handled after the stream is caught up, missing none and repeating none
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", each exactly once, in sequence order
-    And it is handed no event below sequence 2
-
-  @catch_up
-  @C-0959
-  Scenario: A live event at or below a stream's position is dropped at the handover
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
-    When the bus delivers the event at sequence 4 of order "0192a6b0-0000-7000-8000-000000000090" again
-    Then "OrderSummary" is not handed it
-    And the record of "OrderSummary" still holds order "0192a6b0-0000-7000-8000-000000000090" at next_sequence 5
-
-  @catch_up
-  @C-0960
-  Scenario: Catch-up and live deliveries look the same to business code
-    Given "OrderSummary" has processed nothing
-    When the coordinator delivers the stored events at sequences 0 to 4 and then a live event at sequence 5
-    Then every delivery "OrderSummary" receives is a book of one stream's events, with the same fields filled, whichever path it came by
-
-  @catch_up
-  @C-0961
-  Scenario: A handler over several aggregates catches up only the stream an event arrives on
-    Given a process manager "Fulfillment" handling events of aggregates "order" and "payment", with no position recorded
-    And payment "0192a6b0-0000-7000-8000-000000000091" holds events at sequences 0 and 1
-    When the event at sequence 2 of payment "0192a6b0-0000-7000-8000-000000000091" arrives for "Fulfillment"
-    Then "Fulfillment" is handed the events at sequences 0 to 2 of payment "0192a6b0-0000-7000-8000-000000000091", in sequence order
-    And "Fulfillment" is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
-
-  @catch_up
-  @C-1212
-  Scenario: A handler added over existing history builds a stream the first time an event of it arrives
-    Given "OrderSummary" has processed nothing
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 0 to 5 of order "0192a6b0-0000-7000-8000-000000000090", each exactly once, in sequence order
 
   @catch_up
   @C-1213
@@ -300,13 +249,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | HALT    | halted at position 2 | degraded and halted                      |
 
   @catch_up @catch_up_admin
-  @C-1218
-  Scenario: A catch-up racing an arriving event hands every event once, in order
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 1
-    When the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090" while the events at sequences 5 and 6 of it arrive for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 1 to 6 of order "0192a6b0-0000-7000-8000-000000000090", each exactly once, in sequence order
-
-  @catch_up @catch_up_admin
   @C-1219
   Scenario Outline: A diagnostic or catch-up the coordinator cannot answer is refused under its key
     When the operator <asks>
@@ -389,3 +331,58 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When the broker delivers the event at sequence 5 of it
     Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
     And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting again
+
+  @BUS-ORDER-001
+  Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
+
+    A handler that saw events out of order would reach a wrong state. Two
+    streams have no order between them, and a fork is a stream of its own: an
+    order named with no edition is the main history's. A
+    person's replay may ask for another order. Each call carries one event, in a
+    book that could hold several.
+
+  @catch_up
+  @C-0958
+  Scenario Outline: A handler behind on a stream is given what it missed and then the event that arrived, one in each call
+    Given a <kind> "OrderWatcher" of aggregate "order" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderWatcher"
+    Then "OrderWatcher" is handed the events at sequences <first> to 5 of it, each exactly once and in a call of its own, in sequence order
+    And nothing in a call tells an event that was stored from the one that arrived
+    And "OrderWatcher" reports no condition
+
+    Examples:
+      | kind            | processed                         | first |
+      | projector       | nothing                           | 0     |
+      | policy          | the events at sequences 0 and 1   | 2     |
+      | process manager | the events at sequences 0 and 1   | 2     |
+      | reactor         | nothing                           | 0     |
+
+  @catch_up
+  @C-0961
+  Scenario: A handler over several aggregates catches up only the stream an event arrives on
+    Given a process manager "Fulfillment" handling events of aggregates "order" and "payment", with no position recorded
+    And payment "0192a6b0-0000-7000-8000-000000000091" holds events at sequences 0 and 1
+    When the event at sequence 2 of payment "0192a6b0-0000-7000-8000-000000000091" arrives for "Fulfillment"
+    Then "Fulfillment" is handed the events at sequences 0 to 2 of payment "0192a6b0-0000-7000-8000-000000000091", in sequence order
+    And "Fulfillment" is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
+
+  @projector_delivery
+  @C-0840
+  Scenario: A projector over two aggregates is given each stream on its own, with no order between them
+    Given a projector "AuditLog" of aggregates "order" and "payment"
+    And order "0192a6b0-0000-7000-8000-000000000070" and payment "0192a6b0-0000-7000-8000-000000000071" each record events
+    When the coordinator delivers to "AuditLog"
+    Then each call holds an event of one stream, each stream's in sequence order
+    And no order is promised between the two streams
+
+  @catch_up @catch_up_admin
+  @C-1218
+  Scenario Outline: Two causes to look at one stream at once hand each event once, in order
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 1
+    When the event at sequence 5 of it arrives for "OrderSummary" while <other cause>
+    Then "OrderSummary" is handed the events at sequences 1 to 5 of it, each exactly once, in sequence order
+
+    Examples:
+      | other cause                                                  |
+      | the operator asks for "OrderSummary" to be caught up on it   |
+      | the bus delivers the same event a second time                |

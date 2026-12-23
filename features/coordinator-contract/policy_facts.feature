@@ -146,44 +146,6 @@ Feature: Policy facts - a policy emits what its destination declares
     And no dead letter is written for it, and one alert was raised
     And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event once the fact is recorded
 
-  @policy_facts @order
-  @C-1494
-  Scenario Outline: One handler's messages reach a destination in the order of the events that caused them
-    # Decision 14.194: the order is the receiver's, stream by stream; two
-    # messages caused by different streams have none.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers each event with a fact for "inventory" "inv-7", its outputs <composition>
-    And "inventory" "inv-7" cannot be reached when order "order-1" records OrderPlaced and then OrderConfirmed
-    When "inventory" "inv-7" can be reached again
-    Then "inventory" "inv-7" records the fact OrderPlaced caused, and then the fact OrderConfirmed caused, once each
-
-    Examples:
-      | composition                   |
-      | sent directly                 |
-      | sent through a message outbox |
-
-  @policy_facts @taken
-  @C-1495
-  Scenario: A crash between sending and recording sends nothing twice
-    # Decision 14.194: sent directly, nothing is saved for sending; the
-    # policy runs again and the same event gives the same ids.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with two RecordStockHoldRequest facts, for "inventory" "inv-7" and "inv-8", its outputs sent directly
-    And "inventory" "inv-7" recorded the first, and the policy's coordinator crashed before sending the second
-    When the policy is handed the OrderPlaced event again
-    Then "inventory" "inv-7" answers the first fact DUPLICATE and records nothing more
-    And "inventory" "inv-8" records the second
-    And the policy's position passes the OrderPlaced event
-
-  @policy_facts @taken
-  @C-1496
-  Scenario: Through a message outbox, what was decided before a crash is what is sent after it
-    # Decision 14.194: the answer is saved with the position, so the
-    # policy is not asked again and cannot answer differently.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outputs go through a message outbox
-    And it answered an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7", and its coordinator crashed after saving the answer and before sending it
-    When the coordinator restarts
-    Then "inventory" "inv-7" records that fact once
-    And "OrderToInventory" is not handed the OrderPlaced event again
-
   @policy_facts
   @C-1068
   Scenario: A policy's fact that Record rejects as malformed is the policy's bug, handled by its failure setting
@@ -282,3 +244,73 @@ Feature: Policy facts - a policy emits what its destination declares
       | command | on the main timeline |
       | fact    | on the main timeline |
       | command | in edition "what-if" |
+
+  @BUS-ORDER-003
+  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or saved for delivery
+
+    Otherwise a later event's message could arrive before an earlier one's. A
+    purged stream or an ended edition can never accept, so its answer is final.
+    "Saved" means in an outbox.
+
+  @policy_facts @order
+  @C-1494
+  Scenario Outline: One handler's messages reach a destination in the order of the events that caused them
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers each event with a fact for "inventory" "inv-7", its outputs <composition>
+    And "inventory" "inv-7" cannot be reached when order "order-1" records OrderPlaced and then OrderConfirmed
+    When "inventory" "inv-7" can be reached again
+    Then "inventory" "inv-7" records the fact OrderPlaced caused, and then the fact OrderConfirmed caused, once each
+
+    Examples:
+      | composition                   |
+      | sent directly                 |
+      | sent through a message outbox |
+
+  @handler_failure
+  @C-1487
+  Scenario Outline: A message to a stream that is over holds nothing up
+    Given a policy "OrderToInventory" translating from "order" to "inventory"
+    And the "inventory" stream "inv-7" is over in <edition>: it was <ended>
+    And order "order-1" records, in <edition>, OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
+    When "OrderToInventory" is handed the events of order "order-1"
+    Then <outcome>
+    And "OrderToInventory" is handed the OrderConfirmed event
+
+    Examples:
+      | edition         | ended  | message              | outcome                                                                                       |
+      | main            | purged | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
+      | main            | purged | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | edition "trial" | ended  | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
+      | edition "trial" | ended  | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+
+  @policy_refusal
+  @C-1488
+  Scenario: Sent directly, a refusal is answered before the event that caused the command counts as handled
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a ReserveStock command and the refusal of it with a RecordStockDecline fact for the order
+    And "inventory" "inv-7" refuses ReserveStock, and "order" "order-1" cannot be reached for the fact
+    When order "order-1" records OrderPlaced
+    Then "OrderToInventory"'s position does not pass the OrderPlaced event
+    And once "order" "order-1" can be reached, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
+
+  @policy_facts @taken
+  @C-1495
+  Scenario: A crash between sending and recording sends nothing twice
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with two RecordStockHoldRequest facts, for "inventory" "inv-7" and "inv-8", its outputs sent directly
+    And "inventory" "inv-7" recorded the first, and the policy's coordinator crashed before sending the second
+    When the policy is handed the OrderPlaced event again
+    Then "inventory" "inv-7" answers the first fact DUPLICATE and records nothing more
+    And "inventory" "inv-8" records the second
+    And the policy's position passes the OrderPlaced event
+
+  @policy_facts @taken
+  @C-1496
+  Scenario Outline: Through a message outbox, what was saved before a crash is sent once after it, and the handler is not asked again
+    Given <handler>, its outputs sent through a message outbox
+    And its coordinator crashed <when>
+    When the coordinator restarts
+    Then <sent>, and <not asked again>
+
+    Examples:
+      | handler                                                                                              | when                                                                            | sent                                                             | not asked again                                            |
+      | a policy "OrderToInventory" that answers OrderPlaced with a fact for "inventory" "inv-7"             | after saving that answer and before sending it                                  | "inventory" "inv-7" records the fact once                        | "OrderToInventory" is not handed OrderPlaced again         |
+      | a process manager "Fulfillment" that answers OrderPlaced with its own event and a ReserveStock command | after saving the event and the command in one write and before sending the command | the ReserveStock command is sent once                            | "Fulfillment" is not handed OrderPlaced again, its own event recorded once |
+      | a policy "OrderToInventory" whose ReserveStock was refused and answered with a RecordStockDecline fact | before saving that answer                                                       | ReserveStock is refused again, and RecordStockDecline is recorded once | "OrderToInventory" is not handed OrderPlaced again         |

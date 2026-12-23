@@ -90,7 +90,7 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
   Scenario: Run again after a crash, a process manager that answers differently leaves its first command standing
     # Decision 14.194, the cost accepted: a target already took the first
     # answer under the id both answers share. A host that will not accept
-    # it composes a message outbox (C-1000).
+    # it composes a message outbox (C-1496).
     Given "Fulfillment"'s outputs are sent directly
     And "Fulfillment" answered OrderPlaced with a ReserveStock command of 2 for "inventory" "inv-7", which handled it, and the coordinator crashed before "Fulfillment"'s own events were recorded
     When "Fulfillment" is handed the OrderPlaced event again, and now answers with a ReserveStock command of 3 for "inventory" "inv-7"
@@ -132,28 +132,6 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
       | cause         | sequence |
       | unset         |          |
       | sequence 7    | 7        |
-
-  @process_manager @pm_outbox
-  @C-1000
-  Scenario: Through a message outbox, a process manager's outputs are written with its own events, and a restart sends one saved but never sent, without deciding again
-    # Decision 14.194: a host's choice, for a process manager that may not
-    # deliver an answer it would not give again, or that runs in two
-    # processes over one store.
-    Given "Fulfillment"'s outputs go through a message outbox
-    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
-    And the coordinator records FulfillmentStarted and the ReserveStock output in one write, then crashes before sending it
-    When the coordinator restarts
-    Then the ReserveStock command is sent to "inventory" "inv-7" once
-    And "Fulfillment" is not handed the OrderPlaced event again
-    And stream "fulfillment" holds FulfillmentStarted once
-
-  @process_manager @pm_dedup
-  @C-1001
-  Scenario: An event redelivered to a process manager is handled once
-    Given "Fulfillment" has handled the OrderPlaced event at sequence 0 of order "order-1"
-    When the bus delivers that OrderPlaced event again
-    Then "Fulfillment" is not handed it
-    And no output is sent again
 
   @process_manager @pm_output
   @C-1002
@@ -226,18 +204,6 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
       | setting | after                                                                                                                                                           |
       | PARK    | the stream order "order-1" is parked for "Fulfillment", the OrderConfirmed event is not handed to it, and it is handed the OrderPlaced event of order "order-2" |
       | HALT    | "Fulfillment" is halted, and no event of order "order-1" or order "order-2" is handed to it                                                                     |
-
-  @process_manager @pm_dedup
-  @C-1235
-  Scenario: Two deliveries of one event at once are decided once
-    # The process manager's position is written in the write that holds
-    # its events, on condition of the position it read (decision 14.168),
-    # so the delivery that loses decides nothing.
-    Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000044"
-    And "Fulfillment" answers PaymentCaptured with a PaymentNoted event and a ShipOrder command for "shipping" "ship-1"
-    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000044", and the bus delivers it to "Fulfillment" twice at once
-    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000044" holds PaymentNoted once
-    And "shipping" "ship-1" handles ShipOrder once
 
   @process_manager @pm_concurrency
   @C-1236

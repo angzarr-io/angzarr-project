@@ -195,18 +195,6 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
     Then "OrderSummary" reports degraded, halted and suspended
     And order "0192a6b0-0000-7000-8000-0000000000a4" is among its suspended streams and not among its held streams
 
-  @readiness
-  @C-1221
-  Scenario: A handler behind on a stream reports no condition, and handles the stream's next event after catching it up
-    # Decision 14.166: no condition says a handler is behind; a probe stays
-    # constant-cost and never asks the store.
-    Given a projector "OrderSummary" of aggregate "order", with no unreplayed letter
-    And order "0192a6b0-0000-7000-8000-0000000000a5" holds events at sequences 0 to 4, and "OrderSummary" has processed it to next_sequence 2
-    And "OrderSummary" reports no condition and its health is serving
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-0000000000a5" arrives for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-0000000000a5", each exactly once, in sequence order
-    And "OrderSummary" still reports no condition
-
   @readiness @remote_source
   @C-1523
   Scenario: A handler in another process whose connection drops is connected again, and says so until it is

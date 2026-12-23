@@ -257,25 +257,6 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
       | -2    | the configuration is refused, and "OrderSummary" does not start                |
 
   @handler_failure
-  @C-1487
-  Scenario Outline: A message to a stream that is over holds nothing up
-    # Decision 14.195: a purged stream or an ended edition takes nothing
-    # more, ever, so waiting for it would stop the sender for good.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is HALT
-    And the "inventory" stream "inv-7" is over in <edition>: it was <ended>
-    And order "order-1" records, in <edition>, OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
-    When "OrderToInventory" is handed the events of order "order-1"
-    Then <outcome>
-    And "OrderToInventory" is handed the OrderConfirmed event, and is not halted
-
-    Examples:
-      | edition         | ended  | message              | outcome                                                                                       |
-      | main            | purged | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
-      | main            | purged | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
-      | edition "trial" | ended  | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
-      | edition "trial" | ended  | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
-
-  @handler_failure
   @C-1456
   Scenario Outline: A write the store refuses for its size is the component's bug, not retried
     # Decision 14.189: the same bytes are refused every time, so a retry

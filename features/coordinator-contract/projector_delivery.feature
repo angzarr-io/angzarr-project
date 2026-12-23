@@ -1,17 +1,4 @@
-Feature: Projector delivery - runs per stream, marked only after an affirmative answer
-  A projector is handed a run of one stream's events, in sequence order,
-  upcast (ProjectorService.Project; decision 14.78): one event per call
-  unless it declares a book per call, the runs below being a book's
-  (decision 14.174). A projector over
-  several aggregates receives each stream's run independently, in any order
-  across streams: there is no cross-stream order (decision 14.96). The
-  coordinator records a run's position (its processed state, decision
-  14.68) ONLY after the projector's affirmative ProjectResponse: an error
-  status, or no answer, leaves the run unmarked, and it is delivered again
-  (decision 14.97). A run whose read-model write landed but whose mark did
-  not is delivered again, and the projector skips what it has already
-  applied, by (stream, sequence). See docs/design/projectors.md.
-
+Feature: Projector delivery - what a projector's answer publishes
   A projector publishes CloudEvents by answering a projection whose type is
   exactly io.angzarr.transport.distributed.v1.CloudEventsResponse, read as
   every type URL is, by the full name after the last "/" (decision 14.108;
@@ -35,33 +22,6 @@ Feature: Projector delivery - runs per stream, marked only after an affirmative 
       | failure                         |
       | answers UNAVAILABLE             |
       | does not answer before its deadline |
-
-  @projector_delivery
-  @C-0838
-  Scenario: A run whose write landed but whose mark did not is delivered again, and the projector skips what it applied
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000070" to next_sequence 2
-    And "OrderSummary" writes its read model for the run of sequences 2 to 4 and the coordinator crashes before recording the run
-    And the coordinator has restarted
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000070" arrives for "OrderSummary"
-    Then the events at sequences 2 to 4 are delivered to "OrderSummary" again, ahead of sequence 5, each page carrying its stream and sequence
-    And "OrderSummary" applies none of those pages twice
-    And after its affirmative answers the record of "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 6
-
-  @projector_delivery
-  @C-0839
-  Scenario: An affirmative answer records the run's position as the last page's sequence plus one
-    When the coordinator delivers the run of sequences 0 to 4 to "OrderSummary" and it answers a projection
-    Then the coordinator builds the Projection with cover order "0192a6b0-0000-7000-8000-000000000070", projector "OrderSummary" and next_sequence 5
-    And the record of "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 5
-
-  @projector_delivery
-  @C-0840
-  Scenario: A projector over two aggregates receives each stream's run on its own, with no cross-stream order
-    Given a projector "AuditLog" of aggregates "order" and "payment"
-    And order "0192a6b0-0000-7000-8000-000000000070" and payment "0192a6b0-0000-7000-8000-000000000071" each record events
-    When the coordinator delivers to "AuditLog"
-    Then each Project call holds pages of one stream only, in sequence order
-    And no order is promised between the order stream's runs and the payment stream's runs
 
   @projector_delivery
   @cloudevents
