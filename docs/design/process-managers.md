@@ -189,7 +189,7 @@ outbox, each is a row of the write itself. The write is ONE write
 ```text
   - the PM's events, appended at the loaded head;
   - its snapshot, by its storage policy (snapshots.md §2);
-    - its outputs, where a message outbox takes them, as its entries, and
+  - its outputs, where a message outbox takes them, as its entries, and
     the letter of any given up at the host's time limit;
   - its position on the trigger's stream, past the book's last event;
   - for a replay, the replay's record (event-receivers.md §4); a replay

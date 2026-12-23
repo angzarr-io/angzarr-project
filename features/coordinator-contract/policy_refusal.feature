@@ -11,9 +11,9 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   commands or facts, to any aggregate its sends lists. A compensation back
   to the source is one such output, so the source's fact is in the sends.
   The coordinator checks, addresses and stamps them as React's outputs.
-  The callback is told one thing besides a refusal: that a command which
-  stated the sequence it expected on its target found the target moved
-  (decision 14.196). No other status reaches it: a destination that is away
+  A reactor's or a process manager's callback is told one thing besides a
+  refusal: that a command which stated the sequence it expected on its
+  target found the target moved; a policy may state none (decision 14.196). No other status reaches it: a destination that is away
   or has a bug has not answered, and the command is sent again until it does
   (decision 14.195). Only a command takes this path: a fact is never refused
   (policy_facts.feature). See docs/design/policies.md §2 to §7.

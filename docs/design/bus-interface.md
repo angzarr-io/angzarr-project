@@ -550,7 +550,7 @@ forms, the host's to compose, and everything else in the step is the same:
   is required to have an outbox. A handler that runs in two processes over one
   store needs a message outbox ([process-managers.md](process-managers.md)
   §2), and so does one that may not deliver an answer it would not give again
-  (policies.md §5, the two costs of a crash).
+  (policies.md §5, what may be left standing).
 - **A message outbox lives in the handler's own event store**, in the same
   database, because its rows are part of the step's one write; the host
   passes it no storage. A store that keeps none is refused
@@ -632,7 +632,9 @@ a handler never waits for itself.
     parked event is not handed again on its own. A replay of its letter
     recorded APPLIED or DUPLICATE removes the letter from the mark, the
     position moving past the event if it was at it; so does deleting the
-    letter. With the mark empty the stream is released and caught up at once
+    letter (but what both do for a refusal callback that failed for a
+    command sent directly is OPEN, [policies.md](policies.md) §5). With the
+    mark empty the stream is released and caught up at once
     from its position, the dropped events read again from the store, in order
     (decision 14.166's catch-up, of that one stream). A replay PENDING or
     FAILED leaves it parked. The mark is in the store, so a restart finds the
@@ -1111,7 +1113,8 @@ so its storage is the host's to give, on these terms:
   only once that write's outcome is known and what the stream has past the
   position is published. Removed sooner, or shared by two writes, it could go
   while the second is still running, and a crash then would lose its event.
-- One process uses one outbox storage.
+- An outbox storage is used by one process at a time: another's recovery could
+  remove an entry while the write it guards is still running.
 - A store whose commit can finish after the client that asked for it has died,
   as a database server's can, keeps the entry in its own transaction, since a
   recovery could otherwise remove the entry before the commit lands.

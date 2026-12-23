@@ -86,7 +86,7 @@ addresses and stamps every output alike (decision 14.179;
   - correlation_id: the trigger's;
   - provenance: produced, naming the cause's EventRef, the policy's
     registered name, and the cause's depth + 1;
-    - no Handling, which is a client's: a command's expected sequence, where
+  - no Handling, which is a client's: a command's expected sequence, where
     the policy set one, is copied to CommandPage.expected_sequence.
     Without one the destination decides and appends at the head it loaded.
 ```
@@ -174,11 +174,11 @@ answers it with outputs (decision 14.140).
       refused(command, refusal, ctx)
         -> outputs, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
-    and the refusal as a choice of exactly those commands' refusals and
-    "the target has moved", which it always holds (codegen narrows it from
-    the sends; decision 14.126), so matching is exhaustive. It answers
-    HandleRefusalResponse:
-    zero or more outputs, each a Cover naming its root, a payload in the
+    and the refusal as a choice of exactly those commands' refusals
+    (codegen narrows it from the sends; decision 14.126), so matching is
+    exhaustive. A reactor's and a process manager's choice holds "the
+    target has moved" too (below). It answers HandleRefusalResponse: zero
+    or more outputs, each a Cover naming its root, a payload in the
     arm its type declares, and its cause (the triggering event, by its
     sequence in the handed book), to any aggregate whose commands or facts
     its sends lists. The response's state is a reactor's; a policy leaves
@@ -187,6 +187,8 @@ answers it with outputs (decision 14.140).
     14.196) is the one status that comes here: the command expected a
     sequence, and the destination's coordinator refused that sequence, in
     whatever conflict mode (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH).
+    It comes to a reactor or a process manager, since a policy has no
+    stream it may state a sequence for (§2).
     That is a target past the number, or past it by more than the window
     cap, or behind it, or one that recorded since what does not commute
     with a COMMUTATIVE command's events. Nothing of the command was
@@ -205,19 +207,20 @@ answers it with outputs (decision 14.140).
     source's fact must be in the policy's sends. Nothing is sent to the
     source unless the callback answers it.
   - A policy generated from its declaration has that one callback,
-    required when it sends a command, one that declares no refusal
-    included, since the target may have moved
+    required when a command it sends can refuse
     ([component-options.md](component-options.md) §12). A policy written
-    by hand whose router has no callback answers
-    ANGZARR_REASON_NO_REFUSAL_HANDLER, and the request it was handed is
+    by hand whose router has no callback, or one that stated a sequence
+    against §2 and is told its target moved, answers
+    ANGZARR_REASON_NO_REFUSAL_HANDLER, its own bug, and the request it was
+    handed is
     dead-lettered (rejected_refusal) and alerted at the policy (§4).
   - There is no other path: no standard refusal fact built by the
     coordinator, and no policy that declines to answer.
 ```
 
 - **OPEN:** whether RefusedCommand's `refusal` and `moved`, of which exactly
-  one is set, become a oneof. To settle before the first release of these
-  protos, after which it is a breaking change for every client.
+  one is set, become a oneof. To settle before clients are built on `moved`.
+  `refusal` is already in the released baseline as a plain field.
 
 ## 4. Mechanics
 
@@ -291,11 +294,12 @@ answers it with outputs (decision 14.140).
     failure setting, at the position it finds (§5): under PARK the
     trigger's stream (RefusedCommand.trigger's cover) is parked there,
     whatever the letter's key (decision 14.168). Its answer's causes are checked against the trigger's book,
-    but what is dead-lettered is the whole request it was handed
-    (rejected_refusal: the trigger's book, the refused command as sent
-    and the refusal), so a redrive re-runs exactly the callback that
-    failed (decision 14.151; dead-letters.md §2 and §7). What becomes of
-    the rest of the trigger's step, sent directly, is OPEN (§5).
+    but, through a message outbox, what is dead-lettered is the whole
+    request it was handed (rejected_refusal: the trigger's book, the
+    refused command as sent and the refusal), so a redrive re-runs exactly
+    the callback that failed (decision 14.151; dead-letters.md §2 and §7).
+    What is dead-lettered for a command sent directly, and what clearing
+    that letter does, is OPEN (§5).
 ```
 
 ## 5. When an event is handled
@@ -413,10 +417,11 @@ checks is §2.
 **HandleRefusal.** HandleRefusal answers one refusal of the policy's command,
 or its target having moved, with outputs (§3). It is called by the policy's
 coordinator only, for every refusal of one of its commands (but a replayed
-one's whose trigger was erased, §4), for a command whose target has moved, and
-for nothing else. The business process runs the policy's one refusal callback
-and answers its outputs (HandleRefusalResponse). An error status is a policy
-bug: its request dead-lettered (rejected_refusal) and alerted (§4).
+one's whose trigger was erased, §4), or, for a reactor, for a command whose
+target has moved, and for nothing else. The business process runs the policy's
+one refusal callback and answers its outputs (HandleRefusalResponse). An error
+status is a policy bug: its request dead-lettered (rejected_refusal) and
+alerted (§4).
 
 HandleRefusal is handed a book of the source stream holding the event that
 caused the command, the refused command exactly as it was sent, and the

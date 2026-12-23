@@ -78,7 +78,7 @@ Only the runtime answers `INVALID_ARGUMENT` and `ABORTED` (decision 14.163). A c
 
 ### An event handler's own failure: park or halt
 
-Every event handler (a projector, a policy, a process manager) has one setting for its own failures, `on_handler_failure` (decisions 14.163 and 14.197): its fatal bug, an event it cannot decode, its malformed output, its refusal callback's failure, and its retryable failure at a time limit its host set. The failure is dead-lettered and alerted, and an event waits until it is handled or a person moves past it; nothing is skipped:
+Every event handler (a projector, a policy, a process manager, a reactor) has one setting for its own failures, `on_handler_failure` (decisions 14.163 and 14.197): its fatal bug, an event it cannot decode, its malformed output, its refusal callback's failure, and its retryable failure at a time limit its host set. The failure is dead-lettered and alerted, and an event waits until it is handled or a person moves past it; nothing is skipped:
 
 | Mode | What follows |
 |------|--------------|
@@ -205,7 +205,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | A business rejection (typed) | `HandleRefusal`; its outputs are sent like `React`'s, retried, deduplicated at their destinations by their derived ids |
 | A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; the request it was handed is dead-lettered (`rejected_refusal`) and alerted |
 | The refusal callback fails, or its answer fails a check | A policy bug: the request it was handed is dead-lettered (`rejected_refusal`) and alerted, so a redrive re-runs the callback (decision 14.151) |
-| A command that stated the sequence it expected, and the target has moved | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
+| A reactor's command that stated the sequence it expected, and the target has moved (a policy may state none) | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
 | A lost race at the race re-run cap, or a retryable failure | Sent again until it is answered; dead-lettered only at a time limit the host set |
 | Any other terminal failure that is the policy's own (a status of the caller's class) | Its trigger is dead-lettered and alerted: the policy's bug |
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |

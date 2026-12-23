@@ -205,14 +205,16 @@ INTERNAL, bug, fatal.
 
 An event handler's router handed what its target answered for a command of
 type `command_type` it sent, a refusal or that the target has moved
-(PolicyService.HandleRefusal, for a policy), with no refusal callback: only a
-handler written by hand, outside Rust, can (one generated from a declaration
-that sends a command has its one callback, decisions 14.76, 14.89 and 14.196,
-and a Rust one fails to compile without it; `docs/design/component-options.md`
-§12). Re-scoped by decision 14.78 (decision 46, Q6) from the source
-aggregate's router, which no longer dispatches refusals (the one refusal
-path). Bug, fatal (decision 14.37): the request it was handed is dead-lettered
-(rejected_refusal; decision 14.151) and alerted.
+(PolicyService.HandleRefusal, for a policy), with no refusal callback for it:
+a handler written by hand, outside Rust (a generated one has its one callback
+for every refusal that can come back, decisions 14.76, 14.89 and 14.196, and a
+Rust one fails to compile without it; `docs/design/component-options.md` §12),
+or a policy that stated an expected sequence, which it never may
+([policies.md](policies.md) §2), and is told that its target moved. Re-scoped
+by decision 14.78 (decision 46, Q6) from the source aggregate's router, which
+no longer dispatches refusals (the one refusal path). Bug, fatal (decision
+14.37): the request it was handed is dead-lettered (rejected_refusal; decision
+14.151) and alerted.
 
 ### 8.9 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
 

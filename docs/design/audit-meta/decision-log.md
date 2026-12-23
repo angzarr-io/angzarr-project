@@ -11582,9 +11582,10 @@ handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   without it the target cannot tell a late copy from a new command.
 - Not a record of refused ids at the target, because a refusal records
   nothing.
-- **Every handler that sends a command has the callback,** and its choice
-  always holds "the target has moved": a command that cannot refuse can still
-  find its target moved.
+- **A reactor or a process manager that sends a command has the callback,**
+  its choice holding "the target has moved": a command that cannot refuse can
+  still find its target moved. A policy, which can state no sequence, has it
+  only for refusals.
 - Costs, accepted: a command or fact with no sequence may be decided after its
   sender has moved on; one of a mergeable command may too, whatever sequence
   it states. No sequence closes what a crash can leave when messages are sent
@@ -11592,7 +11593,7 @@ handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   answered "moved", and what the handler answers to that standing beside it
   (`policies.md` §5).
 - **OPEN:** whether `RefusedCommand.refusal` and `.moved` become a oneof, to
-  settle before these protos' first release (`policies.md` §3).
+  settle before clients are built on `moved` (`policies.md` §3).
 - The writer's reading: a COMMUTATIVE command whose events do not commute
   with what came between is TargetMoved also. An expected sequence stated
   for a fact is the handler's bug.

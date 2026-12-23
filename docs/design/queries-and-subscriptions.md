@@ -163,7 +163,9 @@ subscriber whose resume point in the stream is at or below the sequence of the
 purge event it records (`StreamClosed.purge_event`), it is delivered as the
 page at that sequence, the events between being erased and no gap. So a
 receiver that was away for the purge is still handed it. A resume point past
-it is owed nothing.
+it is owed nothing. This is a stream's or an aggregate's subscriber: a purge
+carries its own correlation, so one subscribed to another correlation is not
+told of it.
 
 Order is per stream only: a stream's pages arrive in sequence order; pages of
 different streams arrive in no defined order. There is no cross-stream order

@@ -61,7 +61,7 @@ message ReactorTrigger {
   // netstring. The same for every delivery of the event to this reactor,
   // however it is grouped.
   repeated io.angzarr.v1.UUID keys = 2;
-    // Its kept state for the book's stream, as last stored, upcast, whatever
+  // Its kept state for the book's stream, as last stored, upcast, whatever
   // rules version wrote it (docs/design/reactors.md §6); unset for a
   // reactor that declares none, and before its first answer on the stream.
   // One that cannot be read is its failure,

@@ -251,21 +251,27 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with a non-zero status
 
   @C-1042
-  Scenario: A generated event handler has one refusal callback over exactly the refusals of the commands it sends
+  Scenario Outline: A generated event handler has one refusal callback over exactly the answers its commands can bring back
     # Codegen narrows the callback from the sends (decision 14.126), so
-    # matching is exhaustive with no hand-written bug branch. That the
-    # target has moved is always in the choice (decision 14.196).
+    # matching is exhaustive with no hand-written bug branch. A reactor
+    # may also be told that its target has moved; a policy never states
+    # the sequence that could (decision 14.196).
     Given an aggregate component "InventoryState" owning aggregate "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
     And an aggregate component "OrderState" owning aggregate "order" with fact "order.RecordStockUnavailable"
-    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced"
+    And a <kind> "OrderToInventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" only
     When the handler interfaces are generated
-    Then "OrderToInventory" must implement one refusal callback taking the refused command and the refusal
+    Then "OrderToInventory" must implement one refusal callback taking the refused command and what came back
     And the refused command is a choice of exactly "inventory.ReserveStock"
-    And the refusal is a choice of exactly "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved"
-    And the callback answers a list of a choice of exactly its sends types and the purge meta-event, or a Bug, and cannot decline the refusal
+    And what came back is a choice of exactly <choice>
+    And the callback answers a list of a choice of exactly its sends types and the purge meta-event, or a Bug, and cannot decline
+
+    Examples:
+      | kind    | choice                                                                    |
+      | policy  | "inventory.OutOfStock" and "inventory.SkuUnknown"                         |
+      | reactor | "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved" |
 
   @C-1043
   Scenario Outline: A sends entry that names no command or fact of an aggregate fails generation
@@ -306,17 +312,22 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with status 0
 
   @C-0861
-  Scenario: A sent command that cannot refuse adds no refusal to the callback's choice
-    # An empty refuses means the command cannot refuse (decision 14.95).
-    # Its target may still have moved, so the handler has its callback all
-    # the same (decision 14.196).
+  Scenario Outline: A sent command that cannot refuse adds no refusal to what the callback takes
+    # An empty refuses means the command cannot refuse (decision 14.95). A
+    # reactor's target may still have moved past the sequence it stated; a
+    # policy states none, so nothing can come back to it (decision 14.196).
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
     And an aggregate component "OrderState" owning aggregate "order" that takes no fact
-    And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    And a <kind> "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
     Then lint reports no error for "OrderToInventory"
-    And "OrderToInventory" must implement one refusal callback, its refusal a choice of exactly "the target has moved"
+    And "OrderToInventory" is generated with <callback>
+
+    Examples:
+      | kind    | callback                                                                 |
+      | policy  | no refusal callback                                                      |
+      | reactor | one required refusal callback, its choice exactly "the target has moved" |
 
   @C-1046
   Scenario: A command that cannot refuse is a generator warning
