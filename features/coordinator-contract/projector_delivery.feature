@@ -6,7 +6,7 @@ Feature: Projector delivery - what a projector's answer publishes
   configured sinks like main's (decision 14.107).
 
   Background:
-    Given a projector "OrderSummary" of aggregate "order" that declares a book per call
+    Given a projector "OrderSummary" of aggregate "order"
     And order "0192a6b0-0000-7000-8000-000000000070" holds events at sequences 0 to 4
 
   @projector_delivery

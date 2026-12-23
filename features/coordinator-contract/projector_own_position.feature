@@ -193,20 +193,15 @@ Feature: A projector that keeps its own position - its view and its position in 
 
   @projector_own_position
   @C-1430
-  Scenario Outline: An event that does not decode is never passed on a projector's behalf
+  Scenario: An event that does not decode is never passed on a projector's behalf
     # Decision 14.197: it is a failure as any other. The projector holds
     # its own position, so nothing may tell it to move on.
-    Given "OrderSummary" follows <setting> and holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
+    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
     And the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000070" does not decode, in the store's own copy either
     When the events of order "0192a6b0-0000-7000-8000-000000000070" arrive for "OrderSummary"
     Then exactly one dead letter holds the event at sequence 2, its reason ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event"
     And "OrderSummary" holds the stream at sequence 1, its view unchanged
-    And sequence 3 is not handed to "OrderSummary", and <after>
-
-    Examples:
-      | setting | after                                                |
-      | PARK    | order "0192a6b0-0000-7000-8000-000000000071" goes on |
-      | HALT    | "OrderSummary" is halted                             |
+    And sequence 3 is not handed to "OrderSummary", and order "0192a6b0-0000-7000-8000-000000000071" goes on
 
   @projector_own_position
   @C-1431

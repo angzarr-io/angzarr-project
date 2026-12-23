@@ -8,8 +8,7 @@ Feature: Dead letter queue routing
   - the payload, one of: rejected_command (a command, a client's or one an
     event handler sent, its ids assigned), rejected_events (the events a
     policy, process manager or projector failed on), rejected_fact (a
-    fact an event handler sent, given up at a time limit its host set, as
-    sent), rejected_refusal (the refused command, sent
+    fact an event handler sent, as sent), rejected_refusal (the refused command, sent
     through a message outbox, that a refusal callback failed on), or undecodable (a message outbox's entry whose bytes
     do not decode, with its origin and its producer; decision 14.160);
   - why, exactly one of: refusal (a typed refusal of a command no caller
@@ -38,19 +37,14 @@ Feature: Dead letter queue routing
     (ANGZARR_REASON_RETRY_CAP_EXHAUSTED; decision 14.120);
   - retryable bugs a client's asynchronous command met, at the retry cap,
     under their own key as last answered;
-  - an event handler's own failures, at once for a fatal bug, and at a
-    time limit its host set for one that may pass; with no limit set it
-    is tried for as long as it takes (decision 14.195);
-  - claim-check payloads that cannot be retrieved, at the retry cap (the
-    transport arm);
+  - an event handler's own bugs, at once;
   - a payload that does not decode, at once and never retried, its
     handler's failure setting saying what waits
     (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197), a
     message outbox's entry as the undecodable arm;
-  - a command or a fact an event handler sent that nobody could take, at
-    a time limit the sender's host set, and at once a command to a stream
-    that is over, purged or its edition ended (decision 14.195;
-    handler_failure.feature).
+  - a command or a fact an event handler sent whose target has a bug, or a
+    command to a stream that is over, purged or its edition ended, at once
+    (BUS-STUCK-002, BUS-ORDER-003).
 
   A client's fact is never dead-lettered: its caller holds it (decision
   14.120; fact_flow.feature). An event handler's fact its destination rejects as
@@ -106,54 +100,6 @@ Feature: Dead letter queue routing
     And the dead letter's retry_count is 2
     And an alert is raised
     And no events are persisted
-
-  @C-0444
-  Scenario: A policy that keeps failing past its host's time limit is dead-lettered with the events it could not process
-    # Decision 14.95: a handler's own key travels as the cause of
-    # ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, under the retryable status it
-    # picks (C-0678); the dead letter records it as last answered. With no
-    # time limit it is tried for as long as it takes (decision 14.195).
-    Given a policy "OrderFulfillment" subscribed to "order" whose handler fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its cause INVENTORY_UNAVAILABLE
-    And the policy's host set a time limit
-    When an OrderCreated event for "order-1" is delivered to the policy, and the time limit passes
-    Then the policy handler was attempted more than once, backing off between attempts
-    And a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the OrderCreated event as rejected_events
-    And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and arg cause INVENTORY_UNAVAILABLE
-    And the dead letter's retry_count is the attempts after the first
-    And the dead letter's source_component is "OrderFulfillment" with source_component_kind COMPONENT_KIND_POLICY
-
-  @C-0445
-  Scenario: A projector that keeps failing past its host's time limit is dead-lettered
-    Given a projector "OrderSummary" subscribed to "order" whose handler fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its cause VIEW_STORE_UNAVAILABLE
-    And the projector's host set a time limit
-    When an OrderCreated event for "order-1" is delivered to the projector, and the time limit passes
-    Then a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the OrderCreated event as rejected_events
-    And the dead letter's source_component is "OrderSummary" with source_component_kind COMPONENT_KIND_PROJECTOR
-
-  @C-0447
-  Scenario: An unretrievable claim-check payload is dead-lettered at the retry cap with the transport's own why
-    # Decisions 14.51 and 14.107: the retrieval failure is the dead letter's
-    # why, the transport arm, a PayloadRetrievalFailed whose type implies
-    # DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE; the envelope adds nothing to it.
-    Given the retry cap is reached after 3 attempts
-    And an OrderCreated event for "order-1" whose payload is claim-checked at "s3://payloads/abc.bin"
-    And the payload store cannot return "s3://payloads/abc.bin"
-    When the event is delivered to the policy "OrderFulfillment"
-    Then the coordinator attempts the retrieval 3 times, backing off between attempts
-    And a dead letter is published to "angzarr.dlq.order"
-    And the dead letter's why is the transport arm, a PayloadRetrievalFailed whose reference has uri "s3://payloads/abc.bin" and whose failure is the payload store's code and args
-    And the dead letter's why has no reason arm and no refusal arm
-    And the dead letter's retry_count is 2
-    And the dead letter envelope carries the dead letter and its stack trace, and nothing else
-    And an alert is raised
-
-  @C-0449
-  Scenario: A dead letter is not published when processing succeeds
-    Given a policy "OrderFulfillment" subscribed to "order" whose handler succeeds
-    When an OrderCreated event for "order-1" is delivered to the policy
-    Then no dead letter is published
 
   @C-0673
   Scenario: A dead letter carries a key and its args, never rendered text

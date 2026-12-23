@@ -187,23 +187,18 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
 
   @process_manager @pm_failure
   @C-1234
-  Scenario Outline: A process manager's failure is dead-lettered and follows its failure setting
+  Scenario: A process manager's failure is dead-lettered, and only the failed stream waits
     # Its handler acts or does nothing and never refuses, so a failure is
     # its bug, dead-lettered as any event handler's (decisions 14.163 and
     # 14.168): the event it received is the letter, never the fact its
     # coordinator wrapped.
-    Given "Fulfillment"'s failure setting is <setting>, and its handler fails INTERNAL on the OrderPlaced event of order "order-1"
+    Given "Fulfillment"'s handler fails INTERNAL on the OrderPlaced event of order "order-1"
     And order "order-1" records OrderPlaced and then OrderConfirmed under correlation "0192a6b0-0000-7000-8000-000000000042"
     And order "order-2" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000043"
     When the events of order "order-1" and order "order-2" arrive for "Fulfillment"
     Then the OrderPlaced event of order "order-1" is dead-lettered as rejected_events, its source_component "Fulfillment", a process manager, and an alert is raised
     And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000042"
-    And <after>
-
-    Examples:
-      | setting | after                                                                                                                                                           |
-      | PARK    | the stream order "order-1" is parked for "Fulfillment", the OrderConfirmed event is not handed to it, and it is handed the OrderPlaced event of order "order-2" |
-      | HALT    | "Fulfillment" is halted, and no event of order "order-1" or order "order-2" is handed to it                                                                     |
+    And the stream order "order-1" is parked for "Fulfillment", the OrderConfirmed event is not handed to it, and it is handed the OrderPlaced event of order "order-2"
 
   @process_manager @pm_concurrency
   @C-1236

@@ -40,20 +40,14 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
 
   @reactor_delivery
   @C-1291
-  Scenario Outline: A verdict that fails is a failure, under the reactor's failure setting
+  Scenario: A verdict that fails is the reactor's failure
     # Decision 14.173: nothing is guessed; a verdict the reactor cannot
     # give is its failure, handled as any handler's.
     Given every verdict of "ShipmentBooker" fails INTERNAL
-    And "ShipmentBooker"'s failure setting is <setting>
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
     Then no carrier booking is made
     And the trigger is dead-lettered and alerted
-    And <outcome>
-
-    Examples:
-      | setting | outcome                                                             |
-      | PARK    | the order's stream is parked for "ShipmentBooker" at sequence 3     |
-      | HALT    | "ShipmentBooker" is halted, the order's stream parked at sequence 3 |
+    And the order's stream is parked for "ShipmentBooker" at sequence 3
 
   @reactor_delivery
   @C-1507

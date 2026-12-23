@@ -212,41 +212,9 @@ holds besides (projectors.md §7).
 
 ### 2.1 What a call hands: a book
 
-Every kind is handed its events the same way (decision 14.174): each
-call of its step (§6) hands it one BOOK, consecutive events of one
-stream whose types it names or are on the meta-event list (§2.2), in
-stream order, upcast, each whole (every
-part of a split event). Its declaration (per_call; component-options.md
-§16) says how many a book may hold: one event, the default, or one or
-more. The steps above run per event; under a book, the consecutive
-events of the stream available to hand from step 4's position on reach
-step 6 together. Nothing bounds a book: no declared maximum and no
-coordinator limit. Business code relies on no grouping: a redelivery may
-group the same events otherwise. Under one event every book holds one.
-
-A book never holds an event that does not decode: that event is a failure of
-its own (§3), and the events before and after it are books of their own. A
-process manager's book never holds two instances' events
-([process-managers.md](process-managers.md) §1).
-
-The book is the unit of the step, for every kind:
-
-```text
-  call       one call of the kind's step, its answer checked as one;
-  write      one write (step 7) for the whole book, its position past its
-             last event, made once every output of the book is taken: it
-             lands whole or not at all, never in part;
-  redelivery a book handed again before its write is handed from the
-             position; its outputs' ids derive from each output's cause,
-             never from the book, so a re-run sends nothing twice;
-  failure    the book fails as one, is retried as one and lettered as
-             one (rejected_events, the book); the setting applies to it
-             (§3). It is not split to find the event that failed: a
-             handler that wants a failure to hold one event declares one
-             event;
-  replay     a letter's book is handed whole, at the position or
-             resequenced (§4.1).
-```
+Each call of a kind's step (§6) hands it a BOOK holding one event
+(BUS-ORDER-001), upcast and whole (every part of a split event), of a type it
+names or on the meta-event list (§2.2).
 
 ### 2.2 The meta-event list
 
@@ -326,32 +294,17 @@ roots).
 
 ## 3. A failure
 
-A step that fails for a cause that may pass is retried under the receiver's
-retry policy: a short burst, then again and again after a delay, the stream
-held with its waiting mark (§1.2) and the others going on. There is no limit
-by default (decision 14.195); at one the host set, or at once for a fatal
-failure (bus-interface.md §6), the setting, on_handler_failure, in the write
-of step 7:
-
-```text
-  PARK   the letter, and the stream's park mark naming it, at the event
-         (a book's first) (§5).
-  HALT   the letter, and the park mark naming it, which halts the receiver
-         (§5; decision 14.176).
-```
-
-Nothing moves the receiver past an event by itself: it waits until it is
-handled, or until a person moves past it by deleting its letter (decision
-14.197). There is no setting that skips.
+What a failure does is BUS-STUCK-001's and -002's. The write of step 7 keeps
+the letter and the stream's park mark naming it, at the event (§5).
 
 **An event that does not decode is a failure like any other** (decision
-14.197): fatal, under the setting. Where its bytes came with a broker's
+14.197). Where its bytes came with a broker's
 message, the store's copy is read first, and the event is handled from it
 if that decodes. A build that reads the bytes and a replay clear it, or a
 person moves past it.
 
 **A message its destination has not taken** is not the receiver's failure, so
-the setting does not apply and no letter is written for the event: the event
+no letter is written for the event: the event
 is held and tried again, or the message waits in its outbox
 ([policies.md](policies.md) §5; bus-interface.md §6). A write the store
 refuses for its size is the component's own failure, fatal
@@ -570,14 +523,7 @@ other.
 - **Two letters, one stream.** A stream can be parked by more than one
   letter (a refusal callback failing for a command of an earlier trigger
   while the stream is parked); it stays parked until the mark is empty.
-- **The park bound** counts parked streams: the receiver is halted while
-  more than `park_bound` of its streams are parked, and runs again as
-  soon as a release brings them back to the bound (bus-interface.md §6;
-  decision 14.176).
-- **A restart** keeps every park mark, since the store does, and so
-  every halt: the halt is read from the park marks, under PARK while more
-  streams are parked than the bound, under HALT while any is, never kept
-  in memory (decisions 14.165 and 14.176).
+- **A restart** keeps every park mark, since the store does.
 - **Seen from both sides.** A stored letter names the stream it parks
   (StoredDeadLetter.parks, [dlq-admin.md](dlq-admin.md) §2) exactly while the
   stream's park mark names the letter, and that stream's HeldStream says

@@ -42,16 +42,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | a waiting mark               | no event of that order                    |
       | a position in edition "gone" | no edition "gone"                         |
 
-  @catch_up @in_memory_view
-  @C-1482
-  Scenario: A projection held in memory is built from the beginning when its host asks for it at a start
-    # Decision 14.201: the one exception to a start that looks for
-    # nothing, since an in-memory projection has nothing to go on with.
-    Given a projector "OrderBoard" of aggregate "order" that keeps its projection in memory, and whose host has it catch up before it is read
-    And the coordinator has restarted
-    When the host first reads "OrderBoard"'s projection
-    Then it shows every event of every order, each projected once
-
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
   # are retired: there is no such feed; a start goes on with the streams its
   # handlers had marked (decision 14.199).
@@ -94,21 +84,13 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up @catch_up_admin
   @C-1217
-  Scenario Outline: A catch-up that meets a failing event follows the handler's failure setting
-    # The same rules as an arriving event's failure (bus-interface.md §6):
-    # PARK holds the stream, HALT stops the handler, and nothing passes
-    # the event.
-    Given "OrderSummary" has processed nothing, and its failure setting is <setting>
+  Scenario: A catch-up that meets a failing event stops there
+    Given "OrderSummary" has processed nothing
     And "OrderSummary" fails on the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090"
     When the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
     Then the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090" is dead-lettered
-    And the answer reports order "0192a6b0-0000-7000-8000-000000000090" <outcome>
-    And "OrderSummary" reports <conditions>
-
-    Examples:
-      | setting | outcome              | conditions                               |
-      | PARK    | held at position 2   | degraded and not halted, the stream held |
-      | HALT    | halted at position 2 | degraded and halted                      |
+    And the answer reports order "0192a6b0-0000-7000-8000-000000000090" held at position 2
+    And "OrderSummary" reports degraded, the stream held
 
   @catch_up @catch_up_admin
   @C-1219

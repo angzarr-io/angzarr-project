@@ -56,34 +56,6 @@ Feature: Policy facts - a policy emits what its destination declares
     And the fact's fact_id is the reaction id of that OrderPlaced event, the policy "OrderToInventory" and index 1
 
   @policy_facts @fact_stall
-  @C-1095
-  Scenario: A fact given up at its host's time limit is dead-lettered on the destination's side when the bug is the destination's
-    # Decision 14.195: with a time limit set, the fact is kept where the
-    # bug is, for that aggregate's operators.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7", its host having set a time limit
-    And "inventory"'s business process answers every RecordStockHoldRequest fact with an event its emits does not list
-    When an OrderPlaced event is recorded for order "order-1"
-    Then Record answers the RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT
-    And the policy sends the fact again until the time limit
-    And at the limit a dead letter is published to "angzarr.dlq.inventory", holding the RecordStockHoldRequest fact as rejected_fact with its fact_id and provenance as sent
-    And its reason is ANGZARR_REASON_UNDECLARED_EVENT as last answered, its retry_count the retries made, and its source_component "inventory", an aggregate
-    And an alert is raised
-    And nothing is appended to stream "inventory" root "inv-7"
-
-  @policy_facts @fact_stall
-  @C-1096
-  Scenario: Once a fact is given up at the time limit, the sending policy goes on
-    # The sender did nothing wrong: its trigger is not dead-lettered and
-    # its failure setting does not apply.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7", its host having set a time limit
-    And "inventory"'s business process answers every RecordStockHoldRequest fact with an event its emits does not list
-    And order "order-1" records OrderPlaced and then OrderConfirmed
-    When the RecordStockHoldRequest fact is dead-lettered at the limit
-    Then the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event
-    And the policy is handed the OrderConfirmed event
-    And the OrderPlaced event is not dead-lettered
-
-  @policy_facts @fact_stall
   @C-1097
   Scenario: A dead-lettered fact redriven after the fix is recorded, with its own identity
     # A fact is always accepted: parked is not lost. A redrive is the same
@@ -95,27 +67,6 @@ Feature: Policy facts - a policy emits what its destination declares
     Then "inventory" "inv-7" records the RecordStockHoldRequest fact, delivery APPLIED
     And the events it records carry the fact cause with the fact_id and the produced provenance the fact was sent with
     And replaying the dead letter again is answered DUPLICATE, and nothing more is recorded
-
-  @policy_facts @fact_stall
-  @C-1098
-  Scenario Outline: A fact that keeps failing for a cause that may pass is given up only at a time limit its host set
-    # Decision 14.195: by default nothing is given up. A host that sets a
-    # limit accepts that the fact may yet arrive after later ones.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7", its host having set a time limit
-    And <cause> for as long as the policy sends it
-    And order "order-1" records OrderPlaced and then OrderConfirmed
-    When the time limit is reached
-    Then a dead letter is published to "angzarr.dlq.inventory", holding the RecordStockHoldRequest fact as rejected_fact with its fact_id and provenance as sent
-    And its reason is <reason> as last answered, and its retry_count the retries made
-    And an alert is raised
-    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event, which is not dead-lettered
-    And the policy is handed the OrderConfirmed event
-
-    Examples:
-      | cause                                                                            | reason                             |
-      | "inventory"'s business process cannot be reached                                 | the retryable key it was answered  |
-      | every write of the RecordStockHoldRequest fact loses its race until the race cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED |
-      | "inventory" "inv-7" is not forked in the trigger's edition                       | ANGZARR_REASON_EDITION_NOT_FORKED  |
 
   @policy_facts
   @C-1068
@@ -133,24 +84,19 @@ Feature: Policy facts - a policy emits what its destination declares
 
   @policy_facts
   @C-1145
-  Scenario Outline: A policy's fact its destination cannot decode is the policy's bug, never sent again, its trigger held by its failure setting
+  Scenario: A policy's fact its destination cannot decode is the policy's bug, never sent again
     # Decision 14.160: the same bytes would fail again. A fact that does not
     # decode is the fact's own badness, as a malformed one is (C-1068): the
     # policy produced bad output, the fact is never dead-lettered, and the
     # trigger waits as for any failure (decision 14.197).
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is <setting>, whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
     And "inventory"'s router cannot decode the RecordStockHoldRequest fact's payload
     When an OrderPlaced event is recorded for order "order-1"
     Then "inventory"'s coordinator answers the fact DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact", once
     And the policy's step fails as a bug in the policy, and the fact is not sent again
     And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
     And no dead letter holds the RecordStockHoldRequest fact
-    And <what follows>
-
-    Examples:
-      | setting | what follows                                     |
-      | PARK    | order "order-1" is parked for "OrderToInventory" |
-      | HALT    | "OrderToInventory" is halted                     |
+    And order "order-1" is parked for "OrderToInventory"
 
   @policy_facts
   @C-0978

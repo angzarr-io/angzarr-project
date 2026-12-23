@@ -176,33 +176,9 @@ the handler is DEGRADED until the wait ends
 (ANGZARR_REASON_WRITE_TOO_LARGE; [health.md](health.md) §5; decision 14.207)
 meets a bug of the destination's like any other.
 
-**A host may set a time limit** for what its handlers retry, their own steps
-and their messages alike, in seconds, beside the retry policy, never a wire
-field: -1, the default, is no limit; any other negative is refused when the
-configuration is loaded; 0 gives up at the first failure. The clock starts at
-the first failed attempt in this run of the process, so a restart starts it
-again and errs towards waiting. At the limit a handler's own step is a failure
-under its failure setting; a message is dead-lettered to angzarr.dlq.{the
-destination's aggregate}: payload rejected_command or rejected_fact, the
-message as sent, its id and provenance kept; reason the key as last answered;
-retry_count the retries made; source_component the destination aggregate where
-the failure was its bug, else the sending handler. An alert is raised, the
-sender reports UNDELIVERED, and later messages go on, nothing standing in the
-given-up one's place: the letter and the end of the wait are one write, so a
-crash leaves both or neither. The trigger is not dead-lettered and the failure
-setting does not apply, since the sender did nothing wrong.
-
-The cost of a limit, for whoever sets one: a message given up because no
-answer came may still be on its way, and be applied after later ones
-([policies.md](policies.md) §7). Without a limit a later message to the
-stream is not sent until this one is answered, and a late copy of it is
-dropped by its id. The letter is parked, not lost: redriven
-([dead-letters.md](dead-letters.md) §7), it is applied then, or answered
-DUPLICATE if it had arrived after all.
-
 **What angzarr does not mend is operations' to act on.** angzarr heals
 what it can: it sends again, waits, catches up and carries on. A bug, a
-destination that stays unreachable, or anything past a retry or time limit
+destination that stays unreachable, or anything past a retry limit
 is an error, reported by an alert, a letter, a log and the readiness
 ([bus-interface.md](bus-interface.md) §2.3). The systems and people who
 watch those react, and may take steps angzarr does not (page someone,
@@ -227,7 +203,7 @@ class (INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS,
 OUT_OF_RANGE, PERMISSION_DENIED) but the three keys above, and
 ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, ANGZARR_REASON_NO_FACT_HANDLER,
 ANGZARR_REASON_PAYLOAD_UNDECODABLE and ANGZARR_REASON_NOT_ITS_STREAM.
-Everything else is the destination's, and waits or is given up as above.
+Everything else is the destination's, and waits as above.
 
 None of these statuses reaches an event handler's HandleRefusal, which
 receives refusals, and the one status that says the target has moved.
@@ -236,11 +212,7 @@ The retryable statuses are not interchangeable: UNAVAILABLE means resend;
 DEADLINE_EXCEEDED means resend only if the call is idempotent (an input is, by
 its id); RESOURCE_EXHAUSTED means wait longer before resending; and ABORTED,
 the coordinator's, means re-read and re-decide. An event handler's own step
-that fails as a fatal bug, or still fails for a retryable cause at the time
-limit its host set, is dead-lettered, and the handler's failure setting
-(on_handler_failure: PARK by default, or HALT) says what waits
-([bus-interface.md](bus-interface.md) §6); an output its destination fails on
-is the destination's, and is sent again (above).
+that fails as a bug is dead-lettered, and its stream waits (BUS-STUCK-001).
 
 ## 4. The race re-run cap
 

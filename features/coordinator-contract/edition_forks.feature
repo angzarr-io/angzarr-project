@@ -140,9 +140,8 @@ Feature: Editions are explicit per-stream forks
   @editions
   @C-1051
   Scenario: A policy's fact to a stream not forked in the edition waits for the fork
-    # The stream may yet be forked, so the fact is sent again with backoff,
-    # and given up only at a time limit the policy's host set (decision
-    # 14.195; policy_facts.feature, C-1098).
+    # The stream may yet be forked, so the fact is sent again until it is
+    # (BUS-STUCK-002).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer

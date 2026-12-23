@@ -328,9 +328,7 @@ from the store. The delays are one curve, the same wherever the runtime
 waits for something to mend: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. There
 is no limit on how long: a failure worth retrying is one something outside
-may mend, and giving up is losing an event. The host may set one, in
-seconds ([command-handling.md](command-handling.md) §3), past which the
-failure follows the handler's failure setting (§6). The alerts are
+may mend, and giving up is losing an event. The alerts are
 BUS-STUCK-003's.
 
 ### 2.3 Degraded, undelivered, halted, suspended, disconnected
@@ -632,71 +630,17 @@ a handler never waits for itself.
   §6 say. A command or fact its destination has not taken for a cause that
   may pass is sent again until it is answered (decision 14.195; command-handling.md §3): sent directly, it
   holds the event, the stream marked and the policy DEGRADED (§2.3); in a
-  message outbox, it holds later messages to that destination stream. At a
-  time limit the host set it is dead-lettered, the policy UNDELIVERED for
-  it, and the policy goes on whatever its setting. A store failure holds
+  message outbox, it holds later messages to that destination stream. A store failure holds
   the position. Every failure is reported in `Served`'s failures.
   Distributed: the same rules, by the policy coordinator.
-- **The failure setting: PARK or HALT** (decisions 14.163 and 14.197).
-  Every event handler, a projector, a policy, a process manager and a
-  reactor alike, has one setting for its own failures, `on_handler_failure`
-  (angzarr-embedded's `OnHandlerFailure`), configuration of the handler
-  in its runtime, never a wire field. A fatal failure reaches it at once, a
-  retryable one only at a time limit the host set, and never without one.
-  Neither value skips: an event waits until it is handled, or until a
-  person moves past it by deleting its letter, because a handler that
-  moved past an event by itself would serve a gap nobody asked for.
-  - *PARK*, the default: dead-letter, alert, and park that stream: the write
-    that keeps the letter writes the stream's park mark (§3), naming the
-    letter, at the position as the failure found it (at the failed event, or
-    past the trigger when the failure was found while a message outbox's entry
-    was sent). Its later events are dropped as they arrive, not queued: the
-    store holds them. Every other stream of the handler keeps flowing. The
-    parked event is not handed again on its own. A replay of its letter
-    recorded APPLIED or DUPLICATE removes the letter from the mark, the
-    position moving past the event if it was at it; so does deleting the
-    letter. With the mark empty the stream is released and caught up at once
-    from its position, the dropped events read again from the store, in order
-    (decision 14.166's catch-up, of that one stream). A replay PENDING or
-    FAILED leaves it parked. The mark is in the store, so a restart finds the
-    stream parked still; parking is never inferred from a letter or its key
-    (decision 14.168).
-  - *HALT*: dead-letter, alert, park the failed stream as PARK does,
-    and stop the whole handler: no stream of it is handed anything while
-    any of its streams is parked, until every letter holding it (the one
-    that halted it, and its parked streams' letters) has a replay
-    recorded APPLIED or DUPLICATE or is deleted. A halt clears itself:
-    there is no operator resume of it. Its streams then go on from their
-    positions.
-  - *The park bound*: at most `park_bound` streams of one handler parked,
-    configurable, 100 by default, at least 1 (0 is refused when the
-    configuration is loaded). A failure that parks one more halts the
-    handler, and alerts: mass failure is systemic, a bad deploy, not bad
-    data. It stays halted while more than `park_bound` of its streams are
-    parked, and runs again as soon as a release brings them back to the
-    bound, the streams still parked each held by its mark (decision
-    14.176).
-  - A replay is delivered to a parked stream and a halted handler alike:
-    it is the operator acting.
-  - **A halt is read from the park marks** (decisions 14.165, 14.168 and
-    14.176), never stored and never kept in memory: the handler is halted
-    exactly while its marks call for it, under PARK while more of its streams
-    are parked than its park bound, under HALT while any is. A letter holding
-    the handler is one a park mark names (not a sender's undelivered letter).
-    Delivery reads the halt before each step, readiness when asked; a restart
-    finds it as the running runtime had it.
-  - **What a halt keeps waiting** is marked, apart from the halt (decision
-    14.199). Every stream with work owed when the handler halts, queued or
-    part-way through, and each that gets an event while it is halted, is given
-    the waiting mark, once (event-receivers.md §1.2, which gives the order
-    that lets none slip past the release). The waiting mark never calls for a
-    halt; it tells the end of one which streams to go on with, and no other is
-    looked at. A crash between the end of the halt and that is made good by
-    the next start.
+- **What follows** is BUS-STUCK-001's and -002's, the same for every event
+  handler. The write that keeps the letter writes the stream's park mark
+  (§3), naming the letter, at the position as the failure found it. Its later
+  events are dropped as they arrive, not queued: the store holds them. How the
+  stream is released is [event-receivers.md](event-receivers.md) §5.
   - **A trigger that does not decode**
     (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is a fatal failure like any
-    other (decision 14.197): PARK parks its stream with its letter, HALT
-    halts. The same bytes would fail again, so it is not retried by
+    other (decision 14.197). The same bytes would fail again, so it is not retried by
     itself; where they came with a broker's message, the store's copy is
     read before the event is called undecodable. A build that reads them
     and a replay clear it, or a person moves past it.
@@ -704,8 +648,7 @@ a handler never waits for itself.
     the trigger in the write that saved them. A failure found after
     that write (an output its destination
     rejects as the sender's own, a refusal callback's failure) finds the
-    position past the trigger, and PARK and HALT
-    park the trigger's stream at it, so the stream's later events wait
+    position past the trigger, and parks the trigger's stream at it, so the stream's later events wait
     for the letter as they would for a failure before the write
     (decision 14.168).
 - **What angzarr leaves to operations.** An alert, a letter, a held or
@@ -1553,7 +1496,7 @@ skipped: what cannot be read holds its stream (§15.5).
 ### 15.4 Attempts
 
 The bus counts a stream's failed attempts in memory, for the delay's curve
-(§2.2) and a host's time limit, whatever carried the event. A restart
+(§2.2), whatever carried the event. A restart
 starts the count and the clock again, so it errs towards waiting. Not
 stored, because the waiting mark already says what a restart needs: that
 the stream is stuck, and why.
@@ -1566,9 +1509,7 @@ delay: per-stream sequences are dense, assigned under the store's
 optimistic append, so what is missing was lost. It is never skipped. The
 stream is held at it with its waiting mark (`predecessor-missing`),
 reported and alerted (BUS-STUCK-003), and the read is tried again on the curve of
-§2.2, since a store may be restored. At a time limit the host set, the
-event that waits on it is dead-lettered, its letter naming the missing
-sequence, and the stream stays held for an operator.
+§2.2, since a store may be restored.
 
 A read that FAILS (`UNAVAILABLE`, a dropped connection) is no miss: it is
 retried in place (§2.2).

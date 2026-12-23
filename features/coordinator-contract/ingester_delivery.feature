@@ -49,19 +49,12 @@ Feature: An ingester - an outside feed's records, recorded as facts
 
   @ingester_delivery
   @C-1300
-  Scenario Outline: A fact the ingester got wrong follows its failure setting
-    # Decision 14.173: an ingester's failure setting is every handler's.
+  Scenario: A fact the ingester got wrong holds its feed
     Given "PaymentFeed" holds feed "payments-0" past "pi_2"
     And "PaymentFeed" turns "pi_3" into a fact with no root
-    And "PaymentFeed"'s failure setting is <setting>
     When feed "payments-0" is read past "pi_2"
     Then the fact of "pi_3" is dead-lettered and alerted
-    And <outcome>
-
-    Examples:
-      | setting | outcome                                                                               |
-      | PARK    | feed "payments-0" is parked for "PaymentFeed" past "pi_2", and "pi_4" is not recorded |
-      | HALT    | "PaymentFeed" is halted, and "pi_4" is not recorded                                   |
+    And feed "payments-0" is parked for "PaymentFeed" past "pi_2", and "pi_4" is not recorded
 
   @ingester_delivery
   @C-1301

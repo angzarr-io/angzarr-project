@@ -234,19 +234,14 @@ Feature: Processed state, and a purge that erases its stream and spends its root
       | has not been handed its purge event   | "OrderFulfillment" is handed the purge event of order "order-1" once |
 
   @C-1347
-  Scenario Outline: A stream parked for a handler is purged all the same, and the park goes with its letter
+  Scenario: A stream parked for a handler is purged all the same, and the park goes with its letter
     # Decision 14.191: a park holds events back, never an erasure; the
     # letter holds what the purge erases.
-    Given a projector "OrderSummary" of aggregate "order", its failure setting <setting>, has parked order "order-1" on a dead letter
+    Given a projector "OrderSummary" of aggregate "order" has parked order "order-1" on a dead letter
     When order "order-1" is purged
     Then order "order-1" holds only a StreamClosed
-    And the dead letter is gone, and "OrderSummary" is neither parked on order "order-1" nor halted
+    And the dead letter is gone, and "OrderSummary" is not parked on order "order-1"
     And "OrderSummary" is handed the purge event of order "order-1"
-
-    Examples:
-      | setting |
-      | PARK    |
-      | HALT    |
 
   @C-1348
   Scenario: What a purge reached is read back from its tombstone along the causes
@@ -342,7 +337,7 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     # sender is not asked to answer the refusal. The replay stays allowed:
     # the destination may still need the command.
     Given <sender> sent inventory "sku-1" the command "ReserveStock" because of an event of order "order-1"
-    And "ReserveStock" was given up at a time limit its host set and kept as a dead letter
+    And "ReserveStock" met a bug of inventory's and was kept as a dead letter
     And order "order-1" was then purged
     When the operator replays the dead letter, and inventory "sku-1" refuses "ReserveStock" with OutOfStock
     Then the replay is recorded failed, its why the refusal OutOfStock

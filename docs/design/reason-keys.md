@@ -1306,7 +1306,7 @@ third-party library's text as `cause.ext_err_txt`). Bug, retryable
 (decision 14.37): retried under the retry cap with backoff and jitter; at
 the cap dead-lettered with a PayloadRetrievalFailed as its why
 (AngzarrDeadLetter's transport arm, dead_letter.proto), whose type implies
-this key, and alerted (C-0447). (Decisions 14.51 and 14.107.)
+this key, and alerted. (Decisions 14.51 and 14.107.)
 
 ### 12.4 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 

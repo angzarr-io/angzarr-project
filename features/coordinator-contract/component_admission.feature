@@ -8,8 +8,7 @@ Feature: Component admission - a busy component sheds a call, a stopping one tak
   ANGZARR_REASON_COMPONENT_STOPPED (arg component). Neither runs anything
   or writes anything. Both are retryable bugs (decision 14.37): a client's asynchronous command
   is retried under the retry cap, at the cap dead-lettered under their own key, never
-  ANGZARR_REASON_RETRY_CAP_EXHAUSTED (decision 14.51). Event delivery from the bus is never shed: a full subscription
-  does not pull.
+  ANGZARR_REASON_RETRY_CAP_EXHAUSTED (decision 14.51).
 
   A caller whose own deadline passes before its answer is answered
   DEADLINE_EXCEEDED ANGZARR_REASON_DEADLINE_PASSED (arg deadline), the
@@ -53,18 +52,6 @@ Feature: Component admission - a busy component sheds a call, a stopping one tak
     And the second caller is answered UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED and arg component "order"
     And business code is invoked for the first AddItem command only
     And the "order" component stops once its inbox is empty
-
-  @C-1122
-  Scenario: An event handler whose inbox is full takes no event from the bus until it has room, and none is shed
-    # The owner's ruling of 2026-12-10: shedding is for calls. A full
-    # subscription does not pull, so its events wait on the bus, and none
-    # is lost, answered busy or dead-lettered.
-    Given a projector "OrderSummary" subscribed to "order" whose inbox is full
-    And OrderCreated and ItemAdded events are recorded for order "order-2"
-    When the projector's inbox has room again
-    Then the projector is handed the OrderCreated event and then the ItemAdded event, each once
-    And no delivery is answered ANGZARR_REASON_COMPONENT_BUSY
-    And nothing is dead-lettered
 
   # ===========================================================================
   # A caller's deadline
