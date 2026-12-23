@@ -25,11 +25,6 @@ service PolicyService {
   // sends lists, a compensation back to the source among them.
   // docs/design/policies.md §3.
   rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
-
-  // Never called: HandleRefusal is the refusal callback.
-  rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse) {
-    option deprecated = true;
-  }
 }
 
 // What React is handed: one stream's book of consecutive events, upcast:

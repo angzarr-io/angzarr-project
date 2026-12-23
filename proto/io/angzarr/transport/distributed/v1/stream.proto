@@ -95,10 +95,3 @@ message OneEdition {
   // known edition (else NOT_FOUND).
   optional string name = 1;
 }
-// Used by nothing: no subscription names a position (decision 14.202).
-// Removed when the protos' baseline next moves.
-message StreamCursor {
-  option deprecated = true;
-  io.angzarr.v1.Cover cover = 1;
-  io.angzarr.v1.Sequence next_sequence = 2;
-}

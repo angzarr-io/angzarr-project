@@ -328,7 +328,7 @@ order.
 
 A destination that refuses a PM's command records nothing, and the refusal
 comes back to the PM, which asked; so does a destination that has moved past
-the sequence the command expected (RefusedCommand.moved;
+the sequence the command expected (RefusedCommand's answer `moved`;
 [policies.md](policies.md) §3; decision 14.196). Its coordinator records it as
 the fact RecordRefusal { refused }, the core RefusedCommand (the book of the
 event that caused the command, the command as it was sent and the answer, its

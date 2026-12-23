@@ -584,15 +584,16 @@ message RefusedCommand {
   EventBook trigger = 1;
   // The refused command, as it was sent.
   CommandBook command = 2;
-  // What the destination answered is exactly one of `refusal` and `moved`.
-  // The typed refusal, packed, from the destination's answer.
-  google.protobuf.Any refusal = 3;
+  // What the destination answered; always set (decision 14.211).
+  oneof answer {
+    // The typed refusal, packed.
+    google.protobuf.Any refusal = 3;
+    // The target is not where the command expected it (decision 14.196).
+    TargetMoved moved = 5;
+  }
   // The process manager instance's own stream; set only when a process
   // manager sent the command, unset for a policy.
   Cover instance = 4;
-  // Set in the refusal's place: the target is not where the command
-  // expected it (decision 14.196).
-  TargetMoved moved = 5;
 }
 
 // The one status that comes back to the handler that sent the command
@@ -933,9 +934,8 @@ message ComponentReadiness {
   // whose page's produced provenance names it, unreplayed as above. Set
   // whatever the conditions.
   uint64 undelivered_outputs = 5;
-  // Never set: the held streams are held's, which says why. Removed when
-  // the protos' baseline next moves.
-  repeated Cover held_streams = 6 [deprecated = true];
+  reserved 6;
+  reserved "held_streams";
   // The streams an operator suspended for it, each in its edition; never
   // in held (decisions 14.163 and 14.180).
   repeated Cover suspended_streams = 7;

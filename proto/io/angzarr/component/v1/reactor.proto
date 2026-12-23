@@ -40,11 +40,6 @@ service ReactorService {
   // only after a DELIVER verdict. docs/design/reactors.md §5 (decision
   // 14.196).
   rpc HandleRefusal(ReactorRefusal) returns (HandleRefusalResponse);
-
-  // Never called: HandleRefusal is the refusal callback.
-  rpc ReactToRefusal(ReactorRefusal) returns (ReactorResponse) {
-    option deprecated = true;
-  }
 }
 
 // One trigger as a reactor is handed it: a book of consecutive events of

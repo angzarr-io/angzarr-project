@@ -11714,6 +11714,8 @@ handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   rewritten, and C-0618, C-0674, C-0833, C-0854, C-0971, C-0979, C-0984,
   C-0995 and C-1088 for the names alone.
 
+> **Amended by 14.211 (the owner's choice, 2026-12-23):** the OPEN is closed: `refusal` and `moved` are one oneof, `RefusedCommand.answer`. `ReactToRefusal` is deleted.
+
 **14.197 No failure setting skips an event.** The owner's rulings,
 2026-12-22. Amends 14.160, 14.163, 14.172, 14.173 and 14.176.
 - **SKIP is removed** from on_handler_failure: PARK, the default, and HALT
@@ -11821,6 +11823,8 @@ cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
 > **Amended by 14.208 (the owner's choice, 2026-12-23):** a held stream names the aggregate it waits for, `HeldStream.target_aggregate`. What is shown for a message held in a message outbox stays OPEN.
 
 > **Amended by 14.209 (the owner's choice, 2026-12-23):** readiness answers `held_count` and a sample of the held streams, parked first; `ListHeldStreams` answers them all, by pages.
+
+> **Amended by 14.211 (the owner's choice, 2026-12-23):** `held_streams` (6) is deleted.
 
 **14.200 A full disk is found mended by a small test write; three reason
 keys.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.164 and
@@ -11930,6 +11934,8 @@ nothing.** The owner's rulings, 2026-12-23. Amends 14.105, 14.106, 14.128,
   C-0955, C-0956, C-1081 and C-1082 rewritten; C-0823, C-0828, C-0954 and
   C-1515 retired.
 
+> **Amended by 14.211 (the owner's choice, 2026-12-23):** `StreamCursor` is deleted.
+
 **14.203 The runtime reconnects a handler in another process.** The owner's
 choice, 2026-12-23, over the host. Amends 14.159, 14.164 and 14.198.
 - A handler in another process whose connection drops is connected again by
@@ -12036,3 +12042,19 @@ ruling, 2026-12-23. Amends 14.37.
   that is tried again.
 - Consequences in the spec: `diagnostics.md` §6. No wire change. Scenario
   C-1530 added.
+
+**14.211 What a refused command's destination answered is one choice; what
+nothing uses is deleted.** The owner's choices, 2026-12-23. Closes 14.196's
+OPEN; amends 14.199 and 14.202.
+- `RefusedCommand.refusal` (3) moves into a oneof, `answer`, with `moved` (5).
+  The oneof's name is the writer's.
+- Why: exactly one is ever set, and a oneof says so to every client; two
+  fields for the refusal, one of them deprecated, would not.
+- Deleted with it, since nothing uses them: the message `StreamCursor`, the
+  RPC `ReactToRefusal` of `PolicyService` and `ReactorService`, and
+  `ComponentReadiness.held_streams` (6, number and name reserved).
+- Cost: a break of the released baseline, so the owner approved a new dated
+  draft (`wire-versioning.md` §5). The bytes of `refusal` and `moved` are
+  unchanged.
+- Consequences in the spec: `policies.md` §3, `process-managers.md` §5. Wire:
+  the above. No scenario named what is deleted.

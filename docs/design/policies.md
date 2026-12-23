@@ -218,9 +218,8 @@ answers it with outputs (decision 14.140).
     coordinator, and no policy that declines to answer.
 ```
 
-- **OPEN:** whether RefusedCommand's `refusal` and `moved`, of which exactly
-  one is set, become a oneof. To settle before clients are built on `moved`.
-  `refusal` is already in the released baseline as a plain field.
+- **One answer.** RefusedCommand's `answer` is a choice of `refusal` and
+  `moved`, always set (decision 14.211), so a handler is never handed both.
 
 ## 4. Mechanics
 
