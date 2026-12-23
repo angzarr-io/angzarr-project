@@ -217,7 +217,7 @@ answers it with outputs (decision 14.140).
 
 - **OPEN:** whether RefusedCommand's `refusal` and `moved`, of which exactly
   one is set, become a oneof. To settle before the first release of these
-  protos, after which the change breaks the wire.
+  protos, after which it is a breaking change for every client.
 
 ## 4. Mechanics
 
