@@ -1,12 +1,14 @@
-Feature: Handler failure - an event handler's own failure is skipped, parked or halted
-  Every served event handler, a projector, a policy or a process manager,
-  has one setting for its own failures, on_handler_failure (the owner's ruling of
-  2026-12-14, decision 14.163): its fatal bug, its retryable failure at the
-  retry cap, its malformed output, and its refusal callback's failure. The
-  retry policy applies first; the setting says what happens once the
-  failure is dead-lettered and alerted:
+Feature: Handler failure - an event handler's own failure waits, parked or halted
+  A failure that may pass is tried again for as long as it takes, its
+  stream waiting and the handler's others going on, unless the host set a
+  time limit (decision 14.195). For what cannot pass, every event handler, a
+  projector, a policy, a process manager or a reactor, has one setting,
+  on_handler_failure (decisions 14.163 and 14.197): its fatal bug, an event
+  that does not decode, its malformed output, its refusal callback's
+  failure, and a failure at that time limit. The setting says what happens
+  once the failure is dead-lettered and alerted. Nothing skips an event: it
+  waits until it is handled, or a person moves past it.
 
-  - SKIP moves the position past the failed event;
   - PARK, the default, parks that stream, a mark the coordinator keeps
     beside its position: its later events are dropped as they arrive,
     while the handler's other streams flow, until a replay of the letter
@@ -20,31 +22,17 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   a failure past it halts the handler, since so many failures at once are
   systemic. A halt is held in the runtime's memory: after a restart it is
   re-derived from the streams still parked, which the position store
-  keeps (decisions 14.165 and 14.168). Two failures are never held, whatever the setting: an input
-  that does not decode, because bad parsing never retries, and a failure
-  of the destination of a command or fact the handler sent, which is the
-  destination's and moves the sender past while it reports undelivered.
+  keeps (decisions 14.165 and 14.168). A failure of the destination of a
+  command or fact the handler sent is the destination's: the message is
+  sent again until it is answered, and at a time limit it is dead-lettered,
+  the sender going on and reporting undelivered.
   Only the runtime answers INVALID_ARGUMENT and ABORTED: a component's own
-  is its bug. A handler run inline, fed by a bus its caller's call drives,
-  is not retried and ignores its setting while sync, the setting applying
-  once it is served: a permanent failure is dead-lettered and its work
-  left owed, run at its stream's next event, a replay of its letter or the
-  next start, the position deciding once (decision 14.171;
-  delivery_configurations.feature). See docs/design/bus-interface.md §6,
+  is its bug. See docs/design/bus-interface.md §6,
   policies.md §4 and §5, and command-handling.md §3.
 
-  @handler_failure
-  @C-1157
-  Scenario: A handler set to skip moves past the event it failed on
-    # SKIP is the one mode in which a handler's own failure leaves its
-    # stream flowing at once: the letter is the record to replay.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is SKIP
-    And "OrderToInventory"'s business code fails INTERNAL on the OrderPlaced event of order "order-1"
-    And order "order-1" records OrderPlaced and then OrderConfirmed
-    When "OrderToInventory" is handed the events of order "order-1"
-    Then the OrderPlaced event is dead-lettered as rejected_events, and an alert is raised
-    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event
-    And the policy is handed the OrderConfirmed event
+  # C-1157 (a handler set to skip moves past the event it failed on) is
+  # retired: an event waits until it is handled or a person moves past it
+  # (decision 14.197).
 
   @handler_failure
   @C-1158
@@ -84,9 +72,9 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
     Then <outcome>
 
     Examples:
-      | operator action                                         | outcome                                                                                                                    |
-      | the letter is deleted                                   | "OrderSummary"'s position on order "order-1" passes the OrderPlaced event without projecting it, and it projects OrderConfirmed |
-      | the letter is replayed and the replay is recorded failed | the stream order "order-1" stays parked, and OrderConfirmed is not handed to "OrderSummary"                                |
+      | operator action                                          | outcome                                                                                                                         |
+      | the letter is deleted                                    | "OrderSummary"'s position on order "order-1" passes the OrderPlaced event without projecting it, and it projects OrderConfirmed |
+      | the letter is replayed and the replay is recorded failed | the stream order "order-1" stays parked, and OrderConfirmed is not handed to "OrderSummary"                                     |
 
   @handler_failure
   @C-1161
@@ -113,17 +101,33 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
     Then <outcome>
 
     Examples:
-      | cleared                                                                  | outcome                                                                                         |
+      | cleared                                                                       | outcome                                                                                           |
       | the letter for order "order-1" is replayed and the replay is recorded applied | "OrderToInventory" stays halted, and the OrderPlaced event of order "order-2" is not handed to it |
-      | both letters are replayed and each replay is recorded applied            | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
-      | both letters are deleted                                                 | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
+      | both letters are replayed and each replay is recorded applied                 | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
+      | both letters are deleted                                                      | "OrderToInventory" runs again, and it is handed the OrderPlaced event of order "order-2"          |
+
+  @handler_failure
+  @C-1508
+  Scenario Outline: What arrived while a handler was stopped is handled once it runs again, and no other stream is looked at
+    # Decision 14.199: each stream with an event waiting is known, so a
+    # release costs what waited, never the number of streams there are.
+    Given a policy "OrderToInventory" with a position on each of a million orders
+    And "OrderToInventory" was <stopped>, and two of those orders each recorded an event meanwhile
+    When <lifted>
+    Then "OrderToInventory" is handed the waiting events of those two orders, in each order's sequence, with no later event needed
+    And no other order's stream is read
+
+    Examples:
+      | stopped                          | lifted                                                          |
+      | halted by a failure              | every letter holding it is replayed and recorded applied        |
+      | suspended at aggregate "order"   | an operator resumes that suspension                             |
 
   @handler_failure
   @C-1206
-  Scenario Outline: After a restart a handler is halted again while its letters still call for it
+  Scenario Outline: After a restart a handler is halted again while its parked streams still call for it
     # The halt is the runtime's memory, never stored: a restart re-derives
-    # it from the letters that hold the handler, so a halt the letters
-    # still justify survives the restart.
+    # it from the streams still parked, so a halt they still justify
+    # survives the restart.
     Given a policy "OrderToInventory" whose failure setting is <setting> and whose park bound is 1
     And "OrderToInventory" was halted, with <letters> still holding it
     And order "order-9" recorded OrderPlaced while it was halted
@@ -169,76 +173,152 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
 
   @handler_failure
   @C-1165
-  Scenario Outline: A trigger that does not decode is dead-lettered once and moved past, whatever the setting
-    # Bad parsing never retries: a held trigger would be handed again and
-    # fail again for ever, so it parks nothing and halts nothing.
+  Scenario Outline: An event that does not decode is a failure like any other, held by the handler's setting
+    # Decision 14.197: an event passed because one build could not read it
+    # is a gap nobody asked for. The same bytes would fail again, so it is
+    # not tried again by itself; a build that reads them, and a replay,
+    # handle it.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is <setting>
     And order "order-1" records an OrderPlaced event whose payload does not decode, and then OrderConfirmed
     When "OrderToInventory" is handed the events of order "order-1"
-    Then exactly one dead letter holds the OrderPlaced event, its reason ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event"
-    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event, which is not handed to it again
-    And the policy is handed the OrderConfirmed event
-    And "OrderToInventory" has no parked stream and is not halted
+    Then exactly one dead letter holds the OrderPlaced event, its reason ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event", and an alert is raised
+    And the policy "OrderToInventory"'s position on order "order-1" stays at the OrderPlaced event
+    And <what follows>, and the OrderConfirmed event is not handed to it
 
     Examples:
-      | setting |
-      | SKIP    |
-      | PARK    |
-      | HALT    |
+      | setting | what follows                                     |
+      | PARK    | order "order-1" is parked for "OrderToInventory" |
+      | HALT    | "OrderToInventory" is halted                     |
+
+  @handler_failure
+  @C-1483
+  Scenario: Bytes a broker damaged are not taken for the event's own
+    # Decision 14.197: what was stored is the event; only its bytes there
+    # can call it undecodable.
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its events carried by a broker
+    And the OrderPlaced event of order "order-1" is stored whole, and the broker's copy of it does not decode
+    When the broker delivers it
+    Then "OrderToInventory" is handed the OrderPlaced event as it is stored
+    And nothing is dead-lettered
 
   @handler_failure
   @C-1166
-  Scenario Outline: A command its destination fails on moves the sender past, which reports undelivered
-    # The destination's failure is not the sender's: the letter is for the
-    # destination's operators, and the sender did nothing wrong.
+  Scenario Outline: A command its destination fails on is sent again until it is answered, and the sender's setting never applies
+    # Decision 14.195: the destination's failure is not the sender's, and
+    # something outside may mend it, so nothing is given up and nothing is
+    # lost; one alert says that it waits.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is <setting>, whose business code answers an OrderPlaced event with a ReserveStock command for "inventory" "inv-7"
+    And no time limit is set for it
     And <destination failure>
-    And order "order-1" records OrderPlaced and then OrderConfirmed
-    When "OrderToInventory" is handed the events of order "order-1"
-    Then the ReserveStock command is dead-lettered as rejected_command with reason <reason>, and an alert is raised
-    And the OrderPlaced event is not dead-lettered
-    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event, and the policy is handed the OrderConfirmed event
-    And "OrderToInventory" reports undelivered, with 1 undelivered output, and is not halted
+    When order "order-1" records OrderPlaced
+    Then the ReserveStock command is sent again under the same command_id, after delays that grow to at most two minutes, and is not dead-lettered
+    And exactly one alert is raised, and "OrderToInventory" reports degraded and neither halted nor undelivered
+    And once <mended>, "inventory" "inv-7" records the ReserveStock command once, and "OrderToInventory" reports no condition
 
     Examples:
-      | setting | destination failure                                                                         | reason                                  |
-      | PARK    | "inventory"'s business process fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR  |
-      | HALT    | "inventory"'s business process answers every ReserveStock command with an event its emits does not list | ANGZARR_REASON_UNDECLARED_EVENT         |
-      | PARK    | "inventory"'s business process cannot be reached until the retry cap                      | the retryable key it was answered       |
-      | HALT    | every write of the ReserveStock command loses its race until the race re-run cap           | ANGZARR_REASON_RETRY_CAP_EXHAUSTED      |
+      | setting | destination failure                                                                                                         | mended                               |
+      | PARK    | "inventory"'s business process fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | "inventory"'s business code is fixed |
+      | HALT    | "inventory"'s business process answers every ReserveStock command with an event its emits does not list                     | "inventory"'s business code is fixed |
+      | PARK    | "inventory"'s business process cannot be reached                                                                            | it is reached                        |
+      | HALT    | every write of the ReserveStock command loses its race until the race re-run cap                                            | a write lands                        |
+
+  @handler_failure
+  @C-1484
+  Scenario: At a time limit its host set, a message is given up on and the sender goes on
+    # Decision 14.195: a host that would rather lose the order of messages
+    # than wait says so, and the letter is the record to send again.
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its host's time limit for it reached in seconds
+    And "inventory"'s business process cannot be reached
+    And order "order-1" records OrderPlaced and then OrderConfirmed, each of which "OrderToInventory" answers with a command for "inventory" "inv-7"
+    When the time limit passes for the command caused by OrderPlaced
+    Then that command is dead-lettered as rejected_command with the key it was last answered, and an alert is raised
+    And the OrderPlaced event is not dead-lettered, and "OrderToInventory" is handed the OrderConfirmed event
+    And "OrderToInventory" reports undelivered, with 1 undelivered output, and is not halted
+
+  @handler_failure
+  @C-1485
+  Scenario: A handler's own failure that may pass is tried for as long as it takes, and only its stream waits
+    # Decision 14.195: giving up by itself would dead-letter good events
+    # because something was away for a while.
+    Given a projector "OrderSummary" of aggregate "order" with no time limit set
+    And "OrderSummary" fails UNAVAILABLE on every event of order "order-1"
+    When order "order-1" and order "order-2" each record OrderPlaced
+    Then "OrderSummary" projects the OrderPlaced event of order "order-2"
+    And it is handed the OrderPlaced event of order "order-1" again and again, after delays that grow to at most two minutes, and nothing is dead-lettered
+    And exactly one alert is raised, and "OrderSummary" reports degraded, naming the stream order "order-1" held and not parked
+
+  @handler_failure
+  @C-1486
+  Scenario Outline: A handler's time limit is refused or read as its host wrote it
+    # Decision 14.195: one number, in seconds, with the two ends spelled
+    # out so that neither is reached by accident.
+    When a projector "OrderSummary" is configured with a time limit of <limit>
+    Then <outcome>
+
+    Examples:
+      | limit | outcome                                                                        |
+      | -1    | a failure of it that may pass is never given up on                             |
+      | 0     | a failure of it that may pass is dead-lettered at the first failed attempt     |
+      | -2    | the configuration is refused, and "OrderSummary" does not start                |
+
+  @handler_failure
+  @C-1487
+  Scenario Outline: A message to a stream that is over holds nothing up
+    # Decision 14.195: a purged stream or an ended edition takes nothing
+    # more, ever, so waiting for it would stop the sender for good.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is HALT
+    And the "inventory" stream "inv-7" is over: it was <ended>
+    And order "order-1" records OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
+    When "OrderToInventory" is handed the events of order "order-1"
+    Then <outcome>
+    And "OrderToInventory" is handed the OrderConfirmed event, and is not halted
+
+    Examples:
+      | ended                  | message              | outcome                                                                                                     |
+      | purged                 | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised               |
+      | purged                 | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                                |
+      | ended with its edition | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised               |
+      | ended with its edition | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                                |
 
   @handler_failure
   @C-1456
   Scenario Outline: A write the store refuses for its size is the component's bug, not retried
     # Decision 14.189: the same bytes are refused every time, so a retry
     # would only delay the letter.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is <setting>, whose answer to an OrderPlaced event is larger than the store takes
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is <setting>, whose step writes more than the store takes
     When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then the policy is handed the OrderPlaced event once, and nothing of its answer is saved or sent
-    And the OrderPlaced event is dead-lettered as rejected_events, and an alert is raised
+    Then the policy is handed the OrderPlaced event once, and nothing of its step is saved
+    And the OrderPlaced event is dead-lettered as rejected_events with reason ANGZARR_REASON_WRITE_TOO_LARGE, and an alert is raised
     And <what follows>
     And the runtime reports its store writable
 
     Examples:
-      | setting | what follows                                        |
-      | SKIP    | the policy is handed the OrderConfirmed event       |
-      | PARK    | order "order-1" is parked for "OrderToInventory"    |
-      | HALT    | "OrderToInventory" is halted                        |
+      | setting | what follows                                     |
+      | PARK    | order "order-1" is parked for "OrderToInventory" |
+      | HALT    | "OrderToInventory" is halted                     |
+
+  @handler_failure
+  @C-1472
+  Scenario: A caller whose command makes a write the store refuses for its size is answered the component's bug
+    # Decision 14.200: a key of its own, so nobody looks for a full disk.
+    Given an "order" aggregate whose answer to AddItem is larger than the store takes
+    When an AddItem command for order "order-1" is sent awaiting the decision
+    Then the caller is answered INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE, naming "order" and the stream
+    And nothing is persisted, and the runtime reports its store writable
 
   @handler_failure
   @C-1167
   Scenario Outline: An output its destination rejects as the sender's own follows the sender's setting
     # A status of the caller's class, an unknown command type or an input
     # not on its stream is the sender's malformed output, so its own
-    # failure: the setting applies. Every policy step writes its outputs
-    # through the outbox first (decision 14.168), and only a served policy
-    # has a setting (decision 14.171), so the stream is parked past the
-    # trigger, where the write left the position.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" that is served, whose failure setting is PARK
+    # failure: the setting applies, and the message is never sent again.
+    # Sent directly, it is found before the position moves, so the stream
+    # is parked at the trigger (decision 14.194).
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose failure setting is PARK, whose outputs are sent directly
     And "inventory"'s coordinator rejects the policy's ReserveStock command <rejection>
     When an OrderPlaced event is recorded for order "order-1"
     Then the failure is dead-lettered with the destination's reason, and an alert is raised
-    And the stream order "order-1" is parked past the OrderPlaced event for "OrderToInventory"
+    And the stream order "order-1" is parked at the OrderPlaced event for "OrderToInventory"
 
     Examples:
       | rejection                                                           |
@@ -248,17 +328,17 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
 
   @handler_failure
   @C-1168
-  Scenario: A failure found after the outbox write parks the stream at the position already past its trigger
-    # The outbox write moved the position past the trigger with the
-    # outputs; it stays there. PARK is state the coordinator writes when
-    # the step fails, at the position as it finds it (decision 14.168), so
-    # the stream's later events wait for the letter as they would for a
-    # failure found before the write.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is PARK, whose outputs go through the outbox
-    And "OrderToInventory" wrote a ReserveStock command for its OrderPlaced trigger on order "order-1" to the outbox, its position past the trigger
+  Scenario: A failure a message outbox finds parks the stream at the position already past its trigger
+    # Through a message outbox the position moved past the trigger in the
+    # write that saved the outputs; it stays there. PARK is state the
+    # coordinator writes when the step fails, at the position as it finds
+    # it (decision 14.168), so the stream's later events wait for the
+    # letter as they would for a failure found before the write.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is PARK, whose outputs go through a message outbox
+    And "OrderToInventory"'s ReserveStock command for its OrderPlaced trigger on order "order-1" is saved, its position past the trigger
     And "inventory"'s coordinator rejects the ReserveStock command INVALID_ARGUMENT as malformed
     And order "order-1" records OrderConfirmed after OrderPlaced
-    When the outbox is relayed
+    When the saved command is sent
     Then the failure is dead-lettered, and an alert is raised
     And the policy "OrderToInventory"'s position on order "order-1" stays past the OrderPlaced event, and the stream is parked there
     And the OrderConfirmed event is not handed to "OrderToInventory" until the letter is cleared
@@ -284,9 +364,9 @@ Feature: Handler failure - an event handler's own failure is skipped, parked or 
   @handler_failure @runtime_statuses
   @C-1170
   Scenario Outline: An event handler's own INVALID_ARGUMENT or ABORTED is its fatal bug, never retried
-    # Remapped to INTERNAL, it is a fatal bug: ABORTED from a projector is
-    # no longer retried as the runtime's own re-read would be.
-    Given a projector "OrderSummary" of aggregate "order" whose failure setting is SKIP, whose business code answers <status> with its own key VIEW_REJECTED
+    # Remapped to INTERNAL, it is a fatal bug: an ABORTED of a projector's
+    # own is not a re-read the runtime would make again.
+    Given a projector "OrderSummary" of aggregate "order", whose business code answers <status> with its own key VIEW_REJECTED
     When an OrderCreated event for "order-1" is delivered to the projector
     Then the handler is attempted once
     And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, arg cause VIEW_REJECTED and arg cause.status "<status>"

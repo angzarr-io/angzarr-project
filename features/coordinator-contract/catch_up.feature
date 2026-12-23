@@ -2,10 +2,10 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   An event receiver (a policy, a process manager, a projector) catches a
   stream up when an event of that stream arrives for it: it first reads
   the stream from its position, then handles the event (decision 14.166).
-  A start, a serve or a reconnect lists no stream: it reads only what
-  changed since the receiver's saved place in the change feed, whether
-  the receiver is served or run inline (decision 14.171), so a start
-  costs the commits since then, whatever the store holds. Business code cannot tell a
+  A start, a serve or a reconnect lists no stream: a receiver goes on with
+  the streams it was stopped on, which it marked when it stopped, and looks
+  for nothing else (decision 14.199), so a start costs the same whatever the
+  store holds. Business code cannot tell a
   caught-up event from an arriving one: both are one stream's EventBook
   through the same call. A handler's position is kept per (handler,
   stream) and marked only after the handler answers success (decision
@@ -68,7 +68,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up
   @C-1213
   Scenario: A stream no event arrives on stays behind, and the diagnostic shows it
-    Given order "0192a6b0-0000-7000-8000-000000000090"'s events were all committed before "OrderSummary" was first served
+    Given order "0192a6b0-0000-7000-8000-000000000090"'s events were all committed before "OrderSummary" was first started
     And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
     And the coordinator has restarted, and no event of order "0192a6b0-0000-7000-8000-000000000090" has arrived since
     When the operator asks which streams "OrderSummary" is behind on
@@ -122,41 +122,78 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And nothing is registered
 
   # ---------------------------------------------------------------
-  # The restart cursor: a start reads what changed since its place
+  # The waiting mark: what a start goes on with
   # ---------------------------------------------------------------
 
-  @catch_up @restart_cursor
-  @C-1262
-  Scenario: An event committed but never handed before a crash is handed at the next start, though its stream gets no other event
-    # The owner, 2026-12-16 (amends 14.166): an alarm or an idle-close
-    # timer serves exactly the streams nothing else writes to.
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
-    And the coordinator crashed after the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" was committed and before "OrderSummary" was handed it
+  @catch_up @waiting_mark
+  @C-1477
+  Scenario: A start goes on with the streams a handler was stopped on, though they get no other event
+    # Decision 14.199: an alarm or an idle-close timer serves exactly the
+    # streams nothing else writes to, so what was failing when the process
+    # stopped must not wait for an event that never comes.
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
+    And "OrderSummary"'s attempt at the event at sequence 3 failed for a cause that may pass, and the coordinator then crashed
+    And the cause has passed
     When the coordinator restarts
-    Then "OrderSummary" is handed the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090", with no later event of it committed
+    Then "OrderSummary" is handed the events at sequences 3 and 4 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order, with no later event of it committed
+    And "OrderSummary" reports no held stream
 
-  @catch_up @restart_cursor
-  @C-1263
-  Scenario: A start reads only what changed since the receiver's place in the change feed
-    # Decision 14.166: a start's cost must not grow with the store; an
-    # application over ~740,000 events outlasted its supervisor's limit.
-    Given order "0192a6b0-0000-7000-8000-000000000090"'s events were all committed before "OrderSummary" was first served
-    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    And order "0192a6b0-0000-7000-8000-0000000000b5" had events at sequences 0 and 1 committed while "OrderSummary" was served, and the coordinator crashed before it was handed them
+  @catch_up @waiting_mark
+  @C-1478
+  Scenario: A start looks at no stream but those its handlers were stopped on
+    # Decision 14.199: a start's cost must not grow with the store; an
+    # application over some 740,000 events outlasted its supervisor's
+    # limit.
+    Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
+    And "OrderSummary" was stopped by a failure on order "0192a6b0-0000-7000-8000-0000000000b5"
     When the coordinator restarts
-    Then "OrderSummary" is handed the events at sequences 0 and 1 of order "0192a6b0-0000-7000-8000-0000000000b5", in sequence order
+    Then "OrderSummary" is handed the events of order "0192a6b0-0000-7000-8000-0000000000b5" it had not handled
     And it is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
-    And its start lists no stream and reads only the changes committed since its place in the change feed
+    And the start listed no stream
 
-  @catch_up @restart_cursor
-  @C-1264
-  Scenario: A place in the change feed older than the feed keeps is reported, never answered by reading every stream
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    And "OrderSummary"'s place in the change feed is older than the store keeps
+  @catch_up @waiting_mark
+  @C-1479
+  Scenario: An event committed just before a crash and never tried waits for its stream's next event or an operator
+    # Decision 14.199, the cost accepted: nothing is written while a
+    # handler keeps up, so nothing says this one was owed.
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 4
+    And the coordinator crashed after the event at sequence 4 was committed and before "OrderSummary" was handed it
     When the coordinator restarts
-    Then the start reports that it cannot tell what changed for "OrderSummary" while it was down
-    And its start lists no stream and reads no event
-    And "OrderSummary" is handed nothing
+    Then "OrderSummary" is handed nothing
+    And the operator who asks which streams "OrderSummary" is behind on is answered order "0192a6b0-0000-7000-8000-000000000090", 1 event behind
+    And a catch-up asked for it hands "OrderSummary" the event at sequence 4
+
+  @catch_up @waiting_mark
+  @C-1480
+  Scenario: A crash part-way through what was waiting loses none of it
+    # Decision 14.199: the record that a stream is waiting goes only when
+    # its end is reached, never at the first event that succeeds.
+    Given "OrderSummary" was stopped by a failure at sequence 1 of order "0192a6b0-0000-7000-8000-000000000090", and the cause has passed
+    And the coordinator restarted, "OrderSummary" handled the events at sequences 1 and 2, and the coordinator crashed
+    When the coordinator restarts again
+    Then "OrderSummary" is handed the events at sequences 3 and 4 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+
+  @catch_up @waiting_mark
+  @C-1481
+  Scenario: A handler that keeps up leaves no record of waiting
+    # Decision 14.199: normal running pays nothing for the restart.
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
+    When the events at sequences 5 to 9 of it are recorded and "OrderSummary" handles each at its first attempt
+    Then nothing was recorded for "OrderSummary" on it but its position
+
+  @catch_up @in_memory_view
+  @C-1482
+  Scenario: A projection held in memory is built from the beginning at every start
+    # Decision 14.201: the one exception to a start that looks for
+    # nothing, since an in-memory projection has nothing to go on with.
+    Given a projector "OrderBoard" of aggregate "order" that keeps its projection in memory, and whose host has it catch up before it is read
+    And the coordinator has restarted
+    When the host first reads "OrderBoard"'s projection
+    Then it shows every event of every order, each projected once
+
+  # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
+  # are retired: there is no such feed; a start goes on with the streams its
+  # handlers had marked (decision 14.199).
 
   # ---------------------------------------------------------------
   # The diagnostic and the triggered catch-up (ReadinessAdminService)
@@ -198,7 +235,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @C-1217
   Scenario Outline: A catch-up that meets a failing event follows the handler's failure setting
     # The same rules as an arriving event's failure (bus-interface.md §6):
-    # SKIP passes it, PARK holds the stream, HALT stops the handler.
+    # PARK holds the stream, HALT stops the handler, and nothing passes
+    # the event.
     Given "OrderSummary" has processed nothing, and its failure setting is <setting>
     And "OrderSummary" fails on the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090"
     When the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
@@ -207,10 +245,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" reports <conditions>
 
     Examples:
-      | setting | outcome                                        | conditions                                    |
-      | SKIP    | caught up to position 5, with 1 letter written | degraded and no other condition               |
-      | PARK    | held at position 2                             | degraded and not halted, the stream held      |
-      | HALT    | halted at position 2                           | degraded and halted                           |
+      | setting | outcome              | conditions                               |
+      | PARK    | held at position 2   | degraded and not halted, the stream held |
+      | HALT    | halted at position 2 | degraded and halted                      |
 
   @catch_up @catch_up_admin
   @C-1218

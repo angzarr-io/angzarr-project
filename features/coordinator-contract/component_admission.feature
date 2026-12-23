@@ -6,10 +6,11 @@ Feature: Component admission - a busy component sheds a call, a stopping one tak
   stopped, or whose stop has been requested, serves the calls it had
   already accepted and answers every later call UNAVAILABLE
   ANGZARR_REASON_COMPONENT_STOPPED (arg component). Neither runs anything
-  or writes anything. Both are retryable bugs (decision 14.37): resent
-  under the retry cap with backoff and jitter, and at the cap dead-lettered
-  under their own key, never ANGZARR_REASON_RETRY_CAP_EXHAUSTED (decision
-  14.51). Event delivery from the bus is never shed: a full subscription
+  or writes anything. Both are retryable bugs (decision 14.37): a command
+  or fact an event handler sent is sent again with backoff and jitter
+  until it is taken (decision 14.195), and a client's asynchronous command
+  under the retry cap, at the cap dead-lettered under their own key, never
+  ANGZARR_REASON_RETRY_CAP_EXHAUSTED (decision 14.51). Event delivery from the bus is never shed: a full subscription
   does not pull.
 
   A caller whose own deadline passes before its answer is answered
@@ -56,18 +57,15 @@ Feature: Component admission - a busy component sheds a call, a stopping one tak
     And the "order" component stops once its inbox is empty
 
   @C-1121
-  Scenario Outline: A command a policy sent that its destination keeps turning away is dead-lettered at the retry cap with the destination's key
-    # Decision 14.51: a retryable failure at its cap records its own key,
-    # as last answered, never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
-    # for write races only.
-    Given the retry cap is reached after 3 attempts
-    And a policy "PaymentToOrder" translating from "payment" to "order" whose reaction to a PaymentReceived event is an AddItem command for "order" "order-1"
-    And <condition> for as long as the policy retries
+  Scenario Outline: A command a policy sent that its destination keeps turning away is sent again until it is taken
+    # Decision 14.195: a busy or stopped destination may pass, so the
+    # command is never given up unless the policy's host set a time limit.
+    Given a policy "PaymentToOrder" translating from "payment" to "order" whose reaction to a PaymentReceived event is an AddItem command for "order" "order-1"
+    And <condition>, answering <reason>
     When the policy's coordinator sends the command through Handle
-    Then the command is sent 3 times, backing off between attempts
-    And the command is dead-lettered as rejected_command with reason <reason> and arg component "order", and an alert is raised
-    And the dead letter's retry_count is 2
-    And no events are persisted
+    Then the command is sent again and again, backing off between attempts, and is not dead-lettered
+    And an alert is raised once, and "PaymentToOrder" reports degraded, holding the payment's stream with code <reason>
+    And once the "order" component takes the command, its event is persisted once and "PaymentToOrder" reports no condition
 
     Examples:
       | condition                                | reason                           |

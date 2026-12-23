@@ -70,15 +70,14 @@ Feature: Event receiver - one coordinator for every event handler
 
   @event_receiver @already_handled @replay @resequence
   @C-1240
-  Scenario: A replay of an event a process manager skipped is resequenced and decided on its current state
+  Scenario: A replay of an event a process manager's position has passed is resequenced and decided on its current state
     # The position wins (the owner's ruling, 2026-12-16): an event below
     # it is never handed again at its sequence. Its letter's event is
     # validated against the instance as it is now and decided on that
     # state, after everything the instance recorded since, and the
     # position stays where it is.
-    Given "Fulfillment"'s failure setting is SKIP
-    And "Fulfillment" failed on the OrderPlaced event at sequence 0 of order "order-1" under correlation "0192a6b0-0000-7000-8000-000000000050", which was dead-lettered, and its position passed it
-    And "Fulfillment" has since recorded the OrderConfirmed event at sequence 1 of order "order-1", its instance now in state "confirmed"
+    Given a dead letter of "Fulfillment" for the OrderPlaced event at sequence 0 of order "order-1" under correlation "0192a6b0-0000-7000-8000-000000000050", whose failure was found after its position had passed that event
+    And "Fulfillment" has since handled an OrderConfirmed event of another order under that correlation, its instance now in state "confirmed"
     And "Fulfillment"'s handler was fixed
     When the operator replays the letter
     Then "Fulfillment" decides on the OrderPlaced event over its state "confirmed", and the replay is recorded applied
@@ -121,9 +120,9 @@ Feature: Event receiver - one coordinator for every event handler
     And "Fulfillment"'s position on order "order-1" passes the OrderShipped event, and the stream is not parked
 
     Examples:
-      | release                                                                  |
+      | release                                                                              |
       | the letter is replayed after the cause is mended, and the replay is recorded applied |
-      | the letter is deleted                                                    |
+      | the letter is deleted                                                                |
 
   @event_receiver @park
   @C-1243
@@ -140,12 +139,11 @@ Feature: Event receiver - one coordinator for every event handler
 
   @event_receiver @replay @resequence
   @C-1244
-  Scenario: A replay of an event a policy skipped is reacted to now, its outputs deduplicated by their ids
+  Scenario: A replay of an event a policy's position has passed is reacted to now, its outputs deduplicated by their ids
     # A policy is stateless: resequencing runs its reaction now. Its
     # outputs' ids are derived from the event as the first attempt's
     # were, so a destination that already holds one answers DUPLICATE.
-    Given "OrderToInventory"'s failure setting is SKIP
-    And "OrderToInventory" failed on the OrderPlaced event at sequence 0 of order "order-1", which was dead-lettered, and its position passed it to sequence 3
+    Given a dead letter of "OrderToInventory" for the OrderPlaced event at sequence 0 of order "order-1", its position on that order already at sequence 3
     And "OrderToInventory"'s business code was fixed
     When the operator replays the letter
     Then "OrderToInventory" reacts to the OrderPlaced event, and "inventory" handles its ReserveStock command, whose id is derived from that event
@@ -153,26 +151,26 @@ Feature: Event receiver - one coordinator for every event handler
 
   @event_receiver @replay @resequence
   @C-1245
-  Scenario: A replay of an event skipped by a projector that does not declare it can take events out of order is refused, and the letter stays
+  Scenario: A replay below the position of a projector that does not declare it can take events out of order is refused, and the letter stays
     # A projector owns its read model, which the coordinator cannot
     # validate, and one that has not declared it can apply an older event
     # would ignore it or overwrite newer state with it (decision 14.168).
     # Its letter is cleared by deleting it or rebuilding the projection.
-    Given "OrderSummary"'s failure setting is SKIP, and it does not declare that it accepts resequenced events
-    And "OrderSummary" failed on the OrderPlaced event at sequence 0 of order "order-1", which was dead-lettered, and its position passed it
+    Given "OrderSummary" does not declare that it accepts resequenced events
+    And a dead letter of "OrderSummary" for the OrderPlaced event at sequence 0 of order "order-1", its position on that order already past it
     When the operator replays the letter
     Then the replay is recorded failed, its why reason ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE with arg component "OrderSummary" and arg check "projector"
     And nothing is handed to "OrderSummary", and the letter is kept as it was
 
   @event_receiver @replay @resequence
   @C-1247
-  Scenario: A replay of an event skipped by a projector that declares it can take events out of order is handed to it, and its preview is kept
+  Scenario: A replay below the position of a projector that declares it can take events out of order is handed to it, and its preview is kept
     # Opt-in (the owner's ruling, 2026-12-16): the projector, not the
     # coordinator, knows whether its read model can take an older event,
     # and says so in its declaration. What it reports of its change is its
     # own, shown to the operator as it gave it.
-    Given "OrderSummary"'s failure setting is SKIP, and it declares that it accepts resequenced events
-    And "OrderSummary" failed on the OrderPlaced event at sequence 0 of order "order-1", which was dead-lettered, and its position passed it to sequence 3
+    Given "OrderSummary" declares that it accepts resequenced events
+    And a dead letter of "OrderSummary" for the OrderPlaced event at sequence 0 of order "order-1", its position on that order already at sequence 3
     And "OrderSummary"'s business code was fixed, and it reports a preview of each change it makes
     When the operator replays the letter
     Then "OrderSummary" is handed the OrderPlaced event alone, marked as out of order
@@ -186,8 +184,7 @@ Feature: Event receiver - one coordinator for every event handler
     # the operator's decision and the operator's responsibility (the
     # owner's ruling, 2026-12-16): the warning is in the answer they are
     # given and stays in the letter's record.
-    Given <receiver>'s failure setting is SKIP
-    And <receiver> failed on the OrderPlaced event at sequence 0 of order "order-1", which was dead-lettered, and its position passed it
+    Given a dead letter of <receiver> for the OrderPlaced event at sequence 0 of order "order-1", its position on that order already past it
     When the operator replays the letter
     Then the replay's answer carries the warning that the replay is resequenced
     And the letter's record of the replay carries the same warning
@@ -205,8 +202,8 @@ Feature: Event receiver - one coordinator for every event handler
     # of order a second time (the owner's ruling, 2026-12-16): it is held,
     # as a suspension holds a replay, and runs by itself on release, after
     # the events dropped while the stream was parked.
-    Given "Fulfillment" failed under SKIP on the OrderPlaced event at sequence 0 of order "order-1", which was dead-lettered as the first letter, and its position passed it
-    And "Fulfillment"'s failure setting is now PARK, and it parked the stream order "order-1" when it failed on the OrderConfirmed event at sequence 1, dead-lettered as the second letter
+    Given a first dead letter of "Fulfillment", for the OrderPlaced event at sequence 0 of order "order-1", its position already past that event
+    And a second, for the OrderConfirmed event at sequence 1, whose failure parked the stream order "order-1"
     And order "order-1" recorded OrderConfirmed at sequence 2 while it was parked
     And "Fulfillment"'s handler was fixed
     When the operator replays the first letter
@@ -220,7 +217,7 @@ Feature: Event receiver - one coordinator for every event handler
   Scenario: Several resequenced replays held by one park run in the order they were asked for
     # The operator's order is the only order the held replays have: each
     # is a new input on the state the one before it left.
-    Given "Fulfillment" skipped the OrderPlaced events at sequences 0 and 1 of order "order-1", each dead-lettered, and its position passed them
+    Given a dead letter of "Fulfillment" for each of the OrderPlaced events at sequences 0 and 1 of order "order-1", its position already past both
     And the stream order "order-1" is parked for "Fulfillment" by another letter
     And the operator replayed the letter of sequence 1, and then the letter of sequence 0, both recorded pending
     When the parking letter is deleted
@@ -229,11 +226,10 @@ Feature: Event receiver - one coordinator for every event handler
 
   @event_receiver @replay @resequence
   @C-1246
-  Scenario Outline: A skipped event that fails validation against the current state is not reattempted, and the letter stays
+  Scenario Outline: An event below the position that fails validation against the current state is not reattempted, and the letter stays
     # Validated before anything runs (decision 14.168): a reattempt that
     # could not be sound records why, and the operator keeps the letter.
-    Given "Fulfillment"'s failure setting is SKIP
-    And "Fulfillment" failed on the OrderPlaced event at sequence 0 of order "order-1", which was dead-lettered, and its position passed it
+    Given a dead letter of "Fulfillment" for the OrderPlaced event at sequence 0 of order "order-1", its position on that order already past it
     And <state>
     When the operator replays the letter
     Then the replay is recorded failed, its why reason <reason>

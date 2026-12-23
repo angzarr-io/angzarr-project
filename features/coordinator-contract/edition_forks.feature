@@ -85,11 +85,11 @@ Feature: Editions are explicit per-stream forks
     And no EditionCreated event is written anywhere
 
     Examples:
-      | stream                                         |
-      | "player" "p-1" with no edition (main)          |
-      | "player" "p-1" with an empty edition ""        |
-      | a cover with no aggregate, in edition "what-if"   |
-      | a cover with no root, in edition "what-if"     |
+      | stream                                          |
+      | "player" "p-1" with no edition (main)           |
+      | "player" "p-1" with an empty edition ""         |
+      | a cover with no aggregate, in edition "what-if" |
+      | a cover with no root, in edition "what-if"      |
 
   # C-0632 (a propagation hop bound) is retired: there is no propagation
   # (decision 14.107).
@@ -125,33 +125,32 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-0630
-  Scenario: A policy's command to a stream not forked in the edition is dead-lettered, never reacted to as a refusal
-    # A status, not a refusal, so it never reaches ReactToRefusal (decisions
-    # 14.107, 14.124).
+  Scenario: A policy's command to a stream not forked in the edition waits for the fork, never reacted to as a refusal
+    # A status, not a refusal, so it never reaches HandleRefusal (decisions
+    # 14.107, 14.124). The stream may yet be forked (decision 14.195).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     When "player" "p-1" records PlayerReady in edition "what-if"
     Then the SeatPlayer command is refused at "table" "t-1" before business code, with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And it is dead-lettered as rejected_command with that reason, and an alert is raised
-    And the policy's ReactToRefusal is never called
+    And it is sent again, not dead-lettered, and an alert is raised
+    And the policy's HandleRefusal is never called
     And "table" "t-1" holds no event in edition "what-if"
+    And once "table" "t-1" is forked into edition "what-if", it handles SeatPlayer there once
 
   @editions
   @C-1051
-  Scenario: A policy's fact to a stream not forked in the edition is retried and logged within the transient bound
-    # A transient cause (the owner's ruling of 2026-12-10, fact stall, all
-    # causes): the stream may yet be forked, so the fact is retried with
-    # backoff, holding the policy's position, and dead-lettered only at the
-    # longer bound (policy_facts.feature, C-1098).
+  Scenario: A policy's fact to a stream not forked in the edition waits for the fork
+    # The stream may yet be forked, so the fact is sent again with backoff,
+    # and given up only at a time limit the policy's host set (decision
+    # 14.195; policy_facts.feature, C-1098).
     Given "player" "p-1" is forked into edition "what-if" at sequence 5
     And "table" "t-1" has no fork in edition "what-if"
     And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
     When "player" "p-1" records PlayerReady in edition "what-if"
     Then Record answers the RecordPlayerArrival fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And the policy's coordinator logs the failure and retries the fact
-    And nothing is dead-lettered while the transient bound is not reached
-    And "PlayerToTable"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
+    And the fact is sent again, not dead-lettered, and an alert is raised
     And "table" "t-1" holds no event in edition "what-if"
+    And once "table" "t-1" is forked into edition "what-if", it records the fact there once
 
   @editions
   @C-0639
@@ -165,23 +164,18 @@ Feature: Editions are explicit per-stream forks
 
   @editions @fact_stall
   @C-1110
-  Scenario: A process manager whose instance stream is not forked in the trigger's edition is held within the transient bound
-    # The owner's ruling of 2026-12-10 (decision 14.152): the instance
-    # stream may yet be forked, so the cause is transient, as for a fact
-    # (decision 14.148): the step is retried with backoff, holding the
-    # process manager's position, and only at the longer bound is the
-    # trigger dead-lettered and the position moved on.
+  Scenario: A process manager whose instance stream is not forked in the trigger's edition waits for the fork
+    # Decisions 14.152 and 14.195: the instance stream may yet be forked,
+    # so the event is held and tried again with backoff, and dead-lettered
+    # only at a time limit the process manager's host set.
     Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000031"
     And "player" "p-1" is forked into edition "what-if"
     And "buy-in" "0192a6b0-0000-7000-8000-000000000031" has no fork in edition "what-if"
     When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000031"
     Then the process manager's step is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "buy-in" "0192a6b0-0000-7000-8000-000000000031" and edition "what-if"
-    And the process manager's coordinator logs the failure and retries the step
-    And nothing is dead-lettered while the transient bound is not reached
+    And the step is tried again, not dead-lettered, and an alert is raised
     And "BuyIn"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
-    And once the transient bound is reached, the PlayerReady trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And "BuyIn"'s position then moves past PlayerReady
-    And "buy-in" "0192a6b0-0000-7000-8000-000000000031" holds no event in edition "what-if"
+    And once "buy-in" "0192a6b0-0000-7000-8000-000000000031" is forked into edition "what-if", "BuyIn" handles PlayerReady there once
 
   @editions
   @C-0654
@@ -356,8 +350,8 @@ Feature: Editions are explicit per-stream forks
     And each of the two streams in edition "what-if" holds exactly one EditionEnded
 
     Examples:
-      | ended                          |
-      | "player" "p-1"                 |
+      | ended                            |
+      | "player" "p-1"                   |
       | "player" "p-1" and "table" "t-1" |
 
   @editions
@@ -371,18 +365,17 @@ Feature: Editions are explicit per-stream forks
     And business code is not invoked and nothing is written
 
     Examples:
-      | input                    | after                                                            |
-      | a client's command       | the client is answered it                                       |
-      | a client's fact          | the client is answered it                                       |
-      | a policy's command       | the command is dead-lettered as rejected_command with that reason, and an alert is raised |
+      | input              | after                                                                                     |
+      | a client's command | the client is answered it                                                                 |
+      | a client's fact    | the client is answered it                                                                 |
+      | a policy's command | the command is dead-lettered as rejected_command with that reason, and an alert is raised |
 
   @editions
   @C-1067
   Scenario: A policy's fact to a stream whose edition has ended is logged and skipped
     # The owner's ruling Q4: the edition is over, so there is nothing to
-    # retry towards and nothing to park; every other fact that cannot be
-    # recorded is retried, then dead-lettered at its bound
-    # (policy_facts.feature).
+    # retry towards and nothing to park; a fact that may yet be recorded is
+    # sent again (policy_facts.feature).
     Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
     And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady
     And "table" "t-1"'s EditionEnded is written
@@ -397,7 +390,7 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-1056
-  Scenario Outline: Creating and ending an edition leaves main byte-for-byte unchanged
+  Scenario Outline: Forking, writing an edition and ending it leave main unchanged
     Given a snapshot of main's <part> for "player" "p-1" and "table" "t-1"
     When ForkStream forks "player" "p-1" and "table" "t-1" into edition "what-if"
     And "player" "p-1" records PlayerReady in edition "what-if", and "table" "t-1" handles its SeatPlayer there
@@ -405,11 +398,11 @@ Feature: Editions are explicit per-stream forks
     Then main's <part> are byte-for-byte unchanged
 
     Examples:
-      | part                            |
-      | streams                         |
-      | policy outbox entries           |
-      | policy and projector positions  |
-      | projections                     |
+      | part                               |
+      | streams                            |
+      | unsent outputs of a message outbox |
+      | policy and projector positions     |
+      | projections                        |
 
   @editions
   @C-1057
@@ -527,10 +520,10 @@ Feature: Editions are explicit per-stream forks
     # aggregate (14.168) and may end its own root; a later trigger of that
     # correlation is refused ANGZARR_REASON_EDITION_ENDED before business code, a
     # permanent cause, so it is a letter.
-    Given a process manager "Seating" whose failure setting is SKIP
+    Given a process manager "Seating" whose failure setting is PARK
     And "Seating" ended its root for correlation "c-1" by deciding an EditionEnded last
     When a "player" event of correlation "c-1" reaches "Seating"
     Then "Seating"'s business code is not called
     And the event is dead-lettered as rejected_events with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised
-    And "Seating"'s position moves past the event
+    And the event's stream is parked for "Seating"
     And nothing is appended to the root of "Seating" for correlation "c-1"

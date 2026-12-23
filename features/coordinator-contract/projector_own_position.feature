@@ -5,11 +5,12 @@ Feature: A projector that keeps its own position - its view and its position in 
   view changes once per event though a run is handed to it more than
   once, with no two-phase commit between its database and angzarr's
   store. angzarr then keeps no position for it, and wherever it needs one
-  (its start, a catch-up, the restart read, readiness, a replay) it asks
+  (its start, a catch-up, a replay) it asks
   the projector. A projector that does not declare it is tracked by
   angzarr exactly as any other event receiver. Each delivery carries its
-  stream and sequence either way. An event angzarr moves a receiver past
-  without handing it is recorded by the projector, its view unchanged;
+  stream and sequence either way. An event an operator moves a receiver
+  past, by deleting its letter, is recorded by the projector, its view
+  unchanged;
   and a projector switched to or from keeping its own position finds no
   position of it kept by angzarr from before. See
   docs/design/projectors.md §7.
@@ -41,7 +42,7 @@ Feature: A projector that keeps its own position - its view and its position in 
   @projector_own_position
   @C-1276
   Scenario: A run handed again after its view committed changes nothing
-    # Decision 14.172: the restart cursor and every redelivery are hints;
+    # Decision 14.172: what a start or a transport hands again is a hint;
     # the projector's own position deduplicates them.
     Given "OrderSummary" committed the run of sequences 2 to 4 with its position
     And the coordinator crashed before it learned of the answer
@@ -51,11 +52,11 @@ Feature: A projector that keeps its own position - its view and its position in 
 
   @projector_own_position
   @C-1277
-  Scenario: At its start the coordinator asks the projector before handing it anything, and hands each stream from its answer
-    # Decision 14.172: the store's streams drive the catch-up, so a stream
-    # the projector has never seen is caught up from its start.
-    Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 2
-    And order "0192a6b0-0000-7000-8000-000000000071", which "OrderSummary" has never seen, recorded events at sequences 0 to 1 while the coordinator was down
+  Scenario: At its start the coordinator asks the projector for the streams it was stopped on, and hands each from its answer
+    # Decisions 14.172 and 14.199: a start goes on with the streams that
+    # were waiting; a stream the projector has never seen is handed from
+    # its first event.
+    Given "OrderSummary" was stopped on order "0192a6b0-0000-7000-8000-000000000070", which it holds at sequence 2, and on order "0192a6b0-0000-7000-8000-000000000071", which it has never seen and which holds events at sequences 0 to 1
     When the coordinator starts
     Then "OrderSummary" is asked for both streams' positions in one request, before any delivery
     And order "0192a6b0-0000-7000-8000-000000000070" is handed to "OrderSummary" from sequence 3
@@ -82,7 +83,7 @@ Feature: A projector that keeps its own position - its view and its position in 
     When the coordinator asks "OrderSummary" for its positions
     Then the request carries the new store's identity
     And "OrderSummary" clears its view and answers no position for any stream
-    And every stream is handed to "OrderSummary" from its start
+    And each stream is handed to "OrderSummary" from its start, at its next event or at a catch-up
 
   @projector_own_position
   @C-1280
@@ -97,14 +98,23 @@ Feature: A projector that keeps its own position - its view and its position in 
 
   @projector_own_position
   @C-1281
-  Scenario: A replay whose event the projector applied before a crash is recorded applied, and handed nothing
-    # Decision 14.172: the projector's write and the replay's record are
-    # two commits; its position says which one landed.
+  Scenario Outline: A replay whose event the projector applied before a crash is finished by the next operation on its letters
+    # Decisions 14.172 and 14.201: the projector's write and the replay's
+    # record are two commits; its position says which one landed. Finishing
+    # it is a management operation's work, never a health check's.
     Given "OrderSummary" parked order "0192a6b0-0000-7000-8000-000000000070" at sequence 2 by a dead letter
     And a replay of the letter was applied by "OrderSummary", and the coordinator crashed before recording it
-    When the coordinator next asks "OrderSummary" for that stream's position
-    Then the replay is recorded APPLIED and the stream released
+    When the operator <operation>
+    Then the letter <result>
+    And the stream is released
     And the event at sequence 2 is not handed to "OrderSummary" again
+
+    Examples:
+      | operation                                         | result                       |
+      | lists the dead letters "OrderSummary" failed on   | shows its replay APPLIED     |
+      | replays the letter again                          | has its first replay APPLIED |
+      | deletes the letter                                | is gone                      |
+      | asks "OrderSummary" to be caught up on that stream | has its replay APPLIED      |
 
   @projector_own_position
   @C-1282
@@ -136,8 +146,8 @@ Feature: A projector that keeps its own position - its view and its position in 
     Then <outcome>
 
     Examples:
-      | receiver                                       | outcome                                                                                                               |
-      | "OrderSummary"                                 | "OrderSummary" is told to clear the stream, and only then handed sequences 0 to 4, its view reflecting each once      |
+      | receiver                                        | outcome                                                                                                                  |
+      | "OrderSummary"                                  | "OrderSummary" is told to clear the stream, and only then handed sequences 0 to 4, its view reflecting each once         |
       | a projector that does not keep its own position | the request is refused INVALID_ARGUMENT ANGZARR_REASON_CATCH_UP_REQUEST_INVALID naming from_start, and nothing is handed |
 
   @projector_own_position
@@ -177,34 +187,26 @@ Feature: A projector that keeps its own position - its view and its position in 
     Then "OrderSummary" holds the stream at sequence 2, its view unchanged
     And sequences 3 to 4 are handed to "OrderSummary", and sequence 2 never
 
-  @projector_own_position
-  @C-1288
-  Scenario: SKIP moves a projector past the event it failed on
-    # Decision 14.172 as amended: SKIP moves the position past the failed
-    # event, and the projector holds the position.
-    Given "OrderSummary" follows SKIP and holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
-    When "OrderSummary" fails for good on sequence 2
-    Then the failure is dead-lettered
-    And "OrderSummary" holds the stream at sequence 2, its view unchanged
-    And sequence 3 is handed to "OrderSummary" next
+  # C-1288 (a setting that moved a projector past the event it failed on) is
+  # retired: an event waits until it is handled or a person moves past it
+  # (decision 14.197); a letter an operator deletes is C-1287.
 
   @projector_own_position
   @C-1430
-  Scenario Outline: An event that does not decode moves a projector past it, its view unchanged, whatever the setting
-    # Decision 14.172, Q1: bad parsing is never held, and the projector
-    # holds its own position, so the pass is its to record.
+  Scenario Outline: An event that does not decode is never passed on a projector's behalf
+    # Decision 14.197: it is a failure as any other. The projector holds
+    # its own position, so nothing may tell it to move on.
     Given "OrderSummary" follows <setting> and holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
-    And the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000070" does not decode
+    And the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000070" does not decode, in the store's own copy either
     When the events of order "0192a6b0-0000-7000-8000-000000000070" arrive for "OrderSummary"
     Then exactly one dead letter holds the event at sequence 2, its reason ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event"
-    And "OrderSummary" holds the stream at sequence 2, its view unchanged
-    And sequence 3 is handed to "OrderSummary" next
+    And "OrderSummary" holds the stream at sequence 1, its view unchanged
+    And sequence 3 is not handed to "OrderSummary", and <after>
 
     Examples:
-      | setting |
-      | SKIP    |
-      | PARK    |
-      | HALT    |
+      | setting | after                                                |
+      | PARK    | order "0192a6b0-0000-7000-8000-000000000071" goes on |
+      | HALT    | "OrderSummary" is halted                             |
 
   @projector_own_position
   @C-1431

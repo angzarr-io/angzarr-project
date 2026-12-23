@@ -37,12 +37,40 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And its runtime readiness reports unwritable, with the store's failure
 
   @C-1188
-  Scenario: The failed write, once it commits, clears unwritable and the runtime resumes
-    # No heartbeat row: the first write that failed is the probe.
+  Scenario: A store that can be written again is found out by the runtime itself, with no caller's write
+    # Decision 14.200: a drained runtime is sent no calls, so none can
+    # show it that the store has mended. The caller has its answer and
+    # sends its command again; the runtime keeps no copy to retry.
     Given a runtime that reports unwritable after a command's write failed
-    When the store's medium has room again and the retried write commits
+    When the store's medium has room again, and nobody calls the runtime
     Then the runtime reports no condition and its readiness is serving
-    And the caller's resend of that command is answered as a duplicate
+    And that command has written nothing until its caller sends it again
+
+  
+  @C-1502
+  Scenario Outline: Finding out whether the store can be written leaves no trace in it
+    # Decision 14.200: no heartbeat is kept, and a store that is gone is
+    # not found writable by making a new one.
+    Given a runtime that reports unwritable, and <medium>
+    When it has tried several times whether its store can be written
+    Then the runtime <reports>
+    And the store holds what it held before, no row, table or file added
+
+    Examples:
+      | medium                                  | reports                                 |
+      | its store's medium is still full        | still reports unwritable                |
+      | its store's medium has room again       | reports no condition                    |
+      | its store's file has been removed       | does not report its store writable      |
+
+  
+  @C-1503
+  Scenario: A medium with room for the check but none for the work is not tried every second
+    # Decision 14.200: the waits go on growing until a real write commits,
+    # so a nearly full disk does not flap.
+    Given a runtime whose store has had room for the check and for no command's write, several times over
+    When unwritable is reported once more
+    Then the wait before the next check is longer than the one before it, up to at most two minutes
+    And once a command's write commits, the next unwritable is checked after the shortest wait again
 
   @C-1189
   Scenario: Lock contention never makes the runtime unwritable
@@ -53,7 +81,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-1190
   Scenario: While the store cannot be written, the bus hands no handler a new event
-    Given a projector "OrderSummary" of aggregate "order" that is served
+    Given a projector "OrderSummary" of aggregate "order"
     And a runtime that reports unwritable
     When an event of order "0192a6b0-0000-7000-8000-0000000000b0" is committed by another writer
     Then "OrderSummary" is handed nothing until unwritable clears
@@ -81,11 +109,13 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And no dead letter is kept for it
 
   @C-1193
-  Scenario: A store lost for good leaves a delivery to be handed again, never dead-lettered
-    Given a projector "OrderSummary" of aggregate "order" that is served
+  Scenario: A store lost for good leaves a delivery unhandled, never dead-lettered
+    # Nothing can be written, so nothing can say the stream waits: it is
+    # as a crash leaves it (decision 14.199).
+    Given a projector "OrderSummary" of aggregate "order"
     When the store's connection is lost for good while "OrderSummary" is handed an event
     Then no dead letter is kept for that event
-    And the event is handed again once the runtime has restarted
+    And once the runtime has restarted, the event is handed again before its stream's next event, or at a catch-up an operator asks for
 
   @C-1194
   Scenario Outline: A store that refuses its open fails the start
@@ -94,15 +124,15 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then the start fails and the runtime never reports ready
 
     Examples:
-      | refusal                                        |
-      | has migrations pending that the open does not run |
+      | refusal                                               |
+      | has migrations pending that the open does not run     |
       | needs a backup before its open that cannot be created |
-      | is damaged                                     |
+      | is damaged                                            |
 
   @C-1195
   Scenario: A halted handler never drains the runtime
     # One handler in trouble must not stop every command (decision 14.164).
-    Given a projector "OrderSummary" of aggregate "order" that is served, whose failure setting is HALT
+    Given a projector "OrderSummary" of aggregate "order", whose failure setting is HALT
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000b1", which was dead-lettered and halted it
     When a command for aggregate "order" is sent
     Then the command is answered
@@ -112,8 +142,9 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @C-1196
   Scenario: A dead serve rejoins, its handlers reporting no condition for it, the runtime still ready
     # Decision 14.166: no condition says a handler is behind; the
-    # rejoined serve catches each stream up when an event of it arrives.
-    Given a projector "OrderSummary" of aggregate "order" that is served
+    # rejoined serve goes on with the streams its handlers had marked, and
+    # catches any other up when an event of it arrives.
+    Given a projector "OrderSummary" of aggregate "order"
     And the bus serving it has ended on a failure of its transport
     When the transport comes back
     Then the serve has rejoined by itself and "OrderSummary" is handed what the transport delivers it
@@ -143,6 +174,37 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its readiness and its overall status are not serving at once
     And its liveness is serving while the command in flight finishes
     And the command in flight is answered
+
+  
+  @C-1504
+  Scenario: A stop finishes what it can, says what is left, and the next start goes on with it
+    # Decision 14.199: a stream that was only waiting its turn would
+    # otherwise wait for an event that may never come.
+    Given a runtime whose projector "OrderSummary" has events of many orders waiting their turn
+    When its host asks it to stop, with less time than "OrderSummary" needs
+    Then "OrderSummary" has handled what it could in that time, and the step it was in was finished
+    And the host is warned, for each order left, from which event it waits and why
+    When the runtime starts again
+    Then "OrderSummary" is handed the events that were left, each once, in each order's sequence, with no later event needed
+
+  
+  @C-1505
+  Scenario: A stop given no time still loses nothing it had queued
+    # Decision 14.199: zero is a host's choice, and costs time, not events.
+    Given a runtime whose projector "OrderSummary" has an event of an order waiting its turn
+    When its host asks it to stop at once
+    Then the host is warned of that order
+    And "OrderSummary" is handed the event at the next start
+
+  
+  @C-1506
+  Scenario: Events a broker cannot be sent are sent in order when it is back, through a stop
+    # Decision 14.199: the store holds every event, so a publisher needs
+    # only its place; giving up would leave other processes unaware.
+    Given a runtime that publishes its events to a broker, which is away
+    And an order recorded three events since it went away, and one alert was raised
+    When the runtime is stopped and started, and the broker comes back
+    Then the broker is sent the order's three events, once each, in sequence order
 
   @C-1200
   Scenario: The runtime's own readiness is read and watched through the readiness admin

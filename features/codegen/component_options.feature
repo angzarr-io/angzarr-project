@@ -85,9 +85,9 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with a non-zero status
 
     Examples:
-      | kind                                     |
-      | a policy                                 |
-      | a projector                              |
+      | kind                                             |
+      | a policy                                         |
+      | a projector                                      |
       | a process manager owning aggregate "fulfillment" |
 
   @C-1038
@@ -187,9 +187,9 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with a non-zero status
 
     Examples:
-      | message          | option    | kind    |
-      | StartFulfillment | (command) | command |
-      | RecordStockReservation    | (fact)    | fact    |
+      | message                | option    | kind    |
+      | StartFulfillment       | (command) | command |
+      | RecordStockReservation | (fact)    | fact    |
 
   @C-1111
   Scenario Outline: A command, a fact or a refusal declared outside its aggregate's package fails generation
@@ -204,7 +204,7 @@ Feature: Component declarations - lint warnings and errors
     Examples:
       | kind    | message           |
       | command | HoldFunds         |
-      | fact    | RecordDeposit    |
+      | fact    | RecordDeposit     |
       | refusal | InsufficientFunds |
 
   @C-1257
@@ -416,9 +416,9 @@ Feature: Component declarations - lint warnings and errors
     And its generated signature returns <returns>
 
     Examples:
-      | input        | option    | kind    | returns                         |
-      | HoldFunds    | (command) | command | Result<Emit<Self>, Refuses<..>> |
-      | RecordFundsCredit| (fact)    | fact    | Result<FactEmit<Self>, Bug>     |
+      | input             | option    | kind    | returns                         |
+      | HoldFunds         | (command) | command | Result<Emit<Self>, Refuses<..>> |
+      | RecordFundsCredit | (fact)    | fact    | Result<FactEmit<Self>, Bug>     |
 
   @C-0864
   Scenario: Converting a message from a command to a fact changes its option, how its handler is routed and its signature
@@ -461,9 +461,9 @@ Feature: Component declarations - lint warnings and errors
     And generation exits with a non-zero status
 
     Examples:
-      | message       | option    | kind    |
+      | message            | option    | kind    |
       | RecordItemDelivery | (fact)    | command |
-      | AddItem       | (command) | fact    |
+      | AddItem            | (command) | fact    |
 
   @C-0794
   Scenario Outline: A policy's generated code sends each output in the arm its destination declares
@@ -480,9 +480,9 @@ Feature: Component declarations - lint warnings and errors
     And the generated code of "WalletToTable" sends "table.<input>" in the Output's <arm> arm
 
     Examples:
-      | input        | option    | arm     |
-      | ConfirmSeat  | (command) | command |
-      | RecordSeatFunding   | (fact)    | fact    |
+      | input             | option    | arm     |
+      | ConfirmSeat       | (command) | command |
+      | RecordSeatFunding | (fact)    | fact    |
 
   @C-0797
   Scenario Outline: A handler returns a list of its component's events
@@ -505,7 +505,7 @@ Feature: Component declarations - lint warnings and errors
 
   @C-1078
   Scenario: A policy's sends may list its source's fact, which its reaction and its refusal callback may each answer
-    # A policy's ReactToRefusal answers as React does, to any aggregate its
+    # A policy's HandleRefusal answers as React does, to any aggregate its
     # sends lists (decision 14.140): a compensation back to the source is
     # an output, so the source's fact is in the sends. A policy declares no
     # destination (decision 14.180), so React may send any of its sends
@@ -544,8 +544,8 @@ Feature: Component declarations - lint warnings and errors
     And sending it with another aggregate's root, or with raw bytes, does not compile
 
     Examples:
-      | input   | message            |
-      | command | ReleaseStock       |
+      | input   | message                |
+      | command | ReleaseStock           |
       | fact    | RecordStockHoldRequest |
 
   @root_field
@@ -557,9 +557,9 @@ Feature: Component declarations - lint warnings and errors
     Then generation fails with reason ANGZARR_REASON_ROOT_FIELD_UNUSABLE naming the message and the field
 
     Examples:
-      | declaration                                                                                     |
-      | a command "inventory.ReserveStock" whose fields "sku" and "warehouse" are both marked (root)     |
-      | a command "inventory.ReserveStock" whose int64 field "sku" is marked (root)                      |
-      | a command "inventory.ReserveStock" whose repeated string field "skus" is marked (root)           |
+      | declaration                                                                                        |
+      | a command "inventory.ReserveStock" whose fields "sku" and "warehouse" are both marked (root)       |
+      | a command "inventory.ReserveStock" whose int64 field "sku" is marked (root)                        |
+      | a command "inventory.ReserveStock" whose repeated string field "skus" is marked (root)             |
       | a command "inventory.ReserveStock" whose string field "sku", a member of a oneof, is marked (root) |
-      | an event "inventory.StockReserved" whose string field "sku" is marked (root)                     |
+      | an event "inventory.StockReserved" whose string field "sku" is marked (root)                       |

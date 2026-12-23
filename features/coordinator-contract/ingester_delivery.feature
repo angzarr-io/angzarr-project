@@ -59,9 +59,9 @@ Feature: An ingester - an outside feed's records, recorded as facts
     And <outcome>
 
     Examples:
-      | setting | outcome                                                                                       |
-      | SKIP    | the payment of "pi_4" is recorded, and "PaymentFeed" holds feed "payments-0" past "pi_4"        |
-      | PARK    | feed "payments-0" is parked for "PaymentFeed" past "pi_2", and "pi_4" is not recorded           |
+      | setting | outcome                                                                               |
+      | PARK    | feed "payments-0" is parked for "PaymentFeed" past "pi_2", and "pi_4" is not recorded |
+      | HALT    | "PaymentFeed" is halted, and "pi_4" is not recorded                                   |
 
   @ingester_delivery
   @C-1301

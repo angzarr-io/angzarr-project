@@ -43,18 +43,27 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
   Scenario Outline: A verdict that fails is a failure, under the reactor's failure setting
     # Decision 14.173: nothing is guessed; a verdict the reactor cannot
     # give is its failure, handled as any handler's.
-    Given the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE
-    And "ShipmentBooker"'s failure setting is <setting> and its retry cap is reached
+    Given every verdict of "ShipmentBooker" fails INTERNAL
+    And "ShipmentBooker"'s failure setting is <setting>
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
     Then no carrier booking is made
     And the trigger is dead-lettered and alerted
     And <outcome>
 
     Examples:
-      | setting | outcome                                                                  |
-      | SKIP    | "ShipmentBooker" is past sequence 3 of the order                         |
-      | PARK    | the order's stream is parked for "ShipmentBooker" at sequence 3           |
-      | HALT    | "ShipmentBooker" is halted, the order's stream parked at sequence 3       |
+      | setting | outcome                                                             |
+      | PARK    | the order's stream is parked for "ShipmentBooker" at sequence 3     |
+      | HALT    | "ShipmentBooker" is halted, the order's stream parked at sequence 3 |
+
+  @reactor_delivery
+  @C-1507
+  Scenario: A verdict that cannot be asked for now waits, and no effect is run on a guess
+    # Decision 14.195: an outside system that is away may come back.
+    Given the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE
+    When the order's "OrderPlaced" is delivered to "ShipmentBooker"
+    Then no carrier booking is made and nothing is dead-lettered
+    And "ShipmentBooker" reports degraded, holding the order's stream, and an alert is raised once
+    And once the carrier can be reached, "ShipmentBooker" is asked its verdict again and the trigger is handled
 
   @reactor_delivery
   @C-1292

@@ -10,11 +10,12 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
   nothing is persisted and the outcome follows the delivery mode (decision
   14.120): a waiting caller is answered ABORTED
   ANGZARR_REASON_RETRY_CAP_EXHAUSTED and nothing is dead-lettered; a
-  command no caller waits for is dead-lettered; a fact is never
-  dead-lettered.
+  client's asynchronous command is dead-lettered; a command or a fact an
+  event handler sent is sent again (decision 14.195).
 
-  A client's command may carry an expected sequence E (Handling, which only
-  a client's command can carry: decision 14.122). Its (command) option names
+  A command may carry an expected sequence E, whoever sent it: a client's
+  in its Handling (decision 14.122), an event handler's as its output
+  stated it (decision 14.196). The command's (command) option names
   how a stale one is judged, its conflict mode; unset is STRICT:
 
   - STRICT: E must be the head, or the command is answered ABORTED
@@ -31,7 +32,8 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
   In every mode an E ahead of the head, or a window longer than the
   configured window cap (default 1000), is the mismatch. A mismatch or a
   conflict is a status, never a refusal: there is no business answer, and
-  the caller re-reads and decides again.
+  the caller re-reads and decides again. An event handler is told of it by
+  its refusal callback (policy_refusal.feature).
 
   Background:
     Given an "order" aggregate
@@ -81,27 +83,26 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
     And nothing is dead-lettered
 
     Examples:
-      | kind    | type               | rpc        |
-      | command | AddItem            | Handle     |
-      | command | AddItem            | HandleSync |
+      | kind    | type                   | rpc        |
+      | command | AddItem                | Handle     |
+      | command | AddItem                | HandleSync |
       | fact    | RecordShipmentDispatch | Record     |
       | fact    | RecordShipmentDispatch | RecordSync |
 
   @write_race
   @C-1012
-  Scenario: A command an event handler sent that loses a race at every write until the cap is dead-lettered
+  Scenario: A command an event handler sent that loses a race at every write until the cap is sent again
     # No caller waits for it (decision 14.120). The lost race is the
-    # destination's, so the policy that sent it moves past its trigger
-    # whatever its failure setting, and reports undelivered (decision
-    # 14.163; docs/design/command-handling.md §4).
+    # destination's and may pass, so the command is sent again after a
+    # delay, never given up unless the sender's host set a time limit
+    # (decision 14.195; docs/design/command-handling.md §3 and §4).
     Given the race re-run cap is 3
     And a policy "PaymentToOrder" translating from "payment" to "order" whose reaction to a PaymentReceived event is an AddItem command for this "order" stream
     And another write to the "order" stream lands after each run's load and before the command is written
     When the policy's coordinator sends the command through Handle
     Then business code is invoked 3 times, each time against a newer head
-    And the command persists nothing
-    And the command is dead-lettered as rejected_command with reason ANGZARR_REASON_RETRY_CAP_EXHAUSTED, attempts "3" and cap "3", and an alert is raised
-    And the policy "PaymentToOrder"'s position passes the PaymentReceived event, and it reports undelivered
+    And the command persists nothing and is not dead-lettered
+    And once a write of it is no longer raced, the command sent again under the same command_id persists its event once
 
   @write_race
   @C-0720
@@ -303,22 +304,22 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
       | COMMUTATIVE       |
 
   # ===========================================================================
-  # Produced commands: no Handling, decided at the head
+  # Commands an event handler sent
   # ===========================================================================
 
   @reaction
   @C-0458
-  Scenario: A command an event handler sent is decided against the head
-    Given a policy's AddItem command, with produced provenance and so no Handling
+  Scenario: A command an event handler sent with no expected sequence is decided against the head
+    Given a policy's AddItem command, with produced provenance and no expected sequence
     When the coordinator processes the command
     Then the command succeeds
     And an ItemAdded event is persisted at sequence 3
 
   @reaction
   @C-1022
-  Scenario: A command an event handler sent is guarded only by the destination's own decision
+  Scenario: A command an event handler sent with no expected sequence is guarded only by the destination's own decision
     Given AddItem's (command) declaration names the refusal OrderClosed in its refuses
-    And a policy's AddItem command, with produced provenance and so no Handling
+    And a policy's AddItem command, with produced provenance and no expected sequence
     And business code refuses it with an OrderClosed refusal
     When the coordinator processes the command
     Then the answer is OK and refused, carrying the OrderClosed refusal
@@ -337,6 +338,20 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
   # Edge cases
   # ===========================================================================
 
+  @reaction @expected_sequence
+  @C-1497
+  Scenario Outline: An event handler's expected sequence is judged as a client's is
+    # Decision 14.196: one check, whoever states the number; the handler is
+    # told of a mismatch by its refusal callback (policy_refusal.feature).
+    Given a policy's AddItem command, with produced provenance and expected sequence <expected>
+    When the coordinator processes the command
+    Then <outcome>
+
+    Examples:
+      | expected | outcome                                                                                                                                       |
+      | 3        | an ItemAdded event is persisted at sequence 3                                                                                                 |
+      | 1        | it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "1" and actual "3", and business code is not invoked   |
+
   @edge_case
   @C-0174
   Scenario Outline: A new stream accepts its first command at sequence 0
@@ -347,8 +362,8 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
     And an OrderCreated event is persisted at sequence 0
 
     Examples:
-      | handling                 |
-      | with expected sequence 0 |
+      | handling                  |
+      | with expected sequence 0  |
       | with no expected sequence |
 
   @edge_case

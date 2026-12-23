@@ -5,18 +5,20 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
   is recorded on the instance's stream as an always-accepted FACT, through
   the aggregate pipeline: the instance's state is loaded from its snapshot
   and the events after it, the process manager decides on it, and its own
-  events, its outputs and its position on the event's stream land in one
-  write (decision 14.168). It acts or does nothing; it never refuses what
+  events and its position on the event's stream land in one write
+  (decision 14.168). An instance takes one turn at a time, whichever
+  sources its events come from (decision 14.194). It acts or does nothing; it never refuses what
   already happened, so the rules that can refuse stay in the aggregates its
   commands reach. Its stream keeps only the events it decided, each naming
   the event it reacted to as its cause. Its instance is the one the
   triggering event's correlation names. Which events may start an instance
   is its declaration, ProcessManagerDecl.starting_types, copied into its
-  descriptor (decision 14.132). Its outputs use a transactional outbox:
-  written in the same write as its own events, sent after, and found again
-  rather than decided again on a re-run (decision 14.118). Each output's
-  provenance is produced, so it never carries an expected sequence
-  (decision 14.122). A refusal of a command it sent comes back to it
+  descriptor (decision 14.132). Its outputs are taken before its own
+  events are recorded, so nobody reads a decision whose commands were
+  lost; or, where its host composes a message outbox, they are written in
+  the one write with its events and sent after (decision 14.194). Each
+  output's provenance is produced, and it may state an expected sequence
+  (decision 14.196). A refusal of a command it sent comes back to it
   (policy_refusal.feature). What every receiver's coordinator does, the
   process manager's included, is event_receiver.feature. The correlation
   ids below are UUIDs, as in every scenario (decision 14.18).
@@ -65,12 +67,35 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
 
   @process_manager @pm_output
   @C-0999
-  Scenario: A process manager sends its commands itself, each with produced provenance and no expected sequence
+  Scenario: A process manager sends its commands itself, each with produced provenance
     Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
     When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-000000000013"
     Then "inventory" "inv-7" handles ReserveStock
     And the ReserveStock command's provenance is produced, naming the OrderPlaced event of order "order-1" at sequence 3 and the component "Fulfillment"
-    And it carries no Handling and the correlation "0192a6b0-0000-7000-8000-000000000013"
+    And it carries the correlation "0192a6b0-0000-7000-8000-000000000013", and no expected sequence, since "Fulfillment" stated none
+
+  @process_manager @pm_output
+  @C-1498
+  Scenario: Sent directly, a process manager's outputs are taken before its own events exist
+    # Decision 14.194: no reader may see that the process manager decided
+    # something whose commands were lost.
+    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7", its outputs sent directly
+    And "inventory" "inv-7" cannot be reached
+    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000018"
+    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds nothing, and "Fulfillment" reports degraded
+    And once "inventory" "inv-7" can be reached, it handles ReserveStock once, and stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds FulfillmentStarted once
+
+  @process_manager @pm_output
+  @C-1499
+  Scenario: Run again after a crash, a process manager that answers differently leaves its first command standing
+    # Decision 14.194, the cost accepted: a target already took the first
+    # answer under the id both answers share. A host that will not accept
+    # it composes a message outbox (C-1000).
+    Given "Fulfillment"'s outputs are sent directly
+    And "Fulfillment" answered OrderPlaced with a ReserveStock command of 2 for "inventory" "inv-7", which handled it, and the coordinator crashed before "Fulfillment"'s own events were recorded
+    When "Fulfillment" is handed the OrderPlaced event again, and now answers with a ReserveStock command of 3 for "inventory" "inv-7"
+    Then "inventory" "inv-7" answers the command DUPLICATE, its reservation still of 2
+    And "Fulfillment"'s own events of the second answer are recorded
 
   @process_manager @pm_output
   @C-1077
@@ -110,13 +135,15 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
 
   @process_manager @pm_outbox
   @C-1000
-  Scenario: A process manager's outputs are written with its own events, and a restart sends one recorded but never sent, without deciding again
-    # Decision 14.166: sending the outbox's pending entries is the one
-    # thing a start does; it reads those entries and no event.
-    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
+  Scenario: Through a message outbox, a process manager's outputs are written with its own events, and a restart sends one saved but never sent, without deciding again
+    # Decision 14.194: a host's choice, for a process manager that may not
+    # deliver an answer it would not give again, or that runs in two
+    # processes over one store.
+    Given "Fulfillment"'s outputs go through a message outbox
+    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
     And the coordinator records FulfillmentStarted and the ReserveStock output in one write, then crashes before sending it
     When the coordinator restarts
-    Then the ReserveStock command is sent to "inventory" "inv-7" once, with no event of any stream read
+    Then the ReserveStock command is sent to "inventory" "inv-7" once
     And "Fulfillment" is not handed the OrderPlaced event again
     And stream "fulfillment" holds FulfillmentStarted once
 
@@ -196,10 +223,9 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     And <after>
 
     Examples:
-      | setting | after                                                                                                                                  |
-      | SKIP    | "Fulfillment"'s position on order "order-1" passes the OrderPlaced event, and it is handed the OrderConfirmed event                     |
+      | setting | after                                                                                                                                                           |
       | PARK    | the stream order "order-1" is parked for "Fulfillment", the OrderConfirmed event is not handed to it, and it is handed the OrderPlaced event of order "order-2" |
-      | HALT    | "Fulfillment" is halted, and no event of order "order-1" or order "order-2" is handed to it                                            |
+      | HALT    | "Fulfillment" is halted, and no event of order "order-1" or order "order-2" is handed to it                                                                     |
 
   @process_manager @pm_dedup
   @C-1235
@@ -215,13 +241,13 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
 
   @process_manager @pm_concurrency
   @C-1236
-  Scenario: Two events of one instance from two sources at once each decide on the state the other left
-    # A process manager's write is an aggregate's: appended at the head it
-    # loaded, a lost race decided again on the new head (decision 14.168),
-    # so neither event is decided on a state that misses the other.
+  Scenario: Two events of one instance from two sources at once are decided one after the other
+    # An instance takes one turn at a time (decision 14.194), so what a
+    # turn sent is never left standing beside a decision that lost, and
+    # neither event is decided on a state that misses the other.
     Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000045" in state "awaiting stock and payment"
     When order "order-1" records StockAllocated and payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000045", and both arrive for "Fulfillment" at once
-    Then "Fulfillment" decides one of them on state "awaiting stock and payment" and the other on the state the first left
+    Then "Fulfillment" decides one of them on state "awaiting stock and payment", and is handed the other only then, on the state the first left
     And stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000045" holds the events of both decisions, once each
 
   @process_manager @pm_never_refuses

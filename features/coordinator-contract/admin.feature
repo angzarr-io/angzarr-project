@@ -10,8 +10,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
   before it forwards the call, so a component's admin address need be
   reachable from the admin application alone. angzarr-embedded has no
   admin application: its host calls the same operations in process, and
-  they reach every handler the application runs, inline or served by its
-  bus. See docs/design/admin.md.
+  they reach every handler the application runs. See docs/design/admin.md.
 
   @admin_app
   @C-1222
@@ -93,12 +92,25 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
 
   @admin_embedded
   @C-1229
-  Scenario: The host replays a bus-served handler's dead letter through the internal admin API
-    # A handler served by the application's bus is as much the
-    # application's as one run inline; its letters must be replayable, or
-    # the stream they park is held for good.
-    Given an embedded application whose projector "OrderSummary" is served by its bus
+  Scenario: The host replays a handler's dead letter through the internal admin API
+    # Its letters must be replayable in process, or the stream they park is
+    # held for good.
+    Given an embedded application with a projector "OrderSummary"
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered and its stream parked
     When the host replays the letter in process, after mending the cause
-    Then the event is handed to "OrderSummary" through the subscription that serves it, and the replay is recorded applied
+    Then the event is handed to "OrderSummary" as any event is, and the replay is recorded applied
     And "OrderSummary" reports no condition, with 0 unreplayed letters
+
+  @admin_purge_reach
+  @C-1473
+  Scenario Outline: Asking what a purge reached with a request that names no stream is refused
+    # Decision 14.200: a stream never purged answers nothing, which is an
+    # answer; a request that names none is the caller's mistake.
+    When an operator allowed to read a purge's reach asks it of <request>
+    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID and arg field "<field>"
+
+    Examples:
+      | request                                        | field            |
+      | a stream with no aggregate                     | stream.aggregate |
+      | an "order" stream whose root is unset          | stream.root      |
+      | an "order" stream whose root is not 16 bytes   | stream.root      |

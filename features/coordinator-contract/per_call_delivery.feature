@@ -52,27 +52,27 @@ Feature: What a call hands an event handler - one event or a book, as it declare
     # Decision 14.174: the book is the unit of failure; it is not
     # split to find the event that failed.
     Given a projector "OrderTotals" of aggregate "order" that declares a book per call
-    And "OrderTotals" fails every call that holds sequence 4, past its retry cap, its failure setting <setting>
+    And "OrderTotals" fails INTERNAL on every call that holds sequence 4, its failure setting <setting>
     When the order's events at sequences 3 to 5 are handed to "OrderTotals" as one book
     Then the book of sequences 3 to 5 is dead-lettered as one letter
     And <outcome>
 
     Examples:
       | setting | outcome                                                          |
-      | SKIP    | "OrderTotals" is past sequence 5 of the order                    |
       | PARK    | the order's stream is parked for "OrderTotals" at sequence 3     |
+      | HALT    | "OrderTotals" is halted                                          |
 
   @per_call
   @C-1306
   Scenario: A book never holds an event that does not decode
-    # Decision 14.174: bad parsing is never held; the events either side
-    # are handed as books of their own.
+    # Decision 14.174: the events before it are handed as a book of their
+    # own, so they are handled and only it waits (decision 14.197).
     Given a projector "OrderTotals" of aggregate "order" that declares a book per call
     And the order's event at sequence 4 does not decode
     When the order's events at sequences 3 to 5 are delivered to "OrderTotals"
-    Then the event at sequence 4 is lettered alone and passed
+    Then "OrderTotals" is handed the event at sequence 3
+    And the event at sequence 4 is dead-lettered alone, and the order's stream is parked for "OrderTotals" at it
     And no call to "OrderTotals" holds sequence 4
-    And "OrderTotals" is past sequence 5 of the order
 
   @per_call
   @C-1307

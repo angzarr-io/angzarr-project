@@ -92,7 +92,7 @@ message RecordStockHoldRequest {
   string item = 1;
 }
 
-// The "inventory" refusal of a ReserveStock, as the policy's ReactToRefusal
+// The "inventory" refusal of a ReserveStock, as the policy's HandleRefusal
 // receives it (RefusedCommand.refusal; C-0971).
 message StockShort {
   string item = 1;

@@ -93,7 +93,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | delivery                                                       | items                             |
       | AddItem "apple" is handled                                     | items "pear" and "apple"          |
       | a command that business code answers with no events is handled | item "pear"                       |
-      | a fact RecordItemDelivery "apple" is recorded                       | item "pear" and "apple" delivered |
+      | a fact RecordItemDelivery "apple" is recorded                  | item "pear" and "apple" delivered |
 
   # ===========================================================================
   # Unknown types
@@ -131,8 +131,8 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     And neither an accepted nor a refused answer is given
 
     Examples:
-      | outcome                                          | status   | reason                                 |
-      | fails with an unclassified error                 | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | outcome                                              | status   | reason                                 |
+      | fails with an unclassified error                     | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | fails with code LEDGER_OFFLINE and arg ledger "main" | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @outcomes
@@ -266,15 +266,15 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     And the refusal's error info carries <metadata>
 
     Examples:
-      | condition                                                                                      | status        | reason                              | metadata                                 |
-      | the state fold fails on a persisted event at sequence 3                                        | INTERNAL      | ANGZARR_REASON_FOLD_FAILED          | sequence "3" and state_type_url          |
-      | the state fold fails on an event the command emitted at sequence 4                             | INTERNAL      | ANGZARR_REASON_FOLD_FAILED_EMITTED  | sequence "4" and state_type_url          |
-      | a command of type "/orders.v1.Unknown" arrives                                                 | INTERNAL      | ANGZARR_REASON_UNKNOWN_COMMAND_TYPE | type_url "/orders.v1.Unknown"            |
-      | a fact of type "/orders.v1.Unheard" arrives                                                    | INTERNAL      | ANGZARR_REASON_NO_FACT_HANDLER      | type_url "/orders.v1.Unheard"            |
-      | a policy written by hand with no refusal callback is given a refusal of a ReserveStock it sent | INTERNAL      | ANGZARR_REASON_NO_REFUSAL_HANDLER   | command_type "/orders.v1.ReserveStock"   |
-      | a policy is dispatched to the business process hosting the "order" aggregate                   | UNIMPLEMENTED | ANGZARR_REASON_NO_COMPONENT_OF_KIND | no other metadata                        |
-      | the router is built with the "order" aggregate and then a "payment" aggregate                  | INTERNAL      | ANGZARR_REASON_DUPLICATE_COMPONENT  | registered "order" and refused "payment" |
-      | a fact RecordItemDelivery arrives whose payload does not decode                                     | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.RecordItemDelivery" |
+      | condition                                                                                      | status        | reason                              | metadata                                                    |
+      | the state fold fails on a persisted event at sequence 3                                        | INTERNAL      | ANGZARR_REASON_FOLD_FAILED          | sequence "3" and state_type_url                             |
+      | the state fold fails on an event the command emitted at sequence 4                             | INTERNAL      | ANGZARR_REASON_FOLD_FAILED_EMITTED  | sequence "4" and state_type_url                             |
+      | a command of type "/orders.v1.Unknown" arrives                                                 | INTERNAL      | ANGZARR_REASON_UNKNOWN_COMMAND_TYPE | type_url "/orders.v1.Unknown"                               |
+      | a fact of type "/orders.v1.Unheard" arrives                                                    | INTERNAL      | ANGZARR_REASON_NO_FACT_HANDLER      | type_url "/orders.v1.Unheard"                               |
+      | a policy written by hand with no refusal callback is given a refusal of a ReserveStock it sent | INTERNAL      | ANGZARR_REASON_NO_REFUSAL_HANDLER   | command_type "/orders.v1.ReserveStock"                      |
+      | a policy is dispatched to the business process hosting the "order" aggregate                   | UNIMPLEMENTED | ANGZARR_REASON_NO_COMPONENT_OF_KIND | no other metadata                                           |
+      | the router is built with the "order" aggregate and then a "payment" aggregate                  | INTERNAL      | ANGZARR_REASON_DUPLICATE_COMPONENT  | registered "order" and refused "payment"                    |
+      | a fact RecordItemDelivery arrives whose payload does not decode                                | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.RecordItemDelivery" |
 
   # ===========================================================================
   # What a handler returns: Emit, with no step cap (decision 14.104;
@@ -419,13 +419,23 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   @C-0971
   Scenario: A policy's refusal callback answers the refusal with outputs, as React answers events
     # The one refusal path (decision 46 #5) and the one callback (decision
-    # 14.126): ReactToRefusal is handed the trigger, the command as sent and
+    # 14.126): HandleRefusal is handed the trigger, the command as sent and
     # the typed refusal, and answers as React does (decision 14.140).
     Given an "order-fulfillment" policy whose sends lists the "order" fact RecordStockUnavailable, and whose refusal callback answers a ReserveStock refused StockShort with that fact for the trigger's root
-    When ReactToRefusal is handed the refusal StockShort with item "apple" and on_hand 0 of a ReserveStock it sent
+    When HandleRefusal is handed the refusal StockShort with item "apple" and on_hand 0 of a ReserveStock it sent
     Then the callback is called with that ReserveStock and that StockShort
     And the answer's outputs are the RecordStockUnavailable in the fact arm, with the trigger's root and the trigger as its cause
     And the answer sets no cover, no provenance and no identity
+
+  @policy @policy_refusal
+  @C-1509
+  Scenario: A handler whose stated expected sequence no longer holds is told that the target moved
+    # Decision 14.196: the one refusal callback, for the one other way a
+    # sent command can end without being done.
+    Given an "order-fulfillment" policy whose refusal callback handles a ReserveStock whose target moved
+    When HandleRefusal is handed a ReserveStock it sent with expected sequence 4, its target moved, actual 6
+    Then the callback is called with that ReserveStock, expected 4 and actual 6, and no refusal
+    And the answer's outputs are whatever the callback returned
 
   @policy @policy_refusal
   @C-0854
@@ -434,7 +444,7 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     # policy sends (decision 14.126); a hand-written one that answers a Bug
     # for an arm has answered a bug.
     Given an "order-fulfillment" policy whose refusal callback answers a Bug for every refusal but StockShort
-    When ReactToRefusal is handed a refusal of another type of a ReserveStock it sent
+    When HandleRefusal is handed a refusal of another type of a ReserveStock it sent
     Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And no output is answered
 
@@ -464,6 +474,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     And business code read no clock of its own for it
 
     Examples:
-      | input                                 |
-      | AddItem "apple" is handled            |
+      | input                                         |
+      | AddItem "apple" is handled                    |
       | a fact RecordItemDelivery "apple" is recorded |

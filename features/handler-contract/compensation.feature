@@ -12,7 +12,7 @@ Feature: Compensation - a process manager's rollback, kept by the client library
   into its state. The client library keeps the pairing and builds the
   rollback, so authors never write it twice: the PM's failed event, then
   one undo per completed step, newest first, answered as any of its
-  answers is, in one outbox write.
+  answers is.
 
   Bound by each client library's process-manager tooling, angzarr-embedded's
   markup (Rust) and client-python, so the two agree; it is no router's

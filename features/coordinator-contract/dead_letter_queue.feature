@@ -8,10 +8,10 @@ Feature: Dead letter queue routing
   - the payload, one of: rejected_command (a command, a client's or one an
     event handler sent, its ids assigned), rejected_events (the events a
     policy, process manager or projector failed on), rejected_fact (a
-    fact an event handler sent that could not be recorded within its
-    bound, as sent), rejected_refusal (the refused command a refusal
-    callback failed on), or undecodable (an outbox entry whose bytes do
-    not decode, with its origin and its producer; decision 14.160);
+    fact an event handler sent, given up at a time limit its host set, as
+    sent), rejected_refusal (the refused command a refusal
+    callback failed on), or undecodable (a message outbox's entry whose bytes
+    do not decode, with its origin and its producer; decision 14.160);
   - why, exactly one of: refusal (a typed refusal of a command no caller
     waited for, packed: its type is the Any's type URL, its args its
     fields), reason (every other failure: a Diagnostic, a key and its args,
@@ -34,22 +34,23 @@ Feature: Dead letter queue routing
   - asynchronous commands that failed the expected-sequence check
     (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH) or that business code
     refused with a typed refusal (the refusal arm);
-  - commands at the race re-run cap (ANGZARR_REASON_RETRY_CAP_EXHAUSTED;
-    decision 14.120);
-  - retryable bugs at the retry cap, under their own key as last answered;
-  - policy, process manager and projector handler failures, once retries
-    are exhausted or at once for a fatal bug;
+  - a client's asynchronous commands at the race re-run cap
+    (ANGZARR_REASON_RETRY_CAP_EXHAUSTED; decision 14.120);
+  - retryable bugs a client's asynchronous command met, at the retry cap,
+    under their own key as last answered;
+  - an event handler's own failures, at once for a fatal bug, and at a
+    time limit its host set for one that may pass; with no limit set it
+    is tried for as long as it takes (decision 14.195);
   - claim-check payloads that cannot be retrieved, at the retry cap (the
     transport arm);
-  - a payload that does not decode, at once and never retried, under
-    every failure setting, its position moved past it, never held
-    (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.163),
-    an outbox entry as the undecodable arm;
-  - a fact an event handler sent that could not be recorded: at the retry
-    cap for the destination's bug, at the longer transient bound for an
-    unreachable destination, a lost race or an unforked stream (the
-    owner's rulings of 2026-12-10, fact stall and fact stall, all causes;
-    policy_facts.feature).
+  - a payload that does not decode, at once and never retried, its
+    handler's failure setting saying what waits
+    (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197), a
+    message outbox's entry as the undecodable arm;
+  - a command or a fact an event handler sent that nobody could take, at
+    a time limit the sender's host set, and at once a command to a stream
+    that is over, purged or its edition ended (decision 14.195;
+    handler_failure.feature).
 
   A client's fact is never dead-lettered: its caller holds it (decision
   14.120; fact_flow.feature). An event handler's fact its destination rejects as
@@ -107,24 +108,26 @@ Feature: Dead letter queue routing
     And no events are persisted
 
   @C-0444
-  Scenario: A policy that keeps failing is dead-lettered with the events it could not process
+  Scenario: A policy that keeps failing past its host's time limit is dead-lettered with the events it could not process
     # Decision 14.95: a handler's own key travels as the cause of
     # ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, under the retryable status it
-    # picks (C-0678); at the cap the dead letter records it as last answered.
+    # picks (C-0678); the dead letter records it as last answered. With no
+    # time limit it is tried for as long as it takes (decision 14.195).
     Given a policy "OrderFulfillment" subscribed to "order" whose handler fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its cause INVENTORY_UNAVAILABLE
-    And the policy's retry cap is 3 attempts
-    When an OrderCreated event for "order-1" is delivered to the policy
-    Then the policy handler is attempted 3 times
+    And the policy's host set a time limit
+    When an OrderCreated event for "order-1" is delivered to the policy, and the time limit passes
+    Then the policy handler was attempted more than once, backing off between attempts
     And a dead letter is published to "angzarr.dlq.order"
     And the dead letter carries the OrderCreated event as rejected_events
     And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and arg cause INVENTORY_UNAVAILABLE
-    And the dead letter's retry_count is 2
+    And the dead letter's retry_count is the attempts after the first
     And the dead letter's source_component is "OrderFulfillment" with source_component_kind COMPONENT_KIND_POLICY
 
   @C-0445
-  Scenario: A projector that keeps failing is dead-lettered
+  Scenario: A projector that keeps failing past its host's time limit is dead-lettered
     Given a projector "OrderSummary" subscribed to "order" whose handler fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its cause VIEW_STORE_UNAVAILABLE
-    When an OrderCreated event for "order-1" is delivered to the projector and its retries are exhausted
+    And the projector's host set a time limit
+    When an OrderCreated event for "order-1" is delivered to the projector, and the time limit passes
     Then a dead letter is published to "angzarr.dlq.order"
     And the dead letter carries the OrderCreated event as rejected_events
     And the dead letter's source_component is "OrderSummary" with source_component_kind COMPONENT_KIND_PROJECTOR
@@ -201,13 +204,13 @@ Feature: Dead letter queue routing
     And the dead letter's why has no reason arm
 
   @C-1140
-  Scenario: An outbox entry whose bytes do not decode is dead-lettered with its origin, and cleared
+  Scenario: A message outbox's entry whose bytes do not decode is dead-lettered with its origin, and cleared
     # Decision 14.160: the entry has no typed book, so no cover; its origin,
     # the triggering event it was written past, locates the letter. It is
-    # never relayed and never retried, and the outbox keeps it no longer.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outbox holds a command it produced for the OrderPlaced event at sequence 3 of order "order-1"
+    # never sent and never retried, and the outbox keeps it no longer.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outputs go through a message outbox, which holds a command it produced for the OrderPlaced event at sequence 3 of order "order-1"
     And the outbox entry's bytes do not decode
-    When the outbox is relayed
+    When the outbox's messages are sent
     Then nothing is sent to "inventory"
     And a dead letter is published to "angzarr.dlq.order"
     And the dead letter carries the entry's bytes as undecodable, its origin order "order-1" at sequence 3 and its component "OrderToInventory"
@@ -218,27 +221,25 @@ Feature: Dead letter queue routing
     And an alert is raised
 
   @C-1141
-  Scenario Outline: An event whose payload does not decode is never retried, and is dead-lettered and moved past under every setting
-    # Decisions 14.160 and 14.163: a retry cannot make bytes decode, and a
-    # held event would be handed again and fail again for ever, so no
-    # failure setting and no retry policy holds it.
-    Given <handler> subscribed to "order" <setting>
-    When an OrderCreated event for "order-1" whose payload does not decode is delivered to it
-    Then the handler is attempted once
+  Scenario Outline: An event whose payload does not decode is never retried, and is dead-lettered and held under every setting
+    # Decisions 14.160 and 14.197: a retry cannot make bytes decode, so it
+    # is a fatal failure, and its failure setting says what waits.
+    Given <handler> subscribed to "order" whose failure setting is <setting>
+    When an OrderCreated event for "order-1" whose payload does not decode, in the store's own copy either, is delivered to it
+    Then the handler's business code is not called
     And a dead letter is published to "angzarr.dlq.order"
     And the dead letter carries the OrderCreated event as rejected_events
     And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "event"
     And the dead letter's retry_count is 0
     And an alert is raised
-    And the handler's position on "order-1" passes the OrderCreated event, and the handler has no parked stream and is not halted
+    And the handler's position on "order-1" does not pass the OrderCreated event, and <held>
 
     Examples:
-      | handler                         | setting                                         |
-      | a policy "OrderFulfillment"     | whose failure setting is SKIP                   |
-      | a policy "OrderFulfillment"     | whose failure setting is PARK                   |
-      | a policy "OrderFulfillment"     | whose failure setting is HALT                   |
-      | a projector "OrderSummary"      | whose retry policy has a cap of 3 attempts      |
-      | a projector "OrderSummary"      | whose retry policy has no cap                   |
+      | handler                         | setting | held                         |
+      | a policy "OrderFulfillment"     | PARK    | the stream is parked for it  |
+      | a policy "OrderFulfillment"     | HALT    | it is halted                 |
+      | a projector "OrderSummary"      | PARK    | the stream is parked for it  |
+      | a projector "OrderSummary"      | HALT    | it is halted                 |
 
   @C-1156
   Scenario: An event already dead-lettered and delivered again raises nothing, and the kept letter is unchanged

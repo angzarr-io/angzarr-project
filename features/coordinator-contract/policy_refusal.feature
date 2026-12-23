@@ -4,16 +4,19 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   aggregate, one of the command's refuses types, and it records nothing
   (decision 14.124). A business refusal is final and never retried. There
   is ONE refusal path (decision 46 #5): the policy's coordinator calls
-  PolicyService.ReactToRefusal with the triggering event, the refused command as
+  PolicyService.HandleRefusal with the triggering event, the refused command as
   it was sent (a CommandBook whose provenance is produced) and the typed
   refusal, read from the answer's body. The policy's one refusal callback
   (decision 14.126) answers as React does (decision 14.140): outputs,
   commands or facts, to any aggregate its sends lists. A compensation back
   to the source is one such output, so the source's fact is in the sends.
-  The coordinator checks, addresses and stamps them as React's outputs. A
-  status is never a refusal and never reaches
-  ReactToRefusal. Only a command takes this path: a fact is never refused
-  (policy_facts.feature). See docs/design/policies.md §3, §4 and §6.
+  The coordinator checks, addresses and stamps them as React's outputs.
+  The callback is told one thing besides a refusal: that a command which
+  stated the sequence it expected on its target found the target moved
+  (decision 14.196). No other status reaches it: a destination that is away
+  or has a bug has not answered, and the command is sent again until it does
+  (decision 14.195). Only a command takes this path: a fact is never refused
+  (policy_facts.feature). See docs/design/policies.md §2 to §7.
 
   Background:
     Given a "wallet" aggregate whose HoldFunds lists the refusal InsufficientFunds, and refuses with it when funds are short
@@ -27,19 +30,19 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" under correlation "0192a6b0-0000-7000-8000-000000000021"
     Then wallet "p-1" answers HoldFunds refused, carrying InsufficientFunds, and records nothing
-    And "BuyInToWallet"'s ReactToRefusal is called once, with a book holding the BuyInStarted event, the HoldFunds CommandBook as it was sent, and that InsufficientFunds
-    And ReactToRefusal answers one output: the RecordHoldDecline fact for the trigger's root, its cause the BuyInStarted event
+    And "BuyInToWallet"'s HandleRefusal is called once, with a book holding the BuyInStarted event, the HoldFunds CommandBook as it was sent, and that InsufficientFunds
+    And HandleRefusal answers one output: the RecordHoldDecline fact for the trigger's root, its cause the BuyInStarted event
     And a RecordHoldDecline fact is recorded on "buy-in" root "0192a6b0-0000-7000-8000-000000000021"
 
   @policy_refusal
   @C-0833
-  Scenario: A refused policy command has one path, ReactToRefusal, and nothing else
+  Scenario: A refused policy command has one path, HandleRefusal, and nothing else
     # Decision 46 #5: one refusal path. The coordinator builds no refusal
     # fact of its own, the source dispatches nothing by the refused
     # command's type, and the policy cannot decline.
     Given wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then exactly one fact is recorded on "buy-in" for the refusal, and it is the output ReactToRefusal answered
+    Then exactly one fact is recorded on "buy-in" for the refusal, and it is the output HandleRefusal answered
     And the coordinator builds no fact of its own from the refusal
     And no handler of "buy-in" is chosen by the refused command's type HoldFunds
 
@@ -65,34 +68,126 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And wallet "p-1" has enough available to hold the stake and too little left to hold the fee
     When "buy-in" records BuyInStarted from wallet "p-1"
     Then wallet "p-1" records the stake's hold and refuses the fee's HoldFunds with InsufficientFunds
-    And ReactToRefusal answers one output, ReleaseHold for wallet "p-1", its cause the BuyInStarted event
+    And HandleRefusal answers one output, ReleaseHold for wallet "p-1", its cause the BuyInStarted event
     And wallet "p-1" records ReleaseHold, answered APPLIED, not DUPLICATE
     And the stake's hold is released
 
   @policy_refusal
   @C-0616
-  Scenario: The refusal answer's outputs replace the command's outbox entry in one transaction
-    Given wallet "p-1" has too little available to hold 500
-    And the policy's coordinator crashes after ReactToRefusal answers and before its transaction commits
+  Scenario: Through a message outbox, a crash while a refusal is being answered sends the command again, and its compensation once
+    # Decision 14.194: with a message outbox the refusal is a step of its
+    # own, and the command stays saved until the answer's outputs are.
+    Given "BuyInToWallet"'s outputs go through a message outbox
+    And wallet "p-1" has too little available to hold 500
+    And the policy's coordinator crashes after HandleRefusal answers and before its answer is saved
     When the coordinator restarts
     Then HoldFunds is sent again and refused again
     And "buy-in" records the RecordHoldDecline fact once
 
   @policy_refusal
+  @C-1488
+  Scenario: Sent directly, a refusal is answered before the event that caused the command counts as handled
+    # Decision 14.194: the policy's business is done when everything it
+    # answered, the answer to a refusal included, has been taken.
+    Given "BuyInToWallet"'s outputs are sent directly
+    And wallet "p-1" has too little available to hold 500
+    And "buy-in" cannot be reached for the RecordHoldDecline fact
+    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    Then "BuyInToWallet"'s position does not pass the BuyInStarted event
+    And once "buy-in" can be reached, it records the RecordHoldDecline fact once, and the position passes the BuyInStarted event
+
+  @policy_refusal
   @C-0981
-  Scenario Outline: Only a refused answer reaches ReactToRefusal; a status never does
+  Scenario Outline: Only a refused answer reaches HandleRefusal; a destination that fails does not
     # Decision 14.124: an OK body is the business's answer, final and never
-    # retried; a status is no business answer.
+    # retried; a status is no business answer. Decision 14.195: a target
+    # that has not answered is asked again until it does.
     Given wallet "p-1" answers HoldFunds <answer>
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then "BuyInToWallet"'s ReactToRefusal <callback>
+    Then "BuyInToWallet"'s HandleRefusal <callback>
     And <outcome>
 
     Examples:
-      | answer                                    | callback                   | outcome                                                                                    |
-      | refused, carrying InsufficientFunds       | is called with the refusal | HoldFunds is neither sent again nor dead-lettered                                          |
-      | UNAVAILABLE                               | is not called              | HoldFunds is retried with backoff up to its configured cap, then dead-lettered and alerted |
-      | INTERNAL                                  | is not called              | HoldFunds is dead-lettered and an alert is raised                                          |
+      | answer                              | callback                   | outcome                                                                              |
+      | refused, carrying InsufficientFunds | is called with the refusal | HoldFunds is neither sent again nor dead-lettered                                    |
+      | UNAVAILABLE                         | is not called              | HoldFunds is sent again under the same command_id until it is answered               |
+      | INTERNAL, as its own bug            | is not called              | HoldFunds is sent again under the same command_id until it is answered               |
+
+  @policy_refusal @expected_sequence
+  @C-1489
+  Scenario Outline: A command that expected a sequence its target has moved past comes back to the handler that sent it
+    # Decision 14.196: the handler decided on what it knew of the target.
+    # Only it can say what the command should be now, so the coordinator
+    # never raises the number and tries again for it.
+    Given <handler> sends HoldFunds to wallet "p-1" on BuyInStarted, expecting wallet "p-1" to be at sequence 4
+    And wallet "p-1"'s HoldFunds takes a stale expected sequence as a mismatch
+    And wallet "p-1" is at sequence 6
+    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    Then wallet "p-1" records nothing, and its business code is not called
+    And <handler>'s HandleRefusal is called once, told that the target has moved, expected 4 and found 6, with no refusal
+    And HoldFunds is neither sent again with that expected sequence nor dead-lettered
+    And the outputs HandleRefusal answers are sent as an answer to any refusal
+
+    Examples:
+      | handler                                 |
+      | the policy "BuyInToWallet"              |
+      | a process manager "BuyIns"              |
+      | a reactor "BuyInDesk"                   |
+
+  @policy_refusal @expected_sequence
+  @C-1490
+  Scenario Outline: A handler's expected sequence is judged by the command's own conflict mode
+    # Decision 14.196: the command's type already says how a stale number
+    # is judged; who stated it changes nothing.
+    Given "BuyInToWallet" sends HoldFunds to wallet "p-1" expecting it to be at sequence 4, and HoldFunds declares <mode>
+    And <since>
+    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    Then <outcome>
+
+    Examples:
+      | mode              | since                                                                      | outcome                                                                       |
+      | STRICT            | wallet "p-1" is at sequence 4                                              | wallet "p-1" decides on HoldFunds                                             |
+      | AGGREGATE_HANDLES | wallet "p-1" recorded a deposit at sequence 4                              | wallet "p-1" decides on HoldFunds, handed the deposit as what it has not seen |
+      | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that commutes with the hold   | wallet "p-1" records the hold                                                 |
+      | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that does not commute with it | "BuyInToWallet"'s HandleRefusal is told that the target has moved             |
+
+  @policy_refusal @expected_sequence
+  @C-1491
+  Scenario: A command already applied is answered as applied, though its target has moved since
+    # Decision 14.196: the id is looked up before the number is judged, or
+    # a command run again after a crash would be told of its own effect.
+    Given "BuyInToWallet" sent HoldFunds to wallet "p-1" expecting sequence 4, and wallet "p-1" applied it and is now at sequence 5
+    And "BuyInToWallet"'s coordinator crashed before the BuyInStarted event counted as handled
+    When the coordinator is handed the BuyInStarted event again
+    Then wallet "p-1" answers HoldFunds DUPLICATE, and records nothing more
+    And "BuyInToWallet"'s HandleRefusal is not called
+
+  @policy_refusal @expected_sequence
+  @C-1492
+  Scenario Outline: A late copy of a refused command is accepted only if it stated no expected sequence
+    # Decision 14.196, the risk accepted and documented: a refusal records
+    # nothing, so nothing stops a copy delayed on the way once the target
+    # could accept it. A stated number does; a command should state one
+    # where its handler can.
+    Given wallet "p-1" at sequence 4 refused "BuyInToWallet"'s HoldFunds, which <stated>
+    And wallet "p-1" has since recorded a deposit that would cover it
+    When a copy of that HoldFunds, delayed on the way, reaches wallet "p-1"
+    Then <outcome>
+
+    Examples:
+      | stated                                      | outcome                                                           |
+      | expected sequence 4, HoldFunds being STRICT | it is answered that the target has moved, and nothing is recorded |
+      | stated no expected sequence                 | wallet "p-1" decides on it, and may record the hold               |
+
+  @policy_refusal @expected_sequence
+  @C-1493
+  Scenario: An expected sequence stated for a fact is the handler's bug
+    # Decision 14.196: a fact is never refused, so there is nothing a
+    # number could make its destination do.
+    Given "BuyInToWallet" answers BuyInStarted with a fact for wallet "p-1" that states an expected sequence
+    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    Then nothing is sent to wallet "p-1"
+    And the BuyInStarted trigger is dead-lettered as rejected_events, an alert is raised, and "BuyInToWallet"'s failure setting applies
 
   @policy_refusal
   @C-0618
@@ -103,7 +198,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     Given "BuyInToWallet" is written by hand and its router has no refusal callback
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
-    Then "BuyInToWallet"'s ReactToRefusal fails INTERNAL with reason ANGZARR_REASON_NO_REFUSAL_HANDLER, naming command_type HoldFunds
+    Then "BuyInToWallet"'s HandleRefusal fails INTERNAL with reason ANGZARR_REASON_NO_REFUSAL_HANDLER, naming command_type HoldFunds
     And the policy step is dead-lettered and alerted at the policy
     And nothing is recorded in "buy-in" or "wallet"
 
@@ -131,13 +226,12 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
 
   @policy_refusal
   @C-1076
-  Scenario: A ReactToRefusal output with no payload is the policy's bug, handled by its failure setting
+  Scenario: A HandleRefusal output with no payload is the policy's bug, handled by its failure setting
     # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
     # C-0978 and C-1068): the source's router answers the fact as one no
-    # handler takes, and the trigger follows the policy's failure setting,
-    # as far as the outbox write lets it (decision 14.163). C-0982
-    # (retried, never dead-lettered) is retired.
-    Given "BuyInToWallet"'s ReactToRefusal answers a fact output with no payload for "buy-in"
+    # handler takes, and the trigger follows the policy's failure setting
+    # (decision 14.163). C-0982 (retried, never dead-lettered) is retired.
+    Given "BuyInToWallet"'s HandleRefusal answers a fact output with no payload for "buy-in"
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then recording that fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
@@ -159,16 +253,17 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
 
   @policy_refusal @process_manager
   @C-1062
-  Scenario: A process manager's answer to a refusal is recorded as its answer to an event is: its own events, its state and its outputs, in one write
-    # The owner's ruling Q3, 2026-12-09: no fact to its own stream; its
-    # outputs go through its transactional outbox. The refusal is recorded
-    # through the one pipeline its events take (decision 14.168).
+  Scenario: A process manager's answer to a refusal is recorded as its answer to an event is: its own events, its state and its outputs
+    # The owner's ruling Q3, 2026-12-09: no fact to its own stream. The
+    # refusal is recorded through the one pipeline its events take
+    # (decision 14.168), and its outputs are taken as any of its outputs
+    # are (decision 14.194).
     Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" and the fact RecordBackorder to "order"
     And "Fulfillment" answers a refusal of ReserveStock with a FulfillmentStalled event and an RecordBackorder fact for "order" "order-1"
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000026"
-    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000026" holds FulfillmentStalled, written in one write with the RecordBackorder output
-    And "order" "order-1" records RecordBackorder, its provenance produced by "Fulfillment"
+    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000026" holds FulfillmentStalled
+    And "order" "order-1" records RecordBackorder once, its provenance produced by "Fulfillment"
     And FulfillmentStalled's cause is the OrderPlaced event that caused the refused ReserveStock
 
   @policy_refusal @process_manager
@@ -187,36 +282,37 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
 
   @policy_refusal
   @C-0984
-  Scenario: A command handler's typed refusal reaches the policy's ReactToRefusal whole, and carries no text
+  Scenario: A command handler's typed refusal reaches the policy's HandleRefusal whole, and carries no text
     Given wallet "p-1" has 120 available and is asked to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then wallet "p-1" answers HoldFunds refused, carrying InsufficientFunds with available 120 and requested 500
-    And "BuyInToWallet"'s ReactToRefusal receives a refusal that unpacks to InsufficientFunds with available 120 and requested 500
+    And "BuyInToWallet"'s HandleRefusal receives a refusal that unpacks to InsufficientFunds with available 120 and requested 500
     And the refusal carries no text
 
   @policy_refusal
   @error_keys
   @C-0674
-  Scenario: A target command that lists no refusal cannot refuse, so nothing reaches ReactToRefusal
+  Scenario: A target command that lists no refusal cannot refuse, so nothing reaches HandleRefusal
     # Decision 14.95: typed refusals only. A command whose refuses names
     # nothing cannot refuse; the handler's rejection under its own untyped
-    # key is a bug, ANGZARR_REASON_UNHANDLED_HANDLER_ERROR.
+    # key is a bug, ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, the target's,
+    # which a fix may mend, so the command waits for it (decision 14.195).
     Given the "wallet" aggregate's CloseHold lists no refusal
     And a policy "BuyInToWallet" that builds CloseHold from BuyInCancelled
     And wallet "p-1"'s CloseHold handler fails with its own key ACCOUNT_CLOSED and arg wallet "p-1"
     When "buy-in" records BuyInCancelled for wallet "p-1"
     Then CloseHold is answered INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause ACCOUNT_CLOSED and cause.wallet "p-1"
-    And "BuyInToWallet"'s ReactToRefusal is not called
-    And the CloseHold command is dead-lettered and alerted
+    And "BuyInToWallet"'s HandleRefusal is not called
+    And an alert is raised, and the CloseHold command is sent again until wallet "p-1" answers it
 
   @policy_refusal
   @C-0835
-  Scenario: A reaction refused as not forked in its edition never reaches ReactToRefusal
+  Scenario: A reaction refused as not forked in its edition never reaches HandleRefusal, and waits for the fork
     # docs/design/edition-meta-events.md §2: the framework's key, a status,
-    # not a typed refusal, so it is a failed delivery (decision 14.107).
+    # not a typed refusal; the stream may yet be forked, so the command is
+    # sent again until it is (decisions 14.107 and 14.195).
     Given "buy-in" root "0192a6b0-0000-7000-8000-000000000024" is forked in edition "what-if" and wallet "p-1" is not
     When "buy-in" records BuyInStarted for 500 from wallet "p-1" in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000024"
     Then HoldFunds fails FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream wallet "p-1" in edition "what-if" and edition "what-if"
-    And "BuyInToWallet"'s ReactToRefusal is not called
-    And the HoldFunds command is dead-lettered with that reason and alerted
-    And nothing is recorded in "buy-in" or "wallet"
+    And "BuyInToWallet"'s HandleRefusal is not called, and nothing is recorded in "buy-in" or "wallet"
+    And once wallet "p-1" is forked in edition "what-if", it decides on HoldFunds once

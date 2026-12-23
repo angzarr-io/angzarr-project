@@ -358,16 +358,18 @@ Feature: Processed state, and a purge that erases its stream and spends its root
   @C-1445
   Scenario Outline: Asking before a purge shows what it would leave undelivered, and changes nothing
     # Decision 14.191: the purge waits for nothing, so the operator looks
-    # first; an empty answer is no error (decision 14.182).
+    # first; an empty answer is no error (decision 14.182). Only a message
+    # outbox holds messages not yet sent (decision 14.194).
     Given order "order-2" was never purged, and its events caused <undelivered>
     When the operator asks what the purge of order "order-2" reached
     Then the answer names no purge event, and <answer>
     And order "order-2" is unchanged, and nothing is sent or held for the asking
 
     Examples:
-      | undelivered                                             | answer                                                     |
-      | nothing that is still undelivered                       | nothing reached                                            |
-      | a "ReserveStock" command not yet sent and a dead letter | the unsent command and the dead letter, each with its cause |
+      | undelivered                                                            | answer                                                      |
+      | nothing that is still undelivered                                      | nothing reached                                             |
+      | a dead letter, its handler sending directly                            | the dead letter, with its cause                             |
+      | a "ReserveStock" command waiting in a message outbox and a dead letter | the unsent command and the dead letter, each with its cause |
 
   @C-1464
   Scenario: A step running when its stream is purged leaves nothing, and its handler is handed the purge event
@@ -424,7 +426,7 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     And order "order-1" is forked into edition "what-if" at sequence 2 and into edition "audit" at sequence 4
     And edition "audit" <state>
     When order "order-1" in main is purged
-    Then the purge is refused FAILED_PRECONDITION, naming edition "what-if" at sequence 2 and edition "audit" at sequence 4
+    Then the purge is refused FAILED_PRECONDITION with reason ANGZARR_REASON_PURGE_EDITIONS_EXIST, naming edition "what-if" at sequence 2 and edition "audit" at sequence 4
     And order "order-1" still holds its events at sequences 0 to 5
     And no handler is handed a purge event
 

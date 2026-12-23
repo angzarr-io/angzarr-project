@@ -48,7 +48,7 @@ Feature: Recording facts
   @C-0974
   Scenario: A produced fact's events carry the event that caused it as their cause
     # A policy's fact for its destination (decision 14.69), and the refusal
-    # fact a policy's ReactToRefusal answers, are both produced facts.
+    # fact a policy's HandleRefusal answers, are both produced facts.
     When a policy "shipping-to-order" records a RecordShipmentDispatch fact on "order" root "order-1", caused by the event at sequence 4 of shipping "ship-1"
     Then the fact is recorded at the order's next sequence
     And its events record the fact cause: the fact's derived fact_id, and the produced provenance naming that event, "shipping-to-order" and the causation depth
@@ -81,8 +81,8 @@ Feature: Recording facts
     And the failure is logged with the stream, the fact's type and its fact_id
 
     Examples:
-      | trouble                                                                | status      |
-      | the "order" business process cannot be reached                         | UNAVAILABLE |
+      | trouble                                                                    | status      |
+      | the "order" business process cannot be reached                             | UNAVAILABLE |
       | the "order" business process answers every RecordShipmentDispatch INTERNAL | INTERNAL    |
 
   @C-1069
@@ -96,8 +96,8 @@ Feature: Recording facts
     And the "order" aggregate still has 3 events
 
     Examples:
-      | input                            |
-      | an AddItem command through Handle |
+      | input                                        |
+      | an AddItem command through Handle            |
       | a RecordShipmentDispatch fact through Record |
 
   @C-0976

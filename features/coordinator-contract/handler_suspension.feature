@@ -67,13 +67,13 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
 
   @handler_suspension
   @C-1179
-  Scenario: A step in flight when a suspension lands finishes, atomically
+  Scenario: A step in flight when a suspension lands finishes, whole
     # A cancelled step would only run again at the resume, and its business
-    # code may already have acted; it lands whole, or not at all.
+    # code may already have acted.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose step on the OrderPlaced event of order "order-1" is running
     And order "order-1" recorded OrderConfirmed after OrderPlaced
     When an operator suspends "OrderToInventory" at order "order-1"
-    Then the step on OrderPlaced finishes, its outputs and its position past OrderPlaced written together
+    Then the step on OrderPlaced finishes, its outputs taken and its position past OrderPlaced
     And the suspension is answered only once that step has finished
     And the OrderConfirmed event is not handed to "OrderToInventory" while the suspension holds
 
@@ -89,9 +89,9 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And "OrderSummary" is still suspended at order "order-1", and OrderConfirmed is not handed to it
 
     Examples:
-      | action                                     | outcome                                                                  |
-      | the letter is replayed                     | the replay is recorded PENDING, and nothing is delivered to "OrderSummary" |
-      | the letter is deleted                      | the letter is deleted and the stream is no longer parked                  |
+      | action                 | outcome                                                                    |
+      | the letter is replayed | the replay is recorded PENDING, and nothing is delivered to "OrderSummary" |
+      | the letter is deleted  | the letter is deleted and the stream is no longer parked                   |
 
   @handler_suspension
   @C-1181
@@ -127,9 +127,9 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     Then the operation fails <status> with reason <reason>
 
     Examples:
-      | command                                                     | status              | reason                                  |
-      | resumes the suspension of "OrderSummary" at order "order-1"  | NOT_FOUND           | ANGZARR_REASON_SUSPENSION_NOT_FOUND     |
-      | suspends "OrderSummary" at aggregate "payment"               | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD  |
+      | command                                                     | status              | reason                                 |
+      | resumes the suspension of "OrderSummary" at order "order-1" | NOT_FOUND           | ANGZARR_REASON_SUSPENSION_NOT_FOUND    |
+      | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
   @handler_suspension
   @C-1209

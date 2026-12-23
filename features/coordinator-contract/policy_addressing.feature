@@ -128,12 +128,12 @@ Feature: Who a policy's output addresses, and the identity it carries
 
     Examples:
       | arm     | book           | field              | value                                                                          |
-      | command | CommandBook    | cover              | aggregate "inventory", root "inv-7", the trigger's edition                        |
+      | command | CommandBook    | cover              | aggregate "inventory", root "inv-7", the trigger's edition                     |
       | command | CommandBook    | command_id         | the reaction id derived from (the OrderPlaced EventRef, "OrderToInventory", 0) |
       | command | CommandBook    | correlation_id     | "0192a6b0-0000-7000-8000-000000000049"                                         |
       | command | CommandBook    | produced causation | the EventRef of "order" "order-1" sequence 3                                   |
       | command | CommandBook    | produced component | "OrderToInventory"                                                             |
-      | command | CommandBook    | provenance         | produced, with no Handling                                                     |
+      | command | CommandBook    | provenance         | produced, with no expected sequence, the Output stating none                   |
       | fact    | reference book | fact_id            | the reaction id derived from (the OrderPlaced EventRef, "OrderToInventory", 0) |
       | fact    | reference book | produced component | "OrderToInventory"                                                             |
 

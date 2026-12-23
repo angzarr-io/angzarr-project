@@ -90,7 +90,7 @@ Feature: Edition propagation across cross-aggregate emissions
 
   @C-0608
   Scenario: A policy's refusal callback outputs carry their trigger's edition
-    # ReactToRefusal's outputs are stamped as React's (decision 14.140):
+    # HandleRefusal's outputs are stamped as React's (decision 14.140):
     # the trigger's edition included.
     Given a policy "OrderToInventory" translating from "order" to "inventory"
     And the policy answers a refusal of ReserveStock with an order fact RecordReservationRefusal for the trigger's root
@@ -114,9 +114,9 @@ Feature: Edition propagation across cross-aggregate emissions
     Then <outcome>
 
     Examples:
-      | edition   | outcome                                                                                                              |
-      | unset     | an ItemAdded event is persisted at sequence 2                                                                        |
-      | ""        | the command fails INVALID_ARGUMENT and nothing is persisted                                                          |
+      | edition   | outcome                                                                                                                       |
+      | unset     | an ItemAdded event is persisted at sequence 2                                                                                 |
+      | ""        | the command fails INVALID_ARGUMENT and nothing is persisted                                                                   |
       | "angzarr" | the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "order-1", edition "angzarr" |
 
   @C-1058

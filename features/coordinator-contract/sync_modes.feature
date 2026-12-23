@@ -31,10 +31,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   nothing twice.
   No mode waits for reactions (decision 2.1): no answer carries a
   policy's or a process manager's outcome, and their failure never fails
-  the call. A distributed coordinator runs them asynchronously; an
-  embedded runtime run sync inline, its bus driven by the caller's call,
-  runs them before the call returns and answers the same (decision
-  14.171; delivery_configurations.feature).
+  the call. No runtime promises a caller that they have run, or have not,
+  when its call returns (decision 14.198;
+  delivery_configurations.feature).
 
   Background:
     Given an "order" aggregate that accepts CreateOrder, and whose CancelOrder names the refusal OrderUnknown, refused for an unknown order
@@ -184,9 +183,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And "OrderSummary" is handed nothing
 
     Examples:
-      | state                                         |
-      | order "order-1" is parked for "OrderSummary"  |
-      | "OrderSummary" is halted                      |
+      | state                                          |
+      | order "order-1" is parked for "OrderSummary"   |
+      | "OrderSummary" is halted                       |
       | "OrderSummary" is suspended on order "order-1" |
 
   @C-1459
