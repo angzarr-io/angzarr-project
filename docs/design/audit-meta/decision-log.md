@@ -11394,13 +11394,16 @@ outbox) track delivery and angzarr tracks delivery for *inbound* messages".
   output's Cover.
 - Why: the same business code runs over an in-process bus and over one that
   crosses processes, the difference being the host's composition alone.
+- **Refusals.** The owner, the same day: "refusal flows as a *grpc*
+  callback, message, not through the buses, so it handles faster". It is
+  what the contract has: `Handle` answers the refusal, and `ReactToRefusal`
+  hands it to the sender.
 - Not a sender that follows its message to delivery, because the receiver
   already tracks what it has taken in, by its position.
 - **OPEN:** the pages that have the sender's coordinator hold, retry or park
   on an undelivered output (`policies.md` §2, §4 and §5,
   `process-managers.md` §6, `command-handling.md` §3, `bus-interface.md` §5
-  and §6) are to be conformed once the bus's contract is ruled: how a
-  refusal comes back to its sender, and what the bus does with a message it
-  gives up on.
+  and §6) are to be conformed once it is ruled what the bus does with a
+  message it gives up on.
 - Consequences in the spec: `handler-contract.md` §2.1, `authority.md` §2.
   No wire change, no key, no scenario.

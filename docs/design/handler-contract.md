@@ -81,6 +81,15 @@ host composed, routes it to the appropriate handler. Business code never
 learns which handler, process or transport that is, and never tracks the
 delivery.
 
+**A refusal comes straight back, never through the bus** (decision
+14.193), so its sender handles it as soon as it is known. It is the answer
+to the destination's `Handle`, and what delivered the command hands it to
+the sender by its `ReactToRefusal` call, or, for a process manager, as the
+fact its coordinator records ([policies.md](policies.md) §3;
+[process-managers.md](process-managers.md) §5). In one process the same two
+calls are made without gRPC. It is no event: nothing subscribes to it, and
+it has no position.
+
 ## 3. Two verbs
 
 An aggregate has two calls, one per input kind (decision 14.121):
