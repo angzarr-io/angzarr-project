@@ -214,15 +214,15 @@ handling up to it. A transport that needs a caught-up moment of its own
    drain, SQS has nothing to release.
 4. *Return the totals.*
 
-**A normal stop of the runtime** (decision 14.199) finishes what it can.
-The host gives a time, and zero is allowed. In this order:
+**A normal stop of the runtime** (BUS-RUN-002). The host gives a time, and
+zero is allowed. In this order:
 
 1. No more calls from outside are taken; the event handlers' own commands
    and facts still are.
 2. The event handlers go on with what is queued, and with what that causes,
    until nothing is left or the time is up. A held stream is tried again
    on its usual delay.
-3. Then each step running finishes, the handlers stop, and the aggregates
+3. Then each step still running is cut off, the handlers stop, and the aggregates
    after them. Last, every stream still waiting its turn, an event
    committed meanwhile included, is given the waiting mark "unfinished"
    (event-receivers.md §1.2), before the stores close: the next start
@@ -330,8 +330,8 @@ waits for something to mend: 1 s at first, multiplied by 1.6, at most
 is no limit on how long: a failure worth retrying is one something outside
 may mend, and giving up is losing an event. The host may set one, in
 seconds ([command-handling.md](command-handling.md) §3), past which the
-failure follows the handler's failure setting (§6). An alert is raised
-once, when the wait begins.
+failure follows the handler's failure setting (§6). The alerts are
+BUS-STUCK-003's.
 
 ### 2.3 Degraded, undelivered, halted, suspended, disconnected
 

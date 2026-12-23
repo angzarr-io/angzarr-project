@@ -139,18 +139,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And the runtime's readiness is serving
     And the gauge of halted handlers counts "OrderSummary" as halted
 
-  @C-1196
-  Scenario: A dead serve rejoins, its handlers reporting no condition for it, the runtime still ready
-    # Decision 14.166: no condition says a handler is behind; the
-    # rejoined serve goes on with the streams its handlers had marked, and
-    # catches any other up when an event of it arrives.
-    Given a projector "OrderSummary" of aggregate "order"
-    And the bus serving it has ended on a failure of its transport
-    When the transport comes back
-    Then the serve has rejoined by itself and "OrderSummary" is handed what the transport delivers it
-    And while it was rejoining "OrderSummary" reported no condition and the runtime's readiness was serving
-    And the serve's failure was reported to the host and counted
-
   @C-1197
   Scenario: A missing descriptor drains the coordinator and never restarts it
     Given a coordinator whose business process has not answered Describe
@@ -176,25 +164,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And the command in flight is answered
 
   
-  @C-1504
-  Scenario: A stop finishes what it can, says what is left, and the next start goes on with it
-    # Decision 14.199: a stream that was only waiting its turn would
-    # otherwise wait for an event that may never come.
-    Given a runtime whose projector "OrderSummary" has events of many orders waiting their turn
-    When its host asks it to stop, with less time than "OrderSummary" needs
-    Then "OrderSummary" has handled what it could in that time, and the step it was in was finished
-    And the host is warned, for each order left, from which event it waits and why
-    When the runtime starts again
-    Then "OrderSummary" is handed the events that were left, each once, in each order's sequence, with no later event needed
 
   
-  @C-1505
-  Scenario: A stop given no time still loses nothing it had queued
-    # Decision 14.199: zero is a host's choice, and costs time, not events.
-    Given a runtime whose projector "OrderSummary" has an event of an order waiting its turn
-    When its host asks it to stop at once
-    Then the host is warned of that order
-    And "OrderSummary" is handed the event at the next start
 
   
 
@@ -205,3 +176,24 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     When a command's write fails for the store's medium
     Then GetRuntimeReadiness answers unwritable
     And the watch has sent no condition first, then unwritable
+
+  @BUS-RUN-002
+  Rule: When its host stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, for the next start to go on with
+
+    A stop must end on time, and must not leave work that nobody knows of. Work
+    cut off is an interruption, not a failure: it raises no alert and is done
+    again at the next start.
+
+  @C-1504
+  Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
+    Given a runtime whose projector "OrderSummary" is handling an event of one order, and has events of many others waiting their turn
+    When its host asks it to stop <time>
+    Then "OrderSummary" has handled what it could in that time, and the step still running at its end is cut off
+    And the host is told, for each order left, from which event it waits and why, and no alert is raised
+    When the runtime starts again
+    Then "OrderSummary" is handed the events that were left, the one cut off among them, each order's in sequence, with no later event needed
+
+    Examples:
+      | time                                    |
+      | with less time than "OrderSummary" needs |
+      | at once                                 |

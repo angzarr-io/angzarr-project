@@ -1,11 +1,5 @@
 Feature: Catch-up - an event receiver catches a stream up when an event of it arrives
-  A start, a serve or a reconnect lists no stream: a receiver goes on with
-  the streams it was stopped on, which it marked when it stopped, and looks
-  for nothing else (decision 14.199), so a start costs the same whatever the
-  store holds.
-
-  A stream no new event arrives on stays behind until one does. The
-  coordinator that keeps the receiver's positions answers, when asked,
+  The coordinator that keeps the receiver's positions answers, when asked,
   which streams are behind and by how much, and catches them up on
   request; neither runs on its own. See docs/design/cross-process-delivery.md
   §4 and docs/design/readiness-admin.md §5 and §6.
@@ -14,46 +8,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Given a projector "OrderSummary" of aggregate "order"
     And order "0192a6b0-0000-7000-8000-000000000090" holds events at sequences 0 to 4
 
-  @catch_up
-  @C-1213
-  Scenario: A stream no event arrives on stays behind, and the diagnostic shows it
-    Given order "0192a6b0-0000-7000-8000-000000000090"'s events were all committed before "OrderSummary" was first started
-    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    And the coordinator has restarted, and no event of order "0192a6b0-0000-7000-8000-000000000090" has arrived since
-    When the operator asks which streams "OrderSummary" is behind on
-    Then the answer holds order "0192a6b0-0000-7000-8000-000000000090" at position 2, head 5, 3 events behind
-    And "OrderSummary" has been handed nothing of it
-
   # ---------------------------------------------------------------
   # A remote source (bus-interface.md §16.10)
   # ---------------------------------------------------------------
-
-  @catch_up @remote_source
-  @C-1451
-  Scenario: A handler in another process is fed as a local one is, from its own position
-    # Decision 14.186: one feed path, so an arriving event has a remote
-    # handler catch its stream up, in order, as it has a local one.
-    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
-    And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
-    When its stream is lost and restored, and the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" is recorded
-    Then "OrderArchive" is handed the events at sequences 3 to 5 of order "0192a6b0-0000-7000-8000-000000000090", each exactly once, in sequence order
-
-  @catch_up @remote_source
-  @C-1518
-  Scenario Outline: A handler in another process is told nothing, on connecting, of what was committed while it was away
-    # Decision 14.202: a stream that is opened sends what commits from then
-    # on. What stopped meanwhile waits for its next event, or an operator.
-    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
-    And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 4, its event at sequence 4 committed while the stream was lost
-    When the stream is restored
-    Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive"
-    When <later>
-    Then "OrderArchive" is handed the events of order "0192a6b0-0000-7000-8000-000000000090" from sequence 4 on, in sequence order
-
-    Examples:
-      | later                                                                                    |
-      | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5              |
-      | an operator asks for "OrderArchive" to be caught up on that order                         |
 
   @catch_up @remote_source
   @C-1452
@@ -84,55 +41,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | a position at sequence 7     | that order's events at sequences 0 to 2   |
       | a waiting mark               | no event of that order                    |
       | a position in edition "gone" | no edition "gone"                         |
-
-  # ---------------------------------------------------------------
-  # The waiting mark: what a start goes on with
-  # ---------------------------------------------------------------
-
-  @catch_up @waiting_mark
-  @C-1478
-  Scenario: A start looks at no stream but those its handlers were stopped on
-    # Decision 14.199: a start's cost must not grow with the store; an
-    # application over some 740,000 events outlasted its supervisor's
-    # limit.
-    Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
-    And "OrderSummary" was stopped by a failure on order "0192a6b0-0000-7000-8000-0000000000b5"
-    When the coordinator restarts
-    Then "OrderSummary" is handed the events of order "0192a6b0-0000-7000-8000-0000000000b5" it had not handled
-    And it is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
-    And the start listed no stream
-
-  @catch_up @waiting_mark
-  @C-1479
-  Scenario: An event committed just before a crash and never tried waits for its stream's next event or an operator
-    # Decision 14.199, the cost accepted: nothing is written while a
-    # handler keeps up, so nothing says this one was owed.
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 4
-    And the coordinator crashed after the event at sequence 4 was committed and before "OrderSummary" was handed it
-    When the coordinator restarts
-    Then "OrderSummary" is handed nothing
-    And the operator who asks which streams "OrderSummary" is behind on is answered order "0192a6b0-0000-7000-8000-000000000090", 1 event behind
-    And a catch-up asked for it hands "OrderSummary" the event at sequence 4
-
-  @catch_up
-  @C-1525
-  Scenario: An event another process committed over the same store waits for its stream's next event or an operator
-    # Decision 14.206, the cost accepted: nothing polls the store. One
-    # process owns a store's handlers; the others send it their commands.
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 4
-    When another process over the same store commits the event at sequence 4
-    Then "OrderSummary" is handed nothing
-    And the operator who asks which streams "OrderSummary" is behind on is answered order "0192a6b0-0000-7000-8000-000000000090", 1 event behind
-    When the event at sequence 5 is committed in the process that runs "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 4 and 5, in order, each once
-
-  @catch_up @waiting_mark
-  @C-1481
-  Scenario: A handler that keeps up leaves no record of waiting
-    # Decision 14.199: normal running pays nothing for the restart.
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
-    When the events at sequences 5 to 9 of it are recorded and "OrderSummary" handles each at its first attempt
-    Then nothing was recorded for "OrderSummary" on it but its position
 
   @catch_up @in_memory_view
   @C-1482
@@ -389,3 +297,59 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then an alert is raised at every try to send them that fails, once the order is stuck
     When the runtime is stopped and started, and the broker comes back
     Then the broker is sent the order's three events, once each, in sequence order
+
+  @BUS-RUN-001
+  Rule: When a handler starts or connects, nothing searches for events it missed: it goes on with the streams saved as waiting, and any other waits for its next event or a person
+
+    A search would load everything at the moment everything restarts. What a
+    broker still holds is already on its way, and is delivered.
+
+  @catch_up @waiting_mark
+  @C-1478
+  Scenario: A start looks at no stream but those saved as waiting
+    Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
+    And it handled every event of order "0192a6b0-0000-7000-8000-0000000000b6" at its first attempt, so nothing but its position is saved there
+    And it was stopped by a failure on order "0192a6b0-0000-7000-8000-0000000000b5", whose cause has passed
+    When the coordinator restarts
+    Then "OrderSummary" is handed the events of order "0192a6b0-0000-7000-8000-0000000000b5" it had not handled, and nothing of the other two
+    And the start listed no stream
+
+  @catch_up @waiting_mark
+  @C-1479
+  Scenario Outline: An event never tried waits for its stream's next event or a person
+    Given "OrderSummary" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
+    And <missed>
+    When the coordinator restarts
+    Then "OrderSummary" is handed nothing
+    And the operator who asks which streams "OrderSummary" is behind on is answered that order, <behind>
+    When <later>
+    Then "OrderSummary" is handed every event of it that it had not handled, in order
+
+    Examples:
+      | processed                       | missed                                                                                        | behind          | later                                                      |
+      | the events at sequences 0 to 3  | the coordinator crashed after the event at sequence 4 was committed and before handing it on  | 1 event behind  | the operator asks for "OrderSummary" to be caught up on it |
+      | the events at sequences 0 to 3  | another process over the same store committed the event at sequence 4                         | 1 event behind  | the event at sequence 5 of it is committed here            |
+      | nothing                         | it was added after all of the events were committed                                           | 5 events behind | the event at sequence 5 of it is committed here            |
+
+  @catch_up @remote_source
+  @C-1518
+  Scenario Outline: A handler in another process is told nothing, on connecting, of what was committed while it was away
+    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
+    And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while the stream was lost
+    When the stream is restored
+    Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive"
+    When <later>
+    Then "OrderArchive" is handed the events of order "0192a6b0-0000-7000-8000-000000000090" from sequence 3 on, each once, in sequence order
+
+    Examples:
+      | later                                                                                    |
+      | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5              |
+      | an operator asks for "OrderArchive" to be caught up on that order                         |
+
+  @catch_up
+  @C-1532
+  Scenario: A handler that comes back is given the events its broker still holds
+    Given events reach "OrderSummary" over a broker
+    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while "OrderSummary" was away and held by the broker
+    When "OrderSummary" connects again
+    Then it is handed the events at sequences 3 and 4 of it, each once, in sequence order, with no later event committed

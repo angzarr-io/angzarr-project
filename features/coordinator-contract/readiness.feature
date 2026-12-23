@@ -8,8 +8,7 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   degraded (unreplayed letters it failed on as the receiver, or a stream
   held, a parked one among them), undelivered
   (unreplayed letters for commands or facts it sent) and halted (every
-  stream stopped until its letters are cleared), or disconnected (it runs in
-  another process and its connection is down; decision 14.203), with its
+  stream stopped until its letters are cleared), or disconnected, with its
   unreplayed letters, its undelivered outputs and its held streams. None
   hides another. A letter stops counting once a replay of it lands or it is
   deleted. A sender's letter is never the aggregate's. A held stream names
@@ -195,24 +194,31 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
     Then "OrderSummary" reports degraded, halted and suspended
     And order "0192a6b0-0000-7000-8000-0000000000a4" is among its suspended streams and not among its held streams
 
+  @BUS-RUN-003
+  Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, unless the handler's credential is refused
+
+    No host has to write the loop. A refused credential would only be refused
+    again; it is told to the host and alerted, once.
+
   @readiness @remote_source
   @C-1523
-  Scenario: A handler in another process whose connection drops is connected again, and says so until it is
-    # Decision 14.203: the runtime reconnects, so no host writes the loop,
-    # and a handler that hears nothing does not look like one that is idle.
-    Given a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order", and connected to it
+  Scenario Outline: A dropped connection is made again, and is reported until it is
+    Given <handler>, connected
     When the connection drops, and cannot be made for a while
-    Then "OrderArchive" reports disconnected and not degraded, and holds no stream
-    And its runtime tries again with a growing delay, its host doing nothing
-    When the coordinator can be reached again
-    Then "OrderArchive" is connected, and reports no condition
-    And it is handed the next event recorded for an order
+    Then its runtime tries again with a growing delay, its host doing nothing
+    And <reported>, and the handler is not degraded and holds no stream
+    When the connection can be made again
+    Then the handler is connected, reports no condition, and is handed the next event recorded for an order
+
+    Examples:
+      | handler                                                                                                          | reported                                                                      |
+      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order"    | it reports disconnected                                                       |
+      | a projector "OrderSummary" of aggregate "order" fed by a broker                                                  | the failure is told to the host and counted, the runtime's readiness serving |
 
   @readiness @remote_source
   @C-1524
   Scenario: A handler whose credential is refused stops asking
-    # Decision 14.203: the same credential would be refused again.
     Given a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order"
     When its connection is refused for its credential
-    Then an alert is raised, and its runtime does not try again
+    Then the host is told and an alert is raised, once, and its runtime does not try again
     And "OrderArchive" reports disconnected until it is started with a credential that is accepted
