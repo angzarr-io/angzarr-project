@@ -103,25 +103,19 @@ This is the "claim check" pattern, handled automatically by `OffloadingEventBus`
 
 ---
 
-## Dead Letter Queues
+## Redelivery Limits
 
-Configure DLQs for failed messages:
+Give a handler's queue no redrive policy, or a `maxReceiveCount` above any store outage you mean to survive:
 
 ```yaml
 # CloudFormation/Terraform
-PlayerProjectorDLQ:
-  Type: AWS::SQS::Queue
-  Properties:
-    QueueName: player-projector-dlq
-
 PlayerProjectorQueue:
   Type: AWS::SQS::Queue
   Properties:
     QueueName: player-projector-queue
-    RedrivePolicy:
-      deadLetterTargetArn: !GetAtt PlayerProjectorDLQ.Arn
-      maxReceiveCount: 5
 ```
+
+The broker redelivers only what angzarr could not take, chiefly while a handler's own store cannot be written; a limit would drop an event no handler failed on. Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
 
 ---
 

@@ -94,7 +94,7 @@ The callback takes the refused command (its target's command choice) and the ref
 
 The coordinator checks, addresses and stamps these outputs as `React`'s (the trigger's edition and correlation, produced provenance naming the trigger), but derives each one's id from the refused command's id rather than the trigger, so a compensation never shares an id with a `React` output and is never answered as a duplicate. It sends them the same way. A fact is never refused, so a compensation sent as a fact never loops; a command a refusal answer sends may itself be refused, and comes back the same way. A policy's facts for its destination are never refused at all, so only its commands come back this way. Besides a business rejection, `HandleRefusal` is told one thing more: that a command which stated the sequence it expected found the target moved (decision 14.196). A destination's bug or absence never reaches it: the message is sent again until it is answered. There is no compensation side channel.
 
-A command whose `refuses` names nothing cannot refuse, so every command a policy sends has a path by construction (decision 14.99). A generated policy whose target has a command that can refuse has its one callback, required. A hand-written policy whose router has no callback answers `ANGZARR_REASON_NO_REFUSAL_HANDLER`, dead-lettered and alerted. The rules are `docs/design/policies.md` §3 and §4; see also [Error Recovery](/operations/error-recovery#policy-refusals).
+A command whose `refuses` names nothing cannot refuse, but its target may still have moved, so every generated policy that sends a command has its one callback, required, and every command it sends has a path by construction (decisions 14.99 and 14.196). A hand-written policy whose router has no callback answers `ANGZARR_REASON_NO_REFUSAL_HANDLER`, dead-lettered and alerted. The rules are `docs/design/policies.md` §3 and §4; see also [Error Recovery](/operations/error-recovery#policy-refusals).
 
 ---
 
@@ -117,9 +117,9 @@ A redelivered trigger therefore yields the same ids, and the destination dedupli
 ```protobuf file=proto/io/angzarr/v1/types.proto region=command_page
 ```
 
-A reaction carries no `Handling`, which exists only in a client's provenance. A policy that knows where its destination stood may state it on a command it sends (`Output.expected_sequence`), and the command's own conflict mode judges it; with none, the destination appends at the head it loaded, like any input (`docs/design/pipeline.md` §1 and §10). The destination's own command handler is the business guard: if the command no longer makes sense for the current state, it refuses it, and the refusal comes back as above.
+A reaction carries no `Handling`, which exists only in a client's provenance. An event handler that reacts to an event of the very stream it commands may state the sequence it expects there (`Output.expected_sequence`), and the command's own conflict mode judges it: a reactor or a process manager, since a policy may not command its trigger's own stream. With none, the destination appends at the head it loaded, like any input (`docs/design/pipeline.md` §1 and §10). The destination's own command handler is the business guard: if the command no longer makes sense for the current state, it refuses it, and the refusal comes back as above.
 
-Policies never load target state or sequences: the coordinator invokes a policy with its one trigger event only. In an edition, every stream a policy reaches must already be forked there: a reaction to an unforked stream is refused `ANGZARR_REASON_EDITION_NOT_FORKED` and dead-lettered (decision 14.107).
+Policies never load target state or sequences: the coordinator invokes a policy with its one trigger event only. In an edition, every stream a policy reaches must already be forked there: a reaction to an unforked stream is refused `ANGZARR_REASON_EDITION_NOT_FORKED` and sent again until the stream is forked, or dead-lettered at a time limit its host set (decisions 14.107 and 14.195).
 
 ---
 

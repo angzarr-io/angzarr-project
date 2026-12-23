@@ -83,23 +83,15 @@ subscription:
   ack_deadline_seconds: 60
   message_retention_duration: 604800s  # 7 days
   enable_message_ordering: true
-  dead_letter_policy:
-    dead_letter_topic: angzarr-dlq
-    max_delivery_attempts: 5
 ```
 
 ---
 
-## Dead Letter Handling
+## Redelivery Limits
 
-Failed messages route to a dead letter topic:
+Give the subscription no dead letter policy: without one, Pub/Sub redelivers until the message is acknowledged. The broker redelivers only what angzarr could not take, chiefly while a handler's own store cannot be written; a limit would drop an event no handler failed on. Where one must be set, set it above any store outage you mean to survive.
 
-```mermaid
-flowchart LR
-    T["angzarr-dlq (topic)"] --> S["dlq-monitor (subscription)"]
-```
-
-Monitor via Cloud Console or subscribe programmatically.
+Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
 
 ---
 
@@ -109,14 +101,11 @@ Monitor via Cloud Console or subscribe programmatically.
 # Create topics
 gcloud pubsub topics create angzarr-events-player
 gcloud pubsub topics create angzarr-events-hand
-gcloud pubsub topics create angzarr-dlq
 
 # Create subscriptions
 gcloud pubsub subscriptions create player-projector \
   --topic=angzarr-events-player \
-  --enable-message-ordering \
-  --dead-letter-topic=angzarr-dlq \
-  --max-delivery-attempts=5
+  --enable-message-ordering
 ```
 
 ---

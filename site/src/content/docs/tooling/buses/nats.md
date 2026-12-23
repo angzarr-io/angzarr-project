@@ -114,9 +114,11 @@ nats consumer add angzarr-events player-projector \
   --filter "angzarr.events.player.>" \
   --ack explicit \
   --deliver all \
-  --max-deliver 5 \
+  --max-deliver=-1 \
   --replay instant
 ```
+
+**No redelivery limit** (`--max-deliver=-1`). The broker redelivers only what angzarr could not take, chiefly while a handler's own store cannot be written; a limit would drop an event no handler failed on. Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's.
 
 ---
 

@@ -13,7 +13,6 @@ AMQP via RabbitMQ is the **production default** for distributed deployments. Mat
 | **Durable queues** | Messages survive broker restarts |
 | **Flexible routing** | Topic exchanges, headers, fanout |
 | **Management UI** | Built-in web console |
-| **Dead letter queues** | Automatic failure handling |
 
 ---
 
@@ -74,27 +73,15 @@ queues:
     durable: true
     auto_delete: false
     exclusive: false
-    arguments:
-      x-dead-letter-exchange: angzarr.dlx
 ```
 
 ---
 
-## Dead Letter Handling
+## Redelivery Limits
 
-Failed messages route to a dead letter exchange:
+Give a handler's queue no dead letter exchange, and a `delivery-limit` (a quorum queue has one by default) above any store outage you mean to survive. The broker redelivers only what angzarr could not take, chiefly while a handler's own store cannot be written; a limit would drop an event no handler failed on.
 
-```mermaid
-flowchart LR
-    DLX["angzarr.dlx<br/>(fanout)"] --> DLQ["angzarr.dlq<br/>(queue)"]
-```
-
-Monitor the DLQ for processing failures:
-
-```bash
-# Check DLQ depth
-rabbitmqctl list_queues name messages | grep dlq
-```
+Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
 
 ---
 

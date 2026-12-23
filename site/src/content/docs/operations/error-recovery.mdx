@@ -68,8 +68,8 @@ Every status belongs to one of four classes (decision 14.37). The authoritative 
 | Class | Statuses | What happens |
 |-------|----------|--------------|
 | Business, fatal | `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `OUT_OF_RANGE`, `PERMISSION_DENIED` | Final, never retried. A refused policy command reaches the policy's `HandleRefusal`. |
-| Business, immediate return | `ABORTED` ("re-read and re-decide"), the coordinator's alone | Returned at once to an outside caller, who re-reads and decides again. Never a policy's `HandleRefusal`. |
-| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried: dead-lettered and alerted at once. Never a policy's `HandleRefusal`. |
+| Business, immediate return | `ABORTED` ("re-read and re-decide"), the coordinator's alone | Returned at once to an outside caller, who re-reads and decides again. An event handler's lost race is sent again; its command whose expected sequence no longer holds comes back to its refusal callback, as "the target has moved" (decision 14.196). |
+| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried: dead-lettered and alerted at once. But a command or fact an event handler sent, which its destination's own bug fails, is sent again without limit unless the host set one: a new build may mend it (decision 14.195). Never a policy's `HandleRefusal`. |
 | Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter: a `HandleAsync` command up to the retry cap, then dead-lettered and alerted; an event handler's own step, and what it sent, for as long as its host lets it, by default without end (decision 14.195). Never a policy's `HandleRefusal`. |
 
 The backoff's scale and jitter factor, the retry cap and an event handler's time limit (seconds; -1, the default, is none) are coordinator configuration. While something waits, one alert has been raised and the handler reports `DEGRADED`, naming the stream. Bugs, destinations that stay unreachable and anything past a limit are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
@@ -134,7 +134,7 @@ Every dead letter records exactly one why (`AngzarrDeadLetter.why`, decisions 14
 
 | Scenario | Result |
 |----------|--------|
-| A fatal bug (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) | Dead-lettered and alerted at once |
+| A fatal bug (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) | Dead-lettered and alerted at once, but for a command or fact an event handler sent, which is sent again until its destination is mended, and dead-lettered only at a time limit the host set |
 | A retryable bug that reaches the retry cap (a `HandleAsync` command) or the host's time limit (an event handler) | Dead-lettered and alerted |
 | A race lost at every write until the race re-run cap, with no caller waiting | Dead-lettered and alerted, reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`). A command or fact whose caller waits is answered the cap key and not dead-lettered; a command or fact an event handler sent is sent again |
 | A fact whose handler fails | The sender is answered the status and retries; a client's fact is never dead-lettered. A well-formed fact an event handler sent is sent again until it is recorded; at a time limit its host set, it is dead-lettered as `rejected_fact` and alerted, and the sender goes on (decision 14.195) |
@@ -207,7 +207,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | The refusal callback fails, or its answer fails a check | A policy bug: the request it was handed is dead-lettered (`rejected_refusal`) and alerted, so a redrive re-runs the callback (decision 14.151) |
 | A command that stated the sequence it expected, and the target has moved | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
 | A lost race at the race re-run cap, or a retryable failure | Sent again until it is answered; dead-lettered only at a time limit the host set |
-| Any other terminal failure | Dead-lettered and alerted: a bug |
+| Any other terminal failure that is the policy's own (a status of the caller's class) | Its trigger is dead-lettered and alerted: the policy's bug |
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
 | A policy's output addresses its trigger's own stream | `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`; the trigger dead-lettered, nothing delivered |
 | A policy's output to an aggregate its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`; the trigger dead-lettered, nothing delivered |
@@ -218,14 +218,14 @@ An output carries only a Cover, a payload and its cause (`io.angzarr.component.v
 
 ## Process Manager Failures
 
-A process manager takes events only, so its failures are an event handler's. A refusal of a command it sent comes back to its refusal callback, `HandleRefusal`. The rules are `docs/design/process-managers.md`:
+A process manager takes events only, so its failures are an event handler's. A refusal of a command it sent comes back to its refusal callback, which its coordinator records as the fact `RecordRefusal`. The rules are `docs/design/process-managers.md`:
 
 | What happened | What the coordinator does |
 |---------------|---------------------------|
 | A non-starting event for a correlation with no instance | Skips it: logs it at debug under `ANGZARR_REASON_PM_NO_INSTANCE`, counts it, and moves the PM's position past it; never dead-lettered |
 | An output whose type the PM's `sends` does not list | `INTERNAL` `ANGZARR_REASON_UNDECLARED_OUTPUT`: nothing appended, nothing sent; the book dead-lettered and alerted |
 | An event that is not one of the PM's own | `INTERNAL` `ANGZARR_REASON_UNDECLARED_EVENT`, handled the same way |
-| A command it sent is refused (typed) | `HandleRefusal`; its answer (events, state, outputs) is handled as a reaction's |
+| A command it sent is refused (typed), or its target has moved past the sequence it stated | `RecordRefusal`, its refusal callback; its answer (events, state, outputs) is handled as a reaction's |
 | A crash part-way through a turn | The turn runs again on the state it started from; what had been delivered is answered `DUPLICATE`. If it now answers differently, what the first run sent stands. A host that will not accept that composes a message outbox (`docs/design/policies.md` §5) |
 
 ---
