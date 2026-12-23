@@ -59,13 +59,11 @@ handed from its start.
 
 ### 1.1 The start time
 
-A host may give a receiver's coordinator a START TIME (decision 14.186): one
-instant, UTC. Events recorded before it (EventMeta.recorded_at,
-[identity-and-streams.md](identity-and-streams.md) §5) are never handed to the
-receiver. Unset, the default, every stream is handed from its start. It is the
+A host may give a receiver's coordinator a START TIME (BUS-FEED-001): one
+instant, UTC, compared with EventMeta.recorded_at
+([identity-and-streams.md](identity-and-streams.md) §5). It is the
 coordinator's, the same for every kind, local or remote
-([bus-interface.md](bus-interface.md) §16.10), and no receiver filters for
-itself: one code feeds events into components.
+([bus-interface.md](bus-interface.md) §16.10).
 
 - **Where it applies.** To a stream the receiver has no position on: the
   coordinator begins it at its first event recorded at or after the start
@@ -87,8 +85,6 @@ itself: one code feeds events into components.
   nothing: a catch-up of it hands nothing. ListBehindStreams compares heads
   with positions and reads no event, so it still lists such a stream
   ([readiness-admin.md](readiness-admin.md) §5).
-- **A new receiver** gets every stream's whole history, or its history from
-  the start time where one is given, a remote receiver included.
 
 ### 1.2 The waiting mark
 

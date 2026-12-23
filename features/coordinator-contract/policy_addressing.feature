@@ -67,16 +67,6 @@ Feature: Who a policy's output addresses, and the identity it carries
     And the coordinator's causation-depth measure records 3 for "inventory"
 
   @policy_addressing
-  @C-0994
-  Scenario: A policy reacts to events of each aggregate it names, and its outputs keep their own triggers
-    # Every event handler may subscribe to more than one source (decision
-    # 14.118).
-    Given a policy "ToInventory" translating OrderPlaced from "order" and ReturnReceived from "returns" into ReserveStock for "inventory"
-    When an OrderPlaced event is recorded for order "order-1" and a ReturnReceived event for returns "ret-1"
-    Then "inventory" handles two ReserveStock commands
-    And one names the OrderPlaced event of order "order-1" as its causation and the other the ReturnReceived event of returns "ret-1"
-
-  @policy_addressing
   @C-0583
   Scenario: Every output of a policy is addressed by its coordinator to the aggregate its type declares
     Given a policy "OrderToInventory" translating from "order" to "inventory", whose sends lists the "inventory" command ReserveStock

@@ -197,17 +197,6 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
       | HALT    | "OrderToInventory" is halted                     |
 
   @handler_failure
-  @C-1483
-  Scenario: Bytes a broker damaged are not taken for the event's own
-    # Decision 14.197: what was stored is the event; only its bytes there
-    # can call it undecodable.
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its events carried by a broker
-    And the OrderPlaced event of order "order-1" is stored whole, and the broker's copy of it does not decode
-    When the broker delivers it
-    Then "OrderToInventory" is handed the OrderPlaced event as it is stored
-    And nothing is dead-lettered
-
-  @handler_failure
   @C-1166
   Scenario Outline: A command its destination fails on is sent again until it is answered, and the sender's setting never applies
     # Decision 14.195: the destination's failure is not the sender's, and

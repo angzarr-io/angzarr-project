@@ -76,30 +76,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" has been handed nothing of it
 
   # ---------------------------------------------------------------
-  # The start time (event-receivers.md §1.1)
-  # ---------------------------------------------------------------
-
-  @catch_up @start_time
-  @C-1449
-  Scenario: A handler given a start time is handed nothing recorded before it
-    # Decision 14.186: one code feeds events into every handler, so where a
-    # handler begins is its coordinator's to keep, never the handler's.
-    Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", and those at 3 and 4 after it
-    And "OrderSummary" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 3 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
-    And the record of "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000090" at next_sequence 6
-
-  @catch_up @start_time
-  @C-1450
-  Scenario: A start time passes nothing of a stream the handler has already begun
-    # A later start time must not lose events the handler still owes.
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    And "OrderSummary"'s start time is later than the event at sequence 4 of it was recorded
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
-
-  # ---------------------------------------------------------------
   # A remote source (bus-interface.md §16.10)
   # ---------------------------------------------------------------
 
@@ -245,29 +221,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then nothing was recorded for "OrderSummary" on it but its position
 
   @catch_up @waiting_mark
-  @C-1510
-  Scenario: An event whose handler cannot even be recorded as waiting is brought again by whatever carried it
-    # Decisions 14.198 and 14.199: the bus answers for an event only once
-    # it is handled or known to be waiting; while the handler's own store
-    # takes nothing, neither can be said.
-    Given events reach "OrderSummary" over a broker
-    And "OrderSummary" fails on the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" for a cause that may pass, and the store that keeps what it has handled cannot be written
-    When the broker delivers that event
-    Then the broker is asked to deliver it again later, and is never told that it is done with
-    And once the store can be written and the cause has passed, "OrderSummary" handles the event, with no later event of the order needed
-
-  @catch_up @waiting_mark
-  @C-1511
-  Scenario: An event that arrives while its stream is being handled is not done with until that handling ends
-    # Decision 14.198: said sooner, a crash would lose an event the broker
-    # no longer holds and nothing records as waiting.
-    Given events reach "OrderSummary" over a broker
-    And order "0192a6b0-0000-7000-8000-000000000090" was waiting at a failure whose cause has passed, and "OrderSummary" is handling the last event of it that waited
-    When the broker delivers the event at sequence 5 of it
-    Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
-    And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting again
-
-  @catch_up @waiting_mark
   @C-1512
   Scenario: A crash after a broker was told an event is done with loses nothing that was waiting
     # Decisions 14.198 and 14.199: the broker brings such an event no
@@ -366,3 +319,73 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | asks for the aggregate "order" to be caught up on every stream it is behind on                | FAILED_PRECONDITION | ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER |
       | asks which streams "OrderSummary" is behind on in aggregate "payment"                         | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD       |
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes         | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
+
+  @BUS-FEED-001
+  Rule: A handler is given the events of the aggregates it names and of no others; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded after the start time its host sets
+
+    A handler added late still gets the history, and one that must not see
+    old events need not filter for itself. An aggregate named here is a kind,
+    not one instance.
+
+  @policy_addressing
+  @C-0994
+  Scenario: A policy is given the events of each aggregate it names, and of no other
+    Given a policy "ToInventory" translating OrderPlaced from "order" and ReturnReceived from "returns" into ReserveStock for "inventory"
+    When an OrderPlaced event is recorded for order "order-1", a ReturnReceived event for returns "ret-1" and a PaymentReceived event for payment "pay-1"
+    Then "ToInventory" is given the OrderPlaced event and the ReturnReceived event, and nothing of payment "pay-1"
+    And "inventory" handles two ReserveStock commands, each naming the event that caused it as its causation
+
+  @catch_up @start_time
+  @C-1449
+  Scenario Outline: A handler given a start time is handed nothing recorded before it
+    Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", and those at 3 and 4 after it
+    And "OrderSummary" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
+    When <asked>
+    Then "OrderSummary" is handed the events at sequences 3 to <last> of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+
+    Examples:
+      | asked                                                                                                    | last |
+      | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"      | 5    |
+      | the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"    | 4    |
+
+  @catch_up @start_time
+  @C-1450
+  Scenario: A start time passes nothing of a stream the handler has already begun
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
+    And "OrderSummary"'s start time is later than the event at sequence 4 of it was recorded
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
+    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+
+  @BUS-FEED-003
+  Rule: A broker is told an event is done only once the event is handled or its stream is saved as waiting; otherwise it is asked to bring the event again
+
+    After "done" the broker forgets the event, so the bus must have it safe. A
+    broker's own retries are not used for a stuck handler: brokers count
+    attempts and give up.
+
+  @delivery_configurations
+  @C-1476
+  Scenario: A transport is told that an event is taken once its handler's trouble is saved
+    Given events reach "OrderSummary" over a broker
+    And "OrderSummary" cannot yet project an order's OrderCreated event
+    When the order's events are delivered
+    Then the broker is told each of them is done, and delivers none of them again for the failure
+    And once "OrderSummary" can project them, it is handed each of them from the store, in sequence order
+
+  @catch_up @waiting_mark
+  @C-1510
+  Scenario: An event whose handler cannot even be recorded as waiting is brought again by whatever carried it
+    Given events reach "OrderSummary" over a broker
+    And "OrderSummary" fails on the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" for a cause that may pass, and the store that keeps what it has handled cannot be written
+    When the broker delivers that event
+    Then the broker is asked to deliver it again later, and is never told that it is done with
+    And once the store can be written and the cause has passed, "OrderSummary" handles the event, with no later event of the order needed
+
+  @catch_up @waiting_mark
+  @C-1511
+  Scenario: An event that arrives while its stream is being handled is not done with until that handling ends
+    Given events reach "OrderSummary" over a broker
+    And order "0192a6b0-0000-7000-8000-000000000090" was waiting at a failure whose cause has passed, and "OrderSummary" is handling the last event of it that waited
+    When the broker delivers the event at sequence 5 of it
+    Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
+    And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting again
