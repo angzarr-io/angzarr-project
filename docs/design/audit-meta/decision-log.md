@@ -6337,6 +6337,8 @@ Q1 (the `io.angzarr.handler.v1` package); amends 14.31 (a PM's inputs) and
 
 > **Amended by 14.168 (ruled 2026-12-16):** a process manager's coordinator receives events as every event handler's does, but its business process is not called through an event-handler interface of its own: each event is wrapped as an always-accepted fact (`RecordTrigger`) and run through the aggregate pipeline's fact path (`CommandHandlerService.Record`). `ProcessManagerService` is gone. Its outputs are `Accepted.outputs`, written with its events and its source positions in one outbox write.
 
+> **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** a transactional outbox is not required: a process manager's outputs are taken before its own events are recorded, or are written with them where its host composes a message outbox.
+
 **14.119 One provenance oneof; commands and facts travel in separate
 books.** The owner's rulings A2, A7 (facts), A22 (Deliver) and the
 conflict-modes review's e1, 2026-12-09. Reverses 14.79 (ReactionDelivery
@@ -6386,6 +6388,8 @@ non-retryable fact answer and 14.109's dead-lettered fact.
   angzarr keeps no state about facts that did not process. It must LOG
   enough to diagnose each failure.
 - **14.84 kept:** the race re-run cap is at least 1.
+
+> **Amended by 14.195 (the owner's ruling, 2026-12-22):** a command or fact an event handler sent is dead-lettered only at a time limit its host set; until then it is sent again. A client's asynchronous command still goes to the dead-letter queue at the cap.
 
 **14.121 Two verbs: Handle for commands, Record for facts; one RPC per
 mode.** The owner's rulings A15, A22 and B6, 2026-12-09. Reverses 14.98
@@ -6486,6 +6490,8 @@ is a status, not a refusal) and 14.78's Q5.
   domain using COMMUTATIVE pairs, in the same commit, every embedded
   scenario bound or tagged; and a fix of the stale nonce comment in
   angzarr's `angzarr-embedded/src/decorated.test.rs`.
+
+> **Amended by 14.196 (the owner's ruling, 2026-12-23):** e2 is replaced: a command an event handler sends MAY state an expected sequence (`Output.expected_sequence`), judged by the command's own mode. A mismatch comes back to the handler's refusal callback as `TargetMoved`; the command is never sent again with the same number.
 
 **14.123 Upcasting may split an event; every event handler's contract.**
 The owner's ruling A14, 2026-12-09. Amends 14.96 and 14.97.
@@ -6818,6 +6824,8 @@ process manager the typed refusal its command received.
 
 > **Amended by 14.168 (ruled 2026-12-16):** `ProcessManagerService` and `ProcessManagerReactToRefusalRequest` are gone; a refusal of a process manager's command is wrapped as the fact `RecordRefusal` and recorded through `CommandHandlerService.Record`. `PolicyService.ReactToRefusal` is unchanged.
 
+> **Amended by 14.196 (the owner's ruling, 2026-12-22):** the RPC is `HandleRefusal`; `ReactToRefusal` is deprecated and never called.
+
 **14.138 The CQRS principles the primer states.** The owner's rulings
 P1 to P7, 2026-12-10 (research: the CQRS principles gap review).
 - **P1, intent plus result.** Every event is named in the past tense for
@@ -6908,6 +6916,8 @@ ruling, 2026-12-10. Amends 14.89 and 14.126 and the one-fact refusal path
   C-1042, C-1043 and C-1078; `policies.md` §2 to §6.
 
 > **Amended by 14.180 (the owner's ruling, 2026-12-18):** React is no longer narrowed to a destination's sends entries: a policy declares no destination, and React and the refusal callback each answer any entry of its sends. C-1078 reworded.
+
+> **Amended by 14.196 (the owner's ruling, 2026-12-22):** the RPC is `HandleRefusal`, its answer `HandleRefusalResponse`: outputs and an optional state, which a policy leaves unset.
 
 **14.141 A process manager's answer pairs each event with its cause; a
 bad cause is a bug.** The owner's ruling, 2026-12-10. Amends 14.136.
@@ -7026,6 +7036,8 @@ exception to "facts are never dropped", beside Q4's ended edition.
   additive. Scenarios C-1095, C-1096, C-1097; `command-handling.md` §3,
   `dead-letters.md` §1, §2, §6 and §7, `dlq-admin.md` §4.
 
+> **Amended by 14.195 (the owner's ruling, 2026-12-22):** with no time limit set by its host, a fact is sent again for as long as it takes, the destination's bug included; the letter and the sender's going on are what happens at that limit.
+
 **14.148 No cause stalls a fact's sender for ever.** The owner's ruling
 "Fact stall, all causes", 2026-12-10. Amends 14.120 and 14.147.
 - Every well-formed fact an event handler sent that cannot be recorded is
@@ -7053,12 +7065,16 @@ exception to "facts are never dropped", beside Q4's ended edition.
 - Scenarios C-1098 and C-1099, with C-0977 and C-1051 amended;
   `command-handling.md` §3 and §4.
 
+> **Amended by 14.195 (the owner's ruling, 2026-12-22):** there are not two bounds: a sender goes past a fact only at the one time limit its host set, and by default there is none.
+
 **14.149 The fact retry window's defaults.** The owner's ruling,
 2026-12-10. Completes 14.148: the window is 24 hours by default, and the
 delay between attempts grows to at most 15 minutes by default. Confirmed
 with it: a window no longer than the short bound takes is refused when
 the coordinator starts, and a transient dead letter names the sending
 handler as its source_component. `command-handling.md` §3.
+
+> **Amended by 14.195 (the owner's ruling, 2026-12-22):** there is no 24-hour window and no 15-minute delay: no time limit by default, and the waits grow to at most 120 seconds.
 
 **14.150 A root field names an input's stream; roots are typed.** The
 owner's ruling R9 detail, 2026-12-10: `rooted_by` moves into the proto.
@@ -7135,6 +7151,8 @@ was handed, one core message.** The owner's rulings, 2026-12-10. Amends
 
 > **Amended by 14.168 (ruled 2026-12-16):** a process manager's letter is the same RefusedCommand, but its redrive is recorded through `CommandHandlerService.Record` as `RecordRefusal`, the instance's stream loaded afresh by the aggregate pipeline; `ProcessManagerReactToRefusalRequest` is gone. A failing refusal callback under PARK parks the trigger's stream in the position store, whatever the letter's key.
 
+> **Amended by 14.196 (the owner's rulings, 2026-12-22 and 2026-12-23):** the callback is `HandleRefusal`; what it was handed may be a target moved past the expected sequence, in the refusal's place.
+
 **14.152 A process manager's instance stream not forked in the trigger's
 edition is a transient cause.** The owner's ruling, 2026-12-10. Amends
 14.107 and 14.136 for process managers; applies 14.148.
@@ -7162,6 +7180,8 @@ edition is a transient cause.** The owner's ruling, 2026-12-10. Amends
   process manager's own step.
 - Scenario C-1110; `process-managers.md` §3 and §6,
   `edition-meta-events.md` §2.
+
+> **Amended by 14.195 (the owner's ruling, 2026-12-22):** the wait for the fork has no bound unless the process manager's host sets a time limit.
 
 **14.153 A generation may be of policies alone; their ends are references
 and must resolve.** The owner's ruling, 2026-12-11 (scant-fang). Applies
@@ -7736,6 +7756,8 @@ owner's ruling, 2026-12-13. Decides `bus-interface.md`'s Choice D.
 >
 > **Amended by the owner's amendment of 14.166 (ruled 2026-12-16):** a served receiver is handed it at its next serve's start too, which reads what changed since its saved change-feed cursor (and nothing more).
 
+> **Amended by 14.199 (the owner's rulings, 2026-12-22 and 2026-12-23):** a publish is never given up. The publisher keeps the place of the last event it sent and resumes there, in order, reporting once when the wait begins; a serve's start reads no change feed.
+
 **14.159 Readiness is a set of conditions beside health: behind,
 degraded, undelivered.** The owner's ruling, 2026-12-14. Gives the hub's
 caught-up signal (angzarr core's `angzarr_bus::CaughtUp`) its spec
@@ -7832,6 +7854,8 @@ the exact record of what is missing.
 > **Amended by 14.164 (ruled 2026-12-15):** grpc.health.v1 is two named statuses, `angzarr-liveness` (restart) and `angzarr-readiness` (drain, on the runtime's own conditions, core's `RuntimeReadiness`), and `""`, NOT_SERVING when either is; a component's conditions touch none of them.
 
 > **Amended by 14.166 (ruled 2026-12-16):** BEHIND is dropped (`READINESS_CONDITION_BEHIND` removed): no condition says a handler is caught up, and a probe never consults the read service. A held stream is DEGRADED in every mode, its stream named; staleness is answered by the readiness admin's ListBehindStreams, when asked.
+
+> **Amended by 14.199 (the owner's ruling, 2026-12-23):** a held stream is a `HeldStream`: its Cover, the code of what holds it and whether it is parked (`ComponentReadiness.held`, 9); `held_streams` (6) is never set.
 
 **14.160 A payload that does not decode is one key, never retried; an
 undecodable outbox entry is dead-lettered and cleared.** The owner's
@@ -7933,6 +7957,8 @@ ruling, 2026-12-14. Amends 14.159 (what a letter counts against) and
 
 > **Amended by 14.163 (ruled 2026-12-14):** bad parsing always moves past. "The bug setting still moves or holds the position; it never spares the letter" no longer holds: an input that does not decode, a fact its destination cannot decode included, is dead-lettered and its position moves past under every failure setting (SKIP, PARK, HALT) and every retry policy; it parks no stream and halts no handler.
 
+> **Amended by 14.197 (the owner's ruling, 2026-12-22):** an event that does not decode is held by its handler's failure setting, not passed; the store's own copy is read first.
+
 **14.161 A condition belongs to the mode a handler runs in: an inline
 handler is never behind, and its held position is degraded.** The owner's
 ruling, 2026-12-14. Amends 14.159 (behind, degraded and held streams) and
@@ -7998,6 +8024,8 @@ rejection) should trump behind".
 > **Amended by 14.166 (ruled 2026-12-16):** with BEHIND dropped there is no condition by mode: a held stream is DEGRADED, its stream named, and a halted handler HALTED beside DEGRADED, served or inline alike. An inline handler's owed work after a crash is run when an event of its stream next arrives, or at a catch-up an operator triggers; no resume pass runs at a start.
 
 > **Amended by 14.171 (ruled 2026-12-16):** there is no inline mode beside the bus: every embedded receiver is fed by the bus, its hub served (a task) or driven (the caller's call). "Inline" names a handler a driven hub feeds; it reports what a served one does, but ignores its failure setting while sync, so it is never parked by one or halted; a permanent failure is still dead-lettered, its work owed.
+
+> **Amended by 14.198 (the owner's ruling, 2026-12-23):** no handler runs inline.
 
 **14.162 The owner's ruling, 2026-12-14: the readiness admin, a replay
 to a receiver not running, the admin's denial, keep-first, and one
@@ -8375,6 +8403,10 @@ and a process manager's like setting.
 
 > **Amended by 14.171 (ruled 2026-12-16):** the failure setting, and the retry policy's backoff, are the served drivers' alone. A handler run inline (a driven hub, sync) is not retried within a call, writes no park mark and is never halted: its failure leaves its work owed, its position at the failed event, run again at the stream's next event or at the next start. A permanent failure is still dead-lettered, its work owed beside the letter; a setting configured for it is ignored while it runs sync and applies once it is served.
 
+> **Amended by 14.197 (the owner's ruling, 2026-12-22):** SKIP is removed, and an event that does not decode follows the setting too. What is said below of a failure at the retry cap is of a time limit the host set (14.195).
+
+> **Amended by 14.199 (the owner's ruling, 2026-12-23):** a stream halted, parked or suspended with an event waiting carries the one waiting mark, and a release goes on with the marked streams.
+
 **14.164 The owner's ruling, 2026-12-15: liveness and readiness are
 named statuses, the overall one down when either is; the runtime's own
 conditions drain it, a component's never do; the store's failures split
@@ -8589,6 +8621,8 @@ a process for a dependency that was down.
 
 > **Amended (the owner's ruling, 2026-12-16):** the wedge bound is watched per named store, one watch per store from its first open, a store opened lazily included; `WRITER_WEDGED` and `STORE_LOCKED` are each judged per store and aggregated, the condition held while it holds for any store, with one `RuntimeFailure` per store naming it (`RuntimeFailure.store` = 3, additive), so readiness names the wedged or locked store. `health.md` §3 and §4 and `types.proto` follow.
 
+> **Amended by 14.200 (the owner's ruling, 2026-12-23):** the failed write is not the probe, and no refused write is kept: a small test write, which leaves no trace, clears UNWRITABLE.
+
 **14.165 The owner's ruling, 2026-12-15: a halt clears itself and is
 the runtime's memory; an inline transient hold is memory too; a
 suspension is durable operational state.** Amends 14.161 (an inline
@@ -8681,6 +8715,8 @@ should".
 > **Amended by 14.168 (ruled 2026-12-16):** a halt is re-derived at a restart from the park marks in the position store (under PARK, more parked streams than the bound; under HALT, any), not from the letters.
 
 > **Amended by 14.171 (ruled 2026-12-16):** an inline transient hold, like any work a handler run inline owes, is run at the next start by the restart cursor, or at the stream's next event, whichever comes first.
+
+> **Amended by 14.199 (the owner's ruling, 2026-12-23):** a halt is re-derived at a start from the handler's marks, as its letters give them.
 
 **14.166 The owner's rulings, 2026-12-16: an event receiver catches a
 stream up when an event of it arrives, and never at its start; a
@@ -8849,6 +8885,8 @@ the owner's rulings as relayed on 2026-12-16, not quoted.
 > **Amended by 14.181 (the owner's rulings, 2026-12-20):** a reactor's kept state is a `Snapshot` too, one per (reactor, source stream), cached as an aggregate's and a process manager's state is, handed under its own checks, and stored apart from their snapshots (`snapshots.md` §6).
 
 > **Amended by 14.183 (the owner's ruling, 2026-12-22):** the state cache is updated with a step's new state only after the step's write has committed (`pipeline.md` §4).
+
+> **Amended by 14.199 (the owner's rulings, 2026-12-22 and 2026-12-23):** there is no change feed and no restart cursor. A start goes on with the streams its handlers had marked waiting, and looks at no other. A projection held in memory is built from the beginning when its host asks (14.201).
 
 **14.167 The owner's rulings, 2026-12-16: the admin application, the
 internal admin API, the suspension and republish RPCs.** Follows 14.166,
@@ -9367,6 +9405,8 @@ What this decision draws from them (`event-receivers.md`, new;
 
 > **Amended by 14.191 (the owner's rulings, 2026-12-22):** a replay is no longer checked against a purge of its stream: the purge erases the letters about it.
 
+> **Amended by 14.194 (the owner's ruling, 2026-12-22):** a step's outputs are in its one write only where a message outbox is composed; sent directly, they are taken before it.
+
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
 2026-12-16 ("marker anchor + state field"; "state is always optional
@@ -9635,6 +9675,8 @@ is the owner's rulings as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.188 (the owner's choice, 2026-12-22):** HandleSync hands a named projector its events from its position, whichever driver runs it.
 
+> **Amended by 14.198 (the owner's ruling, 2026-12-23):** the driven mode is dropped: components run on tasks of their own, in one process as over a broker, and "sync inline" is no configuration. The start's read of the change feed is dropped too (14.199).
+
 **14.172 A projector may keep its own position.** The owner's
 ruling, 2026-12-16, with the constraints of its first consumer
 (ctxloom) folded in; its open questions answered by the owner on
@@ -9896,6 +9938,8 @@ constraints as relayed on 2026-12-16, not quoted.
 
 > **Amended by 14.188 (the owner's choice, 2026-12-22):** "HandleSync hands a named projector the call's book whatever its position" is replaced: it hands from the projector's position, catching up first.
 
+> **Amended by 14.201 (the owner's rulings, 2026-12-22 and 2026-12-23):** a replay the projector applied before a crash is recorded by the next management operation on its letter, not by a readiness ask; SKIP is gone, and an event that does not decode is not passed for the projector (14.197). A start asks the projector for the streams it was stopped on (14.199).
+
 **14.173 Two component kinds: the reactor (ruled) and the ingester (on hold).**
 The owner's rulings, 2026-12-17, with the survey of other tools
 (`component-survey/survey.md`, angzarr-logs), and the owner's rulings
@@ -10119,6 +10163,8 @@ recommendation applied.
 > **Amended by 14.184 (the owner's ruling, 2026-12-22):** a reactor's outputs are checked as a policy's but for 14.71's rule: they may name the trigger's own stream (`reactors.md` §4).
 
 > **Amended by 14.190 (the owner's rulings, 2026-12-22):** a SKIP verdict may return a state beside its outputs, and a reactor's letters are replayed, refusal letters included. A reactor that must have one live copy relies on its host.
+
+> **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** a reactor's outputs are taken by the bus, not saved, unless its host composes a message outbox; its failure settings are PARK and HALT (14.197).
 
 **14.174 One delivery mechanism: each event handler declares whether a
 call hands it one event or a book.** The owner's rulings,
@@ -10983,6 +11029,8 @@ takes).
 
 > **Amended by 14.191 (the owner's rulings, 2026-12-22):** a reactor is handed the purge event with no kept state, which the purge erased, and a state it returns for it is not kept.
 
+> **Amended by 14.201 (the owner's ruling, 2026-12-23):** a reset and a purge delete the state's counter with the state; the rare overwrite by a writer that had loaded it before is accepted.
+
 **14.182 What a purge reached is an RPC of the admin application.** The
 owner's ruling, 2026-12-20, on the service 14.174 left OPEN for the query
 "what did this purge reach?": it is an RPC on the admin application
@@ -11034,6 +11082,8 @@ alone, and forwards everything else).
   purged, beside it.
 
 > **Amended by 14.191 (the owner's rulings, 2026-12-22):** GetPurgeReach may be asked before the purge, and then answers what the stream's events caused that is undelivered.
+
+> **Amended by 14.200 (the owner's ruling, 2026-12-23):** a malformed request is INVALID_ARGUMENT `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID` (124), with the arg `field`.
 
 **14.183 A snapshot commits in the step's one write.** The owner's
 ruling, 2026-12-22, as relayed, not quoted. Amends 14.40 (its Writing,
@@ -11207,6 +11257,8 @@ the bus.
   key. Scenarios C-1449 to C-1452 (`catch_up.feature`) added; none
   rewritten or retired.
 
+> **Amended by 14.198 (the owner's rulings, 2026-12-22 and 2026-12-23):** a handler in another process is attached to the one bus, over gRPC or a broker, and has no path of its own.
+
 **14.187 An output of a type its sender does not know goes where its Cover
 says.** The owner's choice, 2026-12-22. Amends 14.179.
 - **The rule.** Where the payload type has no declaration in the sender's
@@ -11259,6 +11311,8 @@ owner's choice, 2026-12-22. Amends 14.183.
   `event-receivers.md` §3. No wire change, no key. Scenario C-1456
   (`handler_failure.feature`) added; none rewritten or retired.
 
+> **Amended by 14.200 (the owner's ruling, 2026-12-23):** the key is `ANGZARR_REASON_WRITE_TOO_LARGE` (123); its OPEN item is closed.
+
 **14.190 A reactor's state: a SKIP may return it, it is checked before it
 is replaced, and one live copy is the host's to ensure.** The owner's
 rulings, 2026-12-22. Amends 14.168, 14.173 and 14.181.
@@ -11295,6 +11349,8 @@ rulings, 2026-12-22. Amends 14.168, 14.173 and 14.181.
   `dlq-admin.md` §4, key 116's comment and `reason-keys.md` §10.77. No key.
   Scenarios C-1460 to C-1463 (`reactor_delivery.feature`) added; C-1412 and
   C-1441 rewritten.
+
+> **Amended by 14.201 (the owner's ruling, 2026-12-23):** the counter goes with the state at a reset or a purge.
 
 **14.191 A purge is one write and waits for nothing.** The owner's
 rulings, 2026-12-22. Replaces 14.185; amends 14.68, 14.168, 14.174, 14.177,
@@ -11359,6 +11415,8 @@ rulings, 2026-12-22. Replaces 14.185; amends 14.68, 14.168, 14.174, 14.177,
   C-1246, C-1344, C-1347, C-1348, C-1415, C-1442, C-1443 and C-1445
   rewritten; C-1330, C-1343, C-1345 and C-1346 retired.
 
+> **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** a purge's unsent messages exist only where a message outbox is composed.
+
 **14.192 A stream editions were forked from is not purged while they
 exist.** The owner's ruling, 2026-12-22: "refuse loudly while editions
 exist, name editions and divergence points". Amends 14.43.
@@ -11380,6 +11438,8 @@ exist, name editions and divergence points". Amends 14.43.
   `edition-meta-events.md` §1, §5 and §7, `authority.md` §9. No wire change,
   no key. Scenarios C-1469 to C-1471 (`processed_state.feature`) added;
   none rewritten or retired.
+
+> **Amended by 14.200 (the owner's ruling, 2026-12-23):** the OPEN items are closed: the key is `ANGZARR_REASON_PURGE_EDITIONS_EXIST` (122), and a fork in another store that races the purge is accepted and documented.
 
 **14.193 Business code chooses where a message flows; the bus routes it.**
 The owner's ruling, 2026-12-22: "business logic (policy, pm, aggregate)
@@ -11407,3 +11467,273 @@ outbox) track delivery and angzarr tracks delivery for *inbound* messages".
   message it gives up on.
 - Consequences in the spec: `handler-contract.md` §2.1, `authority.md` §2.
   No wire change, no key, no scenario.
+
+> **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** the OPEN item is closed: the pages are conformed. The bus gives up on nothing unless its host set a time limit (14.195), and `ReactToRefusal` is `HandleRefusal` (14.196).
+
+**14.194 A message is taken by the bus; an outbox is a host's choice, never
+a runtime's duty.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
+14.118, 14.120, 14.163, 14.168 and 14.173; settles 14.193's open item.
+- **Taken.** The outputter "does *not* track delivery. the bus systems (to
+  include outbox) track delivery and angzarr tracks delivery for *inbound*
+  messages". An event is handled once the bus has taken every message it
+  caused.
+- **Two compositions,** the host's per event handler:
+  - direct, the default: a message is taken when its destination has
+    answered it. Nothing is saved for sending. "there's no real chance of
+    loss when we're operating solely within process".
+  - through a message outbox: a message is taken when it is saved, in the
+    step's one write, and is sent after. "Rebuild it as a wrapper now": the
+    host composes it around the bus and hands it its storage.
+- **No runtime is required to have an outbox.** Two processes that run
+  handlers over one store need it.
+- **Order is the receiver's:** "that target projection/event handler for
+  that aggregate pauses/waits until it can process the message(s). other
+  handlers with their own position stores continue. we do not permit out of
+  sequence execution/evaluation".
+- **A process manager instance takes one turn at a time** ("One at a
+  time"). Sent directly, its outputs are taken before its own events are
+  recorded.
+- Why: a message whose handler is run again is told apart by its derived id,
+  so a second record of what was sent protects only a handler that would
+  answer differently.
+- Not an outbox everywhere, because in one process it writes every message
+  twice to guard a gap the id already closes.
+- Costs of sending directly, accepted: a crash between the delivery and the
+  handler's write runs the handler again, and an answer that differs the
+  second time leaves what the first one sent standing; a crash, or a target
+  that cannot answer yet, can leave a process manager's record and what it
+  sent apart until it is handed the event again.
+- Consequences in the spec: `bus-interface.md` §5, §14 and §16,
+  `event-receivers.md` §2, `policies.md` §5, `process-managers.md` §2,
+  `reactors.md` §2, `command-handling.md` §3, `pipeline.md`,
+  `handler-contract.md` §2.1, `authority.md`, the site's component and
+  architecture pages. No wire change. Scenarios C-1488, C-1494 to C-1496,
+  C-1498 and C-1499 added; C-0616, C-0999, C-1000, C-1062, C-1140, C-1143,
+  C-1168, C-1179, C-1236 and C-1445 rewritten.
+
+**14.195 The bus never gives up, unless a host sets a time limit.** The
+owner's rulings, 2026-12-22. Replaces the bounds of 14.147, 14.148 and
+14.149; amends 14.120, 14.152 and 14.163.
+- **The rule.** "Once it's recorded by the aggregate, it needs to be
+  handled". What may pass is tried again with growing backoff for as long as
+  it takes: an unreachable destination, a lost race, a stream not yet
+  forked, the destination's own bug, the handler's own retryable failure.
+  An alert is raised once, and the handler reports DEGRADED, the stream
+  held.
+- **The limit** is the host's, in seconds, per event handler: -1, the
+  default, never; 0 at the first failure; any other negative refused. Its
+  clock starts at the first failure in this run. A command or fact given up
+  is dead-lettered and alerted, and its sender goes on; a handler's own
+  failure given up follows its failure setting.
+- **What holds nothing up:** a message to a purged stream or an ended
+  edition. A command is dead-lettered and alerted, a fact logged and
+  skipped.
+- **Errors are the operators'.** "angzarr attempts to heal/retry/etc, but
+  bugs, unreachables, and hte like that are not handled or exceed the
+  retry/timeouts should be handled by monitoring and may take more extreme
+  approaches (pages, etc -- beyond angzarr)".
+- Why: a message given up leaves the streams telling different stories, and
+  no default can know how long an outage lasts.
+- Not a no-op put in the abandoned message's place, because a receiver keeps
+  no sequence of what it is sent; the owner: "ok, drop the no-op thing".
+- Cost: a destination broken for good holds its sender's stream until
+  someone acts, so a host must watch DEGRADED and the alert.
+- Defaults, the writer's from the design: the waits grow from 1 second by
+  1.6 to at most 120 seconds, with 20% jitter, after a short burst of 3
+  attempts.
+- Consequences in the spec: `command-handling.md` §3 and §4,
+  `bus-interface.md` §5 and §6, `event-receivers.md`, `policies.md`,
+  `process-managers.md`, `dead-letters.md`, `health.md` §5, `authority.md`,
+  `identity-and-streams.md`, comments in `types.proto` and `reasons.proto`,
+  the guide's state-and-conflicts page and the site's error-recovery page. No
+  wire change. Scenarios C-1484 to C-1487 and C-1507 added; C-0444, C-0445,
+  C-0630, C-0835, C-0977, C-1012, C-1051, C-1095, C-1096, C-1098, C-1099,
+  C-1110, C-1121, C-1135 and C-1166 rewritten.
+
+**14.196 One refusal callback, HandleRefusal, and an expected sequence a
+handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
+14.122 (e2), 14.137, 14.140 and 14.193.
+- **One callback.** `HandleRefusal`, on the policy and the reactor service,
+  replaces `ReactToRefusal`. It answers outputs and an optional state, which
+  a reactor alone returns. A process manager keeps its recorded fact.
+- **An expected sequence is optional on a handler's command,** stated "when
+  known", typically when it reacts to an event of the stream it commands
+  (`Output.expected_sequence`, 6; `CommandPage.expected_sequence`, 6). It is
+  judged as a client's is, by the command's own conflict mode: "we already
+  have rules for this w/re conflict resolution, use them".
+- **A target that has moved on** comes back through the same callback, as
+  `TargetMoved` with the expected and the actual sequence. The command is
+  never sent again with the same number; the handler decides again.
+- **A late copy of a refused command** is accepted where the command stated
+  no expected sequence: "ok, we accept and document iff there's no sequence
+  on the fact/command. commands, in particular, should try to carry
+  sequences".
+- Why: 14.122 kept the sequence from handlers until a real case; a handler
+  answering an event of the stream it commands knows the sequence, and
+  without it the target cannot tell a late copy from a new command.
+- Not a record of refused ids at the target, because a refusal records
+  nothing.
+- Costs, accepted: a command or fact with no sequence may be decided after
+  its sender has moved on; one of a mergeable command may too, whatever
+  sequence it states.
+- The writer's reading: a COMMUTATIVE command whose events do not commute
+  with what came between is TargetMoved also. An expected sequence stated
+  for a fact is the handler's bug.
+- Consequences in the spec: `policies.md` §2, §3, §6 and §7,
+  `process-managers.md` §5, `reactors.md` §5, `command-handling.md` §5,
+  `handler-contract.md` §8,
+  `component-options.md`, the guide's state-and-conflicts page, the site's
+  sequence and policy pages. Wire, additive: `HandleRefusalResponse`
+  {outputs 1, state 2}, `TargetMoved` {expected 1, actual 2},
+  `RefusedCommand.moved` 5, the two fields above; `ReactToRefusal` is
+  deprecated and never called. Scenarios C-1489 to C-1493, C-1497 and C-1509
+  added; C-0458, C-0981 and C-1022 rewritten, and C-0618, C-0674, C-0833,
+  C-0854, C-0971, C-0979, C-0984, C-0995 and C-1088 for the names alone.
+
+**14.197 No failure setting skips an event.** The owner's rulings,
+2026-12-22. Amends 14.160, 14.163, 14.172 and 14.173.
+- **SKIP is removed** from on_handler_failure: PARK, the default, and HALT
+  remain. An event waits until it is handled, or a person moves past it by
+  deleting its letter.
+- **An event that does not decode** pauses its handler as any failure does,
+  by the setting. The store's own copy is read before it is judged, so bytes
+  damaged on the way are not a failure.
+- Why: "we do not permit out of sequence execution/evaluation"; a handler
+  that has skipped an event holds a wrong state and looks healthy.
+- Not an exception for bytes that cannot be decoded, because a retry is not
+  the way out of a parked stream: a corrected build and a replay, or a
+  delete, is.
+- Cost: one operator act for each such event.
+- A reactor's verdict SKIP is another thing, and stays (14.173).
+- Consequences in the spec: `bus-interface.md` §6, `event-receivers.md`,
+  `dead-letters.md`, `dlq-admin.md`, `projectors.md` §7, `ingesters.md`,
+  `reason-keys.md`, comments in `types.proto` and `reasons.proto`. No wire
+  change. Scenario C-1483 added; C-1141, C-1145, C-1165, C-1217, C-1234,
+  C-1291, C-1300, C-1305, C-1306, C-1339 and C-1430 rewritten, and C-1076,
+  C-1129, C-1133, C-1167, C-1170, C-1240 and C-1244 to C-1250 where their
+  first state named the setting; C-1157 and C-1288 retired.
+
+**14.198 One way of running, in one process or over a broker.** The owner's
+rulings, 2026-12-22 and 2026-12-23. Replaces the driven hub of 14.171;
+amends 14.161 and 14.186.
+- **Components run on tasks of their own,** always: running a reaction
+  inside its caller's call is gone, and no caller may rely on a reaction
+  having run when its call returns, or on its not having.
+- **Two configurations,** in process and over a broker, and **three ways a
+  component is attached** to its one bus: locally, over gRPC to the
+  in-process bus, over a broker. "is this not just a nats-attached
+  component?" None has a path of its own.
+- **The bus decides, a transport moves.** The bus knows who wants an event,
+  keeps positions, order per root, repeats and gaps, holds, pauses and
+  retries. A transport is answered "done", once the bus is responsible for
+  the event, or "again later"; "transport is the driver/ser/deser for the
+  bus".
+- **A component's generated interface names no transport.**
+- **A broker's consumers are durable,** named by the host, removed when the
+  session ends, expired when idle.
+- Why: two ways of running are two sets of rules for order, failure and
+  readiness, and an application written against the one breaks on the other.
+- Not a transport that redelivers by its own count, because it would count
+  attempts no handler failed.
+- Cost: a caller that needs a reaction's result asks for it (HandleSync, a
+  query, a subscription).
+- Consequences in the spec: `bus-interface.md` (§8, inline runs, and §10
+  removed; §14 to §16 rewritten), `cross-process-delivery.md`,
+  `distributed-transport.md`, `component-descriptors.md`,
+  `readiness-admin.md`, `snapshots.md`, `diagnostics.md`, `admin.md`. No
+  wire change. Scenarios C-1474 to C-1476 added; C-1171, C-1184, C-1190,
+  C-1195, C-1213, C-1221, C-1229, C-1265 and C-1266 rewritten; C-1147, C-1148, C-1208 and C-1267 to C-1273 retired.
+
+**14.199 A stream that waits is marked; a start reads only the marks.** The
+owner's rulings, 2026-12-22 and 2026-12-23. Replaces the change feed and
+cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165 and 14.171.
+- **No list of changes and no check at a start.** "we accept the restart
+  after crash problem. admin can fix it by redispatching".
+- **The mark.** When a handler's stream gets stuck, whatever the cause and
+  whatever feeds it, one mark beside its position says so, and goes when the
+  stream is caught up: "that mark is universal, not tied to bus". Nothing is
+  written while a handler keeps up. A start reads the handler's own marks
+  and goes on with those streams.
+- **A normal stop:** "finish, report, throw warnings of pendings on
+  shutdown". It works through what is queued within the host's time, marks
+  each stream left and warns the host of it. A host may give no time.
+- **One list.** A stream touched by a parked letter, a halt or a suspension
+  carries the mark too. The letters, halts and suspensions stay the detailed
+  records. Readiness names the streams held from the marks, each with the
+  failure's code and whether it is parked, and a halt or suspension released
+  goes on with the marked streams without a look through every other.
+- **A publisher to a broker never gives up.** It keeps the place of the last
+  event it sent and resumes there, in order; kept through a stop where its
+  host gives it a place to save it.
+- Why: the store already holds every event, so only what is stuck need be
+  written down.
+- Not a scan at the start, because it costs the number of streams there are,
+  not the number that waited.
+- Cost, accepted: an event committed just before a crash and never tried
+  waits for its stream's next event, or for an operator's catch-up; the
+  diagnostic shows it.
+- Consequences in the spec: `event-receivers.md`, `bus-interface.md` §2, §6
+  and §7, `readiness-admin.md`, `health.md`, `cross-process-delivery.md` §3,
+  `liveness.md`. Wire, additive: `HeldStream` {stream 1, code 2, parked 3},
+  `ComponentReadiness.held` 9; `held_streams` (6) is deprecated and never
+  set. Scenarios C-1477 to C-1481, C-1500, C-1504 to C-1506 and C-1508
+  added; C-1138, C-1139, C-1172, C-1193, C-1196, C-1206, C-1277
+  and C-1279 rewritten; C-1262 to C-1264 retired.
+
+**14.200 A full disk is found mended by a small test write; three reason
+keys.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.164 and
+14.182; completes 14.189 and 14.192.
+- **The test write.** "yes to test write, assuming it gets cleaned up
+  properly". While UNWRITABLE holds, the runtime makes a small write on the
+  backoff of `health.md` §4, which really reaches the medium and leaves the
+  store as it was, whether it lands or fails. The condition clears when it
+  lands. No refused write is kept to be tried again.
+- **An oversized write** is `ANGZARR_REASON_WRITE_TOO_LARGE` (123).
+- **A purge refused while editions exist** is
+  `ANGZARR_REASON_PURGE_EDITIONS_EXIST` (122).
+- **A malformed GetPurgeReach** is
+  `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID` (124), with the arg `field`.
+- **The race across stores, accepted:** where editions are kept in another
+  store than the stream, a fork made between the purge's look and its write
+  is not seen. Its edition then reads a purged parent.
+- Why a test write: a drained runtime is sent no calls, so no caller's write
+  can show that the medium has room.
+- Not free space asked of the medium, because space may be there and the
+  write still refused (a quota, a read-only mount).
+- Cost: a medium with room for the test and not for the work clears and
+  returns; the waits go on growing until a real write commits.
+- Consequences in the spec: `health.md` §4, `bus-interface.md` §7,
+  `edition-meta-events.md` §7, `admin.md` §6, `component-options.md`,
+  `reason-keys.md`, `reasons.proto` and its en-US messages. Scenarios
+  C-1472, C-1473, C-1502 and C-1503 added; C-1188, C-1456 and C-1469
+  rewritten.
+
+**14.201 Where the runtime's part ends, and what a reset takes.** The
+owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.172, 14.181 and
+14.190.
+- **The runtime's part ends at the letter.** "the DLQ is part of the outside
+  of angzarr/monitoring", and "our management stays". What happens to a kept
+  letter is a person's act through the admin operations: list, delete,
+  replay, a resequenced replay among them.
+- **An interrupted replay or delete** is finished by the next management
+  operation that touches the letter, never by a health check: reading a
+  handler's readiness writes nothing.
+- **A projection held in memory** is built from the beginning at a start
+  when its host asks for it, the one exception to catching up on demand.
+- **A reactor's kept state is deleted with its counter** by a reset and by a
+  purge. A slow writer that loaded the state before may then write over the
+  new one unnoticed; it is rare, and accepted.
+- **The web UI is future work** (`FUTURE.md`): it fronts the admin gRPC,
+  shows state and events, and edits commands and facts only. A stored event
+  is never edited: "if an event is bad, it'll need to be reversed (with
+  another event) and then a modified original event pushed via a command".
+- Why: a probe that finishes work gives a different answer each time it is
+  asked, and does it under no operator's name.
+- Not a counter kept after the state, because something would be left behind
+  of what a purge erased.
+- Cost: a replay cut short by a crash stays pending until an operator
+  returns to it.
+- Consequences in the spec: `dead-letters.md`, `dlq-admin.md`,
+  `projectors.md` §7, `readiness-admin.md`, `reactors.md` §6,
+  `snapshots.md`, `event-receivers.md`, `bus-interface.md` §7, `FUTURE.md`.
+  No wire change. Scenarios C-1482 and C-1501 added; C-1281 rewritten.

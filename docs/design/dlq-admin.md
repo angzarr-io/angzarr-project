@@ -150,28 +150,24 @@ There is no age limit: deduplication by command_id lasts as long as the
 stream's history, and a purge deletes the letters about the stream with
 its command ids, so an entry of any age replays safely.
 
-Event entries (rejected_events). Re-delivered to the one component that
-failed (AngzarrDeadLetter.source_component), never re-published to every
-subscriber. In angzarr-embedded that component is reached whether the
-runtime runs it inline or a bus subscription of the application serves
-it: a bus-served handler's replay is handed through the subscription
-serving it, as that serve hands an event (decision 14.167;
-[admin.md](admin.md) §3). An event entry whose event is below the
-component's position (written under SKIP, or after an outbox write) is
-never handed back at its sequence: the replay is resequenced, validated
-against the component's current state and reattempted on it, the
-position untouched: a policy's, a process manager's and a reactor's
-(decision 14.190), and a
-projector's that declares accepts_resequenced; one that does not is
-recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept.
-Every resequenced replay is recorded, and answered, with the warning
-REPLAY_WARNING_RESEQUENCED: the operator who asks for it is responsible
-for its outcome. A projector's may carry its preview of the change
+Event entries (rejected_events). Re-delivered to the one component that failed
+(AngzarrDeadLetter.source_component), never re-published to every subscriber,
+through the bus that feeds it, as an event is handed (decision 14.167;
+[admin.md](admin.md) §3). An event entry whose event is below the component's
+position (its failure found while a message outbox's entry was sent) is never
+handed back at its sequence: the replay is resequenced, validated against the
+component's current state and reattempted on it, the position untouched: a
+policy's, a process manager's and a reactor's (decision 14.190), and a
+projector's that declares accepts_resequenced; one that does not is recorded
+FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept. Every
+resequenced replay is recorded, and answered, with the warning
+REPLAY_WARNING_RESEQUENCED: the operator who asks for it is responsible for
+its outcome. A projector's may carry its preview of the change
 (DeadLetterReplay.preview), in the projector's own form. One whose stream
 another letter parks is held, recorded PENDING with held_by naming that
-letter, and runs once the stream is released and caught up, held
-replays oldest first (decision 14.168;
-[event-receivers.md](event-receivers.md) §4.1 and §4.2).
+letter, and runs once the stream is released and caught up, held replays
+oldest first (decision 14.168; [event-receivers.md](event-receivers.md) §4.1
+and §4.2).
 
 A letter that holds its handler (decision 14.163;
 [bus-interface.md](bus-interface.md) §6): an event or refusal entry
@@ -202,8 +198,8 @@ outcome recorded then. A delete of it is done at once.
 Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the
 one policy, process manager or reactor that failed
 (AngzarrDeadLetter.source_component), a policy's through its
-ReactToRefusal, handed the RefusedCommand as it was, a reactor's through
-its verdict and then its ReactToRefusal, handed the kept state as it is
+HandleRefusal, handed the RefusedCommand as it was, a reactor's through
+its verdict and then its HandleRefusal, handed the kept state as it is
 now ([reactors.md](reactors.md) §7; decision 14.190), and a process
 manager's recorded again as the fact RecordRefusal, its instance's stream
 loaded afresh by the aggregate pipeline (decision 14.168;
@@ -220,23 +216,22 @@ the letters about the stream with its ids, so an entry of any age replays
 safely), or
 FAILED with the key as answered, the entry kept for another replay.
 
-A receiver that is not running (decision 14.162). An event or refusal
-entry whose source_component (with its source_component_kind) no
-running component is, inline or served by a bus subscription, a component removed or renamed since the letter
-was kept, or whose kind is COMPONENT_KIND_UNSPECIFIED, which no running
-component has, has nowhere to go: nothing is delivered, and the replay is
-recorded FAILED with ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN as its
-why (args `component` and `component_kind`, the letter's). The call
-itself succeeds, answering that replay: the request was taken, and its
-outcome is the record. The entry stays, for a replay once the component
-runs again, or for a Delete.
+A receiver that is not running (decision 14.162). An event or refusal entry
+whose source_component (with its source_component_kind) no running component
+is, a component removed or renamed since the letter was kept, or whose kind is
+COMPONENT_KIND_UNSPECIFIED, which no running component has, has nowhere to go:
+nothing is delivered, and the replay is recorded FAILED with
+ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN as its why (args `component` and
+`component_kind`, the letter's). The call itself succeeds, answering that
+replay: the request was taken, and its outcome is the record. The entry stays,
+for a replay once the component runs again, or for a Delete.
 
-Undecodable entries (undecodable; decision 14.160). Never replayed: an
-outbox entry whose bytes do not decode has no message to send.
-ReplayDeadLetter of one fails DATA_LOSS
-ANGZARR_REASON_PAYLOAD_UNDECODABLE, with the entry's kind and type_url;
-nothing is replayed and no replay is recorded. Get, List and Delete take
-it as any entry: inspecting and deleting it are its only operations.
+Undecodable entries (undecodable; decision 14.160). Never replayed: a message
+outbox's entry whose bytes do not decode has no message to send.
+ReplayDeadLetter of one fails DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE,
+with the entry's kind and type_url; nothing is replayed and no replay is
+recorded. Get, List and Delete take it as any entry: inspecting and deleting
+it are its only operations.
 
 What ReplayDeadLetter answers: a replay was requested. The dead-letter
 row stays in `dlq_entries` (the operator can `Delete` it explicitly once
@@ -250,8 +245,16 @@ published.
 
 ## 5. Deleting
 
-DeleteDeadLetter deletes a single entry and is idempotent: a row was
-removed, or none matched; either is a success, and the response's arm
-says which (decision 14.91: no flag). Deleting a letter that holds its
-handler releases what it holds, as a replay that lands does (§4): a
-parked stream moves past the event without it (decision 14.163).
+DeleteDeadLetter deletes a single entry and is idempotent: a row was removed,
+or none matched; either is a success, and the response's arm says which
+(decision 14.91: no flag). Deleting a letter that holds its handler releases
+what it holds, as a replay that lands does (§4): a parked stream moves past
+the event without it (decision 14.163).
+
+A crash can cut a delete or a replay short between two writes (a projector
+that keeps its own position records the event in its own database, and the
+coordinator the letter's end in its store; [projectors.md](projectors.md) §7).
+It is finished by the next management operation that touches the letter (its
+stream's letters listed, or one replayed or deleted), and by nothing else:
+until then the component stays DEGRADED, which is true. Reading readiness
+finishes nothing (decision 14.201).

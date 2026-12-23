@@ -150,11 +150,11 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Kind | Its business answers | A failure | Retried | Dead-lettered |
 |---|---|---|---|---|
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
-| Aggregate, a command no caller waits for (HandleAsync, an event handler's output) | accepted, or refused; a HandleAsync refusal is dead-lettered with its refusal, an event handler's goes to that handler's ReactToRefusal | a status | a retryable bug to its cap; a lost race to the race re-run cap | rejected_command: at once for a fatal status, a HandleAsync command's failed expected sequence or a conflict; at its cap for a retryable bug or a lost race; a sending event handler reports it UNDELIVERED, and its position moves past the trigger for the destination's failure, or follows its failure setting for its own (a status of the caller's class, an unknown command type, not its stream) |
-| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by its coordinator, holding the handler's position, within a short bound (the destination's bug) or a longer one (a transient cause) | a client's never; an event handler's as rejected_fact at its bound, and the handler's position moves on |
-| Policy (React, ReactToRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug to its cap | rejected_events (React) or rejected_refusal (ReactToRefusal), at once for a fatal bug, at the cap for the others; the position follows on_handler_failure (SKIP, PARK by default, HALT) |
-| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug to its cap; an instance stream not forked, under the longer bound | rejected_events, nothing appended; rejected_refusal for its ReactToRefusal; the position follows on_handler_failure |
-| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug to its cap; with no cap set, it holds its stream until mended | rejected_events; the position follows on_handler_failure |
+| Aggregate, a command no caller waits for (HandleAsync, an event handler's output) | accepted, or refused; a HandleAsync refusal is dead-lettered with its refusal, an event handler's goes to that handler's HandleRefusal | a status | a retryable bug to its cap; a lost race to the race re-run cap | rejected_command: a HandleAsync command, at once for a fatal status, a failed expected sequence or a conflict, and at its cap for a retryable bug or a lost race. An event handler's is sent again until it is answered, and dead-lettered only at a time limit its host set, or for a stream that is over: the handler reports it UNDELIVERED and goes on. For a failure of the sender's own (a status of the caller's class, an unknown command type, not its stream) its trigger is, under its failure setting |
+| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, until it is recorded | a client's never; an event handler's as rejected_fact, only at a time limit its host set, and the handler goes on |
+| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, for as long as its host lets it | rejected_events (React) or rejected_refusal (HandleRefusal), at once for a fatal bug, at the host's time limit for the others; what waits follows on_handler_failure (PARK by default, or HALT) |
+| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug, or an instance stream not forked, for as long as its host lets it | rejected_events, nothing appended; rejected_refusal for its HandleRefusal; what waits follows on_handler_failure |
+| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, for as long as its host lets it | rejected_events; what waits follows on_handler_failure |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
 
@@ -166,56 +166,52 @@ The rows, in full:
   race re-run cap) and [dead-letters.md](dead-letters.md) §4 (the reason
   each failure records). A HandleAsync command whose expected sequence
   does not hold, or in conflict, is dead-lettered with that key.
-- **A fact**: [command-handling.md](command-handling.md) §3 (the two
-  bounds; decisions 14.120, 14.147 and 14.148) and
-  [handler-contract.md](handler-contract.md) §3 (Record answers accepted
-  only; decision 14.121). A fact that is itself bad (malformed, or one no
-  handler takes) is never dead-lettered: an event handler that sent it
-  produced bad output, and its trigger is dead-lettered under the bug
-  rule.
+- **A fact**: [command-handling.md](command-handling.md) §3 (sent until it is
+  answered; decisions 14.120 and 14.195) and
+  [handler-contract.md](handler-contract.md) §3 (Record answers accepted only;
+  decision 14.121). A fact that is itself bad (malformed, or one no handler
+  takes) is never dead-lettered: an event handler that sent it produced bad
+  output, and its trigger is dead-lettered under the bug rule.
 - **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
   callback, decision 14.151.
-- **The failure setting**, every event handler's (decision 14.163;
+- **The failure setting**, every event handler's (decisions 14.163 and 14.197;
   [bus-interface.md](bus-interface.md) §6): `on_handler_failure`, for the
-  handler's own failures only, after its retry policy. SKIP
-  dead-letters and moves past; PARK, the default, dead-letters, alerts
-  and holds that stream, its other streams flowing, until the letter is
-  replayed or deleted; HALT dead-letters, alerts and stops the whole
-  handler until every letter holding it is cleared; past the park bound
-  (100 streams by default) PARK halts. A destination's failure never
-  reaches it: the sender moves past and reports UNDELIVERED.
+  handler's own failures only, at once for a fatal one and at a time limit its
+  host set for the others. PARK, the default, dead-letters, alerts and holds
+  that stream, its other streams flowing, until the letter is replayed or
+  deleted; HALT dead-letters, alerts and stops the whole handler until every
+  letter holding it is cleared; past the park bound (100 streams by default)
+  PARK halts. A destination's failure never reaches it: the message is sent
+  again, and given up only at that limit, the sender going on and reporting
+  UNDELIVERED.
 - **A process manager**: [process-managers.md](process-managers.md) §2,
   §3 (an instance stream not forked; decision 14.152) and §6.
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
-- **A payload that does not decode**: never retried, whatever the
-  kind or the retry policy, and dead-lettered at once, the position
-  moving past it under every failure setting, DATA_LOSS
-  ANGZARR_REASON_PAYLOAD_UNDECODABLE; an outbox entry
-  as `undecodable`, cleared from the outbox, its replay refused
+- **A payload that does not decode**: never retried by itself, and
+  dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE; an
+  event handler's failure setting then says what waits, as for any failure
+  (decision 14.197). A message outbox's entry is kept as `undecodable`,
+  cleared from the outbox, its replay refused
   ([dead-letters.md](dead-letters.md) §1, §2 and §7; decision 14.160).
-- **What a letter leaves visible**: an event handler that passed an
-  event it dead-lettered, or a refusal its callback failed on, reports
-  DEGRADED until the letter is replayed or deleted; a policy or process
-  manager whose sent command or fact was dead-lettered reports
-  UNDELIVERED; a stream held at a failure makes the handler report
-  DEGRADED, served or inline, the stream named (a parked stream among
-  them); a halted handler reports HALTED besides. An aggregate reports none.
-  Health stays SERVING; the second status, `ComponentReadiness`, carries
-  the set ([bus-interface.md](bus-interface.md) §2.3,
-  [dead-letters.md](dead-letters.md) §8; decisions 14.159, 14.161,
-  14.163 and 14.166).
+- **What a letter leaves visible**: an event handler with a letter for an
+  event it failed on, or a refusal its callback failed on, reports DEGRADED
+  until the letter is replayed or deleted; a policy or process manager whose
+  sent command or fact was dead-lettered reports UNDELIVERED; a stream held at
+  a failure makes the handler report DEGRADED, the stream named (a parked
+  stream among them); a halted handler reports HALTED besides. An aggregate
+  reports none. Health stays SERVING; the second status, `ComponentReadiness`,
+  carries the set ([bus-interface.md](bus-interface.md) §2.3,
+  [dead-letters.md](dead-letters.md) §8; decisions 14.159, 14.161, 14.163 and
+  14.166).
 
-Every dead letter is its payload and one statement of why, a typed
-refusal, a reason or a transport's own why, on its aggregate's topic,
-angzarr.dlq.{aggregate} ([dead-letters.md](dead-letters.md) §1 to §3).
-Where an event handler's position moves past what failed (SKIP, a
-destination's failure, a payload that does not decode), the letter is
-kept in the same write, so the event is passed and its stream goes on;
-under PARK only that stream waits, and one stream's or one
-subscription's failure holds no other unless the handler halts
-([bus-interface.md](bus-interface.md) §4 and §6). A replay re-delivers to the one
-component that failed, never to every subscriber
+Every dead letter is its payload and one statement of why, a typed refusal, a
+reason or a transport's own why, on its aggregate's topic,
+angzarr.dlq.{aggregate} ([dead-letters.md](dead-letters.md) §1 to §3). Nothing
+skips an event by itself: under PARK only that stream waits, and one stream's
+or one subscription's failure holds no other unless the handler halts
+([bus-interface.md](bus-interface.md) §4 and §6). A replay re-delivers to the
+one component that failed, never to every subscriber
 ([dead-letters.md](dead-letters.md) §7).
 
 Not every failure is recorded as a dead letter. These are logged,
@@ -261,19 +257,17 @@ reaches the caller as the handler answered it
 ([handler-contract.md](handler-contract.md) §6), so a client that wants
 an error in its own language can raise exactly that object, matched
 exhaustively against the command's refusal union. Inside angzarr it stays
-data: a policy or a process manager reacts to it through ReactToRefusal,
+data: a policy or a process manager reacts to it through HandleRefusal,
 with outputs.
 
-Only an aggregate refuses, because only it decides on current state. A
-policy translates and a process manager coordinates; a projector records
-what has happened, and the events it is handed are committed (decision
-14.41). Their failures are bugs, which a fix and a replay mend, so each
-is dead-lettered as the record to replay. By default its stream then
-waits for that replay (PARK), so the events behind it are handled in
-order once the fix is in, while its other streams go on; a handler set
-to SKIP moves on at once, and one set to HALT stops whole (decision
-14.163). A fact is never refused
-(decision 14.121): its failure is infrastructure's or the destination's,
-so it is retried, and parked as a dead letter only when an event handler
-sent it and the bound its cause sets has passed, since a client holds
-its own (decisions 14.120, 14.147 and 14.148).
+Only an aggregate refuses, because only it decides on current state. A policy
+translates and a process manager coordinates; a projector records what has
+happened, and the events it is handed are committed (decision 14.41). Their
+failures are bugs, which a fix and a replay mend, so each is dead-lettered as
+the record to replay. By default its stream then waits for that replay (PARK),
+so the events behind it are handled in order once the fix is in, while its
+other streams go on; a handler set to HALT stops whole (decisions 14.163 and
+14.197). A fact is never refused (decision 14.121): its failure is
+infrastructure's or the destination's, so it is retried, and kept as a dead
+letter only when an event handler sent it and a time limit its host set has
+passed, since a client holds its own (decisions 14.120 and 14.195).

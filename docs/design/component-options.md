@@ -443,7 +443,7 @@ refusal path by construction: its refusals, or none (decision 14.99).
 The event handler's side is ONE path, specified in
 `docs/design/policies.md` §3: when a command an event handler sent is
 refused, its coordinator calls the handler's ONE refusal callback
-(PolicyService.ReactToRefusal for a policy; decisions 14.89 and 14.126),
+(PolicyService.HandleRefusal for a policy; decisions 14.89 and 14.126),
 
 ```text
     refused(command, refusal, ctx)
@@ -468,9 +468,10 @@ ANGZARR_REASON_NO_REFUSAL_HANDLER (`docs/design/reason-keys.md` §8.8).
 
 ## 13. Conflict modes and commuting events
 
-CommandOptions.conflict names how the coordinator judges a client's
-command whose expected sequence is behind the head (decision 14.122;
-`docs/design/pipeline.md` §5). Only an aggregate's commands have one.
+CommandOptions.conflict names how the coordinator judges a command whose
+expected sequence is behind the head, a client's or an event handler's
+(decisions 14.122 and 14.196; `docs/design/pipeline.md` §5). Only an
+aggregate's commands have one.
 
 ```text
   CONFLICT_MODE_UNSPECIFIED        STRICT, the default: anything but the

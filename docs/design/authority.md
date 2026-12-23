@@ -1,8 +1,9 @@
 # Authority: what is in control of what
 
-**Status:** normative (decisions 14.179, 14.180, 14.181, 14.183, 14.184 and 14.193). An index of the spec's rules,
-by concern, naming who decides each; every line cites the section that
-holds the rule, and none is stated here alone.
+**Status:** normative (decisions 14.179, 14.180, 14.181, 14.183, 14.184,
+14.193, 14.194, 14.196 and 14.201). An index of the spec's rules, by concern,
+naming who decides each; every line cites the section that holds the rule, and
+none is stated here alone.
 
 The principle, the owner's (2026-12-18): "coordinators have the final
 say on routing, control, storage on everything within angzarr (not
@@ -27,7 +28,7 @@ Only what is business:
 |---|---|---|
 | An aggregate | accept or refuse an input, and the events it answers; a refusal of a type its command lists | handler-contract.md §3 and §6 |
 | An aggregate, a process manager | to end its own stream, by deciding `EditionEnded` as its answer's last event | edition-meta-events.md §4.1 |
-| An event handler (a policy, a process manager, a reactor) | its outputs: each one's payload and its destination root, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; process-managers.md §2; reactors.md §4 |
+| An event handler (a policy, a process manager, a reactor) | its outputs: each one's payload and its destination root, on a command the sequence it expects there where it knows one, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; process-managers.md §2; reactors.md §4 |
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
 | A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its kept state's next value, which it returns with each answer | reactors.md §3; reactors.md §6 (its kept state and private caches) |
@@ -75,17 +76,18 @@ destination, and nothing checks how many aggregates its sends name
 | Events | the coordinator appends an answer's events, wrapped as pages, at the head it loaded | pipeline.md §4; handler-contract.md §7 |
 | Snapshots | the coordinator, by the storage policy configured per aggregate or process manager, one that is due committing in the step's one write (decision 14.183); business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
 | State cache | the coordinator, bounded by its host's byte budget | pipeline.md §4 |
-| Positions | the coordinator's position store, written with a policy's and a process manager's outputs, after a projector's answer; a projector declaring `keeps_position` keeps its own, which the coordinator asks | event-receivers.md §1; projectors.md §7 |
-| Outbox | the coordinator stores each output, addressed and stamped, with the position, then sends and clears it | policies.md §5 |
+| Positions and waiting marks | the coordinator's position store, written once a handler's outputs are taken, or after a projector's answer; a projector declaring `keeps_position` keeps its own, which the coordinator asks | event-receivers.md §1; projectors.md §7 |
+| A message outbox, where the host composes one | the coordinator stores each output, addressed and stamped, in the step's one write; the bus sends and clears it | policies.md §5 |
 
 ## 5. Delivery, retries and dead-lettering
 
 | Concern | Who decides | Where |
 |---|---|---|
 | Delivery | the coordinator: one delivery path for every event handler, the books it forms | event-receivers.md §2 and §2.1 |
-| Retries | the coordinator, under the receiver's retry policy; the race re-run cap | event-receivers.md §3; pipeline.md §4 |
-| The failure setting (SKIP, PARK, HALT) | configuration of the handler in its runtime, never a wire field | bus-interface.md §6; event-receivers.md §3 |
-| Dead letters | the coordinator letters a failure and alerts; an operator replays or deletes | dead-letters.md §1 and §4; dlq-admin.md §4 and §5 |
+| Retries | the bus, for as long as the handler's host lets it, by default without end; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
+| Whether outputs are sent directly or through a message outbox, and whether publishing goes through one | the host, by composition | bus-interface.md §5 and §8 |
+| The failure setting (PARK, HALT) | configuration of the handler in its runtime, never a wire field | bus-interface.md §6; event-receivers.md §3 |
+| Dead letters | the coordinator letters a failure and alerts, and its part ends there; an operator replays or deletes | dead-letters.md §1 and §4; dlq-admin.md §4 and §5 |
 | Suspension | an operator | bus-interface.md §6.1 |
 
 ## 6. Concurrency
@@ -93,7 +95,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | The append | the coordinator, at the head it loaded, re-running a lost race on the new head | pipeline.md §4 |
-| An expected sequence | a client states it; the coordinator judges it under the command type's declared conflict mode, and never stamps one | pipeline.md §5 |
+| An expected sequence | a client, or an event handler on a command it sends, states it; the coordinator judges it under the command type's declared conflict mode, and never stamps one | pipeline.md §5; policies.md §2 |
 
 ## 7. Meta-events
 

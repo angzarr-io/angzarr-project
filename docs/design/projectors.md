@@ -43,16 +43,15 @@ Its CloudEvents publish to the configured sinks like main's (decision
 
 ## 4. Delivery and positions
 
-Delivery (decision 14.97; the owner: "coordinator should not mark
-as done until business logic responds with an affirmative"). The
-coordinator records a run's position (its processed state, decision
-14.68) ONLY after the projector's affirmative ProjectResponse. A run that
-fails is never marked as projected: a retryable failure is held and
-delivered again, up to the retry cap if one is set; at the cap, or at
-once for a fatal one, the run is dead-lettered and the position moves past it, the letter
-standing for the run (§6; [bus-interface.md](bus-interface.md) §6). No
-answer at all (a crash before it) leaves the run unmarked, and it is
-delivered again.
+Delivery (decision 14.97; the owner: "coordinator should not mark as done
+until business logic responds with an affirmative"). The coordinator records a
+run's position (its processed state, decision 14.68) ONLY after the
+projector's affirmative ProjectResponse. A run that fails is never marked as
+projected: its stream waits at it, a retryable failure tried again for as long
+as its host lets it, a fatal one dead-lettered and its stream parked, until it
+is projected or a person moves past it (§6;
+[bus-interface.md](bus-interface.md) §6). No answer at all (a crash before it)
+leaves the run unmarked, and it is delivered again.
 
 So a run whose read-model write landed but whose mark did not (a crash
 between them) is delivered again: the projector skips what it has already
@@ -99,13 +98,12 @@ as 14.41 applies it to a projector):
 
 ```text
   Retryable   UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and every
-              status outside the other classes. Held and handed again after the retry
-              policy's delay (exponential backoff and jitter), up to the
-              retry cap; at the cap, dead-lettered. A retry policy with
-              no cap never dead-letters a retryable failure: it holds its
-              stream, handed again after each delay, until it is mended
-              ([bus-interface.md](bus-interface.md) §2.2 and §6 name
-              each runtime's default).
+              status outside the other classes. Its stream is held, its
+              waiting mark saved, and the run handed again after a delay
+              that grows with backoff and jitter
+              ([bus-interface.md](bus-interface.md) §2.2), with no limit:
+              only a time limit the host set dead-letters it (decision
+              14.195).
   Fatal       INTERNAL, UNKNOWN, DATA_LOSS, and a status of the caller's
               class (FAILED_PRECONDITION and the others), which from a
               projector is its bug. A projector's own INVALID_ARGUMENT or
@@ -116,46 +114,32 @@ as 14.41 applies it to a projector):
               once.
 ```
 
-Dead-lettered, the run's book is the letter's payload (rejected_events),
-its reason the failure's key as last answered, its source_component the
-projector ([dead-letters.md](dead-letters.md) §2 and §4), and it is
-alerted. What the position does then is the projector's failure setting,
-the one every event handler has (on_handler_failure; decision 14.163;
-[bus-interface.md](bus-interface.md) §6): SKIP keeps the letter in the
-write that moves the position past the run, and the stream goes on;
-PARK, the default, keeps it and holds that stream at the run, its later
-events waiting behind it while the projector's other streams flow, until
-the letter's replay lands or the letter is deleted; HALT keeps it and
-stops the whole projector until every letter holding it is cleared; past
-the park bound (100 streams by default) PARK halts. A run that does not
-decode moves past under every setting: bad parsing is never held. The
-letter is the record to replay: a replay re-delivers the book to this
-projector alone, never to every subscriber, and is delivered to a parked
-stream or a halted projector alike
-([dead-letters.md](dead-letters.md) §7).
+Dead-lettered, the run's book is the letter's payload (rejected_events), its
+reason the failure's key as last answered, its source_component the projector
+([dead-letters.md](dead-letters.md) §2 and §4), and it is alerted. What the
+position does then is the projector's failure setting, the one every event
+handler has (on_handler_failure; decision 14.163;
+[bus-interface.md](bus-interface.md) §6): PARK, the default, keeps it and
+holds that stream at the run, its later events waiting behind it while the
+projector's other streams flow, until the letter's replay lands or the letter
+is deleted; HALT keeps it and stops the whole projector until every letter
+holding it is cleared; past the park bound (100 streams by default) PARK
+halts. A run that does not decode is a fatal failure like any other (decision
+14.197). The letter is the record to replay: a replay re-delivers the book to
+this projector alone, never to every subscriber, and is delivered to a parked
+stream or a halted projector alike ([dead-letters.md](dead-letters.md) §7).
 
-A failure that is not dead-lettered holds its run: a retryable one
-before its cap, a letter the store did not keep, or an upcast that failed
-before the call ([bus-interface.md](bus-interface.md) §6). The run is
-handed again after its delay; its stream waits there, and the projector's
-other streams go on. Every failure is reported in `Served`'s failures.
-A projector run inline (angzarr-embedded's sync inline, its hub driven
-by the caller's call; decision 14.171) is never retried within the call
-and ignores its failure setting while sync: a permanent failure is
-dead-lettered, but its failure is not the caller's, its position
-stays, and the run is owed, handed again when the stream's next event
-arrives, at the next start (the restart cursor), or at a catch-up an
-operator triggers. A transient failure writes no letter: the hold is kept
-in the runtime's memory (decisions 14.165 and 14.166).
+A failure that is not dead-lettered holds its run: a retryable one, a letter
+the store did not keep, or an upcast that failed before the call
+([bus-interface.md](bus-interface.md) §6). The run is handed again after its
+delay; its stream waits there, and the projector's other streams go on. Every
+failure is reported in `Served`'s failures.
 
 A projector that dead-lettered a run reports DEGRADED until the letter is
-replayed or deleted, and one holding a stream at a failure (a parked
-stream among them) reports DEGRADED, naming the stream, served or inline
-alike (decision 14.166). So a projector run inline whose position stays
-reports DEGRADED, the stream held. A halted projector, served, reports
-HALTED besides
-([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.161 and
-14.163).
+replayed or deleted, and one holding a stream at a failure (a parked stream
+among them) reports DEGRADED, naming the stream. A halted projector reports
+HALTED besides ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159,
+14.161 and 14.163).
 
 A projector a caller waits for (HandleSync, RecordSync) that fails after
 the decision commits, or that cannot be handed the call's events because
@@ -209,10 +193,9 @@ Unset, the default, the coordinator tracks it as §4 says.
   replaced (a fresh store, an import): it clears its view and its
   positions before it answers, answering every stream unset.
 
-**What the coordinator does.** It keeps NO position for it: no record, no
-mark and no copy between asks; nothing under its name in the position
-store is a position, and an export carries none of its positions. Where
-it needs one, it asks:
+**What the coordinator does.** It keeps NO position for it, and no copy
+between asks; nothing under its name in the position store is a position, and
+an export carries none of its positions. Where it needs one, it asks:
 
 ```text
   start           after the projector opens, before anything is handed
@@ -220,11 +203,10 @@ it needs one, it asks:
   delivery        catch-up (an arriving event's, a released park's, a
                   triggered one): step 2 of the delivery path
                   (event-receivers.md §2)
-  restart read    the streams the change feed names since the cursor,
-                  one batch (bus-interface.md §16.4, item 9)
-  readiness       the behind-streams diagnostic: the store's streams,
-                  their positions asked in batches; a driven hub's quiet
-                  point and the cursor's advance, likewise
+  the marks       the streams its waiting marks name at a start, asked in
+                  batches (event-receivers.md §1.2)
+  the diagnostic  the behind-streams listing: the store's streams, their
+                  positions asked in batches
   replay          whether a letter's event is at or below the position
 ```
 
@@ -238,55 +220,51 @@ starts from 0 silently.
 
 **Its interactions.**
 
-- **The restart cursor** stays the bus's, a place in the change feed and
-  not a position; what it hands again is harmless, since the projector
-  ignores what it holds. It is advanced once the streams it covers are at
-  or past their heads by the projector's answers.
-- **Park marks and letters** stay the coordinator's
-  ([event-receivers.md](event-receivers.md) §1 and §5): its record holds
-  the park mark and no position. A replay at the position is handed at
-  its sequence, the projector recording it in its own write and the
-  coordinator the replay's record and the mark's release in its own: a
-  crash between them leaves a mark naming a letter whose event the
-  projector has applied, its replay still PENDING, and the next ask
-  settles it, recording the replay APPLIED and releasing the mark,
-  nothing handed. A letter so passed with no replay PENDING is one whose
-  delete was cut short (a pass, below): the next ask removes it and
-  releases the mark, recording no replay. A resequenced
-  replay (event-receivers.md §4.1) is handed with `resequenced` set: the
-  projector applies it although it is below what it holds, its position
-  unchanged.
-- **Run inline** (decision 14.171): a failure leaves its position where
-  its own commit left it, the stream held in the runtime's memory and
-  run at its next event or at the next start, which asks.
+- **Park marks, waiting marks and letters** are the coordinator's
+  ([event-receivers.md](event-receivers.md) §1, §1.2 and §5): its record holds
+  the marks and no position. A waiting mark goes once the projector has
+  answered for the last event of the stream, in a write after its commit: a
+  crash between the two leaves a mark whose stream the next start asks for
+  once and finds ended. A replay at the position is handed at its sequence,
+  the projector recording it in its own write and the coordinator the replay's
+  record and the mark's release in its own: a crash between them leaves a park
+  mark naming a letter whose event the projector has applied, its replay still
+  PENDING. The next management operation that touches the letter (its stream's
+  letters listed, or one replayed or deleted) finishes it, recording the
+  replay APPLIED and releasing the stream, nothing handed. A letter so passed
+  with no replay PENDING is one whose delete was cut short (a pass, below): it
+  is removed the same way, recording no replay. Nothing else finishes either:
+  not a start, not an ask for the position, and never a reading of readiness,
+  which changes nothing; until then the projector stays DEGRADED, which is
+  true (decision 14.201). A resequenced replay (event-receivers.md §4.1) is
+  handed with `resequenced` set: the projector applies it although it is below
+  what it holds, its position unchanged.
+
 - **HandleSync** hands a named projector the stream from its position,
   as any delivery does ([command-handling.md](command-handling.md) §10;
   decision 14.188): asked where it is, it is caught up and then handed the
   call's events, and handed nothing it holds.
-- **A served hub's walk.** Within a serve the hub carries each stream's
-  walk (its fill's next sequence) from the projector's answer, advancing
-  it as each book is answered, so a lane does not ask before every book.
-  It is the serve's memory, never written and never read at a later
-  serve, which asks again.
+- **The hub's walk.** Within a serve the hub carries each stream's walk (its
+  fill's next sequence) from the projector's answer, advancing it as each book
+  is answered, so a lane does not ask before every book. It is the serve's
+  memory, never written and never read at a later serve, which asks again.
 - **A projector that clears itself** (a shape change: it drops its
   tables) answers every stream unset, and is handed each from its start
   at the next ask. A shape change is a deployment, so a restart: under a
   serve that goes on, the walk the hub carries is not refolded until the
   next serve.
-- **Switching the opt-in.** At the first start that declares
-  keeps_position, the coordinator deletes the positions it holds under
-  the projector's name, before it asks or hands anything; its park
-  marks, letters, replay records, suspensions and the restart cursor
-  stay. The delete is idempotent, so a crash before it lands repeats it
-  at the next start. From then on the projector's own answers are all
-  there is, so they must match its view: a view built before the switch,
-  for which it answers no position, is handed each stream from its start
-  and reflects events twice unless it starts empty; so does one that
-  answers a position kept from an earlier period of keeping its own,
-  handed again what it applied since. A projector switched back to
-  undeclared has no position in the coordinator's store, and each stream
-  is handed from its start, as a new projector's is: it rebuilds its
-  view, or reflects events twice.
+- **Switching the opt-in.** At the first start that declares keeps_position,
+  the coordinator deletes the positions it holds under the projector's name,
+  before it asks or hands anything; its marks, letters, replay records and
+  suspensions stay. The delete is idempotent, so a crash before it lands
+  repeats it at the next start. From then on the projector's own answers are
+  all there is, so they must match its view: a view built before the switch,
+  for which it answers no position, is handed each stream from its start and
+  reflects events twice unless it starts empty; so does one that answers a
+  position kept from an earlier period of keeping its own, handed again what
+  it applied since. A projector switched back to undeclared has no position in
+  the coordinator's store, and each stream is handed from its start, as a new
+  projector's is: it rebuilds its view, or reflects events twice.
 - **Purge** (decisions 14.172 and 14.174): the purge event is the
   notice, handed at its own sequence, one past the stream's last event,
   whatever the projector's position: the events between are erased, and
@@ -299,19 +277,13 @@ starts from 0 silently.
   and only once it answers hands each stream from sequence 0. It is
   refused for any other receiver, whose position angzarr never moves
   back.
-- **A pass**: where the coordinator moves a receiver past an event
-  without handing it (a letter deleted, SKIP, a run that does not
-  decode, an event of a type it does not name,
-  an edition's fork), it tells the projector so,
-  `ProjectorService.Advance`, from the position it read; the projector
-  records the event as applied, its view unchanged. A letter for a run it
-  is moved past (SKIP, a run that does not decode) is kept before the
-  projector is advanced: a crash between the two hands the run again, and
-  a failure raised again finds its letter kept
-  ([dead-letters.md](dead-letters.md) §7), so no run is passed with no
-  letter. A letter deleted advances it before the letter is removed, so a
-  failure between the two leaves the letter, which the next ask settles
-  by removing it (above); never the events handed again.
+- **A pass**: where the coordinator moves a receiver past an event without
+  handing it (a letter deleted, an event of a type it does not name, an
+  edition's fork), it tells the projector so, `ProjectorService.Advance`, from
+  the position it read; the projector records the event as applied, its view
+  unchanged. A letter deleted advances it before the letter is removed, so a
+  failure between the two leaves the letter, which the next management
+  operation on it removes (above); never the events handed again.
 - **Its sequencing faults are the coordinator's own.** A fault it
   answers to `Positions`, `ListPositions` or `Advance` is handled as the
   coordinator handles its own of that kind, never as a position

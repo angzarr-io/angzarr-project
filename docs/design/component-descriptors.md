@@ -193,8 +193,8 @@ The coordinator checks EVERY answer against the registered descriptor's
 declarations, always, before anything of it is recorded or sent (decision
 14.146). There is no setting, mode or build feature that turns a check
 off: the one adjustable part is the existing failure setting
-(on_handler_failure: SKIP, PARK or HALT; decision 14.163), which says what
-an event handler's position does after its bug. The checks:
+(on_handler_failure: PARK or HALT; decisions 14.163 and 14.197), which says
+what waits after an event handler's bug. The checks:
 
 ```text
   - an event a command's or a fact's emits does not list, or one that is

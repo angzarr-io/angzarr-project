@@ -109,14 +109,13 @@ underneath is selected per use, by the host's configuration.
   forwarded calls. Its registrations are the admin application's memory,
   so a renewal refilling a restarted watcher is what keeps them.
 - **A coordinator and the gRPC components it drives across a network**
-  (served handlers, business processes: an aggregate's, driven by its
-  pipeline, [pipeline.md](pipeline.md); a projector's, a policy's or a
-  process manager's, driven by the event receiver's coordinator,
+  (business processes: an aggregate's, driven by its pipeline,
+  [pipeline.md](pipeline.md); a projector's, a policy's or a process
+  manager's, driven by the event receiver's coordinator,
   [event-receivers.md](event-receivers.md)): `heartbeat`, named a use by
-  decision 14.167 and not yet specified as one. Until a decision of its
-  own, a coordinator re-describes its business process whenever its
-  channel comes back up ([component-registration.md](component-registration.md)
-  §4).
+  decision 14.167 and not yet specified as one. Until a decision of its own, a
+  coordinator re-describes its business process whenever its channel comes
+  back up ([component-registration.md](component-registration.md) §4).
 
 **What it replaces, and what it does not.** Decision 14.117's
 `Heartbeat` on Follow's upstream (a beat every 5 s, a lapse 5 s after,

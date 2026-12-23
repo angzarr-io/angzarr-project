@@ -1,6 +1,6 @@
 # Health: liveness, readiness and the runtime's conditions
 
-**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; a start that catches nothing up and no BEHIND, decision 14.166, 2026-12-16, a served receiver's start reading what changed since its cursor, the owner's amendment of it the same day). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
+**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; no BEHIND, decision 14.166; a start that goes on with the streams left waiting, decision 14.199; the test write and the oversized write, decision 14.200). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
 
 What a runtime (an angzarr-embedded application, a distributed
 coordinator, a child) tells whoever probes it: whether to restart it,
@@ -87,23 +87,22 @@ Neither Kubernetes nor gRPC fixes a name: these are angzarr's, stated once
 as `ChildProtocol.liveness_service` and `readiness_service` for every
 language's generator to read, and the same in every runtime.
 
-**Registered before serving.** A runtime registers both names on its
-health service before its server serves, readiness NOT_SERVING
-(`RUNTIME_CONDITION_STARTING`) and liveness SERVING, and `""` follows
-them: "If the service name is not registered, the server returns a
-`NOT_FOUND` GRPC status" (doc/health-checking.md), and a Kubernetes gRPC
-probe counts every error as a failure ("There are no error codes for
-built-in probes. All errors are considered as probe failures"). A health
-library that registers `""` SERVING at its creation (tonic-health's
-`health_reporter`) is set explicitly before the server serves. Readiness
-becomes SERVING once the runtime is started (angzarr-embedded's
-`AppBuilder::start`; a coordinator, its component registered) and the
-outbox entries a crash left unsent are sent, and no condition holds. It
-waits on no catch-up and no resume: a start lists no stream, and a
-served receiver's start reads only what changed since its saved
-change-feed cursor (bus-interface.md §16.4), so its cost is the commits
-since then and does not grow with the store (decision 14.166, as the
-owner amended it).
+**Registered before serving.** A runtime registers both names on its health
+service before its server serves, readiness NOT_SERVING
+(`RUNTIME_CONDITION_STARTING`) and liveness SERVING, and `""` follows them:
+"If the service name is not registered, the server returns a `NOT_FOUND` GRPC
+status" (doc/health-checking.md), and a Kubernetes gRPC probe counts every
+error as a failure ("There are no error codes for built-in probes. All errors
+are considered as probe failures"). A health library that registers `""`
+SERVING at its creation (tonic-health's `health_reporter`) is set explicitly
+before the server serves. Readiness becomes SERVING once the runtime is
+started (angzarr-embedded's `AppBuilder::start`; a coordinator, its component
+registered) and no condition holds. It waits on no catch-up, no resume and no
+unsent message: a start lists no stream. It reads the waiting marks its
+receivers left ([event-receivers.md](event-receivers.md) §1.2) and, where a
+message outbox is composed, what is pending there, and goes on with both once
+it serves, so its cost is what was waiting and does not grow with the store
+(decision 14.199).
 
 **The deployer's rules.**
 
@@ -122,38 +121,35 @@ owner amended it).
   NOT_SERVING is still an outage for its callers; it avoids only the
   restart loop.
 
-**Bind early, bound what comes first; a start catches up only what changed since its cursor.** A
-runtime binds and registers its names as early as its host lets it,
-before its start (its outbox entries sent), which then runs with
-readiness NOT_SERVING and liveness SERVING. Whatever a host does before
-it binds (the store's open, its migration check, its lock) is each bound
-by a deadline of the host's, so it fails rather than hangs. A host that
-cannot bound it, or that migrates before it binds, gives its deployer a
-startup probe ("If a startup probe is configured, Kubernetes does not
-execute liveness or readiness probes until the startup probe succeeds"):
-a gRPC `startupProbe` on `angzarr-liveness`, its `failureThreshold` times
-`periodSeconds` above the longest work before the bind, so liveness is
-judged only once the runtime serves. A start lists no stream: a
-component catches a stream up when an event of it arrives (decision
-14.166), and a served receiver's start catches up the streams that
-changed since its saved change-feed cursor and are past its position
-(bus-interface.md §16.4), after the runtime serves, through its streams'
-fills. Neither is a runtime condition nor a component's, and neither is
-what a startup probe waits for.
+**Bind early, bound what comes first; a start goes on only with what was left
+waiting.** A runtime binds and registers its names as early as its host lets
+it, before its start, which then runs with readiness NOT_SERVING and liveness
+SERVING. Whatever a host does before it binds (the store's open, its migration
+check, its lock) is each bound by a deadline of the host's, so it fails rather
+than hangs. A host that cannot bound it, or that migrates before it binds,
+gives its deployer a startup probe ("If a startup probe is configured,
+Kubernetes does not execute liveness or readiness probes until the startup
+probe succeeds"): a gRPC `startupProbe` on `angzarr-liveness`, its
+`failureThreshold` times `periodSeconds` above the longest work before the
+bind, so liveness is judged only once the runtime serves. A start lists no
+stream: a component catches a stream up when an event of it arrives (decision
+14.166), and goes on with the streams it had marked (bus-interface.md §16.4)
+after the runtime serves. Neither is a runtime condition, and neither is what
+a startup probe waits for.
 
-**Shutdown.** Readiness goes NOT_SERVING first
-(`RUNTIME_CONDITION_STOPPING`), and `""` with it, before the runtime
-refuses a call, so gRPC clients and proxies that watch health stop
-routing to it; then the calls and deliveries in flight finish within the
-grace. Liveness stays SERVING through the drain (a supervisor ignores it
-during a stop it started, §8) and goes NOT_SERVING as the server stops.
-Kubernetes already counts a terminating pod's endpoints not ready
-("Terminating endpoints always have their `ready` status as `false`",
-[Pod Lifecycle: termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)),
-but the removal reaches every proxy only after a delay, so a deployer
-behind a Service gives the pod a `preStop` sleep of a few seconds before
-SIGTERM, and a `terminationGracePeriodSeconds` above that delay plus the
-runtime's grace.
+**Shutdown.** Readiness goes NOT_SERVING first (`RUNTIME_CONDITION_STOPPING`),
+and `""` with it, before the runtime refuses a call, so gRPC clients and
+proxies that watch health stop routing to it; then what is in flight and
+queued finishes within the time the host gives, and what is left is marked and
+the host warned of it (bus-interface.md §2.1). Liveness stays SERVING through
+the drain (a supervisor ignores it during a stop it started, §8) and goes
+NOT_SERVING as the server stops. Kubernetes already counts a terminating pod's
+endpoints not ready ("Terminating endpoints always have their `ready` status
+as `false`", [Pod Lifecycle:
+termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)),
+but the removal reaches every proxy only after a delay, so a deployer behind a
+Service gives the pod a `preStop` sleep of a few seconds before SIGTERM, and a
+`terminationGracePeriodSeconds` above that delay plus the runtime's grace.
 
 ## 3. The runtime's conditions
 
@@ -170,7 +166,7 @@ watches it ([readiness-admin.md](readiness-admin.md) §4).
 |---|---|---|
 | `STARTING` | registered, not yet started | no |
 | `STOPPING` | shutdown has begun | no |
-| `UNWRITABLE` | a write failed in the unwritable class (§5), and none has committed since (§4) | no |
+| `UNWRITABLE` | a write failed in the unwritable class (§5), and neither a real write nor the test write has landed since (§4) | no |
 | `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since | no |
 | `STORE_DAMAGED` | damage was found in the store while running (§5); alerted | no |
 | `STORE_LOCKED` | another process holds a store's write lock past the wedge bound; per store (§4) | no |
@@ -198,33 +194,48 @@ never sets it: contention passes, and counting it would flap readiness
 under load. A restart frees no disk, so UNWRITABLE is readiness, never
 liveness.
 
-**The failed write is the probe.** No heartbeat row or table is written:
-the write that failed is kept, its identity unchanged, and retried until
-it lands. Each retry rolls back what the failure left (SQLite: an
-explicit `ROLLBACK`, since after SQLITE_FULL or SQLITE_IOERR the
-transaction "may or may not" have been rolled back, and the
-application should respond "by explicitly issuing a ROLLBACK",
-[lang_transaction](https://www.sqlite.org/lang_transaction.html)) and
-redoes the whole transaction, never a bare second `COMMIT`. The retries
-wait on gRPC's connection backoff
-([doc/connection-backoff.md](https://github.com/grpc/grpc/blob/master/doc/connection-backoff.md)):
-1 s initial, multiplied by 1.6 after each, jitter 0.2, at most 120 s;
-the parameters are the host's to override, and the delays are waited out
-on the host's timer (the runtime starts no timer of its own). When the
-write commits, UNWRITABLE clears and processing resumes. A refusal the
-store is sure of (a conflict, a position another instance moved) clears
-it too, since another writer committed meanwhile, and the refusal goes
-where that write's refusal goes; any other write that commits meanwhile
-clears it as well. A caller whose write failed was already answered
-UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE` ("a write may or may not
-have landed"); its resend is deduplicated against the retried write
-(DUPLICATE), so the retry neither loses nor doubles it.
+**A test write finds that it is over** (decision 14.200). A write that fails
+is answered to its caller, UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE`
+("a write may or may not have landed"), and is neither kept nor retried by
+the runtime: the caller sends it again under the same id, and one that had
+landed is answered DUPLICATE. Nor does the condition wait for a caller: a
+runtime drained for it is sent none. While it holds, the runtime makes a
+test write of its own:
+
+- **It must reach the medium.** It changes a value already in the store and
+  changes it back, in one transaction. Rewriting a value with itself is no
+  test, since a store may see that nothing changed and never touch the
+  disk.
+- **It leaves nothing.** No row, table or file is added, no heartbeat is
+  kept, and the store's contents are the same before and after, whether it
+  lands or fails.
+- **It tests the store that is there**, through a fresh opening of it, and
+  never creates one: a store whose file is gone is not found writable.
+- **When.** On the backoff of bus-interface.md §2.2 (1 s at first,
+  multiplied by 1.6, at most 120 s, a fifth taken off at random; the host's
+  to override, waited out on the host's timer). It clears UNWRITABLE when it
+  lands, and the runtime goes on. The delays keep growing across a
+  condition that clears and comes back, and start again from the first only
+  when a real write commits: so a disk with room for the test and none for
+  the work is not tried every second.
+
+A real write that commits meanwhile clears the condition as well, and so does
+a refusal the store is sure of (a conflict, a position another instance
+moved), since another writer committed. Each failed transaction is rolled
+back explicitly before anything else is asked of the store (SQLite: after
+SQLITE_FULL or SQLITE_IOERR the transaction "may or may not" have been rolled
+back, and the application should respond "by explicitly issuing a ROLLBACK",
+[lang_transaction](https://www.sqlite.org/lang_transaction.html)).
+
+Not the failed write itself, kept and tried again, because its caller was
+already answered and will send it again: the runtime would be holding a
+second copy of a decision that is no longer its own to make.
 
 **While it holds, the bus takes nothing new.** Every serve stops taking
-deliveries (bus-interface.md §2.1, step 1, without closing): nothing it
-took could be recorded. Deliveries in flight stay unsettled under the
-hub's in-place retry (§2.2). When UNWRITABLE clears, the serves take
-deliveries again from their positions.
+deliveries (bus-interface.md §2.1, step 1, without closing): nothing it took
+could be recorded. Deliveries in flight stay unsettled, retried in place (§2.2
+there). When UNWRITABLE clears, the serves take deliveries again from their
+positions.
 
 **The wedge bound.** A write holding the store's write lock is in flight
 from the moment it holds the lock until it commits or rolls back; waiting
@@ -272,11 +283,11 @@ adapter.
 | unwritable | the medium refuses: full, an I/O error, read-only, cannot open | `Unavailable { class: unwritable, cause }` | retry | UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE` | UNWRITABLE on a write, STORE_UNREADABLE on a read (§4) |
 | damaged | the content is not what was written | `Damaged { cause }` | bug | DATA_LOSS `ANGZARR_REASON_STORE_DAMAGED` | at open, the start fails; running, STORE_DAMAGED, alerted |
 | lost | the connection is gone, or must be reopened; a later success is not to be trusted | `Lost { cause }` | retry, by the caller, once restarted | UNAVAILABLE `ANGZARR_REASON_STORE_LOST` | STORE_LOST, liveness |
-| oversized | the write is larger than the store takes: the component's answer, not the store, is at fault | OPEN: the port has no variant that tells it apart | bug | INTERNAL `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, its cause the store's own code | nothing |
+| oversized | the write is larger than the store takes: the component's answer, not the store, is at fault | `TooLarge { cause }` | bug | INTERNAL `ANGZARR_REASON_WRITE_TOO_LARGE` | nothing |
 | refused at open | migrations not run; a backup the open must take cannot be created | `MigrationsPending { pending }`, `BackupUncreatable { target, cause }` | invalid | (at open only) | the start fails |
 
 Codes: `...-store-unavailable` (its `class` arg `transient` or
-`unwritable`),  `...-store-damaged`, `...-store-lost`,
+`unwritable`), `...-store-too-large`, `...-store-damaged`, `...-store-lost`,
 `...-store-migrations-pending`, `...-store-backup-uncreatable`.
 
 **The reference adapter's table (SQLite), by extended result code**
@@ -308,14 +319,14 @@ documentation.
   or may not have landed. Retried as every retryable store failure is
   (reason-keys.md §10.9; bus-interface.md §2.2), the transaction redone
   whole (§4).
-- **Oversized, the component's bug** (decision 14.189). The same write is
-  refused for its size every time, so it is never retried: the step
+- **Oversized, the component's bug** (decisions 14.189 and 14.200). The same
+  write is refused for its size every time, so it is never retried: the step
   fails, fatal, and lands nothing. An event handler's follows its failure
   setting ([bus-interface.md](bus-interface.md) §6); an aggregate's is
   answered to its caller as the handler's bug, or dead-lettered where none
-  waits. Never the store's failure: it sets no condition of the runtime,
-  and stops no other write. **OPEN:** the variant and code by which a
-  store says so, and whether the letter carries a reason key of its own.
+  waits. Never the store's failure: it sets no condition of the runtime, and
+  stops no other write. Every store tells it apart from its other failures;
+  the key names the component, the stream and the store's own cause.
 - **Damaged, a bug's class.** Never retried in hope: an operator
   repairs or restores the store. Found at open, the open refuses it and
   the runtime never reports ready. Found while running, a call that met
@@ -325,14 +336,13 @@ documentation.
   and the runtime sets STORE_DAMAGED and alerts. Readiness, not
   liveness: a restart mends no damage. One event that does not decode is
   not damage: it stays `Unreadable`, that event's bug (decision 14.160).
-- **Lost, liveness.** A store's pool never reconnects by design, and a
-  moved file or a failed fsync needs a fresh open, so every later call on
-  this connection would fail or could not be trusted. The runtime never
-  retries it in place and never dead-letters for it (no letter could be
-  written): a call is answered UNAVAILABLE `ANGZARR_REASON_STORE_LOST`,
-  which its caller resends to the restarted runtime; a delivery is left
-  unsettled, as a crash leaves it (bus-interface.md §2.1), and handed
-  again after the restart; and the runtime sets STORE_LOST, taking
+- **Lost, liveness.** A store's pool never reconnects by design, and a moved
+  file or a failed fsync needs a fresh open, so every later call on this
+  connection would fail or could not be trusted. The runtime never retries it
+  in place and never dead-letters for it (no letter could be written): a call
+  is answered UNAVAILABLE `ANGZARR_REASON_STORE_LOST`, which its caller
+  resends to the restarted runtime; a delivery is left unsettled, as a crash
+  leaves it (bus-interface.md §2.1); and the runtime sets STORE_LOST, taking
   liveness down.
 - **Refused at open, invalid.** The configuration or the machine is the
   operator's to fix, and the runtime never reports ready. They are no
@@ -352,12 +362,10 @@ receives its first message, as gRFC A17 resets its own
 ([A17](https://github.com/grpc/proposal/blob/master/A17-client-side-health-checking.md)).
 Meanwhile:
 
-- every handler the serve served reports no condition for it: what it is
-  owed waits in the transport or the store, and the rejoined serve
-  catches up at its start only the streams that changed since its saved
-  change-feed cursor; any other stream is caught up when an event of it
-  arrives (bus-interface.md §2.3 and §16.4; decision 14.166, as the owner
-  amended it);
+- every handler the serve served reports no condition for it: what it is owed
+  waits in the transport or the store, and the rejoined serve goes on with the
+  streams its handlers had marked; any other stream is caught up when an event
+  of it arrives (bus-interface.md §2.3 and §16.4; decision 14.199);
 - the runtime's readiness stays SERVING: commands, queries and every
   other serve go on, and the broker coming back, not a drain or a
   restart, is what mends it;

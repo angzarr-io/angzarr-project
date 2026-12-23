@@ -147,21 +147,20 @@ retry policy before it ([bus-interface.md](bus-interface.md) §6):
 - **A Read or a Positions that fails** (the feed unreachable) holds the
   feed: retried after the retry policy's delay, reported DEGRADED, never
   dead-lettered, since no record failed.
-- **A fact its destination fails to record** (unreachable, a lost race)
-  is retried with backoff as a policy's fact is, within the transient
-  bound, then dead-lettered (rejected_fact) and alerted, and the feed
-  moves past it: the destination's failure, not the ingester's
-  ([policies.md](policies.md) §2).
-- **The ingester's bug** (a fact a check of §2 refuses): SKIP letters the
-  fact (rejected_fact) and moves past it (Advance to its `after`); PARK,
-  the default, letters it, advances the feed to the record before it,
-  and parks the feed there; HALT letters it, parks the feed and stops the
-  ingester. A parked feed is not read. Its park mark is the ingester's
-  record in the position store under the feed's name, holding no
-  position, with the failing record's `after`. A replay of the letter
-  recorded APPLIED or DUPLICATE releases the mark, and the feed is read
-  again from its position, where the record is now answered DUPLICATE;
-  deleting the letter advances the feed past `after` and releases it.
+- **A fact its destination fails to record** (unreachable, a lost race) is
+  sent again as a policy's fact is, until it is answered or a time limit its
+  host set is reached (decision 14.195), then dead-lettered (rejected_fact)
+  and alerted, and the feed moves past it: the destination's failure, not the
+  ingester's ([policies.md](policies.md) §2).
+- **The ingester's bug** (a fact a check of §2 refuses, or a record it cannot
+  decode): PARK, the default, letters it (rejected_fact), advances the feed to
+  the record before it, and parks the feed there; HALT letters it, parks the
+  feed and stops the ingester. A parked feed is not read. Its park mark is the
+  ingester's record in the position store under the feed's name, holding no
+  position, with the failing record's `after`. A replay of the letter recorded
+  APPLIED or DUPLICATE releases the mark, and the feed is read again from its
+  position, where the record is now answered DUPLICATE; deleting the letter
+  advances the feed past `after` and releases it.
 
 A parked or halted ingester reports DEGRADED or HALTED as any handler
 (event-receivers.md §5).

@@ -54,27 +54,25 @@ doc's; this table names them and the permission each needs.
   adds its own for the admin services it adds. A method with no
   permission mapped is denied.
 - **What an event reached** (decision 14.174). The admin surface answers
-  "everything caused by event E": the process manager events whose
-  EventCause names E, and the events, outbox entries and dead letters
-  whose input's produced provenance names E, each component answering
-  from its own store by its causation index
+  "everything caused by event E": the process manager events whose EventCause
+  names E, and the events, dead letters and, where a message outbox is
+  composed, its pending messages, whose input's produced provenance names E,
+  each component answering from its own store by its causation index
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
-  operator learns what a purge reached: no propagation log and no
-  recipient list is kept, since causation already holds it. After a
-  purge its reach is a cause-linked chain (decision 14.174): the
-  query starts from the EventRef the purged stream's sequence-0
-  `StreamClosed` records (`purge_event`) and is followed recursively,
-  each thing found asked in turn. A downstream `StreamClosed` it meets
-  is a stream that was purged too, sent the purge meta-event by an event handler
-  ([bus-interface.md](bus-interface.md) §7.1), its meta's causation
-  naming the upstream purge, and the walk goes on from the purge event
-  it records. Pointers
-  run from downstream to upstream, as causation does. Accepted cost:
-  answering needs the causation index in every store along the chain,
-  and the walk stops at a store that is gone or offline. It is served
-  by the admin application, `PurgeAdminService.GetPurgeReach` (§6;
-  decision 14.182), not by `EventQueryService`, which is a query
-  service, not the admin surface.
+  operator learns what a purge reached: no propagation log and no recipient
+  list is kept, since causation already holds it. After a purge its reach is a
+  cause-linked chain (decision 14.174): the query starts from the EventRef the
+  purged stream's sequence-0 `StreamClosed` records (`purge_event`) and is
+  followed recursively, each thing found asked in turn. A downstream
+  `StreamClosed` it meets is a stream that was purged too, sent the purge
+  meta-event by an event handler ([bus-interface.md](bus-interface.md) §7.1),
+  its meta's causation naming the upstream purge, and the walk goes on from
+  the purge event it records. Pointers run from downstream to upstream, as
+  causation does. Accepted cost: answering needs the causation index in every
+  store along the chain, and the walk stops at a store that is gone or
+  offline. It is served by the admin application,
+  `PurgeAdminService.GetPurgeReach` (§6; decision 14.182), not by
+  `EventQueryService`, which is a query service, not the admin surface.
 - **Who called** goes to the security log, never into the data
   ([identity-and-streams.md](identity-and-streams.md) §8): not into a
   dead letter's replay record, a suspension or a registration.
@@ -307,18 +305,14 @@ one: a host that exposes an operation to people (a console of its own,
 or the transport's admin services served on a listener of its own,
 decisions 14.132 and 14.162) authenticates and authorizes them itself.
 
-**A bus-served handler's dead letters.** An event handler's letter is
-replayed to it whether the runtime runs it inline or a bus subscription
-of the application serves it: the replay of a letter whose
-`source_component` the application serves on its bus is handed to that
-handler through the subscription serving it, as that serve hands an
-event, under the same failure setting and the same park, halt and
-suspension rules, and its outcome is recorded as for an inline handler's
+**An event handler's dead letters.** The replay of a letter is handed to the
+handler its `source_component` names by the bus that feeds it, as an event is,
+under the same failure setting and the same park, halt and suspension rules
 ([dlq-admin.md](dlq-admin.md) §4). A replay is recorded FAILED
-`ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` only when the application
-runs no component of that name and kind in either mode. (Whether a
-replay of an event the handler already handled is delivered again is the
-coordinator's rule for every event handler, a decision of its own.)
+`ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` only when the application runs
+no component of that name and kind. (Whether a replay of an event the handler
+already handled is delivered again is the coordinator's rule for every event
+handler, a decision of its own.)
 
 ## 4. The suspension RPCs
 
@@ -396,10 +390,9 @@ receives them again as ordinary deliveries. Its permission is
   service or the store not answering: UNAVAILABLE
   `ANGZARR_REASON_STORE_UNAVAILABLE`. A caller not allowed it:
   PERMISSION_DENIED.
-- **In angzarr-embedded** it is the internal API's `republish` (§3), as
-  §16.10 describes its twin: each subscription's store transport
-  delivers the scope's streams again from `from_sequence`, settling what
-  is below its mark.
+- **In angzarr-embedded** it is the internal API's `republish` (§3), as §16.10
+  describes its twin: each subscription is told of the scope's stored events
+  again from `from_sequence`, and drops what is below its mark.
 
 ## 6. What a purge reached
 
@@ -413,22 +406,23 @@ Its permission is `read-purge-reach`; its path
 
 - **Before a purge.** A purge waits for nothing and erases what is not yet
   sent ([bus-interface.md](bus-interface.md) §7), so an operator can look
-  first. Asked of a stream not purged, the answer leaves `purge_event`
-  unset and lists in `reached` what the stream's events caused that is
-  still undelivered: each pending message, which the purge would erase, and
-  each kept dead letter. Asking changes nothing and holds nothing: more may
-  be recorded before the purge runs. Whether to go on, and asking the
-  operator to confirm, is the operator's tool's. Handlers merely behind on
-  the stream are ListBehindStreams' answer
+  first. Asked of a stream not purged, the answer leaves `purge_event` unset
+  and lists in `reached` what the stream's events caused that is still
+  undelivered: each message pending in a message outbox, which the purge would
+  erase, and each kept dead letter. Where a handler sends directly there is no
+  such list ([policies.md](policies.md) §5): an output not yet taken is made
+  again from its event, which its handler is behind on. Asking changes nothing
+  and holds nothing: more may be recorded before the purge runs. Whether to go
+  on, and asking the operator to confirm, is the operator's tool's. Handlers
+  merely behind on the stream are ListBehindStreams' answer
   ([readiness-admin.md](readiness-admin.md) §5).
 - **After it: what.** The request names the purged stream by its Cover, in its
-  edition (unset: main). The answer (`PurgeReach`) is the chain as
-  found: the purge event the stream's sequence-0 `StreamClosed` records
-  (`purge_event`), and each thing found (`PurgeReached`): its cause, the
-  component whose store answered it, and what it is, a stored event, a
-  pending outbox entry by its id, or a kept dead letter by its id in
-  that component's store. The order is the order found, each after its
-  cause.
+  edition (unset: main). The answer (`PurgeReach`) is the chain as found: the
+  purge event the stream's sequence-0 `StreamClosed` records (`purge_event`),
+  and each thing found (`PurgeReached`): its cause, the component whose store
+  answered it, and what it is, a stored event, a message pending in a message
+  outbox by its id, or a kept dead letter by its id in that component's store.
+  The order is the order found, each after its cause.
 - **How.** From the purge event, each store is asked by its causation
   index what it holds caused by the event in hand
   ([identity-and-streams.md](identity-and-streams.md) §7), and every
@@ -450,7 +444,8 @@ Its permission is `read-purge-reach`; its path
 - **A stream not purged with nothing undelivered** answers nothing, and
   that is an answer, not an error, so a mistyped root looks the same.
 - **Failures.** UNAUTHENTICATED and PERMISSION_DENIED as every human call
-  (§2.6). Its keys for a malformed request (a stream with no aggregate,
-  or a root unset or not 16 bytes) are OPEN (decision 14.182).
+  (§2.6). A malformed request (a stream with no aggregate, or a root unset or
+  not 16 bytes): INVALID_ARGUMENT `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
+  (`field`; decision 14.200).
 - **In angzarr-embedded** it is an operation of the internal admin API
   (§3), walking the runtime's own stores, with the same answer.

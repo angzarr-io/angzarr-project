@@ -30,8 +30,8 @@ does not trust restricts produced provenance to framework components,
 authenticated by their mTLS identity, at its gateway or in an
 interceptor.
 
-A framework component (an event handler's coordinator, the outbox
-dispatcher, the DLQ replayer, a coordinator delivering triggers, the
+A framework component (an event handler's coordinator, a message outbox,
+the DLQ replayer, a coordinator delivering triggers, the
 admin application)
 authenticates with its mTLS identity, issued to framework components
 only. Only such a caller may call PolicyCoordinatorService.Execute, with a
@@ -47,24 +47,23 @@ the data ([identity-and-streams.md](identity-and-streams.md) §8).
 
 ## 2. The policy coordinator: Execute
 
-PolicyCoordinatorService orchestrates policy execution. It hands the
-policy's PolicyService.React one source stream's book at a time, checks
-each answer's outputs (a listed type, a root, not the trigger's own
-stream, a routable destination;
-[policies.md](policies.md) §2), and addresses and stamps each one: the
-Cover's aggregate from its type's declaration, kept where the type has
-none in this process (decision 14.187), and the trigger's edition
-(decision 14.179), the
-derived id ([identity-and-streams.md](identity-and-streams.md) §3.2), the
-trigger's correlation_id and produced provenance (the cause, the policy's
-name, the depth). It records them in the transient outbox
-([policies.md](policies.md) §5) and sends each through the destination's
-coordinator, a command as a CommandBook through Handle and a fact as a
-ReferenceBook through Record, retrying retryable failures; a fact is
-retried within the bound its cause sets, then dead-lettered as
-rejected_fact ([command-handling.md](command-handling.md) §3). On a refusal it calls PolicyService.ReactToRefusal and
-checks, stamps and sends the outputs it answers, as React's, through the
-outbox (the one refusal path, [policies.md](policies.md) §3).
+PolicyCoordinatorService orchestrates policy execution. It hands the policy's
+PolicyService.React one source stream's book at a time, checks each answer's
+outputs (a listed type, a root, not the trigger's own stream, a routable
+destination; [policies.md](policies.md) §2), and addresses and stamps each
+one: the Cover's aggregate from its type's declaration, kept where the type
+has none in this process (decision 14.187), and the trigger's edition
+(decision 14.179), the derived id
+([identity-and-streams.md](identity-and-streams.md) §3.2), the trigger's
+correlation_id and produced provenance (the cause, the policy's name, the
+depth). It sends each through the destination's coordinator, a command as a
+CommandBook through Handle and a fact as a ReferenceBook through Record,
+directly or, where its host composed one, through a message outbox in its own
+store ([policies.md](policies.md) §5), sending one its destination has not
+taken again for as long as its host lets it
+([command-handling.md](command-handling.md) §3). On a refusal it calls
+PolicyService.HandleRefusal and checks, stamps and sends the outputs it
+answers as React's (the one refusal path, [policies.md](policies.md) §3).
 
 Execute executes the policy over a source book: React, then send the
 stamped outputs to their destinations, the one way above. It is a trigger
@@ -74,10 +73,10 @@ is refused PERMISSION_DENIED (§1).
 Execute answers the outputs as the coordinator addressed and stamped
 them, in the policy's order (ExecuteResponse, never persisted).
 
-Credit (docs/design/bus-interface.md §2). The coordinator serves each
-policy subscription at a credit of its instances: at most that many React
-calls at once, and one book of a stream at a time, since its checkpoint
-moves with its outbox entries, in order. A policy scales by streams.
+Credit (docs/design/bus-interface.md §2). The coordinator serves each policy
+subscription at a credit of its instances: at most that many React calls at
+once, and one book of a stream at a time, since its checkpoint moves once
+their outputs are taken, in order. A policy scales by streams.
 
 ## 3. The projector coordinator
 

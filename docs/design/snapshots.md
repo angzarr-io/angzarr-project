@@ -138,24 +138,23 @@ aggregates and process managers (decision 14.181):
   where a SKIP returned one), `sequence` the last event
   of the stream the reactor handled, `rules_version` that answer's,
   stamped by the coordinator.
-- **Where it is stored.** Apart from the snapshots of §2, sharing the
-  code that encodes, writes and reads them, not their storage: one per
-  reactor and source stream, as its position is. So a reactor's state on
-  an aggregate's stream never displaces that aggregate's snapshot of it,
-  nor another reactor's state. The store contract is only that the
-  position, the outbox entries and the state commit atomically; where the
-  state is kept, and how that is achieved, is each storage engine's.
-  SQLite keeps it in a table of its own in the database file that holds
-  the reactor's position and outbox, because a transaction across
-  attached files is not crash-atomic in WAL mode.
-- **When it is written.** On every answer of React and ReactToRefusal,
-  and of a SKIP verdict that returns a state (decision 14.190), in the step's one write with the reactor's position and its outbox
-  entries ([event-receivers.md](event-receivers.md) §2, step 7): the
-  storage policy does not apply, since no fold rebuilds the state and a
-  state written apart from its position would disagree with it after a
-  crash. A state the store refuses for its size is the reactor's bug,
-  fatal and not retried (decision 14.189): the step fails, and its failure
-  setting says what follows. The newest is kept; nothing older is.
+- **Where it is stored.** Apart from the snapshots of §2, sharing the code
+  that encodes, writes and reads them, not their storage: one per reactor and
+  source stream, as its position is. So a reactor's state on an aggregate's
+  stream never displaces that aggregate's snapshot of it, nor another
+  reactor's state. The store contract is only that the position, the state and
+  what a message outbox saves commit atomically; where the state is kept, and
+  how that is achieved, is each storage engine's. SQLite keeps it in a table
+  of its own in the database file that holds the reactor's position, because a
+  transaction across attached files is not crash-atomic in WAL mode.
+- **When it is written.** On every answer of React and HandleRefusal, and of a
+  SKIP verdict that returns a state (decision 14.190), in the step's one write
+  with the reactor's position ([event-receivers.md](event-receivers.md) §2,
+  step 7): the storage policy does not apply, since no fold rebuilds the state
+  and a state written apart from its position would disagree with it after a
+  crash. A state the store refuses for its size is the reactor's bug, fatal
+  and not retried (decision 14.189): the step fails, and its failure setting
+  says what follows. The newest is kept; nothing older is.
 - **What it replaces.** Only the version the step was handed: the store
   keeps a counter beside each reactor's state, on no message, and refuses
   the whole write if the state has been replaced since; the step is then
@@ -171,6 +170,7 @@ aggregates and process managers (decision 14.181):
   state ([reactors.md](reactors.md) §6; decision 14.181).
 - **The state cache** may hold it, per reactor and source stream, in
   snapshot form ([pipeline.md](pipeline.md) §4).
-- **A purge takes it.** A purge erases every reactor's kept state
-  for the stream, with the stream's snapshots
-  ([bus-interface.md](bus-interface.md) §7).
+- **A purge takes it, and so does a reset.** Either deletes the kept state and
+  the counter beside it, so nothing is left behind
+  ([bus-interface.md](bus-interface.md) §7; decision 14.201). Its one accepted
+  cost, a rare overwrite, is [reactors.md](reactors.md) §6's.

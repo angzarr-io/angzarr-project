@@ -1,6 +1,15 @@
 # The input pipeline: handling, validation, concurrency and outcomes
 
-**Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46, 14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122, 14.124, 14.168, 14.170, 14.183). Covers how one command or fact is processed, in every runtime and every mode: the pipeline, what is malformed, the per-stream optimistic append and race re-runs, the expected sequence, dispatch by verb and type, and what the runtime answers. The messages are `types.proto`'s `concurrency`, `handling`, `command_page`, `fact_page`, `command_book` and `outcome` regions. The call modes and status codes are [command-handling.md](command-handling.md); identity and deduplication are [identity-and-streams.md](identity-and-streams.md).
+**Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46,
+14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122,
+14.124, 14.168, 14.170, 14.183, 14.195, 14.196). Covers how one command or
+fact is processed, in every runtime and every mode: the pipeline, what is
+malformed, the per-stream optimistic append and race re-runs, the expected
+sequence, dispatch by verb and type, and what the runtime answers. The
+messages are `types.proto`'s `concurrency`, `handling`, `command_page`,
+`fact_page`, `command_book` and `outcome` regions. The call modes and status
+codes are [command-handling.md](command-handling.md); identity and
+deduplication are [identity-and-streams.md](identity-and-streams.md).
 
 ## 1. Two inputs and their provenance
 
@@ -15,14 +24,14 @@ An aggregate takes two kinds of input, each in its own book (decision
                  external FactOrigin | produced.
 ```
 
-`produced` is the same on both: the event that caused the input (an
-EventRef, part included), the registered name of the component that sent
-it, and its causation depth. Only a client's command carries Handling, so
-an input an event handler sent cannot carry an expected sequence: that is
-the shape, not a run-time check. Who may claim `produced` is the
-deployment's to enforce, not the coordinator's: a forged one reproduces a
-real handler's derived id and can pre-empt its output (deduplication
-answers DUPLICATE to the real one).
+`produced` is the same on both: the event that caused the input (an EventRef,
+part included), the registered name of the component that sent it, and its
+causation depth. Only a client's command carries Handling; an event handler's
+command may carry an expected sequence of its own
+(CommandPage.expected_sequence; §5; decision 14.196), and a fact none. Who may
+claim `produced` is the deployment's to enforce, not the coordinator's: a
+forged one reproduces a real handler's derived id and can pre-empt its output
+(deduplication answers DUPLICATE to the real one).
 
 Handling is how a client asks for one command to be treated. It is never
 persisted; how much of the processing the caller waits for is not
@@ -99,9 +108,13 @@ malformed, refused at step 1, before deduplication or business code:
 
 - a page with no provenance arm, a command's or a fact's alike
   (INVALID_ARGUMENT; the owner's ruling Q10);
-- an event handler's output whose Cover lacks a root, whatever its target (INTERNAL
-  `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and command_type;
-  decision 14.36), refused by the handler's coordinator;
+- a command with a client's provenance and CommandPage.expected_sequence set,
+  a client's being its Handling's (INVALID_ARGUMENT; decision 14.196);
+- an event handler's output with an expected sequence beside a fact (INTERNAL;
+  decision 14.196), refused by the handler's coordinator;
+- an event handler's output whose Cover lacks a root, whatever its target
+  (INTERNAL `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and
+  command_type; decision 14.36), refused by the handler's coordinator;
 - an event handler's output of a type its sends does not list (INTERNAL
   `ANGZARR_REASON_UNDECLARED_OUTPUT`, decision 14.126), refused by the
   handler's coordinator;
@@ -117,26 +130,25 @@ malformed, refused at step 1, before deduplication or business code:
   [upcasting.md](upcasting.md) §7).
 
 A malformed input from a caller is answered INVALID_ARGUMENT by every
-coordinator RPC (HandleAsync included: it validates before enqueueing),
-and an input in an edition to a stream with no fork there
-FAILED_PRECONDITION `ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load,
-before business code ([edition-meta-events.md](edition-meta-events.md)
-§2), and an input to a stream whose edition has ended
-FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED`. An input to a purged
-(spent) root, from the purge's write on, is refused at load, before
-business code and before its conflict mode is judged
-([bus-interface.md](bus-interface.md) §7): FAILED_PRECONDITION
-`ANGZARR_REASON_STREAM_PURGED`, with an expected sequence or without, the
-expected sequence never judged (§5). A purge is neither refusal's: it
-purges an ended stream, and finds a spent root done, writing nothing
-([bus-interface.md](bus-interface.md) §7.1). An input of a rooted
-type addressed to another stream than its root field names is malformed
-too, INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4,
-since only the upcast payload can be read: a caller is answered it, and a
+coordinator RPC (HandleAsync included: it validates before enqueueing), and an
+input in an edition to a stream with no fork there FAILED_PRECONDITION
+`ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load, before business code
+([edition-meta-events.md](edition-meta-events.md) §2), and an input to a
+stream whose edition has ended FAILED_PRECONDITION
+`ANGZARR_REASON_EDITION_ENDED`. An input to a purged (spent) root, from the
+purge's write on, is refused at load, before business code and before its
+conflict mode is judged ([bus-interface.md](bus-interface.md) §7):
+FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence
+or without, the expected sequence never judged (§5). A purge is neither
+refusal's: it purges an ended stream, and finds a spent root done, writing
+nothing ([bus-interface.md](bus-interface.md) §7.1). An input of a rooted type
+addressed to another stream than its root field names is malformed too,
+INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4, since
+only the upcast payload can be read: a caller is answered it, and a
 HandleAsync command is dead-lettered with it and alerted. An event handler's
 malformed output is that handler's bug: its trigger is dead-lettered and
-alerted, and the output never delivered; a fact its destination rejects
-as malformed is the same handler's bug
+alerted, and the output never delivered; a command or fact its destination
+rejects as malformed is the same handler's bug
 ([command-handling.md](command-handling.md) §3).
 
 A command refused at validation never reaches the DLQ with a minted id:
@@ -169,27 +181,29 @@ cached state is still appended at the head it was folded to, and a lost
 race re-runs on the new head as below. The cache is the
 implementation's; it is no contract and has no wire.
 
-An input with no expected sequence that loses the race at the append is
-re-run on the new head (the kernel owns retries), so its handler decides
-on current state. Re-runs are capped by the race re-run cap (a count of
-runs, the first included, default 10, at least 1; decision 14.84), with
-exponential backoff and jitter between them
-([command-handling.md](command-handling.md) §4). At the cap nothing is
-persisted; a waiting caller is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
-and nothing is dead-lettered; a command no caller waits for is
-dead-lettered and alerted; a fact's sender is answered and retries, and
-an event handler's fact is dead-lettered only at the longer, transient
-bound ([command-handling.md](command-handling.md) §3; decision 14.148).
+An input with no expected sequence that loses the race at the append is re-run
+on the new head (the kernel owns retries), so its handler decides on current
+state. Re-runs are capped by the race re-run cap (a count of runs, the first
+included, default 10, at least 1; decision 14.84), with exponential backoff
+and jitter between them ([command-handling.md](command-handling.md) §4). At
+the cap nothing is persisted; a waiting caller is answered
+`ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered; a
+HandleAsync command is dead-lettered and alerted; a fact's sender is answered
+and retries, and an event handler's command or fact is sent again after a
+delay ([command-handling.md](command-handling.md) §3; decision 14.195).
 
 ## 5. The expected sequence
 
-A client's expected sequence (Handling.expected_sequence: "I decided
-having seen version N", the stream's next_sequence the client decided
-against) is judged by the command's conflict mode, its (command) option's
-`conflict`, copied into the aggregate's descriptor (decision 14.122;
-[component-options.md](component-options.md) §13). The WINDOW is the
-stream's events from the expected sequence to the head. The coordinator
-never stamps an expected sequence.
+A client's expected sequence (Handling.expected_sequence: "I decided having
+seen version N", the stream's next_sequence the client decided against) is
+judged by the command's conflict mode, its (command) option's `conflict`,
+copied into the aggregate's descriptor (decision 14.122;
+[component-options.md](component-options.md) §13). The WINDOW is the stream's
+events from the expected sequence to the head. The coordinator never stamps an
+expected sequence of its own: an event handler's
+(CommandPage.expected_sequence) is copied from the output its business code
+set it on ([policies.md](policies.md) §2), and judged by the same rules
+(decision 14.196).
 
 ```text
   STRICT (unset)     behind the head: ABORTED
@@ -220,10 +234,20 @@ and so is a window longer than the window cap, which is configuration,
 not wire (default 1000 events). Nothing is folded to the expected
 sequence: a handler decides on the head's state.
 
-A mismatch and a non-commuting conflict are statuses, not refusals:
-there is no business answer, and the caller's remedy is to re-read and
-decide again. A HandleAsync command so answered is dead-lettered with it
-as AngzarrDeadLetter's reason.
+A mismatch and a non-commuting conflict are statuses, not refusals: there is
+no business answer, and the caller's remedy is to re-read and decide again. A
+HandleAsync command so answered is dead-lettered with it as
+AngzarrDeadLetter's reason. An event handler's command whose expected sequence
+is refused is answered the mismatch whatever its mode, a non-commuting
+conflict included, with the sequence it expected and the head: that comes back
+to the handler, which decides again, and is never dead-lettered
+([policies.md](policies.md) §3; decision 14.196). Under AGGREGATE_HANDLES the
+handler of the command judges the window, so its answer is an ordinary refusal
+or acceptance.
+
+Deduplication comes before the expected sequence (§2), so a second copy of a
+command that was applied is DUPLICATE, never a mismatch; a purged root is
+judged before it too (§3).
 
 ## 6. Dispatch by verb and type
 
@@ -278,22 +302,21 @@ Facts are upcast like commands (decision 14.39).
 Fact handlers cannot refuse: they record the fact (possibly together with
 events that flag it, e.g. a payment received for an unknown order). A fact
 that is not recorded (its handler failed, or the store or the handler was
-unavailable, or the race re-run cap was reached) is answered a status:
-its sender SHOULD retry, and the coordinator logs enough to diagnose each
-failure. Angzarr dead-letters no fact a caller sends and keeps no state
-about one it did not record (decision 14.120). A fact an event handler
-sent is retried by that handler's coordinator, holding the source
-stream's position while it retries, never for ever
-([command-handling.md](command-handling.md) §3): within the short bound
-for the destination's bug and a longer one, with backoff, for a
-transient cause (by default 24 hours, delays of up to 15 minutes), then dead-lettered as rejected_fact and alerted, and
-the position moves on (decisions 14.147 and 14.148). One answered
-ANGZARR_REASON_EDITION_ENDED is skipped; one rejected as malformed is
-the handler's bug. The framework deduplicates on the fact_id, per addressed stream,
-before the handler runs, so a resent fact is recorded once.
+unavailable, or the race re-run cap was reached) is answered a status: its
+sender SHOULD retry, and the coordinator logs enough to diagnose each failure.
+Angzarr dead-letters no fact a caller sends and keeps no state about one it
+did not record (decision 14.120). A fact an event handler sent is sent again
+until it is answered, or until a time limit its host set
+([command-handling.md](command-handling.md) §3; decision 14.195). One answered
+ANGZARR_REASON_EDITION_ENDED or ANGZARR_REASON_STREAM_PURGED is skipped; one
+rejected as malformed is the handler's bug. The framework deduplicates on the
+fact_id, per addressed stream, before the handler runs, so a resent fact is
+recorded once.
 
-A fact has no Handling: it is appended at the head the coordinator
-loaded, like any input with no expected sequence (§4).
+A fact expects no sequence: it is appended at the head the coordinator loaded,
+like any input with no expected sequence (§4). An aggregate that records facts
+must not assume they arrive in the order they happened
+([policies.md](policies.md) §7).
 
 ## 8. The delivery outcome
 

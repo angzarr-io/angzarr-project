@@ -364,41 +364,41 @@ malformed input, never this. (Decision 14.49.)
 
 ### 10.8 `ANGZARR_REASON_HANDLER_UNAVAILABLE`
 
-The coordinator could not reach the business process that handles
-`aggregate`: its process is not running, the connection or the transport
-failed, or the call timed out before an answer (`cause`, the transport's
-failure, a third-party library's text as `cause.ext_err_txt`). Nothing ran
-and nothing was written. Bug, retryable (decision 14.37): UNAVAILABLE
-means resend, under the retry cap with backoff and jitter. At the cap the
-input is dead-lettered with this key and its args, as last answered, as
-its AngzarrDeadLetter.reason (transient, by its status), never
-ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only
-(decision 14.48, amended), and alerted. A business process that is reached
-and answers a retryable bug of its own answers
-ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout
-here is the coordinator's own, on business code: a caller's own deadline
-that passes first is ANGZARR_REASON_DEADLINE_PASSED (§10.39). (Decision
-14.49.)
+The coordinator could not reach the business process that handles `aggregate`:
+its process is not running, the connection or the transport failed, or the
+call timed out before an answer (`cause`, the transport's failure, a
+third-party library's text as `cause.ext_err_txt`). Nothing ran and nothing
+was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
+backoff and jitter. Where the retries end (a HandleAsync command's cap, an
+event handler's time limit, [command-handling.md](command-handling.md) §3) the
+input is dead-lettered with this key and its args, as last answered, as its
+AngzarrDeadLetter.reason (transient, by its status), never
+ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only (decision
+14.48, amended), and alerted. A business process that is reached and answers a
+retryable bug of its own answers ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
+(C-0678), never this. The timeout here is the coordinator's own, on business
+code: a caller's own deadline that passes first is
+ANGZARR_REASON_DEADLINE_PASSED (§10.39). (Decision 14.49.)
 
 ### 10.9 `ANGZARR_REASON_STORE_UNAVAILABLE`
 
-The coordinator's event store failed to answer, transiently: its
-medium refused (full, an I/O error, read-only, cannot be opened), it was
-busy or locked, or a request timed out or was dropped (`cause`, the
-store's `StoreError::Unavailable`, its `class` (`transient` or
-`unwritable`) and the driver's whole extended code among its args, a third-party driver's text as
-`cause.ext_err_txt`; [health.md](health.md) §5); a write may or may not
-have landed. A connection lost for good is §10.64 and a damaged store
-§10.65, never this. Bug, retryable (decision 14.37): resent under the retry cap
-with backoff and jitter, safe because a resend starts at deduplication (a
-write that landed after all is answered DUPLICATE). At the cap the input
-is dead-lettered with this key and its args, as last answered, as its
-AngzarrDeadLetter.reason (transient, by its status), and alerted; a
-waiting caller is answered this key. A write that lost a race is never
-this: the store was sure, and the coordinator re-runs it. Its `unwritable`
-class sets the runtime's UNWRITABLE or STORE_UNREADABLE condition,
-readiness, never liveness ([health.md](health.md) §4). (Decisions 14.51
-and 14.164.)
+The coordinator's event store failed to answer, transiently: its medium
+refused (full, an I/O error, read-only, cannot be opened), it was busy or
+locked, or a request timed out or was dropped (`cause`, the store's
+`StoreError::Unavailable`, its `class` (`transient` or `unwritable`) and the
+driver's whole extended code among its args, a third-party driver's text as
+`cause.ext_err_txt`; [health.md](health.md) §5); a write may or may not have
+landed. A connection lost for good is §10.64 and a damaged store §10.65, never
+this. Bug, retryable (decision 14.37): resent with backoff and jitter, safe
+because a resend starts at deduplication (a write that landed after all is
+answered DUPLICATE). Where the retries end
+([command-handling.md](command-handling.md) §3) the input is dead-lettered
+with this key and its args, as last answered, as its AngzarrDeadLetter.reason
+(transient, by its status), and alerted; a waiting caller is answered this
+key. A write that lost a race is never this: the store was sure, and the
+coordinator re-runs it. Its `unwritable` class sets the runtime's UNWRITABLE
+or STORE_UNREADABLE condition, readiness, never liveness
+([health.md](health.md) §4). (Decisions 14.51 and 14.164.)
 
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
@@ -427,16 +427,16 @@ dead-lettered with it as its AngzarrDeadLetter.reason and alerted
 
 ### 10.12 `ANGZARR_REASON_EDITION_NOT_FORKED`
 
-An input (a client's command or fact, or a policy's reaction) to a stream
-in an edition (`edition`) that is not forked there (`stream`, the input's
-stream in that edition): the store knows no EditionCreated of the stream
-in the edition, whether the edition was never created or
-simply does not hold this stream. Checked when the input is loaded, before
-business code runs: nothing runs and nothing is persisted. Business, fatal
-(decision 14.37): a client forks the stream (ForkStream) and resends; a
-policy's reaction is dead-lettered with this key, as any failed delivery,
-and alerted. There is no automatic fork (decision 14.107). (C-0633;
-decision 14.65.)
+An input (a client's command or fact, or a policy's reaction) to a stream in
+an edition (`edition`) that is not forked there (`stream`, the input's stream
+in that edition; both args name the edition, so `stream` alone says which
+stream of which edition): the store knows no EditionCreated of the stream in
+the edition, whether the edition was never created or simply does not hold
+this stream. Checked when the input is loaded, before business code runs:
+nothing runs and nothing is persisted. Business, fatal (decision 14.37): a
+client forks the stream (ForkStream) and resends; a policy's reaction is
+dead-lettered with this key, as any failed delivery, and alerted. There is no
+automatic fork (decision 14.107). (C-0633; decision 14.65.)
 
 ### 10.13 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
 
@@ -583,7 +583,19 @@ ListDeadLetters given a filter or page token (`field`, "filter" or "page_token")
 
 ### 10.29 `ANGZARR_REASON_EDITION_ENDED`
 
-An input, but a purge ([edition-meta-events.md](edition-meta-events.md) §4), to a stream (`stream`) whose EditionEnded is written in its edition (`edition`, empty for main): its edition was ended, or the stream alone, main's included ([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded, before business code. FAILED_PRECONDITION. A client is answered it; an event handler's command is dead-lettered with it as its reason; an event handler's fact so answered is logged and skipped, neither retried nor dead-lettered: a ruled exception ([command-handling.md](command-handling.md) §3). A process manager's trigger whose own root it ended is dead-lettered as rejected_events with it, the PM's failure setting following ([process-managers.md](process-managers.md) §3; decision 14.177).
+An input, but a purge ([edition-meta-events.md](edition-meta-events.md) §4),
+to a stream (`stream`, which names its edition too, as in §10.12) whose
+EditionEnded is written in its edition (`edition`, empty for main): its
+edition was ended, or the stream alone, main's included
+([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's
+ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded,
+before business code. FAILED_PRECONDITION. A client is answered it; an event
+handler's command is dead-lettered with it as its reason; an event handler's
+fact so answered is logged and skipped, neither retried nor dead-lettered: a
+ruled exception ([command-handling.md](command-handling.md) §3). A process
+manager's trigger whose own root it ended is dead-lettered as rejected_events
+with it, the PM's failure setting following
+([process-managers.md](process-managers.md) §3; decision 14.177).
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
@@ -630,20 +642,19 @@ passed. Readiness (`docs/design/upcasting.md` §8; decision 14.155).
 
 ### 10.37 `ANGZARR_REASON_COMPONENT_BUSY`
 
-A call that finds the inbox of a component (`component`, its registered
-name) full. A component's coordinator holds a bounded number of calls
-waiting to start, and a call that finds no room is answered at once,
-never queued and never blocked. Nothing ran and nothing was written.
-UNAVAILABLE, bug, retryable (decision 14.37): the caller resends under its
-retry cap with backoff and jitter. At the cap a policy's or a process
-manager's input is dead-lettered with this key and its args, as last
-answered (decision 14.51), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which
-is for write races only, and alerted; a fact an event handler sent is
-dead-lettered so at the longer, transient bound instead
-([command-handling.md](command-handling.md) §3; decision 14.148). The
-embedded runtime answers it from a component task's inbox; a distributed
-coordinator answers it when its concurrency limit sheds a call, so a
-client sees the same failure whichever runtime serves it. Event delivery
+A call that finds the inbox of a component (`component`, its registered name)
+full. A component's coordinator holds a bounded number of calls waiting to
+start, and a call that finds no room is answered at once, never queued and
+never blocked. Nothing ran and nothing was written. UNAVAILABLE, bug,
+retryable (decision 14.37): the caller resends under its retry cap with
+backoff and jitter. Where its retries end, a command, or an event handler's
+command or fact at its host's time limit
+([command-handling.md](command-handling.md) §3), is dead-lettered with this
+key and its args, as last answered (decision 14.51), never
+ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only, and
+alerted. The embedded runtime answers it from a component task's inbox; a
+distributed coordinator answers it when its concurrency limit sheds a call, so
+a client sees the same failure whichever runtime serves it. Event delivery
 from the bus never answers it: a full subscription does not pull, and its
 events wait on the bus. (Decision 14.156.)
 
@@ -1025,16 +1036,15 @@ and the letter stays. Never a dead letter's reason. Decision 14.168.
 
 ### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`
 
-A projector that keeps its own position (`component`; ProjectorDecl.keeps_position)
-did not answer where it is, at its start or at any later ask
-(ProjectorService.Positions or ListPositions;
-[projectors.md](projectors.md) §7): it cannot open its store, or its
-query failed, its own failure the `cause`. UNAVAILABLE: nothing is handed
-to it until it answers, and its streams are held, reported DEGRADED with
-the key; the miss is never read as "never seen", so it never starts from
-0 silently. Asked again at its next trigger, served after the retry
-policy's delay. Never a dead letter's reason: no event failed. Decision
-14.172.
+A projector that keeps its own position (`component`;
+ProjectorDecl.keeps_position) did not answer where it is, at its start or at
+any later ask (ProjectorService.Positions or ListPositions;
+[projectors.md](projectors.md) §7): it cannot open its store, or its query
+failed, its own failure the `cause`. UNAVAILABLE: nothing is handed to it
+until it answers, and its streams are held, reported DEGRADED with the key;
+the miss is never read as "never seen", so it never starts from 0 silently.
+Asked again after the retry policy's delay. Never a dead letter's reason: no
+event failed. Decision 14.172.
 
 ### 10.74 `ANGZARR_REASON_POSITION_MOVED`
 

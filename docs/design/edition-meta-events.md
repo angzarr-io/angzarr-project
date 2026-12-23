@@ -52,31 +52,30 @@ edition created should be an error").
 
 - A client's input is answered this status (an error status, never a
   refusal: decision 14.124); the client forks the stream and resends.
-- An event handler's command in X to a stream not forked in X is
-  dead-lettered with this key as its reason, and alerted; its fact is
-  retried and logged with backoff, the stream being forkable yet, and
-  dead-lettered with this key only at the longer, transient bound
-  (decision 14.148; [command-handling.md](command-handling.md) §3). It is a
-  status, not a typed refusal, so it never reaches ReactToRefusal. An event
-  handler that works in an edition needs every stream it reaches forked
+- An event handler's command or fact in X to a stream not forked in X is sent
+  again with backoff, the stream being forkable yet, until it is forked or a
+  time limit the handler's host set is reached, when it is dead-lettered with
+  this key (decision 14.195; [command-handling.md](command-handling.md) §3).
+  It is a status, not a typed refusal, so it never reaches HandleRefusal. An
+  event handler that works in an edition needs every stream it reaches forked
   first.
-- A process manager's step for a trigger in X whose instance stream is
-  not forked in X is refused the same, before business code runs, and
-  held as a fact is: retried with backoff, the position held, and at the
-  longer, transient bound the trigger dead-lettered with this key and the
-  position moved on (decision 14.152;
+- A process manager's step for a trigger in X whose instance stream is not
+  forked in X is refused the same, before business code runs, and held: tried
+  again with backoff until the stream is forked, or until a time limit its
+  host set, when the trigger is dead-lettered with this key under the process
+  manager's failure setting (decisions 14.152 and 14.195;
   [process-managers.md](process-managers.md) §3).
 - The same rule refuses an input in an edition that was never created:
   no stream of it holds an `EditionCreated`.
 
 An input in X (main included, §4.1), but a purge (§4), to a stream whose
-`EditionEnded` is written is answered
-FAILED_PRECONDITION `ANGZARR_REASON_EDITION_ENDED` (args `stream`,
-`edition`), checked per stream when it is loaded, before business code
-(the owner's ruling Q4, 2026-12-09). A client is answered it; an event
-handler's command is dead-lettered with it; an event handler's fact so
-answered is logged and skipped, a ruled exception to facts not being
-dropped ([command-handling.md](command-handling.md) §3).
+`EditionEnded` is written is answered FAILED_PRECONDITION
+`ANGZARR_REASON_EDITION_ENDED` (args `stream`, `edition`), checked per stream
+when it is loaded, before business code (the owner's ruling Q4, 2026-12-09). A
+client is answered it; an event handler's command is dead-lettered with it,
+its sender going on; an event handler's fact so answered is logged and
+skipped, a ruled exception to facts not being dropped
+([command-handling.md](command-handling.md) §3).
 
 A query of a stream not forked in X reads main's version (identical so
 far) and forks nothing; subscriptions are
@@ -329,20 +328,19 @@ meta_event arm (§3).
 
 Main knows nothing (the owner's invariant). Every datum and message of an
 edition's lifecycle lives in the edition's own streams (D, X, R), in the
-edition's configured store, and every row of X carries X in its key.
-Nothing is appended to, recorded in, indexed against or read from main's
-streams for an edition's lifecycle (ending one main stream is that
-stream's own, §4.1), except that a creation READS its
-parent's head (its fork sequence) and a stream in X reads its parent's
-timeline below it (main's, at the root of every ancestry).
-Listing editions and checking that one exists query X's own creation
-events. X's outbox entries, positions and deliveries are X's, kept apart
-from main's. Main's coordinators, projectors and readers behave exactly as
-if no edition existed: creating and ending an edition leaves main's
-streams, outbox and positions byte-for-byte unchanged. The one exception
-is a purge of a main stream, which looks for editions' streams forked from
-it and is refused while one exists, ended ones included (decision 14.192;
-[bus-interface.md](bus-interface.md) §7): it reads the editions' own
+edition's configured store, and every row of X carries X in its key. Nothing
+is appended to, recorded in, indexed against or read from main's streams for
+an edition's lifecycle (ending one main stream is that stream's own, §4.1),
+except that a creation READS its parent's head (its fork sequence) and a
+stream in X reads its parent's timeline below it (main's, at the root of every
+ancestry). Listing editions and checking that one exists query X's own
+creation events. X's pending messages, positions and deliveries are X's, kept
+apart from main's. Main's coordinators, projectors and readers behave exactly
+as if no edition existed: creating and ending an edition leaves main's
+streams, pending messages and positions byte-for-byte unchanged. The one
+exception is a purge of a main stream, which looks for editions' streams
+forked from it and is refused while one exists, ended ones included (decision
+14.192; [bus-interface.md](bus-interface.md) §7): it reads the editions' own
 creation events, and main still records nothing of them.
 
 ## 8. What-if execution

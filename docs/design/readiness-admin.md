@@ -145,28 +145,27 @@ component's conditions never appear in it: they never drain the runtime.
 
 ## 5. Behind streams: a diagnostic, when asked
 
-ListBehindStreams answers, for one event receiver (a projector, a
-policy, a process manager, by its registered name), each stream of its
-sources whose head is past the receiver's position in it, and how far
-(decision 14.166). The coordinator that keeps the receiver's positions
-(angzarr-embedded for every receiver of its application) lists each
-source aggregate's streams with their heads
-(`EventQueryService.ListStreams`, each a `StreamHead`;
-[queries-and-subscriptions.md](queries-and-subscriptions.md) §1; in
-process, the store's same listing), compares each head with its own
-position, and streams a `BehindStream` for each stream behind: its
-cover, the receiver's position (unset where it holds none, owed from
-sequence 0, an edition's stream from its fork point;
-[event-receivers.md](event-receivers.md) §1), the stream's
-`next_sequence` and `behind`, the events between them. A receiver given
-a start time ([event-receivers.md](event-receivers.md) §1.1) is owed none
-recorded before it; the listing reads no event, so it counts them all.
-A stream the receiver is level with is not answered. A purged stream is
-behind for a receiver not yet past its purge event, which is all it is
-owed. `behind` counts places in the stream, those of erased events
-included ([bus-interface.md](bus-interface.md) §7). `aggregate`, when
-set, names one source aggregate to compare; unset, every one the
-receiver reads.
+ListBehindStreams answers, for one event receiver (a projector, a policy, a
+process manager, by its registered name), each stream of its sources whose
+head is past the receiver's position in it, and how far (decision 14.166). The
+coordinator that keeps the receiver's positions (angzarr-embedded for every
+receiver of its application) lists each source aggregate's streams with their
+heads (`EventQueryService.ListStreams`, each a `StreamHead`;
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §1; in process,
+the store's same listing), compares each head with its own position, and
+streams a `BehindStream` for each stream behind: its cover, the receiver's
+position (unset where it holds none, owed from sequence 0, an edition's stream
+from its fork point; [event-receivers.md](event-receivers.md) §1), the
+stream's `next_sequence` and `behind`, the events between them. A receiver
+given a start time ([event-receivers.md](event-receivers.md) §1.1) is owed
+none recorded before it; the listing reads no event, so it counts them all. A
+stream the receiver is level with is not answered. Reading any of this changes
+nothing: a readiness or a diagnostic settles no replay and starts no catch-up
+(decision 14.201). A purged stream is behind for a receiver not yet past its
+purge event, which is all it is owed. `behind` counts places in the stream,
+those of erased events included ([bus-interface.md](bus-interface.md) §7).
+`aggregate`, when set, names one source aggregate to compare; unset, every one
+the receiver reads.
 
 - **Only when asked.** It never runs at a start, a serve or a rejoin,
   and never for readiness or a probe: a probe stays constant-cost and
@@ -181,13 +180,14 @@ receiver reads.
 
 ## 6. Catch-up, when asked
 
-The catch-up is per stream, on an event: when an event of a stream
-arrives for a receiver, the receiver first reads the stream from its
-position, then handles the event ([cross-process-delivery.md](cross-process-delivery.md)
-§4; [bus-interface.md](bus-interface.md) §16.4). CatchUp is for a
-stream with no new event: work owed at a crash, a lost publish, a
-receiver added over history. It is not a second normal path, and it
-runs only when asked, never on its own.
+The catch-up is per stream, on an event: when an event of a stream arrives for
+a receiver, the receiver first reads the stream from its position, then
+handles the event ([cross-process-delivery.md](cross-process-delivery.md) §4;
+[bus-interface.md](bus-interface.md) §16.4). CatchUp is for a stream with no
+new event: one that got an event just before a crash, which no waiting mark
+says is owed; a receiver added over history; a projection held in memory,
+which its host asks for at each start (bus-interface.md §17; decision 14.201).
+It is not a second normal path, and it runs only when asked, never on its own.
 
 CatchUp names the receiver and a scope: one stream (`stream`, a cover
 of an aggregate it reads), or every stream behind (`behind`, of one
@@ -208,10 +208,10 @@ Progress and failures are reported here, never through readiness.
               at that head or past it.
   LEVEL       nothing was owed (a named stream the receiver was level
               with).
-  HELD        stopped at a failure, the stream held there: a retryable
-              failure (no letter, decision 14.165), a stream parked
-              under PARK, or a sequence the store lacks. The next stream
-              is caught up.
+  HELD        stopped at a failure, the stream held there, its waiting
+              mark saved: a failure that will be tried again, a stream
+              parked, or a sequence the store lacks. The next stream is
+              caught up.
   HALTED      the receiver is halted, by a failure in this catch-up
               under HALT or past its park bound, or before it; nothing
               more is handed, and the call ends after this answer.
@@ -231,17 +231,13 @@ nothing handed, since angzarr never moves a position back. A Clear that
 fails: UNAVAILABLE `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`,
 nothing handed.
 
-**A failure partway** is the receiver's failure setting's, as for any
-event ([bus-interface.md](bus-interface.md) §6): under SKIP the event is
-dead-lettered, the position moves past it and the stream goes on, its
-letter counted in `dead_lettered`; an event that does not decode is
-dead-lettered and passed under every setting (for a projector that keeps
-its own position, the pass is told to it, `ProjectorService.Advance`,
-and it records the event applied, its view unchanged;
-[projectors.md](projectors.md) §7); under PARK it is
-dead-lettered and the stream parked (HELD); under HALT it is
-dead-lettered and the receiver halted (HALTED). Its letters count in
-the receiver's readiness as any letter does.
+**A failure partway** is the receiver's failure setting's, as for any event
+([bus-interface.md](bus-interface.md) §6): one worth retrying holds the stream
+(HELD) and is tried again after its delay, no longer by this call; a fatal
+one, an event that does not decode among them, is dead-lettered, counted in
+`dead_lettered`, and under PARK the stream is parked (HELD), under HALT the
+receiver halted (HALTED). Its letters count in the receiver's readiness as any
+letter does.
 
 **While events arrive.** A stream may be caught up while events of it
 arrive for the receiver: each event is handed once, in sequence order,

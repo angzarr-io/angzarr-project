@@ -168,7 +168,7 @@ type its destination turns from a command into a fact keeps its id
 (decision 14.69).
 
 An output a refusal callback (a policy's or a process manager's
-ReactToRefusal) answers takes its id from the REFUSED COMMAND, not from
+HandleRefusal) answers takes its id from the REFUSED COMMAND, not from
 its cause. The index-th output (0-based, commands and facts counted
 together, as in §3.2) answering the refusal of command C has
 
@@ -486,37 +486,34 @@ dead-lettered and alerted.
 
 Deduplication is by id, ON THE EVENTS. There is no separate key store.
 "Already applied?" means: the addressed stream (the book's cover) already
-holds events whose EventMeta.causation's id (its command or fact arm) is
-this input's. A process manager's own events (the event arm) carry no
-input id and are not looked up: its position deduplicates (§7.2).
-Every backend keeps an index on (stream, id) for that lookup; it is not
-unique, since one input may produce several events. Every backend also
-answers, by causation, what an event caused: the events whose recorded
-causation names it or an event of a given stream after a given sequence
-(an EventCause's causation, and the produced provenance of a
-CommandCause or a FactCause), and the stored outputs and inputs (outbox
-entries, dead letters) whose produced provenance does. It serves the
-lookup that routes a purge's tombstone to a process manager's roots
-(decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
-and the admin query of what an event reached
-([admin.md](admin.md) §1 and §6). A purge removes the index's entries for the
-purged stream's own events and keeps the entry of the `StreamClosed` it
-leaves, whose meta keeps the purge's causation; entries in other
-streams naming the purged stream's events are those streams' and stay.
-So a purge's reach is read after it from the tombstone: the
-events and entries caused by the EventRef its `purge_event` records,
-followed recursively, a downstream `StreamClosed` among them, a purge
+holds events whose EventMeta.causation's id (its command or fact arm) is this
+input's. A process manager's own events (the event arm) carry no input id and
+are not looked up: its position deduplicates (§7.2). Every backend keeps an
+index on (stream, id) for that lookup; it is not unique, since one input may
+produce several events. Every backend also answers, by causation, what an
+event caused: the events whose recorded causation names it or an event of a
+given stream after a given sequence (an EventCause's causation, and the
+produced provenance of a CommandCause or a FactCause), and the stored messages
+(dead letters, and a message outbox's entries) whose produced provenance does.
+It serves the lookup that routes a purge's tombstone to a process manager's
+roots (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1) and
+the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
+purge removes the index's entries for the purged stream's own events and keeps
+the entry of the `StreamClosed` it leaves, whose meta keeps the purge's
+causation; entries in other streams naming the purged stream's events are
+those streams' and stay. So a purge's reach is read after it from the
+tombstone: the events and entries caused by the EventRef its `purge_event`
+records, followed recursively, a downstream `StreamClosed` among them, a purge
 meta-event an event handler sent ([bus-interface.md](bus-interface.md) §7.1),
-naming the upstream purge as its cause. Pointers run from downstream to upstream,
-as causation does; no recipient list is stored. How it is indexed is
-the backend's. On a hit the
-coordinator does not run business code: it answers with those events, in
-sequence order, and delivery DUPLICATE (DeliveryOutcome;
-[pipeline.md](pipeline.md) §8). Deduplication is per addressed stream:
-the same id sent to two streams is two inputs, and because the id is
-written with the events it is atomic with the append on every backend.
-(KurrentDB deduplicates appends by event id the same way, and Equinox
-keeps processed ids in the stream.)
+naming the upstream purge as its cause. Pointers run from downstream to
+upstream, as causation does; no recipient list is stored. How it is indexed is
+the backend's. On a hit the coordinator does not run business code: it answers
+with those events, in sequence order, and delivery DUPLICATE (DeliveryOutcome;
+[pipeline.md](pipeline.md) §8). Deduplication is per addressed stream: the
+same id sent to two streams is two inputs, and because the id is written with
+the events it is atomic with the append on every backend. (KurrentDB
+deduplicates appends by event id the same way, and Equinox keeps processed ids
+in the stream.)
 
 ### 7.1 Concurrent deliveries
 
@@ -529,14 +526,15 @@ costs in §7.5).
 
 ### 7.2 Event handlers
 
-An event handler's position on each source stream is its deduplication:
-an event below it is not handed over again, which its coordinator decides
-before anything is handed ([event-receivers.md](event-receivers.md) §4).
-A process manager's events, its outputs and its position past the
-trigger are one write (the outbox), conditional on the position it read,
-so a re-run finds them instead of deciding again, and a delivery racing
-another is answered DUPLICATE ([process-managers.md](process-managers.md)
-§2).
+An event handler's position on each source stream is its deduplication: an
+event below it is not handed over again, which its coordinator decides before
+anything is handed ([event-receivers.md](event-receivers.md) §4). A process
+manager's events and its position past the trigger are one write, conditional
+on the position it read, so a re-run after it finds them instead of deciding
+again, and a delivery racing another is answered DUPLICATE. Its outputs, sent
+before that write or saved in it ([policies.md](policies.md) §5), carry
+derived ids, so a re-run sends none twice
+([process-managers.md](process-managers.md) §2).
 
 ### 7.3 Facts
 

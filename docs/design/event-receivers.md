@@ -1,17 +1,13 @@
 # The event receiver's coordinator
 
-**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; the start time, one feed for every receiver, decision 14.186; its embedded coordinator the bus's hub, served or driven, decision 14.171; a projector keeping its own position, decision 14.172; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative (decision 14.168, the owner's rulings of 2026-12-16; builds on decisions 14.123, 14.163, 14.164, 14.165 and 14.166; the start time, one feed for every receiver, decision 14.186; its waiting mark, decision 14.199; an event waits until it is handled, decision 14.197; a projector keeping its own position, decision 14.172; a reactor, decision 14.173; what a call hands each kind, one event or a book, decision 14.174; a reactor's kept state, written with its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184). Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: the position store and the park mark, the one delivery path, how "already handled" is known for each kind of delivery, and PARK as state. The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); the failure setting is [bus-interface.md](bus-interface.md) §6, the suspension §6.1, and the catch-up [cross-process-delivery.md](cross-process-delivery.md) §4; how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
-An event receiver is a projector, a policy, a process manager or a
-reactor. Its
-coordinator is the runtime that hands it events: angzarr-embedded's bus,
-its hub driven by the caller's call for one run inline or served by a
-task (decision 14.171; bus-interface.md §8), or a distributed
-coordinator. ONE
-coordinator design serves all four kinds, in every runtime and mode; the
-kinds differ only in the step that runs for an event (§6). Nothing below is
-a kind's: a rule stated for one kind and not for the others is a
-divergence to remove.
+An event receiver is a projector, a policy, a process manager or a reactor.
+Its coordinator is the runtime that hands it events: angzarr-embedded's bus,
+or a distributed coordinator. ONE coordinator design serves all four kinds, in
+every runtime; the kinds differ only in the step that runs for an event (§6).
+Nothing below is a kind's: a rule stated for one kind and not for the others
+is a divergence to remove.
 
 ## 1. The position store
 
@@ -24,6 +20,8 @@ store, its operational store (decisions 14.164 and 14.165):
              position itself is not; bus-interface.md §3). Unset: the
              receiver has handled nothing of the stream, and begins at
              its start, or at the start time (§1.1).
+  waiting    why the receiver is not moving on the stream, or nothing
+  mark       when it is (§1.2).
   park mark  the dead letters that parked the stream at its position,
              each by its id; empty when the stream is not parked (§5).
 ```
@@ -32,36 +30,35 @@ Beside the records it keeps each letter's REPLAY RECORDS (dlq-admin.md
 §2): a letter is handled once a replay of it is recorded APPLIED or
 DUPLICATE (§4).
 
-A stream is (aggregate, edition, root): a root in two editions is two
-records. An edition's stream starts, for every receiver, at its fork
-point: the pages below it are its parent's, handed under the parent's
-cover (decision 14.142; [queries-and-subscriptions.md](queries-and-subscriptions.md)
-§6) and never as the edition's. So a stream handed "from its start" or
-"from sequence 0", here or on any page, is an edition's from its fork
-point. The store is the receiver's own: a policy's and a process
-manager's positions are written in the write that holds their outputs
-(and a process manager's events), a projector's after its answer, in its
-coordinator's store (decision 14.97). An export carries the records and
-an import restores them, park marks included.
+A stream is (aggregate, edition, root): a root in two editions is two records.
+An edition's stream starts, for every receiver, at its fork point: the pages
+below it are its parent's, handed under the parent's cover (decision 14.142;
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §6) and never as
+the edition's. So a stream handed "from its start" or "from sequence 0", here
+or on any page, is an edition's from its fork point. The store is the
+receiver's own: a policy's, a process manager's and a reactor's positions are
+written in the step's one write (step 7, §2), a projector's after its answer,
+in its coordinator's store (decision 14.97). An export carries the records and
+an import restores them, both marks included.
 
 A projector that keeps its own position (ProjectorDecl.keeps_position;
-[projectors.md](projectors.md) §7; decision 14.172) has no position in
-the store: its record holds its park mark alone, and its position is
-what it answers when asked (ProjectorService.Positions). The coordinator
-keeps no copy of it. A position written under its name before it
-declared keeps_position is deleted at its first start that declares it,
-its park marks, letters and replay records kept, so a projector switched
-back reads no stale position: each stream is handed from its start.
+[projectors.md](projectors.md) §7; decision 14.172) has no position in the
+store: its record holds its marks alone, and its position is what it answers
+when asked (ProjectorService.Positions). The coordinator keeps no copy of it.
+A position written under its name before it declared keeps_position is deleted
+at its first start that declares it, its marks, letters and replay records
+kept, so a projector switched back reads no stale position: each stream is
+handed from its start.
 
 ### 1.1 The start time
 
-A host may give a receiver's coordinator a START TIME (decision 14.186):
-one instant, UTC. Events recorded before it (EventMeta.recorded_at,
-[identity-and-streams.md](identity-and-streams.md) §5) are never handed to
-the receiver. Unset, the default, every stream is handed from its start.
-It is the coordinator's, the same for every kind, local or remote
-([bus-interface.md](bus-interface.md) §16.10), served or driven, and no
-receiver filters for itself: one code feeds events into components.
+A host may give a receiver's coordinator a START TIME (decision 14.186): one
+instant, UTC. Events recorded before it (EventMeta.recorded_at,
+[identity-and-streams.md](identity-and-streams.md) §5) are never handed to the
+receiver. Unset, the default, every stream is handed from its start. It is the
+coordinator's, the same for every kind, local or remote
+([bus-interface.md](bus-interface.md) §16.10), and no receiver filters for
+itself: one code feeds events into components.
 
 - **Where it applies.** To a stream the receiver has no position on: the
   coordinator begins it at its first event recorded at or after the start
@@ -80,12 +77,64 @@ receiver filters for itself: one code feeds events into components.
   an event whose first step failed. angzarr cannot tell the two apart, so
   it checks nothing.
 - **Nothing owed.** A stream whose events are all older owes the receiver
-  nothing: a catch-up of it hands nothing, and it does not hold back the
-  restart cursor. ListBehindStreams compares heads with positions and
-  reads no event, so it still lists such a stream
+  nothing: a catch-up of it hands nothing. ListBehindStreams compares heads
+  with positions and reads no event, so it still lists such a stream
   ([readiness-admin.md](readiness-admin.md) §5).
-- **A new receiver** gets every stream's whole history, or its history
-  from the start time where one is given, a remote receiver included.
+- **A new receiver** gets every stream's whole history, or its history from
+  the start time where one is given, a remote receiver included.
+
+### 1.2 The waiting mark
+
+A receiver that stops moving on a stream says so in its record, once (decision
+14.199). The mark is the receiver's state on that stream, beside its position,
+whatever fed it the event and whatever stopped it; it is not the bus's. It
+holds one of two things and nothing else:
+
+```text
+  the failure    the stable code of the failure that stopped it. The code
+                 alone, never a message or an arg: those can quote an
+                 event's content, which a purge must not leave behind. The
+                 whole error is in the log, the alert and the letter.
+  unfinished     work is owed on the stream, and nothing of its own is
+                 wrong.
+```
+
+- **Written** at the first attempt that fails (its short burst of retries used
+  up); in the letter's own write, when the failure parks the stream (§5);
+  once, for a stream that gets an event while the receiver is halted or
+  suspended there; and at a normal stop, for a stream still waiting its turn
+  (bus-interface.md §2.1). On condition that the position is still what was
+  read, so a slow copy cannot mark a stream another has moved.
+- **Left as it is** while it stands: a second failure under another code
+  writes nothing. The one exception: "unfinished" becomes the failure's code
+  when an attempt fails.
+- **Removed** only by a step that read to the END of the stream, in the write
+  that moves the position. Removed at the first move instead, a crash after it
+  would leave nothing to say that the rest is owed. A step that moves without
+  reaching the end, a replay, a person moving past the event, a reset, and the
+  last letter leaving a parked stream each leave it "unfinished". A letter
+  that leaves others behind changes nothing.
+- **Normal running writes nothing more**: a receiver that keeps up has no
+  mark.
+
+**What it is for.** At a start a coordinator reads each receiver's own marks,
+and carries on with those streams from their positions; one that is parked,
+halted or suspended goes on waiting for its person. It reads no other stream
+and looks for nothing else unhandled (§2; cross-process-delivery.md §4). And
+it is what lets a transport be answered "done" for a stream that is not
+moving: the bus has taken the event and is responsible for it
+(bus-interface.md §2).
+
+A projector that keeps its own position has its mark here, in its
+coordinator's record; its commit and the mark's removal are two writes, and a
+crash between them leaves a mark whose stream the next start reads once and
+finds ended. A receiver whose positions are in memory has its marks there too,
+and is rebuilt (bus-interface.md §17). A remote receiver's are in its own
+store. Where that store cannot be written the mark cannot be saved: the
+attempt is made again at each try, and a transport is told "again later"
+meanwhile. A crash then, with the event no longer on its transport, leaves it
+unhandled until its stream's next event or an operator's catch-up: the
+accepted cost (decision 14.199).
 
 ## 2. One delivery path
 
@@ -108,27 +157,34 @@ a replay), in order:
                 handled, DROPPED (§4). The position is absolute: a replay
                 of an event below it is never handed at its sequence; it
                 is resequenced instead (§4.1).
-    5. catch up   the sequence is above the position: the stream's events
+  5. catch up   the sequence is above the position: the stream's events
                 from the position up to it (from the start time, where the
                 stream has no position, §1.1) are read from the store and go
                 through steps 3 to 7 first, in order (decision 14.166).
                 A purged stream holds none of them: its purge event is
                 handed in their place (bus-interface.md §7).
-  6. step       the kind's step (§6), with the retry policy around it.
-  7. write      the step's one write: its position, and as the kind has
-                them its outputs, its events, its snapshot or a
-                reactor's kept state, its letter, its park mark and a
-                replay's record. All of it lands, or none of it. A
+  6. step       the kind's step (§6), with the retry policy around it. Its
+                last act is giving its outputs to the bus, which takes
+                them or not (policies.md §5): one it does not take leaves
+                the event unhandled, held with its waiting mark (§1.2)
+                and tried again after a delay, no write of step 7 made.
+  7. write      the step's one write: its position and its waiting mark
+                (§1.2), and as the kind has them its events, its snapshot
+                or a reactor's kept state, the outputs a message outbox
+                saves, its letters, its park mark and a replay's record.
+                All of it lands, or none of it. A
                 projector that keeps its own position holds that part
                 itself: a letter kept for a run it is moved past is kept
                 first (projectors.md §7).
 ```
 
-A dropped event is logged at debug and nothing else: it is no failure, no
-letter and no condition, and it is not lost, since the store holds it
-(§5). An edition's fork (EditionCreated) is never handed; its sequence
-counts as handled (bus-interface.md §4). Every meta-event on the list is
-handed (§2.2).
+A held event stays where its stream is: the stream's waiting mark is written
+if it has none (§1.2), and an event arriving for a stream so marked is not
+queued beside it, the store holding it. A dropped event is logged at debug and
+nothing else: it is no failure, no letter and no condition, and it is not
+lost, since the store holds it (§5). An edition's fork (EditionCreated) is
+never handed; its sequence counts as handled (bus-interface.md §4). Every
+meta-event on the list is handed (§2.2).
 
 Steps 2 to 4 read the store, never the receiver: a receiver is never
 handed an event to decide whether it has seen it. The one exception is a
@@ -150,18 +206,18 @@ step 6 together. Nothing bounds a book: no declared maximum and no
 coordinator limit. Business code relies on no grouping: a redelivery may
 group the same events otherwise. Under one event every book holds one.
 
-A book never holds an event that does not decode: that event is lettered
-alone and passed (§3), and the events before and after it are books of
-their own. A process manager's book never holds two instances' events
+A book never holds an event that does not decode: that event is a failure of
+its own (§3), and the events before and after it are books of their own. A
+process manager's book never holds two instances' events
 ([process-managers.md](process-managers.md) §1).
 
 The book is the unit of the step, for every kind:
 
 ```text
   call       one call of the kind's step, its answer checked as one;
-  write      one write (step 7) holding every output of the book (and a
-             process manager's events), with the position past its last
-             event: it lands whole or not at all, never in part;
+  write      one write (step 7) for the whole book, its position past its
+             last event, made once every output of the book is taken: it
+             lands whole or not at all, never in part;
   redelivery a book handed again before its write is handed from the
              position; its outputs' ids derive from each output's cause,
              never from the book, so a re-run sends nothing twice;
@@ -176,16 +232,15 @@ The book is the unit of the step, for every kind:
 
 ### 2.2 The meta-event list
 
-Beside the event types it names, every event handler (a policy, a
-projector, a process manager, a reactor) is handed every event whose
-type is on the META-EVENT LIST below, at its sequence, through this one
-path, as any event (decision 14.174, the owner's ruling of 2026-12-18):
-a call of its own under one event per call, an event of the book under a
-book, an ordinary trigger under a reactor's verdict. Its position moves
-past it when its step lands. The list is part of every handler's
-subscription by default; the spec offers no way to leave it out. This
-section is the list's one statement: every other page names it, never
-restates it.
+Beside the event types it names, every event handler (a policy, a projector, a
+process manager, a reactor) is handed every event whose type is on the
+META-EVENT LIST below, at its sequence, through this one path, as any event
+(decision 14.174, the owner's ruling of 2026-12-18): a call of its own under
+one event per call, an event of the book under a book, an ordinary trigger
+under a reactor's verdict. Its position moves past it when its step lands. The
+list is part of every handler's subscription by default; the spec offers no
+way to leave it out. This section is the list's one statement: every other
+page names it, never restates it.
 
 ```text
   io.angzarr.v1.StreamClosed   TERMINAL. A purge's tombstone: the
@@ -253,36 +308,36 @@ roots).
 
 ## 3. A failure
 
-A step that fails is retried under the receiver's retry policy; a
-retryable failure reaches the failure setting only at the cap, a fatal one
-at once (bus-interface.md §6). Then the setting, on_handler_failure, in
-the write of step 7:
+A step that fails for a cause that may pass is retried under the receiver's
+retry policy: a short burst, then again and again after a delay, the stream
+held with its waiting mark (§1.2) and the others going on. There is no limit
+by default (decision 14.195); at one the host set, or at once for a fatal
+failure (bus-interface.md §6), the setting, on_handler_failure, in the write
+of step 7:
 
 ```text
-  SKIP   the letter, and the position past the event (past a book's
-         last event).
   PARK   the letter, and the stream's park mark naming it, at the event
          (a book's first) (§5).
   HALT   the letter, the park mark naming it, and the receiver halted
          (in memory; decision 14.165).
 ```
 
-A receiver run inline (a driven hub) has no retry policy, and its
-setting is ignored while it is sync, applying once it is served
-(decision 14.171): its failure is not its caller's, and step 7 writes no
-position past the event and no park mark, so the work stays owed, run
-again at the stream's next event (step 5) or at the next start, by the
-restart cursor; its stream is held, DEGRADED and named, and it is never
-halted. A permanent failure is also dead-lettered and alerted in that
-write: a replay of the letter and the stream's next event can each run
-it, and the position decides once (§4). A transient failure writes no
-letter (decision 14.165).
+Nothing moves the receiver past an event by itself: it waits until it is
+handled, or until a person moves past it by deleting its letter (decision
+14.197). There is no setting that skips.
 
-Bad parsing is never held: a trigger that does not decode is lettered
-and passed under every setting, and parks nothing (decision 14.163). A
-destination's failure moves the sender past whatever its setting
-(bus-interface.md §6). A write the store refuses for its size is the
-component's own failure, fatal ([health.md](health.md) §5).
+**An event that does not decode is a failure like any other** (decision
+14.197): fatal, under the setting. Where its bytes came with a broker's
+message, the store's copy is read first, and the event is handled from it
+if that decodes. A build that reads the bytes and a replay clear it, or a
+person moves past it.
+
+**A message its destination has not taken** is not the receiver's failure, so
+the setting does not apply and no letter is written for the event: the event
+is held and tried again, or the message waits in its outbox
+([policies.md](policies.md) §5; bus-interface.md §6). A write the store
+refuses for its size is the component's own failure, fatal
+([health.md](health.md) §5).
 
 ## 4. Already handled
 
@@ -300,10 +355,12 @@ how the delivery came:
                      write is dropped, and one racing it loses the
                      condition, reads again and is dropped. A
                      projector's write is its own (§6.1).
-  a refusal of a     handled when the refused command's outbox entry is
-  command sent       cleared: the write that records the refusal clears
-                     it, on condition that it is still pending
-                     (policies.md §4 and §5).
+  a refusal of a     sent directly, part of the step that sent it, handled
+  command sent       with its event. Through a message outbox, handled
+                     when the refused command's entry is cleared: the
+                     write that records the refusal clears it, on
+                     condition that it is still pending (policies.md §4
+                     and §5).
   a replay of a      handled when a replay of the same letter is recorded
   letter             APPLIED or DUPLICATE. Then the new replay is
                      recorded DUPLICATE and nothing is delivered: a
@@ -326,12 +383,12 @@ delete finished; either way it is released, nothing handed (projectors.md
 ### 4.1 Resequencing: a replay below the position
 
 The position wins (the owner's ruling, 2026-12-16): an event below the
-receiver's position is handled, and is never handed again at its
-original position. A letter whose event lies below it (one written under
-SKIP, or one whose failure was found after an outbox write, the position
-already past the trigger) is RESEQUENCED when it is replayed: its event is
-validated against the receiver's current state and then reattempted as a
-new input on that state, the position left where it is.
+receiver's position is handled, and is never handed again at its original
+position. A letter whose event lies below it (one whose failure was found
+while a message outbox's entry was sent, the position already past the
+trigger) is RESEQUENCED when it is replayed: its event is validated against
+the receiver's current state and then reattempted as a new input on that
+state, the position left where it is.
 
 **The warning.** Every resequenced replay, of any kind, is recorded with
 REPLAY_WARNING_RESEQUENCED (DeadLetterReplay.warnings), set when it is
@@ -348,13 +405,13 @@ leaves the letter as it was:
   receiver   the letter's component runs, with its kind
              (ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN, §7 of
              dead-letters.md);
-    kind       the receiver is a policy, a process manager or a reactor,
+  kind       the receiver is a policy, a process manager or a reactor,
              or a projector
              whose descriptor declares accepts_resequenced
              (ProjectorDecl.accepts_resequenced, copied into
              ProjectorDescriptor); a projector that does not is
              ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check "projector";
-    stream     its edition has not ended
+  stream     its edition has not ended
              (ANGZARR_REASON_EDITION_ENDED); and it is not parked by
              another letter, which does not fail the replay but HOLDS it
              (§4.2);
@@ -394,13 +451,14 @@ mode, and the generator refuses a mode on a process manager (decision
              ids derive from (the event, the policy, index) as the first
              attempt's would have, so a destination that already holds
              one answers it DUPLICATE; each is sent as any policy output
-             is, a command with no Handling decided on its destination's
-             current state by the same path. Its outputs and the
-             replay's record are one outbox write; the position is not
+             is, and taken by the bus the same way; a command that carries no
+             expected sequence is decided on its destination's current
+             state. The replay's record is the step's one write, with
+             the outputs a message outbox saves; the position is not
              written.
-    reactor    its verdict first, on the letter's event (or, for a
+  reactor    its verdict first, on the letter's event (or, for a
              rejected_refusal, on the refusal), then on DELIVER its React
-             (or ReactToRefusal), each handed the kept state as it is now
+             (or HandleRefusal), each handed the kept state as it is now
              (reactors.md §6 and §7). The state it returns, its outputs,
              their ids as the first attempt's, and the replay's record
              are one write, landing only if the state is still the one it
@@ -467,26 +525,26 @@ by the refused command's id ([dead-letters.md](dead-letters.md) §7), and
 it parks the trigger's stream (RefusedCommand.trigger's cover) like any
 other.
 
-- **Where it parks.** At the stream's position as the failure finds it.
-  A failure before an outbox write leaves the position at the failed
-  event, and the stream is parked there. A failure found after it (a
-  refusal callback's failure, an output its destination rejects as the
-  sender's own, found while the outbox is relayed) finds the position
-  past the trigger, already moved by the write that stored the outputs,
-  and the stream is parked there.
+- **Where it parks.** At the stream's position as the failure finds it. A
+  failure before the step's write leaves the position at the failed event, and
+  the stream is parked there: so is every failure where outputs are sent
+  directly. A failure found while a message outbox's entry is sent (a refusal
+  callback's failure, an output its destination rejects as the sender's own)
+  finds the position past the trigger, already moved by the write that saved
+  the outputs, and the stream is parked there.
 - **What it does.** An event of a parked stream is dropped at step 3,
   not queued: the store holds it.
-- **What releases it.** A replay of a letter the mark names, recorded
-  APPLIED or DUPLICATE, removes the letter from the mark in its own write
-  (and moves the position past the replayed event if it was at it), and
-  so does deleting the letter (the position moving past the event it
-  holds, if at it). A replay PENDING or FAILED leaves the mark. When the
-  mark is empty the stream is released: the coordinator catches it up at
-  once from its position, that one stream (decision 14.166's catch-up), so
-  the events dropped while it was parked are read again from the store
-  and handed in order, and then the resequenced replays it held run
-  (§4.2). A suspension of the stream holds that catch-up until its
-  resume.
+- **What releases it.** A replay of a letter the mark names, recorded APPLIED
+  or DUPLICATE, removes the letter from the mark in its own write (and moves
+  the position past the replayed event if it was at it), and so does deleting
+  the letter (the position moving past the event it holds, if at it). A replay
+  PENDING or FAILED leaves the mark. When the mark is empty the stream is
+  released, its waiting mark "unfinished" in that same write (§1.2), so a
+  crash straight after loses nothing: the coordinator catches it up at once
+  from its position, that one stream (decision 14.166's catch-up), so the
+  events dropped while it was parked are read again from the store and handed
+  in order, and then the resequenced replays it held run (§4.2). A suspension
+  of the stream holds that catch-up until its resume.
 - **Two letters, one stream.** A stream can be parked by more than one
   letter (a refusal callback failing for a command of an earlier trigger
   while the stream is parked); it stays parked until the mark is empty.
@@ -497,8 +555,10 @@ other.
   held in memory, is re-derived from the marks: under PARK the receiver
   is halted again if more streams are parked than its bound; under HALT,
   if any is (decision 14.165, the marks taking the letters' place).
-- **Readiness.** A parked stream is a held stream: the receiver reports
-  DEGRADED and names it in `held_streams` (readiness-admin.md).
+- **Readiness.** A parked stream carries its waiting mark (§1.2) beside its
+  park mark, so it is a held stream: the receiver reports DEGRADED and names
+  it, with the failure's code, in ComponentReadiness's `held`
+  (bus-interface.md §2.3).
 
 ## 6. The kind's step
 
@@ -510,44 +570,40 @@ is "handled" or a failure; its position is recorded after it
 
 ### 6.2 A policy
 
-PolicyService.React with the book (§2.1); its outputs,
-checked, addressed and stamped, are written to the outbox in the write
-that moves its position past the trigger, then sent. A refusal of one of
-its commands is handed to ReactToRefusal, whose outputs are written in
-the write that clears the refused command's entry
+PolicyService.React with the book (§2.1); its outputs, checked, addressed and
+stamped, are given to the bus, and once it has taken them the write moves its
+position past the trigger. A refusal of one of its commands is handed to
+HandleRefusal, whose outputs are taken the same way
 ([policies.md](policies.md) §4 and §5).
 
 ### 6.3 A process manager
 
 The aggregate pipeline, on a fact the coordinator wraps
-([process-managers.md](process-managers.md) §1 and §2): the book
-(§2.1; one instance's events) as `RecordTrigger`, or a refusal of a
-command the process manager sent as `RecordRefusal`, recorded through
-CommandHandlerService.Record on the instance's stream. Its deduplication
-is the pipeline's step 3: after the instance's stream is loaded, the
-process manager's position on the trigger's stream is read, and a book
-below it is answered DUPLICATE without business code. Its write holds its
-events, its snapshot, its outputs and its position past the book, on
-condition of the head it loaded and the position it read; losing either
-is a lost race, re-run from the load ([pipeline.md](pipeline.md) §4).
+([process-managers.md](process-managers.md) §1 and §2): the book (§2.1; one
+instance's events) as `RecordTrigger`, or a refusal of a command the process
+manager sent as `RecordRefusal`, recorded through CommandHandlerService.Record
+on the instance's stream. Its deduplication is the pipeline's step 3: after
+the instance's stream is loaded, the process manager's position on the
+trigger's stream is read, and a book below it is answered DUPLICATE without
+business code. Its outputs are given to the bus first; its write holds its
+events, its snapshot and its position past the book, on condition of the head
+it loaded and the position it read; losing either is a lost race, re-run from
+the load ([pipeline.md](pipeline.md) §4).
 
 ### 6.4 A reactor
 
-The verdict on the book (§2.1), one per event of it, then
-ReactorService.React with the events it DELIVERs as its book, with their
-keys, and the outputs the verdict carried for the events it SKIPs. A
-reactor that declares a state is handed its kept state for the stream
-with every call, the verdict's included, and React returns its new
-state, as a verdict that SKIPs may, written in the step's write with the
-position and the outputs, on condition that the state is still the
-version the step was handed
-([reactors.md](reactors.md) §6; decision 14.181). The
-verdict is one step: the coordinator answers it DELIVER itself, for every
-event, in place of ReactorService.Verdict,
-for a reactor declared idempotent, and calls Verdict for any other. The
-outputs are checked, addressed and stamped as a policy's, but may name
-the trigger's own stream (decision 14.184), and written to
-the outbox in the write that moves the position past the trigger; nothing
-is written before the effect. A refusal of one of its commands is handed
-to ReactorService.ReactToRefusal after its own verdict
-([reactors.md](reactors.md) §2 to §5).
+The verdict on the book (§2.1), one per event of it, then ReactorService.React
+with the events it DELIVERs as its book, with their keys, and the outputs the
+verdict carried for the events it SKIPs. A reactor that declares a state is
+handed its kept state for the stream with every call, the verdict's included,
+and React returns its new state, as a verdict that SKIPs may, written in the
+step's write with the position and the outputs, on condition that the state is
+still the version the step was handed ([reactors.md](reactors.md) §6; decision
+14.181). The verdict is one step: the coordinator answers it DELIVER itself,
+for every event, in place of ReactorService.Verdict, for a reactor declared
+idempotent, and calls Verdict for any other. The outputs are checked,
+addressed and stamped as a policy's, but may name the trigger's own stream
+(decision 14.184), and given to the bus before the write that moves the
+position past the trigger; nothing is written before the effect. A refusal of
+one of its commands is handed to ReactorService.HandleRefusal after its own
+verdict ([reactors.md](reactors.md) §2 to §5).

@@ -1,25 +1,25 @@
 # Dead letters: payload, why, and replay
 
-**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, and bad parsing never held, decision 14.163; the halt re-derived from its letters, decision 14.165; a park held in the position store, a second replay not delivered, and a process manager's refusal recorded as a fact, decision 14.168). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
+**Status:** normative (decisions 14.37, 14.46 to 14.48, 14.51, 14.64, 14.101, 14.105 to 14.107, 14.119, 14.120, 14.124, 14.151; §8 is decision 14.159, the undecodable arm and the decode-failure class decision 14.160, and keep-first and a replay to a receiver not running decision 14.162, the owner's rulings, 2026-12-14; a letter that parks a stream or halts its handler, decision 14.163; an undecodable event held like any failure, decision 14.197; where the runtime's part ends, decision 14.201; the halt re-derived from its letters, decision 14.165; a park held in the position store, a second replay not delivered, and a process manager's refusal recorded as a fact, decision 14.168). Covers what a dead letter holds (its payload and its one statement of why), which reason each failure records, which keys are never a dead letter's reason, retry_count, how each payload is replayed, and which component's readiness each letter counts against (§8). The message is `types.proto`'s `dead_letter` region (`AngzarrDeadLetter`); the admin RPCs are `transport/distributed/v1/dlq_admin.proto`'s, and the distributed transport's envelope is `transport/distributed/v1/dead_letter.proto`'s.
 
 ## 1. What a dead letter is
 
 A dead letter is a dead letter queue entry for a failed message requiring
 manual intervention. Per-aggregate topics: angzarr.dlq.{aggregate}.
 
-A fact an event handler sent, well-formed, that could not be recorded
-within its bound is dead-lettered (decisions 14.147 and 14.148): the
-retry cap for the destination's bug, a longer window with backoff (by
-default 24 hours, delays of up to 15 minutes) for a transient cause (an unreachable destination, a lost race, an unforked
-stream; [command-handling.md](command-handling.md) §3). It is parked as
-rejected_fact, alerted, and recorded when redriven; the sender's position
-moves on. A client's fact is never dead-lettered: it is answered a
-status, the client retries, and the coordinator logs the failure
-(decision 14.120; [pipeline.md](pipeline.md) §7.2). An event handler's fact its destination
-rejects as malformed (INVALID_ARGUMENT) is the handler's bug: its trigger,
-not the fact, is dead-lettered as rejected_events, its position following
-the handler's failure setting
-([command-handling.md](command-handling.md) §3).
+A command or fact an event handler sent, well-formed, that its destination has
+not taken is sent again until it is answered, and becomes a letter only where
+the host set a time limit and it is reached (decision 14.195;
+[command-handling.md](command-handling.md) §3). It is then kept as
+rejected_command or rejected_fact, alerted, and sent when redriven; the sender
+goes on. A command to a stream that was purged or whose edition ended is kept
+as rejected_command at once; a fact to one is logged and skipped. A client's
+fact is never dead-lettered: it is answered a status, the client retries, and
+the coordinator logs the failure (decision 14.120; [pipeline.md](pipeline.md)
+§7.2). An event handler's fact its destination rejects as malformed
+(INVALID_ARGUMENT) is the handler's bug: its trigger, not the fact, is
+dead-lettered as rejected_events, its position following the handler's failure
+setting ([command-handling.md](command-handling.md) §3).
 
 A dead letter is its payload and why: a typed refusal, a reason, or a
 transport's own why (decisions 14.78, 14.101 and 14.107). Everything else about why is read
@@ -34,28 +34,31 @@ trigger.cover); the entry does not repeat it. An undecodable outbox entry
 has no typed book and so no cover: its stream is its origin's
 (undecodable.origin.stream, the triggering event's; decision 14.160).
 
-A payload that does not decode (ANGZARR_REASON_PAYLOAD_UNDECODABLE: a
-stored event or snapshot, a command, a fact or an outbox entry) is never
-retried: a retry cannot make bytes decode. With no caller waiting it is
-dead-lettered at once, and it is never held: under every failure setting
-(on_handler_failure's SKIP, PARK and HALT) and every retry policy, with a
-cap or none, the position moves past it, and it parks no stream and
-halts no handler, since a held input is handed again and fails again for
-ever ([command-handling.md](command-handling.md) §3; decisions 14.160 and
-14.163).
+A payload that does not decode (ANGZARR_REASON_PAYLOAD_UNDECODABLE: a stored
+event or snapshot, a command, a fact or an outbox entry) is never retried by
+itself: a retry cannot make bytes decode. With no caller waiting it is
+dead-lettered at once. An event a handler cannot be handed for it is a failure
+of that handler like any other, and holds what its failure setting says
+(decision 14.197; [bus-interface.md](bus-interface.md) §6): a build that reads
+the bytes, then a replay, handles it.
 
-A letter an event handler's own failure wrote may hold its handler, as
-its failure setting says ([bus-interface.md](bus-interface.md) §6;
-decision 14.163): under PARK or HALT the coordinator parks the stream of
-the event it failed on (a refusal letter's: its trigger's stream) by a
-park mark in its position store naming the letter, written with the
-letter, and under HALT, or past the park bound, it halts the handler. The
-mark, never the letter's key or payload, is what parks the stream
-([event-receivers.md](event-receivers.md) §5; decision 14.168). A replay
-of the letter recorded APPLIED or DUPLICATE, or its deletion, removes it
-from the mark and releases what it holds. The halt itself is held in the
-runtime's memory and re-derived from the park marks at a restart
-(decisions 14.165 and 14.168).
+A letter an event handler's own failure wrote may hold its handler, as its
+failure setting says ([bus-interface.md](bus-interface.md) §6; decision
+14.163): the coordinator parks the stream of the event it failed on (a refusal
+letter's: its trigger's stream) by a park mark in its position store naming
+the letter, written with the letter, and under HALT, or past the park bound,
+it halts the handler. The mark, never the letter's key or payload, is what
+parks the stream ([event-receivers.md](event-receivers.md) §5; decision
+14.168). A replay of the letter recorded APPLIED or DUPLICATE, or its
+deletion, removes it from the mark and releases what it holds. The halt itself
+is held in the runtime's memory and re-derived from the park marks at a
+restart (decisions 14.165 and 14.168).
+
+**The runtime's part ends when the letter is kept** (decision 14.201). No
+runtime replays a letter, deletes one, moves past one or decides that one no
+longer matters: an operator does, through the management operations
+([dlq-admin.md](dlq-admin.md)), and what those do is theirs to start and
+theirs to finish.
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
@@ -75,15 +78,15 @@ bare.
   rejected_events         the book of events an event handler failed on
                           (a policy's, a process manager's, a
                           reactor's or a projector's).
-  rejected_fact           a fact an event handler sent that could not be
-                          recorded within its bound: the ReferenceBook as
-                          sent, its fact_id and produced provenance kept
-                          (decisions 14.147 and 14.148). Its
+  rejected_fact           a fact an event handler sent that was not
+                          recorded within the time limit its host set: the
+                          ReferenceBook as sent, its fact_id and produced
+                          provenance kept (decision 14.195). Its
                           source_component is the destination aggregate
                           for the destination's bug, and the sending
                           handler for a transient cause.
   rejected_refusal        a refusal an event handler's refusal callback
-                          failed on (ReactToRefusal answered an error
+                          failed on (HandleRefusal answered an error
                           status, or an answer that fails the
                           coordinator's checks): the RefusedCommand it was
                           handed, the trigger's book, the refused command
@@ -91,8 +94,8 @@ bare.
                           manager its instance's stream (decision 14.151).
                           Its source_component is the policy, the
                           process manager or the reactor.
-  undecodable             an outbox entry (a command or fact a policy or
-                          process manager produced, held until relayed;
+  undecodable             an entry of a message outbox (a command or fact
+                          an event handler produced, saved until sent;
                           policies.md §5) whose bytes do not decode
                           (UndecodablePayload; decision 14.160): its
                           bytes as held, packed under the type URL the
@@ -101,7 +104,7 @@ bare.
                           past; and the producing handler's registered
                           name. The spec models no outbox entry id. The
                           entry is cleared from the outbox in the write
-                          that keeps the letter, never relayed and never
+                          that keeps the letter, never sent and never
                           retried; the producer's position is untouched.
                           Its source_component is the producing handler.
 ```
@@ -131,14 +134,14 @@ why (decisions 14.78, 14.101 and 14.107).
 
 ## 4. The reason, by failure
 
-- A command with no caller waiting (HandleAsync, or one an event handler
-  sent) the coordinator gave up on after losing write races at the race
-  re-run cap is `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` with args attempts and cap,
-  as answered to a waiting caller (decision 14.46); that key is for write
-  races only.
-- A retryable bug dead-lettered at its cap records the bug's own key and
-  args, as last answered, never `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
-  (decision 14.48, amended).
+- A command with no caller waiting that was given up on after losing write
+  races at the race re-run cap (a HandleAsync command; one an event handler
+  sent, at its host's time limit) is `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` with
+  args attempts and cap, as answered to a waiting caller (decision 14.46);
+  that key is for write races only.
+- A retryable bug given up on (at the retry count, or at the host's time
+  limit) records the bug's own key and args, as last answered, never
+  `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (decision 14.48, amended).
 - An asynchronous command (HandleAsync) whose expected sequence did not
   match records `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`, and one in
   conflict `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`; one refused is the
@@ -195,10 +198,9 @@ statuses are transient, every other status is not.
 
 ## 6. retry_count
 
-The retries after the first attempt (0 when it was tried once): of a
-retryable bug, of a race lost at the race re-run cap, or of a stalled
-fact, immediate and delayed retries together (decisions 14.147 and
-14.148).
+The retries after the first attempt (0 when it was tried once): of a retryable
+bug, of a race lost at the race re-run cap, or of a message a time limit gave
+up on, immediate and delayed retries together (decision 14.195).
 
 ## 7. Replay
 
@@ -206,22 +208,21 @@ Replay is the DLQ admin's ([dlq-admin.md](dlq-admin.md) §4). An entry is
 immutable once written; replays of it are recorded beside it in the
 admin store (StoredDeadLetter.replays).
 
-Keep-first (decision 14.162). A letter is kept under its key: the stream
-it concerns (§1), where on that stream (the event it is about, by its
-sequence, or the input, by its command_id or fact_id) and its
-source_component. A letter raised again under a key already kept leaves
-the kept letter unchanged, payload, why, retry_count and occurred_at
-alike, and adds no entry. The new failure is recorded only as a replay's
-why, when a replay caused it (that replay ends FAILED); a re-raise with
-no replay behind it, such as a client's resend of an asynchronous
-command that failed, changes nothing. An event already dead-lettered is
-never handed to its receiver again outside a replay (its stream parked,
-or its position past it), so it raises nothing
-([event-receivers.md](event-receivers.md) §2). Once a letter is deleted its key
-is free, and the same failure raised again is kept anew. A replay keeps the original
-id, correlation_id and provenance: it is a redelivery of the same
-message, never a new command, so deduplication answers it DUPLICATE if
-the original did apply after all.
+Keep-first (decision 14.162). A letter is kept under its key: the stream it
+concerns (§1), where on that stream (the event it is about, by its sequence,
+or the input, by its command_id or fact_id) and its source_component. A letter
+raised again under a key already kept leaves the kept letter unchanged,
+payload, why, retry_count and occurred_at alike, and adds no entry. The new
+failure is recorded only as a replay's why, when a replay caused it (that
+replay ends FAILED); a re-raise with no replay behind it, such as a client's
+resend of an asynchronous command that failed, changes nothing. An event
+already dead-lettered is never handed to its receiver again outside a replay
+(its stream is parked), so it raises nothing
+([event-receivers.md](event-receivers.md) §2). Once a letter is deleted its
+key is free, and the same failure raised again is kept anew. A replay keeps
+the original id, correlation_id and provenance: it is a redelivery of the same
+message, never a new command, so deduplication answers it DUPLICATE if the
+original did apply after all.
 
 ```text
   rejected_command        re-sent to the coordinator as an asynchronous
@@ -247,7 +248,7 @@ the original did apply after all.
                           14.147).
   rejected_refusal        re-delivered to the one policy, process manager
                           or reactor that failed (source_component) through its
-                          ReactToRefusal, handed the RefusedCommand as it
+                          HandleRefusal, handed the RefusedCommand as it
                           was (a process manager's recorded again as the
                           fact RecordRefusal, its instance's stream loaded
                           afresh; decision 14.168; a reactor's verdicted
@@ -267,22 +268,21 @@ the original did apply after all.
 ```
 
 
-A letter is replayed at most once to a result: once a replay of it is
-recorded APPLIED or DUPLICATE, a further ReplayDeadLetter of it delivers
-nothing and is recorded DUPLICATE, a no-op with a recorded outcome
-(decision 14.168). For a letter an event receiver failed on
-(rejected_events, rejected_refusal) the replay's record is written in the
-write of the step it replays, beside the receiver's positions
-([event-receivers.md](event-receivers.md) §4); a command or fact letter's
-destination deduplicates the resend by its id as well. A letter whose
-event is below its receiver's position (written under SKIP, or after an
-outbox write) is never handed back at its sequence: its replay is
-RESEQUENCED, validated against the receiver's current state and
+A letter is replayed at most once to a result: once a replay of it is recorded
+APPLIED or DUPLICATE, a further ReplayDeadLetter of it delivers nothing and is
+recorded DUPLICATE, a no-op with a recorded outcome (decision 14.168). For a
+letter an event receiver failed on (rejected_events, rejected_refusal) the
+replay's record is written in the write of the step it replays, beside the
+receiver's positions ([event-receivers.md](event-receivers.md) §4); a command
+or fact letter's destination deduplicates the resend by its id as well. A
+letter whose event is below its receiver's position (its failure found while a
+message outbox's entry was sent) is never handed back at its sequence: its
+replay is RESEQUENCED, validated against the receiver's current state and
 reattempted on it, a policy's, a process manager's, a reactor's and a
-projector's that declares accepts_resequenced; any other projector's is recorded
-FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE. Each carries the warning
-REPLAY_WARNING_RESEQUENCED, and one whose stream another letter parks is
-held PENDING until that stream is released
+projector's that declares accepts_resequenced; any other projector's is
+recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE. Each carries the
+warning REPLAY_WARNING_RESEQUENCED, and one whose stream another letter parks
+is held PENDING until that stream is released
 ([event-receivers.md](event-receivers.md) §4.1 and §4.2).
 
 A letter whose source_component_kind is COMPONENT_KIND_UNSPECIFIED names
@@ -303,7 +303,7 @@ leaves it counting.
 
 ```text
   rejected_events         its source_component's, the receiver's: the
-                          projector, policy or process manager reports
+                          event handler reports
                           DEGRADED while one is unreplayed, whatever else
                           it reports.
   rejected_refusal        its source_component's, the receiver's, as
@@ -319,8 +319,8 @@ leaves it counting.
                           output, until it is deleted (its replay is
                           refused, §7). A letter whose origin names no
                           component counts against no component; the
-                          coordinator relaying the outbox always names
-                          the entry's producer (decision 14.160).
+                          message outbox always names the entry's
+                          producer (decision 14.160).
 ```
 
 A letter that parks a stream or halts its handler (§1) stops holding it

@@ -84,7 +84,7 @@ delivery.
 **A refusal comes straight back, never through the bus** (decision
 14.193), so its sender handles it as soon as it is known. It is the answer
 to the destination's `Handle`, and what delivered the command hands it to
-the sender by its `ReactToRefusal` call, or, for a process manager, as the
+the sender by its `HandleRefusal` call, or, for a process manager, as the
 fact its coordinator records ([policies.md](policies.md) §3;
 [process-managers.md](process-managers.md) §5). In one process the same two
 calls are made without gRPC. It is no event: nothing subscribes to it, and
@@ -199,20 +199,17 @@ goes:
   - A HandleAsync command: dead-lettered with its refusal
     (AngzarrDeadLetter's refusal arm, decision 14.101).
   - A command an event handler sent: back to that handler's one refusal
-    callback, ReactToRefusal ([policies.md](policies.md) §3).
+    callback, HandleRefusal ([policies.md](policies.md) §3).
 ```
 
 The coordinator counts refusals per command type and refusal type, since
 no status shows them.
 
-A status answered to Record is not a refusal: the fact was not recorded.
-Its sender retries, and the coordinator logs the failure (decision
-14.120). A fact is dead-lettered only when an event handler sent it and
-it could not be recorded within its bound: the retry cap for the
-destination's bug, a longer window (default 24 hours) for a transient
-cause
-([command-handling.md](command-handling.md) §3; decisions 14.147 and
-14.148).
+A status answered to Record is not a refusal: the fact was not recorded. Its
+sender retries, and the coordinator logs the failure (decision 14.120). A fact
+is dead-lettered only when an event handler sent it and it was not recorded
+within a time limit its host set; with none, the default, it is sent until it
+is recorded ([command-handling.md](command-handling.md) §3; decision 14.195).
 
 ## 7. What the coordinator builds from an answer
 
@@ -248,9 +245,9 @@ are an undeclared refusal and an event after a terminal meta-event
 RecordSync is answered INTERNAL; a HandleAsync command or one an event
 handler sent is dead-lettered and alerted.
 
-## 8. A refusal as ReactToRefusal receives it
+## 8. A refusal as HandleRefusal receives it
 
-The refused event handler's ReactToRefusal receives the refusal as the
+The refused event handler's HandleRefusal receives the refusal as the
 destination answered it, packed (RefusedCommand.refusal), with the
 command it refused and the book holding the event that caused it. Typed
 only: every refusal is one of its command's refuses messages. What the
