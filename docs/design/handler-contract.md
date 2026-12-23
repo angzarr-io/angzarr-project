@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179, 14.183). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179, 14.183, 14.187, 14.193). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -53,8 +53,10 @@ direction:
     stamps (a sequence, an id, EventMeta), so there is nothing for the
     coordinator to correct, save one: an output names its destination
     stream by a Cover (Output.cover, IngestedFact.cover), whose root is
-    business code's and whose aggregate and edition the coordinator
-    stamps, replacing whatever is set (decision 14.179; policies.md §2).
+    business code's. The coordinator stamps the edition, and the aggregate
+    the payload type's declaration names, replacing whatever is set; the
+    Cover's aggregate is used where no declaration is at hand (decisions
+    14.179 and 14.187; §2.1; policies.md §2).
 ```
 
 Who decides what, concern by concern, is [authority.md](authority.md).
@@ -62,6 +64,22 @@ Who decides what, concern by concern, is [authority.md](authority.md).
 The coordinator alone converts between this layer and core's: it wraps
 each payload a response returns in core's EventPage, Snapshot, CommandBook
 or ReferenceBook, never transforming the payload.
+
+### 2.1 Where business code's part in a message ends
+
+Business code (a policy's, a process manager's, an aggregate's) chooses
+the aggregate and root each of its messages flows to (decision 14.193):
+
+- **The root**, always explicitly for an output. An aggregate's events
+  flow to the stream it was handed.
+- **The aggregate**, implicitly by the message's type, whose declaration
+  names it, or explicitly in the Cover where no declaration of the type is
+  at hand ([policies.md](policies.md) §2).
+
+Its business ends when the bus takes the message. The bus, whichever the
+host composed, routes it to the appropriate handler. Business code never
+learns which handler, process or transport that is, and never tracks the
+delivery.
 
 ## 3. Two verbs
 

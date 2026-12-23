@@ -11380,3 +11380,27 @@ exist, name editions and divergence points". Amends 14.43.
   `edition-meta-events.md` §1, §5 and §7, `authority.md` §9. No wire change,
   no key. Scenarios C-1469 to C-1471 (`processed_state.feature`) added;
   none rewritten or retired.
+
+**14.193 Business code chooses where a message flows; the bus routes it.**
+The owner's ruling, 2026-12-22: "business logic (policy, pm, aggregate)
+chooses, explicitly or implicitly, the aggregate and root to which messages
+flow. Its business ends when the bus/distribution mechanism takes it.
+bus/distribution routes it to the appropriate handler." And, the same day:
+"the event outputter doesn't and shouldn't know where its going
+specifically and does *not* track delivery. the bus systems (to include
+outbox) track delivery and angzarr tracks delivery for *inbound* messages".
+- **The rule.** `handler-contract.md` §2.1. Implicitly means by the
+  message's type, whose declaration names its aggregate; explicitly, in the
+  output's Cover.
+- Why: the same business code runs over an in-process bus and over one that
+  crosses processes, the difference being the host's composition alone.
+- Not a sender that follows its message to delivery, because the receiver
+  already tracks what it has taken in, by its position.
+- **OPEN:** the pages that have the sender's coordinator hold, retry or park
+  on an undelivered output (`policies.md` §2, §4 and §5,
+  `process-managers.md` §6, `command-handling.md` §3, `bus-interface.md` §5
+  and §6) are to be conformed once the bus's contract is ruled: how a
+  refusal comes back to its sender, and what the bus does with a message it
+  gives up on.
+- Consequences in the spec: `handler-contract.md` §2.1, `authority.md` §2.
+  No wire change, no key, no scenario.

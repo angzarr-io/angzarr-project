@@ -1,6 +1,6 @@
 # Authority: what is in control of what
 
-**Status:** normative (decisions 14.179, 14.180, 14.181, 14.183 and 14.184). An index of the spec's rules,
+**Status:** normative (decisions 14.179, 14.180, 14.181, 14.183, 14.184 and 14.193). An index of the spec's rules,
 by concern, naming who decides each; every line cites the section that
 holds the rule, and none is stated here alone.
 
@@ -42,6 +42,8 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 
 | Concern | Who decides | Where |
 |---|---|---|
+| The aggregate and root a message flows to | business code, explicitly (the root; the Cover's aggregate where the type has no declaration at hand) or implicitly (the message's type) | handler-contract.md §2.1 |
+| The handler, process and transport it reaches | the bus, from when it takes the message | handler-contract.md §2.1 |
 | An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; where its process has no declaration of the type (a purge request; a type of an aggregate another process holds) the Cover's aggregate, which the receiving coordinator accepts or refuses | policies.md §2; bus-interface.md §7.1 |
 | An output's edition | the coordinator: the trigger's, replacing the Cover's | policies.md §2 |
 | An output's root | business code; nothing fills one in (`ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`) | policies.md §2 and §6 |
