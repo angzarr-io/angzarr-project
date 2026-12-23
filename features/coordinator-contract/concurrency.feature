@@ -340,17 +340,20 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
 
   @reaction @expected_sequence
   @C-1497
-  Scenario Outline: An event handler's expected sequence is judged as a client's is
+  Scenario Outline: An event handler's expected sequence is judged as a client's is, one answer for every mismatch
     # Decision 14.196: one check, whoever states the number; the handler is
-    # told of a mismatch by its refusal callback (policy_refusal.feature).
-    Given a policy's AddItem command, with produced provenance and expected sequence <expected>
+    # told of a mismatch by its refusal callback (policy_refusal.feature),
+    # so it is answered one reason in every mode, a client two.
+    Given AddItem's (command) declaration names conflict mode <mode>, and ItemAdded is declared to commute with no event
+    And a reactor's AddItem command, sent because of an event of the same order, with produced provenance and expected sequence <expected>
     When the coordinator processes the command
     Then <outcome>
 
     Examples:
-      | expected | outcome                                                                                                                                       |
-      | 3        | an ItemAdded event is persisted at sequence 3                                                                                                 |
-      | 1        | it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "1" and actual "3", and business code is not invoked   |
+      | mode        | expected | outcome                                                                                                                                       |
+      | STRICT      | 3        | an ItemAdded event is persisted at sequence 3                                                                                                 |
+      | STRICT      | 1        | it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "1" and actual "3", and business code is not invoked   |
+      | COMMUTATIVE | 1        | it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "1" and actual "3", and nothing is persisted           |
 
   @edge_case
   @C-0174

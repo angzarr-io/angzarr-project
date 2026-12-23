@@ -71,7 +71,7 @@ Feature: A projector that keeps its own position - its view and its position in 
     When the coordinator starts
     Then nothing is handed to "OrderSummary"
     And "OrderSummary" reports degraded with UNAVAILABLE ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED
-    And once it answers, it is handed each stream from its answered position
+    And once it answers, it is handed each stream it was stopped on, and any other as an event of it arrives, from its answered position
 
   @projector_own_position @owner_review
   @C-1279

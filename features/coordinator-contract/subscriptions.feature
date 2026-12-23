@@ -68,6 +68,25 @@ Feature: Subscriptions - catch-up from a resume point, then live
     And it then receives live pages from sequence 6 on, with no gap
 
   @subscribe
+  @C-1515
+  Scenario Outline: A subscriber that was away when its stream was purged is told of the purge in its place
+    # Decision 14.191: a purge is told at the sequence it took, one past
+    # the stream's last event. What is left is stored at the stream's
+    # start, so a subscriber resuming past the start would otherwise be
+    # sent nothing, and keep what was to be forgotten.
+    Given a client that holds the events of order "order-1" below sequence <resume>, and is not subscribed
+    And order "order-1" was purged, its purge event at sequence 5
+    When the client subscribes to order "order-1" from_sequence <resume>
+    Then <outcome>
+
+    Examples:
+      | resume | outcome                                                                 |
+      | 0      | it receives the purge event, at sequence 5, and no other page           |
+      | 3      | it receives the purge event, at sequence 5, and no other page           |
+      | 5      | it receives the purge event, at sequence 5, and no other page           |
+      | 6      | it receives no page, having been told of the purge before               |
+
+  @subscribe
   @C-0826
   Scenario: A stream subscription reads its edition as a query does
     Given order "order-1" is forked into edition "what-if" at sequence 3

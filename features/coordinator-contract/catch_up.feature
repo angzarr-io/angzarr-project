@@ -181,9 +181,43 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When the events at sequences 5 to 9 of it are recorded and "OrderSummary" handles each at its first attempt
     Then nothing was recorded for "OrderSummary" on it but its position
 
+  @catch_up @waiting_mark
+  @C-1510
+  Scenario: An event whose handler cannot even be recorded as waiting is brought again by whatever carried it
+    # Decisions 14.198 and 14.199: the bus answers for an event only once
+    # it is handled or known to be waiting; while the handler's own store
+    # takes nothing, neither can be said.
+    Given events reach "OrderSummary" over a broker
+    And "OrderSummary" fails on the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" for a cause that may pass, and the store that keeps what it has handled cannot be written
+    When the broker delivers that event
+    Then the broker is asked to deliver it again later, and is never told that it is done with
+    And once the store can be written and the cause has passed, "OrderSummary" handles the event, with no later event of the order needed
+
+  @catch_up @waiting_mark
+  @C-1511
+  Scenario: An event that arrives while its stream is being handled is not done with until that handling ends
+    # Decision 14.198: said sooner, a crash would lose an event the broker
+    # no longer holds and nothing records as waiting.
+    Given events reach "OrderSummary" over a broker
+    And order "0192a6b0-0000-7000-8000-000000000090" was waiting at a failure whose cause has passed, and "OrderSummary" is handling the last event of it that waited
+    When the broker delivers the event at sequence 5 of it
+    Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
+    And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting again
+
+  @catch_up @waiting_mark
+  @C-1512
+  Scenario: A crash after a broker was told an event is done with loses nothing that was waiting
+    # Decisions 14.198 and 14.199: the broker brings such an event no
+    # more, so what says it is owed must be the handler's own record.
+    Given events reach "OrderSummary" over a broker
+    And "OrderSummary" failed on the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" for a cause that may pass, and the broker was told that the event is done with
+    And the coordinator then crashed, and the cause has passed
+    When the coordinator restarts
+    Then "OrderSummary" is handed the event at sequence 5, though the broker delivers it no more and no later event of the order is committed
+
   @catch_up @in_memory_view
   @C-1482
-  Scenario: A projection held in memory is built from the beginning at every start
+  Scenario: A projection held in memory is built from the beginning when its host asks for it at a start
     # Decision 14.201: the one exception to a start that looks for
     # nothing, since an in-memory projection has nothing to go on with.
     Given a projector "OrderBoard" of aggregate "order" that keeps its projection in memory, and whose host has it catch up before it is read

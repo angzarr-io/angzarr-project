@@ -17,8 +17,8 @@ Feature: Recording facts
   sends and keeps no state about one that failed; the sender keeps the
   state and notices. (An event handler's fact rejected as malformed is the
   handler's bug, handled by its failure setting; any other an event handler
-  sent is retried within a bound, short for the destination's bug and
-  longer for a transient cause, then dead-lettered as rejected_fact:
+  sent is sent again until it is recorded, and dead-lettered as
+  rejected_fact only at a time limit its host set (decision 14.195):
   policy_facts.feature.) The coordinator logs enough to diagnose each failure.
 
   Sequences are 0-based: an aggregate with N events has next_sequence N.

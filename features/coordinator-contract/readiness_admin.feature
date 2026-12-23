@@ -12,7 +12,7 @@ Feature: Readiness administration - list, get and watch each component's readine
 
   Background:
     Given a runtime running the aggregate "order" and the projector "OrderSummary" of aggregate "order"
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000098", which was dead-lettered and passed
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000098", which was dead-lettered and its stream parked
 
   @readiness
   @C-1149

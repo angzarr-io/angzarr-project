@@ -242,13 +242,28 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
   @process_manager @pm_concurrency
   @C-1236
   Scenario: Two events of one instance from two sources at once are decided one after the other
-    # An instance takes one turn at a time (decision 14.194), so what a
-    # turn sent is never left standing beside a decision that lost, and
-    # neither event is decided on a state that misses the other.
+    # An instance takes one turn at a time (decision 14.194), so neither
+    # event is decided on a state that misses the other. What a turn has
+    # already sent may still stand beside a decision made after it: C-1514.
     Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000045" in state "awaiting stock and payment"
     When order "order-1" records StockAllocated and payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000045", and both arrive for "Fulfillment" at once
     Then "Fulfillment" decides one of them on state "awaiting stock and payment", and is handed the other only then, on the state the first left
     And stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000045" holds the events of both decisions, once each
+
+  @process_manager @pm_concurrency
+  @C-1514
+  Scenario: While one of a turn's commands waits, another event decided meanwhile can leave the first turn's sent command standing
+    # Decision 14.194, a cost accepted of sending directly, with no crash:
+    # nothing of a turn is recorded until all it sent is taken, and an
+    # instance does not stop for one destination. A host that will not
+    # accept it composes a message outbox.
+    Given "Fulfillment", its outputs sent directly, has an instance for correlation "0192a6b0-0000-7000-8000-000000000046" in state "awaiting stock and payment"
+    And it answers payment "pay-1"'s PaymentCaptured with a ShipOrder for "shipping" "ship-1" and then a CountSale for "sales" "s-1", which cannot be reached
+    And "shipping" "ship-1" handled ShipOrder, and the PaymentCaptured event waits
+    When order "order-1" records OrderCancelled under the same correlation, and "Fulfillment" records OrderAbandoned for it
+    And "sales" "s-1" can be reached again
+    Then "Fulfillment" is handed the PaymentCaptured event again, on the state OrderAbandoned left, and decides anew
+    And the ShipOrder "shipping" "ship-1" handled stands, whatever "Fulfillment" now answers
 
   @process_manager @pm_never_refuses
   @C-1237

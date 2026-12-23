@@ -432,8 +432,8 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   Scenario: A handler whose stated expected sequence no longer holds is told that the target moved
     # Decision 14.196: the one refusal callback, for the one other way a
     # sent command can end without being done.
-    Given an "order-fulfillment" policy whose refusal callback handles a ReserveStock whose target moved
-    When HandleRefusal is handed a ReserveStock it sent with expected sequence 4, its target moved, actual 6
+    Given a "stock-desk" reactor of "inventory" events whose refusal callback handles a ReserveStock whose target moved
+    When HandleRefusal is handed a ReserveStock it sent to the stream of its trigger with expected sequence 4, its target moved, actual 6
     Then the callback is called with that ReserveStock, expected 4 and actual 6, and no refusal
     And the answer's outputs are whatever the callback returned
 

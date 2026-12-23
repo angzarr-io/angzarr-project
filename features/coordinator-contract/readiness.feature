@@ -101,12 +101,13 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
 
   @readiness
   @C-1500
-  Scenario: A held stream is one until its handler has caught it up
-    # Decision 14.199: until the end of the stream is reached there is
-    # still work that waited; after it there is nothing to show.
-    Given a projector "OrderSummary" that reports degraded, holding order "0192a6b0-0000-7000-8000-000000000096" at a failure whose cause has passed
-    When "OrderSummary" has handled every event of that order
+  Scenario: A held stream is one until its handler has moved past what held it
+    # Decision 14.199: once the failure is past, nothing of the stream is
+    # wrong; what is still owed on it is work, not a failure.
+    Given a projector "OrderSummary" that reports degraded, holding order "0192a6b0-0000-7000-8000-000000000096" at a failure whose cause has passed, more events of the order waiting behind it
+    When "OrderSummary" has handled the event it was held at
     Then "OrderSummary" reports no condition, and no held stream
+    And it is handed the events that waited, in the order's sequence
 
   @readiness
   @C-1501

@@ -253,7 +253,8 @@ Feature: Component declarations - lint warnings and errors
   @C-1042
   Scenario: A generated event handler has one refusal callback over exactly the refusals of the commands it sends
     # Codegen narrows the callback from the sends (decision 14.126), so
-    # matching is exhaustive with no hand-written bug branch.
+    # matching is exhaustive with no hand-written bug branch. That the
+    # target has moved is always in the choice (decision 14.196).
     Given an aggregate component "InventoryState" owning aggregate "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
@@ -263,7 +264,7 @@ Feature: Component declarations - lint warnings and errors
     When the handler interfaces are generated
     Then "OrderToInventory" must implement one refusal callback taking the refused command and the refusal
     And the refused command is a choice of exactly "inventory.ReserveStock"
-    And the refusal is a choice of exactly "inventory.OutOfStock" and "inventory.SkuUnknown"
+    And the refusal is a choice of exactly "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved"
     And the callback answers a list of a choice of exactly its sends types and the purge meta-event, or a Bug, and cannot decline the refusal
 
   @C-1043
@@ -305,16 +306,17 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with status 0
 
   @C-0861
-  Scenario: A sent command that cannot refuse adds no refusal arm
-    # An empty refuses means the command cannot refuse (decision 14.95), so
-    # it needs no path (decision 14.99).
+  Scenario: A sent command that cannot refuse adds no refusal to the callback's choice
+    # An empty refuses means the command cannot refuse (decision 14.95).
+    # Its target may still have moved, so the handler has its callback all
+    # the same (decision 14.196).
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
     And an aggregate component "OrderState" owning aggregate "order" that takes no fact
     And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
     Then lint reports no error for "OrderToInventory"
-    And "OrderToInventory" is generated with no refusal callback
+    And "OrderToInventory" must implement one refusal callback, its refusal a choice of exactly "the target has moved"
 
   @C-1046
   Scenario: A command that cannot refuse is a generator warning

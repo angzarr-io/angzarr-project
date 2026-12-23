@@ -82,8 +82,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @C-1190
   Scenario: While the store cannot be written, the bus hands no handler a new event
     Given a projector "OrderSummary" of aggregate "order"
-    And a runtime that reports unwritable
-    When an event of order "0192a6b0-0000-7000-8000-0000000000b0" is committed by another writer
+    And an event of order "0192a6b0-0000-7000-8000-0000000000b0" that the runtime committed and "OrderSummary" had not been handed when a write failed for the store's medium
+    When the runtime reports unwritable
     Then "OrderSummary" is handed nothing until unwritable clears
     And it is handed that event once unwritable clears
 

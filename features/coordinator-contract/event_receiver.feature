@@ -93,7 +93,7 @@ Feature: Event receiver - one coordinator for every event handler
     # records in the position store when a step fails, never inferred from
     # a letter. A refusal letter is keyed by the refused command's id, yet
     # the trigger's stream is parked all the same.
-    Given <receiver>'s failure setting is PARK, and its refusal callback fails INTERNAL
+    Given <receiver>'s failure setting is PARK, its outputs go through a message outbox, and its refusal callback fails INTERNAL
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When order "order-1" records OrderPlaced at sequence 0 under correlation "0192a6b0-0000-7000-8000-000000000051"
     Then the refusal is dead-lettered as rejected_refusal, its source_component <receiver>, and an alert is raised
@@ -112,7 +112,7 @@ Feature: Event receiver - one coordinator for every event handler
     # A dropped event is not lost: the store holds it, and releasing the
     # stream reads it again from the position (decisions 14.166 and
     # 14.168), with no new event needed to wake it.
-    Given "Fulfillment"'s failure setting is PARK
+    Given "Fulfillment"'s failure setting is PARK, and its outputs go through a message outbox
     And "Fulfillment" parked the stream order "order-1" when its refusal callback failed on the refusal of the ReserveStock it sent for the OrderPlaced event at sequence 0
     And order "order-1" recorded OrderConfirmed at sequence 1 and OrderShipped at sequence 2 while it was parked, which were not handed to "Fulfillment"
     When <release>

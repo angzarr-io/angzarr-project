@@ -34,7 +34,6 @@ Feature: Projector delivery - runs per stream, marked only after an affirmative 
     Examples:
       | failure                         |
       | answers UNAVAILABLE             |
-      | answers INTERNAL                |
       | does not answer before its deadline |
 
   @projector_delivery

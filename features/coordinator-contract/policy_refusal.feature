@@ -118,30 +118,31 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   Scenario Outline: A command that expected a sequence its target has moved past comes back to the handler that sent it
     # Decision 14.196: the handler decided on what it knew of the target.
     # Only it can say what the command should be now, so the coordinator
-    # never raises the number and tries again for it.
-    Given <handler> sends HoldFunds to wallet "p-1" on BuyInStarted, expecting wallet "p-1" to be at sequence 4
+    # never raises the number and tries again for it. A handler knows a
+    # number for the stream whose event it reacts to; a policy may not
+    # command that stream (14.71), so it states none.
+    Given wallet "p-1" records FundsDeposited at sequence 3, and <handler> answers it with a HoldFunds for wallet "p-1", expecting it to be at sequence 4
     And wallet "p-1"'s HoldFunds takes a stale expected sequence as a mismatch
-    And wallet "p-1" is at sequence 6
-    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    And wallet "p-1" is at sequence 6 by then
+    When <handler> is handed the FundsDeposited event
     Then wallet "p-1" records nothing, and its business code is not called
-    And <handler>'s HandleRefusal is called once, told that the target has moved, expected 4 and found 6, with no refusal
+    And <handler> is told once, through its refusal callback, that the target has moved, expected 4 and found 6, with no refusal
     And HoldFunds is neither sent again with that expected sequence nor dead-lettered
-    And the outputs HandleRefusal answers are sent as an answer to any refusal
+    And the outputs the callback answers are sent as an answer to any refusal
 
     Examples:
-      | handler                                 |
-      | the policy "BuyInToWallet"              |
-      | a process manager "BuyIns"              |
-      | a reactor "BuyInDesk"                   |
+      | handler                    |
+      | a process manager "BuyIns" |
+      | a reactor "BuyInDesk"      |
 
   @policy_refusal @expected_sequence
   @C-1490
   Scenario Outline: A handler's expected sequence is judged by the command's own conflict mode
     # Decision 14.196: the command's type already says how a stale number
     # is judged; who stated it changes nothing.
-    Given "BuyInToWallet" sends HoldFunds to wallet "p-1" expecting it to be at sequence 4, and HoldFunds declares <mode>
+    Given a reactor "BuyInDesk" answers wallet "p-1"'s FundsDeposited at sequence 3 with a HoldFunds for wallet "p-1", expecting it to be at sequence 4, and HoldFunds declares <mode>
     And <since>
-    When "buy-in" records BuyInStarted for 500 from wallet "p-1"
+    When "BuyInDesk" is handed the FundsDeposited event
     Then <outcome>
 
     Examples:
@@ -149,27 +150,28 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
       | STRICT            | wallet "p-1" is at sequence 4                                              | wallet "p-1" decides on HoldFunds                                             |
       | AGGREGATE_HANDLES | wallet "p-1" recorded a deposit at sequence 4                              | wallet "p-1" decides on HoldFunds, handed the deposit as what it has not seen |
       | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that commutes with the hold   | wallet "p-1" records the hold                                                 |
-      | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that does not commute with it | "BuyInToWallet"'s HandleRefusal is told that the target has moved             |
+      | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that does not commute with it | "BuyInDesk"'s HandleRefusal is told that the target has moved                 |
 
   @policy_refusal @expected_sequence
   @C-1491
   Scenario: A command already applied is answered as applied, though its target has moved since
     # Decision 14.196: the id is looked up before the number is judged, or
     # a command run again after a crash would be told of its own effect.
-    Given "BuyInToWallet" sent HoldFunds to wallet "p-1" expecting sequence 4, and wallet "p-1" applied it and is now at sequence 5
-    And "BuyInToWallet"'s coordinator crashed before the BuyInStarted event counted as handled
-    When the coordinator is handed the BuyInStarted event again
+    Given a reactor "BuyInDesk" answered wallet "p-1"'s FundsDeposited with a HoldFunds expecting sequence 4, and wallet "p-1" applied it and is now at sequence 5
+    And "BuyInDesk"'s coordinator crashed before the FundsDeposited event counted as handled
+    When the coordinator is handed the FundsDeposited event again, and "BuyInDesk" answers the same HoldFunds
     Then wallet "p-1" answers HoldFunds DUPLICATE, and records nothing more
-    And "BuyInToWallet"'s HandleRefusal is not called
+    And "BuyInDesk"'s HandleRefusal is not called
 
   @policy_refusal @expected_sequence
   @C-1492
   Scenario Outline: A late copy of a refused command is accepted only if it stated no expected sequence
     # Decision 14.196, the risk accepted and documented: a refusal records
     # nothing, so nothing stops a copy delayed on the way once the target
-    # could accept it. A stated number does; a command should state one
-    # where its handler can.
-    Given wallet "p-1" at sequence 4 refused "BuyInToWallet"'s HoldFunds, which <stated>
+    # could accept it. A stated number stops that copy; a command should
+    # state one where its handler can. What a crash can leave standing is
+    # another case, which no number closes.
+    Given wallet "p-1" at sequence 4 refused a reactor "BuyInDesk"'s HoldFunds, sent because of wallet "p-1"'s own FundsDeposited, which <stated>
     And wallet "p-1" has since recorded a deposit that would cover it
     When a copy of that HoldFunds, delayed on the way, reaches wallet "p-1"
     Then <outcome>
@@ -188,6 +190,20 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then nothing is sent to wallet "p-1"
     And the BuyInStarted trigger is dead-lettered as rejected_events, an alert is raised, and "BuyInToWallet"'s failure setting applies
+
+  @policy_refusal @expected_sequence
+  @C-1513
+  Scenario: A command whose target moves every time it is sent waits, and is tried again later
+    # Decisions 14.195 and 14.196: only the handler can end such a round,
+    # so one attempt makes a bounded number of them; the event then waits
+    # as after any failure that may pass, and nothing is given up.
+    Given a reactor "BuyInDesk", its outputs sent directly, answers wallet "p-1"'s FundsDeposited with a HoldFunds expecting where wallet "p-1" then stands
+    And each time it is told that the target has moved, it looks at wallet "p-1" again and answers a HoldFunds expecting where it finds it
+    And wallet "p-1" records another event before each HoldFunds reaches it
+    When "BuyInDesk" is handed the FundsDeposited event
+    Then it is told that the target has moved at most as many times as the race re-run cap allows, and that attempt ends
+    And nothing is dead-lettered, an alert says once that the event waits, and "BuyInDesk" reports degraded
+    And once wallet "p-1" is quiet, "BuyInDesk" is handed the FundsDeposited event again, and wallet "p-1" decides on its HoldFunds
 
   @policy_refusal
   @C-0618
@@ -217,7 +233,8 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     # The owner's ruling of 2026-12-10 (decision 14.151): the letter is the
     # failed callback's input, whole, so a redrive re-runs exactly that
     # callback, not the command and not React.
-    Given "BuyInToWallet"'s refusal callback fails with INTERNAL
+    Given "BuyInToWallet"'s outputs go through a message outbox
+    And "BuyInToWallet"'s refusal callback fails with INTERNAL
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then the policy step is dead-lettered as rejected_refusal, its source_component "BuyInToWallet", a policy
@@ -272,7 +289,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     # Decision 14.151: a process manager's letter is a policy's,
     # rejected_refusal, with the instance's stream named in it; its history
     # is not kept, so a redrive reads it afresh.
-    Given a process manager "Fulfillment" handling "order" events that sends ReserveStock to "inventory" on OrderPlaced
+    Given a process manager "Fulfillment" handling "order" events that answers OrderPlaced with a ReserveStock to "inventory" and no event of its own, its outputs going through a message outbox
     And "Fulfillment"'s refusal callback fails with INTERNAL
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When "order" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000027"

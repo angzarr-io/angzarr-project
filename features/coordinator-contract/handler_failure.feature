@@ -267,18 +267,18 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
     # Decision 14.195: a purged stream or an ended edition takes nothing
     # more, ever, so waiting for it would stop the sender for good.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is HALT
-    And the "inventory" stream "inv-7" is over: it was <ended>
-    And order "order-1" records OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
+    And the "inventory" stream "inv-7" is over in <edition>: it was <ended>
+    And order "order-1" records, in <edition>, OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
     When "OrderToInventory" is handed the events of order "order-1"
     Then <outcome>
     And "OrderToInventory" is handed the OrderConfirmed event, and is not halted
 
     Examples:
-      | ended                  | message              | outcome                                                                                                     |
-      | purged                 | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised               |
-      | purged                 | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                                |
-      | ended with its edition | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised               |
-      | ended with its edition | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                                |
+      | edition         | ended  | message              | outcome                                                                                       |
+      | main            | purged | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
+      | main            | purged | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | edition "trial" | ended  | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
+      | edition "trial" | ended  | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
 
   @handler_failure
   @C-1456
