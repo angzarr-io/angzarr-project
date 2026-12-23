@@ -123,7 +123,7 @@ message ReactorDecl {
   CallShape per_call = 3;
   // The fully-qualified name of its kept state message, in any package, as
   // AggregateDecl.state: handed to it with every call and returned with
-  // React's and ReactToRefusal's answers, one per source stream, stored as
+  // React's and HandleRefusal's answers, one per source stream, stored as
   // a snapshot beside its position on that stream (decision 14.181).
   // Unset: it keeps no state. docs/design/reactors.md §6.
   string state = 4;
@@ -265,6 +265,6 @@ extend google.protobuf.FieldOptions {
 // messages in CommandOptions.refuses, one message per refusal. A refusal is
 // an OK answer in the refused arm, never a status; one the command does not
 // list is a bug (ANGZARR_REASON_UNDECLARED_REFUSAL). A refused command an
-// event handler sent comes back to its one refusal callback, ReactToRefusal.
+// event handler sent comes back to its one refusal callback, HandleRefusal.
 // docs/design/component-options.md §11 and §12; docs/design/policies.md §3.
 // endregion

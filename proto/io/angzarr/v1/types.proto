@@ -3,7 +3,6 @@
 //      region, Handling, Cover (editions), Snapshot, the identity fields,
 //      or the CommandPage and FactPage provenance. The call modes are
 //      RPCs, documented in docs/design/command-handling.md.
-//
 // Behaviour of these messages: docs/design/identity-and-streams.md,
 // pipeline.md, snapshots.md, diagnostics.md, dead-letters.md,
 // component-descriptors.md, edition-meta-events.md (decision 14.109) and
@@ -389,7 +388,8 @@ message Projection {
 
 // region handling
 // How a client asks for one command to be treated; only a client's command
-// carries one (ClientProvenance), so a reaction cannot. Never persisted.
+// carries one (ClientProvenance). A produced command's expected sequence is
+// CommandPage.expected_sequence. Never persisted.
 // docs/design/pipeline.md §2 and §5.
 message Handling {
   // The stream's next_sequence the client decided against. Unset: the
@@ -419,6 +419,14 @@ message CommandPage {
   // The workflow correlation; set by the coordinator when absent, the
   // cause's for a produced command. Copied onto every event.
   UUID correlation_id = 5;
+  // A produced command's expected sequence, optional: what its handler set
+  // on the Output, copied by the handler's coordinator. Judged as a
+  // client's is, by the command's conflict mode; one the coordinator
+  // refuses is answered ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH in every
+  // mode, and comes back to the handler as TargetMoved. Beside a client's
+  // provenance it is malformed: a client's stays in its Handling.
+  // docs/design/pipeline.md §5 (decision 14.196).
+  Sequence expected_sequence = 6;
 }
 
 // A client's command: how it asks to be treated.
@@ -492,13 +500,12 @@ enum DeliveryOutcome {
 // ============================================================================
 
 // region dead_letter
-// Dead letter queue entry for work no caller waited for that failed: its
-// payload and why (decisions 14.78 and 14.101). A fact is dead-lettered
-// only when an event handler sent it and it could not be recorded within
-// its bound, short for the destination's bug, longer for a transient
-// cause (decisions 14.147 and 14.148; docs/design/command-handling.md §3). Per-aggregate topics:
-// angzarr.dlq.{aggregate}.
-// What lands here, the reason by failure, and replay:
+// Dead letter queue entry for work no caller waited for that
+// failed: its payload and why (decisions 14.78 and 14.101). A fact is
+// dead-lettered only when an event handler sent it and it could not be
+// recorded within the time limit its host set, there being none by default
+// (decision 14.195; docs/design/command-handling.md §3). Per-aggregate topics:
+// angzarr.dlq.{aggregate}. What lands here, the reason by failure, and replay:
 // docs/design/dead-letters.md.
 message AngzarrDeadLetter {
   oneof payload {
@@ -507,16 +514,15 @@ message AngzarrDeadLetter {
     CommandBook rejected_command = 1;
     EventBook rejected_events = 2; // Events an event handler failed on
     // A fact an event handler sent that could not be recorded within its
-    // bound, as sent: its fact_id and provenance kept (decisions 14.147
-    // and 14.148).
+    // host's time limit, as sent: its fact_id and provenance kept (decision
+    // 14.195).
     ReferenceBook rejected_fact = 10;
     // A refusal an event handler's refusal callback failed on: what its
-    // ReactToRefusal was handed, or a process manager's RecordRefusal
-    // wrapped, whole, so a redrive re-runs that callback (decisions 14.151
-    // and 14.168).
+    // HandleRefusal was handed, or a process manager's RecordRefusal wrapped,
+    // whole, so a redrive re-runs that callback (decisions 14.151 and 14.168).
     RefusedCommand rejected_refusal = 11;
-    // An outbox entry whose bytes do not decode: no typed book, so no
-    // cover; its origin locates it. Never replayed (decision 14.160).
+    // A message outbox's entry whose bytes do not decode: no typed book, so
+    // no cover; its origin locates it. Never replayed (decision 14.160).
     UndecodablePayload undecodable = 12;
   }
   // Why: exactly one of a typed refusal, a reason or a transport's own why,
@@ -538,10 +544,10 @@ message AngzarrDeadLetter {
   ComponentKind source_component_kind = 9; // Its kind
 }
 
-// An outbox entry, a command or fact a policy or process manager produced
-// and held until relayed, whose bytes do not decode (decision 14.160): its
-// bytes as held and where it came from. The spec models no outbox entry id.
-// docs/design/dead-letters.md §2.
+// A message outbox's entry, a command or fact an event handler produced and
+// saved there until it is answered, whose bytes do not decode (decision
+// 14.160): its bytes as held and where it came from. The spec models no outbox
+// entry id. docs/design/dead-letters.md §2.
 message UndecodablePayload {
   // The entry's bytes as held, packed under the type URL the outbox recorded.
   google.protobuf.Any payload = 1;
@@ -553,24 +559,41 @@ message UndecodablePayload {
   string component = 3;
 }
 
-// One refusal of a command an event handler sent, and what caused it: the
-// trigger's book, the refused command as it was sent, and the typed
-// refusal, packed. What a policy's ReactToRefusal is handed and a process
-// manager's RecordRefusal fact wraps (docs/design/policies.md §3,
-// process-managers.md §5), and what a dead letter holds when that callback
-// fails (rejected_refusal; decision 14.151). Defined once, here, so the
-// letter is the callback's input as it was handed.
+// One refusal of a command an event handler sent, or its target having moved
+// past the sequence the command expected, and what caused it: the trigger's
+// book, the command as it was sent, and the answer. What HandleRefusal is
+// handed and a process manager's RecordRefusal fact wraps
+// (docs/design/policies.md §3, process-managers.md §5), and what a dead letter
+// holds when that callback fails (rejected_refusal; decision 14.151). Defined
+// once, here, so the letter is the callback's input as it was handed.
 // docs/design/dead-letters.md §2.
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command.
   EventBook trigger = 1;
   // The refused command, as it was sent.
   CommandBook command = 2;
+  // What the destination answered is exactly one of `refusal` and `moved`.
   // The typed refusal, packed, from the destination's answer.
   google.protobuf.Any refusal = 3;
   // The process manager instance's own stream; set only when a process
   // manager sent the command, unset for a policy.
   Cover instance = 4;
+  // Set in the refusal's place: the target has moved past the sequence the
+  // command expected (decision 14.196).
+  TargetMoved moved = 5;
+}
+
+// The one status that comes back to the handler that sent the command
+// (decision 14.196): the command expected a sequence, and its target's
+// coordinator refused that sequence, whatever the command's conflict mode.
+// It says where the target is, not what happened to it. The command is
+// never sent again with the same sequence, and never dead-lettered.
+// docs/design/policies.md §3.
+message TargetMoved {
+  // The expected sequence the command carried.
+  Sequence expected = 1;
+  // The target stream's next_sequence when it was refused.
+  Sequence actual = 2;
 }
 // endregion
 
@@ -839,33 +862,34 @@ message UpcastRule {
 // ============================================================================
 
 // region readiness
-// One condition of an event handler's readiness (decisions 14.159, 14.163
-// and 14.166; docs/design/bus-interface.md §2.3). A component reports the set
-// of those that hold, the same in every mode it runs in; an empty set is
-// no condition. No condition says a handler is caught up: whether a stream
-// of its sources is past its position is the readiness admin's
+// One condition of an event handler's readiness (decisions
+// 14.159, 14.166 and 14.197; docs/design/bus-interface.md §2.3). A component
+// reports the set of those that hold, the same in every configuration; an empty
+// set is no condition. No condition says a handler is caught up: whether a
+// stream of its sources is past its position is the readiness admin's
 // ListBehindStreams, answered only when asked (decision 14.166).
 enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
-  // At least one unreplayed letter it failed on as the receiver; or a
-  // stream of its scope held at a failure (a parked stream among them), or
-  // the handler halted.
+  // At least one unreplayed letter it failed on as the receiver; or a stream of
+  // its scope held at a failure (a parked stream among them), or a message it
+  // sent waiting in a message outbox after a failed attempt, or the handler
+  // halted.
   READINESS_CONDITION_DEGRADED = 2;
   // At least one unreplayed letter for a command or fact it sent that its
-  // destination could not take.
+  // destination did not take. One still being tried holds the event that caused
+  // it, or waits in a message outbox, and is DEGRADED (decisions 14.194 and
+  // 14.195).
   READINESS_CONDITION_UNDELIVERED = 3;
-  // Served only (a handler run inline ignores its failure setting while
-  // sync, decision 14.171): the handler is halted, every stream of it stopped,
-  // by a failure under its failure setting's HALT or by one past its park
-  // bound, until every letter holding it is replayed or deleted. Held in
-  // the runtime's memory, re-derived from its letters at a restart. Never
-  // without DEGRADED.
+  // The handler is halted, every stream of it stopped, by a failure under
+  // its failure setting's HALT or by one past its park bound, until every
+  // letter holding it is replayed or deleted. Held in the runtime's memory,
+  // re-derived from its letters at a restart. Never without DEGRADED.
   READINESS_CONDITION_HALTED = 4;
-  // Served or inline: an operator suspended it, at one stream or a whole
-  // aggregate it reads, until an explicit resume of that suspension.
-  // Everything of the scope not yet handled waits, events already queued
-  // or read ahead included, and no letter is kept. Never lifted by a
-  // replay or a delete; independent of HALTED, and reported beside it.
+  // An operator suspended it, at one stream or a whole aggregate it reads,
+  // until an explicit resume of that suspension. Everything of the scope not
+  // yet handled waits, events already queued or read ahead included, and no
+  // letter is kept. Never lifted by a replay or a delete; independent of
+  // HALTED, and reported beside it.
   READINESS_CONDITION_SUSPENDED = 5;
 }
 
@@ -911,14 +935,16 @@ message ComponentReadiness {
 // is NOT_SERVING whenever either is.
 enum RuntimeCondition {
   RUNTIME_CONDITION_UNSPECIFIED = 0;
-  // Bound, and not yet started (its outbox entries a crash left unsent not
-  // yet sent); a start catches nothing up (decision 14.166).
+  // Bound, and not yet started. A start carries on with the streams its
+  // handlers left marked, and looks for no others (decisions 14.166 and
+  // 14.199).
   RUNTIME_CONDITION_STARTING = 1;
   // Its shutdown has begun.
   RUNTIME_CONDITION_STOPPING = 2;
   // A write failed for the store's medium (full, an I/O error, read-only,
-  // cannot be opened), and no write has committed since. Never set by lock
-  // contention. While it holds the bus takes no new delivery.
+  // cannot be opened), and neither a write nor the small test write made while
+  // it holds has committed since (docs/design/health.md §4; decision 14.200).
+  // Never set by lock contention. While it holds the bus hands out nothing.
   RUNTIME_CONDITION_UNWRITABLE = 3;
   // A read failed for the store's medium, and no read has succeeded since.
   RUNTIME_CONDITION_STORE_UNREADABLE = 4;

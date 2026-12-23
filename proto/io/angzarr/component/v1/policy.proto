@@ -12,18 +12,24 @@ option ruby_package = "Angzarr::Component";
 
 // PolicyService: a policy's business logic, the one service its business
 // process serves for it. One event-handler interface (decision 14.118):
-// React to one stream's book of events, and ReactToRefusal to one refusal
-// of a command it sent. docs/design/policies.md.
+// React to one stream's book of events, and HandleRefusal to one refusal of a
+// command it sent (decision 14.196). docs/design/policies.md.
 service PolicyService {
   // React to a book of one source stream's events: the commands and facts
   // for the policy's destination, each naming its cause.
   // docs/design/policies.md §1 and §6.
   rpc React(ReactRequest) returns (ReactResponse);
 
-  // React to one refusal of the policy's command, answering as React does:
-  // outputs to any aggregate its sends lists, a compensation back to the
-  // source among them. docs/design/policies.md §3.
-  rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse);
+  // Handle one refusal of the policy's command, or its target having moved
+  // past the sequence the command expected: outputs to any aggregate its
+  // sends lists, a compensation back to the source among them.
+  // docs/design/policies.md §3.
+  rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
+
+  // Never called: HandleRefusal is the refusal callback.
+  rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse) {
+    option deprecated = true;
+  }
 }
 
 // What React is handed: one stream's book of consecutive events, upcast:
@@ -33,10 +39,19 @@ message ReactRequest {
   io.angzarr.v1.EventBook events = 1;
 }
 
-// What React and ReactToRefusal answer: the outputs, in the order business
-// code returned them; empty does nothing.
+// What React answers: the outputs, in the order business code returned
+// them; empty does nothing.
 message ReactResponse {
   repeated Output outputs = 1;
+}
+
+// What HandleRefusal answers, a policy's and a reactor's alike (decision
+// 14.196): the outputs, as React's, and a reactor's new kept state.
+message HandleRefusalResponse {
+  repeated Output outputs = 1;
+  // A reactor's new kept state, as ReactorResponse.state. A policy keeps no
+  // state and leaves it unset. docs/design/reactors.md §6.
+  google.protobuf.Any state = 2;
 }
 
 // One command or fact an event handler sends, in a policy's ReactResponse
@@ -62,12 +77,19 @@ message Output {
     google.protobuf.Any fact = 3;
   }
   // The handed event that caused it, by its sequence in the handed book's
-  // stream: what its produced provenance names, and, for React's outputs,
-  // what its derived id names (a ReactToRefusal output's id derives from
-  // the refused command: docs/design/identity-and-streams.md §3.3). Required,
-  // and a page of the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK): for a
-  // process manager, the book its RecordTrigger or RecordRefusal holds.
+  // stream: what its produced provenance names, and, for React's outputs, what
+  // its derived id names (a HandleRefusal output's id derives from the refused
+  // command: docs/design/identity-and-streams.md §3.3). Required, and a page of
+  // the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK): for a process manager,
+  // the book its RecordTrigger or RecordRefusal holds.
   io.angzarr.v1.Sequence cause = 4;
+  // Optional, beside a command: the destination stream's next_sequence as
+  // far as the handler has seen, set where it reacts to that same stream's
+  // events, as the last event it was handed + 1. Never computed or guessed.
+  // The coordinator copies it to CommandPage.expected_sequence. Beside a
+  // fact it is malformed output, the handler's bug. docs/design/policies.md
+  // §2 (decision 14.196).
+  io.angzarr.v1.Sequence expected_sequence = 6;
 }
 
 

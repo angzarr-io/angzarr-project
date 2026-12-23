@@ -12,20 +12,20 @@ option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
 // ReactorService: a reactor's business logic, the one service its business
-// process serves for it (decision 14.173; docs/design/reactors.md). A
-// reactor is an event handler that may do I/O: woken by angzarr events,
-// delivered at least once, it runs an effect outside angzarr and answers
-// commands and facts, which its coordinator sends keyed by their reaction
-// ids. Before every effect the coordinator asks Verdict; a reactor
-// declared idempotent (ReactorDecl.idempotent) serves no Verdict, and its
-// coordinator answers DELIVER in Verdict's place, with no call. A reactor
-// that declares a state (ReactorDecl.state) is handed it with every call
-// and returns it with React's and ReactToRefusal's answers (decision
-// 14.181; docs/design/reactors.md §6).
+// process serves for it (decision 14.173; docs/design/reactors.md). A reactor
+// is an event handler that may do I/O: woken by angzarr events, delivered at
+// least once, it runs an effect outside angzarr and answers commands and facts,
+// which its coordinator sends keyed by their reaction ids. Before every effect
+// the coordinator asks Verdict; a reactor declared idempotent
+// (ReactorDecl.idempotent) serves no Verdict, and its coordinator answers
+// DELIVER in Verdict's place, with no call. A reactor that declares a state
+// (ReactorDecl.state) is handed it with every call and returns it with
+// React's and HandleRefusal's answers (decision 14.181; docs/design/reactors.md
+// §6).
 service ReactorService {
-  // Whether the effect for a trigger (or a refusal) is to run: DELIVER or
-  // SKIP. Called before every React and ReactToRefusal of a reactor not
-  // declared idempotent; never called for one declared idempotent.
+  // Whether the effect for a trigger (or a refusal) is to run: DELIVER or SKIP.
+  // Called before every React and HandleRefusal of a reactor not declared
+  // idempotent; never called for one declared idempotent.
   // docs/design/reactors.md §3.
   rpc Verdict(VerdictRequest) returns (VerdictResponse);
 
@@ -35,10 +35,16 @@ service ReactorService {
   // with the events a verdict DELIVERs. docs/design/reactors.md §2 and §4.
   rpc React(ReactorTrigger) returns (ReactorResponse);
 
-  // Run the effect for one refusal of a command the reactor sent,
-  // answering as React does. Called only after a DELIVER verdict.
-  // docs/design/reactors.md §5.
-  rpc ReactToRefusal(ReactorRefusal) returns (ReactorResponse);
+  // Run the effect for one refusal of a command the reactor sent, or for
+  // its target having moved past the sequence the command expected. Called
+  // only after a DELIVER verdict. docs/design/reactors.md §5 (decision
+  // 14.196).
+  rpc HandleRefusal(ReactorRefusal) returns (HandleRefusalResponse);
+
+  // Never called: HandleRefusal is the refusal callback.
+  rpc ReactToRefusal(ReactorRefusal) returns (ReactorResponse) {
+    option deprecated = true;
+  }
 }
 
 // One trigger as a reactor is handed it: a book of consecutive events of
@@ -74,13 +80,12 @@ message ReactorRefusal {
   io.angzarr.v1.Snapshot state = 3;
 }
 
-// What React and ReactToRefusal answer: the commands and facts the effect
-// feeds back (docs/design/reactors.md §4) and, for a reactor that declares
-// a state, its new state for the stream, which the coordinator stores in
-// the write that records the outputs, and moves the position where the
-// answer is to a trigger, only if the kept state is still the one the call
-// was handed (decisions 14.181 and 14.190; docs/design/reactors.md §6). Not a policy's ReactResponse,
-// because a policy keeps no state.
+// What React answers: the commands and facts the effect feeds back
+// (docs/design/reactors.md §4) and, for a reactor that declares a state, its
+// new state for the stream, which the coordinator stores in the write that
+// moves the position, only if the kept state is still the one the call was
+// handed (decisions 14.181 and 14.190; docs/design/reactors.md §6). Not a
+// policy's ReactResponse, because a policy keeps no state.
 message ReactorResponse {
   repeated Output outputs = 1;
   // Its new kept state, as the state the call was handed with this call's
@@ -93,7 +98,7 @@ message ReactorResponse {
 }
 
 // What Verdict asks about: the trigger or the refusal whose effect is next,
-// exactly as React or ReactToRefusal would be handed it, its kept state
+// exactly as React or HandleRefusal would be handed it, its kept state
 // included, so a redelivery may be judged from recorded state.
 message VerdictRequest {
   oneof cause {
@@ -136,8 +141,8 @@ message VerdictResponse {
 enum ReactorVerdict {
   // Never a verdict: answered, it is the reactor's bug.
   REACTOR_VERDICT_UNSPECIFIED = 0;
-  // The effect is not known to be applied: run it (React, handed the
-  // DELIVERed events as its book, or ReactToRefusal).
+  // The effect is not known to be applied: run it (React, handed the DELIVERed
+  // events as its book, or HandleRefusal).
   REACTOR_VERDICT_DELIVER = 1;
   // The effect is already applied: do not run it; the event (or refusal)
     // is handled, the VerdictResponse.outputs it causes are sent, and

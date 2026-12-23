@@ -12,35 +12,30 @@ option ruby_package = "Angzarr::Examples";
 // =============================================================================
 // pmg-buy-in — the buy-in process manager (aggregate "buy-in")
 // =============================================================================
-//
 // A buy-in must secure two resources in two aggregates — a held seat at the
 // table and held funds in the wallet — and confirm each in turn. It is the
 // example's only process manager, and a deliberate multi-source one: it
 // handles the events of both the table and the wallet.
-//
-// A process manager takes EVENTS ONLY (decision 14.136): no command or fact
-// is addressed to it, and no policy sends it anything. Its instance is the
-// one its trigger's correlation names: the instance stream's root is the
-// correlation id itself, unchanged (docs/design/process-managers.md §3).
-// The buy-in starts from a table event: a client's RequestSeat holds a seat
-// (SeatHeld), and that event, under the client's correlation, starts the
-// instance. Every later trigger carries the same correlation, because the
-// commands and facts the buy-in sends carry it and their events inherit it.
-// For each event it records its own event and sends the next step's command
-// or fact itself (its sends), in one write with its events (the outbox,
-// decision 14.118). Flow:
-//
+// A process manager takes EVENTS ONLY (decision 14.136): no command or fact is
+// addressed to it, and no policy sends it anything. Its instance is the one its
+// trigger's correlation names: the instance stream's root is the correlation id
+// itself, unchanged (docs/design/process-managers.md §3). The buy-in starts
+// from a table event: a client's RequestSeat holds a seat (SeatHeld), and that
+// event, under the client's correlation, starts the instance. Every later
+// trigger carries the same correlation, because the commands and facts the
+// buy-in sends carry it and their events inherit it. For each event it records
+// its own event and sends the next step's command or fact itself (its sends),
+// taken by the bus in the step that writes its events (decision
+// 14.118). Flow:
 //   source event          phase change                       PM event        output
 //   table  SeatHeld       (new) -> AWAITING_HOLD             BuyInStarted    wallet HoldFunds (a command)
 //   wallet FundsHeld      AWAITING_HOLD -> AWAITING_SEAT     BuyInFundsHeld  table  ConfirmSeat (a command)
 //   table  PlayerSeated   AWAITING_SEAT -> AWAITING_CAPTURE  BuyInSeated     wallet CaptureFunds (a fact)
 //   wallet FundsCaptured  AWAITING_CAPTURE -> COMPLETED      BuyInCompleted  —
-//
 // SeatHeld is its one starting type: it alone starts an instance for a
 // correlation the buy-in has not seen. Any other of these events for a
 // correlation with no buy-in instance is skipped
 // (ANGZARR_REASON_PM_NO_INSTANCE: logged and counted, never dead-lettered).
-//
 // Compensation (decision 14.74). The buy-in's two steps, each paired with
 // its undo, a fact of the step's destination (so an undo is never refused,
 // and compensation never loops):
@@ -49,12 +44,10 @@ option ruby_package = "Angzarr::Examples";
 //   hold funds  BuyInFundsHeld   wallet ReleaseHold (a fact)
 // A refusal rolls the buy-in back in one answer: its failed event, then the
 // undo of each completed step, newest first.
-//
 // A refusal of a command it sent comes back to its own refusal callback,
 // recorded as the fact RecordRefusal (decisions 14.151 and 14.168),
 // handed the refused command, the destination's typed refusal object and
 // the instance's state:
-//
 // THE WALLET CANNOT FUND THE BUY-IN.
 //   1. SeatHeld -> the buy-in records BuyInStarted and sends HoldFunds to
 //      the wallet;
@@ -66,7 +59,6 @@ option ruby_package = "Angzarr::Examples";
 //      back: BuyInFailed{reason, available, requested} (phase
 //      AWAITING_HOLD -> FAILED), and ReleaseSeat to the table (the held
 //      seat's undo; the funds were never held), which records SeatReleased.
-//
 // THE TABLE CANNOT CONFIRM THE SEAT (the hold is gone, or the player took
 // another seat meanwhile).
 //   1. FundsHeld -> the buy-in records BuyInFundsHeld and sends ConfirmSeat
@@ -79,19 +71,16 @@ option ruby_package = "Angzarr::Examples";
 //      ReleaseHold to the wallet (the held funds' undo), then ReleaseSeat to
 //      the table (the held seat's), newest first; the wallet records
 //      HoldReleased and the table SeatReleased.
-//
 // A LATE REPLY. Funds held for a buy-in that has already failed are
 // recorded as BuyInLateFundsHeld, not BuyInFundsHeld (which would ask the
 // table to confirm the seat), and undone at once: ReleaseHold to the
 // wallet, so the wallet releases the hold and the table is never asked.
-//
 // NO REFUSED UNDO. An undo's target must be a fact (decision 14.83; the
 // owner's ruling F4): both of the buy-in's are (ReleaseHold, ReleaseSeat),
 // so no undo can be refused. CaptureFunds is a fact too (decision 14.69).
 // Which refusals the table and the wallet answer this way, and which are
 // bugs, is still the buy-in refusal ruling (R2) in
 // docs/design/blackjack-latest-proto-rulings.md.
-//
 // The buy-in never refuses: an event whose id field (buy_in_id, or
 // hold_id from the wallet, which equals the buy_in_id) does not match
 // state.buy_in_id, or that arrives in the wrong phase, is stale, so it
@@ -100,7 +89,6 @@ option ruby_package = "Angzarr::Examples";
 // aggregates. Each of its events and outputs names the handed event that
 // caused it; its outputs' ids are derived from that event, so a re-run
 // step is deduplicated at its destination.
-//
 // Invariant L3 (buy-in half): each PlayerSeated(B, X) pairs with exactly one
 // FundsCaptured(B, X).
 

@@ -168,22 +168,24 @@ its status, INTERNAL, bug, fatal.
 
 ### 8.5 `ANGZARR_REASON_PAYLOAD_UNDECODABLE`
 
-A payload does not decode (decision 14.160): `kind` says what it is
-(`event` or `snapshot`, stored; `command` or `fact`, an input or an
-outbox entry), `type_url` its Any's type URL as held, `message_type` the
-type it was decoded as and `ext_err_txt` the protobuf library's text.
-Raised by the router for an input, a stored event or a snapshot it is
-handed, and by the coordinator for a stored event, a snapshot or an
-outbox entry it reads. The key is named for what failed, never for
-where the payload sat. Class: by its status, DATA_LOSS, bug, fatal, for
-every kind: never retried, and with no caller waiting, dead-lettered at
-once, the position moving past it under every failure setting: bad
-parsing is never held (`docs/design/command-handling.md` §3; decision
-14.163). A fact Record answers it is the fact's own badness, its
-sender's bug, as a malformed one is, whose trigger is dead-lettered and
-moved past whatever the sender's setting (command-handling.md §3). An outbox entry is
-dead-lettered as `undecodable` and cleared, and its replay is refused
-under this key ([dead-letters.md](dead-letters.md) §2 and §7).
+A payload does not decode (decision 14.160): `kind` says what it is (`event`
+or `snapshot`, stored; `command` or `fact`, an input or an entry of a message
+outbox), `type_url` its Any's type URL as held, `message_type` the type it was
+decoded as and `ext_err_txt` the protobuf library's text. Raised by the router
+for an input, a stored event or a snapshot it is handed, and by the
+coordinator for a stored event, a snapshot or a message outbox's entry it
+reads. The key is named for what failed, never for where the payload sat.
+Class: by its status, DATA_LOSS, bug, fatal, for every kind: never retried by
+itself, since the same bytes fail the same way. An event handed to a handler
+is its failure like any other, held under its failure setting
+(`docs/design/command-handling.md` §3; decision 14.197): under PARK its letter
+parks the stream, under HALT it halts the handler, and a build that reads the
+bytes and a replay clear it. A command no caller waits for is dead-lettered
+with it. A command or fact its destination answers it is the message's own
+badness, its sender's bug, as a malformed one is, its trigger under the
+sender's failure setting (command-handling.md §3). A message outbox's entry is
+dead-lettered as `undecodable` and cleared, and its replay is refused under
+this key ([dead-letters.md](dead-letters.md) §2 and §7).
 
 ### 8.6 `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`
 
@@ -201,15 +203,14 @@ INTERNAL, bug, fatal.
 
 ### 8.8 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
-A POLICY's router handed a refusal (PolicyService.ReactToRefusal), of a command
+A POLICY's router handed a refusal (PolicyService.HandleRefusal), of a command
 type (`command_type`), with no refusal callback: only a policy written by
-hand, outside Rust, can (a generated policy has its one callback,
-decisions 14.76 and 14.89, and a Rust one fails to compile without it;
-`docs/design/component-options.md` §12). Re-scoped by decision 14.78
-(decision 46, Q6) from the source aggregate's router, which no longer
-dispatches refusals (the one refusal path). Bug, fatal (decision 14.37):
-the request it was handed is dead-lettered (rejected_refusal; decision
-14.151) and alerted.
+hand, outside Rust, can (a generated policy has its one callback, decisions
+14.76 and 14.89, and a Rust one fails to compile without it;
+`docs/design/component-options.md` §12). Re-scoped by decision 14.78 (decision
+46, Q6) from the source aggregate's router, which no longer dispatches
+refusals (the one refusal path). Bug, fatal (decision 14.37): the request it
+was handed is dead-lettered (rejected_refusal; decision 14.151) and alerted.
 
 ### 8.9 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
 
@@ -337,7 +338,15 @@ that no other key moves before then.
 
 The race re-run cap, whose rules are `docs/design/command-handling.md` §4: every run of an input with no expected sequence lost a race at the write to another write to the same stream, until the cap. `attempts` is how many times business code ran, `cap` the configured limit reached. Nothing is persisted. ABORTED, a transient race (the conflict-modes review, g2): the caller re-reads and sends again.
 
-What happens at the cap follows the delivery mode (decision 14.120): a waiting caller (Handle, HandleSync, Record, RecordSync) is answered this key and its input is not dead-lettered, since the caller holds it; a command no caller waits for (HandleAsync, or one an event handler sent) is dead-lettered and alerted with this key as its AngzarrDeadLetter.reason, and an event handler that sent it reports it UNDELIVERED and moves past its trigger whatever its failure setting: the lost race is the destination's (decision 14.163); a fact an event handler sent is retried again under the longer, transient bound, and dead-lettered with this key when that bound is reached (decision 14.148). The key is for write races only: a retryable bug dead-lettered at its cap records its own key, as last answered. The race re-run cap is at least 1 (decision 14.84).
+What happens at the cap follows the delivery mode (decision 14.120): a waiting
+caller (Handle, HandleSync, Record, RecordSync) is answered this key and its
+input is not dead-lettered, since the caller holds it; a HandleAsync command
+is dead-lettered and alerted with this key as its AngzarrDeadLetter.reason; a
+command or fact an event handler sent is sent again after a delay, for as long
+as its host lets it, and dead-lettered with this key only at a time limit its
+host set (decision 14.195). The key is for write races only: a retryable bug
+dead-lettered at its cap records its own key, as last answered. The race
+re-run cap is at least 1 (decision 14.84).
 
 ### 10.7 `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`
 
@@ -538,11 +547,27 @@ A book holding part 0 of a split event (`stream`, `sequence`), which says it has
 
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
-A command whose expected sequence (`expected`) is not the stream's head (`actual`) under its conflict mode (decision 14.122): a STRICT command behind or ahead, any command ahead, or a window longer than the configured cap. ABORTED: no business answer; the caller re-reads and decides again. Never re-run by the coordinator (decision 14.120). A command no caller waits for is dead-lettered with it as its reason ([pipeline.md](pipeline.md) §5).
+A command whose expected sequence (`expected`) is not the stream's head
+(`actual`) under its conflict mode (decision 14.122): a STRICT command behind
+or ahead, any command ahead, or a window longer than the configured cap; and
+an event handler's command whose expected sequence its conflict mode refuses,
+whichever the mode (decision 14.196). ABORTED: no business answer; the caller
+re-reads and decides again. Never re-run by the coordinator (decision 14.120).
+A HandleAsync command is dead-lettered with it as its reason
+([pipeline.md](pipeline.md) §5); an event handler's is neither sent again nor
+dead-lettered, and comes back to the handler's refusal callback as TargetMoved
+([policies.md](policies.md) §3).
 
 ### 10.25 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
 
-A stale COMMUTATIVE command (decision 14.122): the coordinator called Handle once, at the head, and some pair of a window event's type and an event type of the answer is not declared commuting (the events' (commutes_with) options). `window_event_types` are the window's event types, `command_event_types` the answer's. ABORTED: a genuine conflict, not a transient race; nothing is recorded, and the caller re-reads and decides again. Never re-run by the coordinator.
+A stale COMMUTATIVE command (decision 14.122): the coordinator called Handle
+once, at the head, and some pair of a window event's type and an event type of
+the answer is not declared commuting (the events' (commutes_with) options). A
+client's: an event handler's is answered
+`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (§10.24). `window_event_types` are
+the window's event types, `command_event_types` the answer's. ABORTED: a
+genuine conflict, not a transient race; nothing is recorded, and the caller
+re-reads and decides again. Never re-run by the coordinator.
 
 ### 10.26 `ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE`
 
@@ -723,25 +748,24 @@ on C-1127.
 ### 10.43 `ANGZARR_REASON_POSITIONS_NOT_ATOMIC`
 
 An event handler that sends (`component`: a policy or a process manager)
-subscribed with positions that cannot be written in the write of its
-outputs: kept in memory, or by any tracker that is not atomic with them
-([bus-interface.md](bus-interface.md) §17). A sender's position moves with
-its outputs through the outbox ([policies.md](policies.md) §5), so a
-position kept apart would send its outputs twice, or lose them, after a
-crash; a projector may keep its positions in memory. Refused when it is
-subscribed, before anything is served, and the runtime does not start
-with it. Every runtime that serves a bus subscription raises it, a
-distributed coordinator's as angzarr-embedded's (§17's distributed parity;
-decision 14.157).
+subscribed with positions that cannot be written in the write of its outputs:
+kept in memory, or by any tracker that is not atomic with them
+([bus-interface.md](bus-interface.md) §17). A sender's position moves with the
+step that sent its outputs, saved ones included ([policies.md](policies.md)
+§5), so a position kept apart would lose or repeat them after a crash; a
+projector may keep its positions in memory. Refused when it is subscribed,
+before anything is served, and the runtime does not start with it. Every
+runtime that serves a bus subscription raises it, a distributed coordinator's
+as angzarr-embedded's (§17's distributed parity; decision 14.157).
 
 ### 10.44 `ANGZARR_REASON_STORE_NO_OUTBOX`
 
-A component whose outputs go through the transactional outbox
-(`component`: a process manager, whose outputs are written with its
-events and its position, decision 14.118;
-[policies.md](policies.md) §5), hosted over a store that keeps no outbox.
-Refused before anything runs: when the runtime resumes the work its store
-owes at start, and at every call over that store (decision 14.157).
+A component that sends (`component`), hosted with a message outbox
+([bus-interface.md](bus-interface.md) §5; decision 14.194) over a store that
+keeps none: a saved message is a row of the step's one write, so only the
+handler's own store can keep it. Refused before anything runs: at the start,
+and at every call over that store (decision 14.157). A runtime composed
+without a message outbox never raises it.
 
 ### 10.45 `ANGZARR_REASON_AGGREGATE_NOT_REGISTERED`
 
@@ -1102,29 +1126,55 @@ be replayed once the application is built with purge.
 ### 10.81 `ANGZARR_REASON_REACTOR_STATE_UNSET`
 
 A reactor (`component`) that declares a kept state (`registered`, its
-StateDescriptor.type_name) answered React or ReactToRefusal for a trigger
-of `stream` with ReactorResponse.state unset ([reactors.md](reactors.md)
-§6; decision 14.181). INTERNAL, fatal: the reactor's bug. The whole answer
-is refused: nothing is sent or stored, the state it was handed stands, and
-the trigger is dead-lettered and follows the reactor's failure setting. An
-empty state message is not unset: it is how a reactor clears its state.
-Not ANGZARR_REASON_STATE_TYPE_MISMATCH (§10.17), because there is no state
-whose type could differ. C-1440.
+StateDescriptor.type_name) answered React or HandleRefusal for a trigger of
+`stream` with its state unset ([reactors.md](reactors.md) §6; decision
+14.181). INTERNAL, fatal: the reactor's bug. The whole answer is refused:
+nothing is sent or stored, the state it was handed stands, and the trigger is
+dead-lettered and follows the reactor's failure setting. An empty state
+message is not unset: it is how a reactor clears its state. Not
+ANGZARR_REASON_STATE_TYPE_MISMATCH (§10.17), because there is no state whose
+type could differ. C-1440.
 
 ### 10.82 `ANGZARR_REASON_REACTOR_STATE_UNREADABLE`
 
-The kept state stored for a reactor (`component`) on `stream` cannot be
-handed to it: upcast as stored, its type (`state_type`, the name its type
-URL ends in) is not the one the reactor declares (`registered`), found by
-its coordinator, or it does not decode as it, found by its router
-(`ext_err_txt`, the protobuf library's text; empty when the type is what
-differs) ([reactors.md](reactors.md) §6; decision 14.181). INTERNAL,
-fatal: the reactor's failure, since it must read what its older releases
-wrote or ship an upcaster for it. No effect is run, and the trigger is
-dead-lettered and follows the reactor's failure setting. Not
-ANGZARR_REASON_PAYLOAD_UNDECODABLE (§8.5), which moves past its payload
-under every setting: here the trigger is sound, and a mended reactor can
-handle it. C-1439.
+The kept state stored for a reactor (`component`) on `stream` cannot be handed
+to it: upcast as stored, its type (`state_type`, the name its type URL ends
+in) is not the one the reactor declares (`registered`), found by its
+coordinator, or it does not decode as it, found by its router (`ext_err_txt`,
+the protobuf library's text; empty when the type is what differs)
+([reactors.md](reactors.md) §6; decision 14.181). INTERNAL, fatal: the
+reactor's failure, since it must read what its older releases wrote or ship an
+upcaster for it. No effect is run, and the trigger is dead-lettered and
+follows the reactor's failure setting. Not ANGZARR_REASON_PAYLOAD_UNDECODABLE
+(§8.5), which names an input that does not decode: here the trigger is sound,
+and the kept state is what fails. C-1439.
+
+### 10.83 `ANGZARR_REASON_PURGE_EDITIONS_EXIST`
+
+A purge of a stream (`stream`) that editions were forked from
+([bus-interface.md](bus-interface.md) §7; decision 14.192). `editions` names
+each one and the sequence it forks at, as text. FAILED_PRECONDITION: nothing
+is erased, and the operator purges each named edition's stream first. A purge
+an event handler sent is answered it too, as its sender's error
+([bus-interface.md](bus-interface.md) §7.1). C-1469.
+
+### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
+
+A step's write to `stream` that is larger than the store takes, made of what a
+component (`component`) answered; `cause` is the store's own code
+([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
+write is refused every time, so it is never retried and nothing of it lands.
+An event handler's follows its failure setting, its letter carrying this key;
+an aggregate's is answered to its caller, or dead-lettered with it where none
+waits. Not ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component
+answered: what it answered is what is refused. C-1472.
+
+### 10.85 `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
+
+GetPurgeReach given a request field (`field`) that is missing or malformed: no
+stream, a stream with no aggregate or no root, a root not 16 bytes, an edition
+set empty ([admin.md](admin.md) §6). INVALID_ARGUMENT. Raised by the admin
+application, and by a runtime that serves the walk in process. C-1473.
 
 ## 11. The local-process transport's keys
 

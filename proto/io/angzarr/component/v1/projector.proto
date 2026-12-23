@@ -29,11 +29,10 @@ service ProjectorService {
   // hands them from their start (CatchUpRequest.from_start; decision
   // 14.172, for owner review).
   rpc Clear(ClearRequest) returns (ClearResponse);
-  // Move a projector that keeps its own position past one event of a
-  // stream without handing it: a letter deleted, a failure SKIP passes,
-  // an event of a type it does not name
-  // (decision 14.172; docs/design/projectors.md §7). It records the
-  // event as applied, its view unchanged.
+  // Move a projector that keeps its own position past one event of a stream
+  // without handing it: a letter deleted, an event of a type it does not name
+  // (decision 14.172; docs/design/projectors.md §7). It records the event as
+  // applied, its view unchanged.
   rpc Advance(AdvanceRequest) returns (AdvanceResponse);
 }
 

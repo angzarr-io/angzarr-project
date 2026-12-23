@@ -156,3 +156,6 @@ ANGZARR_REASON_STREAM_PURGED = { $stream } was purged: its root is spent and tak
 ANGZARR_REASON_PURGE_NOT_ENABLED = { $component } sent a purge to { $stream }, but this build does not process purges: nothing was removed
 ANGZARR_REASON_REACTOR_STATE_UNSET = { $component } answered no { $registered } for { $stream }, though it declares one: a bug in the reactor; nothing was sent or kept, and an empty state is how it clears one
 ANGZARR_REASON_REACTOR_STATE_UNREADABLE = the state kept for { $component } on { $stream }, a { $state_type }, does not read as the { $registered } it declares: read the old state, or add the upcaster it needs; { $ext_err_txt }
+ANGZARR_REASON_PURGE_EDITIONS_EXIST = { $stream } is not purged while editions forked from it exist: purge { $editions } first; nothing was removed
+ANGZARR_REASON_WRITE_TOO_LARGE = what { $component } answered for { $stream } is larger than the store takes: a bug in the component; nothing was written
+ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID = the purge reach request's { $field } is missing or malformed

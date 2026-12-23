@@ -92,9 +92,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the router, for an input, stored event or snapshot; by the
-  // coordinator, for a stored event, snapshot or outbox entry.
-  // A payload (`kind`: event, snapshot, command or fact) does not decode;
-  // never retried (decision 14.160). docs/design/reason-keys.md §8.5.
+  // coordinator, for a stored event, snapshot or message outbox entry.
+  // A payload (`kind`: event, snapshot, command or fact) does not decode; never
+  // retried (decision 14.160). docs/design/reason-keys.md §8.5.
   ANGZARR_REASON_PAYLOAD_UNDECODABLE = 5 [(reason) = {
     args: ["kind", "type_url", "message_type", "ext_err_txt"]
     grpc_status: DATA_LOSS
@@ -515,7 +515,7 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // A component whose outputs go through the outbox (`component`), over a
+  // A component whose outputs go through a message outbox (`component`), over a
   // store that keeps none. docs/design/reason-keys.md §10.44.
   ANGZARR_REASON_STORE_NO_OUTBOX = 61 [(reason) = {
     args: ["component"]
@@ -1022,7 +1022,7 @@ enum AngzarrReason {
   }];
   // Raised by a reactor's coordinator.
   // A reactor (`component`) that declares a kept state (`registered`)
-  // answered React or ReactToRefusal for a trigger of `stream` with no
+  // answered React or HandleRefusal for a trigger of `stream` with no
   // state. Its bug: the whole answer is refused, the state it was handed
   // stands, and its trigger follows its failure setting.
   // docs/design/reason-keys.md §10.81; docs/design/reactors.md §6
@@ -1041,5 +1041,32 @@ enum AngzarrReason {
   ANGZARR_REASON_REACTOR_STATE_UNREADABLE = 121 [(reason) = {
     args: ["component", "stream", "registered", "state_type", "ext_err_txt"]
     grpc_status: INTERNAL
+  }];
+  // Raised by the coordinator.
+  // A purge of a stream (`stream`) that editions were forked from
+  // (`editions`: each edition and the sequence it forks at, as text):
+  // nothing is erased. docs/design/reason-keys.md §10.83;
+  // docs/design/bus-interface.md §7 (decision 14.192).
+  ANGZARR_REASON_PURGE_EDITIONS_EXIST = 122 [(reason) = {
+    args: ["stream", "editions"]
+    grpc_status: FAILED_PRECONDITION
+  }];
+  // Raised by the coordinator.
+  // A write to `stream` larger than the store takes (`cause`, the store's
+  // own code), made of what a component (`component`) answered: its bug,
+  // never retried. docs/design/reason-keys.md §10.84;
+  // docs/design/health.md §5 (decision 14.189).
+  ANGZARR_REASON_WRITE_TOO_LARGE = 123 [(reason) = {
+    args: ["component", "stream", "cause"]
+    grpc_status: INTERNAL
+  }];
+  // Raised by the runtime's admin operations.
+  // GetPurgeReach given a request field (`field`) that is missing or
+  // malformed: no stream, a stream with no aggregate or no root, a root not
+  // 16 bytes, an edition set empty. docs/design/reason-keys.md §10.85;
+  // docs/design/admin.md §6.
+  ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID = 124 [(reason) = {
+    args: ["field"]
+    grpc_status: INVALID_ARGUMENT
   }];
 }

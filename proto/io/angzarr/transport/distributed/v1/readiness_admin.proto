@@ -148,8 +148,9 @@ message StreamCatchUp {
   // Its position when it ended.
   io.angzarr.v1.Sequence position = 3;
   CatchUpOutcome outcome = 4;
-  // Letters written for events the catch-up moved past (the failure
-  // setting's SKIP, an event that does not decode).
+  // Letters written during the catch-up, by a failure that parked the
+  // stream or halted the receiver, or for a message given up at the host's
+  // time limit.
   uint32 dead_lettered = 5;
   // Progress: this answer is the done-th of total, the streams the
   // catch-up found behind when it started (1 of 1 for a named stream).
