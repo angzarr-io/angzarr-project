@@ -519,9 +519,8 @@ registered name) then failed to project its events (`cause`, the
 projector's failure, its key and args), or could not be handed them, its
 stream parked or suspended or the projector halted (`cause` the parking
 letter's key, or empty for a suspension). The decision stays committed. Bug,
-retryable (decision 14.37): the caller resends with the same command_id,
-which deduplicates (DUPLICATE), answers the same events and waits on the
-named projectors again. Never a dead letter's reason: a caller waits, and
+retryable (decision 14.37), but a command sent again gets a sequence error
+(C-0811): the caller reads instead. Never a dead letter's reason: a caller waits, and
 nothing is undone. There is no partial answer (decision 14.105,
 deleting ProjectorFailure).
 

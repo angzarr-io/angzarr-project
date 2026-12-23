@@ -40,11 +40,8 @@ decision 14.107). The list is required: an empty one is INVALID_ARGUMENT
 ANGZARR_REASON_SYNC_NO_PROJECTORS (a caller that waits for none calls
 Handle or Record), and a named projector not subscribed to the input's
 aggregate is INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED,
-both before anything runs. There is no partial answer. A named projector
-that fails after the decision commits fails the call with UNAVAILABLE
-ANGZARR_REASON_SYNC_PROJECTION_FAILED (args stream, projector, cause): the
-decision stays committed, and the caller's retry with the same id
-deduplicates, answers the same events and waits on the projectors again.
+both before anything runs. There is no partial answer (BUS-CALL-002); a
+command sent again gets a sequence error (C-0811).
 
 No mode waits for reactions. A call returns with its own events stored; event
 handlers run after that, on their own time (decision 14.198), and a caller
@@ -414,11 +411,5 @@ retries, and the coordinator logs the failure; nothing is dead-lettered
 RecordSync. As Record, and waits for the named projectors as HandleSync
 does.
 
-A named projector that fails after the decision committed fails a sync
-call with a RETRYABLE status: UNAVAILABLE
-ANGZARR_REASON_SYNC_PROJECTION_FAILED, naming the projector, its failure
-the cause (decision 14.105). The decision stays committed; nothing is
-undone. There is no partial answer: the call either answers every
-projection or fails. The caller retries with the same id: the retry
-deduplicates (delivery DUPLICATE), answers the same events, and waits on
-the named projectors again.
+A named projector that fails, is stuck or takes too long fails the call
+(BUS-CALL-002).

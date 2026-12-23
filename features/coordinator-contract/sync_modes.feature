@@ -20,17 +20,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   INVALID_ARGUMENT ANGZARR_REASON_SYNC_NO_PROJECTORS, and a named projector
   not subscribed to the input's aggregate, an unknown name included, is
   INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED (args aggregate,
-  projector), both before anything runs. A name listed twice is waited for
-  once. A named projector that fails after the decision commits fails the
-  whole call UNAVAILABLE ANGZARR_REASON_SYNC_PROJECTION_FAILED (args stream,
-  projector, cause): the decision stays committed, there is no partial
-  answer, and a retry with the same id deduplicates (DUPLICATE), answers the
-  same events and waits on the named projectors again (decision 14.121).
-  A named projector is handed the stream from its position, as any
-  delivery hands it (decision 14.188): what it still owed first, and
-  nothing twice.
-  No mode waits for reactions (decision 2.1): no answer carries a
-  policy's or a process manager's outcome, and their failure never fails
+  projector), both before anything runs. There is no partial answer, and a
+  synchronous command sent again gets a sequence error.
+  No mode waits for reactions (decision 2.1): their failure never fails
   the call. No runtime promises a caller that they have run, or have not,
   when its call returns (decision 14.198;
   delivery_configurations.feature).
@@ -88,27 +80,11 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When a CancelOrder command for an unknown order is sent through Handle
     Then the coordinator's refusal count for CancelOrder and OrderUnknown rises by one
 
-  @C-0429
-  Scenario: HandleSync waits for the projectors it names, and only for them
-    When a CreateOrder command is sent through HandleSync naming the projector "OrderSummary"
-    Then the answer is accepted, holding the OrderCreated event with delivery APPLIED
-    And its projections hold exactly one Projection, projector "OrderSummary", covering the OrderCreated event
-    And the OrderAudit projector is not waited for
-    And the answer carries nothing of the OrderFulfillment policy
-    And the OrderCreated event is published to the bus
-
   @C-0989
   Scenario: HandleSync answers a refused command refused, waiting for nothing
     When a CancelOrder command for an unknown order is sent through HandleSync naming the projector "OrderSummary"
     Then the answer is refused, carrying the OrderUnknown refusal
     And no projection is answered and no events are persisted
-
-  @C-0808
-  Scenario: HandleSync answers one projection per named projector, a name listed twice waited for once
-    When a CreateOrder command is sent through HandleSync naming the projectors "OrderSummary", "OrderAudit" and "OrderSummary"
-    Then the answer is accepted, holding the OrderCreated event
-    And its projections hold exactly one Projection for "OrderSummary" and one for "OrderAudit"
-    And the OrderSummary projector projects the OrderCreated event once
 
   @C-0809
   Scenario: A synchronous call naming no projector is refused before anything runs
@@ -136,46 +112,27 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When a RecordPaymentCapture fact is sent through Record
     Then the answer is accepted, holding the PaymentCaptured event with delivery APPLIED
 
-  @C-0991
-  Scenario: RecordSync waits for the projectors it names
-    When a RecordPaymentCapture fact is sent through RecordSync naming the projector "OrderSummary"
-    Then the answer is accepted, holding the PaymentCaptured event
-    And its projections hold exactly one Projection, projector "OrderSummary", covering it
-
-  @error_keys
-  @C-0677
-  Scenario: A named projector that fails after the decision commits fails the synchronous call with a retryable key
-    # Decision 14.121: no partial answer; the decision stays committed.
-    Given the projector "OrderSummary" fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its cause VIEW_STORE_UNAVAILABLE
-    When a CreateOrder command with command_id "0192f3a4-5b6c-7d8e-9f01-23456789ac77" is sent through HandleSync naming the projector "OrderSummary"
-    Then the call fails UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED, arg stream naming the order stream, arg projector "OrderSummary" and arg cause ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And the failure carries no text
-    And the OrderCreated event stays persisted
-    And nothing is dead-lettered
-
   @error_keys
   @C-0811
-  Scenario: A retry after a failed synchronous projection deduplicates and waits on the projectors again
-    Given a CreateOrder command with command_id "0192f3a4-5b6c-7d8e-9f01-23456789ac77" was sent through HandleSync naming the projector "OrderSummary", committed, and failed ANGZARR_REASON_SYNC_PROJECTION_FAILED
-    And the projector "OrderSummary" now projects successfully
-    When the caller resends the command with the same command_id through HandleSync naming the projector "OrderSummary"
-    Then business code is not invoked
-    And the answer is accepted, holding the same OrderCreated event with delivery DUPLICATE
-    And its projections hold the "OrderSummary" Projection covering the OrderCreated event
+  Scenario Outline: A synchronous command sent again gets a sequence error, and nothing runs
+    Given a CreateOrder command sent through HandleSync naming the projector "OrderSummary" recorded its event, and <ended>
+    When the caller sends the command again with the same command_id through HandleSync naming the projector "OrderSummary"
+    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
+    And business code is not invoked, nothing is recorded, and "OrderSummary" is handed nothing
 
-  @C-1457
-  Scenario: A named projector behind on the stream is caught up before the call's events
-    # Decision 14.188: one path feeds a projector, so a waiting caller
-    # never makes it project out of order.
-    Given "OrderSummary" has not yet projected the first two events of order "order-1"
-    When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
-    Then "OrderSummary" projects the first two events and then the third, each once
-    And the answer is accepted, its projections holding the "OrderSummary" Projection covering the third
+    Examples:
+      | ended                                                          |
+      | the call failed ANGZARR_REASON_SYNC_PROJECTION_FAILED          |
+      | the call was answered with the "OrderSummary" Projection       |
+
+  @BUS-CALL-001
+  Rule: A caller that waits for a projector is served before the streams nobody waits for, and is answered with what the projector made of the caller's events
+
+    The caller needs to see its own write, and must not pay for other streams'
+    backlog.
 
   @C-1522
   Scenario: A synchronous call does not wait behind other streams
-    # Decision 14.205: catching the call's stream up does whatever was
-    # waiting for it, so a caller never pays for other streams' backlog.
     Given "OrderSummary" handles one stream at a time, and a thousand other orders each have events waiting for it
     And "OrderSummary" has not yet projected the first two events of order "order-1", which wait behind them
     When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
@@ -183,27 +140,66 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And the call is answered before the other orders' waiting events are all projected
     And those events are then projected, each once
 
+  @C-1457
+  Scenario: A named projector behind on the stream is caught up before the call's events
+    Given "OrderSummary" has not yet projected the first two events of order "order-1"
+    When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
+    Then "OrderSummary" projects the first two events and then the third, each once
+    And the answer is accepted, its projections holding the "OrderSummary" Projection covering the third
+
+  @C-0808
+  Scenario Outline: A synchronous call answers one projection for each projector it names, and waits for nothing else
+    Given a projector "OrderHistory" subscribed to "order" that never answers
+    When a <input> is sent through <call> naming the projectors "OrderSummary", "OrderAudit" and "OrderSummary"
+    Then the answer is accepted, holding the <event> event with delivery APPLIED
+    And its projections hold exactly one Projection for "OrderSummary" and one for "OrderAudit", each covering that event
+    And "OrderSummary" projects the event once
+    And the answer carries nothing of the OrderFulfillment policy
+
+    Examples:
+      | input                     | call       | event           |
+      | CreateOrder command       | HandleSync | OrderCreated    |
+      | RecordPaymentCapture fact | RecordSync | PaymentCaptured |
+
+  @C-1531
+  Scenario: A caller gets its result though ordinary delivery reaches the projector first
+    Given "OrderSummary" is projecting an earlier event of order "order-1"
+    When a command to order "order-1" is sent through HandleSync naming the projector "OrderSummary"
+    And "OrderSummary" goes straight on to the command's event, before the call's own turn
+    Then the answer is accepted, its projections holding the "OrderSummary" Projection covering that event
+    And "OrderSummary" projects the event once
+
+  @BUS-CALL-002
+  Rule: If a projector that a caller waits for fails, is stuck or takes too long, the call fails, and what its command recorded stands
+
+    Waiting would block the caller on a repair, and a recorded event is never
+    taken back. The caller then reads.
+
+  @error_keys
+  @C-0677
+  Scenario Outline: A named projector that fails or takes too long fails the call, and the command stands
+    Given the projector "OrderSummary" <trouble>
+    When a CreateOrder command is sent through HandleSync naming the projector "OrderSummary"
+    Then the call fails UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED, arg stream naming the order stream, arg projector "OrderSummary" and arg cause naming <cause>
+    And the failure carries no text
+    And the OrderCreated event stays persisted, and nothing is dead-lettered
+
+    Examples:
+      | trouble                                                                 | cause                                  |
+      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR    | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | is still at work when the time the coordinator waits for it has passed  | the time that passed                   |
+
   @error_keys
   @C-1458
   Scenario Outline: A named projector that cannot be handed the call's events fails the call, and the command stands
-    # Decision 14.188: waiting would block the caller on an operator.
     Given <state>
     When a command to order "order-1" is sent through HandleSync naming the projector "OrderSummary"
-    Then the call fails UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED and arg projector "OrderSummary"
+    Then the call fails at once, UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED and arg projector "OrderSummary"
     And the command's events stay persisted
-    And "OrderSummary" is handed nothing
+    And "OrderSummary" is handed none of the command's events
 
     Examples:
       | state                                          |
       | order "order-1" is parked for "OrderSummary"   |
-      | "OrderSummary" is halted                       |
+      | "OrderSummary" is stuck on order "order-1" by a failure that has not passed |
       | "OrderSummary" is suspended on order "order-1" |
-
-  @C-1459
-  Scenario: A named projector already past the call's events is not handed them again
-    # Decision 14.188: an event handled is never handed again, a waiting
-    # caller included.
-    Given a CreateOrder command sent through HandleSync naming the projector "OrderSummary" committed, and "OrderSummary" has since projected its events
-    When the caller resends the command with the same command_id through HandleSync naming the projector "OrderSummary"
-    Then the answer is accepted with delivery DUPLICATE, its "OrderSummary" Projection at the position "OrderSummary" holds
-    And "OrderSummary" is handed nothing

@@ -141,13 +141,10 @@ among them) reports DEGRADED, naming the stream. A halted projector reports
 HALTED besides ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159,
 14.161 and 14.163).
 
-A projector a caller waits for (HandleSync, RecordSync) that fails after
-the decision commits, or that cannot be handed the call's events because
-its stream is parked or suspended or it is halted, fails that call with UNAVAILABLE
-ANGZARR_REASON_SYNC_PROJECTION_FAILED: the decision stays committed, and
-the caller's retry with the same id is answered DUPLICATE and waits on the
-projectors again. That key is never a dead letter's reason (decision
-14.105; [command-handling.md](command-handling.md) §1).
+A projector a caller waits for (HandleSync, RecordSync) that fails fails that
+call (BUS-CALL-002) with ANGZARR_REASON_SYNC_PROJECTION_FAILED, which is never
+a dead letter's reason (decision 14.105;
+[command-handling.md](command-handling.md) §1).
 
 ## 7. A projector that keeps its own position
 
