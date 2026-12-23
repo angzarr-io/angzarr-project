@@ -85,10 +85,15 @@ message Output {
   io.angzarr.v1.Sequence cause = 4;
   // Optional, beside a command: the destination stream's next_sequence as
   // far as the handler has seen, set where it reacts to that same stream's
-  // events, as the last event it was handed + 1. Never computed or guessed.
-  // The coordinator copies it to CommandPage.expected_sequence. Beside a
-  // fact it is malformed output, the handler's bug. docs/design/policies.md
-  // §2 (decision 14.196).
+  // events, as the sequence of the last event it was handed + 1 (one past a
+  // split event is the next sequence; never a sub). Never computed or
+  // guessed. Unset: the command is decided at the head. Set to 0: the
+  // stream is expected to be empty. The coordinator copies it to
+  // CommandPage.expected_sequence. Beside a fact it is malformed output,
+  // the handler's bug. For a reactor or a process manager: a policy may not
+  // command its trigger's own stream (docs/design/policies.md §7), so today
+  // it has no stream it may state one for. docs/design/policies.md §2
+  // (decision 14.196).
   io.angzarr.v1.Sequence expected_sequence = 6;
 }
 

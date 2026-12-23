@@ -420,11 +420,15 @@ message CommandPage {
   // cause's for a produced command. Copied onto every event.
   UUID correlation_id = 5;
   // A produced command's expected sequence, optional: what its handler set
-  // on the Output, copied by the handler's coordinator. Judged as a
-  // client's is, by the command's conflict mode; one the coordinator
-  // refuses is answered ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH in every
-  // mode, and comes back to the handler as TargetMoved. Beside a client's
-  // provenance it is malformed: a client's stays in its Handling.
+  // on the Output, copied by the handler's coordinator. Unset: decided at
+  // the head. Set to 0: the stream is expected to be empty. Never a sub.
+  // Judged as a client's is, by the command's conflict mode; one the
+  // coordinator refuses is answered
+  // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH in every mode, and comes back
+  // to the handler as TargetMoved. Beside a client's provenance it is
+  // malformed: a client's stays in its Handling. A destination built before
+  // this field ignores it and decides at the head: bring destinations up to
+  // date before a handler that sends to them states one.
   // docs/design/pipeline.md §5 (decision 14.196).
   Sequence expected_sequence = 6;
 }
@@ -578,15 +582,19 @@ message RefusedCommand {
   // The process manager instance's own stream; set only when a process
   // manager sent the command, unset for a policy.
   Cover instance = 4;
-  // Set in the refusal's place: the target has moved past the sequence the
-  // command expected (decision 14.196).
+  // Set in the refusal's place: the target is not where the command
+  // expected it (decision 14.196).
   TargetMoved moved = 5;
 }
 
 // The one status that comes back to the handler that sent the command
 // (decision 14.196): the command expected a sequence, and its target's
-// coordinator refused that sequence, whatever the command's conflict mode.
-// It says where the target is, not what happened to it. The command is
+// coordinator refused that sequence, whatever the command's conflict mode:
+// the target is past it, or behind it (a number ahead of the head), or past
+// it by more than the window cap, or what it recorded since does not commute
+// with the command's events. It says where the target is, not what happened
+// to it: `actual` is no licence to send the command again with that number,
+// which would be deciding on events the handler has not read. The command is
 // never sent again with the same sequence, and never dead-lettered.
 // docs/design/policies.md §3.
 message TargetMoved {
@@ -921,12 +929,14 @@ message ComponentReadiness {
   // The aggregates an operator suspended for it whole, every stream of
   // each (decision 14.163).
   repeated string suspended_aggregates = 8;
-  // The streams that are held: each whose waiting mark holds a failure's
+  // Streams that are held: a stream whose waiting mark holds a failure's
   // code, whatever wrote it (an attempt that will be made again, a message
   // not taken, a missing sequence, a letter that parks the stream; decision
   // 14.199, docs/design/event-receivers.md §1.2). Any makes the handler
-  // DEGRADED. Never one whose mark says only that work is owed, and never
-  // counted in unreplayed_letters.
+  // DEGRADED. How a very long list is answered is OPEN
+  // (docs/design/bus-interface.md §2.3): do not read this as every one.
+  // Never a stream whose mark says only that work is owed, and never counted
+  // in unreplayed_letters.
   repeated HeldStream held = 9;
 }
 
@@ -934,11 +944,14 @@ message ComponentReadiness {
 // docs/design/event-receivers.md §1.2). Never stored in this form.
 message HeldStream {
   Cover stream = 1; // The stream, in its edition
-  // The stable code of the failure that stopped it. The code alone: an
-  // error's args can quote an event, and a letter or the log holds them.
+  // The stable code of the failure that stopped it, the one that parked it
+  // where letters do. The code alone: an error's args can quote an event,
+  // and a letter or the log holds them.
   string code = 2;
   // Whether letters park the stream (its park mark names one), so that it
-  // waits for a person; unset, it is being tried again.
+  // waits for a person. Unset, it is not parked: it is being tried again,
+  // or waits for its handler to go on (the handler halted by another
+  // stream, or suspended).
   bool parked = 3;
 }
 

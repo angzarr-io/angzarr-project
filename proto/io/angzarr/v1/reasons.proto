@@ -115,8 +115,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the router.
-  // A policy's router handed a refusal for a `command_type` with no refusal
-  // callback. docs/design/reason-keys.md §8.8.
+  // An event handler's router handed what its target answered for a command
+  // of `command_type` it sent (a refusal, or that the target has moved),
+  // with no refusal callback. docs/design/reason-keys.md §8.8.
   ANGZARR_REASON_NO_REFUSAL_HANDLER = 8 [(reason) = {
     args: ["command_type"]
     grpc_status: INTERNAL
@@ -348,15 +349,19 @@ enum AngzarrReason {
   // Raised by the coordinator.
   // A command whose expected sequence (`expected`) is not the stream's head
   // (`actual`), behind, ahead or past the window cap, under its conflict
-  // mode: re-read and re-decide. docs/design/reason-keys.md §10.24.
+  // mode: re-read and re-decide. For a command an event handler sent, the
+  // one answer in every mode, a COMMUTATIVE conflict included.
+  // docs/design/reason-keys.md §10.24.
   ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = 40 [(reason) = {
     args: ["expected", "actual"]
     grpc_status: ABORTED
   }];
   // Raised by the coordinator.
-  // A stale COMMUTATIVE command whose events (`command_event_types`) do not
-  // all commute with the window's (`window_event_types`): re-read and
-  // decide again. docs/design/reason-keys.md §10.25.
+  // A client's stale COMMUTATIVE command whose events
+  // (`command_event_types`) do not all commute with the window's
+  // (`window_event_types`): re-read and decide again. An event handler's is
+  // answered ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
+  // docs/design/reason-keys.md §10.25.
   ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE = 41 [(reason) = {
     args: ["window_event_types", "command_event_types"]
     grpc_status: ABORTED
@@ -1054,7 +1059,7 @@ enum AngzarrReason {
   // Raised by the coordinator.
   // A write to `stream` larger than the store takes (`cause`, the store's
   // own code), made of what a component (`component`) answered: its bug,
-  // never retried. docs/design/reason-keys.md §10.84;
+  // and the write is never retried. docs/design/reason-keys.md §10.84;
   // docs/design/health.md §5 (decision 14.189).
   ANGZARR_REASON_WRITE_TOO_LARGE = 123 [(reason) = {
     args: ["component", "stream", "cause"]
