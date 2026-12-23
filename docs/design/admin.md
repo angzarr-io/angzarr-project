@@ -27,6 +27,7 @@ doc's; this table names them and the permission each needs.
                           WatchComponentReadiness    read-readiness
                           GetRuntimeReadiness        read-readiness
                           WatchRuntimeReadiness      read-readiness
+                          ListHeldStreams            read-readiness
                           ListBehindStreams          read-readiness
                           CatchUp                    catch-up
   SuspensionAdminService  SuspendStream              suspend-stream

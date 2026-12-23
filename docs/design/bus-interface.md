@@ -403,21 +403,25 @@ and §8; decision 14.160).
 succeed and is being tried again (§2.2), a message its destination has not
 taken (§5), a missing sequence (§16.4), a stream parked under the failure
 setting's PARK (§6). **A held stream makes the handler DEGRADED**, whatever
-held it. Its readiness lists held streams (`held`), each with the failure's
-code, the aggregate it waits for, and whether letters park it, so a host tells a handler that is stuck from
-one that is busy, and an operator what waits for a person. The list is read
-from the waiting marks, whatever wrote them. One that is not parked is being
-tried again, or waits for its handler to go on (halted by another stream, or
+held it. Its readiness counts them all (`held_count`) and lists a sample of
+them (`held`), each with the failure's code, the aggregate it waits for, and
+whether letters park it, so a host tells a handler that is stuck from one that
+is busy, and an operator what waits for a person. Both are read from the
+waiting marks, whatever wrote them. One that is not parked is being tried
+again, or waits for its handler to go on (halted by another stream, or
 suspended). A stream marked "unfinished" has work owed and nothing wrong, so
 it is not held and is not named. DEGRADED's count is still its letters alone.
 A stream is held while its waiting mark has a code: the first step that moves
 its position without reaching the end of the stream turns the mark to
 "unfinished", and it is held no longer.
 
-- **OPEN:** how a very long held list is answered. Nothing bounds it: since a
-  message is sent until it is answered (§5), one destination that is away can
-  hold every stream that sends to it. Until this is settled a reader must not
-  take `held` for every held stream, nor its length for their number.
+- **A count and a sample, never the whole list** (decision 14.209). Nothing
+  bounds how many are held: since a message is sent until it is answered (§5),
+  one destination that is away can hold every stream that sends to it. So
+  `held` is at most 100 of them, parked ones first, because those wait for a
+  person; `held_count` says how many there are. The whole list is asked for by
+  pages, ReadinessAdminService.ListHeldStreams
+  ([readiness-admin.md](readiness-admin.md) §2).
 - **What it waits for** (decision 14.208). A stream held because an aggregate
   has not taken the message the handler sent it names that aggregate
   (`HeldStream.target_aggregate`), so an operator sees which destination to

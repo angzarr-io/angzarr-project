@@ -942,15 +942,18 @@ message ComponentReadiness {
   // The aggregates an operator suspended for it whole, every stream of
   // each (decision 14.163).
   repeated string suspended_aggregates = 8;
-  // Streams that are held: a stream whose waiting mark holds a failure's
+  // A sample of the streams that are held, at most 100, parked ones first:
+  // a stream whose waiting mark holds a failure's
   // code, whatever wrote it (an attempt that will be made again, a message
   // not taken, a missing sequence, a letter that parks the stream; decision
   // 14.199, docs/design/event-receivers.md §1.2). Any makes the handler
-  // DEGRADED. How a very long list is answered is OPEN
-  // (docs/design/bus-interface.md §2.3): do not read this as every one.
+  // DEGRADED. ReadinessAdminService.ListHeldStreams answers every one
+  // (decision 14.209; docs/design/bus-interface.md §2.3).
   // Never a stream whose mark says only that work is owed, and never counted
   // in unreplayed_letters.
   repeated HeldStream held = 9;
+  // How many streams are held, those not in `held` included.
+  uint64 held_count = 10;
 }
 
 // One stream an event receiver is stopped on by a failure (decision 14.199;

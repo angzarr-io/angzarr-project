@@ -925,18 +925,18 @@ Decision 14.162.
 
 ### 10.60 `ANGZARR_REASON_COMPONENT_NOT_FOUND`
 
-GetComponentReadiness or WatchComponentReadiness given a component
-(`component`, the name asked for) the runtime does not run
-([readiness-admin.md](readiness-admin.md) §2 and §3). NOT_FOUND. Core's,
-since every runtime that reports readiness serves the readiness admin.
-Never a dead letter's reason. Decision 14.162.
+GetComponentReadiness, WatchComponentReadiness, ListHeldStreams,
+ListBehindStreams or CatchUp given a component (`component`, the name asked
+for) the runtime does not run ([readiness-admin.md](readiness-admin.md) §2 and
+§3). NOT_FOUND. Core's, since every runtime that reports readiness serves the
+readiness admin. Never a dead letter's reason. Decision 14.162.
 
 ### 10.61 `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID`
 
-ListComponentReadiness given a page token that does not parse
-([readiness-admin.md](readiness-admin.md) §2). No args: the token is
-the server's own opaque text. INVALID_ARGUMENT. Never a dead letter's
-reason. Decision 14.162.
+ListComponentReadiness or ListHeldStreams given a page token that does not
+parse ([readiness-admin.md](readiness-admin.md) §2). No args: the token is the
+server's own opaque text. INVALID_ARGUMENT. Never a dead letter's reason.
+Decision 14.162.
 
 ### 10.62 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
 
@@ -981,10 +981,11 @@ reason. Decision 14.164.
 
 ### 10.66 `ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER`
 
-ListBehindStreams or CatchUp given a component (`component`, of
+ListHeldStreams, ListBehindStreams or CatchUp given a component (`component`,
+of
 `component_kind`) that receives no events, an aggregate: it holds no
-positions to compare or catch up ([readiness-admin.md](readiness-admin.md)
-§5 and §6). FAILED_PRECONDITION. Never a dead letter's reason. Decision
+positions to compare or catch up, and no stream ([readiness-admin.md](readiness-admin.md)
+§2, §5 and §6). FAILED_PRECONDITION. Never a dead letter's reason. Decision
 14.166.
 
 ### 10.67 `ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD`

@@ -29,6 +29,26 @@ Feature: Readiness administration - list, get and watch each component's readine
     Then the answer is the readiness of "OrderSummary": degraded and no other condition, with 1 unreplayed letter
 
   @readiness
+  @C-1528
+  Scenario: Listing a handler's held streams answers every one, by pages
+    # Decision 14.209: its readiness names a sample alone.
+    Given "OrderSummary" holds 250 orders at a failure
+    When the operator lists the held streams of "OrderSummary", page after page until the next page token is empty
+    Then every held order is answered once, each with the failure's code and whether it is parked
+
+  @readiness
+  @C-1529
+  Scenario Outline: A listing of held streams that cannot be answered is refused by key
+    When the operator lists the held streams of <component> with <page token>
+    Then the call fails <status> with reason <reason>
+
+    Examples:
+      | component      | page token               | status              | reason                                      |
+      | "Shipping"     | no page token            | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND          |
+      | "order"        | no page token            | FAILED_PRECONDITION | ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER  |
+      | "OrderSummary" | the page token "garbage" | INVALID_ARGUMENT    | ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID |
+
+  @readiness
   @C-1151
   Scenario: Watching a component sends its current readiness, then its readiness once it changes
     Given the operator is watching the readiness of "OrderSummary"

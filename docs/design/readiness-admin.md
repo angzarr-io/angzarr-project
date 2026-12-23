@@ -51,12 +51,14 @@ gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
                      (GetComponentReadiness, WatchComponentReadiness)
   INVALID_ARGUMENT   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
                      a page token that does not parse
-                     (ListComponentReadiness)
+                     (ListComponentReadiness, ListHeldStreams)
   NOT_FOUND          ANGZARR_REASON_COMPONENT_NOT_FOUND
-                     (ListBehindStreams, CatchUp), as above
+                     (ListHeldStreams, ListBehindStreams, CatchUp), as
+                     above
   FAILED_PRECONDITION ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER
                      a component that receives no events: an
-                     aggregate (ListBehindStreams, CatchUp)
+                     aggregate (ListHeldStreams, ListBehindStreams,
+                     CatchUp)
   FAILED_PRECONDITION ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD
                      an aggregate the receiver does not read
                      (ListBehindStreams, CatchUp)
@@ -100,6 +102,16 @@ the name asked for.
 Each answer is the readiness at the moment it is read, the value the
 runtime hands its host "now" (bus-interface.md §2.3).
 
+ListHeldStreams answers every held stream of one event receiver, by pages
+(decision 14.209): a readiness holds their count and at most 100 of them. It
+pages as ListComponentReadiness does, with the same key for a token that does
+not parse. The order is the streams' own (aggregate, edition, root), not
+parked first, because a stream may be parked between two pages; one held or
+released between two pages may be missed or answered. An aggregate holds none
+and is refused, FAILED_PRECONDITION
+ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER. Its path is `GET
+/v1/admin/readiness/{component}/held`.
+
 ## 3. Watching
 
 WatchComponentReadiness has grpc.health.v1.Health/Watch's semantics: the
@@ -116,8 +128,8 @@ each time it changes, until the caller cancels it or the server stops.
   readiness at each of its changes. Each message is one component's
   whole ComponentReadiness, its `component` saying whose.
 - **What a change is.** Any difference in a component's
-  ComponentReadiness: a condition added or cleared, either count moved,
-  a stream held or released.
+  ComponentReadiness: a condition added or cleared, a count moved,
+  the sample of held streams changed.
 - **The latest, never a backlog.** As Health/Watch does, the server may
   coalesce changes a slow reader has not taken: it may skip an
   intermediate value, never the latest, so a watcher always ends on the

@@ -120,6 +120,15 @@ beside its numeric code where it has one ("cause.errno" = "5",
 "cause.ext_err_txt" = "database is locked"). angzarr's own errors and a
 handler's text never travel (decision 14.37).
 
+**The outermost layer may adapt it** (decision 14.210). Inside, from layer to
+layer, into the log and into a dead letter, the text is carried word for word.
+The layer that hands an error to what carries or shows it may fit it there. A
+gRPC status travels in the response's metadata, which has a limit, and one past
+it is lost or arrives as another status, so the layer that answers the call
+shortens the longest arg, then the next longest, until the status fits. The
+status, the reason key and every arg's name are never changed. The whole text
+is in the log.
+
 ## 7. Failures by component kind
 
 What follows gathers what the documents it links decide; they are

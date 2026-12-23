@@ -313,6 +313,16 @@ Feature: Handler failure - an event handler's own failure waits, parked or halte
     And nothing is persisted, and the runtime reports its store writable
 
   @handler_failure
+  @C-1530
+  Scenario: An error too long for the answer that carries it keeps its key, its longest argument shortened
+    # Decision 14.210: an answer past what the transport carries would lose
+    # its key, or arrive as a failure to be tried again.
+    Given the store of the "order" aggregate fails with an error of another library whose text is longer than an answer may carry
+    When an AddItem command for order "order-1" is sent awaiting the decision
+    Then the caller is answered with the status and the reason that failure always has, every arg named, the library's text shortened
+    And the coordinator's log holds that text whole
+
+  @handler_failure
   @C-1526
   Scenario: A message that makes its target write more than its store takes waits for the target to be mended
     # Decision 14.207: one rule for every bug of a destination's. A letter

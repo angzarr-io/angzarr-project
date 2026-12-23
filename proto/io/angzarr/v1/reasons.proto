@@ -845,7 +845,8 @@ enum AngzarrReason {
     grpc_status: NOT_FOUND
   }];
   // Raised by the readiness admin.
-  // ListComponentReadiness given a page token that does not parse.
+  // ListComponentReadiness or ListHeldStreams given a page token that does
+  // not parse.
   // docs/design/reason-keys.md §10.61.
   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = 100 [(reason) = {
     grpc_status: INVALID_ARGUMENT
@@ -881,9 +882,9 @@ enum AngzarrReason {
     grpc_status: DATA_LOSS
   }];
   // Raised by the readiness admin.
-  // ListBehindStreams or CatchUp given a component (`component`, of
-  // `component_kind`) that receives no events: an aggregate holds no
-  // positions. docs/design/reason-keys.md §10.66.
+  // ListHeldStreams, ListBehindStreams or CatchUp given a component
+  // (`component`, of `component_kind`) that receives no events: an aggregate
+  // holds no positions. docs/design/reason-keys.md §10.66.
   ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = 105 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: FAILED_PRECONDITION

@@ -102,6 +102,17 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
       | a projector "OrderSummary" of aggregate "order"                               | it failed on an event that does not decode                                      | ANGZARR_REASON_PAYLOAD_UNDECODABLE     | parked     | naming no aggregate it waits for  |
 
   @readiness
+  @C-1527
+  Scenario: A handler holding very many streams answers how many, and a sample with the parked ones first
+    # Decision 14.209: one destination that is away can hold every stream
+    # that sends to it, and an answer that listed them all would be largest
+    # during the outage it reports.
+    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that holds 5000 orders, "inventory" being away, and 2 more that are parked
+    When the readiness of "OrderToInventory" is asked
+    Then it reports degraded, with 5002 held streams
+    And it names at most 100 of them, the 2 parked ones first
+
+  @readiness
   @C-1500
   Scenario: A held stream is one until its handler has moved past what held it
     # Decision 14.199: once the failure is past, nothing of the stream is

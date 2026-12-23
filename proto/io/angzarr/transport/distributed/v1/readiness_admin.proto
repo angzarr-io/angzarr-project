@@ -46,6 +46,24 @@ message GetComponentReadinessRequest {
   string component = 1;
 }
 
+// ----- ListHeldStreams --------------------------------------------------
+
+// The event receiver whose held streams to list, by its registered name
+// (docs/design/readiness-admin.md §2; decision 14.209).
+message ListHeldStreamsRequest {
+  string component = 1;
+  // AIP-158, as ListComponentReadinessRequest's.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+// A page of the receiver's held streams, by aggregate, edition and root.
+message ListHeldStreamsResponse {
+  repeated io.angzarr.v1.HeldStream held = 1;
+  // AIP-158: empty on the last page.
+  string next_page_token = 2;
+}
+
 // ----- WatchComponentReadiness ------------------------------------------
 
 // The component to watch, by its registered name; empty watches every
@@ -169,6 +187,12 @@ service ReadinessAdminService {
   // One component's readiness (AIP-131: the resource itself).
   rpc GetComponentReadiness(GetComponentReadinessRequest) returns (io.angzarr.v1.ComponentReadiness) {
     option (google.api.http) = {get: "/v1/admin/readiness/{component}"};
+  }
+
+  // Every held stream of one event receiver, paginated: its readiness
+  // holds their count and a sample (docs/design/readiness-admin.md §2).
+  rpc ListHeldStreams(ListHeldStreamsRequest) returns (ListHeldStreamsResponse) {
+    option (google.api.http) = {get: "/v1/admin/readiness/{component}/held"};
   }
 
   // grpc.health.v1.Health/Watch's semantics: each watched component's

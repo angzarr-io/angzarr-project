@@ -2953,6 +2953,8 @@ carry the full english text, but the key and the map".
 
 > **Amended by 14.163 (ruled 2026-12-14):** at the cap a policy step's position no longer follows its bug setting for every failure. A command or fact whose destination fails it as its own bug, at the retry cap or at the race re-run cap is the destination's failure: the sender moves past its trigger and reports UNDELIVERED. The failure setting, `on_handler_failure` (SKIP, PARK, HALT), governs only the handler's own failures. A component's own INVALID_ARGUMENT or ABORTED is remapped to INTERNAL `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, `cause.status` the status: only the runtime answers them.
 
+> **Amended by 14.210 (the owner's ruling, 2026-12-23):** `ext_err_txt` is verbatim inside; the outermost layer may adapt it, shortening the longest argument where a gRPC status would not hold it.
+
 **14.38 The blackjack example: a wallet, and a player that decides.**
 Owner rulings, 2026-10-28, for the example protos
 (`proto/io/angzarr/examples/v1/`), so angzarr-embedded can run blackjack
@@ -8133,6 +8135,8 @@ DLQ admin's paths.
 
 > **Amended by 14.168 (ruled 2026-12-16):** an event already dead-lettered and delivered again is not handed again (its stream parked, or its position past it), so it raises nothing; a re-raise with no replay is a command's or a fact's.
 
+> **Amended by 14.209 (the owner's choice, 2026-12-23):** `ListHeldStreams` answers a receiver's held streams, by pages.
+
 **14.163 The owner's ruling, 2026-12-14: a handler's own failure is
 skipped, parked or halted; bad parsing and a destination's failure always
 move past; only the runtime answers INVALID_ARGUMENT and ABORTED; an
@@ -11816,6 +11820,8 @@ cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
 
 > **Amended by 14.208 (the owner's choice, 2026-12-23):** a held stream names the aggregate it waits for, `HeldStream.target_aggregate`. What is shown for a message held in a message outbox stays OPEN.
 
+> **Amended by 14.209 (the owner's choice, 2026-12-23):** readiness answers `held_count` and a sample of the held streams, parked first; `ListHeldStreams` answers them all, by pages.
+
 **14.200 A full disk is found mended by a small test write; three reason
 keys.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.164 and
 14.182; completes 14.189 and 14.192.
@@ -12003,3 +12009,30 @@ other.** The owner's choice, 2026-12-23. Closes 14.195's OPEN.
 - What the list shows for a message held in a message outbox stays OPEN.
 - Consequences in the spec: `bus-interface.md` §2.3, `event-receivers.md`
   §1.2. Wire, additive: the field. C-1138 extended.
+
+**14.209 Readiness answers a count and a sample of held streams.** The owner's
+choice, 2026-12-23. Closes the other half of 14.199's OPEN, but for a message
+outbox's.
+- `ComponentReadiness.held_count` (10) counts them all; `held` (9) is a sample,
+  parked first, at most 100 (the bound is the writer's).
+  `ReadinessAdminService.ListHeldStreams` answers every one, by pages, as the
+  readiness list pages.
+- Why: one destination that is away can hold every stream that sends to it, so
+  the whole list would be largest during the outage that causes it.
+- Consequences in the spec: `bus-interface.md` §2.3, `readiness-admin.md` §1
+  to §3, `admin.md` §1, `component-registration.md`, `reason-keys.md` §10.60,
+  §10.61 and §10.66. Wire, additive: the field, the RPC and its two messages.
+  Scenarios C-1527 to C-1529 added.
+
+**14.210 The outermost layer may adapt another party's text.** The owner's
+ruling, 2026-12-23. Amends 14.37.
+- "shorten the longest. adjust the rule to allow for adaption at display layer
+  (outermost layer)".
+- Inside, `ext_err_txt` is carried word for word. The layer that hands an error
+  to what carries or shows it may fit it there: where a gRPC status would not
+  hold it, the longest arg is shortened, until it does. The status, the key and
+  the args' names stand.
+- Why: a status past the limit lost its key, or turned a final failure into one
+  that is tried again.
+- Consequences in the spec: `diagnostics.md` §6. No wire change. Scenario
+  C-1530 added.

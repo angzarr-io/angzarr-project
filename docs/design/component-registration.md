@@ -111,5 +111,6 @@ current or complete: an event handler reports SERVING whatever its
 conditions, and no condition of a component drains it. Beside it, the component's second status,
 `ComponentReadiness`, carries the set of conditions that hold (DEGRADED,
 UNDELIVERED, HALTED, SUSPENDED, DISCONNECTED; empty is no condition), with its
-unreplayed letters, its undelivered outputs and its held streams
-([bus-interface.md](bus-interface.md) §2.3; decisions 14.159 and 14.166).
+unreplayed letters, its undelivered outputs, and the count and a sample of its
+held streams ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159 and
+14.166).
