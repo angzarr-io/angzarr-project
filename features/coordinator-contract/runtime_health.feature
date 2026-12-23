@@ -197,14 +197,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And "OrderSummary" is handed the event at the next start
 
   
-  @C-1506
-  Scenario: Events a broker cannot be sent are sent in order when it is back, through a stop
-    # Decision 14.199: the store holds every event, so a publisher needs
-    # only its place; giving up would leave other processes unaware.
-    Given a runtime that publishes its events to a broker, which is away
-    And an order recorded three events since it went away, and one alert was raised
-    When the runtime is stopped and started, and the broker comes back
-    Then the broker is sent the order's three events, once each, in sequence order
 
   @C-1200
   Scenario: The runtime's own readiness is read and watched through the readiness admin

@@ -630,8 +630,7 @@ a handler never waits for itself.
   the policy's failure: it is dead-lettered, and the failure setting
   says what follows (below), as policies.md §4 and process-managers.md
   §6 say. A command or fact its destination has not taken for a cause that
-  may pass, the destination's own bug among them, is sent again until it
-  is answered (decision 14.195; command-handling.md §3): sent directly, it
+  may pass is sent again until it is answered (decision 14.195; command-handling.md §3): sent directly, it
   holds the event, the stream marked and the policy DEGRADED (§2.3); in a
   message outbox, it holds later messages to that destination stream. At a
   time limit the host set it is dead-lettered, the policy UNDELIVERED for
@@ -1566,7 +1565,7 @@ missing in the range), or a reference it does not resolve, is a miss, not a
 delay: per-stream sequences are dense, assigned under the store's
 optimistic append, so what is missing was lost. It is never skipped. The
 stream is held at it with its waiting mark (`predecessor-missing`),
-reported and alerted once, and the read is tried again on the curve of
+reported and alerted (BUS-STUCK-003), and the read is tried again on the curve of
 §2.2, since a store may be restored. At a time limit the host set, the
 event that waits on it is dead-lettered, its letter naming the missing
 sequence, and the stream stays held for an operator.
@@ -1583,7 +1582,7 @@ process nothing is published: the commit itself is the word (§4).
 
 - **A publish that fails is tried again until it succeeds** (decision
   14.199; §8), its stream's later events waiting behind it. When it begins
-  to wait it is reported once: an error log, an alert, and the metric
+  to wait, and at each try that fails, it is reported: an error log, an alert, and the metric
   `angzarr.publish_failed` with the attributes `aggregate` and `reason`.
   The commit stands; nothing is dead-lettered.
 - **Nothing is lost.** The events are in the store. An event a crash left

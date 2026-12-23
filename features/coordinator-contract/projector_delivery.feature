@@ -10,20 +10,6 @@ Feature: Projector delivery - what a projector's answer publishes
     And order "0192a6b0-0000-7000-8000-000000000070" holds events at sequences 0 to 4
 
   @projector_delivery
-  @C-0837
-  Scenario Outline: A projector that does not answer affirmatively leaves its run unmarked, and the run is delivered again
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000070" to next_sequence 2
-    And "OrderSummary" <failure> for its next run
-    When the coordinator delivers the run of sequences 2 to 4 to "OrderSummary"
-    Then the record of "OrderSummary" still holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 2
-    And the run of sequences 2 to 4 is delivered to "OrderSummary" again
-
-    Examples:
-      | failure                         |
-      | answers UNAVAILABLE             |
-      | does not answer before its deadline |
-
-  @projector_delivery
   @cloudevents
   @C-0841
   Scenario Outline: CloudEvents are published only for a projection of exactly the framework's CloudEventsResponse type

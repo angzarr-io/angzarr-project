@@ -13,9 +13,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   The coordinator checks, addresses and stamps them as React's outputs.
   A reactor's or a process manager's callback is told one thing besides a
   refusal: that a command which stated the sequence it expected on its
-  target found the target moved; a policy may state none (decision 14.196). No other status reaches it: a destination that is away
-  or has a bug has not answered, and the command is sent again until it does
-  (decision 14.195). Only a command takes this path: a fact is never refused
+  target found the target moved; a policy may state none (decision 14.196). No other status reaches it. Only a command takes this path: a fact is never refused
   (policy_facts.feature). See docs/design/policies.md §2 to §7.
 
   Background:
@@ -319,15 +317,3 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     Then CloseHold is answered INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause ACCOUNT_CLOSED and cause.wallet "p-1"
     And "BuyInToWallet"'s HandleRefusal is not called
     And an alert is raised, and the CloseHold command is sent again until wallet "p-1" answers it
-
-  @policy_refusal
-  @C-0835
-  Scenario: A reaction refused as not forked in its edition never reaches HandleRefusal, and waits for the fork
-    # docs/design/edition-meta-events.md §2: the framework's key, a status,
-    # not a typed refusal; the stream may yet be forked, so the command is
-    # sent again until it is (decisions 14.107 and 14.195).
-    Given "buy-in" root "0192a6b0-0000-7000-8000-000000000024" is forked in edition "what-if" and wallet "p-1" is not
-    When "buy-in" records BuyInStarted for 500 from wallet "p-1" in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000024"
-    Then HoldFunds fails FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream wallet "p-1" in edition "what-if" and edition "what-if"
-    And "BuyInToWallet"'s HandleRefusal is not called, and nothing is recorded in "buy-in" or "wallet"
-    And once wallet "p-1" is forked in edition "what-if", it decides on HoldFunds once

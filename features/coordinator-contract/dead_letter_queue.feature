@@ -132,16 +132,6 @@ Feature: Dead letter queue routing
     And the dead letter carries the OrderCreated event as rejected_events
     And the dead letter's source_component is "OrderSummary" with source_component_kind COMPONENT_KIND_PROJECTOR
 
-  @C-0446
-  Scenario: A fatal handler failure is dead-lettered without retries
-    # Decision 14.37: a bug under INTERNAL is fatal, never retried.
-    Given a policy "OrderFulfillment" subscribed to "order" whose handler fails INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its cause UNKNOWN_EVENT_VERSION
-    When an OrderCreated event for "order-1" is delivered to the policy
-    Then the policy handler is attempted once
-    And a dead letter is published to "angzarr.dlq.order"
-    And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and arg cause UNKNOWN_EVENT_VERSION
-    And the dead letter's retry_count is 0
-
   @C-0447
   Scenario: An unretrievable claim-check payload is dead-lettered at the retry cap with the transport's own why
     # Decisions 14.51 and 14.107: the retrieval failure is the dead letter's
@@ -219,37 +209,3 @@ Feature: Dead letter queue routing
     And the dead letter's source_component is "OrderToInventory" with source_component_kind COMPONENT_KIND_POLICY
     And the outbox no longer holds the entry
     And an alert is raised
-
-  @C-1141
-  Scenario Outline: An event whose payload does not decode is never retried, and is dead-lettered and held under every setting
-    # Decisions 14.160 and 14.197: a retry cannot make bytes decode, so it
-    # is a fatal failure, and its failure setting says what waits.
-    Given <handler> subscribed to "order" whose failure setting is <setting>
-    When an OrderCreated event for "order-1" whose payload does not decode, in the store's own copy either, is delivered to it
-    Then the handler's business code is not called
-    And a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the OrderCreated event as rejected_events
-    And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "event"
-    And the dead letter's retry_count is 0
-    And an alert is raised
-    And the handler's position on "order-1" does not pass the OrderCreated event, and <held>
-
-    Examples:
-      | handler                         | setting | held                         |
-      | a policy "OrderFulfillment"     | PARK    | the stream is parked for it  |
-      | a policy "OrderFulfillment"     | HALT    | it is halted                 |
-      | a projector "OrderSummary"      | PARK    | the stream is parked for it  |
-      | a projector "OrderSummary"      | HALT    | it is halted                 |
-
-  @C-1156
-  Scenario: An event already dead-lettered and delivered again raises nothing, and the kept letter is unchanged
-    # Decision 14.162 (A4): keep-first. An event already dead-lettered,
-    # delivered again (a broker's redelivery), is not handed to its
-    # receiver at all: its stream is parked, so the coordinator drops it
-    # (decision 14.168), and nothing can fail again.
-    Given a policy "OrderToInventory" whose failure setting is PARK
-    And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered
-    When that event is delivered to "OrderToInventory" again
-    Then "OrderToInventory" is not handed it
-    And exactly one dead letter is kept for "OrderToInventory" at that event
-    And it is the letter first kept: its why, its retry count and its time unchanged

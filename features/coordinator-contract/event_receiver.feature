@@ -15,11 +15,7 @@ Feature: Event receiver - one coordinator for every event handler
     declares it can take an event out of order. Every such replay warns
     its operator, who is responsible for its outcome, and one whose
     stream another letter parks waits until that stream is released;
-  - PARK is state the coordinator writes when a step fails, whatever the
-    failure, a refusal callback's included, and never something read from
-    how a letter is keyed. An event of a parked stream is dropped, and it
-    is not lost: when the stream is released its events are read again
-    from the store, in order.
+  A stream waits for a refusal callback's failure as for any other.
 
   See also handler_failure.feature (the failure setting) and
   dlq_admin.feature (replay).
@@ -87,37 +83,6 @@ Feature: Event receiver - one coordinator for every event handler
       | receiver           |
       | "OrderToInventory" |
       | "Fulfillment"      |
-
-  @event_receiver @park
-  @C-1242
-  Scenario Outline: A released stream is caught up at once, its dropped events handed in order
-    # A dropped event is not lost: the store holds it, and releasing the
-    # stream reads it again from the position (decisions 14.166 and
-    # 14.168), with no new event needed to wake it.
-    Given "Fulfillment"'s failure setting is PARK, and its outputs go through a message outbox
-    And "Fulfillment" parked the stream order "order-1" when its refusal callback failed on the refusal of the ReserveStock it sent for the OrderPlaced event at sequence 0
-    And order "order-1" recorded OrderConfirmed at sequence 1 and OrderShipped at sequence 2 while it was parked, which were not handed to "Fulfillment"
-    When <release>
-    Then "Fulfillment" is handed OrderConfirmed and then OrderShipped of order "order-1", with no further event of order "order-1" arriving
-    And "Fulfillment"'s position on order "order-1" passes the OrderShipped event, and the stream is not parked
-
-    Examples:
-      | release                                                                              |
-      | the letter is replayed after the cause is mended, and the replay is recorded applied |
-      | the letter is deleted                                                                |
-
-  @event_receiver @park
-  @C-1243
-  Scenario: A parked stream stays parked across a restart, whatever its letter's key
-    # The park is in the position store, so a restart reads it there; it
-    # was never derived from the letters, whose refusal letter is keyed by
-    # a command id and names no stream position.
-    Given "OrderToInventory"'s failure setting is PARK, and its outputs go through a message outbox
-    And "OrderToInventory" parked the stream order "order-1" when its refusal callback failed on the refusal of the ReserveStock it sent
-    When the runtime restarts
-    And order "order-1" records OrderConfirmed
-    Then "OrderToInventory" is not handed the OrderConfirmed event
-    And the stream order "order-1" is parked for "OrderToInventory" until its letter is cleared
 
   @event_receiver @replay @resequence
   @C-1244

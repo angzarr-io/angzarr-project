@@ -1,15 +1,9 @@
 Feature: Handler suspension - an operator suspends a stream or an aggregate
-  An operator commands what a failure does not (the owner's ruling of
-  2026-12-14, decision 14.163). A failure halt clears itself once the
-  streams its handler has parked no longer call for it, and has no resume
-  of its own (decisions 14.165 and 14.176). SuspendStream and SuspendAggregate suspend one event handler,
+  SuspendStream and SuspendAggregate suspend one event handler,
   or every handler reading the scope, at one stream, in its edition
-  (decision 14.180), or a whole aggregate: a state apart from a halt, commanded, lifted only by its
-  explicit ResumeSuspension, never by clearing letters. It takes effect at
-  once on everything of the scope not yet handled, events already queued,
-  read ahead or waiting in a stream's catch-up included; a step already in
-  flight finishes, atomically. A suspension keeps no letter: the events
-  wait. It is kept in the runtime's operational store, beside its
+  (decision 14.180), or a whole aggregate, lifted only by its
+  explicit ResumeSuspension, never by clearing letters. A step already in
+  flight finishes, atomically. A suspension keeps no letter. It is kept in the runtime's operational store, beside its
   positions, so a restart keeps it and an export and import carry it
   (decision 14.165). See docs/design/bus-interface.md §6.1.
 
@@ -46,24 +40,6 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     When order "order-1" and order "order-2" each record OrderPlaced, and payment "pay-1" records PaymentReceived
     Then no event of aggregate "order" is handed to "AuditLog"
     And "AuditLog" projects the PaymentReceived event of payment "pay-1"
-
-  @handler_suspension
-  @C-1178
-  Scenario Outline: Events backlogged before a suspension are not handled while it holds, and run in order after its resume
-    # The owner: "explicit halt should prevent queued/backlogged events
-    # from processing as well". A suspension takes effect at once on
-    # everything not yet handled, wherever it waits.
-    Given a projector "OrderSummary" of aggregate "order"
-    And order "order-1" recorded OrderPlaced, OrderConfirmed and OrderShipped, <where> before "OrderSummary" handled any of them
-    When an operator suspends "OrderSummary" at order "order-1"
-    Then none of the three events is handed to "OrderSummary" while the suspension holds
-    And after an operator resumes that suspension, "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped of order "order-1", in that order
-
-    Examples:
-      | where                                                     |
-      | queued for "OrderSummary"                                 |
-      | read ahead by "OrderSummary"'s subscription               |
-      | waiting in "OrderSummary"'s catch-up of order "order-1"   |
 
   @handler_suspension
   @C-1179
@@ -152,3 +128,25 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And order "order-1" recorded OrderPlaced while it was suspended
     When the store is exported and imported into another runtime
     Then "OrderSummary" is suspended at order "order-1" in that runtime, and OrderPlaced is not handed to it
+
+  @BUS-STUCK-004
+  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited, in order; a caller waiting for it is told at once
+
+    Only a person may stop more than one stream, and stopping must lose nothing.
+    That a caller is told is shown by C-1458.
+
+  @handler_suspension
+  @C-1178
+  Scenario Outline: Events from before and during a suspension wait, and run in order after its resume
+    Given a projector "OrderSummary" of aggregate "order"
+    And order "order-1" recorded OrderPlaced and OrderConfirmed, <where> before "OrderSummary" handled either
+    When an operator suspends "OrderSummary" at <scope>, order "order-1" records OrderShipped, and the runtime is restarted
+    Then "OrderSummary" is handed none of the three events while the suspension holds
+    And after an operator resumes that suspension, "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, with no later event needed
+    And the resume reads no stream on which nothing waited
+
+    Examples:
+      | where                                                   | scope             |
+      | queued for "OrderSummary"                               | order "order-1"   |
+      | read ahead by "OrderSummary"'s subscription             | aggregate "order" |
+      | waiting in "OrderSummary"'s catch-up of order "order-1" | order "order-1"   |

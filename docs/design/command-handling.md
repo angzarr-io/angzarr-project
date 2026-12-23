@@ -106,9 +106,7 @@ four (decision 14.37):
               Never retried by the step that met it; alerted and
               dead-lettered at once. An event that does not decode is a
               handler's failure like any other, held under its failure
-              setting (decision 14.197). A destination's fatal bug,
-              answered to an event handler's command or fact, is
-              different: the message waits for it to be mended (below).
+              setting (decision 14.197).
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
@@ -148,21 +146,20 @@ with exponential backoff and jitter to at most 120 seconds, the one
 backoff curve of [bus-interface.md](bus-interface.md) §2.2. What waits
 meanwhile is the composition's: sent directly, the event that caused it;
 through a message outbox, the later messages to the same destination
-stream ([policies.md](policies.md) §5). An alert is raised once, when the
-wait begins, and the handler is DEGRADED until it ends
+stream ([policies.md](policies.md) §5). The alerts are BUS-STUCK-003's, and
+the handler is DEGRADED until the wait ends
 ([bus-interface.md](bus-interface.md) §2.3).
 
 ```text
   May pass, so it     the destination cannot be reached (UNAVAILABLE,
   is sent again       DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
-                      other retryable statuses); the destination's own
-                      bug (INTERNAL,
-                      UNKNOWN or DATA_LOSS under any key but the
-                      message's own badness below), which a new build of
-                      it may mend; a lost race at the race re-run cap
+                      other retryable statuses); a lost race at the race re-run cap
                       (§4); a stream not forked in the edition
                       (ANGZARR_REASON_EDITION_NOT_FORKED), which may yet
                       be.
+  The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
+  bug                 the message's own badness below: not sent again;
+                      its letter waits for a person (BUS-STUCK-002).
   An answer, final    applied or duplicate; refused, or the target moved
                       (policies.md §3).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
@@ -180,10 +177,7 @@ wait begins, and the handler is DEGRADED until it ends
 
 **A message that makes its target write more than its store takes**
 (ANGZARR_REASON_WRITE_TOO_LARGE; [health.md](health.md) §5; decision 14.207)
-meets a bug of the destination's like any other: the target does not retry the
-write by itself, the message is sent again, and the sender's stream waits
-until a new build of the target mends it. The cost: the target decides again,
-for nothing, at each attempt.
+meets a bug of the destination's like any other.
 
 **A host may set a time limit** for what its handlers retry, their own steps
 and their messages alike, in seconds, beside the retry policy, never a wire
@@ -216,7 +210,7 @@ is an error, reported by an alert, a letter, a log and the readiness
 ([bus-interface.md](bus-interface.md) §2.3). The systems and people who
 watch those react, and may take steps angzarr does not (page someone,
 restart or replace a service). Monitoring them is part of running
-angzarr: with no time limit a waiting message says so once, and waits.
+angzarr.
 
 A command or fact its destination rejects because the message itself is bad,
 as malformed (INVALID_ARGUMENT), as one no handler takes (INTERNAL

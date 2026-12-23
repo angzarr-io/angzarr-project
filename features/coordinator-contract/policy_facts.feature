@@ -16,12 +16,8 @@ Feature: Policy facts - a policy emits what its destination declares
   provenance is produced (the trigger, the policy, the causation depth) and
   its correlation the trigger's. A fact cannot be refused. One that cannot
   be recorded is answered a status, and is sent again, with growing delays,
-  until it is recorded, whatever the cause (decision 14.195): the
-  destination's own bug, an unreachable destination, a lost race, a stream
-  not forked in the edition. One alert says that it waits, and the policy is
-  degraded meanwhile. Only a time limit the policy's host sets, in seconds,
-  gives it up: it is then dead-lettered as rejected_fact and alerted, and
-  the policy goes on; redriven, it is recorded. A fact answered
+  until it is recorded, unless the destination has a bug (BUS-STUCK-002). A
+  fact answered
   ANGZARR_REASON_EDITION_ENDED is logged and skipped (the owner's ruling
   Q4, 2026-12-09; edition_forks.feature).
   A fact Record rejects as malformed is not a failure to retry but the
@@ -58,19 +54,6 @@ Feature: Policy facts - a policy emits what its destination declares
     And "inventory" "inv-7" records the RecordStockHoldRequest fact
     And the ReserveStock command's command_id is the reaction id of that OrderPlaced event, the policy "OrderToInventory" and index 0
     And the fact's fact_id is the reaction id of that OrderPlaced event, the policy "OrderToInventory" and index 1
-
-  @policy_facts
-  @C-0977
-  Scenario: A policy's fact its destination cannot be reached for is sent again with backoff, holding the policy's source stream
-    # Sent directly, the position waits on the fact, so what the policy
-    # sends for later events of the stream arrives after it (decisions
-    # 14.194 and 14.195).
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7", its outputs sent directly
-    And "inventory"'s business process answers the RecordStockHoldRequest fact UNAVAILABLE
-    When an OrderPlaced event is recorded for order "order-1"
-    Then the policy sends the RecordStockHoldRequest fact again, with growing delays, and one alert says that it waits
-    And no dead letter is written for it
-    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event meanwhile, and other orders' events are handed to it
 
   @policy_facts @fact_stall
   @C-1095
@@ -133,18 +116,6 @@ Feature: Policy facts - a policy emits what its destination declares
       | "inventory"'s business process cannot be reached                                 | the retryable key it was answered  |
       | every write of the RecordStockHoldRequest fact loses its race until the race cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED |
       | "inventory" "inv-7" is not forked in the trigger's edition                       | ANGZARR_REASON_EDITION_NOT_FORKED  |
-
-  @policy_facts @fact_stall
-  @C-1099
-  Scenario: An outage heals by itself, with no dead letter
-    # Decision 14.195: however long it lasts, nothing is lost and nobody
-    # has to send anything again.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7", with no time limit set
-    And "inventory"'s business process cannot be reached for two days
-    When an OrderPlaced event is recorded for order "order-1"
-    Then "inventory" "inv-7" records the RecordStockHoldRequest fact once, after the outage
-    And no dead letter is written for it, and one alert was raised
-    And the policy "OrderToInventory"'s position on order "order-1" passes the OrderPlaced event once the fact is recorded
 
   @policy_facts
   @C-1068
