@@ -380,8 +380,9 @@ cap, and any other failure is dead-lettered and alerted (§3); a refusal is
 dead-lettered as its typed refusal (AngzarrDeadLetter's refusal arm;
 decisions 14.47 and 14.101). A caller that needs the outcome uses Handle,
 or follows the command's correlation_id (EventStreamService.Subscribe,
-CorrelationFrom; [queries-and-subscriptions.md](queries-and-subscriptions.md)
-§5).
+CorrelationFrom), subscribing before it sends the command, since a
+subscription is sent nothing from before it opened
+([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
 
 HandleSync (SIMPLE). As Handle, and also waits for the projectors the
 request names (each through its ProjectorCoordinatorService HandleSync) to

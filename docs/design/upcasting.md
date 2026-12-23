@@ -126,7 +126,10 @@ rule that fails (an error status from Upcast, or an answer whose
 keys are not exactly the requested pages' sequences, or no_sequence for a
 lone payload; §6; or a payload of a type its rules do not produce; §8)
 is a rule bug, the upcaster's: a bug in decision 14.37's sense, with no
-key of its own.
+key of its own. On a subscription either costs the stream alone: the
+subscriber is sent the stream's cover and next_sequence with no pages, and the
+connection stays (decision 14.202;
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
 
 ## 6. The request and the answer
 

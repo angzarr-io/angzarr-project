@@ -271,6 +271,6 @@ Not gaps, listed so they aren't rediscovered as missing:
   sent.
 - **Inbox:** deduplication on arrival, by command or fact id.
 - **Read-your-writes:** a call can wait for the projections it names (`HandleSync`).
-- **Catch-up subscriptions:** `EventStreamService.Subscribe`.
+- **Live subscriptions:** `EventStreamService.Subscribe`, what commits from the moment it is open; history is `GetEvents`.
 - **Projection rebuilds:** `Purge` and resume by position.
 - **Compensation:** the refusal path, as described above.

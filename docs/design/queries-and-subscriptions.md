@@ -1,11 +1,10 @@
 # Queries and subscriptions
 
-**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106 and 14.166). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `CorrelationQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `CorrelationFrom`, `StreamCursor`).
+**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106, 14.166 and 14.202, a subscription live only). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `CorrelationQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `CorrelationFrom`, `AggregateFrom`).
 
-How events are read back: EventQueryService for queries, and
-EventStreamService for live events with catch-up. Use GetEvents for bulk
-reads and EventStreamService.Subscribe for live events, with catch-up
-from a resume point.
+How events are read back: EventQueryService for what is stored, and
+EventStreamService for what commits from now on. History is GetEvents';
+EventStreamService.Subscribe sends none of it (§5).
 
 ## 1. EventQueryService
 
@@ -143,36 +142,53 @@ input (E, part included). So the chain E -> the inputs a handler sent for
 it -> their events is read from the events alone. Refused commands leave
 no events, so they do not appear.
 
-## 5. EventStreamService.Subscribe: catch-up, then live
+## 5. EventStreamService.Subscribe: live only
 
-EventStreamService streams events to subscribers, catch-up then live
-(decision 14.105).
+Subscribe opens a connection and does nothing else (decision 14.202). It takes
+one target (SubscribeRequest.target): one stream, every stream of one
+correlation, or every stream of one aggregate (decision 14.128). From the
+moment it is open, the subscriber is sent what commits in that target and what
+it may see, each answer an EventBook of one stream's pages, as they commit. In
+all three forms nothing committed before is sent, no stream is listed, and the
+request names no place to start from: no sequence, no list of positions. Why:
+sending every stream's missed events to each caller that connects is load at
+the worst moment, when everything reconnects at once.
 
-Subscribe subscribes to one target (SubscribeRequest.target): one stream,
-every stream of one correlation, or every stream of one aggregate (decision
-14.128). Each answer is an EventBook of one stream's pages. The server first
-delivers every page the target holds from the subscriber's resume point,
-inclusive (catch-up; decision 14.106), then every page committed after, as it
-commits (live), with no gap and no duplicate between the two, so a subscriber
-that queried first loses nothing to the race between its query and its
-subscription.
+**The consequence.** A stream whose last event was committed while nobody was
+connected waits: for its next event, or for management's backfill (an
+operator's catch-up, [readiness-admin.md](readiness-admin.md) §6, or a
+republish, [admin.md](admin.md) §5). Nothing tells a subscriber on connecting
+that it missed one. The system is eventually consistent, and this is the
+accepted cost.
 
-**A purged stream** is told at the place its purge has in it (decision
-14.191). What is left of it is one StreamClosed, stored at sequence 0; to a
-subscriber whose resume point in the stream is at or below the sequence of the
-purge event it records (`StreamClosed.purge_event`), it is delivered as the
-page at that sequence, the events between being erased and no gap. So a
-receiver that was away for the purge is still handed it. A resume point past
-it is owed nothing. This is a stream's or an aggregate's subscriber: a purge
-carries its own correlation, so one subscribed to another correlation is not
-told of it.
+**History is GetEvents'.** A subscriber that needs what came before joins the
+two itself, and the order is what leaves no gap: it subscribes first, and
+reads once the subscription is open, which the server says by answering the
+call's response headers. An event committed before the read ends is then in the
+read, on the subscription, or in both, and each page's cover and sequence say
+which it already holds. Reading first would lose what commits between the two.
+A subscriber that sees a sequence past the next one it expects reads what lies
+between the same way.
 
 Order is per stream only: a stream's pages arrive in sequence order; pages of
 different streams arrive in no defined order. There is no cross-stream order
-and no store-wide position: a resume point is one sequence per stream, the
-next one to deliver, inclusive, as SequenceRange.lower
-(StreamFrom.from_sequence, CorrelationFrom.seen, AggregateFrom.seen; decision
-14.106).
+and no store-wide position.
+
+**An event that cannot be upcast** ([upcasting.md](upcasting.md) §5) costs the
+connection nothing. In place of the book that would hold it, the subscriber is
+sent a book of the stream's cover and `next_sequence`, one past the last event
+it stands for, with no pages, and the connection stays: that one stream has
+more than can be shown, and every other goes on. Every subscriber accepts such
+a book. An event receiver takes it as word of the event, reads the stream from
+its position, and is held on that stream alone by the read's failure
+([bus-interface.md](bus-interface.md) §16.10). A store that cannot be read at
+all ends the call.
+
+**A purge** is told as it commits, as any event is, at the sequence it took
+(`StreamClosed.purge_event`; decision 14.191). A subscriber away for it is not
+told on connecting; GetEvents answers the StreamClosed that is left. A purge
+carries its own correlation, so one subscribed to another correlation is not
+told of it.
 
 Subscribe is the broker-free path to live events, and the browser's
 (decision 14.134; [cross-process-delivery.md](cross-process-delivery.md)).
@@ -180,75 +196,50 @@ It carries events only: no presence, and no credit protocol beyond the
 transport's own flow control (HTTP/2's). The server holds a bounded number
 of books unsent for each subscriber and never waits for one: a subscriber
 that stops reading until that bound fills is dropped, the call ending
-RESOURCE_EXHAUSTED `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`, and it
-subscribes again from its own cursors, losing nothing.
+RESOURCE_EXHAUSTED `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`. It may subscribe
+again, and is sent what commits from then on; what it missed is GetEvents'.
 
 Refusals: a target that is unset, a cover with no aggregate or a root that
 is not 16 bytes, a correlation_id unset or not 16 bytes, or an aggregate
 target naming no aggregate, is INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
-EventQueryService).
+EventQueryService). A target naming a root the caller may not see is
+PERMISSION_DENIED (decision 14.143). A correlation or an aggregate names no
+root, so it is not refused for one: the streams the caller may not see are not
+sent.
 
 REST: Server-Sent Events (SSE). A stream subscription is GET
-/v1/stream/{aggregate}/{root}, with from_sequence and cover.edition as
-query parameters. A correlation subscription is POST
-/v1/stream/correlations/{correlation_id}, the request its body, since
-its resume point (seen) is a list of messages, which a query string
-cannot carry; an aggregate subscription likewise is POST
-/v1/stream/aggregates/{aggregate}. A browser's EventSource opens GET only, so a browser
-subscribes to a correlation with a fetch-based SSE reader (decision
+/v1/stream/{aggregate}/{root}, with cover.edition as a query parameter. A
+correlation subscription is POST /v1/stream/correlations/{correlation_id}, the
+request its body, and an aggregate subscription likewise is POST
+/v1/stream/aggregates/{aggregate}. A browser's EventSource opens GET only, so
+a browser subscribes to either with a fetch-based SSE reader (decision
 14.106: accepted). Path segments that are UUIDs take the UUID's
 bytes field, so HTTP transcoding takes them as base64 (URL-safe), not as
 canonical UUID text (the accepted cost of UUID-typed ids;
 [identity-and-streams.md](identity-and-streams.md) §2).
 
-## 6. Resume points
+## 6. What each target covers
 
-One stream (StreamFrom): every page of the stream with a sequence at or
-above from_sequence, then live. The stream's timeline is cover.edition,
-read as EventQueryService reads it. A subscriber that reconnects sets
-from_sequence to the last sequence it received + 1. from_sequence is the
-first sequence to deliver, inclusive, as SequenceRange.lower: 0 is the
-stream's start.
+One stream (StreamFrom): what commits to it on the timeline cover.edition
+names. A stream not yet forked into that edition reads as main there (§2), so
+main's commits are sent until it is forked. Nothing its parent commits after
+the fork is on its timeline.
 
-One correlation (CorrelationFrom): every page whose
-EventMeta.correlation_id is correlation_id, in every aggregate, from each
-listed stream's cursor (inclusive), and from the start of any stream not
-listed; then live. correlation_id is required. CorrelationFrom.edition is
-the timeline, as CorrelationQuery.edition: unset = main; a set name must
-be non-empty and a known edition, and each stream is read as the edition
-reads it.
+One correlation (CorrelationFrom): every page committed whose
+EventMeta.correlation_id is correlation_id, in every aggregate. correlation_id
+is required. CorrelationFrom.edition is the timeline, as
+CorrelationQuery.edition: unset = main; a set name must be non-empty and a
+known edition.
 
 One aggregate (AggregateFrom), every edition (no `edition` set;
-decision 14.142): every page of the aggregate's streams in main and in
-every named edition, including editions forked after the subscription
-opened, from each listed stream's cursor and from the start of any
-stream not listed; then live. Each book's cover names its edition. A
-main stream delivers its pages; an edition's stream delivers its own
-pages only, from its EditionCreated (its fork point) on, since the pages
-below the fork point are its parent's, delivered under the parent's
-cover. The coordinator starts delivering an edition's stream when it
-records or sees that stream's EditionCreated: catch-up of the new stream
-from its fork point, then live, with no gap. aggregate is required, and
-each cursor's cover is of that aggregate, in any edition (else
-INVALID_ARGUMENT).
+decision 14.142): every page committed to the aggregate's streams in main and
+in every named edition, including editions forked after the subscription
+opened, whose EditionCreated is the first page sent of each. Each book's cover
+names its edition, so a page is sent once, under the edition it committed in.
+aggregate is required.
 
-One aggregate, one edition (AggregateFrom.edition set): every page of the
-aggregate's streams on that edition's timeline (OneEdition.name; unset is
-main, a set name must be non-empty and a known edition), from each listed
-stream's cursor and from the start of any stream not listed; then live.
-In a named edition only the streams forked into it are delivered, each
-read as the edition reads it: from the start, the subscription reads the
-stream's EditionCreated for its fork point and parent, walks back through
-its ancestor editions, and delivers each ancestor's pages up to the next
-fork point, then the edition's own; every book's cover names the
-subscribed edition. Each cursor's cover is of that aggregate and that
-edition (else INVALID_ARGUMENT).
-
-Building seen: for each EventBook received, the subscriber keeps its cover and its last page's sequence + 1, the highest per cover. On
-reconnect, seen is one StreamCursor per stream it kept. A stream it has
-never received from is simply not listed. seen holds at most one cursor
-per stream (two of one stream is INVALID_ARGUMENT); each cover's edition
-is the subscription's, but for an every-edition aggregate subscription,
-whose cursors may be of any edition. A
-StreamCursor's next_sequence is the next sequence to deliver of that
-stream, inclusive: the last sequence the subscriber received + 1.
+One aggregate, one edition (AggregateFrom.edition set): every page committed
+to the aggregate's streams in that edition (OneEdition.name; unset is main, a
+set name must be non-empty and a known edition). In a named edition only the
+streams forked into it are sent, from their EditionCreated where that commits
+after the subscription opened; what its ancestor editions commit is not.

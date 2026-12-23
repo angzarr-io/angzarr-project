@@ -106,12 +106,41 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up @remote_source
   @C-1451
   Scenario: A handler in another process is fed as a local one is, from its own position
-    # Decision 14.186: one feed path, so a remote handler misses nothing
-    # and repeats nothing for the same reasons a local one does.
+    # Decision 14.186: one feed path, so an arriving event has a remote
+    # handler catch its stream up, in order, as it has a local one.
     Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
     And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
     When its stream is lost and restored, and the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" is recorded
     Then "OrderArchive" is handed the events at sequences 3 to 5 of order "0192a6b0-0000-7000-8000-000000000090", each exactly once, in sequence order
+
+  @catch_up @remote_source
+  @C-1518
+  Scenario Outline: A handler in another process is told nothing, on connecting, of what was committed while it was away
+    # Decision 14.202: a stream that is opened sends what commits from then
+    # on. What stopped meanwhile waits for its next event, or an operator.
+    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
+    And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 4, its event at sequence 4 committed while the stream was lost
+    When the stream is restored
+    Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive"
+    When <later>
+    Then "OrderArchive" is handed the events of order "0192a6b0-0000-7000-8000-000000000090" from sequence 4 on, in sequence order
+
+    Examples:
+      | later                                                                                    |
+      | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5              |
+      | an operator asks for "OrderArchive" to be caught up on that order                         |
+
+  @catch_up @remote_source
+  @C-1519
+  Scenario: An event that cannot be upcast holds one stream of a handler in another process
+    # Decision 14.202: the event fails, so its stream waits. The connection
+    # and every other stream are not its failure's to stop.
+    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
+    And an event of order "0192a6b0-0000-7000-8000-000000000090" cannot be upcast where it is held
+    When that event is committed, and then an event of order "0192a6b0-0000-7000-8000-000000000091"
+    Then "OrderArchive" is handed the event of order "0192a6b0-0000-7000-8000-000000000091"
+    And it is held on order "0192a6b0-0000-7000-8000-000000000090", at that event
+    And its connection to the coordinator was not dropped
 
   @catch_up @remote_source
   @C-1452
@@ -120,6 +149,28 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When a process manager "Fulfillment" handling events of aggregate "order" is registered
     Then the registration is refused INTERNAL ANGZARR_REASON_REMOTE_SOURCE, naming "Fulfillment" and "order"
     And nothing is registered
+
+  # ---------------------------------------------------------------
+  # A handler's records are its own (event-receivers.md §1)
+  # ---------------------------------------------------------------
+
+  @catch_up
+  @C-1520
+  Scenario Outline: An import takes a handler's records as they are
+    # Decision 14.202: a position names a stream that may be in another
+    # store, or gone, so nothing holds it to the events or editions there.
+    Given an export holding <record> of "OrderSummary" on order "0192a6b0-0000-7000-8000-000000000092"
+    And the store it is imported into holds <held>
+    When the export is imported
+    Then the import succeeds
+    And the record of "OrderSummary" on order "0192a6b0-0000-7000-8000-000000000092" is as it was exported
+
+    Examples:
+      | record                       | held                                      |
+      | a position at sequence 7     | no event of that order                    |
+      | a position at sequence 7     | that order's events at sequences 0 to 2   |
+      | a waiting mark               | no event of that order                    |
+      | a position in edition "gone" | no edition "gone"                         |
 
   # ---------------------------------------------------------------
   # The waiting mark: what a start goes on with

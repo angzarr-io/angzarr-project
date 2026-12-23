@@ -365,7 +365,11 @@ message EventBook {
   Cover cover = 1;
   Snapshot snapshot = 2; // The starting state a delivery offers, when one is valid (docs/design/snapshots.md §3)
   repeated EventPage pages = 3;
-  Sequence next_sequence = 4; // Computed on load, never stored: (last page seq OR snapshot seq if no pages) + 1
+  // Computed on load, never stored: (last page seq OR snapshot seq if no
+  // pages) + 1. In a subscription's book with neither, one past the events
+  // it stands for, which cannot be upcast
+  // (docs/design/queries-and-subscriptions.md §5).
+  Sequence next_sequence = 4;
 }
 // endregion
 

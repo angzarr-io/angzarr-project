@@ -5851,6 +5851,8 @@ the month, so these protos are live).
 - **`GetAggregateRoots` is `ListStreams`**, route `/v1/query/streams`: it
   lists every stream (domain, edition, root), not only aggregates'.
 
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** `Subscribe` is live only: no `after_sequence`, no `seen`, no catch-up.
+
 **14.106 DLQ admin answers plain results; subscriptions start at
 an inclusive sequence.** The owner's review round 9, 2026-11-02.
 - **DlqAdminService returns plain results.** `ListDeadLetters` answers
@@ -5906,6 +5908,8 @@ an inclusive sequence.** The owner's review round 9, 2026-11-02.
 > **Amended by 14.129 (ruled 2026-12-09):** editions END, never deleted: `EditionEnded` is written into each fork, and the admin RPC is `EndEdition`.
 
 > **Amended (the owner's rulings, 2026-12-18):** every admin call answers the spec's messages, angzarr-embedded's internal admin API included, so `DlqAdminService`'s messages carry all the API answers. `DeadLetterReplay.why` gains the arm `google.protobuf.Any transport = 9`, the letter's why's transport arm (14.107): a failed replay's why is the why of the letter it raised again, which may be a transport's. `StoredDeadLetter` gains `root = 13` (`io.angzarr.v1.UUID`, the stream's root beside `aggregate`), `optional uint64 sequence = 14` (the event the letter is about; unset for a letter about an input, which its payload's `command_id` or `fact_id` places) and `parks = 15` (`io.angzarr.v1.Cover`, the stream the letter parks while it is in that stream's park mark; unset when it parks none; 14.168). Why: an embedded admin answering Rust copies of these messages (a replay whose why had no arm in the spec, a kept letter carrying its root, place and park the spec did not) is a second wire, which the rule that every binary communication is gRPC in the spec forbids; the copies are deleted. A release's catch-up is no part of an answer: the release runs, and what it hands is the handler's, not the call's. Consequences: `dlq_admin.proto`, additive; `dlq-admin.md` §2 and §4. No scenario added, rewritten or retired.
+
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** a subscription has no start: `from_sequence`, `seen` and `StreamCursor` are gone.
 
 **14.107 Explicit forks only; deletion by enumeration; one why
 for a transport; minimal envelopes.** The owner's review round 10,
@@ -6631,6 +6635,8 @@ The owner's ruling A23, 2026-12-09. Amends 14.105 and 14.106.
 
 > **Amended by 14.166 (ruled 2026-12-16):** the coordinator runs no catch-up pass at a start, a serve or a reconnect: an event receiver catches a stream up when an event of it arrives, reading it from its position first (`bus-interface.md` §16.4's fill). `ListStreams` answers each stream's head (`StreamHead`), for the coordinator's diagnostic of behind streams and its catch-up on request (`ReadinessAdminService.ListBehindStreams` and `CatchUp`), never for a start.
 
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** `Subscribe` catches nothing up: it is sent what commits once it is open, and no stream is listed for it.
+
 **14.129 Editions end; they are never deleted.** The owner's rulings A25
 and B3, 2026-12-09. Amends 14.107 (deletion by enumeration, `EditionDeleted`
 deleted).
@@ -6762,6 +6768,8 @@ The owner's rulings C1-C7, 2026-12-09. Supersedes 14.116 and 14.117.
   run `nats-server`, so ctxloom uses the NATS default.
 
 > **Note by 14.167 (ruled 2026-12-16):** angzarr's one liveness API is `liveness.md`, its application-level heartbeat one of its mechanisms (a lease renewed by its holder and expired by its watcher). Presence where NATS is the bus stays NATS KV's TTL, a broker's own lease, not that mechanism; presence and admin registrations stay out of events.
+
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** `Subscribe` is live only; history is `GetEvents`'.
 
 **14.135 The in-process bus is parked; embedded's bus is NATS.** The
 owner's later ruling, 2026-12-09. Amends 14.134's "the in-process bus
@@ -6956,10 +6964,14 @@ editions.** The owner's rulings R4 and its addendum, 2026-12-10. Amends
   (C-1082, C-1083, C-1084). `queries-and-subscriptions.md` §6,
   `edition-meta-events.md` §1 and §5.
 
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** an aggregate or an edition is followed live only: an edition's stream is sent from its EditionCreated where that commits after the subscription opened, and no ancestor is walked.
+
 **14.143 A denied caller is PERMISSION_DENIED.** The owner's ruling R5,
 2026-12-10. EndEdition and ListStreams answer a caller not allowed the
 call PERMISSION_DENIED, as every other denial; ListStreams never answers a
 denied caller an empty list (C-1085, C-1086).
+
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** a subscription names no stream but its one target; a root the caller may not see is still refused, and a wider target leaves out what the caller may not see.
 
 **14.144 An ended edition's stream may be purged.** The owner's ruling R6,
 2026-12-10. In the build variants with purge, an ended edition's stream is
@@ -11331,6 +11343,8 @@ the bus.
 
 > **Amended by 14.198 (the owner's rulings, 2026-12-22 and 2026-12-23):** a handler in another process is attached to the one bus, over gRPC or a broker, and has no path of its own.
 
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** a hub fed by another coordinator's `Subscribe` names no position on connecting and is told nothing it missed; it reads a stream when that stream's event arrives.
+
 **14.187 An output of a type its sender does not know goes where its Cover
 says.** The owner's choice, 2026-12-22. Amends 14.179.
 - **The rule.** Where the payload type has no declaration in the sender's
@@ -11488,6 +11502,8 @@ rulings, 2026-12-22. Replaces 14.185; amends 14.68, 14.168, 14.174, 14.177,
   rewritten; C-1330, C-1343, C-1345 and C-1346 retired.
 
 > **Amended by 14.194 (the owner's rulings, 2026-12-22 and 2026-12-23):** a purge's unsent messages exist only where a message outbox is composed.
+
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** a subscriber away for a purge is not told of it on connecting; C-1515 is retired.
 
 **14.192 A stream editions were forked from is not purged while they
 exist.** The owner's ruling, 2026-12-22: "refuse loudly while editions
@@ -11734,6 +11750,8 @@ amends 14.161 and 14.186.
   wire change. Scenarios C-1474 to C-1476 added; C-1171, C-1184, C-1190,
   C-1195, C-1213, C-1221, C-1229, C-1265 and C-1266 rewritten; C-1147, C-1148, C-1208 and C-1267 to C-1273 retired.
 
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** a component attached over gRPC states no positions when it attaches; it is sent what commits from then on.
+
 **14.199 A stream that waits is marked; a start reads only the marks.** The
 owner's rulings, 2026-12-22 and 2026-12-23. Replaces the change feed and
 cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
@@ -11773,6 +11791,8 @@ cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165, 14.171 and 14.176.
   Scenarios C-1477 to C-1481, C-1500, C-1504 to C-1506, C-1508, C-1510 to
   C-1512 and C-1515 added; C-1138, C-1139, C-1172, C-1193, C-1196, C-1206,
   C-1277 and C-1279 rewritten; C-1262 to C-1264 retired.
+
+> **Amended by 14.202 (the owner's rulings, 2026-12-23):** what an outage cannot lose is a stream the publisher has tried; and a purged stream's subscriber that was away is not told on connecting.
 
 **14.200 A full disk is found mended by a small test write; three reason
 keys.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.164 and
@@ -11831,3 +11851,53 @@ owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.172, 14.181 and
   `projectors.md` §7, `readiness-admin.md`, `reactors.md` §6,
   `snapshots.md`, `event-receivers.md`, `bus-interface.md` §7, `FUTURE.md`.
   No wire change. Scenarios C-1482 and C-1501 added; C-1281 rewritten.
+
+**14.202 A subscription is live only; a handler's records are checked against
+nothing.** The owner's rulings, 2026-12-23. Amends 14.105, 14.106, 14.128,
+14.134, 14.142, 14.143, 14.186, 14.191, 14.198 and 14.199.
+- **Connecting replays nothing.** "connects by connecting, listening to
+  incoming events. it rebuilds missing state by catching up on the fly with
+  its backfill mechanism. It may also backfill via admin mgmt, but we do *not*
+  swamp the event system by asking for every root by position preemptively.
+  this is an *eventually consistent* system." And: "we don't do the full
+  replay. that's stupid, load and reliability wise. the catch up will lead to
+  load and crashes like that".
+- **All three forms alike**, a stream, a correlation and an aggregate: "none,
+  connection opens the connection. it doesn't have ohter unsolicited effects.
+  eventual consistency or external administration will replay". No sequence to
+  start from, no list of positions, no history, no listing of streams.
+- **The consequence, accepted.** A stream whose last event was committed while
+  nobody was connected waits for its next event, or for management's
+  backfill. A subscriber that needs history reads `GetEvents`; it subscribes
+  first and reads after, which leaves no gap. It knows the subscription is
+  open by the call's response headers (the writer's words for when, not a
+  ruling).
+- **An event that cannot be upcast** fails that event and holds its stream
+  only: "why does it drop the whole connection versus failing the event,
+  which halts the event and stream only?" The subscriber is sent the stream's
+  cover and `next_sequence` with no pages, every subscriber accepts such a
+  book, and the connection stays. A store that cannot be read at all ends the
+  call.
+- **A record is checked against nothing.** "the position is an entirely
+  different store and concept. it references (thought can't fk reference
+  across databases) to store position". No store checks a handler's positions,
+  marks or kept state against its events or editions, in any configuration,
+  imports included.
+- **NATS stands as it is** (chosen): a new or forgotten consumer takes in
+  everything NATS still holds. The broker delivering its own mail is not a
+  replay asked for.
+- Not a start from the subscriber's own positions, because every subscriber
+  that reconnects would ask for every stream at once.
+- Cost: the wait above; and a subscriber joins history to live events itself.
+- Consequences in the spec: `queries-and-subscriptions.md` §5 and §6,
+  `cross-process-delivery.md` §5, `bus-interface.md` §8 and §16.10,
+  `event-receivers.md` §1, `upcasting.md` §5, `command-handling.md` §10,
+  `reason-keys.md` §12.4, `FUTURE.md`, the site's pitch, architecture and
+  projector pages.
+  Wire: `StreamFrom.from_sequence` (2), `CorrelationFrom.seen` (2) and
+  `AggregateFrom.seen` (2) are removed, their numbers and names reserved.
+  `StreamCursor` is used by nothing and stays until the protos' baseline next
+  moves, since deleting a message of the baseline is a break. Scenarios
+  C-1516 to C-1520 added; C-0822, C-0824 to C-0827, C-0829, C-0830, C-0953,
+  C-0955, C-0956, C-1081 and C-1082 rewritten; C-0823, C-0828, C-0954 and
+  C-1515 retired.

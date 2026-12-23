@@ -1312,9 +1312,10 @@ this key, and alerted (C-0447). (Decisions 14.51 and 14.107.)
 EventStreamService.Subscribe ([queries-and-subscriptions.md](queries-and-subscriptions.md)
 §5): the subscriber stopped reading, so the books the server holds unsent
 for it filled and it was dropped. No args. The call ends
-RESOURCE_EXHAUSTED. Class: by its status. The drop is lossless: the
-subscriber subscribes again from its own cursors. Not a dead letter's
-reason: nothing is queued for a subscriber. (Decision 14.134.)
+RESOURCE_EXHAUSTED. Class: by its status. The subscriber may subscribe again,
+and is sent what commits from then on; what it missed is GetEvents'. Not a
+dead letter's reason: nothing is queued for a subscriber. (Decisions 14.134
+and 14.202.)
 
 ### 12.5 `DISTRIBUTED_REASON_ADMIN_TARGET_MISSING`
 

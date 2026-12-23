@@ -41,6 +41,13 @@ written in the step's one write (step 7, §2), a projector's after its answer,
 in its coordinator's store (decision 14.97). An export carries the records and
 an import restores them, both marks included.
 
+**A record is checked against nothing** (decision 14.202). A position, a mark
+and a reactor's kept state refer to a stream; the stream may be in another
+store. So no store, in any configuration, refuses or changes one because its
+own events or editions disagree: not when it is written, not when the store is
+opened, and not at an import. One that names a stream the store does not hold
+is kept as it is.
+
 A projector that keeps its own position (ProjectorDecl.keeps_position;
 [projectors.md](projectors.md) §7; decision 14.172) has no position in the
 store: its record holds its marks alone, and its position is what it answers

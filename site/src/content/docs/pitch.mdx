@@ -357,7 +357,7 @@ No mode waits for reactions. There are no synchronous cascades across aggregates
 
 ### Observing Effects: the Event Stream
 
-To observe what a command sets off downstream rather than wait for it, subscribe to the command's `correlation_id`: the subscription catches up from its resume point, then goes live, with no gap and no duplicate (`docs/design/queries-and-subscriptions.md` §5):
+To observe what a command sets off downstream rather than wait for it, subscribe to its `correlation_id` before sending the command: the subscription is live only, sent what commits from the moment it is open (`docs/design/queries-and-subscriptions.md` §5):
 
 ```protobuf file=proto/io/angzarr/transport/distributed/v1/stream.proto region=event_stream_service
 ```
@@ -407,7 +407,7 @@ message Query {
 }
 ```
 
-Streaming responses handle large event histories efficiently. Catch-up subscriptions are `EventStreamService.Subscribe`: historical pages from a resume point, then live, per stream.
+Streaming responses handle large event histories efficiently. Live events are `EventStreamService.Subscribe`: what commits from the moment the subscription is open, and no history.
 
 ---
 

@@ -4,10 +4,10 @@
 decision 14.171 for the bus that feeds everything and its typed port; decision
 14.198 for the one way of running and its two configurations; decisions 14.158
 and 14.199 for publishing; decision 14.166 for the catch-up, and 14.199 for a
-start; decision 14.168 for a parked stream's events). How committed events
-reach event handlers (policies, process managers, projectors, reactors) in
-angzarr-embedded, in one process or across several, and how a client outside
-the application reads them live.
+start; decision 14.168 for a parked stream's events; decision 14.202 for a
+subscription, live only). How committed events reach event handlers (policies,
+process managers, projectors, reactors) in angzarr-embedded, in one process or
+across several, and how a client outside the application reads them live.
 
 ## 1. The bus feeds everything; the in-process bus and NATS
 
@@ -136,25 +136,28 @@ catch-up, the same in every configuration, embedded and distributed.
 
 ## 5. Subscribe: the broker-free path and the browser's
 
-`EventStreamService.Subscribe` stays (decisions 14.128, 14.134): one
-stream, one correlation, or one aggregate, catch-up from a resume point, then
-live. It is how a client with no broker reads live events, and the only
-way a browser does.
+`EventStreamService.Subscribe` (decisions 14.128, 14.134 and 14.202) follows
+one stream, one correlation, or one aggregate, live only: what commits from
+the moment it is open, with no history, no listing and no place to start from.
+It is how a client with no broker reads live events, and the only way a
+browser does.
 
 - **Minimal.** Events only: no presence, no credit protocol beyond the
   transport's own flow control (HTTP/2's). A subscriber that stops reading
-  is dropped, `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`, and resumes from its
-  own cursors losing nothing
+  is dropped, `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`.
+- **What was committed while nobody was connected** is sent to nobody. A
+  stream whose last event was one of those waits for its next event, or for
+  management's backfill (§4). A client that needs history reads GetEvents, and
+  joins the two without a gap by subscribing first and reading after
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
 - **Not a second live protocol.** There is no Follow and no push from a
   writer to remote projectors. `angzarr-store-remote` is the broker-free
   Subscribe client (licence group B).
-- **A remote event handler is fed by its own hub** (decision 14.186),
-  over the broker or, with none, over this stream
-  ([bus-interface.md](bus-interface.md) §16.10): the hub keeps the
-  positions, and reads the coordinator only for gaps. The handler's
-  process owns it, and its outputs go back as facts and commands. A
-  process manager is refused on a remote source.
+- **A remote event handler is fed by its own hub** (decision 14.186), over the
+  broker or, with none, over this stream ([bus-interface.md](bus-interface.md)
+  §16.10): the hub keeps the positions, sends none of them, and reads the
+  coordinator only for gaps. The handler's process owns it, and its outputs go
+  back as facts and commands. A process manager is refused on a remote source.
 
 ## 6. Presence is not core
 

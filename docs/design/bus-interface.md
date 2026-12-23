@@ -1,6 +1,6 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §14 to §16 are the transport layer's; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself is decision 14.165, the halt read from the park marks alone decision 14.176; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §5's composition, direct or through a message outbox, is decision 14.194; no giving up by default (§2.2, §6), decision 14.195; an event waiting until it is handled (§6), decision 14.197; one way of running, the bus and its transports, and §8's attachments, decision 14.198; the waiting mark, the start and the normal stop, decision 14.199; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the park of a failure found while a message outbox sends are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`HandleRefusal` (docs/design/policies.md).
+**Status:** the owner's design; §14 to §16 are the transport layer's; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself is decision 14.165, the halt read from the park marks alone decision 14.176; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §5's composition, direct or through a message outbox, is decision 14.194; no giving up by default (§2.2, §6), decision 14.195; an event waiting until it is handled (§6), decision 14.197; one way of running, the bus and its transports, and §8's attachments, decision 14.198; the waiting mark, the start and the normal stop, decision 14.199; a subscription live only (§8, §16.10), decision 14.202; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the park of a failure found while a message outbox sends are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`HandleRefusal` (docs/design/policies.md).
 
 A bus serves **subscriptions**: each is a named handler, the streams it reads,
 and how much of them it may have in flight. The bus reads every owed event
@@ -840,8 +840,8 @@ miss (§16.4, item 6).
 - **A suspended handler** is handed it at its resume. The purge has erased
   its pending messages and its position on the stream all the same.
 - **A parked stream** is released, its letters erased; **a halt** the park
-  marks left no longer call for ends, as at any release (§6). A replay held or pending for one of them is
-  gone with it.
+  marks left no longer call for ends, as at any release (§6). A replay
+  held or pending for one of them is gone with it.
 - **The stream's head stays one past its purge event**, so the diagnostic
   of behind streams and `ListStreams` compare a purged
   stream truthfully: a handler that has not handled the purge event is
@@ -1065,10 +1065,11 @@ its answer depends on which (§16.8):
   the in-process  EventStreamService.Subscribe
   bus over gRPC   (queries-and-subscriptions.md §5): a component in
                   another process follows the bus of the process that owns
-                  the store. It states its positions when it attaches, is
-                  served from them at once and then live, and keeps its
-                  positions in a store of its own. The serving side keeps
-                  nothing for it.
+                  the store. It keeps its positions in a store of its own
+                  and names none of them: from the moment it is attached
+                  it is sent what commits, live only, and reads what it
+                  is missing of a stream when that stream's event arrives
+                  (§16.10). The serving side keeps nothing for it.
   NATS            a broker between them (§14). A durable consumer per
                   component, named by its host, so what was published
                   while it was away is delivered when it returns.
@@ -1104,14 +1105,15 @@ does not add (decision 14.194):
 the store's streams. It keeps a position per stream, the last event it has
 sent, publishes each stream in order, and never gives up: while the broker is
 away it holds the stream, tries again on the curve of §2.2, and resumes at
-that position. An alert is raised once, when it begins to wait. What it could
-not send is marked (event-receivers.md §1.2), so a stop or a crash during an
-outage loses nothing. Bare, one case is left: a crash between a commit and the
-first attempt to publish it, which waits for the stream's next event or an
-operator's request. Wrapping it in an outbox closes that case: before a write,
-the outbox saves which stream is about to be written, and after a crash the
-publisher sends whatever that stream has past its position. It saves no event,
-so its storage is the host's to give, on these terms:
+that position. An alert is raised once, when it begins to wait. What it tried
+and could not send is marked (event-receivers.md §1.2), so once each stream
+has been tried, a stop or a crash during an outage loses nothing of it. Bare,
+one case is left: a crash between a commit and the first attempt to publish
+it, which waits for the stream's next event or an operator's request. Wrapping
+it in an outbox closes that case: before a write, the outbox saves which
+stream is about to be written, and after a crash the publisher sends whatever
+that stream has past its position. It saves no event, so its storage is the
+host's to give, on these terms:
 
 - There is an entry for each write, not one for each stream, and it is removed
   only once that write's outcome is known and what the stream has past the
@@ -1704,11 +1706,23 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   to the source's coordinator, or any other destination's, as facts and
   commands through Record and Handle.
 - **The stream is a wake with its event, not a settlement.** Subscribe has no
-  acknowledgement: what the runner handled is its own position's to say. A
-  dropped stream is opened again from the runner's positions.
+  acknowledgement: what the runner handled is its own position's to say.
+- **Connecting asks for nothing** (decision 14.202). Subscribe is live only
+  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5): opened
+  the first time or again, it is told no position and lists no stream, and the
+  hub reads no stream because it connected. A stream whose last event was
+  committed while the runner was away waits for its next event, or for
+  management's backfill ([readiness-admin.md](readiness-admin.md) §6;
+  [admin.md](admin.md) §5). Why: asking for every stream at each connection is
+  a full replay's load when everything reconnects at once.
 - **Gaps only.** The hub reads the other coordinator (`GetEvents`, §16.7) only
   for the events between its position and one that arrived. An arrived event
   that continues the position is handed as it came, with no read.
+- **An event the other coordinator cannot upcast** arrives as a book with the
+  stream's cover and `next_sequence` and no pages (decision 14.202). The hub
+  takes it as word of an event: it reads the stream from its position to
+  there, that read fails, and that one stream is held by the read's status
+  (§16.7). The connection and every other stream go on.
 - **No process manager.** A process manager's subscription of a remote
   source is refused at registration, ANGZARR_REASON_REMOTE_SOURCE, as is
   any handler's whose host gives it no stream from the coordinator that

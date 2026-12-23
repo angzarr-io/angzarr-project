@@ -40,7 +40,7 @@ enum DistributedReason {
   }];
   // Raised by a distributed coordinator.
   // A subscriber stopped reading, so the books held unsent for it filled
-  // and it was dropped; it resumes from its cursors losslessly.
+  // and it was dropped; subscribing again sends what commits from then on.
   // docs/design/reason-keys.md §12.4.
   DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW = 4 [(io.angzarr.v1.reason) = {
     grpc_status: RESOURCE_EXHAUSTED

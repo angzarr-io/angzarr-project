@@ -11,16 +11,20 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // region event_stream_service
-// EventStreamService: streams events to subscribers, catch-up then live
-// (decision 14.105); the broker-free path to live events and the browser's
-// (decision 14.134). docs/design/cross-process-delivery.md.
+// EventStreamService: streams events to subscribers as they commit, and
+// nothing else (decision 14.202); the broker-free path to live events and
+// the browser's (decision 14.134). docs/design/cross-process-delivery.md.
 service EventStreamService {
   // Subscribe to one target (SubscribeRequest.target): one stream, every
-  // stream of one correlation, or every stream of one aggregate; catch-up
-  // from the resume point, then live. Each answer is an EventBook of one
-  // stream's pages, in sequence order per stream only. A subscriber that
-  // stops reading is dropped (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW) and
-  // resumes from its cursors. docs/design/queries-and-subscriptions.md §5.
+  // stream of one correlation, or every stream of one aggregate. Live only:
+  // from the moment it is open, what commits in the target and what the
+  // caller may see. Nothing committed before is sent, and no stream is
+  // listed: history is EventQueryService.GetEvents'. Each answer is an
+  // EventBook of one stream's pages, in sequence order per stream only; one
+  // with no pages stands for events that cannot be upcast, its
+  // next_sequence one past them. A subscriber that stops reading is dropped
+  // (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW).
+  // docs/design/queries-and-subscriptions.md §5.
   rpc Subscribe(SubscribeRequest) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {
       get: "/v1/stream/{stream.cover.aggregate}/{stream.cover.root.value}"
@@ -38,7 +42,8 @@ service EventStreamService {
 // endregion
 
 // region subscribe_request
-// What to subscribe to, and from where (decision 14.105).
+// What to subscribe to (decision 14.202). No target names a place to start
+// from.
 message SubscribeRequest {
   oneof target {
     // One stream's pages.
@@ -50,47 +55,37 @@ message SubscribeRequest {
   }
 }
 
-// One stream, from a sequence: every page at or above from_sequence on
-// cover.edition's timeline, then live
+// One stream: what commits to it on cover.edition's timeline
 // (docs/design/queries-and-subscriptions.md §6).
 message StreamFrom {
+  reserved 2;
+  reserved "from_sequence";
   io.angzarr.v1.Cover cover = 1;
-  // The first sequence to deliver, inclusive, as SequenceRange.lower: 0 is
-  // the stream's start.
-  io.angzarr.v1.Sequence from_sequence = 2;
 }
 
-// One correlation, from a set of per-stream positions: every page of the
-// correlation, in every aggregate, from each listed stream's cursor and from
-// the start of any stream not listed; then live. How a subscriber builds
-// seen: docs/design/queries-and-subscriptions.md §6.
+// One correlation: what commits with it, in every aggregate
+// (docs/design/queries-and-subscriptions.md §6).
 message CorrelationFrom {
+  reserved 2;
+  reserved "seen";
   // Required.
   io.angzarr.v1.UUID correlation_id = 1;
-  // The streams the subscriber has already received from, each with the
-  // next sequence it needs: at most one cursor per stream, each in the
-  // subscription's edition (else INVALID_ARGUMENT).
-  repeated StreamCursor seen = 2;
   // The timeline, as CorrelationQuery.edition: unset = main; a set name
   // must be non-empty and a known edition.
   optional string edition = 3;
 }
 
-// One aggregate, from a set of per-stream positions, then live
-// (docs/design/queries-and-subscriptions.md §6). With no `edition`: every
-// page of the aggregate's streams in EVERY edition, main and each named
-// one, including editions forked after the subscription opened, each book's
-// cover naming its edition. With `edition`: that one edition's timeline
-// only.
+// One aggregate: what commits to its streams
+// (docs/design/queries-and-subscriptions.md §6). With no `edition`: in EVERY
+// edition, main and each named one, including editions forked after the
+// subscription opened, each book's cover naming its edition. With
+// `edition`: in that one edition only.
 message AggregateFrom {
+  reserved 2;
+  reserved "seen";
   // Required.
   string aggregate = 1;
-  // As CorrelationFrom.seen, one cursor per stream (edition and root);
-  // each cursor's cover is of `aggregate`, and of `edition` when it is set.
-  repeated StreamCursor seen = 2;
-  // One edition only: its streams, each read as the edition reads it (its
-  // ancestors' history up to each fork point, then its own). Unset: every
-  // edition.
+  // One edition only: the streams forked into it. Unset: every edition.
   OneEdition edition = 3;
 }
 
@@ -100,12 +95,10 @@ message OneEdition {
   // known edition (else NOT_FOUND).
   optional string name = 1;
 }
-
-// One stream's position in a correlation or aggregate subscription.
+// Used by nothing: no subscription names a position (decision 14.202).
+// Removed when the protos' baseline next moves.
 message StreamCursor {
+  option deprecated = true;
   io.angzarr.v1.Cover cover = 1;
-  // The next sequence to deliver of that stream, inclusive: the last
-  // sequence the subscriber received + 1.
   io.angzarr.v1.Sequence next_sequence = 2;
 }
-// endregion
