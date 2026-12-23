@@ -90,7 +90,7 @@ Angzarr gives a fact its own book and its own verb (decisions 14.119 and 14.121)
 | Message | Book and provenance | Declared by | Can be refused | Sequence |
 |---------|------|-------------|----------------|----------|
 | Command (client) | `CommandBook`, provenance `client` | `(command)` | Yes, typed refusals only | Optional expected sequence, judged by the command's conflict mode |
-| Command (policy) | `CommandBook`, provenance `produced` | `(command)` | Yes, back through the policy's `ReactToRefusal` | None: appended at the head the destination loaded |
+| Command (policy) | `CommandBook`, provenance `produced` | `(command)` | Yes, back through the policy's `HandleRefusal` | None: appended at the head the destination loaded |
 | Fact (external) | `ReferenceBook`, provenance `external` (its `FactOrigin`) | `(fact)` | No | None: appended at the head the coordinator loaded |
 | Fact (policy) | `ReferenceBook`, provenance `produced` | `(fact)` | No | None: appended at the head the coordinator loaded |
 
@@ -102,7 +102,7 @@ When the coordinator receives a fact:
 3. **Handle** — the fact's handler records it (possibly with events that flag it, e.g. a payment for an unknown order) and never refuses it
 4. **Append** — at the head the coordinator loaded, like any input; a lost race re-runs it on the new head, and at the race re-run cap its sender is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and retries
 
-A failing fact handler is a bug, not a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. A fact an event handler sent is retried by that handler's coordinator, holding its position while it retries, but never for ever: within a short bound (the retry policy's cap) when the destination's own bug fails it (an undeclared event, a fold that fails), and a longer one with backoff (by default 24 hours, delays of up to 15 minutes) for a transient cause (an unreachable destination, a lost race, a stream not forked in the edition). At its bound it is dead-lettered and alerted, and the sender's position moves on. That fact is parked, not lost: redriven from the dead letter queue, it is recorded (decisions 14.147 and 14.148). A short outage costs only the delay. One to an edition that has ended is logged and skipped. A fact rejected as malformed is its sender's bug.
+A failing fact handler is a bug, not a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. A fact an event handler sent is sent again by that handler's coordinator, with growing backoff, until it is recorded, whether its destination cannot be reached, loses a race, is not yet forked in the edition or has a bug; the handler's stream waits meanwhile, and an alert is raised once. Only where the handler's host set a time limit is it given up: dead-lettered and alerted, the sender going on. That fact is not lost: redriven from the dead letter queue, it is recorded (decisions 14.147 and 14.195). An outage costs only the delay. One to an edition that has ended is logged and skipped. A fact rejected as malformed is its sender's bug.
 
 ### Protocol Structure
 
@@ -121,7 +121,7 @@ Where a fact came from rides on its page's provenance (`external`, a `FactOrigin
 Policy receives: OrderCompleted
 Policy emits:    Output { root, command: StartFulfillment, cause } (no ids, no Handling)
 Coordinator:     Stamps command_id, correlation, produced provenance → Handle (a CommandBook)
-Destination:     Handle → Accept (events at its head) / Refuse (ReactToRefusal: outputs, a compensation fact back to the source among them)
+Destination:     Handle → Accept (events at its head) / Refuse (HandleRefusal: outputs, a compensation fact back to the source among them)
 ```
 
 **External fact flow (webhook):**

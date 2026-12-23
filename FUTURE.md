@@ -4,7 +4,7 @@ What angzarr doesn't have yet, why each one matters, and the shape we expect it 
 with what would settle it.
 
 Order: **timers first, then handlers in other processes, then forgetting personal data.** Set-based
-validation and outbound side effects are not yet scheduled.
+validation, outbound side effects and the web UI are not yet scheduled.
 
 ## Why there is no saga primitive
 
@@ -22,11 +22,11 @@ In angzarr there are two kinds of component that react to events, and neither is
 
 - A **process manager** is an event handler with its own state and its own stream, rooted at the
   correlation id (decision 14.118). It takes events only, records its own events, and sends commands and
-  facts through a transactional outbox: written with its events, then sent.
+  facts, each under an id derived from what caused it, so a step run again sends none twice.
 - A **policy** is a stateless translator from the events of its sources to commands and facts for one
   destination, with no logic of its own (14.33).
 - **Compensation** is the sender's decision, sent as facts, which are never refused. When step N's
-  command is refused, the refusal comes back to the process manager's refusal callback, `ReactToRefusal`;
+  command is refused, the refusal comes back to the process manager's refusal callback, `HandleRefusal`;
   it decides to compensate and sends the facts that undo steps 1 to N-1.
 
 So orchestration is a process manager, choreography is policies alone, and a 1987 saga is a process
@@ -84,7 +84,7 @@ contract for it already exists: an aggregate's business logic implements `Comman
 Decided approach: **gRPC over a local socket.** It lets a handler in any language angzarr supports
 run under angzarr-embedded, with one mechanism for all of them. A remote handler is one more
 implementation of the handler interface. The kernel keeps
-everything it owns (storage, positions, the outbox, router dispatch, the edition lifecycle) and calls out
+everything it owns (storage, positions, sending, router dispatch, the edition lifecycle) and calls out
 only for the decision itself. Nothing else crosses the boundary: no bus, no pipes between runtimes. That
 is what sank the earlier multiprocess local attempt.
 
@@ -231,28 +231,31 @@ Not decided. It would be one more adapter held to angzarr-ports' store contract,
 
 - **Layout:** one file per stream fits per-stream ordering (no global position, 14.35); one file per aggregate or
   project needs a stream key on every line and a scan to read one stream.
-- **Atomicity:** the store's single `write` covers events, outbox and positions together. A line append is atomic
+- **Atomicity:** the store's single `write` covers events, positions and marks together. A line append is atomic
   only up to the filesystem's guarantees, so a crash mid-write needs a defined recovery (truncate a torn last line).
 - **Concurrency:** two processes appending to one stream need a lock or an expected-sequence check on append.
-- **Snapshots, positions, the outbox and `Watch`:** each needs a file-backed form, or the adapter documents which it
-  lacks.
+- **Snapshots, positions and waiting marks, and a message outbox:** each needs a file-backed form, or the adapter
+  documents which it lacks (a store may keep no message outbox).
 - **Merging in git:** a `merge=union` JSONL file reorders lines; sequence numbers per stream make that recoverable,
   where wall-clock order was not (the Go taskloom's known limit).
 
 Settled by: a decision on layout and atomicity, then an adapter that passes the angzarr-ports store suite.
 
-## A transactional outbox for event publishing
+## A web UI for operators
 
-*A stream's last event waits for the next one when its publish fails.*
+*An operator reads and mends dead letters through the admin API's calls, with no picture of the state behind them.*
 
-Events are published after their write commits. A publish that fails is retried, then reported
-(decision 14.158), and nothing is lost: the events are in the store. But a stream's last unpublished event
-reaches its handlers only with that stream's next event, or at the next serve or restart.
+A web UI in front of the admin gRPC (`docs/design/admin.md`). It shows, as JSON, a stream's state at a sequence, its
+state now (at the time it is rendered) and an event, and lets a person edit a dead letter's message and send it, a
+resequenced replay included.
 
-Expected shape: the planned direction, not yet specified. Events are queued in the commit's own
-transaction, and a relay drains them to the broker.
+**What may be edited: a command or a fact, never an event.** A stored event is not changed. A wrong one is reversed
+by another event, and what should have been recorded is then sent as a command. An edited message is a new input with
+an id of its own: under the old id, a destination that had taken the original would drop the edit as a duplicate.
 
-Settled by: the owner's decision making it normative, then its specification.
+Nothing in the runtime waits for it: the letters, their list, delete and replay are there now.
+
+Settled by: the first screen built on the admin application, and a decision on how a payload becomes JSON there.
 
 ## Already covered
 
@@ -261,12 +264,13 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Snapshots:** one that is due commits in the same write as the step's events (decision 14.183).
 - **Upcasters:** event and command upcasting, by the coordinator through
   the component's upcaster sidecar (decision 14.39); never in the router.
-- **No dual write:** the store is the log. Events are published after their write commits, and every
-  handler catches up from the store, so a lost publish is never a lost event.
-- **Outbox:** a process manager's outputs are written in the same write as its events and position,
-  then sent.
+- **No dual write:** the store is the log. Events are published after their write commits, by a publisher
+  that keeps its place in each stream and never gives up, and every handler catches up from the store.
+- **Outboxes:** two, each a host's choice and neither required (decision 14.194): one keeps a handler's commands
+  and facts in the step's own write until they are sent; the other keeps which streams a broker has yet to be
+  sent.
 - **Inbox:** deduplication on arrival, by command or fact id.
-- **Read-your-writes:** a call can wait for the system to settle.
-- **Catch-up subscriptions:** the `Watch` port.
+- **Read-your-writes:** a call can wait for the projections it names (`HandleSync`).
+- **Catch-up subscriptions:** `EventStreamService.Subscribe`.
 - **Projection rebuilds:** `Purge` and resume by position.
 - **Compensation:** the refusal path, as described above.

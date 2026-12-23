@@ -288,12 +288,12 @@ The **stateful orchestrator**. Tracks long-running workflows across multiple agg
 flowchart LR
     E["Events<br/>(several aggregates)"] --> PM[Process Manager]
     PM --> P["Its own events<br/>(its own stream)"]
-    PM --> O["Commands and facts<br/>(through the outbox)"]
+    PM --> O["Commands and facts"]
 ```
 
 - Takes events only, from one or more aggregates; it never takes a command or a fact
 - Keeps its own stream, keyed by the correlation ID, and records its own events there
-- Sends commands and facts through a transactional outbox: they are written with its events, then sent, so a re-run after a crash sends what was decided and does not decide again
+- Sends commands and facts under ids derived from what caused them, one turn at a time per instance, so a turn run again after a crash sends none twice
 - A refusal of a command it sent comes back to its refusal callback, which answers as it does for an event
 - Compensation is the sender's decision, sent as facts, which are never refused
 - Handles complex multi-step processes, and rules that span streams (a unique username)
@@ -307,7 +307,7 @@ flowchart LR
 
 ### System availability over component reliability
 
-The system staying up matters more than any one component staying up, and the aggregates matter most. A slow subscriber, a failing projector or a stuck handler is sacrificed: dropped, dead-lettered or skipped, so that the rest keeps working. An aggregate never waits without bound on anything outside its own stream:
+The system staying up matters more than any one component staying up, and the aggregates matter most. A slow subscriber, a failing projector or a stuck handler is sacrificed: dropped, dead-lettered or left waiting, so that the rest keeps working. An aggregate never waits without bound on anything outside its own stream:
 
 - it never reads a projection: projections are eventually consistent by design, and the write side does not depend on them;
 - a read of an outside system is bounded by a timeout, with a fast fallback (refuse the command, or answer `UNAVAILABLE`);
@@ -318,7 +318,7 @@ The system staying up matters more than any one component staying up, and the ag
 Four principles:
 
 1. **Delivery is at least once.** Every consumer will, sooner or later, be handed something twice.
-2. **The store is the log.** angzarr never writes one thing to two places: events are stored once, and every handler catches up from the store, so a lost publish is never a lost event. A process manager's outputs are written in the same write as its events (a transactional outbox).
+2. **The store is the log.** angzarr never writes one thing to two places: events are stored once, and every handler catches up from the store, so a lost publish is never a lost event. What an event handler sent is part of the event's handling: the handler's position passes the event only when the bus has taken every output.
 3. **A projector deduplicates by (stream, sequence)** in the same write as its read model, or applies an event's result only if its sequence is newer than the one it holds.
 4. **An outbound side effect is keyed by the event's id**, so a retry is recognised by the outside system; the outside system's answer comes back as a fact.
 
@@ -351,7 +351,7 @@ Every event names its direct cause (the command, fact or event that produced it)
 | **Projection** | Read-optimized view derived from events. Eventually consistent. |
 | **Projector** | Component that builds projections from event streams. |
 | **Policy** | Stateless translator from events of any number of source aggregates to commands and facts for the aggregates its `sends` lists; a refused command comes back to its refusal callback, which answers with outputs (a compensation fact to the source among them). |
-| **Process Manager** | Stateful workflow coordinator across multiple aggregates: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts through an outbox. |
+| **Process Manager** | Stateful workflow coordinator across multiple aggregates: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts. |
 | **Snapshot** | Cached aggregate state for replay optimization. |
 | **Correlation ID** | Identifier linking related events across aggregates. |
 | **Causation** | The direct cause every event names: the command, fact or event that produced it. |

@@ -13,7 +13,7 @@ The ordered position of an event within an aggregate's timeline. Sequence number
 
 ## In Commands
 
-A command may carry an **expected sequence** (`Handling.expected_sequence`): the stream's `next_sequence` the client decided against ("I decided having seen version N"). The coordinator has no conflict-resolution concept (decision 14.92); it checks this one thing (decision 14.94; `docs/design/pipeline.md` §5), before the handler is called:
+A command may carry an **expected sequence** (`Handling.expected_sequence`): the stream's `next_sequence` the client decided against ("I decided having seen version N"). An event handler may state one on a command it sends (`Output.expected_sequence`), and is told by its refusal callback when the target has moved (decision 14.196). The coordinator has no conflict-resolution concept (decision 14.92); it checks this one thing (decision 14.94; `docs/design/pipeline.md` §5), before the handler is called:
 
 - **At the head**: the command is decided against the current state.
 - **Not the head, behind or ahead**: refused `FAILED_PRECONDITION`, the framework's typed refusal `ExpectedSequenceMismatch { expected, head }`, and nothing is persisted. The caller re-reads and decides again.

@@ -6,7 +6,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 A **process manager** coordinates multi-aggregate workflows with state tracking. Unlike stateless policies, process managers maintain their own event stream keyed by correlation ID, enabling complex orchestration patterns.
 
-A process manager is an **event handler with its own state and its own stream** (decision 14.118). It takes **events only**, from one or more aggregates, and never a command or a fact. It answers with its own events, recorded on its own stream, and with the **commands and facts it sends**, to any aggregate its `sends` lists. Its outputs go through a **transactional outbox**: written in the same write as its events and its position, then sent, so a re-run after a crash sends what was decided and does not decide again. The rules are `docs/design/process-managers.md`.
+A process manager is an **event handler with its own state and its own stream** (decision 14.118). It takes **events only**, from one or more aggregates, and never a command or a fact. It answers with its own events, recorded on its own stream, and with the **commands and facts it sends**, to any aggregate its `sends` lists. It takes **one turn at a time per instance**. A turn is done when the bus has **taken** its outputs, and only then are its events and its position written: by default each output is delivered, and answered, first; a host may instead compose a **message outbox**, which saves the outputs in that same write and sends them after (decision 14.194). Either way each output's id is derived from what caused it, so a turn run again after a crash sends none twice. The rules are `docs/design/process-managers.md`.
 
 ---
 
@@ -58,12 +58,12 @@ sequenceDiagram
 
     T-->>PM: HandStarted (a starting event)
     PM->>PM: records DealRequested
-    PM->>H: DealCards (from its outbox)
+    PM->>H: DealCards
     H-->>PM: CardsDealt
     PM->>PM: records the phase change
     H-->>PM: HandComplete
     PM->>PM: records HandFinished
-    PM->>T: EndHand (from its outbox)
+    PM->>T: EndHand
 ```
 
 :::caution[Example code lags the contract]
@@ -159,7 +159,7 @@ A PM declares which event types are **starting** events, by name (`ProcessManage
 |-|-----------|
 | **Input: events** | One source stream's events of the types it names, from any aggregate, handed as a book |
 | **Output: its own events** | What the PM decided, appended to its own stream, each naming the handed event that caused it |
-| **Output: commands and facts** | The next steps, to any aggregate its `sends` lists, through the outbox |
+| **Output: commands and facts** | The next steps, to any aggregate its `sends` lists |
 
 ```python title="illustrative"
 # The PM records what happened and sends the next step.
@@ -194,7 +194,7 @@ On restart, the PM rebuilds state by replaying its own events.
 
 A PM tracks the replies to the steps it starts by handling the events its destinations record: its command carries the instance's correlation ID, so the destination's events carry it too, and reach the same instance.
 
-A destination that **refuses** a PM's command records nothing, and answers a **typed refusal** of its own aggregate (e.g. the wallet's `InsufficientFunds { available, requested }`; every refusal is typed, decision 14.95). The refusal comes back to the PM's refusal callback, `ReactToRefusal`, with the event that caused the command, the command as sent, the refusal and the instance's state. It answers as it does for an event: its own events, its state and its outputs, written in one outbox write. It never writes a fact to its own stream.
+A destination that **refuses** a PM's command records nothing, and answers a **typed refusal** of its own aggregate (e.g. the wallet's `InsufficientFunds { available, requested }`; every refusal is typed, decision 14.95). The refusal comes back to the PM's refusal callback, `HandleRefusal`, with the event that caused the command, the command as sent, the refusal and the instance's state. It answers as it does for an event: its own events, its state and its outputs. A command that stated the sequence it expected, and found another, comes back the same way, as "the target has moved" (decision 14.196). It never writes a fact to its own stream.
 
 There is no compensation or notification channel. Compensation is the PM's decision: a rollback starts from an event meaning the work cannot finish, or from a refusal of a command it sent, and it sends each undo as a fact, which is never refused. A hard failure of a PM's command (anything but a business rejection) is retried when retryable and otherwise dead-lettered.
 
@@ -213,9 +213,9 @@ A deadline reaches a PM as an event: an aggregate asks the scheduler for an inst
 | **State** | Stateless | Stateful (own event stream) |
 | **Identity** | None | correlation_id |
 | **Input** | Events of one or more source aggregates | Events of one or more aggregates (never a command or a fact) |
-| **Output** | Commands and facts to any aggregate its `sends` lists, from its reaction and its refusal callback alike (a compensation to its source among them) | Its own events, and commands and facts to any aggregate its `sends` lists, through the outbox |
+| **Output** | Commands and facts to any aggregate its `sends` lists, from its reaction and its refusal callback alike (a compensation to its source among them) | Its own events, and commands and facts to any aggregate its `sends` lists |
 | **Owned stream** | None (`aggregate` must be empty) | Its own workflow aggregate (`aggregate` required) |
-| **Persistence** | No | Yes (workflow events and the outbox) |
+| **Persistence** | No | Yes (workflow events) |
 | **Deadlines** | No | Through the scheduler |
 | **Complexity** | Low | Higher |
 

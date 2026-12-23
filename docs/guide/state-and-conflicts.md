@@ -104,8 +104,8 @@ what happens next depends on who is waiting:
 | Input | Caller | At the cap |
 |---|---|---|
 | A command or fact | waiting (`Handle`, `HandleSync`, `Record`, `RecordSync`) | answered ABORTED `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), a transient race: re-read and send again. **Not** dead-lettered, because the caller holds it |
-| A command | none (`HandleAsync`, an event handler's output) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted; an event handler that sent it reports it UNDELIVERED and moves past its trigger, whatever its failure setting: the lost race is the destination's (decision 14.163) |
-| A fact | an event handler's output | retried again by that handler's coordinator, each failure logged, holding the handler's position: a lost race is a transient cause, so the retries continue under the longer bound (delays growing to at most 15 minutes, for 24 hours by default). Then dead-lettered as `rejected_fact` with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted, and the handler's position moves on; a redrive records it (decisions 14.120, 14.147 and 14.148; `docs/design/command-handling.md` §3). A client's fact is never dead-lettered: the client is the waiting caller above |
+| A command | none (`HandleAsync`) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted |
+| A command or fact | an event handler's output | sent again, after a delay that grows to at most two minutes, until it is answered. Its host may set a time limit, at which it is dead-lettered with that reason and alerted and the handler goes on, reporting it UNDELIVERED; a redrive applies it (decision 14.195; `docs/design/command-handling.md` §3) |
 
 A race at the cap is rare. If you see it often, one stream is too hot:
 split the work across more streams (more roots), not more retries.
@@ -140,9 +140,16 @@ Three consequences:
   no refusal callback ever sees it. A `HandleAsync` command so answered is
   dead-lettered with it as the dead letter's reason, and alerted.
 
-Event handlers' outputs carry no `Handling` (an event handler never saw the
-destination's state), so they are never stale; they are appended at the
-head the destination loaded.
+**An event handler may state one too**, on a command it sends
+(`Output.expected_sequence`; decision 14.196): a reactor whose trigger tells
+it where the destination stood, for instance. It is judged by the same
+conflict modes. One that no longer holds comes back to the handler's refusal
+callback as "the target has moved", with what it expected and what was
+found, and the handler decides again; the number is never raised and sent
+again for it. A command sent without one is appended at the head the
+destination loaded. State one where you can: a copy of a command that carries
+none can still be accepted after it was refused, if it arrives late
+(`docs/design/policies.md` §7). A fact never carries one.
 
 ## 5. Conflict modes and business rules
 
@@ -353,8 +360,8 @@ their streams, and stay readable, with the `rules_version` that produced
 them.
 
 **Checkpoint resets are for recovery only**: re-delivering triggers whose
-output never made it into the outbox (for example after restoring a
-position store). Do not use them to repair.
+output was never sent (for example after restoring a position store). Do not
+use them to repair.
 
 **How to repair: issue new commands.**
 1. Find what to fix. `GetCorrelatedEvents` gives you each affected
@@ -385,9 +392,9 @@ position store). Do not use them to repair.
   to them as a new fact, which is why compensating commands are usually
   better than replays.
 - **Reaction ids are frozen.** Never rename a policy's registered name to
-  "force" new ids: renaming changes every id it derives from then on, so
-  any trigger it handles again (a reset, a redelivery not yet in the
-  outbox) applies a second time, with no record of why.
+  "force" new ids: renaming changes every id it derives from then on, so any
+  trigger it handles again (a reset, a redelivery after a crash) applies a
+  second time, with no record of why.
 
 ## 10. What an event carries: intent plus result
 

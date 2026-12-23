@@ -15,7 +15,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 | **[Aggregate](/components/aggregate)** | Commands | Events | Via events | Domain logic, consistency boundary |
 | **[Policy](/components/policy)** | Events (one or more aggregates) | Commands and facts (its `sends`) | Stateless | Cross-aggregate translation |
 | **[Projector](/components/projector)** | Events (single aggregate preferred) | Side effects | Local only | Read models, external systems |
-| **[Process Manager](/components/process-manager)** | Events only (multi-aggregate) | Its own events; commands and facts through an outbox | Own event stream | Stateful multi-aggregate workflows |
+| **[Process Manager](/components/process-manager)** | Events only (multi-aggregate) | Its own events; commands and facts | Own event stream | Stateful multi-aggregate workflows |
 | **[Upcaster](#upcaster)** | Old events | New events | None | Schema evolution |
 
 ---

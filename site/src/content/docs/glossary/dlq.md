@@ -5,13 +5,13 @@ title: Dead Letter Queue (DLQ)
 
 A destination for messages that cannot be processed automatically. Messages are routed to the DLQ when:
 
-1. **Lost races**: a command with no caller waiting (a `HandleAsync` command, one a policy sent) that lost a race at every write until the race re-run cap (`ANGZARR_REASON_RETRY_CAP_EXHAUSTED`; decisions 14.46 and 14.85). A caller that waits is answered the key instead, and a fact a policy sent is retried, under the longer bound of a stalled fact (item 5).
+1. **Lost races**: a `HandleAsync` command that lost a race at every write until the race re-run cap (`ANGZARR_REASON_RETRY_CAP_EXHAUSTED`; decisions 14.46 and 14.85). A caller that waits is answered the key instead, and a command or fact an event handler sent is sent again (item 5).
 2. **Refusals with no caller**: a `HandleAsync` command its handler refused, or one a STRICT conflict mode aborted (`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`; decision 14.122)
-3. **Processing failures** after retry exhaustion, and fatal bugs at once
+3. **Processing failures** past a retry cap (a `HandleAsync` command) or a time limit the handler's host set, and fatal bugs at once
 4. **Payload retrieval failures** (external storage unavailable)
-5. **Stalled facts**: a fact a policy or process manager sent that could not be recorded within its bound: the retry cap for the destination's own bug, a longer window with backoff (by default 24 hours) for a transient cause (an unreachable destination, a lost race, an unforked stream). Parked as `rejected_fact` and recorded when redriven (decisions 14.147 and 14.148). A client's fact is never dead-lettered.
-6. **Failed refusal callbacks**: a policy's or process manager's `ReactToRefusal` that fails, or answers what its coordinator's checks refuse. Parked as `rejected_refusal`, the `RefusedCommand` it was handed (the trigger's book, the refused command as sent, the refusal, and a process manager's instance stream), so a redrive re-runs that callback (decision 14.151).
-7. **Undecodable outbox entries**: a command or fact a policy or process manager produced whose stored bytes do not decode. Never relayed and never retried: parked as `undecodable` (its bytes, the triggering event it came from, and its producer), cleared from the outbox, and counted as its producer's undelivered output. It cannot be replayed, only inspected and deleted (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`; decision 14.160).
+5. **Messages given up on**: a command or fact an event handler sent that its destination had not taken by a time limit the host set. There is none by default: the message is sent until it is answered, one alert says that it waits, and the handler is `DEGRADED` meanwhile (decision 14.195). Kept as `rejected_command` or `rejected_fact` and sent when redriven. A command to a stream that was purged or whose edition ended is kept at once. A client's fact is never dead-lettered.
+6. **Failed refusal callbacks**: a policy's or process manager's `HandleRefusal` that fails, or answers what its coordinator's checks refuse. Parked as `rejected_refusal`, the `RefusedCommand` it was handed (the trigger's book, the refused command as sent, the refusal, and a process manager's instance stream), so a redrive re-runs that callback (decision 14.151).
+7. **Undecodable outbox entries**, where a host composes a message outbox: a command or fact an event handler produced whose stored bytes do not decode. Never sent and never retried: parked as `undecodable` (its bytes, the triggering event it came from, and its producer), cleared from the outbox, and counted as its producer's undelivered output. It cannot be replayed, only inspected and deleted (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`; decision 14.160).
 
 ## What an Entry Holds
 
@@ -43,7 +43,7 @@ The admin API (`DlqAdminService`) is served at `/v1/admin/dead-letters` over HTT
 
 ### A letter that holds its handler
 
-An event handler's own failure is dead-lettered, and then skipped, parked or halted as its `on_handler_failure` setting says (decision 14.163). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once every letter holding it is cleared. A payload that does not decode is never held: it is dead-lettered and moved past.
+An event handler's own failure is dead-lettered, and then parked or halted as its `on_handler_failure` setting says (decisions 14.163 and 14.197). Under `PARK`, the default, the letter holds its stream: the events behind it wait while the handler's other streams flow. Under `HALT`, or once a handler has more streams parked than its park bound (100 by default), it holds the whole handler. A replay of the letter that lands, or its deletion, releases what it holds; a halted handler runs again once every letter holding it is cleared. An event that does not decode is a failure like any other: it waits for a build that reads it and a replay, or for you to move past it.
 
 ## Topic Structure
 

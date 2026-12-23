@@ -244,7 +244,7 @@ The correlation ID (`abc-123`) flows through all events in the workflow. The PM:
 
 1. Handles events from several aggregates, keyed by correlation ID
 2. Maintains its own event-sourced state (keyed by correlation ID)
-3. Records each step as its own event, and sends the next commands and facts to other aggregates through its outbox, preserving the correlation ID
+3. Records each step as its own event, and sends the next commands and facts to other aggregates, preserving the correlation ID
 
 ### Commands vs Facts
 

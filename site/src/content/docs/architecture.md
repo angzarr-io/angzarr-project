@@ -50,7 +50,7 @@ Commands use a similar envelope, but a **CommandBook** carries exactly one comma
 | **CommandHandlerCoordinator** | Commands → Aggregates | Command handling, event persistence |
 | **ProjectorCoordinator** | Events → Projectors | Read model updates, side effects |
 | **PolicyCoordinator** | Events → Policies | Cross-aggregate command orchestration |
-| **Process manager coordinator** | Events → Process managers | Stateful multi-aggregate workflows: events in; its own events, commands and facts out, through an outbox |
+| **Process manager coordinator** | Events → Process managers | Stateful multi-aggregate workflows: events in; its own events, commands and facts out |
 
 ```mermaid
 flowchart TB

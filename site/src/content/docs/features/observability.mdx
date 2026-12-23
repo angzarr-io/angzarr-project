@@ -103,7 +103,7 @@ angzarr dlq discard --aggregate=hand --before=2024-01-15
 
 ## Policy Refusal Tracking
 
-When a target refuses a policy's command, it records nothing, and the policy's coordinator hands the refusal to the policy's `ReactToRefusal` (the one refusal path). Its one refusal callback answers with outputs, as `React` does; a compensation back to the source is a fact among them, addressed to the trigger's root:
+When a target refuses a policy's command, it records nothing, and the policy's coordinator hands the refusal to the policy's `HandleRefusal` (the one refusal path). Its one refusal callback answers with outputs, as `React` does; a compensation back to the source is a fact among them, addressed to the trigger's root:
 
 *Illustrative — a refusal answered:*
 

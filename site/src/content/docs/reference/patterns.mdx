@@ -38,7 +38,7 @@ There is no dual write. Events are stored once, in the store's single write; the
 
 ### Outbox
 
-A process manager's commands and facts are written in the same write as its own events and its position (a transactional outbox), then sent, then cleared. A re-run after a crash finds the stored outputs and sends them; it does not decide again. A policy's outputs carry ids derived from their cause, so a re-run sends the same ids and each destination answers the repeat as a duplicate. Rules: `docs/design/process-managers.md` §2 and `docs/design/policies.md`.
+An outbox is a host's choice, not a requirement (decision 14.194). An event handler's position passes an event when the bus has taken what it sent: by default when each command and fact has been delivered and answered; with a **message outbox**, when they are saved in the same write as the position (and a process manager's events), to be sent and then cleared. Every output carries an id derived from its cause, so a re-run sends the same ids and each destination answers the repeat as a duplicate. A separate **publishing outbox** keeps which streams a broker has yet to be sent. Rules: `docs/design/process-managers.md` §2 and `docs/design/policies.md`.
 
 ### Idempotent Consumer
 
@@ -117,7 +117,7 @@ In short:
 - **No expected sequence**: the command is decided on the current state; a lost race re-runs it on the new head.
 - **An expected sequence** (`Handling.expected_sequence`, the `next_sequence` the client decided against): set and not the head the coordinator loaded, behind or ahead alike, the command is refused before the handler, `FAILED_PRECONDITION`, the framework's typed refusal `ExpectedSequenceMismatch { expected, head }` (decision 14.94). The caller re-reads and re-decides. A command that sets it and loses a race at its write is re-run and refused the same way.
 - **A retry of an applied command** is answered `DUPLICATE`, whatever its expected sequence: deduplication runs first.
-- **At the cap** a waiting caller is answered `INTERNAL` `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered; work with no caller waiting is dead-lettered (decision 14.85).
+- **At the cap** a waiting caller is answered `INTERNAL` `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered; a `HandleAsync` command is dead-lettered (decision 14.85); what an event handler sent is sent again (decision 14.195).
 
 Business rules about concurrent intent ("a second bet on the same seat") are the handler's, checked on the current state it is handed and refused with its own typed refusal.
 
@@ -199,7 +199,7 @@ Snapshots are the framework's optimisation, never business data: every handler a
 |--------|------|-----------------|
 | **State** | Stateless | Own event stream |
 | **Input** | Events of one or more aggregates | Events of one or more aggregates (never a command or a fact) |
-| **Output** | Commands and facts for the aggregates its `sends` lists | Its own events, and commands and facts to any aggregate, through a transactional outbox |
+| **Output** | Commands and facts for the aggregates its `sends` lists | Its own events, and commands and facts to any aggregate |
 | **Identity** | None | Its own stream's root: the trigger's correlation_id |
 | **Deadlines** | No | Through the scheduler: a deadline is an event of an aggregate the scheduler fired a fact into |
 

@@ -87,7 +87,7 @@ Angzarr inverts the typical framework relationship. Rather than providing librar
 
 **gRPC provides the boundary.** Business logic—aggregates, command handlers, event handlers, policy orchestrators—runs as gRPC services in any supported language. The framework communicates exclusively through generated protobuf messages over gRPC. Domain code *may* import Angzarr client libraries to simplify development, but this is not required — the only contract is gRPC + protobuf.
 
-**The framework handles the rest.** Event persistence, command routing, event distribution, snapshot storage, idempotency, and policy delivery (the outbox, retries, refusals) run within Angzarr's Rust core. Your business logic receives commands with full event history and emits events. Side effects stay on one side of the gRPC boundary.
+**The framework handles the rest.** Event persistence, command routing, event distribution, snapshot storage, idempotency, and policy delivery (sending, retries, refusals) run within Angzarr's Rust core. Your business logic receives commands with full event history and emits events. Side effects stay on one side of the gRPC boundary.
 
 ```mermaid
 flowchart TB
@@ -320,7 +320,7 @@ service ProjectorCoordinatorService {  // the framework's
 }
 ```
 
-A projector receives each stream's run on its own, in sequence order within the stream and no order across streams; the coordinator records its position only after the projector's affirmative answer. A failed run is never marked: a retryable failure is delivered again, and at the retry cap, if one is set, or at once for a bug that is not retryable, the run is dead-lettered and the projector moves past it (`docs/design/projectors.md` §4 and §6).
+A projector receives each stream's run on its own, in sequence order within the stream and no order across streams; the coordinator records its position only after the projector's affirmative answer. A failed run is never marked: a retryable failure is delivered again for as long as it takes, unless the host set a time limit, and a bug that is not retryable is dead-lettered at once. That stream then waits, the projector's others going on, until the run is replayed or an operator moves past it (`docs/design/projectors.md` §4 and §6).
 
 Synchronous projections enable CQRS patterns where commands must return updated read models—the coordinator orchestrates the command → event → projection pipeline and returns results atomically.
 
@@ -328,14 +328,14 @@ Synchronous projections enable CQRS patterns where commands must return updated 
 
 ## Policy Coordination
 
-Business processes span several aggregates. A **policy** translates events of its source aggregates into commands and facts for the aggregates its `sends` lists; its coordinator stamps each output's identity, delivers it through a transactional outbox, and retries retryable failures, so the policy's own logic handles neither persistence nor delivery.
+Business processes span several aggregates. A **policy** translates events of its source aggregates into commands and facts for the aggregates its `sends` lists; its coordinator stamps each output's identity, delivers it, and sends it again until it is answered, so the policy's own logic handles neither persistence nor delivery.
 
 ```protobuf title="abridged from io/angzarr/component/v1/policy.proto"
 service PolicyService {
   // One source stream's events in; outputs (a Cover naming the root, a payload and a cause each) for the destination out.
   rpc React(ReactRequest) returns (ReactResponse);
   // One refusal of a command it sent in; outputs, as React's, to any aggregate its sends lists out.
-  rpc ReactToRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse);
+  rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (ReactResponse);
 }
 ```
 

@@ -84,7 +84,7 @@ Each output targets a different root. The framework delivers them independently:
 
 ## Refusals
 
-When a target **refuses** one of a policy's commands, the target records nothing and answers a business status carrying a typed refusal object of its own (one of the command's `refuses` types; every refusal is typed, decision 14.95). There is **one path** (decision 46 #5): the policy's coordinator calls the policy's `ReactToRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers as `React` does, with outputs:
+When a target **refuses** one of a policy's commands, the target records nothing and answers a business status carrying a typed refusal object of its own (one of the command's `refuses` types; every refusal is typed, decision 14.95). There is **one path** (decision 46 #5): the policy's coordinator calls the policy's `HandleRefusal` with the trigger, the command as delivered and the refusal, and the policy's one refusal callback answers as `React` does, with outputs:
 
 ```text title="the one refusal callback"
 refused(command, refusal, ctx) -> outputs, or a Bug
@@ -92,7 +92,7 @@ refused(command, refusal, ctx) -> outputs, or a Bug
 
 The callback takes the refused command (its target's command choice) and the refusal (one arm per refusal message its target's commands name). Its author handles the refusals of the commands the policy sends and answers every other arm with a bug (decision 14.89). It answers zero or more outputs (`ReactResponse`), each a Cover naming its root, a payload and its cause (the triggering event), to any aggregate whose commands or facts the policy's `sends` lists. A compensation back to the source is an output like any other: a fact of the source aggregate addressed to the trigger's root, so the source's fact must be in the policy's `sends`. There is no pass-through and no policy that declines to answer.
 
-The coordinator checks, addresses and stamps these outputs as `React`'s (the trigger's edition and correlation, produced provenance naming the trigger), but derives each one's id from the refused command's id rather than the trigger, so a compensation never shares an id with a `React` output and is never answered as a duplicate. It writes them into the outbox in the transaction that clears the refused command's entry. A fact is never refused, so a compensation sent as a fact never loops; a command a refusal answer sends may itself be refused, and comes back the same way. A policy's facts for its destination are never refused at all, so only its commands come back this way. Only a business rejection reaches `ReactToRefusal`: an `ABORTED` re-runs the step, and a bug is dead-lettered. There is no compensation side channel.
+The coordinator checks, addresses and stamps these outputs as `React`'s (the trigger's edition and correlation, produced provenance naming the trigger), but derives each one's id from the refused command's id rather than the trigger, so a compensation never shares an id with a `React` output and is never answered as a duplicate. It sends them the same way. A fact is never refused, so a compensation sent as a fact never loops; a command a refusal answer sends may itself be refused, and comes back the same way. A policy's facts for its destination are never refused at all, so only its commands come back this way. Besides a business rejection, `HandleRefusal` is told one thing more: that a command which stated the sequence it expected found the target moved (decision 14.196). A destination's bug or absence never reaches it: the message is sent again until it is answered. There is no compensation side channel.
 
 A command whose `refuses` names nothing cannot refuse, so every command a policy sends has a path by construction (decision 14.99). A generated policy whose target has a command that can refuse has its one callback, required. A hand-written policy whose router has no callback answers `ANGZARR_REASON_NO_REFUSAL_HANDLER`, dead-lettered and alerted. The rules are `docs/design/policies.md` §3 and §4; see also [Error Recovery](/operations/error-recovery#policy-refusals).
 
@@ -117,7 +117,7 @@ A redelivered trigger therefore yields the same ids, and the destination dedupli
 ```protobuf file=proto/io/angzarr/v1/types.proto region=command_page
 ```
 
-A reaction carries no `Handling` at all, since `Handling` exists only in a client's provenance: there is no expected sequence to check, and the destination appends at the head it loaded, like any input (`docs/design/pipeline.md` §1 and §10). The destination's own command handler is the business guard: if the command no longer makes sense for the current state, it refuses it, and the refusal comes back as above.
+A reaction carries no `Handling`, which exists only in a client's provenance. A policy that knows where its destination stood may state it on a command it sends (`Output.expected_sequence`), and the command's own conflict mode judges it; with none, the destination appends at the head it loaded, like any input (`docs/design/pipeline.md` §1 and §10). The destination's own command handler is the business guard: if the command no longer makes sense for the current state, it refuses it, and the refusal comes back as above.
 
 Policies never load target state or sequences: the coordinator invokes a policy with its one trigger event only. In an edition, every stream a policy reaches must already be forked there: a reaction to an unforked stream is refused `ANGZARR_REASON_EDITION_NOT_FORKED` and dead-lettered (decision 14.107).
 
@@ -131,7 +131,7 @@ CQRS/ES architectures **cannot provide distributed ACID transactions**. Instead:
 2. **Handle refusals**: the refusal callback answers the rare refused command, a compensation to the source among its outputs
 3. **Eventual consistency**: cross-aggregate operations settle over time
 
-A policy's commands and facts, its refusal callback's included, go through a transactional outbox stored with the policy's position, so a crash re-sends the recorded commands with their original ids rather than re-running the policy.
+A policy's position passes an event only when the bus has taken every command and fact it sent for it, its refusal callback's included: by default when each has been delivered and answered, or, where the host composes a message outbox, when they are saved in the position's own write. After a crash the policy runs again and the same outputs carry the same ids, so nothing is applied twice (decision 14.194).
 
 **If a policy's commands are frequently refused, reconsider your aggregate boundaries.**
 
