@@ -209,8 +209,8 @@ test write of its own:
 - **It leaves nothing.** No row, table or file is added, no heartbeat is
   kept, and the store's contents are the same before and after, whether it
   lands or fails.
-- **It tests the store that is there**, through a fresh opening of it, and
-  never creates one: a store whose file is gone is not found writable.
+- **It tests the store that is there**, and never creates one: a store whose
+  file is gone is not found writable.
 - **When.** On the backoff of bus-interface.md §2.2 (1 s at first,
   multiplied by 1.6, at most 120 s, a fifth taken off at random; the host's
   to override, waited out on the host's timer). It clears UNWRITABLE when it
