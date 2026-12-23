@@ -98,6 +98,16 @@ redelivery is handed the state as it was before the trigger. Sent directly,
 what the interrupted step delivered is answered DUPLICATE when the verdict or
 the effect answers it again; answers that differ the second time are §4's.
 
+**Sent directly, the same follows from a message not taken**, with no crash:
+the effect has run, nothing is written, and at every retry the verdict is
+asked again. If it truthfully says SKIP and answers less than the applied
+effect owed, the rest, outputs and state, is lost and nothing reports it. So a
+reactor sending directly must answer from its verdict everything the applied
+effect owed (§3), or its host composes a message outbox
+([bus-interface.md](bus-interface.md) §5). One declared idempotent runs its
+outside effect again at every retry, up to every 120 seconds, for as long as
+the message waits.
+
 **The keys.** `ReactorTrigger.keys` holds one stable key per event of the
 book, in its order: UUIDv5 of the reaction-id name of that event
 ([identity-and-streams.md](identity-and-streams.md) §3.2) with no index
@@ -162,12 +172,13 @@ the outside system), SKIP for at most once. Nothing is guessed silently:
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
 
 **A SKIP may return state** (`VerdictResponse.state`; decision 14.190).
-Reactors deal with nondeterministic external systems: what a verdict
-finds outside may be an error, or a change someone else made, that the
-reactor must remember although it runs no effect (a booking moved to
-another carrier, a charge already refunded). So a verdict that SKIPs may
-return the reactor's new kept state beside its outputs. It is optional,
-unlike React's: left unset, the kept state stays as it is.
+Reactors deal with nondeterministic external systems: what a verdict finds
+outside may be an error, or a change someone else made, that the reactor must
+remember although it runs no effect (a booking moved to another carrier, a
+charge already refunded). So a verdict that SKIPs may return the reactor's new
+kept state beside its outputs. It is optional, unlike React's: left unset, the
+kept state stays as it is, so a reactor that sends directly sets it wherever
+the applied effect would have changed it, its write not having landed (§2).
 
 **The verdict is one step, whoever answers it.** The delivery path has
 one verdict step and one path after it. Which answers the step is the
@@ -277,9 +288,9 @@ policy's and a reactor's one answer: outputs and, for a reactor that declares
 one, its state (§6). Sent directly, the refusal is handled in the step that
 sent the command, handed the state that step has so far, and one write saves
 the lot; through a message outbox it is a step of its own. A reactor that
-sends no command that can refuse is never called on it, and none is for a
-command replayed after its trigger's stream was purged
-([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
+sends no command is never called on it, and none is for a command replayed
+after its trigger's stream was purged ([dlq-admin.md](dlq-admin.md) §4;
+decision 14.191).
 
 ## 6. Kept state, and private caches
 
@@ -414,7 +425,8 @@ on_handler_failure: PARK, the default, parks the trigger's stream; HALT stops
 the reactor. A trigger that does not decode is such a failure too (decision
 14.197). A message its destination has not taken is sent again, as a policy's
 (policies.md §4 and §5); that waits holding the event, sent directly, so the
-effect is verdicted again before each new attempt.
+effect is verdicted again before each new attempt, and what its verdict does
+not answer again is lost (§2).
 
 **Its letters can be replayed** (decision 14.190), a refusal's included,
 by [event-receivers.md](event-receivers.md) §4 and §4.1. One whose event

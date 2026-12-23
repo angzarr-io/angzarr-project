@@ -148,22 +148,29 @@ no events, so they do not appear.
 EventStreamService streams events to subscribers, catch-up then live
 (decision 14.105).
 
-Subscribe subscribes to one target (SubscribeRequest.target): one
-stream, every stream of one correlation, or every stream of one aggregate
-(decision 14.128). Each answer is an EventBook
-of one stream's pages. The server first delivers every page the target
-holds from the subscriber's resume point, inclusive (catch-up; decision
-14.106), then every page
-committed after, as it commits (live), with no gap and no duplicate
-between the two, so a subscriber that queried first loses nothing to the
-race between its query and its subscription.
+Subscribe subscribes to one target (SubscribeRequest.target): one stream,
+every stream of one correlation, or every stream of one aggregate (decision
+14.128). Each answer is an EventBook of one stream's pages. The server first
+delivers every page the target holds from the subscriber's resume point,
+inclusive (catch-up; decision 14.106), then every page committed after, as it
+commits (live), with no gap and no duplicate between the two, so a subscriber
+that queried first loses nothing to the race between its query and its
+subscription.
 
-Order is per stream only: a stream's pages arrive in sequence order;
-pages of different streams arrive in no defined order. There is no
-cross-stream order and no store-wide position: a resume point is one
-sequence per stream, the next one to deliver, inclusive, as
-SequenceRange.lower (StreamFrom.from_sequence, CorrelationFrom.seen,
-AggregateFrom.seen; decision 14.106).
+**A purged stream** is told at the place its purge has in it (decision
+14.191). What is left of it is one StreamClosed, stored at sequence 0; to a
+subscriber whose resume point in the stream is at or below the sequence of the
+purge event it records (`StreamClosed.purge_event`), it is delivered as the
+page at that sequence, the events between being erased and no gap. So a
+receiver that was away for the purge is still handed it. A resume point past
+it is owed nothing.
+
+Order is per stream only: a stream's pages arrive in sequence order; pages of
+different streams arrive in no defined order. There is no cross-stream order
+and no store-wide position: a resume point is one sequence per stream, the
+next one to deliver, inclusive, as SequenceRange.lower
+(StreamFrom.from_sequence, CorrelationFrom.seen, AggregateFrom.seen; decision
+14.106).
 
 Subscribe is the broker-free path to live events, and the browser's
 (decision 14.134; [cross-process-delivery.md](cross-process-delivery.md)).

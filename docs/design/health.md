@@ -219,12 +219,11 @@ test write of its own:
   when a real write commits: so a disk with room for the test and none for
   the work is not tried every second.
 
-A real write that commits meanwhile clears the condition as well, and so does
-a refusal the store is sure of (a conflict, a position another instance
-moved), since another writer committed. Each failed transaction is rolled
-back explicitly before anything else is asked of the store (SQLite: after
-SQLITE_FULL or SQLITE_IOERR the transaction "may or may not" have been rolled
-back, and the application should respond "by explicitly issuing a ROLLBACK",
+A real write that commits meanwhile clears the condition as well. Each failed
+transaction is rolled back explicitly before anything else is asked of the
+store (SQLite: after SQLITE_FULL or SQLITE_IOERR the transaction "may or may
+not" have been rolled back, and the application should respond "by explicitly
+issuing a ROLLBACK",
 [lang_transaction](https://www.sqlite.org/lang_transaction.html)).
 
 Not the failed write itself, kept and tried again, because its caller was
@@ -323,8 +322,10 @@ documentation.
   write is refused for its size every time, so it is never retried: the step
   fails, fatal, and lands nothing. An event handler's follows its failure
   setting ([bus-interface.md](bus-interface.md) §6); an aggregate's is
-  answered to its caller as the handler's bug, or dead-lettered where none
-  waits. Never the store's failure: it sets no condition of the runtime, and
+  answered to its caller as the handler's bug, or dead-lettered where no
+  caller waits for a client's command; where an event handler sent the
+  message, what follows is OPEN ([command-handling.md](command-handling.md)
+  §3). Never the store's failure: it sets no condition of the runtime, and
   stops no other write. Every store tells it apart from its other failures;
   the key names the component, the stream and the store's own cause.
 - **Damaged, a bug's class.** Never retried in hope: an operator

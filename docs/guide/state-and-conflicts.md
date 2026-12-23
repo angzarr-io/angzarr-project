@@ -136,20 +136,22 @@ Three consequences:
 - **A STRICT command is never re-run.** One that was at the head and loses
   a race at its write is answered the mismatch; one with no expected
   sequence is re-run on the new head.
-- **The mismatch is a status, not a refusal.** No command declares it, and
-  no refusal callback ever sees it. A `HandleAsync` command so answered is
-  dead-lettered with it as the dead letter's reason, and alerted.
+- **The mismatch is a status, not a refusal.** No command declares it, and for
+  a client's command no refusal callback ever sees it (an event handler's is
+  below). A `HandleAsync` command so answered is dead-lettered with it as the
+  dead letter's reason, and alerted.
 
 **An event handler may state one too**, on a command it sends
-(`Output.expected_sequence`; decision 14.196): a reactor whose trigger tells
-it where the destination stood, for instance. It is judged by the same
-conflict modes. One that no longer holds comes back to the handler's refusal
-callback as "the target has moved", with what it expected and what was
-found, and the handler decides again; the number is never raised and sent
-again for it. A command sent without one is appended at the head the
-destination loaded. State one where you can: a copy of a command that carries
-none can still be accepted after it was refused, if it arrives late
-(`docs/design/policies.md` §7). A fact never carries one.
+(`Output.expected_sequence`; decision 14.196), when it reacts to an event of
+the very stream it commands: a reactor or a process manager, since a policy
+may not command its trigger's own stream. It is judged by the same conflict
+modes. One that no longer holds comes back to the handler's refusal callback
+as "the target has moved", with what it expected and what was found, and the
+handler decides again; the number is never raised and sent again for it. A
+command sent without one is appended at the head the destination loaded. State
+one where you can: a copy of a command that carries none can still be accepted
+after it was refused, if it arrives late (`docs/design/policies.md` §7). A
+fact never carries one.
 
 ## 5. Conflict modes and business rules
 

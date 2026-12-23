@@ -26,8 +26,8 @@ In angzarr there are two kinds of component that react to events, and neither is
 - A **policy** is a stateless translator from the events of its sources to commands and facts for one
   destination, with no logic of its own (14.33).
 - **Compensation** is the sender's decision, sent as facts, which are never refused. When step N's
-  command is refused, the refusal comes back to the process manager's refusal callback, `HandleRefusal`;
-  it decides to compensate and sends the facts that undo steps 1 to N-1.
+  command is refused, the refusal comes back to the process manager's refusal callback, recorded as the
+  fact `RecordRefusal`; it decides to compensate and sends the facts that undo steps 1 to N-1.
 
 So orchestration is a process manager, choreography is policies alone, and a 1987 saga is a process
 manager that compensates.

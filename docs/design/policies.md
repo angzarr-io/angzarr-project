@@ -95,22 +95,26 @@ addresses and stamps every output alike (decision 14.179;
 So a type its destination turns from a command into a fact keeps its id,
 and a re-run across the change is answered DUPLICATE.
 
-**The expected sequence** (decision 14.196). A policy MAY say, beside a
-command, how much of the destination's stream it has seen: that stream's
-next_sequence, "I decided having seen version N". It knows one when it
-reacts to an event of the very stream it commands, as a process manager
-or a reactor may too: the last event of the book it was handed, plus one
-(the book's end, not the output's cause). Of any other stream it has seen
-nothing, and sets none. It never computes or guesses a number: one ahead
-of the head is refused now and matches later, when the stream arrives
-there. The destination judges it by the command's own conflict mode, as a
-client's ([pipeline.md](pipeline.md) §5), and one its coordinator refuses
-comes back through the refusal callback (§3). Senders should set it on a
-command where they know it (§7). Of two commands from one answer to one
-stream, number the FIRST and leave the number off the rest, which follow
-it in order: if the first records an event, the same number on the second
-is already behind. A fact carries none: beside one it is malformed output,
-the policy's bug.
+**The expected sequence** (decision 14.196). An event handler MAY say, beside
+a command, how much of the destination's stream it has seen: that stream's
+next_sequence, "I decided having seen version N". It knows one when it reacts
+to an event of the very stream it commands, as a reactor or a process manager
+may: the sequence of the last event of the book it was handed, plus one (the
+book's end, not the output's cause; a split event counts once, so one past it
+is the next sequence). Of any other stream it has seen nothing, and sets none.
+A policy may not command its trigger's own stream
+(ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71), so today there is
+no stream a policy may use this for; the rules below are every handler's all
+the same. Unset, the command is decided at the head; set to 0, the stream is
+expected to be empty. A handler never computes or guesses a number: one ahead
+of the head is refused now and matches later, when the stream arrives there.
+The destination judges it by the command's own conflict mode, as a client's
+([pipeline.md](pipeline.md) §5), and one its coordinator refuses comes back
+through the refusal callback (§3). Senders should set it on a command where
+they know it (§7). Of two commands from one answer to one stream, number the
+FIRST and leave the number off the rest, which follow it in order: if the
+first records an event, the same number on the second is already behind. A
+fact carries none: beside one it is malformed output, the handler's bug.
 
 ```text
   - A fact is never refused by business code. A command or fact that is
@@ -171,8 +175,9 @@ answers it with outputs (decision 14.140).
         -> outputs, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
     and the refusal as a choice of exactly those commands' refusals and
-    "the target has moved" (codegen narrows it from the sends; decision
-    14.126), so matching is exhaustive. It answers HandleRefusalResponse:
+    "the target has moved", which it always holds (codegen narrows it from
+    the sends; decision 14.126), so matching is exhaustive. It answers
+    HandleRefusalResponse:
     zero or more outputs, each a Cover naming its root, a payload in the
     arm its type declares, and its cause (the triggering event, by its
     sequence in the handed book), to any aggregate whose commands or facts
@@ -182,8 +187,11 @@ answers it with outputs (decision 14.140).
     14.196) is the one status that comes here: the command expected a
     sequence, and the destination's coordinator refused that sequence, in
     whatever conflict mode (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH).
-    Business code never saw the command, and nothing says what happened to
-    the target, only where it is. The command is never sent again with the
+    That is a target past the number, or past it by more than the window
+    cap, or behind it, or one that recorded since what does not commute
+    with a COMMUTATIVE command's events. Nothing of the command was
+    recorded, and nothing says what happened to the target, only where it
+    is. The command is never sent again with the
     same number and never dead-lettered. The callback decides again: it
     answers nothing, right where it also reads the events that moved the
     target, which are on their way to it; or it sends the command without
@@ -197,7 +205,8 @@ answers it with outputs (decision 14.140).
     source's fact must be in the policy's sends. Nothing is sent to the
     source unless the callback answers it.
   - A policy generated from its declaration has that one callback,
-    required when a command it sends can refuse
+    required when it sends a command, one that declares no refusal
+    included, since the target may have moved
     ([component-options.md](component-options.md) §12). A policy written
     by hand whose router has no callback answers
     ANGZARR_REASON_NO_REFUSAL_HANDLER, and the request it was handed is
@@ -205,6 +214,10 @@ answers it with outputs (decision 14.140).
   - There is no other path: no standard refusal fact built by the
     coordinator, and no policy that declines to answer.
 ```
+
+- **OPEN:** whether RefusedCommand's `refusal` and `moved`, of which exactly
+  one is set, become a oneof. To settle before the first release of these
+  protos, after which the change breaks the wire.
 
 ## 4. Mechanics
 
@@ -281,7 +294,8 @@ answers it with outputs (decision 14.140).
     but what is dead-lettered is the whole request it was handed
     (rejected_refusal: the trigger's book, the refused command as sent
     and the refusal), so a redrive re-runs exactly the callback that
-    failed (decision 14.151; dead-letters.md §2 and §7).
+    failed (decision 14.151; dead-letters.md §2 and §7). What becomes of
+    the rest of the trigger's step, sent directly, is OPEN (§5).
 ```
 
 ## 5. When an event is handled
@@ -314,29 +328,49 @@ with it:
                  word, and the policy is not run again for its trigger.
 ```
 
-**What a crash costs, sent directly.** A crash between a delivery and the
-write runs the policy again for the event. Its messages carry the same ids
-(derived from the event, the policy and the index), so what was already
-delivered is answered DUPLICATE. Two things can be left standing, both
-accepted and documented, and both a message outbox removes:
+**What a crash, or a message still waiting, costs, sent directly.** A crash
+between a delivery and the write runs the policy again for the event, and so
+does every retry of a message not taken, for as long as it waits: nothing is
+written meanwhile. Its messages carry the same ids (derived from the event,
+the policy and the index), so what was already delivered is answered
+DUPLICATE. Three things can be left standing, all accepted and documented, and
+all removed by a message outbox:
 
 - a policy that answers DIFFERENTLY the second time does not take back the
   first answer: at an index already used the first message stands, and
   what the second answer adds stands beside it. A policy's React and
   HandleRefusal should answer the same for the same input;
-- a command was refused, its compensation delivered, and the crash came
-  before the write. The command is sent again, and a target that has
-  changed meanwhile may now accept it: the command and its compensation
-  both stand.
+- a command was refused, its compensation delivered, and the crash came before
+  the write, or another message of the event still waits. The command is sent
+  again, and a target that has changed meanwhile may now accept it: the
+  command and its compensation both stand;
+- the same, where the command stated the sequence it expected and the target
+  has moved since: the command is answered "the target has moved" this time,
+  and what the handler answers to that stands beside the first compensation.
+  Both answers derive their ids from the one command, so if they go to one
+  stream at the same index the second is dropped as a DUPLICATE of the first.
+  An expected sequence, in any conflict mode, does not close this case.
 
-A failure of the policy's own is found, sent directly, before the write,
-the position still at the trigger. Through a message outbox one found
-while an entry is being sent (an output its destination rejects as the
-policy's own, a refusal callback's failure) finds the position past the
-trigger; the entry is cleared in the letter's write. Either way the
-trigger is dead-lettered and alerted, and the setting applies at the
-position it finds: PARK and HALT park the trigger's stream there, so its
-later events wait in both (decision 14.168).
+A failure of the policy's own is found, sent directly, before the write, the
+position still at the trigger. Through a message outbox one found while an
+entry is being sent (an output its destination rejects as the policy's own, a
+refusal callback's failure) finds the position past the trigger; the entry is
+cleared in the letter's write. Either way the failure is dead-lettered and
+alerted, and the setting applies at the position it finds: PARK and HALT park
+the trigger's stream there, so its later events wait in both (decision
+14.168).
+
+- **OPEN:** what is dead-lettered, and what its replay and its deletion do,
+  when a refusal callback fails for a command sent directly. The letter holds
+  the refusal alone (`rejected_refusal`), while the step that failed was the
+  whole trigger's, none of it written. Moving the position past the trigger
+  when the letter is replayed or deleted LOSES what that step had not yet
+  delivered or kept: the event's other messages, a process manager's own
+  events, a reactor's state. Running the trigger again instead may do twice
+  what the replay did. Until it is settled nothing in this specification says
+  that such a letter's replay or deletion loses nothing. Through a message
+  outbox the question does not arise: the trigger's own step is already
+  written.
 
 **Order** (decision 14.194). The messages one handler sends to one
 destination stream arrive in the order of the source stream whose events
@@ -408,12 +442,14 @@ command and whatever the handler did instead both stand. It needs a
 delayed copy and a change at the target in between.
 
 A handler reacting to an event of the stream it commands should set the
-expected sequence (§2). For a command whose conflict mode is STRICT that
-prevents this. It does not for a COMMUTATIVE or AGGREGATE_HANDLES command,
-whose mode may accept an older sequence, nor where the target's answer
-depends on anything but its own events, such as the clock or an outside
-system. Otherwise, make the two outcomes safe together: let the target's
-rules refuse the command once the compensation is recorded.
+expected sequence (§2): a reactor or a process manager, since a policy may not
+command that stream. For a command whose conflict mode is STRICT that keeps
+the late copy itself from being accepted. It does not for a COMMUTATIVE or
+AGGREGATE_HANDLES command, whose mode may accept an older sequence, nor where
+the target's answer depends on anything but its own events, such as the clock
+or an outside system; and it does not close what a crash can leave standing
+(§5). Otherwise, make the two outcomes safe together: let the target's rules
+refuse the command once the compensation is recorded.
 
 A fact expects no sequence and is never refused by business code, so no
 compensation can stand beside it, and a copy of a recorded fact is dropped

@@ -234,8 +234,9 @@ type's declaration (its Cover's, where this process has no declaration of the
 type, a meta-event's among them; decision 14.187) and the trigger's edition; a
 derived id (cause, the PM's name, index), the trigger's correlation, and
 produced provenance (the trigger, the PM's name, the trigger's depth + 1). A
-PM may set an expected sequence beside a command to a stream it reacts to, as
-a policy may (policies.md §2; decision 14.196).
+PM may set an expected sequence beside a command to its trigger's own stream,
+which it may command as a reactor may and a policy may not
+([policies.md](policies.md) §2; decision 14.196).
 
 Its outputs may include the purge meta-event, sent to another stream as a
 policy's may, or to its trigger's own as a reactor's may
@@ -343,8 +344,10 @@ answers is appended in the same one write: the trigger's events first, then
 the refusal's. Through a message outbox the refusal is a step of its own, on
 the instance's state as it then is; the write that records it also clears the
 refused command's entry, on condition that the entry is still pending: that is
-its deduplication ([event-receivers.md](event-receivers.md) §4). Its outputs'
-ids derive from the refused command's id, not the trigger
+its deduplication ([event-receivers.md](event-receivers.md) §4). What a
+callback that fails for a command sent directly leaves is OPEN
+([policies.md](policies.md) §5). Its outputs' ids derive from the refused
+command's id, not the trigger
 ([identity-and-streams.md](identity-and-streams.md) §3.3), so an undo never
 shares an id with an output of the same trigger. It never writes a fact to its
 own stream.

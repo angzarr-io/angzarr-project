@@ -101,13 +101,20 @@ holds one of two things and nothing else:
 
 - **Written** at the first attempt that fails (its short burst of retries used
   up); in the letter's own write, when the failure parks the stream (§5);
-  once, for a stream that gets an event while the receiver is halted or
-  suspended there; and at a normal stop, for a stream still waiting its turn
+  once, for every stream with work owed when the receiver is halted or
+  suspended there (queued, or part-way through) and for each that gets an
+  event while it is; and at a normal stop, for a stream still waiting its turn
   (bus-interface.md §2.1). On condition that the position is still what was
   read, so a slow copy cannot mark a stream another has moved.
+- **No stream slips past a release.** A receiver that finds a stream halted or
+  suspended saves the mark, and then looks at the halt and the suspensions
+  again, going on with the stream if they are over. A release ends the halt or
+  the suspension first, and lists the marks after. So one of the two sees the
+  stream, whichever comes first.
 - **Left as it is** while it stands: a second failure under another code
-  writes nothing. The one exception: "unfinished" becomes the failure's code
-  when an attempt fails.
+  writes nothing. Two exceptions: "unfinished" becomes the failure's code when
+  an attempt fails, and the write that parks the stream sets its own failure's
+  code, so a parked stream never names a cause that has passed.
 - **Removed** only by a step that read to the END of the stream, in the write
   that moves the position. Removed at the first move instead, a crash after it
   would leave nothing to say that the rest is owed. A step that moves without
@@ -134,7 +141,9 @@ store. Where that store cannot be written the mark cannot be saved: the
 attempt is made again at each try, and a transport is told "again later"
 meanwhile. A crash then, with the event no longer on its transport, leaves it
 unhandled until its stream's next event or an operator's catch-up: the
-accepted cost (decision 14.199).
+accepted cost (decision 14.199). A purge event and an `EditionEnded` are the
+last events of their streams, so one a crash left with no mark waits for the
+operator's catch-up alone ([bus-interface.md](bus-interface.md) §7).
 
 ## 2. One delivery path
 
@@ -368,17 +377,17 @@ how the delivery came:
 ```
 
 A replay of a letter whose event is AT the receiver's position (a stream
-parked at the failed event) is handed at its sequence, as the event would
-have been. A replay's record is written in the replayed step's own write
-(step 7), so a replay lands once even if two are asked for at once: the
-second loses the write's condition and, run again, finds the first's
-record. A replay never moves a position back. A projector that keeps its
-own position records the replayed event in its own write, apart from the
-replay's record: a crash between them is settled at the next ask. A
-letter of a parked stream whose event is at or below its answered
-position has its PENDING replay recorded APPLIED, or, with none, its
-delete finished; either way it is released, nothing handed (projectors.md
-§7).
+parked at the failed event) is handed at its sequence, as the event would have
+been. A replay's record is written in the replayed step's own write (step 7),
+so a replay lands once even if two are asked for at once: the second loses the
+write's condition and, run again, finds the first's record. A replay never
+moves a position back. A projector that keeps its own position records the
+replayed event in its own write, apart from the replay's record: a crash
+between them is settled by the next management operation on the letter
+([projectors.md](projectors.md) §7). A letter of a parked stream whose event
+is at or below its answered position has its PENDING replay recorded APPLIED,
+or, with none, its delete finished; either way it is released, nothing handed
+(projectors.md §7).
 
 ### 4.1 Resequencing: a replay below the position
 
@@ -532,6 +541,11 @@ other.
   callback's failure, an output its destination rejects as the sender's own)
   finds the position past the trigger, already moved by the write that saved
   the outputs, and the stream is parked there.
+- **A refusal callback that fails for a command sent directly** parks the
+  stream at the trigger, none of whose step is written; what its letter holds,
+  and what its replay and its deletion then do, is OPEN
+  ([policies.md](policies.md) §5), and the next item is said of every other
+  letter.
 - **What it does.** An event of a parked stream is dropped at step 3,
   not queued: the store holds it.
 - **What releases it.** A replay of a letter the mark names, recorded APPLIED

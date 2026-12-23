@@ -451,19 +451,19 @@ refused, its coordinator calls the handler's ONE refusal callback
 ```
 
 which takes the refused command, a choice of exactly the commands in its
-sends that can refuse, and the refusal, a choice of exactly those
-commands' refuses types, so matching is exhaustive with no hand-written
-bug branch. It answers outputs (zero or more commands and facts of its
-sends, to any aggregate they name; a policy's ReactResponse, a reactor's
-ReactorResponse with its kept state (decision 14.181), a process
-manager's Accepted, with its own events, when its coordinator records
-the refusal as the fact RecordRefusal, decision 14.168) or a Bug, and
-cannot decline. A sent command
-naming no refuses adds no arm; an event handler whose sends hold no
-command that can refuse has no refusal callback. The callback is required
+sends, and the refusal, a choice of exactly those commands' refuses types and
+"the target has moved" (decision 14.196), so matching is exhaustive with no
+hand-written bug branch. It answers outputs (zero or more commands and facts
+of its sends, to any aggregate they name; a policy's and a reactor's
+HandleRefusalResponse, a reactor's with its kept state (decision 14.181), a
+process manager's Accepted, with its own events, when its coordinator records
+the refusal as the fact RecordRefusal, decision 14.168) or a Bug, and cannot
+decline. A sent command naming no refuses adds no refusal to the choice; "the
+target has moved" is always in it. An event handler whose sends hold no
+command has no refusal callback. For one that sends a command it is required
 in every language the generator writes (a missing one does not compile in
-Rust, and is an abstract method of the Python base class). A policy
-written by hand whose router has no refusal callback answers
+Rust, and is an abstract method of the Python base class). A policy written by
+hand whose router has no refusal callback answers
 ANGZARR_REASON_NO_REFUSAL_HANDLER (`docs/design/reason-keys.md` §8.8).
 
 ## 13. Conflict modes and commuting events

@@ -102,8 +102,7 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   its handler at once, and **one of a stream**, always: a stream's events are
   handled one at a time, in order, for projectors and policies alike.
   Subscriptions scale by streams, not by events of one stream; work items that
-  should run side by side are streams of their own. (A per-stream credit above
-  one, with a handled set above the mark, was removed by the owner: §12.)
+  should run side by side are streams of their own (§12 says why).
 - **Positions** are kept where the subscription says (§17): the hub's
   store by default, memory for an ephemeral projector.
 - **Acknowledgement** is the handler's answer: the bus records the
@@ -131,14 +130,14 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
                  again after the delay given.
   ```
 
-  An event arriving for a stream whose step is running is answered after
-  that step: done if the position passed it or the mark still stands, and
-  otherwise once it has been handled itself. So a stream that is stuck
-  keeps nothing unanswered at the transport, and blocks no other stream
-  there. The bus takes an event off its transport as it comes, never
-  letting a busy handler slow the transport: per handler it keeps one entry
-  per stream with work, the highest sequence it has heard of, and reads
-  the rest from the store.
+  An event arriving for a stream whose step is running is answered after that
+  step: done if the position passed it or the waiting mark still stands, and
+  otherwise once it has been handled itself. So a stream that is stuck keeps
+  nothing unanswered at the transport, and blocks no other stream there. The
+  bus takes an event off its transport as it comes, never letting a busy
+  handler slow the transport: per handler it keeps one entry per stream with
+  work, the highest sequence it has heard of, and reads the rest from the
+  store.
 - **Serving** has one end: the caller's `stop` (or an error the bus cannot
   go on after: a subscription that cannot be opened, a transport that
   fails), and nothing else, in particular no "idle" moment. §2.1 states what
@@ -236,9 +235,10 @@ The host gives a time, and zero is allowed. In this order:
    catch-up.
 
 A crash is no stop: what was queued and had not failed has no mark. It is
-handled at its stream's next event, or when an operator asks for a
-catch-up (§16.4): an accepted cost, in exchange for writing nothing in
-normal running.
+handled at its stream's next event, or when an operator asks for a catch-up
+(§16.4): an accepted cost, in exchange for writing nothing in normal running.
+A purged or ended stream has no next event: §7 says what that asks of an
+operator.
 
 A stop fired before the serve begins delivers nothing: every transport returns
 at once (a pull transport opens no feed). **Dropping the future is a crash,
@@ -307,11 +307,14 @@ unsettled delivery, which the transport declares (`Transport::ack_wait`):
 The hub's retries of a stream add up to at most half the declared wait
 (`Patience::share`, the other half left for the handler and the settlement
 that follow the fill). Past it, or on the serve's stop, the stream's waiting
-deliveries are let go, answered "again later" with the retry policy's first
-delay, and the failure is reported: the broker would redeliver anyway, so the
-attempt it counts is the one cost accepted. A transport that declares no wait
-is retried until the serve is stopped. A long gap ties up prefetch slots while
-it is filled; that is the accepted cost of not nacking.
+mark is saved (the failure's code; at a stop, "unfinished"), its waiting
+deliveries are answered "done", and the failure is reported: the bus goes on
+trying from the store by itself. Only if the mark cannot be saved are they
+answered "again later", with the retry policy's first delay: the broker would
+redeliver anyway, so the attempt it counts is the one cost accepted. A
+transport that declares no wait is retried until the serve is stopped. A long
+gap ties up prefetch slots while it is filled; that is the accepted cost of
+not nacking.
 
 **A predecessor the authoritative store lacks is a loss**, not a delay: the
 fill stops at it and the stream is held (§15.5), with no grace period. Only a
@@ -332,11 +335,11 @@ once, when the wait begins.
 ### 2.3 Degraded, undelivered, halted, suspended
 
 Decisions 14.159, 14.161 and 14.166. A host needs more than "serving": a
-projector with one stream stopped at a failure serves a read model
-that is current but incomplete, and must not look healthy. So every event
-handler (a projector, a policy, a process manager) reports a readiness of
-its own: the set of the conditions that hold for it, each independent of
-the others.
+projector with one stream stopped at a failure serves a read model that is
+current but incomplete, and must not look healthy. So every event handler (a
+projector, a policy, a process manager, a reactor) reports a readiness of its
+own: the set of the conditions that hold for it, each independent of the
+others.
 
 ```text
   DEGRADED     at least one letter it failed on as the receiver is
@@ -390,27 +393,39 @@ sender's too: it counts against `undecodable.component`, the producing
 handler, until it is deleted, since its replay is refused (dead-letters.md §7
 and §8; decision 14.160).
 
-**Held streams.** A stream that carries a waiting mark with a failure's
-code ([event-receivers.md](event-receivers.md) §1.2) is held: a step that
-may yet succeed and is being tried again (§2.2), a message its destination
-has not taken (§5), a missing sequence (§16.4), a stream parked under the
-failure setting's PARK (§6). **A held stream makes the handler DEGRADED**,
-whatever held it, and its readiness names the stream in its held streams,
-with the failure's code and whether letters park it, so a host tells a
-handler that is stuck from one that is busy, and an operator what waits
-for a person. That is one list, the marks, whatever wrote them. A stream
-marked "unfinished" has work owed and nothing wrong, so it is not held and
-is not named. DEGRADED's count is still its letters alone. The stream
-stops being held when its mark goes, at the end of its stream.
+**Held streams.** A stream that carries a waiting mark with a failure's code
+([event-receivers.md](event-receivers.md) §1.2) is held: a step that may yet
+succeed and is being tried again (§2.2), a message its destination has not
+taken (§5), a missing sequence (§16.4), a stream parked under the failure
+setting's PARK (§6). **A held stream makes the handler DEGRADED**, whatever
+held it. Its readiness lists held streams (`held`), each with the failure's
+code and whether letters park it, so a host tells a handler that is stuck from
+one that is busy, and an operator what waits for a person. The list is read
+from the waiting marks, whatever wrote them. One that is not parked is being
+tried again, or waits for its handler to go on (halted by another stream, or
+suspended). A stream marked "unfinished" has work owed and nothing wrong, so
+it is not held and is not named. DEGRADED's count is still its letters alone.
+A stream is held while its waiting mark has a code: the first step that moves
+its position without reaching the end of the stream turns the mark to
+"unfinished", and it is held no longer.
+
+- **OPEN:** how a very long held list is answered. Nothing bounds it: since a
+  message is sent until it is answered (§5), one destination that is away can
+  hold every stream that sends to it. Until this is settled a reader must not
+  take `held` for every held stream, nor its length for their number.
+- **OPEN:** whether a held stream names the destination that has not taken its
+  message, which its code does not say; and what the list shows for a message
+  waiting in a message outbox (§5). That one makes the handler DEGRADED and
+  leaves no waiting mark on a source stream, since the position has passed its
+  trigger, so `held` may be empty beside DEGRADED.
 
 **Halted: HALTED** (decision 14.163). A handler halted under the failure
 setting's HALT, or by a failure past its park bound (§6), reports HALTED
-beside DEGRADED. Its held streams name the stream whose failure halted it and
-every parked stream; HALTED says every other stream waits too, so the list
-stays bounded by the park bound. A host tells a halted handler from one with
-parked streams by HALTED alone. It clears when every letter holding the
-handler is replayed or deleted: a halt clears itself, and no operator resumes
-it (§6; decision 14.165).
+beside DEGRADED. The stream whose failure halted it and every parked stream
+are held streams; HALTED says every other stream waits too. A host tells a
+halted handler from one with parked streams by HALTED alone. It clears when
+every letter holding the handler is replayed or deleted: a halt clears itself,
+and no operator resumes it (§6; decision 14.165).
 
 **Suspended: SUSPENDED** (decision 14.163). A handler an operator suspended
 (§6.1) reports SUSPENDED, and names what is suspended in `suspended_streams`
@@ -447,30 +462,29 @@ readiness also provides ReadinessAdminService, which lists, gets and
 watches it, for the host to serve on a listener of its own
 ([readiness-admin.md](readiness-admin.md); decision 14.162).
 
-## 3. Positions: one mark per stream
+## 3. Positions: one per stream
 
-A subscription's position on one stream is its **mark**: every sequence
-below it is handled, the mark is not. With one event of a stream in
-flight the mark moves by one as each is handled; nothing above it is
-recorded.
+A subscription's **position** on one stream: every sequence below it is
+handled, the position itself is not. With one event of a stream in flight the
+position moves by one as each is handled; nothing above it is recorded.
 
 Stored as one position of the store's `PositionStore` (a `PositionKey`'s next
 sequence) under the subscription's name, read back through `Processed`: the
-format of the coordinator's checkpoint (decision 14.68). A policy's mark is
+format of the coordinator's checkpoint (decision 14.68). A policy's position is
 written once its outputs are taken (§5), on condition that it is still the
-mark the delivery read.
+position the delivery read.
 
-Beside the mark, the same record holds the stream's WAITING MARK, why the
+Beside the position, the same record holds the stream's WAITING MARK, why the
 handler is not moving on it, if it is not (decision 14.199;
 [event-receivers.md](event-receivers.md) §1.2), and its PARK MARK: the dead
 letters that parked the stream, empty when it is not parked (decision 14.168;
 [event-receivers.md](event-receivers.md) §1 and §5). An event of a stream
 whose park mark names a letter is dropped, not handed, and an event below the
-mark is already handled and dropped, before anything is handed: the bus never
-asks a handler whether it has seen an event.
+position is already handled and dropped, before anything is handed: the bus
+never asks a handler whether it has seen an event.
 
 A projector that keeps its own position (decision 14.172; projectors.md §7)
-has no mark in the store: the bus asks it for its positions
+has no position in the store: the bus asks it for its positions
 (`ProjectorService.Positions`, in batches) wherever it would read one, keeps
 no copy between serves, and writes none after it answers. Its record holds its
 waiting and park marks alone; a position written under its name before it
@@ -483,7 +497,7 @@ declared keeps_position is deleted at its first start that declares it
   A crash between the answer and the write hands the item again; one
   before the answer, likewise. A re-served subscription is handed
   exactly what its stored position does not cover: nothing handled is
-  skipped, and nothing below the mark is handed again.
+  skipped, and nothing below the position is handed again.
 - **Per stream, never across streams.** Nothing orders two streams'
   events (projectors.md §2, decision 14.96).
 - **Read when handed.** The bus keeps no event: it reads each from the
@@ -528,11 +542,14 @@ forms, the host's to compose, and everything else in the step is the same:
 ```
 
 - **Which a host needs.** Where one process holds the whole store, direct
-  loses nothing: a crash runs the handler again, and what was delivered is
-  dropped by its id. No runtime is required to have an outbox. A handler
-  that runs in two processes over one store needs a message outbox
-  ([process-managers.md](process-managers.md) §2), and so does one that
-  may not deliver an answer it would not give again
+  loses no message a handler answers again: a crash, or a message still
+  waiting, runs the handler again, and what was delivered is dropped by its
+  id. A reactor is asked its verdict then, and loses what a SKIP does not
+  answer again: it must answer everything the applied effect owed, or be
+  composed with a message outbox ([reactors.md](reactors.md) §2). No runtime
+  is required to have an outbox. A handler that runs in two processes over one
+  store needs a message outbox ([process-managers.md](process-managers.md)
+  §2), and so does one that may not deliver an answer it would not give again
   (policies.md §5, the two costs of a crash).
 - **A message outbox lives in the handler's own event store**, in the same
   database, because its rows are part of the step's one write; the host
@@ -636,20 +653,20 @@ a handler never waits for itself.
   - A replay is delivered to a parked stream and a halted handler alike:
     it is the operator acting.
   - **A halt is held in the runtime's memory** (decision 14.165), never
-    stored. A letter holding the handler is one a park mark names (not
-    a sender's undelivered letter). After a restart the runtime re-derives
-    the halt from the park marks (decision 14.168): under PARK the
-    handler is halted again if more of its streams are parked than its
-    park bound; under HALT, if any is. So a restart while 1 to
-    `park_bound` streams are still parked for a handler that PARK's
-    bound halted lifts the halt early, each of those streams still
-    parked by its mark. That is accepted: the bound measures failures at
-    once, and what remains is within it.
-    A stream that gets an event while the handler is halted is given the
-    waiting mark, once (event-receivers.md §1.2), so the end of the halt
-    knows every stream to go on with, by the marks, and looks at no other;
-    a crash between the end of the halt and that is made good by the next
-    start.
+    stored. A letter holding the handler is one a park mark names (not a
+    sender's undelivered letter). After a restart the runtime re-derives the
+    halt from the park marks (decision 14.168): under PARK the handler is
+    halted again if more of its streams are parked than its park bound; under
+    HALT, if any is. So a restart while 1 to `park_bound` streams are still
+    parked for a handler that PARK's bound halted lifts the halt early, each
+    of those streams still parked by its park mark. That is accepted: the
+    bound measures failures at once, and what remains is within it. Every
+    stream with work owed when the handler halts, queued or part-way through,
+    and each that gets an event while it is halted, is given the waiting mark,
+    once (event-receivers.md §1.2, which gives the order that lets none slip
+    past the release), so the end of the halt knows every stream to go on
+    with, by the waiting marks, and looks at no other; a crash between the end
+    of the halt and that is made good by the next start.
   - **A trigger that does not decode**
     (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is a fatal failure like any
     other (decision 14.197): PARK parks its stream with its letter, HALT
@@ -718,9 +735,10 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   delivered at the resume, first, ahead of the stream's waiting events
   ([dlq-admin.md](dlq-admin.md) §4). A delete is done at once and
   releases a parked stream, whose events still wait for the resume.
-- **No letter, no alert.** The events wait in the store, a stream that got one
-  marked "unfinished", once (event-receivers.md §1.2); the aggregate itself is
-  not suspended, and its commands and facts are still handled and their events
+- **No letter, no alert.** The events wait in the store, each stream with work
+  owed when the suspension lands, or that gets an event under it, marked
+  "unfinished", once (event-receivers.md §1.2); the aggregate itself is not
+  suspended, and its commands and facts are still handled and their events
   written.
 - **Durable.** A restart keeps the suspension; clearing letters and a
   replay never lift it.
@@ -803,8 +821,16 @@ miss (§16.4, item 6).
   purge is one), the waiting marks at a start, a suspension's resume, a park's
   release, a halt's end, and a catch-up an operator asks. A read that finds no
   event at or past the position reads sequence 0, and the StreamClosed there
-  is handed as the purge event, at the EventRef it records. So a publish that
-  was lost delays the telling and loses nothing.
+  is handed as the purge event, at the EventRef it records.
+- **What a crash near a purge leaves.** A crash after the purge's write and
+  before a handler first tried the purge event leaves that handler no waiting
+  mark, and a purged stream has no next event to bring it back. The handler
+  then keeps what it holds of the stream, an erased person's rows in a
+  projector's own database among them, until an operator asks for a catch-up
+  ([readiness-admin.md](readiness-admin.md) §6). An `EditionEnded` is left the
+  same way. So operators ask for one after a crash near a purge or the end of
+  an edition; the diagnostic of behind streams names what is owed. The
+  accepted cost of looking for nothing at a start (decision 14.199).
 - **A suspended handler** is handed it at its resume. The purge has erased
   its pending messages and its position on the stream all the same.
 - **A parked stream** is released, its letters erased; **a halt** held by
@@ -1048,15 +1074,18 @@ remote one is a component attached over gRPC or over NATS (§16.10), its
 commands and facts sent to the coordinators that own their aggregates.
 
 **A NATS consumer's life** is the host's (decision 14.198): it names the
-consumer (the component and its instance), removes it when it will not
-return, and the broker removes one that has been idle for the time the host
-set. Messages are kept by limits of age and size, never until every
-consumer has them, because one consumer that never returned would fill the
-stream and stop its publisher for everyone. There is no redelivery limit,
-and the number of messages outstanding is a plain window, 1,000 by default.
-Older gaps are filled from the store, as any (§16.4). Two instances under
-one name would each be handed part of a stream: one at a time is the host's
-to ensure.
+consumer (the component and its instance), removes it when it will not return,
+and the broker removes one that has been idle for the time the host set.
+Messages are kept by limits of age and size, never until every consumer has
+them, because one consumer that never returned would fill the stream and stop
+its publisher for everyone. There is no redelivery limit, and the number of
+messages outstanding is a plain window, 1,000 by default. Older gaps are
+filled from the store, as any (§16.4). Two instances under one name would each
+be handed part of a stream: one at a time is the host's to ensure. A message
+outbox does not change that. What it makes safe where two processes do overlap
+is a policy's or a process manager's record, kept in one write with its
+messages (§5); a stream's messages are still split between the two, and a
+reactor's effect may still run twice.
 
 **What a host wraps** is composition too, each wrapper passing on what it
 does not add (decision 14.194):
@@ -1067,17 +1096,26 @@ does not add (decision 14.194):
 
 **Publishing to a broker** (decision 14.199). The publisher is a handler of
 the store's streams. It keeps a position per stream, the last event it has
-sent, publishes each stream in order, and never gives up: while the broker
-is away it holds the stream, tries again on the curve of §2.2, and resumes
-at that position. An alert is raised once, when it begins to wait. What it
-could not send is marked (event-receivers.md §1.2), so a stop or a crash
-during an outage loses nothing. Bare, one case is left: a crash between a
-commit and the first attempt to publish it, which waits for the stream's
-next event or an operator's request. Wrapping it in an outbox closes that
-case: before a write, the outbox saves which stream is about to be
-written, and after a crash the publisher sends whatever that stream has
-past its position. It saves no event, and so may use any storage the host
-gives it. If that storage fails, the write it guards is not made.
+sent, publishes each stream in order, and never gives up: while the broker is
+away it holds the stream, tries again on the curve of §2.2, and resumes at
+that position. An alert is raised once, when it begins to wait. What it could
+not send is marked (event-receivers.md §1.2), so a stop or a crash during an
+outage loses nothing. Bare, one case is left: a crash between a commit and the
+first attempt to publish it, which waits for the stream's next event or an
+operator's request. Wrapping it in an outbox closes that case: before a write,
+the outbox saves which stream is about to be written, and after a crash the
+publisher sends whatever that stream has past its position. It saves no event,
+so its storage is the host's to give, on these terms:
+
+- There is an entry for each write, not one for each stream, and it is removed
+  only once that write's outcome is known and what the stream has past the
+  position is published. Removed sooner, or shared by two writes, it could go
+  while the second is still running, and a crash then would lose its event.
+- One process uses one outbox storage.
+- A store whose commit can finish after the client that asked for it has died,
+  as a database server's can, keeps the entry in its own transaction, since a
+  recovery could otherwise remove the entry before the commit lands.
+- If the storage fails, the write it guards is not made.
 
 **Moving a component between configurations keeps its place**: its
 positions, marks, letters and suspensions are kept under its name in its
@@ -1096,11 +1134,11 @@ The coordinator implements the same trait:
 
 - **Projector subscriptions**: the coordinator follows each scope's
   aggregates through its transport (the bus envelope, or a broker: §14,
-  §16) as its wake source, catches a stream up from its mark when an
+  §16) as its wake source, catches a stream up from its position when an
   event of it arrives (§16.4), hands each owed event to one of the
   subscription's instances
-  (`ProjectorService.Project`) within its credit, and records the mark in
-  its `PositionStore` after the affirmative answer. The mark is the
+  (`ProjectorService.Project`) within its credit, and records the position in
+  its `PositionStore` after the affirmative answer. The position is the
   coordinator's, never the client's cursor. It is the `Hub`'s role, with
   the component clients as its `Dispatch`: credit and positions are the
   coordinator's, never the client's. A hub may be fed by another
@@ -1180,7 +1218,7 @@ earlier `Bus`, or the distributed design as written), and why:
 | Credit | the earlier `Bus` | instances bound what is in flight per subscription, one event of a stream at a time; evented had none (a channel, a queue's prefetch), and the distributed design names none. Proposal 1 below |
 | The event source | the earlier `Bus` | nothing is stored twice: each event is read from the store at the position when an instance is free for it, the bus holding only slots and positions, woken by `CommitNotify` with the `Watch` token as the fallback. evented carried whole books through channels and AMQP; the distributed design carries books in a `BusEnvelope`, with a claim check for large payloads (distributed-transport.md §4), a second copy of every event and a second failure path (`PAYLOAD_UNAVAILABLE`). Proposal 2 below |
 | Gaps and redelivery | the earlier `Bus` | evented repaired a gap by reading the store when a pushed book arrived past its position (`RepairSequencing`); reading from the store always makes a gap impossible rather than repaired |
-| Positions | the distributed design | a checkpoint per (handler, stream) in `Processed` (decision 14.68), as evented did per root; the earlier `Bus`'s handled set above the mark is removed (§12) |
+| Positions | the distributed design | a checkpoint per (handler, stream) in `Processed` (decision 14.68), as evented did per root; one number, with no set of what is handled above it (§12) |
 | A policy's commit | the distributed design | evented's mark-before-route lost outputs. The bus moves the position only once it has taken every output (§5): answered, or saved in the position's own write |
 | Retry and dead letters | the distributed design | status classes: a fatal bug is dead-lettered and its stream parked, a passing failure is retried with a growing delay, said once and shown while it lasts (command-handling.md §3, §6); evented retried without bound and without saying so |
 | Interchangeable transports | evented and the distributed design alike | one narrow interface per handler kind, its in-process and gRPC implementations behind it; the trait keeps that (§1) |
@@ -1264,17 +1302,15 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
 Both compose the same bus (§5, §8): sending directly, or through a message
 outbox, is a host's choice in either.
 
-**Removed by the owner: per-stream credit above one.** The earlier bus let a
-projector of independent work items ask for up to 64 events of one stream in
-flight, finishing out of order, its position a mark and a handled set above it
-(`Window`, a second position under `name+handled`). Removed entirely: no
-handled set, no `MAX_PER_STREAM`, no per-stream credit; `Credit` is instances,
-one event of a stream in flight. Why: every broker's ordering (a Kafka
-partition, a JetStream subject at `max_ack_pending` 1, an SQS message group)
-and the hub's one fill per stream (§16.4) assume one in flight per stream; a
-second position per stream cost the coordinator a write per event; and work
-items that should run side by side are streams of their own (Cherenkov's
-runner: one stream per mutant, n instances).
+**No per-stream credit above one.** `Credit` is instances, with one event of a
+stream in flight: a projector cannot ask for several events of one stream to
+finish out of order, its position beside a set of what is handled above it.
+Why: every broker's ordering (a Kafka partition, a JetStream subject at
+`max_ack_pending` 1, an SQS message group) and the hub's one fill per stream
+(§16.4) assume one in flight per stream; a second position per stream would
+cost the coordinator a write per event; and work items that should run side by
+side are streams of their own (Cherenkov's runner: one stream per mutant, n
+instances).
 
 ## 13. Conformance
 
@@ -1416,13 +1452,13 @@ or only a reference to it, resolved against the event store.
 
 What the bus does above a transport is the same for every one:
 
-- **positions** are its own, one mark per (subscription, stream), written
+- **positions** are its own, one per (subscription, stream), written
   after the answer: a transport's cursor (an offset, an ack floor) is only
   its own;
-- **repeats** are dropped by the mark: a delivery below it (a redelivery, a
+- **repeats** are dropped by the position: a delivery below it (a redelivery, a
   late original) is answered done, and its handler is not called;
 - **order comes from the store**: whatever order a transport delivers in,
-  the bus hands each stream from its mark, reading from the store what did
+  the bus hands each stream from its position, reading from the store what did
   not arrive (§16.4). A transport's order never decides correctness;
 - **retries, holds and letters** are the bus's (§2.2, §6). A transport is
   answered done for a stream that is stuck, its waiting mark saved, so no
@@ -1458,7 +1494,7 @@ What the bus does above a transport is the same for every one:
   every record below it is done. Its transport keeps the answered offsets
   above the first unanswered one, commits the contiguous prefix, and on
   revocation commits it and forgets the rest; what is read again is below
-  the bus's marks.
+  the bus's positions.
 - **AMQP orders nothing across consumers.** No subscription is refused for
   it, since order comes from the store. Single-active-consumer, or a
   consistent-hash exchange on the ordering key, is still advised: it saves
@@ -1523,7 +1559,7 @@ process nothing is published: the commit itself is the word (§4).
   The commit stands; nothing is dead-lettered.
 - **Nothing is lost.** The events are in the store. An event a crash left
   unpublished before its first attempt is published with its stream's next
-  event, whose arrival ahead of the mark has the bus read what precedes it
+  event, whose arrival ahead of the position has the bus read what precedes it
   (§16.4), or handed at a catch-up an operator triggers
   ([readiness-admin.md](readiness-admin.md) §6), the diagnostic showing the
   stream behind until then (§5 there).
@@ -1535,7 +1571,7 @@ A long gap is read lazily, a page at a time, as each event is handed, so
 what is in memory is what is in flight, and the other streams go on in the
 other instances. After each book the stream goes to the back of the line,
 so one long gap does not keep the others out. An error part-way holds the
-stream, and the read starts again from the mark, never from where the gap
+stream, and the read starts again from the position, never from where the gap
 began: nothing handed is handed twice.
 
 ### 15.10 What each broker does natively
@@ -1553,22 +1589,21 @@ began: nothing handed is handed twice.
 
 ### 16.4 One fill for catch-up and recovery
 
-Catch-up and recovery are one thing: from the handler's mark, one ordered
+Catch-up and recovery are one thing: from the handler's position, one ordered
 series of calls, each sequence read from the store or taken from a delivery
 that carried it, without duplicates.
 
 1. **An event is heard of** at sequence `k` of a stream, from a commit, a
-   transport, a waiting mark, or an operator's catch-up. Below the mark it
-   is a repeat. Otherwise the stream has work to `k`: the bus keeps one
-   entry per stream, the highest sequence heard of, however many events
-   said so.
+   transport, a waiting mark, or an operator's catch-up. Below the position it
+   is a repeat. Otherwise the stream has work to `k`: the bus keeps one entry
+   per stream, the highest sequence heard of, however many events said so.
 2. **One reader.** A stream already being handled is not started twice; what
    arrives meanwhile raises its entry.
-3. **The reader walks from the mark**, reading a range at a time, and hands
+3. **The reader walks from the position**, reading a range at a time, and hands
    each book the same way, one call (§2). An event a delivery carried is
    used only where the store is not being read anyway: it is a hint, never
    data the bus depends on.
-4. **After each book** the mark moves, its position written.
+4. **After each book** the position moves, and is written.
 5. **At the end of the stream** the waiting mark, if there is one, is
    removed in that same write (event-receivers.md §1.2).
 6. **A miss** (the source has no sequence `s`, and no purge event stands in
@@ -1576,21 +1611,21 @@ that carried it, without duplicates.
    (§15.5).
 7. **A failed call** holds the stream at its event (§2.2, §6).
 8. **The catch-up is this walk** (decision 14.166): a stream first heard of
-   ahead of its mark is walked from the mark; one with no position from
+   ahead of its position is walked from there; one with no position from
    sequence 0 (an edition's from its fork point, and from the start time
    where one is given, event-receivers.md §1 and §1.1).
-9. **A start** (a serve, a rejoin, a restart) lists no stream and looks for
-   no unhandled event. It reads its handlers' waiting marks, and walks
-   those streams (decision 14.199; event-receivers.md §1.2). What a crash
-   left with no mark, an event committed and never yet attempted, waits for
-   its stream's next event, or for an operator who asks what is behind and
-   has it caught up ([readiness-admin.md](readiness-admin.md) §5 and §6).
-   The cost, accepted: on a stream nothing else writes to, it waits for a
-   person. Not a saved list of recent changes read at each start, because
-   that is a second record of what the store already holds, written on
-   every commit to serve a crash; and the person has the diagnostic. The
-   one exception is a projection held in memory, built from the beginning
-   at every start (§17).
+9. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
+   unhandled event. It reads its handlers' waiting marks, and walks those
+   streams (decision 14.199; event-receivers.md §1.2). What a crash left with
+   no mark, an event committed and never yet attempted, waits for its stream's
+   next event, or for an operator who asks what is behind and has it caught up
+   ([readiness-admin.md](readiness-admin.md) §5 and §6). The cost, accepted:
+   on a stream nothing else writes to, it waits for a person. Not a saved list
+   of recent changes read at each start, because that is a second record of
+   what the store already holds, written on every commit to serve a crash; and
+   the person has the diagnostic. The one exception is a projection held in
+   memory, which its host may ask to have built from the beginning at a start
+   (§17).
 
 ### 16.7 The hub's stores, by role, local or remote
 
@@ -1684,7 +1719,7 @@ stream of events for a named subscription and answers each one;
 `ProjectorCoordinatorService.HandleAsync` and
 `PolicyCoordinatorService.Execute` take books but answer none. Its pages would
 enter the hub as arrived deliveries of a push transport, so the fill applies
-them in order, drops what is below the mark, recovers what lies before them,
+them in order, drops what is below the position, recovers what lies before them,
 and holds on a miss. Spec; its proto is Backlog.
 
 **2. Republish from a point, to all consumers: decided (a), on the
@@ -1694,7 +1729,7 @@ publishes after each append) to a range: re-publish stream X (a set of
 streams, or an aggregate, an edition) from sequence `s` (to `t`, or the head)
 onto the bus, so every subscription receives those events again as
 ordinary deliveries. Safe by construction: each hub settles what is below
-its mark without its handler and fills what it was missing. For an
+its position without its handler and fills what it was missing. For an
 operator's repair after a broker lost messages, a consumer joining late on
 a broker with short retention, or a restored store. Streamed a stream at a
 time through the reads engine, within the bus's publish credit, its
@@ -1713,11 +1748,11 @@ or rewound. Not built.
 ## 17. Positions are a subscription's choice: durable, or ephemeral
 
 A subscription's **position** (the record of what its handler has handled:
-one mark per stream, every sequence below it handled; the receipt the bus
+one position per stream, every sequence below it handled; the receipt the bus
 keeps for each handled event) lives where the subscription says. The hub
-asks a tracker for three things: a stream's mark on its first delivery
-(`load`), the mark after a handler answers (`record`), and whether the
-mark can be committed in the same write as a policy's outputs
+asks a tracker for three things: a stream's position on its first delivery
+(`load`), the position after a handler answers (`record`), and whether the
+position can be committed in the same write as a policy's outputs
 (`atomic_with_outputs`).
 
 ```rust
@@ -1726,7 +1761,7 @@ pub trait Positions: MaybeSend + MaybeSync {
     fn resumes(&self) -> bool;              // outlives the serve, in the store the transport reads
     fn begin(&self) {}                      // a serve begins: a tracker that does not outlive it empties
     fn load<'a>(&'a self, name: &'a str, stream: &'a Cover) -> BoxFuture<'a, Result<u64, StoreError>>;
-    fn record<'a>(&'a self, name: &'a str, stream: &'a Cover, mark: u64) -> BoxFuture<'a, Result<(), StoreError>>;
+    fn record<'a>(&'a self, name: &'a str, stream: &'a Cover, position: u64) -> BoxFuture<'a, Result<(), StoreError>>;
 }
 
 impl<P> Subscription<P, Q> {
@@ -1754,15 +1789,17 @@ impl<P> Subscription<P, Q> {
 - **Ephemeral** (`MemoryPositions`): in the process, empty at the start of
   every serve. Nothing is written to any store (no `Write::positions`, no row
   under the name), and the transport is told not to resume (`Opening::resume`
-  false), so it starts every stream at sequence 0 even if rows exist under the
-  name. Everything else is a durable projector's: one mark per stream, the
-  fill, dedup, credit, retry and dead letters; its waiting marks are in memory
-  beside its positions.
-- **Built from the beginning at every start** (decision 14.201). A projection
-  held in memory is empty when its process starts, so its host may have it
-  catch up every stream it reads before it is used: a catch-up of what is
-  behind ([readiness-admin.md](readiness-admin.md) §6), which for a projector
-  with no positions is everything. It is the one exception to a start that
+  false). A stream is handed from sequence 0 when an event of it is first
+  heard of, even if rows exist under the name; as at any start, no stream is
+  listed or looked for (§16.4, item 9). Everything else is a durable
+  projector's: one position per stream, the fill, dedup, credit, retry and
+  dead letters; its waiting marks are in memory beside its positions.
+- **Built from the beginning when its host asks** (decision 14.201). A
+  projection held in memory is empty when its process starts, so its host may
+  have it catch up every stream it reads before it is used: a catch-up of what
+  is behind ([readiness-admin.md](readiness-admin.md) §6), which for a
+  projector with no positions is everything. Without it, a stream with no new
+  event is missing from the view. It is the one exception to a start that
   looks for nothing (§16.4, item 9), and it is a subscription like any other:
   nothing beside the bus feeds an in-memory view.
 - **Projectors only.** A policy's position must commit atomically with what
@@ -1771,24 +1808,24 @@ impl<P> Subscription<P, Q> {
   (`Dispatch::non_atomic_policy`), under
   `ANGZARR_REASON_POSITIONS_NOT_ATOMIC` (decision 14.157), the runtime not
   started with it.
-- **Delivery is at least once, and the whole history again after a
-  restart**, so an ephemeral projector's handler must be idempotent. Its
-  use: a read model rebuilt in memory by every process (ctxloom's
-  `PendingModel`), which a shared durable name would starve (a second
-  process marks an event handled before the first sees it) and a per-process
-  durable name would litter (`PositionStore` has no delete).
-- **From the start, not the head.** An ephemeral subscription replays from
-  sequence 0, which is what a rebuilt read model needs; starting at the
-  head (only what is committed from now on) is a different subscription
-  (Kafka `auto.offset.reset=latest`, JetStream `DeliverNew`), recommended
-  only for a handler that wants no history, and not built here.
+- **Delivery is at least once, and each stream's whole history again after a
+  restart**, so an ephemeral projector's handler must be idempotent. Its use:
+  a read model rebuilt in memory by every process (ctxloom's `PendingModel`),
+  which a shared durable name would starve (a second process marks an event
+  handled before the first sees it) and a per-process durable name would
+  litter (`PositionStore` has no delete).
+- **From a stream's start, not its head.** An ephemeral subscription is handed
+  each stream from sequence 0, which is what a rebuilt read model needs;
+  starting at the head (only what is committed from now on) is a different
+  subscription (Kafka `auto.offset.reset=latest`, JetStream `DeliverNew`),
+  recommended only for a handler that wants no history, and not built here.
 
 **Distributed parity.** The semantics are a broker's own, so this is not an
 embedded-only feature:
 
 | Broker | An ephemeral subscription is |
 |---|---|
-| Kafka | a consumer with no committed offsets (`enable.auto.commit=false`, `auto.offset.reset=earliest`), a group id per instance; the hub's mark is the only position |
+| Kafka | a consumer with no committed offsets (`enable.auto.commit=false`, `auto.offset.reset=earliest`), a group id per instance; the hub's position is the only position |
 | NATS JetStream | an ephemeral consumer (no durable name), `DeliverAll`, removed by the server when its subscriber goes |
 | AMQP | an exclusive auto-delete queue, declared per serve, replaying from the store (the hub's recovery fills it from the start) |
 | the coordinator | `MemoryPositions` in the coordinator, a projector subscribed ephemeral |
@@ -1800,7 +1837,7 @@ whatever the broker holds.
 
 **A projector's own** (decision 14.172; projectors.md §7). A projector
 declaring `keeps_position` is its own tracker: `load` asks it
-(`ProjectorService.Positions`), its marks are its `ListPositions`, and
+(`ProjectorService.Positions`), its positions are its `ListPositions`, and
 `record` writes nothing, the projector having committed its position
 with its view; not atomic with outputs, so projectors only. The hub
 carries a stream's walk within a serve from the answer it was given and
@@ -1809,7 +1846,7 @@ written, and a projector that clears itself does so at a deployment, so
 a restart, whose serve asks.
 
 **Conformance.** `contract::positions` (`positions_contract!`) holds any
-tracker to: a stream starts at 0 and holds what is recorded; marks are per
+tracker to: a stream starts at 0 and holds what is recorded; positions are per
 subscription and per stream; 0 forgets; a restart resumes where `resumes`
 says and starts over where it does not; `begin` empties a tracker that does
 not outlive the serve; only a tracker in the store is atomic with outputs.

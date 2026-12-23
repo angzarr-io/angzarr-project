@@ -1,20 +1,20 @@
 # Cross-process delivery in embedded
 
 **Status:** normative (decisions 14.128, 14.134 and 14.135 for the brokers;
-decision 14.171 for the bus that feeds everything and its typed port;
-decision 14.198 for the one way of running and its two configurations;
-decisions 14.158 and 14.199 for publishing; decision 14.166 for the
-catch-up, and 14.199 for a start; decision 14.168 for a parked stream's
-events). How committed events reach event handlers (policies, process
-managers, projectors) in angzarr-embedded, in one process or across
-several, and how a client outside the application reads them live.
+decision 14.171 for the bus that feeds everything and its typed port; decision
+14.198 for the one way of running and its two configurations; decisions 14.158
+and 14.199 for publishing; decision 14.166 for the catch-up, and 14.199 for a
+start; decision 14.168 for a parked stream's events). How committed events
+reach event handlers (policies, process managers, projectors, reactors) in
+angzarr-embedded, in one process or across several, and how a client outside
+the application reads them live.
 
 ## 1. The bus feeds everything; the in-process bus and NATS
 
 Every event receiver of angzarr-embedded (a policy, a process manager, a
-projector) is fed by the bus; there is no other dispatch path (decision
-14.171; [bus-interface.md](bus-interface.md) §8). There is one way of
-running it, each component on tasks of its own which the host supplies
+projector, a reactor) is fed by the bus; there is no other dispatch path
+(decision 14.171; [bus-interface.md](bus-interface.md) §8). There is one way
+of running it, each component on tasks of its own which the host supplies
 (decision 14.198), and an application runs in one of two configurations:
 
 - **in process**: the store's own commits tell the bus. It needs no
@@ -76,27 +76,28 @@ streams, never a list of changes kept beside them.
   it stopped, in order. When the wait begins it is reported once: an error
   log, an alert, and the metric `angzarr.publish_failed` with the
   attributes `aggregate` and `reason`. It is never dead-lettered.
-- **The one accepted gap.** A crash between a commit and the first attempt
-  to publish it leaves those events off the live feed. Nothing is lost:
-  they are published with their stream's next event, or reach a handler at
-  a catch-up an operator asks for. A host that will not accept it wraps the
-  publisher in a publishing outbox (bus-interface.md §8), which saves the
-  stream's name before each write.
+- **The one accepted gap.** A crash between a commit and the first attempt to
+  publish it leaves those events off the live feed. Nothing is lost: they are
+  published with their stream's next event, or reach a handler at a catch-up
+  an operator asks for. A host that will not accept it wraps the publisher in
+  a publishing outbox (bus-interface.md §8), which saves an entry naming the
+  stream before each write, and removes it only once that write's outcome is
+  known and its events are published.
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 
 ## 4. Catch-up, on an arriving event
 
-An event receiver (a policy, a process manager, a projector) catches a stream
-up when an event of that stream arrives for it (decision 14.166): it first
-reads the stream from its position up to the event (the bus's fill,
-[bus-interface.md](bus-interface.md) §16.4; `Recover`, over `GetEvents` or the
-store directly in process), hands those events in order, then hands the event.
-A receiver with no position in the stream, one added over existing history,
-reads it from sequence 0, an edition's stream from its fork point, or from the
-start time its host gives ([event-receivers.md](event-receivers.md) §1 and
-§1.1). This is the one catch-up, the same in every configuration, embedded and
-distributed.
+An event receiver (a policy, a process manager, a projector, a reactor)
+catches a stream up when an event of that stream arrives for it (decision
+14.166): it first reads the stream from its position up to the event (the
+bus's fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
+`GetEvents` or the store directly in process), hands those events in order,
+then hands the event. A receiver with no position in the stream, one added
+over existing history, reads it from sequence 0, an edition's stream from its
+fork point, or from the start time its host gives
+([event-receivers.md](event-receivers.md) §1 and §1.1). This is the one
+catch-up, the same in every configuration, embedded and distributed.
 
 - **A start goes on with what was left waiting, and looks for nothing
   else** (decision 14.199). At its start, a serve, a rejoin or a reconnect,
@@ -107,14 +108,13 @@ distributed.
   goes on waiting for its person. A handler composed with a message outbox
   sends what it finds pending there as well
   ([policies.md](policies.md) §5).
-- **What a crash leaves.** An event committed just before a crash, which
-  its receiver never tried, has no mark. It is handled when an event of its
-  stream arrives, and on a stream never written again it waits for a
-  person: the coordinator that
-  keeps the receiver's positions answers, when asked, which streams are
-  behind and by how much, and catches them up on request
-  ([readiness-admin.md](readiness-admin.md) §5 and §6); never at a start
-  and never for readiness.
+- **What a crash leaves.** An event committed just before a crash, which its
+  receiver never tried, has no mark. It is handled when an event of its stream
+  arrives, and on a stream never written again, a purged or an ended one
+  always, it waits for a person: the coordinator that keeps the receiver's
+  positions answers, when asked, which streams are behind and by how much, and
+  catches them up on request ([readiness-admin.md](readiness-admin.md) §5 and
+  §6); never at a start and never for readiness.
 - **Without gap or duplicate.** The arriving event waits while the
   stream's events below it are read and handed; anything below the
   stream's position is dropped. Positions are per (handler, stream), so

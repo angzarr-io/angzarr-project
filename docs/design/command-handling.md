@@ -155,8 +155,8 @@ wait begins, and the handler is DEGRADED until it ends
 ```text
   May pass, so it     the destination cannot be reached (UNAVAILABLE,
   is sent again       DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
-                      other retryable statuses) or its stream is
-                      suspended; the destination's own bug (INTERNAL,
+                      other retryable statuses); the destination's own
+                      bug (INTERNAL,
                       UNKNOWN or DATA_LOSS under any key but the
                       message's own badness below), which a new build of
                       it may mend; a lost race at the race re-run cap
@@ -177,6 +177,12 @@ wait begins, and the handler is DEGRADED until it ends
                       decodable, or any other status of the caller's
                       class: never sent again (below).
 ```
+
+- **OPEN:** an aggregate's write that is larger than its store takes
+  (ANGZARR_REASON_WRITE_TOO_LARGE; [health.md](health.md) §5), caused by a
+  command or fact an event handler sent: whether the message is sent again as
+  after any other bug of the destination's, or is given up at once with a
+  letter. The write itself is never retried.
 
 **A host may set a time limit** for what its handlers retry, their own steps
 and their messages alike, in seconds, beside the retry policy, never a wire

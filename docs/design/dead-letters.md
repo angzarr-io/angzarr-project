@@ -256,7 +256,9 @@ original did apply after all.
                           decision 14.190), so the callback that
                           failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
-                          so a replay sends nothing twice. One whose
+                          so a replay sends nothing twice (what follows
+                          where the command was sent directly is OPEN:
+                          policies.md §5). One whose
                           source_component is not running is recorded
                           FAILED as rejected_events' is.
   undecodable             never replayed: there is no message to send.

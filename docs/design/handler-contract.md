@@ -199,7 +199,8 @@ goes:
   - A HandleAsync command: dead-lettered with its refusal
     (AngzarrDeadLetter's refusal arm, decision 14.101).
   - A command an event handler sent: back to that handler's one refusal
-    callback, HandleRefusal ([policies.md](policies.md) §3).
+    callback, HandleRefusal, or a process manager's RecordRefusal
+    ([policies.md](policies.md) §3).
 ```
 
 The coordinator counts refusals per command type and refusal type, since
@@ -247,8 +248,9 @@ handler sent is dead-lettered and alerted.
 
 ## 8. A refusal as HandleRefusal receives it
 
-The refused event handler's HandleRefusal receives the refusal as the
-destination answered it, packed (RefusedCommand.refusal), with the
-command it refused and the book holding the event that caused it. Typed
-only: every refusal is one of its command's refuses messages. What the
-handler does with it is [policies.md](policies.md) §3.
+The refused event handler's HandleRefusal (a process manager's RecordRefusal)
+receives the refusal as the destination answered it, packed
+(RefusedCommand.refusal), with the command it refused and the book holding the
+event that caused it. Typed only: every refusal is one of its command's
+refuses messages. What the handler does with it is [policies.md](policies.md)
+§3.

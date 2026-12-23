@@ -203,14 +203,16 @@ INTERNAL, bug, fatal.
 
 ### 8.8 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
-A POLICY's router handed a refusal (PolicyService.HandleRefusal), of a command
-type (`command_type`), with no refusal callback: only a policy written by
-hand, outside Rust, can (a generated policy has its one callback, decisions
-14.76 and 14.89, and a Rust one fails to compile without it;
-`docs/design/component-options.md` §12). Re-scoped by decision 14.78 (decision
-46, Q6) from the source aggregate's router, which no longer dispatches
-refusals (the one refusal path). Bug, fatal (decision 14.37): the request it
-was handed is dead-lettered (rejected_refusal; decision 14.151) and alerted.
+An event handler's router handed what its target answered for a command of
+type `command_type` it sent, a refusal or that the target has moved
+(PolicyService.HandleRefusal, for a policy), with no refusal callback: only a
+handler written by hand, outside Rust, can (one generated from a declaration
+that sends a command has its one callback, decisions 14.76, 14.89 and 14.196,
+and a Rust one fails to compile without it; `docs/design/component-options.md`
+§12). Re-scoped by decision 14.78 (decision 46, Q6) from the source
+aggregate's router, which no longer dispatches refusals (the one refusal
+path). Bug, fatal (decision 14.37): the request it was handed is dead-lettered
+(rejected_refusal; decision 14.151) and alerted.
 
 ### 8.9 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`
 
@@ -434,9 +436,10 @@ stream of which edition): the store knows no EditionCreated of the stream in
 the edition, whether the edition was never created or simply does not hold
 this stream. Checked when the input is loaded, before business code runs:
 nothing runs and nothing is persisted. Business, fatal (decision 14.37): a
-client forks the stream (ForkStream) and resends; a policy's reaction is
-dead-lettered with this key, as any failed delivery, and alerted. There is no
-automatic fork (decision 14.107). (C-0633; decision 14.65.)
+client forks the stream (ForkStream) and resends; an event handler's message
+is sent again until the stream is forked, and is dead-lettered with this key
+only at a time limit its host set (decision 14.195). There is no automatic
+fork (decision 14.107). (C-0633; decision 14.65.)
 
 ### 10.13 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
 
@@ -1175,9 +1178,11 @@ component (`component`) answered; `cause` is the store's own code
 ([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
 write is refused every time, so it is never retried and nothing of it lands.
 An event handler's follows its failure setting, its letter carrying this key;
-an aggregate's is answered to its caller, or dead-lettered with it where none
-waits. Not ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component
-answered: what it answered is what is refused. C-1472.
+an aggregate's is answered to its caller, or dead-lettered with it where no
+caller waits for a client's command; for a message an event handler sent, what
+follows is OPEN ([command-handling.md](command-handling.md) §3). Not
+ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component answered: what
+it answered is what is refused. C-1472.
 
 ### 10.85 `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
 

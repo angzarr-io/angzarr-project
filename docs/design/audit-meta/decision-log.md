@@ -11483,7 +11483,8 @@ a runtime's duty.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
     loss when we're operating solely within process".
   - through a message outbox: a message is taken when it is saved, in the
     step's one write, and is sent after. "Rebuild it as a wrapper now": the
-    host composes it around the bus and hands it its storage.
+    host composes it around the bus. It is kept in the handler's own event
+    store, since its rows are part of that write.
 - **No runtime is required to have an outbox.** Two processes that run
   handlers over one store need it.
 - **Order is the receiver's:** "that target projection/event handler for
@@ -11499,17 +11500,21 @@ a runtime's duty.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
 - Not an outbox everywhere, because in one process it writes every message
   twice to guard a gap the id already closes.
 - Costs of sending directly, accepted: a crash between the delivery and the
-  handler's write runs the handler again, and an answer that differs the
-  second time leaves what the first one sent standing; a crash, or a target
-  that cannot answer yet, can leave a process manager's record and what it
-  sent apart until it is handed the event again.
+  handler's write runs the handler again, and so does each retry of a message
+  still waiting; an answer that differs the second time leaves what the first
+  one sent standing; a crash, or a target that cannot answer yet, can leave a
+  process manager's record and what it sent apart until it is handed the event
+  again. A reactor whose verdict SKIPs an applied effect without answering
+  again everything it owed loses the rest.
+- **OPEN:** what is lettered when a refusal callback fails for a command sent
+  directly, and what its replay and deletion do (`policies.md` §5).
 - Consequences in the spec: `bus-interface.md` §5, §14 and §16,
   `event-receivers.md` §2, `policies.md` §5, `process-managers.md` §2,
   `reactors.md` §2, `command-handling.md` §3, `pipeline.md`,
   `handler-contract.md` §2.1, `authority.md`, the site's component and
   architecture pages. No wire change. Scenarios C-1488, C-1494 to C-1496,
-  C-1498 and C-1499 added; C-0616, C-0999, C-1000, C-1062, C-1140, C-1143,
-  C-1168, C-1179, C-1236 and C-1445 rewritten.
+  C-1498, C-1499 and C-1514 added; C-0616, C-0999, C-1000, C-1062, C-1140,
+  C-1143, C-1168, C-1179, C-1236 and C-1445 rewritten.
 
 **14.195 The bus never gives up, unless a host sets a time limit.** The
 owner's rulings, 2026-12-22. Replaces the bounds of 14.147, 14.148 and
@@ -11536,8 +11541,10 @@ owner's rulings, 2026-12-22. Replaces the bounds of 14.147, 14.148 and
   no default can know how long an outage lasts.
 - Not a no-op put in the abandoned message's place, because a receiver keeps
   no sequence of what it is sent; the owner: "ok, drop the no-op thing".
-- Cost: a destination broken for good holds its sender's stream until
-  someone acts, so a host must watch DEGRADED and the alert.
+- Cost: a destination broken for good holds its sender's stream until someone
+  acts, so a host must watch DEGRADED and the alert.
+- **OPEN:** whether a message whose aggregate's write is larger than its store
+  takes waits like any other (`command-handling.md` §3).
 - Defaults, the writer's from the design: the waits grow from 1 second by
   1.6 to at most 120 seconds, with 20% jitter, after a short burst of 3
   attempts.
@@ -11557,10 +11564,12 @@ handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   replaces `ReactToRefusal`. It answers outputs and an optional state, which
   a reactor alone returns. A process manager keeps its recorded fact.
 - **An expected sequence is optional on a handler's command,** stated "when
-  known", typically when it reacts to an event of the stream it commands
-  (`Output.expected_sequence`, 6; `CommandPage.expected_sequence`, 6). It is
-  judged as a client's is, by the command's own conflict mode: "we already
-  have rules for this w/re conflict resolution, use them".
+  known", when it reacts to an event of the stream it commands, as a reactor
+  (14.184) or a process manager may and a policy may not (14.71), so a policy
+  has no stream to use it for today (`Output.expected_sequence`, 6;
+  `CommandPage.expected_sequence`, 6). It is judged as a client's is, by the
+  command's own conflict mode: "we already have rules for this w/re conflict
+  resolution, use them".
 - **A target that has moved on** comes back through the same callback, as
   `TargetMoved` with the expected and the actual sequence. The command is
   never sent again with the same number; the handler decides again.
@@ -11573,22 +11582,30 @@ handler may state.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   without it the target cannot tell a late copy from a new command.
 - Not a record of refused ids at the target, because a refusal records
   nothing.
-- Costs, accepted: a command or fact with no sequence may be decided after
-  its sender has moved on; one of a mergeable command may too, whatever
-  sequence it states.
+- **Every handler that sends a command has the callback,** and its choice
+  always holds "the target has moved": a command that cannot refuse can still
+  find its target moved.
+- Costs, accepted: a command or fact with no sequence may be decided after its
+  sender has moved on; one of a mergeable command may too, whatever sequence
+  it states. No sequence closes what a crash can leave when messages are sent
+  directly: a refusal's compensation delivered, the command, sent again, then
+  answered "moved", and what the handler answers to that standing beside it
+  (`policies.md` §5).
+- **OPEN:** whether `RefusedCommand.refusal` and `.moved` become a oneof, to
+  settle before these protos' first release (`policies.md` §3).
 - The writer's reading: a COMMUTATIVE command whose events do not commute
   with what came between is TargetMoved also. An expected sequence stated
   for a fact is the handler's bug.
 - Consequences in the spec: `policies.md` §2, §3, §6 and §7,
   `process-managers.md` §5, `reactors.md` §5, `command-handling.md` §5,
-  `handler-contract.md` §8,
-  `component-options.md`, the guide's state-and-conflicts page, the site's
-  sequence and policy pages. Wire, additive: `HandleRefusalResponse`
-  {outputs 1, state 2}, `TargetMoved` {expected 1, actual 2},
-  `RefusedCommand.moved` 5, the two fields above; `ReactToRefusal` is
-  deprecated and never called. Scenarios C-1489 to C-1493, C-1497 and C-1509
-  added; C-0458, C-0981 and C-1022 rewritten, and C-0618, C-0674, C-0833,
-  C-0854, C-0971, C-0979, C-0984, C-0995 and C-1088 for the names alone.
+  `handler-contract.md` §8, `component-options.md`, the guide's
+  state-and-conflicts page, the site's sequence and policy pages. Wire,
+  additive: `HandleRefusalResponse` {outputs 1, state 2}, `TargetMoved`
+  {expected 1, actual 2}, `RefusedCommand.moved` 5, the two fields above;
+  `ReactToRefusal` is deprecated and never called. Scenarios C-1489 to C-1493,
+  C-1497, C-1509 and C-1513 added; C-0458, C-0861, C-0981, C-1022 and C-1042
+  rewritten, and C-0618, C-0674, C-0833, C-0854, C-0971, C-0979, C-0984,
+  C-0995 and C-1088 for the names alone.
 
 **14.197 No failure setting skips an event.** The owner's rulings,
 2026-12-22. Amends 14.160, 14.163, 14.172 and 14.173.
@@ -11669,16 +11686,20 @@ cursor of 14.166; amends 14.158, 14.159, 14.163, 14.165 and 14.171.
   written down.
 - Not a scan at the start, because it costs the number of streams there are,
   not the number that waited.
-- Cost, accepted: an event committed just before a crash and never tried
-  waits for its stream's next event, or for an operator's catch-up; the
-  diagnostic shows it.
+- Cost, accepted: an event committed just before a crash and never tried waits
+  for its stream's next event, or for an operator's catch-up; the diagnostic
+  shows it. A purged or an ended stream has no next event, so its last one
+  waits for the operator alone.
+- **OPEN:** how a very long list of held streams is answered; whether a held
+  stream names the destination it waits for, and what is shown for a message
+  held in a message outbox (`bus-interface.md` §2.3).
 - Consequences in the spec: `event-receivers.md`, `bus-interface.md` §2, §6
   and §7, `readiness-admin.md`, `health.md`, `cross-process-delivery.md` §3,
   `liveness.md`. Wire, additive: `HeldStream` {stream 1, code 2, parked 3},
-  `ComponentReadiness.held` 9; `held_streams` (6) is deprecated and never
-  set. Scenarios C-1477 to C-1481, C-1500, C-1504 to C-1506 and C-1508
-  added; C-1138, C-1139, C-1172, C-1193, C-1196, C-1206, C-1277
-  and C-1279 rewritten; C-1262 to C-1264 retired.
+  `ComponentReadiness.held` 9; `held_streams` (6) is deprecated and never set.
+  Scenarios C-1477 to C-1481, C-1500, C-1504 to C-1506, C-1508, C-1510 to
+  C-1512 and C-1515 added; C-1138, C-1139, C-1172, C-1193, C-1196, C-1206,
+  C-1277 and C-1279 rewritten; C-1262 to C-1264 retired.
 
 **14.200 A full disk is found mended by a small test write; three reason
 keys.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends 14.164 and
