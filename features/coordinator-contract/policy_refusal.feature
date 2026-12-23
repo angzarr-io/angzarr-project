@@ -228,8 +228,30 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And nothing is recorded in "buy-in"
 
   @policy_refusal
+  @C-1521
+  Scenario Outline: A refusal callback that fails before its event's step is finished leaves a letter of the event
+    # Decision 14.204: sent directly, the event's other messages and the
+    # handler's own record are as unfinished as the refusal. A letter of
+    # the refusal alone, once cleared, would pass the event without them.
+    Given <handler>, its outputs sent directly, answers an OrderPlaced event with a ReserveStock command and a NotifyWarehouse command
+    And the "inventory" aggregate refuses ReserveStock with StockShort, and <handler>'s refusal callback fails with INTERNAL
+    When order "order-1" records OrderPlaced
+    Then the OrderPlaced event is dead-lettered as rejected_events, its source_component <handler>, and an alert is raised
+    And no dead letter holds the refusal, and <handler>'s position does not pass the OrderPlaced event
+    When <handler>'s refusal callback is mended and the letter is replayed
+    Then <handler> handles the OrderPlaced event again, and is handed the refusal of ReserveStock
+    And NotifyWarehouse is recorded once at its destination
+    And the replay is recorded applied, and <handler>'s position passes the OrderPlaced event
+
+    Examples:
+      | handler                            |
+      | the policy "OrderToInventory"      |
+      | the process manager "Fulfillment"  |
+      | the reactor "ShipmentBooker"       |
+
+  @policy_refusal
   @C-1108
-  Scenario: A failing refusal callback's dead letter holds the request it was handed
+  Scenario: A refusal callback that fails after its event's step is saved leaves a letter of the request it was handed
     # The owner's ruling of 2026-12-10 (decision 14.151): the letter is the
     # failed callback's input, whole, so a redrive re-runs exactly that
     # callback, not the command and not React.

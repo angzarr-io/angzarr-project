@@ -3,27 +3,25 @@
 **Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5 and §6, the behind streams and the triggered catch-up, are decision 14.166 (the owner's rulings, 2026-12-16); who calls the service, and how, is decision 14.167 ([admin.md](admin.md)). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers each component's second status, beside
-grpc.health.v1: the set of conditions that hold for it (DEGRADED,
-UNDELIVERED, HALTED, SUSPENDED), its unreplayed letters, its undelivered
+grpc.health.v1: the set of conditions that hold for it (DEGRADED, UNDELIVERED,
+HALTED, SUSPENDED, DISCONNECTED), its unreplayed letters, its undelivered
 outputs, its held streams and what an operator suspended
-([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.163
-and 14.166). Suspending a scope and resuming it are admin operations
-of their own, `SuspensionAdminService`'s
-([bus-interface.md](bus-interface.md) §6.1; [admin.md](admin.md) §4). It
-lists them, gets one, and watches them change, so an operations console
-or a deployment's probe reads the same status in every runtime. It also
-gets and watches the runtime's own readiness, `RuntimeReadiness`, the
-process's conditions that drain it ([health.md](health.md) §3; decision
-14.164), beside its components'. And, only when asked, it answers which
-streams of an event receiver's sources are behind its positions (§5),
-and catches a receiver up (§6) (decision 14.166): no condition says a
-receiver is caught up, so these are how a stream no new event will catch
-up is found and mended. Like every method here, they are the
-component's own admin RPCs, part of its admin surface
-([admin.md](admin.md) §1): a human calls them through the admin
-application, which forwards them to the receiver's coordinator, in a
-distributed deployment, and the host calls them in process in
-angzarr-embedded.
+([bus-interface.md](bus-interface.md) §2.3; decisions 14.159, 14.163 and
+14.166). Suspending a scope and resuming it are admin operations of their own,
+`SuspensionAdminService`'s ([bus-interface.md](bus-interface.md) §6.1;
+[admin.md](admin.md) §4). It lists them, gets one, and watches them change, so
+an operations console or a deployment's probe reads the same status in every
+runtime. It also gets and watches the runtime's own readiness,
+`RuntimeReadiness`, the process's conditions that drain it
+([health.md](health.md) §3; decision 14.164), beside its components'. And,
+only when asked, it answers which streams of an event receiver's sources are
+behind its positions (§5), and catches a receiver up (§6) (decision 14.166):
+no condition says a receiver is caught up, so these are how a stream no new
+event will catch up is found and mended. Like every method here, they are the
+component's own admin RPCs, part of its admin surface ([admin.md](admin.md)
+§1): a human calls them through the admin application, which forwards them to
+the receiver's coordinator, in a distributed deployment, and the host calls
+them in process in angzarr-embedded.
 
 ## 1. The service and its failures
 

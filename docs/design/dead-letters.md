@@ -86,7 +86,8 @@ bare.
                           source_component is the destination aggregate
                           for the destination's bug, and the sending
                           handler for a transient cause.
-  rejected_refusal        a refusal an event handler's refusal callback
+  rejected_refusal        a refusal, of a command sent through a message
+                          outbox, an event handler's refusal callback
                           failed on (HandleRefusal answered an error
                           status, or an answer that fails the
                           coordinator's checks): the RefusedCommand it was
@@ -94,7 +95,9 @@ bare.
                           as sent and the typed refusal, and for a process
                           manager its instance's stream (decision 14.151).
                           Its source_component is the policy, the
-                          process manager or the reactor.
+                          process manager or the reactor. For a command
+                          sent directly the letter is rejected_events,
+                          the trigger's book (decision 14.204).
   undecodable             an entry of a message outbox (a command or fact
                           an event handler produced, saved until sent;
                           policies.md §5) whose bytes do not decode
@@ -164,9 +167,10 @@ why (decisions 14.78, 14.101 and 14.107).
   sender's bad output: the sender's trigger is dead-lettered as
   rejected_events under this key, never the fact as rejected_fact
   (decision 14.160).
-- An event handler's refusal (rejected_refusal) records its refusal callback's
-  failure: `ANGZARR_REASON_NO_REFUSAL_HANDLER`, the key of a check its
-  answer failed (`ANGZARR_REASON_UNDECLARED_OUTPUT`,
+- A failed refusal callback's letter (rejected_refusal, or rejected_events for
+  a command sent directly) records the callback's failure:
+  `ANGZARR_REASON_NO_REFUSAL_HANDLER`, the key of a check its answer failed
+  (`ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_CAUSE_NOT_IN_BOOK` and the others above), or a
   handler's bug (decision 14.151).
 
@@ -257,9 +261,7 @@ original did apply after all.
                           decision 14.190), so the callback that
                           failed runs again (decision 14.151). Its
                           outputs' ids derive from the refused command's,
-                          so a replay sends nothing twice (what follows
-                          where the command was sent directly is OPEN:
-                          policies.md §5). One whose
+                          so a replay sends nothing twice. One whose
                           source_component is not running is recorded
                           FAILED as rejected_events' is.
   undecodable             never replayed: there is no message to send.

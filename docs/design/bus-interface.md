@@ -256,13 +256,14 @@ the bus ended on a failure is started again by the runtime that started it
 backoff (1 s initial, 1.6 multiplier, 0.2 jitter, at most 120 s; the host's to
 override, waited out on the host's timer), reset once the rejoined serve
 receives its first message; never by the host's code, and never by restarting
-the process. Meanwhile the handlers it served report no condition for it
-(§2.3) and the runtime's readiness stays SERVING: the broker coming back mends
-it, not a drain. Each failure is reported to the host's `report`, logged and
-counted (`angzarr.serve_failed`), never discarded. The rejoined serve goes on
-with the streams left marked (event-receivers.md §1.2) and looks for nothing
-else: any other stream is caught up from its stored position when an event of
-it arrives (§16.4), as on any serve.
+the process. Meanwhile the handlers it served report no condition for it,
+unless they run in another process than their source's coordinator (§2.3,
+DISCONNECTED), and the runtime's readiness stays SERVING: the broker coming
+back mends it, not a drain. Each failure is reported to the host's `report`,
+logged and counted (`angzarr.serve_failed`), never discarded. The rejoined
+serve goes on with the streams left marked (event-receivers.md §1.2) and looks
+for nothing else: any other stream is caught up from its stored position when
+an event of it arrives (§16.4), as on any serve.
 
 **No new delivery while the store is unwritable.** While the runtime's
 `RUNTIME_CONDITION_UNWRITABLE` holds ([health.md](health.md) §4), every serve
@@ -332,9 +333,9 @@ seconds ([command-handling.md](command-handling.md) §3), past which the
 failure follows the handler's failure setting (§6). An alert is raised
 once, when the wait begins.
 
-### 2.3 Degraded, undelivered, halted, suspended
+### 2.3 Degraded, undelivered, halted, suspended, disconnected
 
-Decisions 14.159, 14.161 and 14.166. A host needs more than "serving": a
+Decisions 14.159, 14.161, 14.166 and 14.203. A host needs more than "serving": a
 projector with one stream stopped at a failure serves a read model that is
 current but incomplete, and must not look healthy. So every event handler (a
 projector, a policy, a process manager, a reactor) reports a readiness of its
@@ -355,6 +356,9 @@ others.
                it reads (§6.1), until that suspension's explicit resume;
                no failure, so it adds no DEGRADED, and it is reported
                beside HALTED when both hold.
+  DISCONNECTED the handler runs in another process than its source's
+               coordinator, and its connection is down (§16.10): it is
+               handed nothing new until it is connected again.
 ```
 
 **An empty set is no condition**: nothing held, no unreplayed letter.
@@ -367,7 +371,8 @@ consult the read service; the coordinator answers it when asked
 ([readiness-admin.md](readiness-admin.md) §5), and a host that wants
 the guarantee runs that diagnostic, or a triggered catch-up (§6 there),
 itself. A dead serve's rejoin (§2.1) adds no condition either: it is
-reported and counted.
+reported and counted, but for a handler in another process, which reports
+DISCONNECTED meanwhile.
 
 **The same in every configuration.** Whatever carries a handler's events
 to it (§8), it reports the same conditions for the same state.
@@ -435,6 +440,14 @@ park bound): a halt clears itself, and no operator resumes it (§6; decisions
 aggregate suspended whole), never in its held streams: a suspension is
 commanded, not a failure, and takes no letter. A handler both halted and
 suspended reports HALTED and SUSPENDED.
+
+**Disconnected: DISCONNECTED** (decision 14.203). A handler in another process
+(§16.10) reports it from the moment its connection drops, or could not be made
+at its start, until it is connected, whether the runtime is still trying or
+has stopped on a refused credential. It is no failure of the handler's: it
+adds no DEGRADED, holds no stream and takes no letter, and it is reported
+beside any other condition that holds. It clears by connecting alone, which
+says nothing of what was committed meanwhile (§16.10).
 
 **Aggregates.** An aggregate reports no condition: a refusal is an
 answer, and a command's bug fails its caller, or, sent by an event
@@ -634,9 +647,7 @@ a handler never waits for itself.
     parked event is not handed again on its own. A replay of its letter
     recorded APPLIED or DUPLICATE removes the letter from the mark, the
     position moving past the event if it was at it; so does deleting the
-    letter (but what both do for a refusal callback that failed for a
-    command sent directly is OPEN, [policies.md](policies.md) §5). With the
-    mark empty the stream is released and caught up at once
+    letter. With the mark empty the stream is released and caught up at once
     from its position, the dropped events read again from the store, in order
     (decision 14.166's catch-up, of that one stream). A replay PENDING or
     FAILED leaves it parked. The mark is in the store, so a restart finds the
@@ -1576,12 +1587,13 @@ process nothing is published: the commit itself is the word (§4).
 
 ### 15.7 Recovery holds little in memory
 
-A long gap is read lazily, a page at a time, as each event is handed, so
-what is in memory is what is in flight, and the other streams go on in the
-other instances. After each book the stream goes to the back of the line,
-so one long gap does not keep the others out. An error part-way holds the
-stream, and the read starts again from the position, never from where the gap
-began: nothing handed is handed twice.
+A long gap is read lazily, a page at a time, as each event is handed, so what
+is in memory is what is in flight, and the other streams go on in the other
+instances. After each book the stream goes to the back of the line, so one
+long gap does not keep the others out. A synchronous call goes before every
+stream in that line ([command-handling.md](command-handling.md) §10; decision
+14.205). An error part-way holds the stream, and the read starts again from
+the position, never from where the gap began: nothing handed is handed twice.
 
 ### 15.10 What each broker does natively
 
@@ -1707,6 +1719,14 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   commands through Record and Handle.
 - **The stream is a wake with its event, not a settlement.** Subscribe has no
   acknowledgement: what the runner handled is its own position's to say.
+- **The runtime reconnects** (decision 14.203). When the connection of a
+  handler in another process drops, or cannot be made, over this stream or a
+  broker, the handler's own runtime makes it again, never its host's code: on
+  the backoff its host configured, §2.1's by default, for as long as it takes.
+  It stops on one answer, a refused credential (UNAUTHENTICATED,
+  PERMISSION_DENIED): asking again with it would be refused again. That is
+  reported and alerted, and the handler connects at its next start. Its
+  readiness shows DISCONNECTED meanwhile (§2.3).
 - **Connecting asks for nothing** (decision 14.202). Subscribe is live only
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5): opened
   the first time or again, it is told no position and lists no stream, and the

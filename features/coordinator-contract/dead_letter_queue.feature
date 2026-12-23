@@ -9,8 +9,8 @@ Feature: Dead letter queue routing
     event handler sent, its ids assigned), rejected_events (the events a
     policy, process manager or projector failed on), rejected_fact (a
     fact an event handler sent, given up at a time limit its host set, as
-    sent), rejected_refusal (the refused command a refusal
-    callback failed on), or undecodable (a message outbox's entry whose bytes
+    sent), rejected_refusal (the refused command, sent
+    through a message outbox, that a refusal callback failed on), or undecodable (a message outbox's entry whose bytes
     do not decode, with its origin and its producer; decision 14.160);
   - why, exactly one of: refusal (a typed refusal of a command no caller
     waited for, packed: its type is the Any's type URL, its args its

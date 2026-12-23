@@ -213,7 +213,7 @@ or a policy that stated an expected sequence, which it never may
 ([policies.md](policies.md) §2), and is told that its target moved. Re-scoped
 by decision 14.78 (decision 46, Q6) from the source aggregate's router, which
 no longer dispatches refusals (the one refusal path). Bug, fatal (decision
-14.37): the request it was handed is dead-lettered (rejected_refusal; decision
+14.37): dead-lettered as a failed refusal callback is (policies.md §4; decision
 14.151) and alerted.
 
 ### 8.9 `ANGZARR_REASON_NO_COMPONENT_OF_KIND`

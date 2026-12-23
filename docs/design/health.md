@@ -61,16 +61,15 @@ each under a name of its own.
   to it ([admin.md](admin.md) §2.7; decision 14.167). Whether the admin
   application holds a component's admin registration is its lease's,
   never a status (§2.4 there).
-- **Per component, `ComponentReadiness`, which never drains.**
-  DEGRADED, UNDELIVERED, HALTED and SUSPENDED are one component's
-  conditions ([bus-interface.md](bus-interface.md) §2.3) and touch no
-  status: one handler halted must not stop the runtime's commands, and a
-  handler catching a stream up, or whose serve is rejoining (§6), is
-  serving. No status and no condition says a handler is caught up: a
-  probe is constant-cost and never consults the read service, and a
-  host that wants to know runs the coordinator's diagnostic, or a
-  triggered catch-up, itself ([readiness-admin.md](readiness-admin.md)
-  §5 and §6; decision 14.166). A
+- **Per component, `ComponentReadiness`, which never drains.** DEGRADED,
+  UNDELIVERED, HALTED, SUSPENDED and DISCONNECTED are one component's
+  conditions ([bus-interface.md](bus-interface.md) §2.3) and touch no status:
+  one handler halted must not stop the runtime's commands, and a handler
+  catching a stream up, or whose serve is rejoining (§6), is serving. No
+  status and no condition says a handler is caught up: a probe is
+  constant-cost and never consults the read service, and a host that wants to
+  know runs the coordinator's diagnostic, or a triggered catch-up, itself
+  ([readiness-admin.md](readiness-admin.md) §5 and §6; decision 14.166). A
   host or console that wants one of them to page someone reads
   `ComponentReadiness`; a halted handler is also a metric (§7), since no
   probe shows it.
@@ -363,7 +362,9 @@ receives its first message, as gRFC A17 resets its own
 ([A17](https://github.com/grpc/proposal/blob/master/A17-client-side-health-checking.md)).
 Meanwhile:
 
-- every handler the serve served reports no condition for it: what it is owed
+- every handler the serve served reports no condition for it, but for one in
+  another process than its source's coordinator, which reports DISCONNECTED
+  (bus-interface.md §2.3; decision 14.203): what it is owed
   waits in the transport or the store, and the rejoined serve goes on with the
   streams its handlers had marked; any other stream is caught up when an event
   of it arrives (bus-interface.md §2.3 and §16.4; decision 14.199);

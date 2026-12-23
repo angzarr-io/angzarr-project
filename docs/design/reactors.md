@@ -287,10 +287,11 @@ callback may do I/O and is verdicted. It answers HandleRefusalResponse, a
 policy's and a reactor's one answer: outputs and, for a reactor that declares
 one, its state (§6). Sent directly, the refusal is handled in the step that
 sent the command, handed the state that step has so far, and one write saves
-the lot; through a message outbox it is a step of its own. A reactor that
-sends no command is never called on it, and none is for a command replayed
-after its trigger's stream was purged ([dlq-admin.md](dlq-admin.md) §4;
-decision 14.191).
+the lot, so a callback that fails there fails the event's step and its letter
+is the event's ([policies.md](policies.md) §5; decision 14.204); through a
+message outbox it is a step of its own. A reactor that sends no command is
+never called on it, and none is for a command replayed after its trigger's
+stream was purged ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
 
 ## 6. Kept state, and private caches
 

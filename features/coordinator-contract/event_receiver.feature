@@ -62,11 +62,11 @@ Feature: Event receiver - one coordinator for every event handler
     And nothing is handed to <receiver>, and nothing is written or sent
 
     Examples:
-      | receiver           | failure                                                   | payload          |
-      | "OrderSummary"     | the OrderPlaced event of order "order-1"                  | rejected_events  |
-      | "Fulfillment"      | the OrderPlaced event of order "order-1"                  | rejected_events  |
-      | "OrderToInventory" | the refusal of its ReserveStock command with StockShort   | rejected_refusal |
-      | "Fulfillment"      | the refusal of its ReserveStock command with StockShort   | rejected_refusal |
+      | receiver           | failure                                                                              | payload          |
+      | "OrderSummary"     | the OrderPlaced event of order "order-1"                                             | rejected_events  |
+      | "Fulfillment"      | the OrderPlaced event of order "order-1"                                             | rejected_events  |
+      | "OrderToInventory" | the refusal with StockShort of its ReserveStock, sent through a message outbox       | rejected_refusal |
+      | "Fulfillment"      | the refusal with StockShort of its ReserveStock, sent through a message outbox       | rejected_refusal |
 
   @event_receiver @already_handled @replay @resequence
   @C-1240
@@ -130,7 +130,7 @@ Feature: Event receiver - one coordinator for every event handler
     # The park is in the position store, so a restart reads it there; it
     # was never derived from the letters, whose refusal letter is keyed by
     # a command id and names no stream position.
-    Given "OrderToInventory"'s failure setting is PARK
+    Given "OrderToInventory"'s failure setting is PARK, and its outputs go through a message outbox
     And "OrderToInventory" parked the stream order "order-1" when its refusal callback failed on the refusal of the ReserveStock it sent
     When the runtime restarts
     And order "order-1" records OrderConfirmed

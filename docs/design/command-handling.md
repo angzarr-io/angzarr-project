@@ -401,6 +401,16 @@ projection. One that cannot be handed them now, its stream parked or
 suspended, or itself halted, fails the call as one that failed does
 (below), nothing handed; the command stands.
 
+A synchronous call goes before the projector's waiting streams (decision
+14.205). It takes the projector's next free instance, whatever other streams
+wait for one, and its own stream is read from the projector's position and
+caught up there and then, the call's events last. That does whatever was
+waiting for the stream, so nothing of it is left in the line. Two bounds are
+unchanged: a stream is in the projector's hands once at a time, so a step
+already running on it finishes first, and no running step of another stream is
+cut short. The cost: calls that never stop coming keep the waiting streams
+waiting.
+
 Record. Record one fact and answer its events and delivery, APPLIED or
 DUPLICATE. Any status means the fact was not recorded: its sender
 retries, and the coordinator logs the failure; nothing is dead-lettered

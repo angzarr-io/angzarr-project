@@ -243,7 +243,8 @@ starts from 0 silently.
 - **HandleSync** hands a named projector the stream from its position,
   as any delivery does ([command-handling.md](command-handling.md) §10;
   decision 14.188): asked where it is, it is caught up and then handed the
-  call's events, and handed nothing it holds.
+  call's events, and handed nothing it holds. The call goes before its waiting
+  streams (decision 14.205).
 - **The hub's walk.** Within a serve the hub carries each stream's walk (its
   fill's next sequence) from the projector's answer, advancing it as each book
   is answered, so a lane does not ask before every book. It is the serve's

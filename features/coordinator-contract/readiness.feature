@@ -1,4 +1,4 @@
-Feature: Readiness - the conditions an event handler reports: degraded, undelivered, halted, suspended
+Feature: Readiness - the conditions an event handler reports: degraded, undelivered, halted, suspended, disconnected
   An event handler (a projector, a policy, a process manager) that fails on
   an event for good dead-letters it, and then parks its stream or halts,
   as its failure setting says (decision 14.163); one that fails for what
@@ -8,9 +8,10 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   degraded (unreplayed letters it failed on as the receiver, or a stream
   held, a parked one among them), undelivered
   (unreplayed letters for commands or facts it sent) and halted (every
-  stream stopped until its letters are cleared), with its unreplayed
-  letters, its undelivered outputs and its held streams. None hides
-  another. A letter stops counting once a replay of it lands or it is
+  stream stopped until its letters are cleared), or disconnected (it runs in
+  another process and its connection is down; decision 14.203), with its
+  unreplayed letters, its undelivered outputs and its held streams. None
+  hides another. A letter stops counting once a replay of it lands or it is
   deleted. A sender's letter is never the aggregate's. A held stream names
   why it is held, by the code of the failure, and whether it is parked, so
   waiting for a person. A stream with work owed and nothing wrong is not
@@ -193,3 +194,25 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
     When the event at sequence 5 of order "0192a6b0-0000-7000-8000-0000000000a5" arrives for "OrderSummary"
     Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-0000000000a5", each exactly once, in sequence order
     And "OrderSummary" still reports no condition
+
+  @readiness @remote_source
+  @C-1523
+  Scenario: A handler in another process whose connection drops is connected again, and says so until it is
+    # Decision 14.203: the runtime reconnects, so no host writes the loop,
+    # and a handler that hears nothing does not look like one that is idle.
+    Given a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order", and connected to it
+    When the connection drops, and cannot be made for a while
+    Then "OrderArchive" reports disconnected and not degraded, and holds no stream
+    And its runtime tries again with a growing delay, its host doing nothing
+    When the coordinator can be reached again
+    Then "OrderArchive" is connected, and reports no condition
+    And it is handed the next event recorded for an order
+
+  @readiness @remote_source
+  @C-1524
+  Scenario: A handler whose credential is refused stops asking
+    # Decision 14.203: the same credential would be refused again.
+    Given a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order"
+    When its connection is refused for its credential
+    Then an alert is raised, and its runtime does not try again
+    And "OrderArchive" reports disconnected until it is started with a credential that is accepted

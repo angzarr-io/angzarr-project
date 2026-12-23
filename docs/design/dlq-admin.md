@@ -213,7 +213,8 @@ source_component is taken and recorded PENDING, delivered when that
 suspension is resumed, ahead of the stream's waiting events, and its
 outcome recorded then. A delete of it is done at once.
 
-Refusal entries (rejected_refusal; decision 14.151). Re-delivered to the one
+Refusal entries (rejected_refusal, kept where the command went through a
+message outbox; decision 14.151). Re-delivered to the one
 policy, process manager or reactor that failed
 (AngzarrDeadLetter.source_component), a policy's through its HandleRefusal,
 handed the RefusedCommand as it was, a reactor's through its verdict and then
@@ -223,9 +224,9 @@ recorded again as the fact RecordRefusal, its instance's stream loaded afresh
 by the aggregate pipeline (decision 14.168;
 [process-managers.md](process-managers.md) §5): the callback that failed runs
 again, and its answer, its outputs' ids derived from the refused command's, is
-checked and written as any refusal's answer is. Where the command was sent
-directly, what becomes of the rest of the trigger's step is OPEN
-([policies.md](policies.md) §5).
+checked and written as any refusal's answer is. A callback that failed for a
+command sent directly left an event entry instead, whose replay runs the whole
+step again ([policies.md](policies.md) §5; decision 14.204).
 
 Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
 destination's coordinator through Record, as it was, its fact_id and

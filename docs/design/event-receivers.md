@@ -553,10 +553,9 @@ other.
   finds the position past the trigger, already moved by the write that saved
   the outputs, and the stream is parked there.
 - **A refusal callback that fails for a command sent directly** parks the
-  stream at the trigger, none of whose step is written; what its letter holds,
-  and what its replay and its deletion then do, is OPEN
-  ([policies.md](policies.md) §5), and the next item is said of every other
-  letter.
+  stream at the trigger, none of whose step is written. Its letter is the
+  trigger's (rejected_events), and its replay runs the whole step again, as
+  any failed step's does ([policies.md](policies.md) §5; decision 14.204).
 - **What it does.** An event of a parked stream is dropped at step 3,
   not queued: the store holds it.
 - **What releases it.** A replay of a letter the mark names, recorded APPLIED

@@ -7167,6 +7167,8 @@ was handed, one core message.** The owner's rulings, 2026-12-10. Amends
 
 > **Amended by 14.196 (the owner's rulings, 2026-12-22 and 2026-12-23):** the callback is `HandleRefusal`; what it was handed may be a target moved past the expected sequence, in the refusal's place.
 
+> **Amended by 14.204 (the owner's rulings, 2026-12-23):** a callback that fails for a command sent directly leaves a letter of the event, `rejected_events`.
+
 **14.152 A process manager's instance stream not forked in the trigger's
 edition is a transient cause.** The owner's ruling, 2026-12-10. Amends
 14.107 and 14.136 for process managers; applies 14.148.
@@ -7870,6 +7872,8 @@ the exact record of what is missing.
 > **Amended by 14.166 (ruled 2026-12-16):** BEHIND is dropped (`READINESS_CONDITION_BEHIND` removed): no condition says a handler is caught up, and a probe never consults the read service. A held stream is DEGRADED in every mode, its stream named; staleness is answered by the readiness admin's ListBehindStreams, when asked.
 
 > **Amended by 14.199 (the owner's ruling, 2026-12-23):** a held stream is a `HeldStream`: its Cover, the code of what holds it and whether it is parked (`ComponentReadiness.held`, 9); `held_streams` (6) is never set.
+
+> **Amended by 14.203 (the owner's rulings, 2026-12-23):** a fifth condition, DISCONNECTED, for a handler in another process whose connection is down.
 
 **14.160 A payload that does not decode is one key, never retried; an
 undecodable outbox entry is dead-lettered and cleared.** The owner's
@@ -8636,6 +8640,8 @@ a process for a dependency that was down.
 > **Amended (the owner's ruling, 2026-12-16):** the wedge bound is watched per named store, one watch per store from its first open, a store opened lazily included; `WRITER_WEDGED` and `STORE_LOCKED` are each judged per store and aggregated, the condition held while it holds for any store, with one `RuntimeFailure` per store naming it (`RuntimeFailure.store` = 3, additive), so readiness names the wedged or locked store. `health.md` §3 and §4 and `types.proto` follow.
 
 > **Amended by 14.200 (the owner's ruling, 2026-12-23):** the failed write is not the probe, and no refused write is kept: a small test write, which leaves no trace, clears UNWRITABLE.
+
+> **Amended by 14.203 (the owner's rulings, 2026-12-23):** a handler in another process reports DISCONNECTED while its serve rejoins, and stops on a refused credential.
 
 **14.165 The owner's ruling, 2026-12-15: a halt clears itself and is
 the runtime's memory; an inline transient hold is memory too; a
@@ -9424,6 +9430,8 @@ What this decision draws from them (`event-receivers.md`, new;
 > **Amended by 14.194 (the owner's ruling, 2026-12-22):** a step's outputs are in its one write only where a message outbox is composed; sent directly, they are taken before it.
 
 > **Amended by 14.176 (ruled 2026-12-18):** the park bound's count is the halt itself, not a re-derivation at a restart: a handler is halted while its park marks call for it, running or restarted, and runs again the moment they no longer do.
+
+> **Amended by 14.204 (the owner's rulings, 2026-12-23):** the letter of a refusal callback that failed for a command sent directly is the trigger's; its replay runs the whole step again.
 
 **14.170 A stateful component's state is declared, may live apart from
 its anchor, and is what opts it in to snapshots.** The owner's rulings,
@@ -11384,6 +11392,8 @@ says.** The owner's choice, 2026-12-22. Amends 14.179.
   and `Projection.projection`. No wire change, no key. Scenarios C-1457 to
   C-1459 (`sync_modes.feature`) added; none rewritten or retired.
 
+> **Amended by 14.205 (the owner's rulings, 2026-12-23):** the call goes before the projector's waiting streams.
+
 **14.189 A write refused for its size is the component's bug.** The
 owner's choice, 2026-12-22. Amends 14.183.
 - **The rule.** Not retried; the component's failure setting applies.
@@ -11604,6 +11614,8 @@ a runtime's duty.** The owner's rulings, 2026-12-22 and 2026-12-23. Amends
   C-1498, C-1499 and C-1514 added; C-0616, C-0999, C-1000, C-1062, C-1140,
   C-1143, C-1168, C-1179, C-1236 and C-1445 rewritten.
 
+> **Amended by 14.204 (the owner's rulings, 2026-12-23):** the OPEN is closed: that letter is `rejected_events`, the trigger's book, and a replay runs the whole step again.
+
 **14.195 The bus never gives up, unless a host sets a time limit.** The
 owner's rulings, 2026-12-22. Replaces the bounds of 14.147, 14.148 and
 14.149; amends 14.120, 14.152 and 14.163.
@@ -11751,6 +11763,8 @@ amends 14.161 and 14.186.
   C-1195, C-1213, C-1221, C-1229, C-1265 and C-1266 rewritten; C-1147, C-1148, C-1208 and C-1267 to C-1273 retired.
 
 > **Amended by 14.202 (the owner's rulings, 2026-12-23):** a component attached over gRPC states no positions when it attaches; it is sent what commits from then on.
+
+> **Amended by 14.203 (the owner's rulings, 2026-12-23):** the runtime, not the host, reconnects a component in another process.
 
 **14.199 A stream that waits is marked; a start reads only the marks.** The
 owner's rulings, 2026-12-22 and 2026-12-23. Replaces the change feed and
@@ -11901,3 +11915,53 @@ nothing.** The owner's rulings, 2026-12-23. Amends 14.105, 14.106, 14.128,
   C-1516 to C-1520 added; C-0822, C-0824 to C-0827, C-0829, C-0830, C-0953,
   C-0955, C-0956, C-1081 and C-1082 rewritten; C-0823, C-0828, C-0954 and
   C-1515 retired.
+
+**14.203 The runtime reconnects a handler in another process.** The owner's
+choice, 2026-12-23, over the host. Amends 14.159, 14.164 and 14.198.
+- A handler in another process whose connection drops is connected again by
+  its own runtime, on the backoff its host configured, for as long as it
+  takes. It stops on a refused credential (UNAUTHENTICATED or
+  PERMISSION_DENIED; the writer's reading of "refused").
+- Its readiness shows it: a condition, `READINESS_CONDITION_DISCONNECTED`
+  (6). Connecting asks for nothing (14.202).
+- Why: every host would otherwise write the same loop, and one that forgot it
+  would leave a handler silent.
+- Not DEGRADED, because nothing failed on an event and no letter is kept.
+- Consequences in the spec: `bus-interface.md` §2.1, §2.3 and §16.10,
+  `cross-process-delivery.md` §5, `health.md`, `readiness-admin.md`,
+  `component-registration.md`. Wire, additive: the enum value. Scenarios
+  C-1523 and C-1524 added.
+
+**14.204 A refusal callback that fails before its event's step is finished
+leaves a letter of the event.** The owner's choice, 2026-12-23. Closes
+14.194's OPEN; amends 14.151 and 14.168.
+- Sent directly, the letter is `rejected_events`, the trigger's book, and a
+  replay runs the whole step again. Through a message outbox it stays
+  `rejected_refusal`, and a replay runs the callback alone.
+- Why: sent directly nothing of the step is written, so a letter of the
+  refusal alone, once cleared, would pass an event whose other messages, own
+  events or state were never kept.
+- Not the refusal's letter with the event run again after it, because a
+  process manager could record its answer twice; not the rest of the step
+  saved in the letter, because that is a new kind of letter.
+- Cost: the letter does not show the refusal, the log and the alert do; what
+  was delivered is deduplicated only where the handler answers the same again;
+  deleting the letter gives up the step's rest.
+- Consequences in the spec: `policies.md` §4 and §5, `process-managers.md` §5
+  and §6, `reactors.md` §5, `event-receivers.md` §5, `bus-interface.md` §6,
+  `dead-letters.md`, `dlq-admin.md` §4, `diagnostics.md`, `reason-keys.md`
+  §8.8, the site's error-recovery page and DLQ glossary entry. No wire change.
+  Scenario C-1521 added; C-1239 reworded.
+
+**14.205 A synchronous call goes before waiting streams.** The owner's ruling,
+2026-12-23. Amends 14.188.
+- "why do we track or know about roots waiting? If a sync call comes in, the
+  pending items are supersceded by catch up for the aggregate that the sync
+  call depends on, it gets caught up, the sync call is processed, and life
+  goes on".
+- The call takes the projector's next free instance before any waiting stream;
+  its stream is read from the position and caught up, which does what was
+  waiting for it; the call is answered.
+- Cost: calls that never stop coming keep the waiting streams waiting.
+- Consequences in the spec: `command-handling.md` §10, `bus-interface.md`
+  §15.7, `projectors.md` §7. No wire change. Scenario C-1522 added.

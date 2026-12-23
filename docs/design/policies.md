@@ -206,14 +206,14 @@ answers it with outputs (decision 14.140).
     of the source aggregate, addressed to the trigger's root, so the
     source's fact must be in the policy's sends. Nothing is sent to the
     source unless the callback answers it.
-  - A policy generated from its declaration has that one callback,
-    required when a command it sends can refuse
-    ([component-options.md](component-options.md) §12). A policy written
-    by hand whose router has no callback, or one that stated a sequence
-    against §2 and is told its target moved, answers
+  - A policy generated from its declaration has that one callback, required
+    when a command it sends can refuse
+    ([component-options.md](component-options.md) §12). A policy written by
+    hand whose router has no callback, or one that stated a sequence against
+    §2 and is told its target moved, answers
     ANGZARR_REASON_NO_REFUSAL_HANDLER, its own bug, and the request it was
-    handed is
-    dead-lettered (rejected_refusal) and alerted at the policy (§4).
+    handed is dead-lettered as a failed callback's is (§4) and alerted at the
+    policy.
   - There is no other path: no standard refusal fact built by the
     coordinator, and no policy that declines to answer.
 ```
@@ -293,13 +293,16 @@ answers it with outputs (decision 14.140).
     a check of §2, is a policy bug, alerted; the trigger follows the
     failure setting, at the position it finds (§5): under PARK the
     trigger's stream (RefusedCommand.trigger's cover) is parked there,
-    whatever the letter's key (decision 14.168). Its answer's causes are checked against the trigger's book,
-    but, through a message outbox, what is dead-lettered is the whole
-    request it was handed (rejected_refusal: the trigger's book, the
-    refused command as sent and the refusal), so a redrive re-runs exactly
-    the callback that failed (decision 14.151; dead-letters.md §2 and §7).
-    What is dead-lettered for a command sent directly, and what clearing
-    that letter does, is OPEN (§5).
+    whatever the letter's key (decision 14.168). Its answer's causes are
+    checked against the trigger's book.
+  - What is dead-lettered then is what is unfinished (decision 14.204).
+    Sent directly, that is the whole step: the letter is the trigger's book
+    (rejected_events), and a replay runs the step again, React first (§5).
+    Through a message outbox the trigger's step is already written: the
+    letter is the request the callback was handed (rejected_refusal: the
+    trigger's book, the refused command as sent and the answer), and a
+    replay runs that callback alone (decision 14.151; dead-letters.md §2
+    and §7).
 ```
 
 ## 5. When an event is handled
@@ -364,17 +367,18 @@ alerted, and the setting applies at the position it finds: PARK and HALT park
 the trigger's stream there, so its later events wait in both (decision
 14.168).
 
-- **OPEN:** what is dead-lettered, and what its replay and its deletion do,
-  when a refusal callback fails for a command sent directly. The letter holds
-  the refusal alone (`rejected_refusal`), while the step that failed was the
-  whole trigger's, none of it written. Moving the position past the trigger
-  when the letter is replayed or deleted LOSES what that step had not yet
-  delivered or kept: the event's other messages, a process manager's own
-  events, a reactor's state. Running the trigger again instead may do twice
-  what the replay did. Until it is settled nothing in this specification says
-  that such a letter's replay or deletion loses nothing. Through a message
-  outbox the question does not arise: the trigger's own step is already
-  written.
+**A refusal callback that fails, sent directly** (decision 14.204), fails the
+event's step, none of which is written: its other messages, a process
+manager's own events and a reactor's state are as unfinished as the refusal.
+So the letter is a letter of the EVENT, `rejected_events` with the trigger's
+book, its reason the callback's failure, exactly as if React had failed. A
+replay runs the whole step again at the position: React, its messages under
+the same ids, the refusal if the command is refused again, and the callback.
+What was delivered is answered DUPLICATE; the three cases above hold for a
+replay as for any second run. Deleting the letter moves past the event and
+gives up what of its step was not delivered. The cost: the letter does not
+show the refusal; the log and the alert do. Not a letter of the refusal,
+because clearing it would pass an event whose step was never finished.
 
 **Order** (decision 14.194). The messages one handler sends to one
 destination stream arrive in the order of the source stream whose events
@@ -420,8 +424,7 @@ coordinator only, for every refusal of one of its commands (but a replayed
 one's whose trigger was erased, §4), or, for a reactor, for a command whose
 target has moved, and for nothing else. The business process runs the policy's
 one refusal callback and answers its outputs (HandleRefusalResponse). An error
-status is a policy bug: its request dead-lettered (rejected_refusal) and
-alerted (§4).
+status is a policy bug, dead-lettered and alerted (§4).
 
 HandleRefusal is handed a book of the source stream holding the event that
 caused the command, the refused command exactly as it was sent, and the

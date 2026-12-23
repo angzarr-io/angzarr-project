@@ -344,13 +344,13 @@ answers is appended in the same one write: the trigger's events first, then
 the refusal's. Through a message outbox the refusal is a step of its own, on
 the instance's state as it then is; the write that records it also clears the
 refused command's entry, on condition that the entry is still pending: that is
-its deduplication ([event-receivers.md](event-receivers.md) §4). What a
-callback that fails for a command sent directly leaves is OPEN
-([policies.md](policies.md) §5). Its outputs' ids derive from the refused
-command's id, not the trigger
-([identity-and-streams.md](identity-and-streams.md) §3.3), so an undo never
-shares an id with an output of the same trigger. It never writes a fact to its
-own stream.
+its deduplication ([event-receivers.md](event-receivers.md) §4). A callback
+that fails for a command sent directly fails the trigger's whole step, its
+events unwritten: the letter is the trigger's ([policies.md](policies.md) §5;
+decision 14.204). Its outputs' ids derive from the refused command's id, not
+the trigger ([identity-and-streams.md](identity-and-streams.md) §3.3), so an
+undo never shares an id with an output of the same trigger. It never writes a
+fact to its own stream.
 
 A command replayed from its dead letter after a purge of the stream
 whose event caused it, and refused, is not recorded on the instance, though
@@ -382,10 +382,12 @@ does not decode or an answer a check of §2 refuses, the trigger's book is
 dead-lettered as rejected_events, its reason the failure's key, and alerted,
 and nothing is appended. The wrapped fact is never itself a letter: the letter
 is the event the PM received. A refusal the PM fails to record, or whose
-answer fails a check, dead-letters the RefusedCommand it wrapped as
-rejected_refusal, as a policy's does, and is alerted; a replay records it
-again, the instance's stream loaded afresh (decision 14.151;
-[policies.md](policies.md) §4).
+answer fails a check, is dead-lettered as a policy's is
+([policies.md](policies.md) §4) and alerted: sent directly, the trigger's book
+as rejected_events, a replay running the whole step again (decision 14.204);
+through a message outbox, the RefusedCommand it wrapped as rejected_refusal, a
+replay recording it again, the instance's stream loaded afresh (decision
+14.151).
 
 What follows is its failure setting's, the one every event handler has
 (on_handler_failure; decision 14.163; [event-receivers.md](event-receivers.md)

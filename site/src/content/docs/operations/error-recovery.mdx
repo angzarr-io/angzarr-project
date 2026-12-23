@@ -203,8 +203,8 @@ A target that refuses a policy's command (a business rejection: a business statu
 | What happened | What happens |
 |---------------|--------------|
 | A business rejection (typed) | `HandleRefusal`; its outputs are sent like `React`'s, retried, deduplicated at their destinations by their derived ids |
-| A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; the request it was handed is dead-lettered (`rejected_refusal`) and alerted |
-| The refusal callback fails, or its answer fails a check | A policy bug: the request it was handed is dead-lettered (`rejected_refusal`) and alerted, so a redrive re-runs the callback (decision 14.151) |
+| A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; dead-lettered and alerted as any failed refusal callback |
+| The refusal callback fails, or its answer fails a check | A policy bug, dead-lettered and alerted. Sent directly, the letter is the event (`rejected_events`), and a redrive runs the whole step again (decision 14.204). Through a message outbox it is the request the callback was handed (`rejected_refusal`), and a redrive re-runs the callback (decision 14.151) |
 | A reactor's command that stated the sequence it expected, and the target has moved (a policy may state none) | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
 | A lost race at the race re-run cap, or a retryable failure | Sent again until it is answered; dead-lettered only at a time limit the host set |
 | Any other terminal failure that is the policy's own (a status of the caller's class) | Its trigger is dead-lettered and alerted: the policy's bug |

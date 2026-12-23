@@ -172,6 +172,17 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Then "OrderSummary" projects the first two events and then the third, each once
     And the answer is accepted, its projections holding the "OrderSummary" Projection covering the third
 
+  @C-1522
+  Scenario: A synchronous call does not wait behind other streams
+    # Decision 14.205: catching the call's stream up does whatever was
+    # waiting for it, so a caller never pays for other streams' backlog.
+    Given "OrderSummary" handles one stream at a time, and a thousand other orders each have events waiting for it
+    And "OrderSummary" has not yet projected the first two events of order "order-1", which wait behind them
+    When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
+    Then the next stream "OrderSummary" is handed is order "order-1"'s: the first two events and then the third, each once
+    And the call is answered before the other orders' waiting events are all projected
+    And those events are then projected, each once
+
   @error_keys
   @C-1458
   Scenario Outline: A named projector that cannot be handed the call's events fails the call, and the command stands
