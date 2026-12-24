@@ -46,11 +46,11 @@ arm holds exactly what that kind has, so no field is set on a kind that
 may not have it.
 
 Type identity is a fully-qualified NAME everywhere in a descriptor (the
-state's type_name, a process manager's starting_types), never a type URL
+state's type_name), never a type URL
 (decision 14.101).
 
-Every event handler's descriptor (a process manager's, a policy's, a
-projector's, a reactor's) carries per_call, copied from its declaration's
+Every event handler's descriptor (a policy's, a projector's, a
+reactor's) carries per_call, copied from its declaration's
 and never unspecified: whether a call hands it one event or a book
 (decision 14.174; [component-options.md](component-options.md) §16).
 Its coordinator forms what it hands by it, and reads an unspecified one
@@ -77,17 +77,6 @@ as one event.
   reads the field from the upcast payload by number, with no schema, and
   refuses an input addressed to any stream but the one it names
   (ANGZARR_REASON_NOT_ITS_STREAM; decision 14.150).
-- **Process manager** (an event handler with its own stream, decision
-  14.118, deciding through the aggregate pipeline on facts its
-  coordinator wraps, decision 14.168). The aggregate of its own workflow stream is copied from its
-  declaration (ProcessManagerDecl.aggregate); required (decision 14.101).
-  Its state is as an aggregate's. Its input_aggregates are derived from the
-  events it names, as a projector's. Its starting_types are the
-  fully-qualified type NAMES of the events that may start an instance
-  (§5). Its sends are the commands and facts it may send (decision
-  14.126). Its events are its own: the events it folds
-  ([component-options.md](component-options.md) §4), the only events it
-  may record.
 - **Policy**: its source and what it sends. Its
   input_aggregates hold the one aggregate whose events it reacts to, derived by the
   generator from the events it names
@@ -95,7 +84,8 @@ as one event.
   destination: the coordinator stamps each Output's aggregate from its
   type's declaration, or from its Cover where the type has none in this
   process (decisions 14.179, 14.180 and 14.187). Its
-  sends are as a process manager's; the coordinator answers an output of
+  sends are the commands and facts it may send (decision 14.126);
+  the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
@@ -129,9 +119,8 @@ as one event.
 A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
-message an aggregate's, process manager's or reactor's declaration names
-as its state (`state`, which may be an aggregate's or a process manager's
-anchor; decision 14.181 for a reactor's), and is absent for one that names none,
+message an aggregate's or a reactor's declaration names
+as its state (`state`, which may be an aggregate's anchor; decision 14.181 for a reactor's), and is absent for one that names none,
 which is never snapshotted (decision 14.170;
 [component-options.md](component-options.md) §3).
 
@@ -143,11 +132,10 @@ that has:
 
 - an empty rules_version (`ANGZARR_REASON_MISSING_RULES_VERSION`);
 - no kind, the oneof unset (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`);
-- an aggregate or a process manager with no aggregate
+- an aggregate with no aggregate name
   (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`). One with no state is not
   refused: it declares none, and is never snapshotted (decision 14.170);
-- an event handler (a policy, a process manager, a projector, a
-  reactor) with no source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
+- an event handler (a policy, a projector, a reactor) with no source (`ANGZARR_REASON_NO_INPUT_AGGREGATE`: empty input_aggregates; decision
   14.101, one rule, the coordinator's; for a projector also decision
   14.55);
 - an ingester whose sends name a command
@@ -195,8 +183,7 @@ declarations, always, before anything of it is recorded or sent (decision
 off. The checks:
 
 ```text
-  - an event a command's or a fact's emits does not list, or one that is
-    not a process manager's own event:
+  - an event a command's or a fact's emits does not list:
     ANGZARR_REASON_UNDECLARED_EVENT (component, input_type, event_type);
   - a refusal a command's refuses does not list:
     ANGZARR_REASON_UNDECLARED_REFUSAL (command_type, refusal_type);
@@ -218,14 +205,3 @@ dead-lettered as rejected_events and alerted, its position following its
 failure setting ([command-handling.md](command-handling.md) §3). An
 upcast stored page is never checked against emits: the checks apply to
 new answers only.
-
-## 5. A process manager's starting types
-
-starting_types are the fully-qualified type NAMES (no type URL prefix:
-"examples.v1.TableOpened", never "/examples.v1.TableOpened") of the event
-types that may START a PM instance, copied from its declaration's
-starting_types ([component-options.md](component-options.md) §9; decision
-14.132). The coordinator matches an event by the name its type URL ends
-in, after upcasting (decision 14.41). An event for a correlation with no
-PM instance is handed over only if its type is listed here
-([process-managers.md](process-managers.md) §4).

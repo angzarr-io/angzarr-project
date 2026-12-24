@@ -1,10 +1,10 @@
 # The event receiver's coordinator
 
-**Status:** normative. Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: its position store, the one delivery path, how "already handled" is known, and what a failure and a stop leave. The rules are the bus's (BUS-ORDER-001 to -003, BUS-FEED-001, BUS-STUCK-001 to -004, BUS-RUN-001). The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md), [process-managers.md](process-managers.md) and [reactors.md](reactors.md); how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
+**Status:** normative. Covers what every event receiver's coordinator does with an event, whatever the receiver's kind: its position store, the one delivery path, how "already handled" is known, and what a failure and a stop leave. The rules are the bus's (BUS-ORDER-001 to -003, BUS-FEED-001, BUS-STUCK-001 to -004, BUS-RUN-001). The kinds' own steps are [projectors.md](projectors.md), [policies.md](policies.md) and [reactors.md](reactors.md); how a coordinator learns that a business process it drives across a network is gone is [liveness.md](liveness.md) §3.
 
-An event receiver is a projector, a policy, a process manager or a reactor.
+An event receiver is a projector, a policy or a reactor.
 Its coordinator is the runtime that hands it events: angzarr-embedded's bus,
-or a distributed coordinator. ONE coordinator design serves all four kinds, in
+or a distributed coordinator. ONE coordinator design serves all three kinds, in
 every runtime; the kinds differ only in the step that runs for an event (§6).
 Nothing below is a kind's: a rule stated for one kind and not for the others
 is a divergence to remove.
@@ -18,8 +18,7 @@ or passed, the position itself is not. Unset: the receiver has handled nothing
 of the stream, and begins at its start, or at the start time (§1.1). It says
 nothing of a failure: the letter does (§5).
 
-The store is the receiver's own: a policy's, a process manager's and a
-reactor's positions are written in the step's one write (step 7, §2), a
+The store is the receiver's own: a policy's and a reactor's positions are written in the step's one write (step 7, §2), a
 projector's after its answer, in its coordinator's store (decision 14.97). An
 export carries the positions and an import restores them.
 
@@ -97,8 +96,8 @@ a replay), in order:
                 which takes them or not (policies.md §5): one it does not
                 take leaves the event unhandled.
   7. write      the step's one write: its position, and as the kind has
-                them its events, its snapshot or a reactor's kept state,
-                and the outputs a message outbox saves. All of it lands, or
+                them a reactor's kept state and a delete that is still
+                to be sent. All of it lands, or
                 none of it.
 ```
 
@@ -117,7 +116,7 @@ names or on the meta-event list (§2.2).
 ### 2.2 The meta-event list
 
 Beside the event types it names, every event handler (a policy, a projector, a
-process manager, a reactor) is handed every event whose type is on the
+reactor) is handed every event whose type is on the
 META-EVENT LIST below, at its sequence, through this one path, as any event
 (decision 14.174, the owner's ruling of 2026-12-18): a call of its own, and an ordinary trigger
 under a reactor's verdict. Its position moves past it when its step lands. The
@@ -146,8 +145,7 @@ are terminal. What follows the write is each one's own: after a
 delete's one write: it is stored at sequence 0, handed as the delete at the
 EventRef it records, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
 bus-interface.md §7). A `StreamEnded` is the same event whoever
-wrote it: an operator's end of the stream, or an aggregate's
-or a process manager's own answer, which ends its stream by deciding it
+wrote it: an operator's end of the stream, or an aggregate's own answer, which ends its stream by deciding it
 as the answer's last event. A `StreamClosed` is written by a delete alone.
 
 The list is by type, whichever arm of the EventPage carries it
@@ -160,7 +158,7 @@ and its code names no arm for a shred, the generated arm fails UNIMPLEMENTED,
 a bug (C-1712).
 
 What a meta-event means is business code's. A projector drops what it
-holds of a deleted stream; a policy or a process manager that must tell
+holds of a deleted stream; a policy that must tell
 another aggregate sends it a command or a fact in answer, as to any
 event. For a delete or an end that a handler's code names no
 arm for, the generator emits an arm that answers nothing, so the step
@@ -169,23 +167,19 @@ default, which business code overrides by naming one, never a filter of
 the coordinator's. A meta-event carries the meta of the write that
 appended it. A policy, a projector and a reactor are handed a meta-event
 once, however far behind on the stream they were: of a deleted stream it is
-the one event left to hand. A process manager is handed the delete once on each of its roots
-whose recorded events were caused by an event of the deleted stream,
-found by a lookup in its own store
-([process-managers.md](process-managers.md) §1; decision 14.174 Q-G).
-The delete's correlation is its request's, by the rule every input's
+the one event left to hand. An aggregate that
+joins the deleted stream with others is told by the policy that feeds it, if
+that policy can work out its root
+([integration-aggregates.md](integration-aggregates.md) §3). The delete's correlation is its request's, by the rule every input's
 follows ([identity-and-streams.md](identity-and-streams.md) §6.2): the
 caller's when supplied, otherwise the request's
 command_id; every output a policy or a reactor sends because of
 it carries that correlation, as any output takes its trigger's
-(decision 14.174 Q-H). A StreamEnded reaches a process manager by the
-same store lookup, on the roots its stream's events caused (decision
-14.174 Q-I).
+(decision 14.174 Q-H).
 
 The contract: every runtime hands every meta-event on the list to every
 handler of its stream (the bus's conformance suite, bus-interface.md
-§13; `per_call_delivery.feature` C-1317 for a policy, a projector and a
-reactor, C-1312 for a process manager's roots).
+§13; `per_call_delivery.feature` C-1317).
 
 ## 3. A failure
 
@@ -201,7 +195,7 @@ looked at, or an operator has it skipped.
 
 **A message its destination has not taken** is sent again a few times, the
 receiver asked nothing meanwhile, and then leaves a letter that names the
-destination. Sent directly, the event is then unhandled, and is handed again
+destination. The event is then unhandled, and is handed again
 whole ([policies.md](policies.md) §5). A write the store
 refuses for its size is the component's own failure, fatal
 ([health.md](health.md) §5).
@@ -222,18 +216,13 @@ how the delivery came:
                      write is dropped, and one racing it loses the
                      condition, reads again and is dropped. A
                      projector's write is its own (§6.1).
-  a refusal of a     sent directly, part of the step that sent it, handled
-  command sent       with its event. Through a message outbox, handled
-                     when the refused command's entry is cleared: the
-                     write that records the refusal clears it, on
-                     condition that it is still pending (policies.md §4
-                     and §5).
+  a refusal of a     part of the step that sent it, handled with its
+  command sent       event (policies.md §4 and §5).
   a replay of an     as an arriving event: a replay puts the stream back on
   event's letter     the bus, and gives nothing if the position has passed
                      the event.
-  a replay of a      as the message: once it is taken, or the refusal is
-  message's letter   handled, its entry in the message outbox is cleared,
-                     and a second replay finds nothing to do.
+  a replay of a      as the message: its target knows one that it has taken
+  message's letter   by its id.
 ```
 
 A replay is therefore in order, and passing an event over is final.
@@ -252,16 +241,11 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
   first, whole, and then the others in order. If it fails again, the same
   letter counts it, and the later events are not handed.
 - **A skip** by an operator moves the position past the event, for good.
-  Where outputs are sent directly, the event's messages not yet delivered are
+  The event's messages not yet delivered are
   given up with it, and what was delivered stands.
 - **The letter is flagged as processed** once the position has passed its
   event, by whatever way. Deleting it changes nothing else (BUS-STUCK-003).
-- **Through a message outbox** the position has already passed the event when a
-  message, or the callback for its refusal, fails. The letter is then the
-  message's: it is flagged once the message is taken or the refusal handled.
-  Until then, or until it is skipped, what follows to the same target stream
-  is not sent.
-- **A refusal callback that fails for a command sent directly** fails the
+- **A refusal callback that fails** fails the
   event's step, so the letter is the event's (rejected_events), and the whole
   step runs again ([policies.md](policies.md) §5; decision 14.204).
 
@@ -276,38 +260,23 @@ is "handled" or a failure; its position is recorded after it
 ### 6.2 A policy
 
 PolicyService.React with the book (§2.1); its outputs, checked, addressed and
-stamped, are given to the bus, and once it has taken them the write moves its
+stamped, are sent, and once each is answered the write moves its
 position past the trigger. A refusal of one of its commands is handed to
 HandleRefusal, whose outputs are taken the same way
 ([policies.md](policies.md) §4 and §5).
 
-### 6.3 A process manager
-
-The aggregate pipeline, on a fact the coordinator wraps
-([process-managers.md](process-managers.md) §1 and §2): the book (§2.1; one
-instance's events) as `RecordTrigger`, or a refusal of a command the process
-manager sent as `RecordRefusal`, recorded through CommandHandlerService.Record
-on the instance's stream. Its deduplication is the pipeline's step 3: after
-the instance's stream is loaded, the process manager's position on the
-trigger's stream is read, and a book below it is answered DUPLICATE without
-business code. Its outputs are given to the bus first; its write holds its
-events, its snapshot and its position past the book, on condition of the head
-it loaded and the position it read; losing either is a lost race, re-run from
-the load ([pipeline.md](pipeline.md) §4).
-
-### 6.4 A reactor
+### 6.3 A reactor
 
 The verdict on the event, then on DELIVER ReactorService.React with it and its
 key, or on SKIP the outputs the verdict carried. A reactor that declares a state is
 handed its kept state for the stream with every call, the verdict's included,
 and React returns its new state, as a verdict that SKIPs may, written in the
-step's write with the position and the outputs, on condition that the state is
+step's write with the position, on condition that the state is
 still the version the step was handed ([reactors.md](reactors.md) §6; decision
 14.181). The verdict is one step: the coordinator answers it DELIVER itself
 in place of ReactorService.Verdict, for a reactor declared
 idempotent, and calls Verdict for any other. The outputs are checked,
-addressed and stamped as a policy's, but may name the trigger's own stream
-(decision 14.184), and given to the bus before the write that moves the
+addressed and stamped as a policy's, and sent before the write that moves the
 position past the trigger; nothing is written before the effect. A refusal of
 one of its commands is handed to ReactorService.HandleRefusal after its own
 verdict ([reactors.md](reactors.md) §2 to §5).

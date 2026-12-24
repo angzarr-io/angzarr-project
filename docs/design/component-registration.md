@@ -7,10 +7,9 @@ what "registered" means.
 
 ## 1. One coordinator, one component, one business process
 
-A component is one aggregate, one policy, one process manager or one
-projector, and a business process hosts exactly one. (A projector may
-react to several input aggregates, and a process manager may handle events
-of several aggregates; that is still one component.)
+A component is one aggregate, one policy, one projector or one reactor, and a
+business process hosts exactly one. (A projector may react to several input
+aggregates; that is still one component.)
 
 A component's upcasters are part of it, not components of their own: they
 run in the component's upcaster sidecar, which serves UpcasterService to
@@ -25,9 +24,8 @@ registers nothing: the component is its business process's.
 ## 2. ComponentService and the descriptor
 
 Every business process serves ComponentService beside its kind service
-(CommandHandlerService for an aggregate and for a process manager,
-which is called on Record only (decision 14.168), PolicyService or
-ProjectorService). It never serves
+(CommandHandlerService for an aggregate, PolicyService, ProjectorService or
+ReactorService). It never serves
 UpcasterService, and never answers COMPONENT_KIND_UPCASTER, the upcaster
 sidecar's kind (ANGZARR_REASON_DESCRIPTOR_NO_KIND).
 
@@ -76,7 +74,7 @@ reaction deliveries stay queued. Meanwhile the coordinator reports
 
 A descriptor that fails the coordinator's validation (see
 [component-descriptors.md](component-descriptors.md) §4: an empty
-rules_version, no kind, an aggregate or process manager with no state, a
+rules_version, no kind, an aggregate with no state, a
 policy with no input aggregate, COMPONENT_KIND_UPCASTER) is refused. The coordinator
 does not hold it, delivers nothing, logs an error naming the business
 process and the component, and raises an alert.

@@ -142,8 +142,7 @@ Three consequences:
 
 **An event handler may state one too**, on a command it sends
 (`Output.expected_sequence`; decision 14.196), when it reacts to an event of
-the very stream it commands: a reactor or a process manager, since a policy
-may not command its trigger's own stream. It is judged by the same conflict
+the very stream it commands: a reactor, since a policy states none. It is judged by the same conflict
 modes. One that no longer holds comes back to the handler's refusal callback
 as "the target has moved", with what it expected and what was found, and the
 handler decides again; the number is never raised and sent again for it. A

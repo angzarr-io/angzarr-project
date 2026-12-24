@@ -144,7 +144,7 @@ suspension or a lost connection never drains the runtime.
 ## 5. Behind streams: a diagnostic, when asked
 
 ListBehindStreams answers, for one event receiver (a projector, a policy, a
-process manager, a reactor, by its registered name), each stream of its sources
+reactor, by its registered name), each stream of its sources
 whose head is past the receiver's position in it, and how far (decision 14.166).
 The coordinator that keeps the receiver's positions (angzarr-embedded for every
 receiver of its application) lists each source aggregate's streams with their

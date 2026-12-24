@@ -16,7 +16,7 @@ kind that crosses a boundary and is always accepted; a command, which its
 destination may refuse, would leave the ingester holding a record nobody
 recorded and no business answer to give the outside system. The rules
 that may refuse stay in aggregates, which a fact's own events may lead a
-policy or process manager to command.
+policy to command.
 
 An ingester is no reactor: a reactor is woken by angzarr events and runs
 an effect outside ([reactors.md](reactors.md)); an ingester is woken from

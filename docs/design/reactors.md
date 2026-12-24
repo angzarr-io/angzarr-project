@@ -22,8 +22,6 @@ Beside the other event handlers ([event-receivers.md](event-receivers.md)):
 ```text
   policy           the pure rule: one stream's events to commands and
                    facts; no I/O (policies.md)
-  process manager  keeps event-sourced state on its own stream; no I/O
-                   (process-managers.md)
   projector        folds events into outside output; sends nothing
                    (projectors.md)
   reactor          runs an effect, which may do I/O; sends commands and
@@ -73,7 +71,7 @@ A reactor's coordinator is the event receiver's coordinator
 ([event-receivers.md](event-receivers.md)): its position store, one delivery
 path, what a failure does, and the bus that
 takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
-(event-receivers.md §6.4) differs from a policy's in two things:
+(event-receivers.md §6.3) differs from a policy's in two things:
 
 - **One effect per call.** As every event handler, a reactor is handed one
   event, the TRIGGER below, as a `ReactorTrigger`: the event whole and its key. A reactor that declares a
@@ -83,18 +81,15 @@ takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
 Delivery is at least once. The coordinator writes nothing before the effect:
 no "started" mark, no claim. The bus takes the outputs after the effect, and
 then comes the step's one write (event-receivers.md §2, step 7): the position
-past the trigger, the kept state, and the outputs themselves
-where a message outbox saves them. A crash between the effect and that write
+past the trigger, the kept state, and a delete that the answer asked for. A crash between the effect and that write
 hands the trigger again, and the verdict
 is asked again. A reactor's kept state is in that write too (§6), so the
-redelivery is handed the state as it was before the trigger. Sent directly,
-what the interrupted step delivered is answered DUPLICATE when the verdict or
+redelivery is handed the state as it was before the trigger. What the interrupted step delivered is answered DUPLICATE when the verdict or
 the effect answers it again; answers that differ the second time are §4's.
 
 So a reactor that finds its effect done must answer everything the effect owed,
 every message not yet delivered among them: what it leaves out, outputs and
-state, is lost and nothing reports it. A message outbox does not lift that duty, since it saves
-the messages only after the effect. A message its destination has not taken is
+state, is lost and nothing reports it. A message its destination has not taken is
 sent again a few times without asking the reactor, for a verdict or an effect
 (BUS-ORDER-002, C-1166). After the letter the event comes back whole, its
 verdict first, and it is the SKIP that must bring the message (C-1709).
@@ -219,9 +214,7 @@ root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
 **The trigger's own stream is a destination like any other** (decision
 14.184): a reactor reports what happened outside, and the stream that asked is
 the usual one to report to (a run's stop requested, then its exit). So every
-output, React's, HandleRefusal's and a SKIP verdict's, a command or a fact,
-may name it; the check a policy's output to its trigger's stream fails
-(policies.md §2) is not a reactor's. Nothing refuses a reactor's self-loop at
+output, React's, HandleRefusal's and a SKIP verdict's, a command or a fact, may name it, as a policy's may. Nothing refuses a reactor's self-loop at
 run time: the generator warns on a cycle of sends and subscriptions
 ([component-options.md](component-options.md) §10), and the causation depth
 metric shows a runaway (decision 14.126). A reactor should not subscribe to
@@ -243,8 +236,7 @@ only where it must be able to refuse: the decision is the destination's,
 never the reactor's.
 
 The coordinator stamps each output's aggregate from its type's
-declaration, any aggregate its sends lists, as a policy's and a process
-manager's.
+declaration, any aggregate its sends lists, as a policy's.
 
 ## 5. Refusals
 
@@ -257,11 +249,10 @@ for React. The refusal is the aggregate's decision; the reactor's part is what
 follows it outside (a refund for a refused booking, say), which is why the
 callback may do I/O and is verdicted. It answers HandleRefusalResponse, a
 policy's and a reactor's one answer: outputs and, for a reactor that declares
-one, its state (§6). Sent directly, the refusal is handled in the step that
+one, its state (§6). The refusal is handled in the step that
 sent the command, handed the state that step has so far, and one write saves
 the lot, so a callback that fails there fails the event's step and its letter
-is the event's ([policies.md](policies.md) §5; decision 14.204); through a
-message outbox it is a step of its own. A reactor that sends no command is
+is the event's ([policies.md](policies.md) §5; decision 14.204). A reactor that sends no command is
 never called on it, and none is for a command replayed after its trigger's
 stream was deleted ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
 
@@ -297,9 +288,7 @@ state of angzarr's.
   counter with each kept state, raised by every write that replaces it, and a
   step's write lands only if the state is still the version the step read;
   otherwise it lands nothing, and the step is done again from the start on the
-  new state, its verdict first. This covers the write of a refusal's answer
-  where a message outbox sent the command, which moves no
-  position, so that no condition on the position guards it. The counter is
+  new state, its verdict first. The counter is
   the store's: it is on no message, and the reactor never sees it. No effect
   is undone by it (one live copy, below). A write so refused is answered by
   the store under a code of its own, never as a position that moved.
@@ -309,21 +298,16 @@ state of angzarr's.
   none (C-1700). A reactor that must remember is durable.
 - **Written with the position.** The coordinator writes the returned state in
   the step's one write ([event-receivers.md](event-receivers.md) §2, step 7),
-  with the reactor's position past the trigger and, where a message outbox saves
-  its outputs, their entries; there HandleRefusal's state goes in the write
-  that saves its outputs and clears the refused command's entry
-  ([policies.md](policies.md) §5). So a crash leaves the state, the position
-  and the outputs as one step left them, and a trigger handed again is handed
-  the last state stored. That may be later than the trigger's first delivery:
-  a refusal's answer replaces the state and moves no position. A
-  SKIP runs no effect, and its write moves
+  with the reactor's position past the trigger; the state that
+  HandleRefusal returned in the step is the one written. So a crash leaves the
+  state and the position as one step left them, and a trigger handed again is
+  handed the last state stored. A SKIP runs no effect, and its write moves
   the position with the state the verdict returned, or, returning none, with
   the kept one unchanged (§3).
-- **Stored as a Snapshot, apart from the aggregates' and process managers'
-  snapshots** ([snapshots.md](snapshots.md) §6): one per (reactor, source
+- **Stored as a Snapshot, apart from the aggregates' snapshots** ([snapshots.md](snapshots.md) §6): one per (reactor, source
   stream), its sequence the last event of the stream the reactor handled and
   its rules version the answer's; where it is kept is the storage engine's,
-  provided it commits with the position and the step's saved messages. It is
+  provided it commits with the position. It is
   held, if at all, in the state cache in snapshot form
   ([pipeline.md](pipeline.md) §4).
 - **Handed whatever rules version wrote it.** The rules-version check of
@@ -395,8 +379,7 @@ Verdict's, its React's, its HandleRefusal's and its answer's checks, classed by
 status. A message its destination has not taken is a policy's (policies.md §4
 and §5).
 
-**After a letter** the event, or the refusal where a message outbox sent the
-command, is handed again as any: the verdict is asked first, and on DELIVER the
+**After a letter** the event is handed again as any: the verdict is asked first, and on DELIVER the
 effect runs, handed the kept state as it is NOW, never as it was when the
 letter was written (C-1463). A reactor declared idempotent runs its effect
 again.

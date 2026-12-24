@@ -4,16 +4,14 @@
 
 What the component options declare, and the rules angzarr-cli's code
 generator holds a descriptor set to. The refusal path at run time is
-`docs/design/policies.md` §3; a process manager's inputs and outputs are
-`docs/design/process-managers.md`; how a stale command is judged is
+`docs/design/policies.md` §3; an aggregate that joins others is
+`docs/design/integration-aggregates.md`; how a stale command is judged is
 `docs/design/pipeline.md` §5.
 
 ## 1. The annotations are the declaration
 
-A component (aggregate, policy, process manager, projector, reactor,
-ingester) is declared by
-annotating a MESSAGE — its state message or a marker for the stateful
-kinds, a marker message for the policy, reactor and ingester —
+A component (aggregate, policy, projector, reactor, ingester) is declared by
+annotating a MESSAGE — its state message or a marker for an aggregate, a marker message for the policy, reactor and ingester —
 with
 (io.angzarr.v1.component). Its
 commands, facts and events are other messages carrying
@@ -25,14 +23,14 @@ local dispatch table; they do NOT emit gRPC service code — transport stays
 on the generic component services and the Any envelope so the coordinator
 remains business-blind.
 
-The annotated message is the component's anchor: for an aggregate or a
-process manager the message its identity hangs on, for a projector its
+The annotated message is the component's anchor: for an aggregate
+the message its identity hangs on, for a projector its
 per-delivery projection message, and for the stateless policy an empty
 marker message naming the policy. Every (command), (fact) and (event)
 option names the anchor, and an aggregate's inputs are declared in its
 package (§6).
 
-An aggregate or a process manager names its state, the message its events
+An aggregate names its state, the message its events
 fold into and that it is snapshotted as, by its declaration's `state`
 (decision 14.170). The state may be the anchor itself, or a message of any
 package, the anchor then an empty marker. Declared apart, the state's
@@ -66,8 +64,7 @@ of angzarr's.
 Type references are strings, deliberately (decision 14.99):
 protobuf options cannot hold a type reference, so an option names a
 message by its fully-qualified name (component, an aggregate's state,
-emits, refuses, an (event) entry's component, starting_types, sends,
-commutes_with).
+emits, refuses, an (event) entry's component, sends, commutes_with).
 Generation resolves every one against the descriptor set and fails on a
 name that names no message (an (event) entry's out-of-set component
 excepted: a reference, warned; §8).
@@ -80,9 +77,6 @@ that may not have it, and there is no per-kind validity table.
 
 ```text
   aggregate        its aggregate: the stream it OWNS (writes its events to)
-  process_manager  its aggregate: its own workflow stream (decision 14.31);
-                   the events that start an instance; what it sends;
-                   what a call hands it (per_call, §16)
   policy           what it sends, of any aggregate; what a call hands it
                    (per_call, §16)
   projector        whether it accepts a resequenced replay
@@ -105,7 +99,6 @@ What each kind may emit, and what its coordinator checks of it:
 ```text
   kind             emits                          the coordinator checks
   aggregate        its events                     emits, refuses (§6, §7)
-  process manager  its own events; its sends      its events; sends
   policy           commands and facts, its        sends; causes in the
                    sends                          book
   projector        nothing (a projection)         nothing sent
@@ -144,8 +137,8 @@ Each kind's required field:
                                    Required. Deployment discovery
                                    advertises it: an aggregate's
                                    angzarr.io/aggregate label carries it.
-  AggregateDecl.state,                its state message, in any package, the
-  ProcessManagerDecl.state            anchor or another (§1; decision
+  AggregateDecl.state              its state message, in any package, the
+                                   anchor or another (§1; decision
                                    14.170): what its events fold into and
                                    it is snapshotted as, the descriptor's
                                    StateDescriptor. Optional: unset, its
@@ -157,25 +150,16 @@ Each kind's required field:
                                    each call and stored as a snapshot
                                    (decision 14.181; reactors.md §6).
                                    Optional: unset, it keeps none.
-  ProcessManagerDecl.aggregate        the aggregate of its own workflow stream:
-                                   its events are persisted there and its
-                                   state is rebuilt from it. Required. Its
-                                   angzarr.io/pm label carries it.
-```
+  ```
 
 ## 4. Sources are derived from the events named
 
-An event handler's (a policy's, a process manager's, a projector's, a
-reactor's)
+An event handler's (a policy's, a projector's, a reactor's)
 SOURCES are never declared: they are derived from the events it names
 (decision 14.78, from the owner's ruling #3), and are one aggregate for a policy or
-a reactor, one or several for a projector or a process manager. The owner of an event is the one stateful
-component in the descriptor set that folds it, and the event's aggregate is
-its owner's aggregate. An aggregate's (event) entry always folds. A process
-manager's entry folds an event no aggregate in the set folds and that
-carries no aggregate override (its own events); its entry for an event an
-aggregate folds, or one with an override, makes the event a trigger it
-handles. An event whose owner is outside the descriptor set names its
+a reactor, one or several for a projector. The owner of an event is the one aggregate in the descriptor set that folds it, and the event's aggregate is
+its owner's aggregate. An aggregate's (event) entry always folds; an event
+handler's makes the event a trigger it handles. An event whose owner is outside the descriptor set names its
 aggregate on the consumer's entry (EventConsumer.aggregate, an override for that
 case alone; §8).
 
@@ -187,17 +171,20 @@ Generation fails for:
   - a consumed event with no owner in the set and no override;
   - an override on an event that has an owner in the set (a folding
     entry included);
-  - an event folded by two stateful components.
+  - an event folded by two aggregates;
+  - a policy or a reactor naming events of two aggregates (C-1730).
 ```
+
+An aggregate that joins several others names none of their events: policies
+feed it with facts ([integration-aggregates.md](integration-aggregates.md) §2).
+To be handed another aggregate's event as a fact, with no policy of the
+author's, is designed and not built (its §6).
 
 ## 5. Streams, subscriptions and the policy pair
 
 An aggregate owns its streams, subscribes to nothing and takes
-commands and facts. A process manager is an event handler with its own
-stream (decisions 14.31 and 14.118): it subscribes to the events it
-names, takes no command or fact, persists its own events to its workflow
-stream and sends the commands and facts its `sends` lists, to any aggregate.
-Policies and projectors own no stream.
+commands and facts. Event handlers (policies, projectors, reactors) own no
+stream.
 
 Each declaration is one component, served by its own business process
 behind its own coordinator
@@ -225,8 +212,7 @@ aggregate decides and may refuse (decision 14.91, amending 14.34).
 It generates one strict handler method on the aggregate that owns it,
 taking the typed message as input (the scaffold writes #[handles_cmd];
 decision 14.110) and returning `Result<Emit<S>, Refuses<..>>`. It is owned
-by exactly one aggregate: a process manager takes events only (decision
-14.118), so a command naming one fails generation. A FACT is declared by
+by exactly one aggregate. A FACT is declared by
 its own option, (io.angzarr.v1.fact) (§7): a message carries one of the
 two, never both (generation fails on both).
 
@@ -274,8 +260,7 @@ holds no refusal. Converting a message between (command) and (fact)
 changes its option, its attribute and its signature, and the generator
 writes the attribute and signature that the option calls for; a (fact)
 message handled by #[handles_cmd], or a (command) message handled by
-#[handles_fact], fails generation. A fact naming a process manager fails
-generation (§6). A fact is recorded by CommandHandlerService.Record
+#[handles_fact], fails generation. A fact is recorded by CommandHandlerService.Record
 (`docs/design/handler-contract.md` §3). An event handler sends what its
 destination declares (decision 14.69): a fact for a type carrying (fact),
 a command for one carrying (command), so its fact is never refused, and
@@ -301,8 +286,7 @@ component. The extension is repeated, so an event consumed by several
 components (e.g. folded into its aggregate AND triggering a policy)
 carries one (event) entry per consumer. An entry that folds (§4)
 generates a state applier, run during rebuild; any other entry generates
-an event handler's handler. One process manager may both fold its own
-events and handle other aggregates' events.
+an event handler's handler.
 
 EventConsumer.component, the consumer's anchor message: a component
 outside the descriptor set being generated is a REFERENCE, not an error
@@ -321,25 +305,12 @@ contract-only proto, a remote aggregate's events). A consumer's sources are
 otherwise derived from the owner's aggregate (§4). Set on an event that has
 an owner in the set (a folding entry included), generation fails.
 
-## 9. Starting a process manager
-
-ProcessManagerDecl.starting_types lists the fully-qualified names of the
-events, of those the process manager handles, that may START an instance
-(decisions 14.91 and 14.118). What happens to an event for a correlation
-with no instance whose type is not listed is
-`docs/design/process-managers.md` §4. The generator's rules: each listed
-type must be an event the PM handles (generation fails otherwise); the
-generator copies the list into the PM's descriptor
-(ProcessManagerDescriptor.starting_types); a PM listing none can never
-start an instance, so the generator warns.
-
 ## 10. Sends
 
-Each component that sends (a policy, a process manager, a reactor, an
-ingester) declares the commands and facts it may send: PolicyDecl.sends,
-ProcessManagerDecl.sends, ReactorDecl.sends and IngesterDecl.sends
+Each component that sends (a policy, a reactor, an ingester) declares the commands
+and facts it may send: PolicyDecl.sends, ReactorDecl.sends and IngesterDecl.sends
 (decisions 14.126 and 14.173). A projector sends nothing; an ingester
-sends facts only. A policy, a process manager and a reactor may also
+sends facts only. A policy and a reactor may also
 send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
 §7.1; decision 14.174), which no declaration gates.
 
@@ -370,8 +341,7 @@ send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
   cycle detection: a runaway shows as the causation depth metric
   (`docs/design/identity-and-streams.md` §6.3).
 
-The descriptors carry the sends (PolicyDescriptor.sends,
-ProcessManagerDescriptor.sends), so a coordinator can hold an answer to
+The descriptors carry the sends (PolicyDescriptor.sends), so a coordinator can hold an answer to
 them.
 
 ## 11. Refusals: the refusing side
@@ -444,16 +414,13 @@ refused, its coordinator calls the handler's ONE refusal callback
 
 which takes the refused command, a choice of exactly the commands in its sends
 that can come back, and the answer, a choice of exactly those commands'
-refuses types, and for a reactor or a process manager "the target has moved"
-too (decision 14.196), so matching is exhaustive with no hand-written bug
+refuses types, and for a reactor "the target has moved" too (decision 14.196), so matching is exhaustive with no hand-written bug
 branch. It answers outputs (zero or more commands and facts of its sends, to
 any aggregate they name; a policy's and a reactor's HandleRefusalResponse, a
-reactor's with its kept state (decision 14.181), a process manager's Accepted,
-with its own events, when its coordinator records the refusal as the fact
-RecordRefusal, decision 14.168) or a Bug, and cannot decline. A reactor or a
-process manager that sends a command has the callback, since the target may
+reactor's with its kept state, decision 14.181) or a Bug, and cannot decline.
+A reactor that sends a command has the callback, since the target may
 have moved past a sequence it stated; one whose commands name no refuses has
-"the target has moved" as its only choice. A policy can state no such sequence
+"the target has moved" as its only choice. A policy states no such sequence
 ([policies.md](policies.md) §2): its choice holds refusals alone, and one
 whose commands name no refuses has no refusal callback. Where there is a
 callback it is required in every language the generator writes (a missing one
@@ -486,8 +453,7 @@ compile; the handlers of commands naming another mode take no window.
 events of the same aggregate it commutes with. Both sides declare a pair
 (the owner's ruling Q8, 2026-12-09): commuting is symmetric, so A naming
 B requires B naming A. Generation fails for an entry that is not an event
-of the same aggregate, for commutes_with on an event a process manager
-folds (conflict modes are an aggregate's), and for a pair declared on one
+of the same aggregate, and for a pair declared on one
 side only, with an error that names both events and the exact
 declaration to add to the other:
 `option (io.angzarr.v1.commutes_with) = "<the first event>";`.
@@ -507,32 +473,31 @@ gathered; each is stated in its section.
       name (§3);
     - an event handler naming no event; a consumed event with no owner in
       the set and no override; an override on an event with an owner in
-      the set; an event folded by two stateful components (§4, §8);
-    - a message carrying both (command) and (fact); a command or fact
-      naming a process manager (§6, §7);
+      the set; an event folded by two aggregates; a policy or a reactor
+      naming events of two aggregates (§4, §8);
+    - a message carrying both (command) and (fact) (§6, §7);
     - a command's component unknown or ambiguous (§6);
     - a command, a fact or a refusal declared outside its aggregate's own
       package, its anchor's, whatever package its state is in (§6, §7,
       §11);
     - a refuses type that does not resolve, or is not a message of the
       command's own aggregate (§11);
-    - a starting_types entry that is not an event the PM handles (§9);
+    
     - a sends entry that is not a command or fact of an aggregate (§10);
-    - a commutes_with entry that is not an event of the same aggregate,
-      commutes_with on a process manager's event, or a pair declared on
+    - a commutes_with entry that is not an event of the same aggregate, or a pair declared on
       one side only (§13);
     - a (root) mark on a message that is neither a command nor a fact,
       on a field that is not a string or an io.angzarr.v1.UUID, on a
       repeated or map field or a oneof member, or on two fields of one
       message (§15);
     - in a generation of policies alone, a policy whose source no
-      aggregate or process manager of the descriptor set owns (§8).
+      aggregate of the descriptor set owns (§8).
   The order in which several applicable errors are reported is
   unspecified: a test must not depend on which of them is reported first
   when more than one applies.
   The generator warns:
     - for each (event) entry skipped as out of this generation (§8);
-    - for a PM listing no starting_types (§9);
+    
     - for each cycle in the graph of sends and subscriptions (§10);
     - for a command with an empty refuses (§6).
   `angzarr lint app` reports:
@@ -553,15 +518,11 @@ consumed event with no owner and no override,
 `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`; an override on an owned event,
 `ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT`; an event folded twice,
 `ANGZARR_REASON_EVENT_FOLDED_TWICE`; both (command) and (fact),
-`ANGZARR_REASON_COMMAND_AND_FACT`; a command or fact naming a process
-manager, `ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER`; a command, fact or
+`ANGZARR_REASON_COMMAND_AND_FACT`; a command, fact or
 refusal outside its aggregate's package, a refusal of another aggregate
 included, `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE`; an unresolved
-refuses type, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; a starting type
-the PM does not handle, `ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED`; a
-sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; the three
-commuting rules, `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`,
-`ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER` and
+refuses type, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; a sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; the two
+commuting rules, `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT` and
 `ANGZARR_REASON_COMMUTING_ONE_SIDED`; a (root) mark no root derives from,
 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; in a generation of policies alone,
 a source no component owns,
@@ -576,8 +537,7 @@ host answers for the same condition at start (decision 14.157;
 [reason-keys.md](reason-keys.md) §10): a component the configuration
 lists that the protos do not declare,
 `ANGZARR_REASON_COMPONENT_NOT_DECLARED`; one name listed twice,
-`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate or process manager the
-protos declare that the configuration does not list,
+`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate the protos declare that the configuration does not list,
 `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is not an
 aggregate, `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input
 aggregate no listed component has,
@@ -650,8 +610,7 @@ whoever sent it: INVALID_ARGUMENT ANGZARR_REASON_NOT_ITS_STREAM
 
 ## 16. What a call hands an event handler
 
-Every event handler (a policy, a projector, a process manager, a
-reactor) declares, on its kind's arm, what one call hands it
+Every event handler (a policy, a projector, a reactor) declares, on its kind's arm, what one call hands it
 (`per_call`, of the enum `CallShape`; decision 14.174). Every call hands
 it a BOOK, consecutive events of one source stream whose types it
 names, and every meta-event on the list (event-receivers.md §2.2), in
@@ -675,8 +634,7 @@ The generator copies the resolved value into the kind's descriptor
 (`per_call`, never unspecified; [component-descriptors.md](component-descriptors.md)
 §3) and emits the handler to match. For one event, a handler taking one
 typed event: the generated adapter unwraps the book of one and fills
-every cause the answer names (each output's, and each of a process
-manager's events') with that event. For a book, a handler taking the
+every cause the answer names (each output's) with that event. For a book, a handler taking the
 typed book, business code naming each cause by its sequence in the book.
 Every client library carries both adapters for every kind.
 
@@ -685,7 +643,6 @@ case: the descriptor, not the wire, says the shape, so changing the
 declaration changes no message. Every coordinator honours it the same
 way: the book is the unit of a step, delivered, checked, written,
 retried and lettered whole ([event-receivers.md](event-receivers.md)
-§2.1). A process manager's book holds one instance's events
-([process-managers.md](process-managers.md) §1); a reactor's verdict is
+§2.1). A reactor's verdict is
 one per event of its book ([reactors.md](reactors.md) §3). An aggregate
 and an ingester are handed no events and declare no `per_call`.

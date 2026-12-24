@@ -17,8 +17,7 @@ docs/design/cloudevents.md.
 ## 1. Entry points and framework identity
 
 Clients and framework components alike use Handle and HandleSync for
-commands and Record and RecordSync for facts (decision 14.121); HandleAsync is
-not implemented here (AGG-ASYNC-001). Each accepts either provenance, a
+commands and Record and RecordSync for facts (decision 14.121). Each accepts either provenance, a
 client's or external one and a produced one; there is no framework-only input
 RPC.
 
@@ -31,8 +30,7 @@ does not trust restricts produced provenance to framework components,
 authenticated by their mTLS identity, at its gateway or in an
 interceptor.
 
-A framework component (an event handler's coordinator, a message outbox,
-the DLQ replayer, a coordinator delivering triggers, the
+A framework component (an event handler's coordinator, the DLQ replayer, a coordinator delivering triggers, the
 admin application)
 authenticates with its mTLS identity, issued to framework components
 only. Only such a caller may call PolicyCoordinatorService.Execute, with a
@@ -50,16 +48,14 @@ the data ([identity-and-streams.md](identity-and-streams.md) §8).
 
 PolicyCoordinatorService orchestrates policy execution. It hands the policy's
 PolicyService.React one source stream's book at a time, checks each answer's
-outputs (a listed type, a root, not the trigger's own stream, a routable
-destination; [policies.md](policies.md) §2), and addresses and stamps each one:
+outputs (a listed type, a root, a routable destination; [policies.md](policies.md) §2), and addresses and stamps each one:
 the Cover's aggregate from its type's declaration, kept where the type has none
 in this process (decision 14.187), the derived id
 ([identity-and-streams.md](identity-and-streams.md) §3.2), the trigger's
 correlation_id and produced provenance (the cause, the policy's name, the
 depth). It sends each through the destination's coordinator, a command as a
 CommandBook through Handle and a fact as a ReferenceBook through Record,
-directly or, where its host composed one, through a message outbox in its own
-store ([policies.md](policies.md) §5); what follows when its destination has
+directly ([policies.md](policies.md) §5); what follows when its destination has
 not taken one is [command-handling.md](command-handling.md) §3. On a refusal it
 calls PolicyService.HandleRefusal and checks, stamps and sends the outputs it
 answers as React's (the one refusal path, [policies.md](policies.md) §3).

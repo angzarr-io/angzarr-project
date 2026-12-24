@@ -18,26 +18,25 @@ validation, outbound side effects and the web UI are not yet scheduled.
   Journey points out that the name is borrowed. It puts state and decisions in a handler beside the
   aggregates, a second kind of decision-maker with its own persistence, concurrency and testing story.
 
-In angzarr there are two kinds of component that react to events, and neither is called a saga:
+In angzarr nothing is called a saga:
 
-- A **process manager** is an event handler with its own state and its own stream, rooted at the
-  correlation id (decision 14.118). It takes events only, records its own events, and sends commands and
-  facts, each under an id derived from what caused it, so a step run again sends none twice.
-- A **policy** is a stateless translator from the events of its sources to commands and facts for one
+- A **policy** is a stateless translator from the events of its source to commands and facts for one
   destination, with no logic of its own (14.33).
-- **Compensation** is the sender's decision, sent as facts, which are never refused. When step N's
-  command is refused, the refusal comes back to the process manager's refusal callback, recorded as the
-  fact `RecordRefusal`; it decides to compensate and sends the facts that undo steps 1 to N-1.
+- An **integration aggregate** is an ordinary aggregate that joins several others. Policies feed it with
+  facts, it records events, and policies that follow it send (`docs/design/integration-aggregates.md`).
+- **Compensation** is sent as facts, which are never refused. When step N's command is refused, the
+  refusal comes back to the policy that sent it, which tells the aggregate with a fact; the aggregate
+  decides, and policies send the facts that undo steps 1 to N-1.
 
-So orchestration is a process manager, choreography is policies alone, and a 1987 saga is a process
-manager that compensates.
+So orchestration is an integration aggregate with its policies, choreography is policies alone, and a 1987
+saga is an integration aggregate that compensates.
 
 ## Timers and deadlines (first)
 
 *"If no payment arrives within 15 minutes, cancel the order."*
 
-The spec already gives this its shape: a deadline reaches a process manager as an **event** of an aggregate
-the scheduler fired a fact into (see `docs/design/process-managers.md` §1 and `docs/design/scheduler.md`).
+The spec already gives this its shape: a deadline reaches an aggregate as a **fact** that the scheduler
+fires into it (see `docs/design/scheduler.md`).
 Time then stays an input, and replay stays deterministic.
 
 What's missing is anything that produces those facts. There is no scheduler component and no way to say
@@ -64,7 +63,7 @@ the same component.
 
 ## Handlers in other processes (second)
 
-*An aggregate, process manager or policy written in Go or Python, hosted by angzarr-embedded.*
+*An aggregate or policy written in Go or Python, hosted by angzarr-embedded.*
 
 **Status:** the first slice is built, for an aggregate in Python.
 - angzarr-embedded's `angzarr-embedded-host` crate: the config, launch, handshake, Unix-socket gRPC, supervision, and
@@ -73,7 +72,7 @@ the same component.
 - `angzarr scaffold python` and `angzarr scaffold startup` in the CLI.
 - A blackjack app scaffolded by the CLI plays a hand between a Rust table and a Python player bot.
 
-Still open: remote policies and process managers, Go, and the items below.
+Still open: remote policies, Go, and the items below.
 
 The driving case is **Python, for PyTorch**: game engines on angzarr-embedded whose AI runs on PyTorch.
 
@@ -148,9 +147,9 @@ in-process handler.
 
 The rule spans many streams, but an aggregate enforces rules within one stream only.
 
-Decided approach: **process managers**, the primitives angzarr already has. A process manager keeps
-the state the rule needs, handles the events that bear on it, and sends the
-compensating facts that undo a claim that breaks it. It needs no new mechanism.
+Decided approach: **an integration aggregate**. It keeps the state the rule needs, policies feed it the events
+that bear on it, and a policy that follows it sends the compensating facts that undo a claim that breaks the
+rule. It needs no new mechanism.
 
 **Reservation aggregates are a possible future option.** An aggregate whose streams are the constrained values
 (for example, one stream per username), where a duplicate claim is refused. It is seen as added
@@ -160,7 +159,7 @@ complexity that the existing primitives already cover, so it is not planned.
 a write's consistency with a query over tagged events after a position in one globally ordered log.
 angzarr has no global position and orders per stream only, so DCB cannot be built on it.
 
-Settled by: a guide page and an example of a process manager enforcing a uniqueness rule.
+Settled by: a guide page and an example of an integration aggregate enforcing a uniqueness rule.
 
 ## Outbound side effects
 
@@ -173,7 +172,7 @@ is one transport it may use, not the only one; and an external call is keyed by 
 missing is the machinery: no component yet gives such a call a stated retry and deduplication behaviour.
 Other frameworks call this a gateway, a connector, or an integration event handler.
 
-Expected shape: assembled from a projector and the outbox, with the external call keyed by the event's id
+Expected shape: assembled from a reactor, with the external call keyed by the event's id
 so a retry stays idempotent. The external system's answer comes back in as a fact.
 
 Settled by: a guide page and one example that sends and retries an external call without sending it twice,
@@ -208,7 +207,7 @@ Open questions for the design:
   alongside, keyed by field number.
 - **The erased-field marker.** After shredding, a read gets the field's default value plus a marker that it
   was erased, so upcasters and projectors can tell "erased" from "never set".
-- **Plaintext copies.** Projections and the outbox hold decrypted data; erasure must purge or rebuild them
+- **Plaintext copies.** Projections hold decrypted data; erasure must purge or rebuild them
   (the `Purge` port and resume by position give a path).
 - **Searching by a personal field** (an email lookup) needs a separate, non-reversible index.
 
@@ -234,8 +233,8 @@ Not decided. It would be one more adapter held to angzarr-ports' store contract,
 - **Atomicity:** the store's single `write` covers events, positions and marks together. A line append is atomic
   only up to the filesystem's guarantees, so a crash mid-write needs a defined recovery (truncate a torn last line).
 - **Concurrency:** two processes appending to one stream need a lock or an expected-sequence check on append.
-- **Snapshots, positions and waiting marks, and a message outbox:** each needs a file-backed form, or the adapter
-  documents which it lacks (a store may keep no message outbox).
+- **Snapshots, positions and waiting marks, and a delete still to be sent:** each needs a file-backed form, or
+  the adapter documents which it lacks.
 - **Merging in git:** a `merge=union` JSONL file reorders lines; sequence numbers per stream make that recoverable,
   where wall-clock order was not (the Go taskloom's known limit).
 
@@ -290,9 +289,8 @@ Not gaps, listed so they aren't rediscovered as missing:
   the component's upcaster sidecar (decision 14.39); never in the router.
 - **No dual write:** the store is the log. Events are published after their write commits, by a publisher
   that keeps its place in each stream and never gives up, and every handler catches up from the store.
-- **Outboxes:** two, each a host's choice and neither required (decision 14.194): one keeps a handler's commands
-  and facts in the step's own write until they are sent; the other keeps which streams a broker has yet to be
-  sent.
+- **Sending:** a handler sends its commands and facts directly, before its position moves (decision 14.217);
+  none is saved for sending. A host may have the list of streams a broker has yet to be sent written through.
 - **Inbox:** deduplication on arrival, by command or fact id.
 - **Read-your-writes:** a call can wait for the projections it names (`HandleSync`).
 - **Live subscriptions:** `EventStreamService.Subscribe`, what commits from the moment it is open; history is `GetEvents`.

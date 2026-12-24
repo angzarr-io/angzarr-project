@@ -54,9 +54,7 @@ doc's; this table names them.
 - **angzarr does not check who asks.** Whoever runs the application puts that
   check in front (§2.6).
 - **What an event reached** (decision 14.174). The admin surface answers
-  "everything caused by event E": the process manager events whose EventCause
-  names E, and the events, dead letters and, where a message outbox is
-  composed, its pending messages, whose input's produced provenance names E,
+  "everything caused by event E": the events and dead letters whose input's produced provenance names E,
   each component answering from its own store by its causation index
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
   operator learns what a purge reached: no propagation log and no recipient
@@ -379,9 +377,8 @@ many components' stores. Its path is `POST /v1/admin/purges:reach`.
   sent ([bus-interface.md](bus-interface.md) §7), so an operator can look
   first. Asked of a stream not purged, the answer leaves `purge_event` unset
   and lists in `reached` what the stream's events caused that is still
-  undelivered: each message pending in a message outbox, which the purge would
-  erase, and each kept dead letter. Where a handler sends directly there is no
-  such list ([policies.md](policies.md) §5): an output not yet taken is made
+  undelivered: each kept dead letter. No list of messages still to be sent
+  exists ([policies.md](policies.md) §5): an output not yet taken is made
   again from its event, which its handler is behind on. Asking changes nothing
   and holds nothing: more may be recorded before the purge runs. Whether to go
   on, and asking the operator to confirm, is the operator's tool's. Handlers
@@ -390,8 +387,7 @@ many components' stores. Its path is `POST /v1/admin/purges:reach`.
 - **After it: what.** The request names the purged stream by its Cover. The answer (`PurgeReach`) is the chain as found: the
   purge event the stream's sequence-0 `StreamClosed` records (`purge_event`),
   and each thing found (`PurgeReached`): its cause, the component whose store
-  answered it, and what it is, a stored event, a message pending in a message
-  outbox by its id, or a kept dead letter by its id in that component's store.
+  answered it, and what it is, a stored event, or a kept dead letter by its id in that component's store.
   The order is the order found, each after its cause.
 - **How.** From the purge event, each store is asked by its causation
   index what it holds caused by the event in hand

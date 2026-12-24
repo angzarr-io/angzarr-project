@@ -291,8 +291,7 @@ is the miss.
 
 ### 2.3 What a handler reports
 
-Every event handler (a projector, a policy, a process manager, a reactor)
-reports, the same in every configuration:
+Every event handler (a projector, a policy, a reactor) reports, the same in every configuration:
 
 ```text
   letters       how many letters it has that are not yet processed.
@@ -367,55 +366,31 @@ failed event, and a stream is behind for no other reason than its position.
 
 ## 5. A handler's outputs: taken by the bus
 
-Decision 14.194. An event handler that sends chooses the aggregate and root
-of each message, and hands the messages to the bus. Its business ends when
-the bus has TAKEN them; its position passes the event only then
-([policies.md](policies.md) §5). It tracks no delivery. The bus has two
-forms, the host's to compose, and everything else in the step is the same:
+Decisions 14.194 and 14.217. An event handler that sends chooses the aggregate
+and root of each message, and hands the messages to the bus. It tracks no
+delivery. The bus sends **directly**: it delivers each message, in order, to its
+destination's coordinator (Handle or Record), whether that aggregate is in this
+process or another, and has taken it when the destination has accepted or
+refused it. A refusal is handed back and answered inside the step. The
+position passes the event only when every message is taken
+([policies.md](policies.md) §5; BUS-ORDER-003).
 
-```text
-  direct           the default. The bus delivers each message, in order, to
-                   its destination's coordinator (Handle or Record),
-                   whether that aggregate is in this process or another,
-                   and has taken it when the destination has answered.
-                   Nothing is saved for sending. A refusal is handed back
-                   and answered inside the step.
-  a message        wrapped around the direct one. The bus has taken a
-  outbox           message when it is saved in the step's one write; it
-                   sends the saved ones afterwards, through the bus it
-                   wraps, and hands a refusal back as a step of its own.
-```
+Commands and facts are not saved for sending. A crash or a letter loses no
+message that a handler answers again: the handler is asked again, and what was
+delivered is dropped by its id. A reactor is asked its verdict then, and loses
+what a SKIP does not answer again, so it must answer everything the applied
+effect owed ([reactors.md](reactors.md) §2). What may be left standing is
+policies.md §5's.
 
-- **Which a host needs.** Where one process holds the whole store, direct loses
-  no message a handler answers again: after a crash, or a letter, the handler
-  is asked again, and what was delivered is dropped by its id. A reactor is
-  asked its verdict then, and loses what a SKIP does not answer again: it must
-  answer everything the applied effect owed, or be composed with a message
-  outbox ([reactors.md](reactors.md) §2). No runtime is required to have an
-  outbox. A handler that runs in two processes over one store needs a message
-  outbox ([process-managers.md](process-managers.md) §2), and so does one that
-  may not deliver an answer it would not give again (policies.md §5, what may
-  be left standing).
-- **A message outbox lives in the handler's own event store**, in the same
-  database, because its rows are part of the step's one write; the host
-  passes it no storage. A store that keeps none is refused
-  (ANGZARR_REASON_STORE_NO_OUTBOX) before anything runs.
-- **What it sends.** One message at a time to a destination stream, in the
-  order written; other destinations flow. One that fails is tried a few times,
-  leaves a letter and stays unsent; the next message to that destination has
-  the unsent ones sent first (BUS-STUCK-001). A pending message whose sender
-  this process does not run is left to the process that does, since only
-  there is the refusal callback. A start sends what it finds pending without a
-  letter `[proposed]`.
-- **Only messages need one.** An event is already in its store, and is
-  published from there (§8).
+**A delete is the one message that is saved.** It is sent last, when every
+other message is taken, and the step's one write holds it until it is sent
+(§7.1). An event is already in its store, and is published from there (§8).
 
-Either way the ids are derived ([policies.md](policies.md) §2), so a re-run, a redelivery or a
-re-sent entry lands nothing twice. A refusal answer's outputs
+The ids are derived ([policies.md](policies.md) §2), so a re-run, a redelivery or a message sent again lands nothing twice. A refusal answer's outputs
 (HandleRefusal, decision 14.140) are taken the same way, their ids derived
 from the refused command.
 
-What the bus waits for, before it has taken a message directly, is the
+What the bus waits for, before it has taken a message, is the
 destination's own write, never the handlers that then read its events: so
 a handler never waits for itself.
 
@@ -432,13 +407,11 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
   since only the runtime answers those (decision 14.163).
 - **Of an answer.** An answer `check_outputs` refuses, a malformed reaction, or
   an output its destination rejects as the sender's own (command-handling.md
-  §3) is the handler's bug: the letter holds the event, or, through a message
-  outbox, the message.
+  §3) is the handler's bug: the letter holds the event.
 - **Of a target.** A message its destination could not take is that message's
   failure, a transient or a bug by the status the target answered. The letter
-  holds the message and names the target. Sent directly, the position stays
-  before the event; through a message outbox it is already past, and only what
-  follows to the same target stream is affected (§5).
+  holds the message and names the target. The position stays before
+  the event (§5).
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
   a bug: the same bytes would fail again. Where they came with a broker's
   message, the store's copy is read before the event is called undecodable.
@@ -488,8 +461,8 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 
 - **At once, on everything not yet handled.** Nothing of the scope is
   handed to the handler from the moment the suspension is in place, whatever
-  brought it: a commit, a transport, a backfill or a replay. The messages a
-  message outbox holds for a trigger in the scope are not sent.
+  brought it: a commit, a transport, a backfill or a replay. A saved delete whose trigger is
+  in the scope is not sent.
 - **A step in flight finishes, atomically.** A step already running when the
   suspension lands is not cancelled: its position and any letter land in its
   one write, or none of them does. The suspension's answer comes once no step
@@ -534,14 +507,12 @@ and asking them to confirm is their tool's.
 
 - every event of the stream, its snapshots, its state in any cache, and its
   command ids;
-- every message its events caused that waits unsent in a message outbox
-  ("outbox/pending items are removed as part of purge"), a suspended
-  handler's included; a handler that sends directly has none;
+- every delete its events caused that a handler has saved and not yet sent, a
+  suspended handler's included;
 - every handler's part for the stream that is kept in the same store: its
   position, and a reactor's kept state with its counter (decisions 14.181 and
   14.201);
-- the dead letters about its events (`rejected_events`,
-  `rejected_refusal`, `undecodable`), and those addressed TO it (a
+- the dead letters about its events (`rejected_events`), and those addressed TO it (a
   `rejected_command` or `rejected_fact` whose stream it is). They hold what
   the purge erases, or could only be refused.
 
@@ -599,24 +570,21 @@ miss (§16.4, item 5).
 position it read, and a reactor's on the kept state as well
 (event-receivers.md §4; [reactors.md](reactors.md) §6). The purge erased both,
 so the write lands nothing; the handler reads again and is handed the purge
-event. What it sent directly before that stands, as anything sent earlier
+event. What it sent before that stands, as anything sent earlier
 does. An effect a reactor already ran outside is not undone; the purge event
 is its occasion to clean up. A handler on its first step of the stream had no
 position to lose, so its write can land after the purge: what it left is
-erased when the purge event reaches it, by the next rule, and a process
-manager's is found by the write-time check
-([process-managers.md](process-managers.md) §1).
+erased when the purge event reaches it, by the next rule.
 
 **What a handler still keeps when the purge event reaches it** is erased then,
-before it is handed the event: its unsent messages the stream's events caused,
-a reactor's kept state, and its letters about the stream. That is the whole of
+before it is handed the event: an unsent delete the stream's events caused, a reactor's kept state, and its letters about the stream. That is the whole of
 the erasure for a handler with a store of its own (a distributed coordinator's,
 a remote runner's), whose part the purge's write cannot reach. It is done when
 the event reaches its coordinator, suspended or not: a suspension holds the
 handing, never the erasure. Doing it again changes nothing.
 
 **What the purge event itself causes is sent as any message** (a policy's
-answer to it, a process manager's, a reactor's report). None of it is an
+answer to it, a reactor's report). None of it is an
 event of the erased stream's, so the purge erases none of it. A refusal of
 one reaches its sender's refusal callback with the purge event as its
 trigger. A reactor is handed the purge event with no kept state, that
@@ -650,7 +618,8 @@ derived from it, a position and a stored causation each name one event for
 ever.
 
 - **the scope is the stream's own data.** Other streams' business data
-  is not erased: a process manager's root events, a destination's events
+  is not erased: what an integration aggregate recorded, a destination's
+  events
   or a projection that the stream's events caused are cleared by the
   meta-event handlers' business code. Personal data is erased by a shred,
   which reaches every store.
@@ -660,7 +629,7 @@ ever.
 
 ### 7.1 A handler has a stream deleted
 
-A policy, a process manager or a reactor may answer an event by having a stream
+A policy or a reactor may answer an event by having a stream
 deleted, the one it answers included (HANDLER-DELETE-002). It declares that it
 does, as it does any message it sends. A projector sends nothing. "Delete" here
 is what §7 calls a purge.
@@ -672,8 +641,8 @@ is what §7 calls a purge.
   ([identity-and-streams.md](identity-and-streams.md) §3.2), its cause the
   trigger, its correlation the trigger's. Command, not fact, because the sender
   must hear a refusal.
-- **It goes last**: saved as an unsent message in the step's one write, and sent
-  when everything else of the answer is taken `[proposed]`. Otherwise deleting
+- **It goes last**: when everything else of the answer is taken, it is saved in
+  the step's one write, and then sent. Otherwise deleting
   the stream it answers would take the rest of the answer with it.
 - **The target's coordinator** knows it by its full type name and deletes the
   stream (§7) itself, never asking business code. It deduplicates on the
@@ -691,8 +660,8 @@ A shred is not asked for this way: a reactor makes the management call.
 
 ## 8. One bus: how it runs, and what a host attaches to it
 
-Decision 14.198. One bus feeds every event receiver (a policy, a process
-manager, a projector, a reactor), through the one coordinator
+Decision 14.198. One bus feeds every event receiver (a policy, a
+projector, a reactor), through the one coordinator
 ([event-receivers.md](event-receivers.md)), and there is one way of
 running it: each component runs on tasks of its own, which the host
 supplies, and the bus hands it work and receives its answers. An aggregate
@@ -746,15 +715,10 @@ them, because one consumer that never returned would fill the stream and stop
 its publisher for everyone. There is no redelivery limit, and the number of
 messages outstanding is a plain window, 1,000 by default. Older gaps are
 filled from the store, as any (§16.4). Two instances under one name would each
-be handed part of a stream: one at a time is the host's to ensure. A message
-outbox does not change that. What it makes safe where two processes do overlap
-is a policy's or a process manager's record, kept in one write with its
-messages (§5); a stream's messages are still split between the two, and a
-reactor's effect may still run twice.
+be handed part of a stream: one at a time is the host's to ensure.
 
 **What a host wraps** is composition too, each wrapper passing on what it does
-not add (decision 14.194): messages through an outbox (§5), commands and facts
-saved in the step's write.
+not add (decision 14.194).
 
 **Publishing to a broker.** The publisher follows the same rules as a handler
 of the store's streams. It keeps a position per stream, the last event it has
@@ -811,9 +775,8 @@ The coordinator implements the same trait:
   coordinator's `EventStreamService.Subscribe` (§16.10).
 - **Policy subscriptions**: `PolicyService.React` per owed trigger, the
   outputs checked, addressed and stamped (the same rules and ids as
-  angzarr-embedded's kernel), taken as its host composed (§5): sent directly
-  through `Handle` or `Record`, or saved in a message outbox in the
-  checkpoint's transaction and sent after; HandleRefusal on a refusal
+  angzarr-embedded's kernel), sent directly (§5) through `Handle` or
+  `Record`; HandleRefusal on a refusal
   (policies.md §3-5).
 - **Purged streams** are their tombstone events as in §7, read from the
   store like any event; dead letters go to its `DeadLetterStore`.
@@ -951,8 +914,7 @@ same semantics, and a broker mapping for each, on both.)
 The rule: angzarr-embedded and the distributed system diverge only where
 they must, so an application prototyped on angzarr-embedded moves to the
 distributed system unchanged. The distributed design (§9,
-distributed-transport.md, policies.md, queries-and-subscriptions.md,
-process-managers.md) is the reference, not angzarr-embedded's existing
+distributed-transport.md, policies.md, queries-and-subscriptions.md) is the reference, not angzarr-embedded's existing
 behaviour. The trait and the conformance suite (§13) are written to it:
 every check holds of both. Where angzarr-embedded's `Bus` differs today:
 
@@ -964,8 +926,7 @@ every check holds of both. Where angzarr-embedded's `Bus` differs today:
    one to a handler declaring a book: a book of one is a book, so a
    handler written for either runtime is correct on both.
 
-Both compose the same bus (§5, §8): sending directly, or through a message
-outbox, is a host's choice in either.
+Both compose the same bus and send directly (§5, §8).
 
 **No per-stream credit above one.** `Credit` is instances, with one event of a
 stream in flight: a projector cannot ask for several events of one stream to
@@ -995,12 +956,10 @@ ephemeral subscription's are §17's. The checks:
   events, and only those;
 - a stream's events are handed one at a time, in order; credit bounds
   what is in flight, instances in all and one of a stream;
-- a policy's position moves only once every output of it is taken, in
-  either composition (§5): directly, one its destination has not answered
-  leaves the event to be handed again; through a message outbox, a failed
-  write lands neither the outputs nor the position;
+- a policy's position moves only once every output of it is taken (§5): one
+  its destination has not answered leaves the event to be handed again;
 - one handler's messages reach a destination stream in the order of the
-  source stream that caused them, in either composition;
+  source stream that caused them;
 - a handler's transient is tried as often as its host set, and then leaves a
   letter, its other streams going on; the stream's next event has the failed
   one handed first, then the rest in order;
@@ -1102,8 +1061,6 @@ original by anything observable:
 | Where (angzarr core, at the branch tip) | Mutation | Why equivalent |
 |---|---|---|
 | `pump.rs` `pump`, the burst bound `taken > BURST` | `>` to `==`, `>=` | The bound is a fairness constant: yielding after 32 or after 33 steps differs only in when the runtime runs its other work; the starvation test passes with any bound that yields at all. |
-
-
 
 
 ## 14. Transports and brokers
@@ -1287,15 +1244,15 @@ injected, each local or remote on its own:
 | Role | What it is | Local | Remote |
 |---|---|---|---|
 | **event reads** | a stream's range in bounded batches, and the event at a sequence, for references | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`; `GetEventBook` with a `SequenceSet`) |
-| **positions** | each subscription's record per stream: read and written, a message outbox's rows written with it | the store | wherever the coordinator keeps its checkpoints: its own store |
+| **positions** | each subscription's record per stream: read and written, with a delete that is still to be sent | the store | wherever the coordinator keeps its checkpoints: its own store |
 | **listing and heads** | for the diagnostic of behind streams and a triggered catch-up, on request only (decision 14.166) | the store | `EventQueryService.ListStreams`, each stream with its head (`StreamHead`), answered without reading events |
 | **what says there is an event** | §4 | the commit | the transport: a broker, or another coordinator's event stream (§16.10) |
 
 Valid combinations: **embedded**, all local; **the distributed
 coordinator**, reads over gRPC, positions in its own store, a broker as its
 word; **a broker beside a local store** (a coordinator co-located with its
-event store). Not valid: a message outbox anywhere but in the store that
-holds the positions, since its rows and the position are one write (§5).
+event store). A delete to be sent is kept in the store that holds the
+positions, since the two are one write (§5).
 
 The remote reads' statuses:
 
@@ -1342,8 +1299,7 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 §2, positions, failures, dead letters, the start time.
 
 - **Whose what.** The runner's process owns the handler: its hub, its
-  positions, its dead letters, a reactor's kept state, and a message
-  outbox if its host composed one (§5), in the runner's own store. It gets
+  positions, its dead letters, and a reactor's kept state, in the runner's own store. It gets
   events from the bus as any other component does, and sends its outputs back
   to the source's coordinator, or any other destination's, as facts and
   commands through Record and Handle.

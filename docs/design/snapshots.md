@@ -1,29 +1,27 @@
 # Snapshots: where they come from and when one is offered
 
-**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; a process manager's state under the same mechanism, decision 14.166, through the same Record, decision 14.168; snapshotted only when its state is declared, decision 14.170; a reactor's kept state, a Snapshot per source stream stored apart, decision 14.181; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
+**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; snapshotted only when its state is declared, decision 14.170; a reactor's kept state, a Snapshot per source stream stored apart, decision 14.181; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
 
 ## 1. A framework optimisation
 
-A Snapshot is the state of an aggregate's stream, or of a process
-manager's instance stream, at a given sequence number: one mechanism for
-both (decision 14.166). A reactor's kept state for one source stream is
+A Snapshot is the state of an aggregate's stream at a given sequence number. A reactor's kept state for one source stream is
 the same message, stored apart (§6; decision 14.181). A projector's state is never
 snapshotted here: a projector owns its own. State must be a protobuf
 Message to serialize into Any.
 
-Only a component that declares its state is snapshotted: an aggregate's,
-a process manager's or a reactor's declaration names its state message (`state`,
+Only a component that declares its state is snapshotted: an aggregate's
+or a reactor's declaration names its state message (`state`,
 [component-options.md](component-options.md) §3; decision 14.170), which
 is the type it is snapshotted as. One that declares none is never
 snapshotted: its descriptor carries no StateDescriptor, its answers carry
 no state, nothing is written, offered or held in a runtime's state cache
 for its streams, and every load folds its stream from the first event.
 
-An aggregate's and a process manager's snapshots are a framework
+An aggregate's snapshots are a framework
 optimisation, never business data (a reactor's kept state is the one
 copy of it, §6). How often
 they are taken and how many are kept is framework/storage policy,
-configured per aggregate or process manager;
+configured per aggregate;
 the default keeps the newest snapshot only. Business milestones are
 domain events, never retained snapshots.
 
@@ -31,18 +29,15 @@ domain events, never retained snapshots.
 
 For a component that declares its state (§1), the client library returns
 the post-command state on EVERY answer
-(io.angzarr.component.v1.Accepted.state, an aggregate's and a process
-manager's alike, decision 14.168); business code never decides when. For
+(io.angzarr.component.v1.Accepted.state); business code never decides when. For
 one that declares none it returns no state, and the coordinator writes no
 snapshot. The
-coordinator persists it per the component's storage policy, the
-aggregate's or the process manager's (default: keep the newest only), setting sequence (the last event folded in) and
+coordinator persists it per the component's storage policy (default: keep the newest only), setting sequence (the last event folded in) and
 rules_version (the response's, in full, stamped by the coordinator, never
 by business code), and offers the stored bytes, unchanged, with the next
 delivery to that stream, subject to the validity checks (§3).
 
-A snapshot that is due commits in the same write as the step's events,
-and a process manager's outputs and position with them; there is no
+A snapshot that is due commits in the same write as the step's events; there is no
 separate snapshot write (decision 14.183). One that cannot be made
 or saved, for its size or any reason of its own, never fails the step: the
 write lands without it, still one write, and the failure is logged. The
@@ -126,8 +121,7 @@ offers that stream's own snapshot, the one its aggregate wrote.
 
 A reactor that declares a state (`ReactorDecl.state`;
 [reactors.md](reactors.md) §6) keeps one state per source stream, and
-the coordinator stores it as a Snapshot, apart from the snapshots of
-aggregates and process managers (decision 14.181):
+the coordinator stores it as a Snapshot, apart from the snapshots of aggregates (decision 14.181):
 
 - **The message.** A Snapshot: `state` what the reactor's last answer on
   the stream returned (ReactorResponse.state, or VerdictResponse.state
@@ -138,8 +132,7 @@ aggregates and process managers (decision 14.181):
   that encodes, writes and reads them, not their storage: one per reactor and
   source stream, as its position is. So a reactor's state on an aggregate's
   stream never displaces that aggregate's snapshot of it, nor another
-  reactor's state. The store contract is only that the position, the state and
-  what a message outbox saves commit atomically; where the state is kept, and
+  reactor's state. The store contract is only that the position and the state commit atomically; where the state is kept, and
   how that is achieved, is each storage engine's. SQLite keeps it in a table
   of its own in the database file that holds the reactor's position, because a
   transaction across attached files is not crash-atomic in WAL mode.

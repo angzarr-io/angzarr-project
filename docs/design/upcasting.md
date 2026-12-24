@@ -35,15 +35,14 @@ With no sidecar configured, nothing is upcast.
 
 The coordinator of the component that owns a stream
 upcasts that stream's events on EVERY read and publish path, by calling
-the sidecar: loading the stream for Handle (an aggregate's events, a
-process manager's state), answering queries (EventQueryService, see
+the sidecar: loading the stream for Handle (an aggregate's events), answering queries (EventQueryService, see
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and wherever stored events reach a subscriber: live
 publishing and every read of stored history (catch-up, gap fill,
 rebuild) alike. It sends the sidecar only the payloads its described
 rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
-stream (policies, process managers, projectors, reactors) therefore only ever
+stream (policies, projectors, reactors) therefore only ever
 see current event shapes and have no upcasters of their own for them; a
 reactor's or projector's upcasts what it keeps alone (§3.1). Stored events
 are never rewritten: upcasting happens on the way out.
@@ -51,8 +50,7 @@ are never rewritten: upcasting happens on the way out.
 ## 3. Commands and facts
 
 The same coordinator upcasts an incoming Command's or
-Fact's payload through the SAME chain, by type URL, before it judges the
-input by its type (a process manager's start rule) and before dispatch.
+Fact's payload through the SAME chain, by type URL, before dispatch.
 It sends the payload, when a rule takes its type (§8), as the request's lone_payload (it has no stream
 sequence) and takes the answer entry keyed no_sequence (decision 14.97,
 ruled 2026-11-02). An upcaster answers payloads keyed by sequence, or no_sequence
@@ -70,7 +68,7 @@ upcaster only translates what an out-of-date client sends.
 
 ### 3.1 What a handler keeps
 
-A snapshot of an aggregate or a process manager is never upcast: one made
+A snapshot of an aggregate is never upcast: one made
 under another version is dropped, and the events are read again
 ([snapshots.md](snapshots.md) §4).
 
@@ -207,13 +205,13 @@ rpc, coordinator calls it on startup and then routes appropriately").
     `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`.
 
   The component's current types are an aggregate's events, commands and
-  facts, and a process manager's own events, as its registered descriptor
+  facts, as its registered descriptor
   lists them ([component-descriptors.md](component-descriptors.md) §3).
   A business process that describes itself as an upcaster is refused
   `ANGZARR_REASON_DESCRIPTOR_NO_KIND`: a kind its coordinator does not take
   from a business process.
 - **Routing.** The coordinator calls the sidecar ONLY for payloads whose
-  type (the name its type URL ends in, as for starting_types; decision
+  type (the name its type URL ends in; decision
   14.41) a rule casts from (the owner: "so coordinator only uses it when
   it's valuable"). Every other page passes through as stored, and every other
   input as sent, without a call: a read whose pages are all current calls

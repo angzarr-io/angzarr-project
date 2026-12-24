@@ -167,12 +167,10 @@ its status, INTERNAL, bug, fatal.
 ### 8.5 `ANGZARR_REASON_PAYLOAD_UNDECODABLE`
 
 A payload does not decode (decision 14.160): `kind` says what it is (`event`
-or `snapshot`, stored; `command` or `fact`, an input or an entry of a message
-outbox), `type_url` its Any's type URL as held, `message_type` the type it was
+or `snapshot`, stored; `command` or `fact`, an input), `type_url` its Any's type URL as held, `message_type` the type it was
 decoded as and `ext_err_txt` the protobuf library's text. Raised by the router
 for an input, a stored event or a snapshot it is handed, and by the
-coordinator for a stored event, a snapshot or a message outbox's entry it
-reads. The key is named for what failed, never for where the payload sat.
+coordinator for a stored event or a snapshot it reads. The key is named for what failed, never for where the payload sat.
 A snapshot's fails no input:
 it is logged, and the events are read instead ([snapshots.md](snapshots.md) §3).
 Class: by its status, DATA_LOSS, bug, fatal, for every other kind: never retried by
@@ -180,9 +178,7 @@ itself, since the same bytes fail the same way. An event handed to a handler
 is its failure like any other, and leaves a letter at once; a build that reads
 the bytes and a replay mend it (BUS-STUCK-002). A command no caller waits for is dead-lettered with it. A command or fact its destination answers it is the message's own
 badness, its sender's bug, as a malformed one is, and its trigger is
-dead-lettered (command-handling.md §3). A message outbox's entry is
-dead-lettered as `undecodable` and cleared, and its replay is refused under
-this key ([dead-letters.md](dead-letters.md) §2 and §7).
+dead-lettered (command-handling.md §3).
 
 ### 8.6 `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`
 
@@ -273,16 +269,6 @@ from that coordinator ([bus-interface.md](bus-interface.md) §16.10): no
 event of it would ever arrive, so the component would never run. Refused at
 registration, and nothing is registered (decisions 14.65 and 14.186).
 
-### 9.6 `ANGZARR_REASON_UNDO_TARGETS_COMMAND`
-
-A process manager's step (`step`, the name it is registered under) whose
-undo sends a command (`command_type`, its full name) that its destination
-may refuse, where an undo is a fact its destination records, never
-refused (decisions 14.74 and 14.83). Which event undoes which step is
-known only in code, so the client library's process-manager tooling checks
-it when the step is registered, at start, and nothing is registered
-(decision 14.157).
-
 ## 10. Core keys raised by the coordinator
 
 The coordinator is core's and the angzarr-embedded kernel's.
@@ -296,14 +282,6 @@ runs: INTERNAL, bug, fatal (decision 14.37), fixed by the operator or the
 application's author, never by a retry (as §10.7 is, decision 14.49).
 Where `angzarr lint app` finds the same condition in an application's
 configuration and protos before the build, it answers the same key.
-
-### 10.1 `ANGZARR_REASON_PM_NO_INSTANCE`
-
-An event for a process manager whose correlation has no instance, of a
-type (`type_url`) the PM does not declare as starting: it is not handed to
-the PM, but skipped, and this key is the code of the coordinator's debug
-log line, never a status and never a dead letter's reason
-(`docs/design/process-managers.md` §4).
 
 ### 10.2 `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`
 
@@ -425,27 +403,14 @@ dead-lettered with it as its AngzarrDeadLetter.reason, and an alert raised
 
 Answered by nothing. The key goes with the next change of the wire.
 
-### 10.13 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
-
-A policy's reaction, a command or a fact, addressed to its trigger's own
-stream (`stream`: the trigger's aggregate and root), of type `command_type`. A policy may
-address its own aggregate at another root, never the stream that triggered
-it, but for a refusal callback's compensation, a fact, never a command
-([policies.md](policies.md) §4); the rule is a policy's alone, and a reactor's output may (decision
-14.184; [reactors.md](reactors.md) §4). Refused by the policy's coordinator
-(io.angzarr.component.v1.ReactResponse): nothing is delivered, and the trigger is dead-lettered
-with this key as its AngzarrDeadLetter.reason (retry_count 0), and
-alerted. Bug, fatal (decision 14.37): the same policy answers the same way
-again. (C-0992; decision 14.71.)
-
 ### 10.14 `ANGZARR_REASON_NO_INPUT_AGGREGATE`
 
-An event handler's descriptor (a policy's, a process manager's, a
-projector's) that names no source: empty input_aggregates (`component_kind`
+An event handler's descriptor (a policy's, a projector's, a
+reactor's) that names no source: empty input_aggregates (`component_kind`
 says which). Its sources are derived from the events it names (decision 14.78;
 `docs/design/component-options.md` §4), and there is no wildcard aggregate
 (decision 14.53), so it would react to or fold nothing. One rule, the
-coordinator's, for both kinds (decision 14.101): readiness, as
+coordinator's, for every kind (decision 14.101): readiness, as
 every descriptor rule's (decision 14.65).
 
 ### 10.15 `ANGZARR_REASON_DESCRIPTOR_NO_KIND`
@@ -471,7 +436,7 @@ ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT (§10.42).
 
 ### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`
 
-An aggregate's, a process manager's or an upcaster's descriptor with no
+An aggregate's or an upcaster's descriptor with no
 aggregate: after the one component name (decision 14.87) the name no longer
 implies it.
 Readiness (decisions 14.65, 14.101). An upcaster a runtime's configuration
@@ -524,7 +489,7 @@ A command's handler answered refused with a refusal (`refusal_type`) that the co
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
-An event handler (`component`, a policy, a process manager or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), the purge meta-event excepted, which no sends lists ([bus-interface.md](bus-interface.md) §7.1): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
+An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), the purge meta-event excepted, which no sends lists ([bus-interface.md](bus-interface.md) §7.1): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
 ### 10.23 `ANGZARR_REASON_SPLIT_INCOMPLETE`
 
@@ -569,17 +534,15 @@ but a purge, to a stream (`stream`) that was ended
 before business code. FAILED_PRECONDITION. A client is answered it; an event
 handler's command is dead-lettered with it as its reason; an event handler's
 fact so answered is logged and skipped, neither retried nor dead-lettered: a
-ruled exception ([command-handling.md](command-handling.md) §3). A process
-manager's trigger whose own root it ended is dead-lettered as rejected_events
-with it ([process-managers.md](process-managers.md) §3; decision 14.177).
+ruled exception ([command-handling.md](command-handling.md) §3).
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy, a process manager or a reactor) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and each of its own events names its cause in that book too (Accepted.causes, one per event; decision 14.174): a cause unset or not in the book, or causes not one per event, is this key; an aggregate, handed no book, answering any cause is this key as well. For causes not one per event `sequence` is empty, there being no one page to name; for an aggregate `stream` and `sequence` both are. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position stays before it. For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
+An event handler (`component`, a policy or a reactor) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is sent, the book is dead-lettered and alerted, and the handler's position stays before it. For a refusal callback the causes are checked against the trigger's book, the one the request hands.
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
-A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's trigger is dead-lettered as rejected_events, alerted, its position staying before it.
+A component (`component`) answered an input (`input_type`: a command or a fact) with an event (`event_type`) that the input's emits does not list (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted.
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
@@ -733,25 +696,16 @@ on C-1127.
 
 ### 10.43 `ANGZARR_REASON_POSITIONS_NOT_ATOMIC`
 
-An event handler that sends (`component`: a policy or a process manager)
-subscribed with positions that cannot be written in the write of its outputs:
-kept in memory, or by any tracker that is not atomic with them
-([bus-interface.md](bus-interface.md) §17). A sender's position moves with the
-step that sent its outputs, saved ones included ([policies.md](policies.md)
-§5), so a position kept apart would lose or repeat them after a crash; a
+An event handler that sends (`component`: a policy or a reactor)
+subscribed with positions that cannot be written in the step's one write: kept
+in memory, or by any tracker that is not atomic with it
+([bus-interface.md](bus-interface.md) §17). That write also holds a delete to be
+sent and a reactor's kept state ([policies.md](policies.md) §1), so a position
+kept apart would lose or repeat them after a crash; a
 projector may keep its positions in memory. Refused when it is subscribed,
 before anything is served, and the runtime does not start with it. Every
 runtime that serves a bus subscription raises it, a distributed coordinator's
 as angzarr-embedded's (§17's distributed parity; decision 14.157).
-
-### 10.44 `ANGZARR_REASON_STORE_NO_OUTBOX`
-
-A component that sends (`component`), hosted with a message outbox
-([bus-interface.md](bus-interface.md) §5; decision 14.194) over a store that
-keeps none: a saved message is a row of the step's one write, so only the
-handler's own store can keep it. Refused before anything runs: at the start,
-and at every call over that store (decision 14.157). A runtime composed
-without a message outbox never raises it.
 
 ### 10.45 `ANGZARR_REASON_AGGREGATE_NOT_REGISTERED`
 
@@ -803,7 +757,7 @@ A component (`component`, of `component_kind`) the application registered
 in process, which the runtime's configuration does not list as an
 in-process component of that kind: every component is listed (§10.48;
 decision 14.157). `angzarr lint app` answers it before the build for an
-aggregate or process manager the application's protos declare and its
+aggregate the application's protos declare and its
 configuration does not list.
 
 ### 10.50 `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`
@@ -811,7 +765,7 @@ configuration does not list.
 A component (`component`, of `component_kind`) that the runtime's
 configuration exposes to callers through its listener, and is not an
 aggregate: only an aggregate takes calls from outside (its commands and
-facts), and a policy, a process manager, a projector or an upcaster takes
+facts), and a policy, a projector, a reactor or an upcaster takes
 none (decision 14.157). Raised by the runtime's host at start, and by
 `angzarr lint app` before the build.
 
@@ -865,7 +819,7 @@ event of it is ever written for the policy to react to, so the policy
 would never run. Raised by `angzarr lint app` before the build, and by a
 runtime's host that checks its configuration so at start; the generator
 raises it, and §10.58, for a generation of policies alone whose
-descriptor set has no aggregate or process manager owning the policy's
+descriptor set has no aggregate owning the policy's
 input, or output, aggregate ([component-options.md](component-options.md)
 §14). An input
 aggregate the configuration declares elsewhere is
@@ -882,8 +836,7 @@ stays live, numbered, until the pre-1.0 renumber removes it (decision
 
 ### 10.59 `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
 
-ReplayDeadLetter of an event or refusal letter (rejected_events,
-rejected_refusal) whose source_component (`component`, of
+ReplayDeadLetter of an event's letter (rejected_events) whose source_component (`component`, of
 `component_kind`, both the letter's) no running component is: there is
 nowhere to re-deliver it. Raised by the dead-letter admin as the replay's
 why, never as the call's status: the replay is recorded FAILED with it,
@@ -1063,9 +1016,8 @@ its coordinator answers. Decision 14.173.
 
 ### 10.78 `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`
 
-A component (`component`, an aggregate or a process manager) answered an
-input (`input_type`: a command, a fact, or a process manager's trigger)
-with an event after a terminal meta-event (`event_type`,
+A component (`component`, an aggregate) answered an
+input (`input_type`: a command or a fact) with an event after a terminal meta-event (`event_type`,
 `io.angzarr.v1.StreamEnded`; two terminal meta-events included): a
 terminal meta-event closes the write that appends it, so business code
 deciding one decides it last ([event-receivers.md](event-receivers.md)
@@ -1096,7 +1048,7 @@ ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 ### 10.80 `ANGZARR_REASON_PURGE_NOT_ENABLED`
 
 A purge meta-event (`io.angzarr.v1.StreamClosed`) a component
-(`component`, a policy, a process manager or a reactor) sent to a stream
+(`component`, a policy or a reactor) sent to a stream
 (`stream`), in a build without the `purge` feature, whose
 purge processing is disabled ([bus-interface.md](bus-interface.md)
 §7.1; decision 14.174). The sender's coordinator does not send it, and logs
@@ -1329,7 +1281,7 @@ is generated, fixed in the protos. Where a runtime refuses the same
 condition, the generator answers that key: one component_name for two
 components (§8.11), a component with no kind arm (§10.15), and in a
 generation of policies alone a policy's input aggregate that no component
-owns (§10.57). §13.1 to §13.15 are the conditions only the generator
+owns (§10.57). §13.1 to §13.14 are the conditions only the generator
 sees in the component options, each in its section of
 component-options.md; their scenarios are
 features/codegen/component_options.feature. §13.16 to §13.22 refuse a
@@ -1370,7 +1322,7 @@ digits and "-", starting with a letter (§3; decision 14.87). C-0859.
 ### 13.4 `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT`
 
 An event handler (`component`; `component_kind`, a policy, a projector or
-a process manager) whose (event) entries name no event: its sources are
+a reactor) whose (event) entries name no event: its sources are
 derived from the events it names, so it would handle nothing (§4;
 decision 14.78). Not ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14), a
 descriptor's empty sources, which is a policy's or a projector's only.
@@ -1385,27 +1337,14 @@ C-0857.
 
 ### 13.6 `ANGZARR_REASON_EVENT_FOLDED_TWICE`
 
-An event (`event_type`) folded by two stateful components (`first`,
-`second`): two aggregates, or, when no aggregate folds it, two process
-managers each naming it as its own. An event has one owner (§4). C-1037.
+An event (`event_type`) folded by two aggregates (`first`, `second`). An
+event has one owner (§4). C-1037.
 
 ### 13.7 `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`
 
 An event (`event_type`) that a policy or projector (`component`) names,
 with no owner in the descriptor set and no aggregate override on its
 entry: its source is unknown (§4). C-0879.
-
-### 13.8 `ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED`
-
-A process manager (`component`) whose starting type (`starting_type`) is
-no event it handles: it takes events only, so it starts from one (§9;
-decision 14.118). C-1040.
-
-### 13.9 `ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER`
-
-A command or a fact (`message`; `input_kind`, `command` or `fact`) naming
-a process manager (`component`), which takes events only (§6, §7;
-decision 14.118). C-1041.
 
 ### 13.10 `ANGZARR_REASON_COMMAND_AND_FACT`
 
@@ -1439,12 +1378,6 @@ An event (`event_type`) declared to commute with another (`other_type`)
 that does not name it back: commuting is symmetric, so both declare the
 pair; `declaration` is the option to add to the other (§13; the owner's
 ruling Q8). C-1070.
-
-### 13.15 `ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER`
-
-A commuting pair declared on an event (`event_type`) that a process
-manager (`component`) folds: conflict modes are an aggregate's (§13;
-decision 14.122). C-1050.
 
 ### 13.16 `ANGZARR_REASON_GENERATED_NAME_TAKEN`
 
@@ -1484,7 +1417,7 @@ enum says so (as reasons.proto's own enums do, §3).
 
 ### 13.21 `ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX`
 
-An aggregate's or process manager's state message (`message`) whose name
+An aggregate's state message (`message`) whose name
 does not end in State: its component's generated interface, named for it
 less that suffix, would take the state's own name. `suggested_name` is
 the name to give it.

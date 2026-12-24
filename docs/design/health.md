@@ -106,8 +106,7 @@ NOT_SERVING while it has no other, and keeps connecting. The accepted cost: a
 wrong address looks like a slow server. Readiness waits on no catch-up, no
 resume and no unsent message: a start lists no stream. It goes on with the
 streams an orderly stop left, and warns where there was none (BUS-RUN-001 and
--004), and, where a message outbox is composed, with what is pending there, both
-once it serves, so its cost is what was left and does not grow with the store.
+-004), and with the deletes saved and not yet sent, both once it serves, so its cost is what was left and does not grow with the store.
 
 **The deployer's rules.**
 

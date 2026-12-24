@@ -71,15 +71,6 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    and logged if it fails (snapshots.md §2).
 ```
 
-A process manager runs the same pipeline on each event it receives,
-wrapped by its coordinator as a fact (RecordTrigger, or RecordRefusal for
-a refusal of a command it sent; decision 14.168). Its step 3 differs in
-the lookup only: the wrapped fact is never stored, so after the head the
-process manager's position on the trigger's stream is read, a trigger
-below it answered DUPLICATE, and its write lands on condition of that
-position as well as the head
-([process-managers.md](process-managers.md) §2).
-
 The head is read before the lookup: under READ COMMITTED, a lookup first
 could miss an original delivery that commits before the head is read, and the
 retry would append after the original's events with no conflict (applied
@@ -121,8 +112,7 @@ malformed, refused at step 1, before deduplication or business code:
 - an event handler's output of a type its sends does not list (INTERNAL
   `ANGZARR_REASON_UNDECLARED_OUTPUT`, decision 14.126), refused by the
   handler's coordinator;
-- an answered event its input's emits, or a process manager's own events,
-  do not list (INTERNAL `ANGZARR_REASON_UNDECLARED_EVENT`, decision
+- an answered event its input's emits does not list (INTERNAL `ANGZARR_REASON_UNDECLARED_EVENT`, decision
   14.146), refused by the component's coordinator;
 - a fact whose external provenance has an empty external_id, or whose
   fact_id is not its derivation
@@ -161,8 +151,7 @@ write atomicity cannot be delegated to it. Ordering is per stream: no
 other stream's writes matter.
 
 A stream is loaded when an input for it arrives, never at the
-coordinator's start (decision 14.166). A coordinator MAY hold the state
-of aggregates and process managers, and a reactor's kept state per
+coordinator's start (decision 14.166). A coordinator MAY hold the state of aggregates, and a reactor's kept state per
 source stream ([snapshots.md](snapshots.md) §6; decision 14.181), never
 a projector's (a projector owns its own), in a cache bounded by a byte budget its host gives,
 dropping the least recently used. The cached state is in snapshot form:
@@ -341,5 +330,5 @@ unsupported: deduplication, the expected-sequence check, refusals and the
 outcome are all per input. A caller with several sends several books (a
 client library may batch such calls on its side). (EventBooks, by
 contrast, group the pages of one stream under a shared Cover.) The book
-is the request itself: Handle, HandleAsync and Record take it directly,
+is the request itself: Handle and Record take it directly,
 with no request wrapper.

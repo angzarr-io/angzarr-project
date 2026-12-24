@@ -21,22 +21,20 @@ blackjack spec ported from `feat/blackjack-spec`. Context:
 `docs/design/blackjack-mvp.plan.md` (on the blackjack-plan worktree), Stage 0.
 
 
-> **A process manager takes events only and sends its own outputs
-> (decision 14.136).** pmg-buy-in handles the table's `SeatHeld` (its one
-> starting type) and `PlayerSeated` and the wallet's `FundsHeld` and
-> `FundsCaptured`, under the correlation the client's `RequestSeat`
-> started; no policy sends it anything. For each it records a buy-in event
-> and sends the next step itself: `HoldFunds` and `CaptureFunds` to the
-> wallet, `ConfirmSeat` to the table, and the undo facts `ReleaseHold` and
-> `ReleaseSeat`. Refusals come back to its own refusal callback (decisions
-> 14.140 and 14.151): the refusing aggregate records nothing. Both branches
-> are ported: the wallet refuses `HoldFunds` with the typed refusal object
-> `InsufficientFunds`; the buy-in rolls back, recording `BuyInFailed` and
-> sending `ReleaseSeat` (EU-1562); the table refuses `ConfirmSeat` with
-> `SeatNotConfirmable`; the buy-in rolls back, recording `BuyInSeatLost`
-> and sending `ReleaseHold`, then `ReleaseSeat` (EU-1563, EU-1610;
-> decision 14.77). R2 still decides which refusals the table and the
-> wallet answer that way and which are bugs.
+> **The buy-in is an integration aggregate (decision 14.216).** Two
+> policies feed it with facts: from the table's `SeatHeld` and
+> `PlayerSeated`, and from the wallet's `FundsHeld` and `FundsCaptured`.
+> For each it records a buy-in event. Two policies follow its stream and send
+> the next step: `HoldFunds` and `CaptureFunds` to the wallet, `ConfirmSeat`
+> to the table, and the undo facts `ReleaseHold` and `ReleaseSeat`. A refusal
+> comes back to the policy that sent the command, which tells the buy-in with
+> a fact: the refusing aggregate records nothing. Both branches are ported:
+> the wallet refuses `HoldFunds` with `InsufficientFunds`, and the buy-in
+> records `BuyInFailed`, on which `ReleaseSeat` is sent (EU-1562); the table
+> refuses `ConfirmSeat` with `SeatNotConfirmable`, and the buy-in records
+> `BuyInSeatLost`, on which `ReleaseHold` and `ReleaseSeat` are sent
+> (EU-1563, EU-1610; decision 14.77). R2 still decides which refusals the
+> table and the wallet answer that way and which are bugs.
 
 > **One saga per (source, destination) pair (decision 14.23).** The
 > table -> player reactions (round history and loyalty, and settlement if
@@ -64,7 +62,7 @@ criteria do not depend on it.
 | # | Construct | What it did in the game |
 |---|-----------|-------------------------|
 | R1 | Compensation: the top-up refusal | A top-up the table refuses mid-round is undone in the wallet |
-| R2 | Compensation: buy-in refusals into pmg-buy-in | A refused hold or seat confirmation fails the buy-in and releases the other half |
+| R2 | Compensation: buy-in refusals into the buy-in | A refused hold or seat confirmation fails the buy-in and releases the other half |
 | R3 | Facts injected by a saga | Chips added and cash-outs credited to the wallet exactly once, never refusable |
 | R4 | `SYNC_MODE_CASCADE` replies | `RequestSeat` / `LeaveTable` callers wait until the buy-in or credit finishes |
 | R5 | Cascade error modes and `undoes` | What a waiting caller gets when a follow-up fails; retracting round results |
@@ -113,16 +111,16 @@ open for good and put a dead letter in front of an operator.
   for business reasons. It records `ChipsRefused{hold_id, player_root,
   code}` instead, and a table→player saga turns `ChipsAdded` / `ChipsRefused`
   into commands that settle or release the hold. This is the path decision
-  2.2 names ("refusal events plus a saga or PM"). EU-1456..1458 become "the
+  2.2 names (a refusal event and a policy). EU-1456..1458 become "the
   table turns the chips away" (an event) instead of a refusal.
-- **(b) A top-up process manager.** Same table change. A `pmg-top-up` owns
-  the flow like pmg-buy-in and handles the table's answer as a reply. It
+- **(b) A top-up aggregate.** Same table change. A `top-up` aggregate joins
+  the wallet and the table as the buy-in does. It
   costs more, and gives a queryable top-up status.
 - **(c) Drop top-ups from the demo.** A player re-buys by leaving and
   buying in again. This is the simplest option. It removes the L3 top-up
   pair, and the demo no longer has an undo across aggregates.
 
-## R2. Compensation: buy-in refusals into pmg-buy-in
+## R2. Compensation: buy-in refusals into the buy-in
 
 **Where.**
 - `buy_in.proto`: the "HoldFunds rejected" and "ConfirmSeat rejected" flow
@@ -135,16 +133,16 @@ open for good and put a dead letter in front of an operator.
 - `player.proto`: `HoldFunds` refusals `INSUFFICIENT_AVAILABLE_FUNDS`,
   `HOLD_CONFLICT`.
 - Gherkin: table.feature EU-1451, EU-1452; player.feature EU-1414, EU-1416;
-  process_manager.feature EU-1554..1556; acceptance EA-0027, EA-0028.
+  buying_in.feature EU-1554..1556; acceptance EA-0027, EA-0028.
   Composites: EU-1582, EU-1584.
 
 **What it did.** If the wallet cannot fund a buy-in, or the table cannot
 confirm the seat (the hold is gone, or the player took another seat
-meanwhile), the PM heard the rejection through compensation. It then failed
+meanwhile), the buy-in heard the rejection. It then failed
 the buy-in and released whichever half had gone through.
 
-**Why it cannot port as it was.** A refused command the buy-in sent comes
-back to its refusal callback with the destination's typed refusal object
+**Why it cannot port as it was.** A refused command comes back to the refusal
+callback of the policy that sent it with the destination's typed refusal object
 (decisions 14.140 and 14.151); an answer that is no refusal (a bug) is
 dead-lettered, and the seat or the hold would stay held. Which refusals are
 answered as typed refusals is the question.
@@ -153,10 +151,10 @@ answered as typed refusals is the question.
 - **(a) Refusal events.** The wallet records `FundsHoldRefused{hold_id,
   code}` instead of rejecting `HoldFunds`, and the table records
   `SeatConfirmationRefused{buy_in_id, code}`. Superseded: the refusing
-  aggregate records nothing, and each typed refusal comes back to
-  pmg-buy-in's refusal callback, which runs the failure branch
-  (`BuyInFailed` or `BuyInSeatLost`, sending `ReleaseSeat` and
-  `ReleaseHold`). EU-1414, EU-1416, EU-1451 and EU-1452 turn into typed
+  aggregate records nothing, and each typed refusal comes back to the policy that sent the
+  command, which tells the buy-in; it runs the failure branch
+  (`BuyInFailed` or `BuyInSeatLost`, on which `ReleaseSeat` and `ReleaseHold`
+  are sent). EU-1414, EU-1416, EU-1451 and EU-1452 turn into typed
   refusals.
 - **(b) As (a), but only for the refusals the flow must answer**
   (`INSUFFICIENT_AVAILABLE_FUNDS`, `PLAYER_ALREADY_SEATED`). The rest
@@ -416,8 +414,8 @@ These are mechanical: the latest contract has a direct equivalent.
 |--------------|-----------------|-------|
 | `MERGE_STRICT` | `CONFLICT_RESOLUTION_STRICT` (ABORTED, retryable) | table.proto Hit/Stand/DoubleDown; EA-0024 |
 | `MERGE_AGGREGATE_HANDLES` | `CONFLICT_RESOLUTION_AGGREGATE_HANDLES` (decide gets the window and must call `resolve_conflicts` with the nonce) | table.proto PlaceBet; EA-0022, EA-0023 |
-| `angzarr_deferred`, "deduplicated by provenance" | Reaction commands carry no Handling; the destination stamps its head; dedup on the derived command id | all saga commands (a PM sends none; 14.31) |
-| `SYNC_MODE_DECISION` on PM output | DECISION mode (`Handle`), chosen by the buy-in sagas' configuration (the PM sends no commands; 14.31) | buy_in.proto; EU-1550, EA-0026 |
+| `angzarr_deferred`, "deduplicated by provenance" | Reaction commands carry no Handling; the destination stamps its head; dedup on the derived command id | all policy commands |
+| `SYNC_MODE_DECISION` on the buy-in's commands | `Handle`, called by the policies that send them | buy_in.proto; EU-1550, EA-0026 |
 | Waiting for the read models (`SIMPLE`) | `HandleSync` | EA-0017 |
 | Routine snapshot every N events | Framework snapshot policy; the newest snapshot is kept | EU-1590, EU-1594, EA-0037 |
 | Tags `@sync-mode`, `@merge-strict`, `@merge-aggregate-handles` | `@command-mode`, `@conflict-strict`, `@conflict-aggregate-handles` | cluster.feature |

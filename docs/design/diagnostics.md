@@ -162,8 +162,7 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
 | Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | rejected_command: at once for a bug of the aggregate's or a stream that is over, after a few tries for what may pass. For a failure of the sender's own (a status of the caller's class, an unknown command type, not its stream) its trigger is |
 | Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; an event handler's as rejected_fact, at once for a bug, after a few tries for what may pass |
-| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | rejected_events (React, and HandleRefusal for a command sent directly) or rejected_refusal (HandleRefusal, through a message outbox), at once for a fatal bug, after a few tries for the others |
-| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug, a few times | rejected_events, nothing appended; for its refusal callback (RecordRefusal), rejected_events for a command sent directly, rejected_refusal through a message outbox |
+| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | rejected_events, for React and for HandleRefusal, at once for a fatal bug, after a few tries for the others |
 | Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, a few times | rejected_events |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
@@ -186,13 +185,11 @@ The rows, in full:
   event of that stream before the failed one; its other streams go on. The
   stream's next event, a replay or a catch-up has the failed event given first;
   only a skip moves past it (BUS-STUCK-001 and -002).
-- **A process manager**: [process-managers.md](process-managers.md) §2 and §6.
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried by itself, and
-  dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. A
-  message outbox's entry is kept as `undecodable`, its replay refused
-  ([dead-letters.md](dead-letters.md) §1, §2 and §7; decision 14.160).
+  dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. See
+  [dead-letters.md](dead-letters.md) §1 (decision 14.160).
 - **What a letter leaves visible**: an event handler reports how many letters
   it has that are not processed, a sent command's or fact's among them. An
   aggregate reports none. Health stays SERVING; the second status,
@@ -242,11 +239,10 @@ as the handler answered it ([handler-contract.md](handler-contract.md) §6), so
 a client that wants an error in its own language can raise exactly that
 object, matched exhaustively against the command's refusal union. Inside
 angzarr it stays data: the event handler that sent the command reacts to it
-through its refusal callback (a policy's or a reactor's HandleRefusal, a
-process manager's RecordRefusal), with outputs.
+through its refusal callback (a policy's or a reactor's HandleRefusal), with outputs.
 
 Only an aggregate refuses, because only it decides on current state. A policy
-translates and a process manager coordinates; a projector records what has
+translates; a projector records what has
 happened, and the events it is handed are committed (decision 14.41). Their
 failures are bugs, which a fix and a replay mend, so each is dead-lettered as
 the record to replay. The events behind it are handled after it, in order, while

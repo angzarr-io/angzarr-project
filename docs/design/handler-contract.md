@@ -1,6 +1,6 @@
 # The handler contract: the component layer, Handle, Record and their answers
 
-**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179, 14.183, 14.187, 14.193). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's and a process manager's; the facts a process manager's coordinator wraps are `process_manager.proto`'s ([process-managers.md](process-managers.md)); the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
+**Status:** normative (decisions 14.37, 14.39, 14.40, 14.42, 14.56, 14.75, 14.101, 14.118, 14.119, 14.121, 14.124, 14.163, 14.168, 14.170, 14.174, 14.179, 14.183, 14.187, 14.193). The service is `io.angzarr.component.v1.CommandHandlerService` (`proto/io/angzarr/component/v1/command_handler.proto`), an aggregate's; the other kinds' services and messages sit beside it: `policy.proto` ([policies.md](policies.md)), `projector.proto` ([projectors.md](projectors.md)), `reactor.proto` ([reactors.md](reactors.md)), `ingester.proto` ([ingesters.md](ingesters.md)) and `upcaster.proto` ([upcasting.md](upcasting.md)).
 
 What each kind of business logic takes and returns, and how the coordinator
 treats an aggregate's answer. The pipeline, the call modes and the status
@@ -18,13 +18,11 @@ CommandHandlerService is an aggregate's business logic: the one service
 its business process serves for it, however the runtime reaches it (in
 process, a local child's socket, or the network). It is implemented in a
 client library and called by the coordinator. Business code behaves the
-same whichever coordinator RPC the input came through. A process
-manager's business process serves it too, called on Record only, with
-each event its coordinator receives wrapped as a fact (RecordTrigger,
-RecordRefusal; decision 14.168): it answers Accepted, its outputs
-(Accepted.outputs) among it, and never refuses.
+same whichever coordinator RPC the input came through. An aggregate
+answers events or a refusal, never an output: it sends nothing
+([integration-aggregates.md](integration-aggregates.md)).
 
-Every event handler (policy, process manager, projector, reactor) is
+Every event handler (policy, projector, reactor) is
 handed its events through one delivery path
 ([event-receivers.md](event-receivers.md)), every call one book: one
 stream's EventBook of consecutive events (decision 14.118). Each declares
@@ -34,7 +32,7 @@ generator emits its handler to match. A policy's and a projector's
 business code is handed the book as its request; a reactor's after a
 verdict per event of it ([reactors.md](reactors.md)); a process
 manager's wrapped in one recorded fact, its book one instance's events
-([process-managers.md](process-managers.md)).
+([integration-aggregates.md](integration-aggregates.md)).
 An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
 an outside feed's records reach angzarr through it as facts.
 
@@ -67,7 +65,7 @@ or ReferenceBook, never transforming the payload.
 
 ### 2.1 Where business code's part in a message ends
 
-Business code (a policy's, a process manager's, an aggregate's) chooses
+Business code (a policy's, a reactor's, an aggregate's) chooses
 the aggregate and root each of its messages flows to (decision 14.193):
 
 - **The root**, always explicitly for an output. An aggregate's events
@@ -76,17 +74,15 @@ the aggregate and root each of its messages flows to (decision 14.193):
   names it, or explicitly in the Cover where no declaration of the type is
   at hand ([policies.md](policies.md) §2).
 
-Its business ends when the bus takes the message. The bus, whichever the
-host composed, routes it to the appropriate handler. Business code never
+Its business ends when it has answered. The bus routes it to the appropriate handler. Business code never
 learns which handler, process or transport that is, and never tracks the
 delivery.
 
 **A refusal comes straight back, never through the bus** (decision
 14.193), so its sender handles it as soon as it is known. It is the answer
 to the destination's `Handle`, and what delivered the command hands it to
-the sender by its `HandleRefusal` call, or, for a process manager, as the
-fact its coordinator records ([policies.md](policies.md) §3;
-[process-managers.md](process-managers.md) §5). In one process the same two
+the sender by its `HandleRefusal` call
+([policies.md](policies.md) §3). In one process the same two
 calls are made without gRPC. It is no event: nothing subscribes to it, and
 it has no position.
 
@@ -180,7 +176,7 @@ INVALID_ARGUMENT from a destination means the sender's malformed output
 it would blame its caller for its own decision; ABORTED means "re-read
 and decide again", which only the coordinator knows to say. A command
 handler that means "bad input" refuses with a typed refusal its command
-declares; a fact, a policy, a process manager or a projector has no
+declares; a fact, a policy, a reactor or a projector has no
 refusal, and its "bad input" is its bug. angzarr-router gives business
 code no way to pick either status: a bug is INTERNAL or one of the three
 retryable statuses ([diagnostics.md](diagnostics.md) §3).
@@ -196,10 +192,8 @@ goes:
 ```text
   - A client's Handle or HandleSync: the coordinator answers OK, refused,
     with the refusal as the handler answered it.
-  - A client's HandleAsync: the command's log line alone (AGG-ASYNC-001).
   - A command an event handler sent: back to that handler's one refusal
-    callback, HandleRefusal, or a process manager's RecordRefusal
-    ([policies.md](policies.md) §3).
+    callback, HandleRefusal ([policies.md](policies.md) §3).
 ```
 
 The coordinator counts refusals per command type and refusal type, since
@@ -246,8 +240,7 @@ handler sent is dead-lettered as well.
 
 ## 8. A refusal as HandleRefusal receives it
 
-The refused event handler's HandleRefusal (a process manager's RecordRefusal)
-receives the refusal as the destination answered it, packed
+The refused event handler's HandleRefusal receives the refusal as the destination answered it, packed
 (RefusedCommand.refusal), with the command it refused and the book holding the
 event that caused it. Typed only: every refusal is one of its command's
 refuses messages. What the handler does with it is [policies.md](policies.md)

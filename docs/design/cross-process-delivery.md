@@ -5,14 +5,13 @@ decision 14.171 for the bus that feeds everything and its typed port; decision
 14.198 for the one way of running and its two configurations; decisions 14.158
 and 14.199 for publishing; decision 14.166 for the catch-up; decision 14.202
 for a subscription, live only). How committed events reach event handlers
-(policies, process managers, projectors, reactors) in angzarr-embedded, in one
+(policies, projectors, reactors) in angzarr-embedded, in one
 process or across several, and how a client outside the application reads them
 live.
 
 ## 1. The bus feeds everything; the in-process bus and NATS
 
-Every event receiver of angzarr-embedded (a policy, a process manager, a
-projector, a reactor) is fed by the bus; there is no other dispatch path
+Every event receiver of angzarr-embedded (a policy, a projector, a reactor) is fed by the bus; there is no other dispatch path
 (decision 14.171; [bus-interface.md](bus-interface.md) §8). There is one way
 of running it, each component on tasks of its own which the host supplies
 (decision 14.198), and an application runs in one of two configurations:
@@ -81,7 +80,7 @@ streams, never a list of changes kept beside them.
 
 ## 4. Catch-up, on an arriving event
 
-An event receiver (a policy, a process manager, a projector, a reactor)
+An event receiver (a policy, a projector, a reactor)
 catches a stream up when an event of that stream arrives for it (decision
 14.166): it first reads the stream from its position up to the event (the
 bus's fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
@@ -141,7 +140,7 @@ browser does.
   broker or, with none, over this stream ([bus-interface.md](bus-interface.md)
   §16.10): the hub keeps the positions, sends none of them, and reads the
   coordinator only for gaps. The handler's process owns it, and its outputs go
-  back as facts and commands. A process manager is refused on a remote source.
+  back as facts and commands.
 
 ## 6. Presence is not core
 

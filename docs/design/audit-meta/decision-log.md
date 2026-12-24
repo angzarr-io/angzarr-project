@@ -12125,3 +12125,64 @@ owner's ruling, 2026-12-24.
   an id of the caller's own to be known as the same.
 - Consequences in the spec: `identity-and-streams.md` §4 and §6.1,
   `command-handling.md` §2. No wire change.
+
+**14.216 A process manager is no kind of its own: what joins several
+aggregates is an aggregate.** The owner's rulings, 2026-12-24.
+- In his words: "PMs do not send directly, they're integration aggregates".
+- An integration aggregate is an ordinary aggregate. Policies on the
+  aggregates it joins feed it with facts, it records events, and policies on
+  its own stream send. It sends no command, fact or delete.
+- Returns to 14.31's process manager, and goes further: there is no kind,
+  service, descriptor or option for one. Reverses 14.118 and 14.168 on a process
+  manager's inputs and outputs, and ends 14.132's starting types and 14.174's
+  Q-G, Q-H and Q-I as far as they tell a process manager of a delete or an end.
+- Why: the decision is saved first and sent from the saved event, so a second
+  run sends the same messages under the same ids. An aggregate already takes one
+  message at a time in each stream.
+- Cost, accepted: one more event and one more policy for each step that causes
+  something.
+- Cost: angzarr looks up no more which flows a deleted, ended or shredded stream
+  took part in. The policy that is told must be able to work out the root; where
+  it cannot, an aggregate keeps the link (`integration-aggregates.md` §3).
+- Consequences in the spec: `process_manager.proto`, the process manager's
+  declaration, descriptor and component kind, `Accepted.outputs`,
+  `Accepted.causes`, `EventCause`, `RefusedCommand.instance` and
+  `HandlerResult.flow` are gone, and so are the reasons `PM_NO_INSTANCE`,
+  `UNDO_TARGETS_COMMAND`, `STARTING_TYPE_NOT_HANDLED`,
+  `INPUT_FOR_PROCESS_MANAGER` and `COMMUTING_ON_PROCESS_MANAGER`. The rules
+  HANDLER-FOLLOW-001, HANDLER-DELETE-001 and GEN-FOLLOW-001 say it; the
+  scenarios are C-1727 to C-1730. `integration-aggregates.md` is new, and the
+  buy-in example is one.
+
+**14.217 Handlers send directly; the message outbox is parked.** The owner's
+ruling, 2026-12-24.
+- An event counts as handled when each message sent for it was accepted or
+  refused by its target. Commands and facts are not saved for sending.
+- Amends 14.194: no composition with a message outbox. It may come back.
+- A delete that a handler sends is still saved until it is sent, since it goes
+  after the rest of the answer.
+- Why: the outbox made up for handlers that decide on a state not yet saved.
+  A policy decides on the saved event alone.
+- Cost, accepted: after a crash or a failure, a policy whose release changed
+  meanwhile may answer differently; a refused command whose compensation was
+  sent may be accepted the second time; one target that is away holds the source
+  stream.
+- Consequences in the spec: BUS-ORDER-003, `policies.md` §5,
+  `bus-interface.md` §5, `dead-letters.md` §2 and §7.
+
+**14.218 Wrapped events: angzarr may supply the policy that only copies.** The
+owner's rulings, 2026-12-24. Designed, and built later.
+- In his words: "that saves us mechanical policies"; "it'll be the same policy
+  interface, essentially the policy, running by the PM's coordinator".
+- An aggregate with a fact handler for another aggregate's event is handed that
+  event as a fact. angzarr supplies the policy that does it, and works it out
+  from the handler. The policy interface is unchanged. The coordinator of the
+  aggregate that is fed runs it.
+- The fact's id comes from the event, and the root is the event's correlation.
+  Only what the aggregate decides is stored. Its generated page lists the
+  events of others that it takes.
+- Cost, accepted: a fact that led to no event is judged again if a crash comes
+  before the position is saved; a change of the other aggregate's event type
+  reaches this one.
+- Consequences in the spec: `integration-aggregates.md` §6. No message, reason
+  or scenario until it is built.

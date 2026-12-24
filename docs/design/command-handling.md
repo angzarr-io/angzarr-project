@@ -18,9 +18,6 @@ choice, never part of the input: one RPC per mode (decision 14.121).
   Handle       DECISION  Accept or refuse a command synchronously;
                          answers the persisted events or the refusal.
                          Projectors and reactions run asynchronously.
-  HandleAsync  ASYNC     In one process: as Handle, but the sender is told
-                         only that the command was handled. Between
-                         processes: not implemented (UNIMPLEMENTED).
   HandleSync   SIMPLE    As Handle, and also waits for the handlers the
                          call names; the result or error of each comes
                          back with it.
@@ -28,8 +25,7 @@ choice, never part of the input: one RPC per mode (decision 14.121).
   RecordSync   SIMPLE    As Record, and waits for the named handlers.
 ```
 
-A fact has no asynchronous form: its sender retries, so it must learn the
-outcome.
+Every caller learns the outcome: there is no call that does not wait for it.
 
 Each RPC has its one response, an OK answer whenever the business
 answered (decision 14.124): Handle a CommandResult (accepted: the events
@@ -142,9 +138,8 @@ letter.** The bus that carries it sends a message its destination has not
 answered, or could not take for a cause that may pass, again under the same id,
 a few times with short pauses, and then leaves a letter and alerts
 (BUS-STUCK-002). Nothing sends it again by itself: the stream's next event, or
-an operator, does. What stays behind meanwhile is the composition's: sent
-directly, the event that caused it; through a message outbox, the later
-messages to the same destination stream ([policies.md](policies.md) §5).
+an operator, does. The event that
+caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 
 ```text
   May pass, so it     the destination cannot be reached (UNAVAILABLE,
@@ -187,9 +182,9 @@ ANGZARR_REASON_UNKNOWN_COMMAND_TYPE or ANGZARR_REASON_NO_FACT_HANDLER, a fact
 with no payload included) or as one whose payload does not decode (DATA_LOSS
 ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is not tried again: the
 same bytes would fail the same way. The handler that sent it produced bad
-output: sent directly, its step fails as the handler's bug, and its trigger is
+output: its step fails as the handler's bug, and its trigger is
 dead-lettered as rejected_events with the destination's reason (C-0992,
-C-1167); through a message outbox, the letter holds the message (C-1168).
+C-1167).
 
 Whose failure an output's is decides what its sender does. The sender's
 own failures: a status of the caller's
@@ -253,15 +248,11 @@ enforce ([pipeline.md](pipeline.md) §1). The handler's coordinator sends
 a command through Handle, since it needs the decision, a refusal
 included, for HandleRefusal.
 
-## 7. Process managers
+## 7. Integration aggregates
 
-A process manager is an event handler with its own stream (decision
-14.118): its coordinator takes events, never commands or facts, so it
-serves none of these RPCs to any caller. It records each event it
-receives on its own stream as a fact through its business process's
-Record (decision 14.168), and its outputs reach other aggregates through
-these RPCs like any event handler's
-([process-managers.md](process-managers.md)).
+An aggregate that joins others takes commands and facts through these RPCs like
+any aggregate, and sends nothing: policies feed it and follow it
+([integration-aggregates.md](integration-aggregates.md)).
 
 ## 8. API sugar
 
@@ -295,12 +286,6 @@ Handle (DECISION). Process one command and answer the business's answer:
              infrastructure trouble.
 ```
 
-HandleAsync (ASYNC). In one process the call is handled as Handle is, and its
-answer is empty: a refusal is in the command's log line alone. A malformed
-command, or one that met a failure, is answered its status. Between processes
-the call is answered UNIMPLEMENTED (AGG-ASYNC-001). A sender that needs the
-outcome calls Handle.
-
 HandleSync (SIMPLE). As Handle, and also waits for the handlers the request
 names, of any kind, to handle the persisted events. The accepted arm holds
 one result or one error for each. A refused command waits for nothing. A name
@@ -310,9 +295,7 @@ listed twice is waited for once. What each kind answers (C-1534):
   published;
 - a policy: the messages it decided to send;
 - a reactor: whether it acted or found it already done, and the messages it
-  decided to send;
-- a process manager: for each flow touched, the events and the messages it
-  decided `[proposed]`.
+  decided to send.
 
 A handler with nothing to do answers an empty result: it has heard.
 

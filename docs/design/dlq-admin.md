@@ -58,9 +58,7 @@ decodes `payload`, and the Anys inside it, with descriptors (decision
 dead letter is, is its reason's key.
 
 Beside the payload, an entry names where its letter is kept: `aggregate`
-and `root`, the stream it concerns (`aggregate` empty and `root` unset
-for a letter about no stream: an undecodable outbox entry with no trigger on
-record, decision 14.160); and `sequence`, the event on that stream it is
+and `root`, the stream it concerns ; and `sequence`, the event on that stream it is
 about, unset for a letter about an input to the stream, which its
 payload's command_id or fact_id places. A letter about a message names its
 target too. A console reads where a letter sits, and what it is about,
@@ -81,8 +79,7 @@ failure is kept anew.
 MANAGE-DELETE-001). For an event's letter each look compares the event with the
 handler's position, whichever way that got there: the stream's next event, a
 replay, a backfill or a skip. So the flag means "no longer needed", not
-"handled". A letter about a message in an outbox is flagged once its target has
-taken the message, or the message was skipped. The letter of a command to a
+"handled". The letter of a command to a
 stream that is over is never flagged: it can only be deleted.
 
 There is no history of replays: what was replayed when, and how it went, stands
@@ -130,11 +127,11 @@ its own: one that fails again does not stop the others.
 source_component names ([dead-letters.md](dead-letters.md) §7;
 [bus-interface.md](bus-interface.md) §16.4). It takes the ordinary way: the
 handler is given what it missed on that stream, in order, that event first, and
-no other handler is given it. A letter about a message sent directly is
-replayed so too, since its event is not yet handled.
+no other handler is given it. A letter about a message is replayed so too, since
+its event is not yet handled. A failed refusal callback's letter is an event's.
 
-**A message's letter, through an outbox, has the message sent again**, as the
-letter holds it: the same message, never a new command. It keeps its id, its
+**A message's letter whose event the handler has passed** has the message sent
+again, as the letter holds it: the same message, never a new command. It keeps its id, its
 correlation_id and its provenance, so a target that has it already answers
 DUPLICATE, and a replay can never apply a command twice (except one whose
 original decision produced no events, which is decided again;
@@ -143,13 +140,6 @@ is answered the expected-sequence mismatch again, which is correct: no mode
 clears its expected sequence. A message its target refuses is taken: the refusal
 goes to its sender. The replayer sends as a framework component (mTLS identity;
 [distributed-transport.md](distributed-transport.md) §1).
-
-**A refusal's letter** has the callback that failed run again: a policy's
-HandleRefusal, a reactor's verdict and then its HandleRefusal, handed the kept
-state as it is now ([reactors.md](reactors.md) §7), or a process manager's
-RecordRefusal, its instance's stream loaded afresh
-([process-managers.md](process-managers.md) §5). Its outputs' ids are derived
-from the refused command's, so nothing is sent twice.
 
 **There is no age limit.** Ids are known for as long as the stream has its
 history, and a wipe takes the letters about the stream with it, those that hold
@@ -177,10 +167,6 @@ A replay that cannot be made runs nothing and leaves the letter as it was:
   ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN (args `component` and
   `component_kind`, the letter's). The letter stays, for a replay once the
   component runs again, or for a delete.
-- **Undecodable** (an outbox entry whose bytes do not decode; decision 14.160).
-  There is no message to send: DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE,
-  with the entry's kind and type_url. The operator reads it, has it skipped, or
-  deletes the letter.
 
 ## 5. Deleting
 

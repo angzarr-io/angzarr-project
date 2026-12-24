@@ -1,6 +1,6 @@
 # Policies: translation, refusals and sending
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191, 14.194, 14.195, 14.196, 14.197). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191, 14.194, 14.195, 14.196, 14.197, 14.217). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. The rules are HANDLER-SEND-001 and -002
@@ -21,18 +21,18 @@ by the coordinator (§2; decisions 14.179 and 14.180).
 policy should be single-target, with one policy per target type. Nothing
 checks it.
 
-A destination is an aggregate. It may be the policy's
-own source aggregate, at another root than its trigger's (decision 14.69).
-A process manager takes events only (decision 14.118): no policy sends to
-one; a PM subscribes to the events it needs, and sends its own outputs
-([process-managers.md](process-managers.md)).
+A destination is an aggregate. It may be the policy's own source aggregate,
+the stream it answers included (C-0656). A policy keeps no state. Work
+that needs several aggregates, and a memory of how far it has come, has an
+aggregate of its own, which policies feed and policies follow
+([integration-aggregates.md](integration-aggregates.md)).
 
 ## 1. An event per call
 
 The policy's coordinator hands React one event of its source stream, upcast,
 of a type the policy names or on the meta-event list
 ([event-receivers.md](event-receivers.md) §2.2). That event is the cause of every output. The
-position passes it only when the bus has taken every output (§5).
+position passes it only when each output has been answered (§5).
 
 **Meta-events.** A policy is handed every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
@@ -41,9 +41,10 @@ it with a command or a fact, like any event, under its correlation: for a
 delete, its request's (decision 14.174 Q-H). If it declares that it sends
 deletes it may also answer an event with a `StreamClosed`, for any stream,
 the one it answers included ([bus-interface.md](bus-interface.md) §7.1;
-HANDLER-DELETE-002). The delete is sent last: it is saved as an unsent message in
-the step's one write, with or without a message outbox, and sent when
-everything else of the answer is saved and taken (C-1437). A policy whose code
+HANDLER-DELETE-002). The delete goes last: when every other
+message of the answer has been answered, it is saved in the step's one write,
+and then sent, so a crash does not lose it (C-1437). It is the only message
+that is saved for sending. A policy whose code
 names no arm for a delete or an end has the generator's, which answers nothing.
 
 ## 2. What a policy sends
@@ -89,24 +90,20 @@ aggregate, replacing whatever the policy set, and addresses and stamps every out
 So a type its destination turns from a command into a fact keeps its id,
 and a re-run across the change is answered DUPLICATE.
 
-**The expected sequence** (decision 14.196). An event handler MAY say, beside
-a command, how much of the destination's stream it has seen: that stream's
-next_sequence, "I decided having seen version N". It knows one when it reacts
-to an event of the very stream it commands, as a reactor or a process manager
-may: that event's sequence plus one. Of any other stream it has seen nothing, and sets none.
-A policy may not command its trigger's own stream
-(ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71), so today there is
-no stream a policy may use this for; the rules below are every handler's all
-the same. Unset, the command is decided at the head; set to 0, the stream is
-expected to be empty. A handler never computes or guesses a number: one ahead
-of the head is refused now and matches later, when the stream arrives there.
-The destination judges it by the command's own conflict mode, as a client's
-([pipeline.md](pipeline.md) §5), and one its coordinator refuses comes back
-through the refusal callback (§3). Senders should set it on a command where
-they know it (§7). Of two commands from one answer to one stream, number the
-FIRST and leave the number off the rest, which follow it in order: if the
-first records an event, the same number on the second is already behind. A
-fact carries none: beside one it is malformed output, the handler's bug.
+**The expected sequence** (decision 14.196). A policy states none: what it
+sends is decided at the head of the destination's stream (C-0861). A reactor
+MAY say, beside a command to the very stream whose event it was handed, how
+much of that stream it has seen: that event's sequence plus one, "I decided
+having seen version N". Of any other stream it has seen nothing, and sets
+none. A sequence of 0 expects the stream to be empty. A reactor never computes or guesses a
+number: one ahead of the head is refused now and matches later, when the
+stream arrives there. The destination judges it by the command's own conflict
+mode, as a client's ([pipeline.md](pipeline.md) §5), and one its coordinator
+refuses comes back through the refusal callback (§3). Of two commands from one
+answer to one stream, number the FIRST and leave the number off the rest, which
+follow it in order: if the first records an event, the same number on the
+second is already behind. A fact carries none: beside one it is malformed
+output, the handler's bug.
 
 ```text
   - A fact is never refused by business code. A command or fact that is
@@ -131,10 +128,7 @@ fact carries none: beside one it is malformed output, the handler's bug.
     args component and output_type), one with no payload among them; an
     output whose Cover lacks a root, the
     Cover or its root unset or a root not 16 bytes
-    (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); an output to the trigger's
-    own stream, the same aggregate and root
-    (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
-    destination it cannot route
+    (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); a destination it cannot route
     (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE), one that has no
     aggregate, its type undeclared here and its Cover naming none,
     included. Any failed check refuses the whole
@@ -166,8 +160,8 @@ answers it with outputs (decision 14.140).
     takes the refused command (a choice of the commands the policy sends)
     and the refusal as a choice of exactly those commands' refusals
     (codegen narrows it from the sends; decision 14.126), so matching is
-    exhaustive. A reactor's and a process manager's choice holds "the
-    target has moved" too (below). It answers HandleRefusalResponse: zero
+    exhaustive. A reactor's choice holds "the target has moved" too
+    (below). It answers HandleRefusalResponse: zero
     or more outputs, each a Cover naming its root and a payload in the
     arm its type declares, to any aggregate whose commands or facts
     its sends lists. The response's state is a reactor's; a policy leaves
@@ -176,8 +170,8 @@ answers it with outputs (decision 14.140).
     14.196) is the one status that comes here: the command expected a
     sequence, and the destination's coordinator refused that sequence, in
     whatever conflict mode (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH).
-    It comes to a reactor or a process manager, since a policy has no
-    stream it may state a sequence for (§2).
+    It comes to a reactor only, since a policy states no
+    sequence (§2).
     That is a target past the number, or past it by more than the window
     cap, or behind it, or one that recorded since what does not commute
     with a COMMUTATIVE command's events. Nothing of the command was
@@ -214,29 +208,20 @@ answers it with outputs (decision 14.140).
 
 ```text
   - The coordinator checks, addresses and stamps HandleRefusal's outputs
-    as React's (§2), except that a FACT to the trigger's own stream is
-    allowed: a compensation goes back there (§3). A command to it
-    stays refused
-    (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71). The
-    coordinator stamps the aggregate its type's declaration names (§2)
-    over the Cover's, the trigger's correlation, and
-    produced provenance naming the triggering event and the policy. The id
-    alone differs: it is derived from the refused command's id in place of the
-    trigger (identity-and-streams.md §3.3), so an output never shares an id
-    with React's.
-  - When the refusal is answered is the composition's (§5). Sent directly,
-    the destination's answer is in the step that sent the command:
-    HandleRefusal is called there and then, its outputs are given to the
-    bus in their turn, and nothing is written until every message of the
-    event is answered. Saved in a message outbox, the refusal arrives
-    later, and is a step of its own: HandleRefusal's outputs are saved in
-    the one write that clears the refused command's entry, so of two
-    copies of the refusal one lands.
+    as React's (§2): the aggregate its type's declaration names over the
+    Cover's, the trigger's correlation, and produced provenance naming the
+    triggering event and the policy. The id alone differs: it is derived from
+    the refused command's id in place of the trigger
+    (identity-and-streams.md §3.3), so an output never shares an id with
+    React's.
+  - The refusal is answered in the step that sent the command (§5): the
+    destination's answer is there, HandleRefusal is called there and then,
+    its outputs are sent in their turn, and nothing is written until every
+    message of the event is answered.
   - A fact never loops: it is never refused. A command a HandleRefusal
     answer sends may itself be refused, and comes back the same way. Only
     business code ends such a round. Commands answered "the target has
-    moved" are bounded too: sent directly, one attempt makes at most as
-    many rounds as the race re-run cap, and then the event leaves a
+    moved" are bounded too: one attempt makes at most as many rounds as the race re-run cap, and then the event leaves a
     letter, like any failure; what landed is dropped by its id.
   - A command replayed from its dead letter after the trigger's stream was
     deleted, and refused, does not reach HandleRefusal: the
@@ -258,81 +243,60 @@ answers it with outputs (decision 14.140).
     answer a check of §2 refuses, a trigger that does not decode, and its
     refusal callback's error or refused answer. What follows each is
     BUS-STUCK-002's ([event-receivers.md](event-receivers.md) §5).
-  - What is dead-lettered then is what is unfinished (decision 14.204).
-    Sent directly, that is the whole step: the letter is the trigger's book
-    (rejected_events), and a replay runs the step again, React first (§5).
-    Through a message outbox the trigger's step is already written: the
-    letter is the request the callback was handed (rejected_refusal: the
-    trigger's book, the refused command as sent and the answer), and a
-    replay runs that callback alone (decision 14.151; dead-letters.md §2
-    and §7).
+  - What is dead-lettered then is the whole step, which is unfinished
+    (decision 14.204): the letter is the trigger's book (rejected_events),
+    and a replay runs the step again, React first (§5).
 ```
 
 ## 5. When an event is handled
 
-A policy's business is over when the bus has TAKEN its messages (decision
-14.194). It chooses the aggregate and the root each goes to, and tracks no
-delivery; the bus does that, and angzarr tracks what each handler has
-received. So an event is handled, and the policy's position passes it,
-when every message the policy answered for it, HandleRefusal's included,
-is taken. What "taken" means is the composition its host picks
-([bus-interface.md](bus-interface.md) §5), and no other rule here changes
-with it:
+A policy sends directly (BUS-ORDER-003; decisions 14.194 and 14.217). It
+chooses the aggregate and the root each message goes to, and tracks no
+delivery: the bus does that ([bus-interface.md](bus-interface.md) §5). The
+coordinator sends the messages in the order the policy gave them, each to its
+destination's coordinator, wherever that is. An event is handled when each
+message the policy answered for it, HandleRefusal's included, has been
+accepted or refused by its target; a refusal is answered in the same step
+(§4). Then one write moves the position, on condition that it is still the one
+the delivery read (event-receivers.md §4). If a message is not answered after a
+few tries, it leaves a letter and the position stays: when the stream is next
+looked at, the event is handed again, whole.
 
-```text
-  directly       the default. Taken is ANSWERED: the coordinator sends the
-                 messages in the order the policy gave them, each to its
-                 destination's coordinator, wherever that is, and the
-                 answer is applied, duplicate or refused; a refusal is
-                 answered in the same step (§4). Then one write moves the
-                 position, on condition that it is still the one the
-                 delivery read (event-receivers.md §4). If a message is
-                 not taken after a few tries, it leaves a letter and the
-                 position stays: when the stream is next looked at, the
-                 event is handed again, whole.
-  through a      Taken is SAVED: the messages, addressed and stamped, are
-  message        rows of that same one write, in the policy's own store.
-  outbox         They are sent afterwards, each cleared when it is
-                 answered, one at a time to a destination stream; what
-                 a crash left unsent is sent by the next start, word for
-                 word, and the policy is not run again for its trigger.
-```
+Nothing of a command or a fact is saved for sending. Only a delete is (§1).
 
-**What a crash or a letter costs, sent directly.** A crash
+**What a crash or a letter costs.** A crash
 between a delivery and the write, or a message that left a letter, has the
 policy run again for the whole event. During the few tries of a message the
-policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so what was already delivered is answered
-DUPLICATE. Three things can be left standing, all accepted and documented, and
-all removed by a message outbox:
+policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so
+what was already delivered is answered DUPLICATE. Three things can be left
+standing, all accepted and documented:
 
 - a policy that answers DIFFERENTLY the second time does not take back the
   first answer: what was sent stands, and what the second answer adds stands
   beside it, but a message of the same type to the same stream, at the same
   rank, is taken for the first and dropped, whatever it holds. A policy's React and
-  HandleRefusal should answer the same for the same input;
+  HandleRefusal should answer the same for the same input. A policy decides on
+  the saved event alone, so only a new release of it answers differently;
 - a command was refused, its compensation delivered, and the crash or another
   message's letter came before the write. The command is sent
   again, and a target that has changed meanwhile may now accept it: the
   command and its compensation both stand;
-- the same, where the command stated the sequence it expected and the target
-  has moved since: the command is answered "the target has moved" this time,
-  and what the handler answers to that stands beside the first compensation.
-  Both answers derive their ids from the one command, so if they are of one type to one
-  stream the second is dropped as a DUPLICATE of the first.
-  An expected sequence, in any conflict mode, does not close this case.
+- the same for a reactor whose command stated the sequence it expected, where
+  the target has moved since: the command is answered "the target has moved"
+  this time, and what the reactor answers to that stands beside the first
+  compensation. Both answers derive their ids from the one command, so if they
+  are of one type to one stream the second is dropped as a DUPLICATE of the
+  first. An expected sequence, in any conflict mode, does not close this case.
 
-A failure of the policy's own is found, sent directly, before the write, the
-position still at the trigger. Through a message outbox one found while an
-entry is being sent (an output its destination rejects, a target's bug, a
-refusal callback's failure) finds the position past the trigger. Either way
-the failure is dead-lettered and alerted. Sent directly, the event is
-unhandled. Through a message outbox the entry stays, and only what follows it to
-the same target stream waits, until the letter is replayed or the message
-skipped (C-1168, C-1108).
+One target that is away holds back the source stream: its later events are not
+handed until the message is answered or an operator acts. Other streams go on.
 
-**A refusal callback that fails, sent directly** (decision 14.204), fails the
-event's step, none of which is written: its other messages, a process
-manager's own events and a reactor's state are as unfinished as the refusal.
+A failure of the policy's own is found before the write, the position still at
+the trigger. It is dead-lettered and alerted, and the event is unhandled.
+
+**A refusal callback that fails** (decision 14.204) fails the event's step,
+none of which is written: its other messages and a reactor's state are as
+unfinished as the refusal.
 So the letter is a letter of the EVENT, `rejected_events` with the trigger's
 book, its reason the callback's failure, exactly as if React had failed. When
 the event is handed again the whole step runs: React, its messages under
@@ -345,23 +309,13 @@ because clearing it would pass an event whose step was never finished.
 
 **Order** (decision 14.194). The messages one handler sends to one
 destination stream arrive in the order of the source stream whose events
-caused them: sent directly, the source stream's next event is not handed
-before all are answered; through a message outbox, the next message to that
-destination is not sent before the one ahead is answered, and other destinations flow. No
-order is promised between messages caused by different source streams.
+caused them: the source stream's next event is not handed
+before all are answered. No order is promised between messages caused by different source streams.
 
-A delete of the trigger's stream erases every message its events caused that is
-not yet sent (one waiting in a message outbox), a suspended policy's included,
-and waits for none; what the policy sends because of the delete itself is
-sent as any ([bus-interface.md](bus-interface.md) §7; decision 14.191).
-
-A message outbox's entry whose stored bytes do not decode has no typed book to
-send. It is never sent: it is dead-lettered as `undecodable`
-(its bytes, its origin and its producer; ANGZARR_REASON_PAYLOAD_UNDECODABLE),
-and alerted, and it holds what follows it to its target stream
-([dead-letters.md](dead-letters.md) §2; decision 14.160). Its producer's
-position is untouched, and the producer reports DEGRADED and UNDELIVERED until
-the entry is skipped.
+A delete of the trigger's stream waits for no message of its events: one that
+is being sent stands or not as its destination answers. What the policy sends
+because of the delete itself is sent as any
+([bus-interface.md](bus-interface.md) §7; decision 14.191).
 
 ## 6. React and HandleRefusal
 
@@ -399,8 +353,8 @@ output, so its bug: the letter is the event's (§2 and §4;
 
 ## 7. A command or fact that arrives late
 
-A risk every sender's author must know (decision 14.196), a policy's, a
-reactor's and a process manager's alike.
+A risk every sender's author must know (decision 14.196), a policy's and a
+reactor's alike.
 
 A command that expects no sequence may be accepted after it was refused. A
 sender that gets no answer sends the command again, so two copies can be
@@ -409,14 +363,13 @@ target then changes, the other copy can arrive and be accepted: the
 command and whatever the handler did instead both stand. It needs a
 delayed copy and a change at the target in between.
 
-A handler reacting to an event of the stream it commands should set the
-expected sequence (§2): a reactor or a process manager, since a policy may not
-command that stream. For a command whose conflict mode is STRICT that keeps
+A reactor that commands the stream whose event it was handed should set the
+expected sequence (§2). For a command whose conflict mode is STRICT that keeps
 the late copy itself from being accepted. It does not for a COMMUTATIVE or
 AGGREGATE_HANDLES command, whose mode may accept an older sequence, nor where
 the target's answer depends on anything but its own events, such as the clock
 or an outside system; and it does not close what a crash can leave standing
-(§5). Otherwise, make the two outcomes safe together: let the target's rules
+(§5). Otherwise, and in every policy, make the two outcomes safe together: let the target's rules
 refuse the command once the compensation is recorded.
 
 A fact expects no sequence and is never refused by business code, so no

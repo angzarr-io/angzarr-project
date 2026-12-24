@@ -128,16 +128,6 @@ that stream (place 1) gives 909ab22a-dfdc-5e1d-afdd-6fd131212a5e; a
 component "a,b:c" (name ...,1:7,5:a,b:c,8:reminder,...) gives
 77efeb47-9c6d-5419-b81f-9d15dbaae45d.
 
-A process manager handed a purge's tombstone, or a StreamEnded, on
-each of its roots
-(decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
-adds one netstring after the sequence, ns(the root as canonical lowercase
-text). These are the only triggers handed to more than one root, and
-the name above does not hold the
-sending root, so without it the outputs two roots send for one tombstone
-would share their ids and the second would be answered DUPLICATE at its
-destination.
-
 A purge meta-event an event handler sends
 ([bus-interface.md](bus-interface.md) §7.1) takes the same reaction id, with
 the purge event's type: the id its
@@ -154,7 +144,7 @@ one, and no output id derived from a purged event is derived again. The
 `StreamClosed` a purge leaves at sequence 0 is handed to every handler as
 the purge event, at the EventRef `StreamClosed.purge_event` records
 ([bus-interface.md](bus-interface.md) §7), so its outputs' ids derive from
-that EventRef (a process manager's with the root netstring above), never
+that EventRef, never
 from sequence 0, whose event was another's.
 
 ### 3.3 Fact ids and correlations
@@ -173,7 +163,7 @@ A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
 (decision 14.69).
 
-An output a refusal callback (a policy's or a process manager's
+An output a refusal callback (a policy's or a reactor's
 HandleRefusal) answers takes its id from the REFUSED COMMAND, not from
 its cause. An output answering the refusal of command C has
 
@@ -208,16 +198,6 @@ first `reminders.v1.CancelReminder` to the same root has the 138-byte name
 
 and the id e4d8f882-2c8a-5f6a-9cd5-162fa0095f61; place 1 gives
 b22ac24f-8854-5665-85d1-2eaf10d34ee2.
-
-A process manager's coordinator wraps each trigger as a fact it records
-and never stores (decision 14.168; [process-managers.md](process-managers.md)
-§1). That fact's fact_id is still set, as every fact page's is, but it is
-never a deduplication key: for RecordTrigger it is §3.2's id with the
-book's first event as the trigger, ending at the process manager's name
-(four netstrings; decision 14.174), and for RecordRefusal the
-refused command's form above, ending there too (two netstrings). A
-name with fewer netstrings never equals an output's, so the wrapped
-fact never shares an id with what the process manager sends.
 
 ### 3.4 Three namespaces
 
@@ -265,9 +245,9 @@ in domain event payloads, not in the Cover.
 The aggregate never contains ':' (the root-derivation separator, §3.1).
 
 The stream's root is caller-chosen (any 16 bytes), derived by
-compute_root (UUIDv5; §3.1) or minted (UUIDv7). A process manager's
-instance stream is rooted at its triggering event's correlation_id
-([process-managers.md](process-managers.md) §3).
+compute_root (UUIDv5; §3.1) or minted (UUIDv7). An aggregate that joins
+others may use the correlation_id of their work as its root
+([integration-aggregates.md](integration-aggregates.md) §2).
 
 ### 5.2 Events and sequences
 
@@ -311,35 +291,20 @@ event it is the producing input's kind, its id and its provenance
 (decisions 14.102 and 14.127): CommandCause (a command's command_id and
 its client or produced provenance, without Handling) or FactCause (a
 fact's fact_id and its external or produced provenance); the id is the
-deduplication key on the stream (§7). A process manager's coordinator
-receives events only and records each as a fact it never stores
-([process-managers.md](process-managers.md); decision 14.168), so its own
-event's cause is an event: EventCause, the process manager's produced
-provenance (§6.3: the causing event's EventRef, the
-process manager's name, the causing event's depth + 1). The causing event
-is an event of the book the recorded fact wraps (RecordTrigger), the one
-its answer names for it (Accepted.causes; decision 14.174), or, for a
-refusal it records (RecordRefusal), the event that caused the refused
-command; never an input (the owner's ruling, 2026-12-10). Every event of
-one write shares it when the book holds one event. An
-EventCause carries no input id: a process manager is deduplicated by its
-position (§7.2). Because a produced input's provenance names the event that caused
-it, and an EventCause names its event, the store holds the whole
-causation chain, event to input to event and event to event. rules_version is always
+deduplication key on the stream (§7). Because a
+produced input's provenance names the event that caused it, the store holds the
+whole causation chain, event to input to event. rules_version is always
 recorded from the business logic's report.
 
 The event's own identity is the EventRef of its page (its stream plus
 EventPage.sequence); EventMeta does not repeat it.
 
-One write is the events one command or fact produced, a process
-manager's included. All pages of an input's write share one EventMeta,
-so the events of one input are exactly the pages with its id (for a
-process manager, with its trigger); the deduplication index (§7) is on
+One write is the events one command or fact produced. All pages of an input's write share one EventMeta,
+so the events of one input are exactly the pages with its id; the deduplication index (§7) is on
 that field. The head the decision saw is not recorded: it is the sequence
 of the write's first event (decision 12.4).
 
-correlation_id is the producing input's correlation (§6.2), or for a
-process manager's own event its triggering event's, never unset on a
+correlation_id is the producing input's correlation (§6.2), never unset on a
 persisted event.
 
 recorded_at is when the event was durably recorded, stamped by the server
@@ -354,8 +319,7 @@ any time T are always a prefix of the stream
 rules_version is the full version of the business binary that decided
 (or ingested) the event (e.g. "1.4.2+build.7"): baked in when the binary
 is built (e.g. by versionator), never a label chosen by hand. It is
-reported by the business logic with every answer (a process manager's
-included) and stamped in full by the coordinator from that response, so
+reported by the business logic with every answer and stamped in full by the coordinator from that response, so
 during a rolling deployment each event names the build that decided it.
 Business code never sets it on an event. The framework never reads it
 back to decide anything: it explains a historical decision. The checks
@@ -378,8 +342,7 @@ Wolverine): one message id, a correlation id, and a causation naming the
 message's DIRECT cause. An input's direct cause is the event that caused
 it (Produced.causation), or none from outside; an event's direct cause is
 the input that produced it (EventMeta.causation), which carries the
-input's own provenance, or, for a process manager's own event, the
-handed event its answer names (EventCause, §5.4), so each link of the chain is in the
+input's own provenance, so each link of the chain is in the
 store.
 
 ### 6.1 command_id and fact_id
@@ -492,17 +455,13 @@ dead-lettered and alerted.
 Deduplication is by id, ON THE EVENTS. There is no separate key store.
 "Already applied?" means: the addressed stream (the book's cover) already
 holds events whose EventMeta.causation's id (its command or fact arm) is this
-input's. A process manager's own events (the event arm) carry no input id and
-are not looked up: its position deduplicates (§7.2). Every backend keeps an
+input's. Every backend keeps an
 index on (stream, id) for that lookup; it is not unique, since one input may
 produce several events. Every backend also answers, by causation, what an
 event caused: the events whose recorded causation names it or an event of a
-given stream after a given sequence (an EventCause's causation, and the
-produced provenance of a CommandCause or a FactCause), and the stored messages
-(dead letters, and a message outbox's entries) whose produced provenance does.
-It serves the lookup that routes a purge's tombstone to a process manager's
-roots (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1) and
-the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
+given stream after a given sequence (the produced
+provenance of a CommandCause or a FactCause), and the dead letters whose
+produced provenance does. It serves the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
 purge removes the index's entries for the purged stream's own events and keeps
 the entry of the `StreamClosed` it leaves, whose meta keeps the purge's
 causation; entries in other streams naming the purged stream's events are
@@ -533,13 +492,9 @@ costs in §7.5).
 
 An event handler's position on each source stream is its deduplication: an
 event below it is not handed over again, which its coordinator decides before
-anything is handed ([event-receivers.md](event-receivers.md) §4). A process
-manager's events and its position past the trigger are one write, conditional
-on the position it read, so a re-run after it finds them instead of deciding
-again, and a delivery racing another is answered DUPLICATE. Its outputs, sent
-before that write or saved in it ([policies.md](policies.md) §5), carry
-derived ids, so a re-run sends none twice
-([process-managers.md](process-managers.md) §2).
+anything is handed ([event-receivers.md](event-receivers.md) §4). Its outputs,
+sent before the write that moves the position ([policies.md](policies.md) §5),
+carry derived ids, so a re-run sends none twice.
 
 ### 7.3 Facts
 
@@ -640,8 +595,7 @@ end, and a shred may be recorded after it.
 - **An operator**, by EndStream (§9.3).
 - **The aggregate itself**, deciding `StreamEnded` as the last event of its
   answer: no flag and no type option, the same event an operator's end writes.
-  The answer's events and the end land in one write, together or not at all. A
-  process manager may end its own root the same way.
+  The answer's events and the end land in one write, together or not at all.
 
 The coordinator reads an answer's `io.angzarr.v1.StreamEnded` by its
 fully-qualified name (Accepted.events are `Any`s, with no arm), and writes it in
@@ -653,15 +607,8 @@ refused `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamClosed` in an aggregate's
 answer is, since only a purge writes it.
 
 `StreamEnded` is empty, so the answer's last `Any` packs `StreamEnded {}`. The
-generated answer builder of an aggregate and of a process manager offers
-`end_stream()`, which appends it and takes no event after it. A process
-manager's, under a book, takes the end's cause too, as each of its events names
-one ([process-managers.md](process-managers.md) §2).
-
-A process manager that ends its root is answered for each later trigger of that
-correlation as any input to an ended stream: the trigger is dead-lettered as
-rejected_events with `ANGZARR_REASON_STREAM_ENDED`, and its failure setting then
-applies ([process-managers.md](process-managers.md) §3 and §6).
+generated answer builder of an aggregate offers `end_stream()`, which appends it
+and takes no event after it.
 
 ### 9.3 EndStream
 
