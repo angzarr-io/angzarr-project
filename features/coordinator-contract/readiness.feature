@@ -1,7 +1,7 @@
 Feature: Readiness - what an event handler reports: its letters, what is suspended, and whether it is disconnected
   An event handler (a projector, a policy, a process manager, a reactor) that
   fails on an event leaves a letter, and is handed no later event of that
-  stream until that one is handled or skipped (BUS-STUCK-001). A read model
+  stream until that one is handled (BUS-STUCK-001). A read model
   that lacks events must not look complete, so each handler reports how many
   of its letters are not processed, what an operator has suspended, and
   whether the connection its events come over is down. None of these makes
@@ -36,12 +36,9 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | process manager "Fulfillment" following "order" and "payment" | it failed on the refusal of a command it sent directly         | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
     Examples: A message it sent was not taken
-      | handler                                                                      | failure                                                 | names                                        | cause                                  |
-      | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command stayed away for the few tries | the command and its target "inventory"       | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
-      | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command failed on it for good       | the command and its target "inventory"       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | policy "OrderToInventory" from "order" to "inventory", with a message outbox | the target of its fact stayed away for the few tries    | the fact and its target "inventory"          | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
-      | policy "OrderToInventory" from "order" to "inventory", with a message outbox | it failed on the refusal of its command                 | the refused command                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | policy "OrderToInventory" from "order" to "inventory", with a message outbox | its saved command could not be decoded                  | the saved command and its target "inventory" | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
+      | handler                                               | failure                                                 | names                                  | cause                                  |
+      | policy "OrderToInventory" from "order" to "inventory" | the target of its command stayed away for the few tries | the command and its target "inventory" | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
+      | policy "OrderToInventory" from "order" to "inventory" | the target of its command failed on it for good         | the command and its target "inventory" | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @readiness
   @C-1184
@@ -65,7 +62,6 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | act                                                                 | count     | letter                                |
       | that order's next event brings the failed one back, and it succeeds | 0 letters | is still listed, flagged as processed |
       | an operator replays the letter, and the event is handled            | 0 letters | is still listed, flagged as processed |
-      | an operator has "OrderSummary" skip the event                       | 0 letters | is still listed, flagged as processed |
       | an operator replays the letter, and the event fails again           | 1 letter  | is still listed, not processed        |
       | an operator asks to delete the letter                               | 1 letter  | is still listed, not processed        |
 

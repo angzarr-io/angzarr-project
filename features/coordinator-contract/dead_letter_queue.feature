@@ -7,10 +7,9 @@ Feature: Dead letter queue routing
 
   - the payload, one of: rejected_command (a command an event handler
     sent), rejected_events (the events a
-    policy, process manager or projector failed on), rejected_fact (a
-    fact an event handler sent, as sent), rejected_refusal (the refused command, sent
-    through a message outbox, that a refusal callback failed on), or undecodable (a message outbox's entry whose bytes
-    do not decode, with its origin and its producer; decision 14.160);
+    policy, process manager, projector or reactor failed on, a refusal
+    of a command sent for them included), or rejected_fact (a fact an event
+    handler sent, as sent);
   - why, exactly one of: reason (a failure: a Diagnostic, a key and its args,
     never rendered text; decision 14.37), or transport (a transport's own
     why, packed, its key implied by its type; no transport has one today);
@@ -28,10 +27,9 @@ Feature: Dead letter queue routing
   Sources of dead letters, all of them work no caller waits for:
   - an event handler's own errors, at once;
   - a payload that does not decode, at once and never retried
-    (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197), a
-    message outbox's entry as the undecodable arm;
+    (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197);
   - a command or a fact an event handler sent whose target fails permanently, or a
-    command to a stream that is over, wiped or ended, at once
+    command to a stream that is over, deleted or ended, at once
     (BUS-STUCK-002, BUS-ORDER-003).
 
   A client's command or fact is never dead-lettered: AGG-FAIL-001. An event
@@ -47,20 +45,3 @@ Feature: Dead letter queue routing
     Then a dead letter is published to "angzarr.dlq.order"
     And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, arg cause INVENTORY_UNAVAILABLE and arg cause.sku "sku-1"
     And no field of the dead letter carries the text "inventory service down"
-
-  @C-1140
-  Scenario: A message outbox's entry whose bytes do not decode is dead-lettered with its origin, and held
-    # Decision 14.160: the entry has no typed book to send. Its origin, the
-    # triggering event it was written past, locates the letter, and its
-    # target is known without its bytes. It is never sent and never retried.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outputs go through a message outbox, which holds a command for "inventory" "inv-7" it produced for the OrderPlaced event at sequence 3 of order "order-1"
-    And the outbox entry's bytes do not decode
-    When the outbox's messages are sent
-    Then nothing is sent to "inventory"
-    And a dead letter is published to "angzarr.dlq.order"
-    And the dead letter carries the entry's bytes as undecodable, its origin order "order-1" at sequence 3 and its component "OrderToInventory"
-    And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "command"
-    And the dead letter's retry_count is 0
-    And the dead letter's source_component is "OrderToInventory" with source_component_kind COMPONENT_KIND_POLICY
-    And a later command of "OrderToInventory" for "inventory" "inv-7" is not sent until the letter is deleted, and then is
-    And an alert is raised

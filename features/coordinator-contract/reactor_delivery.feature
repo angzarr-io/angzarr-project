@@ -89,21 +89,16 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @reactor_delivery
   @C-1463
-  Scenario Outline: A letter of a reactor is replayed on its current entry, its verdict first
+  Scenario: A letter of a reactor is replayed on its current entry, its verdict first
     # The outside system has moved on since the letter.
     Given "ShipmentBooker" keeps an entry for each order: the carriers it has booked for it
-    And "ShipmentBooker" failed on <input> of the order, which was dead-lettered
-    And "ShipmentBooker" <since>, its entry naming carrier "Heron"
+    And "ShipmentBooker" failed on an event of the order, which was dead-lettered
+    And "ShipmentBooker" handled the events before it, and none after, its entry naming carrier "Heron"
     When the operator replays the letter
     Then "ShipmentBooker" is asked for its verdict on it with the entry naming carrier "Heron", and answers DELIVER
     And its effect runs, and the entry it returns is its entry for the order
-    And its position on the order <position>
+    And its position on the order passes the event
     And the letter is flagged as processed
-
-    Examples:
-      | input                                                   | since                                       | position         |
-      | an event                                                | handled the events before it, and none after | passes the event |
-      | a refusal of a command it sent through a message outbox | has since handled later events of the order | is unchanged     |
 
   @HANDLER-ENTRY-001
   Rule: With each event, a projector or a reactor is given what it last kept for that one stream; a read model across several streams, of one aggregate or more, is the projector's own to keep
@@ -164,58 +159,50 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @reactor_delivery @entry
   @C-1462
-  Scenario Outline: An answer made on an entry replaced meanwhile is not stored over it
-    # A refusal's answer moves no position, so only the entry itself can
-    # tell that another answer landed first.
+  Scenario: An answer made on an entry replaced meanwhile is not stored over it
     Given "ShipmentBooker" keeps an entry for each order: the carriers it has booked for it
-    And "ShipmentBooker", its outputs sent through a message outbox, was handed <input> with its entry for the order naming carrier "Swift"
+    And "ShipmentBooker" was handed the order's "OrderAmended" with its entry for the order naming carrier "Swift"
     And that entry was replaced by one naming carrier "Heron" before it answered
     When "ShipmentBooker" answers with an entry of its own
     Then nothing of that answer is stored or sent
     And "ShipmentBooker" is asked for its verdict on it again, with the entry naming carrier "Heron"
 
-    Examples:
-      | input                            |
-      | the order's "OrderAmended"       |
-      | a refusal of a command it sent   |
-
   @HANDLER-ENTRY-002
-  Rule: The platform chooses whether what a handler keeps is saved, or is in memory and may be lost at any time; if it is lost, a projector's is made again from its stream, and a reactor goes on from its position without it
+  Rule: What a reactor keeps is always saved; the platform chooses whether what a projector keeps is saved, or is in memory and may be lost at any time, and is then made again from its stream
 
-    Early work needs no storage, and the choice changes no logic. A
-    handler's position in a stream is always saved, so a reactor repeats no old
-    event. An entry in memory is lost at a restart, and may be dropped to
-    make room, so a reactor that must remember needs one that is saved.
+    A reactor's entry says what it has done outside, and nothing could make
+    it again. The choice for a projector changes no logic: an entry in memory
+    is lost at a restart, and may be dropped to make room. A handler's
+    position in a stream is always saved.
 
   @entry
   @C-1411
-  Scenario Outline: An entry kept durably is there after a restart
-    Given the platform keeps the entries of <handler> durably
+  Scenario Outline: A saved entry is there after a restart
+    Given <kept>
     And <handler> handled the order to sequence 3, its entry naming carrier "Swift", and has since restarted
     When the order records "OrderAmended" at sequence 4
     Then <handler> is handed that event alone, with the entry naming carrier "Swift"
 
     Examples:
-      | handler                      |
-      | the reactor "ShipmentBooker" |
-      | the projector "OrderSummary" |
+      | handler                      | kept                                                         |
+      | the reactor "ShipmentBooker" | the platform has chosen nothing for entries                  |
+      | the reactor "ShipmentBooker" | the platform keeps the entries of projectors in memory only  |
+      | the projector "OrderSummary" | the platform has the entries of "OrderSummary" saved         |
 
   @entry
   @C-1700
-  Scenario Outline: An entry kept in memory and lost is made again from the stream for a projector, and is gone for a reactor
-    Given the platform keeps the entries of <handler> in memory only
-    And <handler> handled the order to sequence 3, but for the event at sequence 1, which a person had it skip
+  Scenario Outline: A projector's entry kept in memory and lost is made again from its stream
+    Given the platform keeps the entries of the projector "OrderSummary" in memory only
+    And "OrderSummary" handled the order to sequence 3
     And <lost>
     When the order records "OrderAmended" at sequence 4
-    Then <handler> is handed <events>
+    Then "OrderSummary" is handed the events at sequences 0 to 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last
     And its position on the order stays past sequence 3 until it passes sequence 4
 
     Examples:
-      | handler                      | lost                                     | events                                                                                                                                                                                 |
-      | the projector "OrderSummary" | its process has since restarted          | the events at sequences 0, 2 and 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last |
-      | the projector "OrderSummary" | the entry was since dropped to make room | the events at sequences 0, 2 and 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last |
-      | the reactor "ShipmentBooker" | its process has since restarted          | "OrderAmended" alone, with no entry                                                                                                                                                    |
-      | the reactor "ShipmentBooker" | the entry was since dropped to make room | "OrderAmended" alone, with no entry                                                                                                                                                    |
+      | lost                                     |
+      | its process has since restarted          |
+      | the entry was since dropped to make room |
 
   @entry
   @C-1711

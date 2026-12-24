@@ -1,9 +1,8 @@
 Feature: Call modes - how much of a command's or a fact's processing the caller waits for
   How much the caller waits for is a call-level choice, never part of the
   input: one RPC for each mode (docs/design/command-handling.md §1). A
-  command has Handle, HandleAsync and HandleSync; a fact has Record and
-  RecordSync. A fact has no form without waiting: its sender sends it again
-  until it is recorded, and so must learn the outcome.
+  command has Handle and HandleSync; a fact has Record and RecordSync. Every
+  sender waits at least until its message is recorded or refused.
 
   Background:
     Given an "order" aggregate that accepts CreateOrder, and whose CancelOrder names the refusal OrderUnknown, refused for an unknown order
@@ -19,7 +18,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   Rule: A command is accepted, and all its events are recorded together, or it is refused, and nothing is recorded; a sender that waits is told which, but does not wait for what others do with the events, unless it names handlers to wait for
 
     The sender learns what became of its command, and half a decision never
-    stands. A sender that does not wait: AGG-ASYNC-001.
+    stands.
 
   @C-0985
   Scenario Outline: An accepted command is answered with the events it recorded, in order
@@ -73,31 +72,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | configuration |
       | in process    |
       | over a broker |
-
-  @AGG-ASYNC-001
-  Rule: The sender of a command sent without waiting learns only that it was handled, in one process, and that the call is not implemented, between processes
-
-    An application must not learn to rely, in one process, on an answer it
-    would not get between processes. A refusal is in the log line alone. A
-    command that was malformed or met a failure was not handled, so its sender
-    is told.
-
-  @C-0425
-  Scenario Outline: A command sent without waiting does not bring its decision back
-    Given the application runs <where>
-    And "OrderSummary" cannot project any OrderCreated event
-    When a client sends <command> through HandleAsync
-    Then <answer>
-    And <recorded>, and <logged>
-
-    Examples:
-      | where                | command                                             | answer                                                                  | recorded                           | logged                                               |
-      | in one process       | a CreateOrder command                               | the call succeeds, and its answer is empty                              | its OrderCreated event is recorded | the command's log line says accepted                 |
-      | in one process       | a CancelOrder command for the unknown order "o-9"   | the call succeeds, and its answer is empty                              | nothing is recorded                | the command's log line says refused, OrderUnknown    |
-      | in one process       | a CreateOrder command that expects sequence 4       | the call succeeds, and its answer is empty                              | nothing is recorded                | the command's log line says sequence error           |
-      | in one process       | a CreateOrder command that does not say who sent it | the call fails INVALID_ARGUMENT, naming the provenance field            | nothing is recorded                | the error is logged                                  |
-      | in one process       | a CreateOrder command while the store is away       | the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE | nothing is recorded                | the command's log line says failed, with that reason |
-      | in several processes | a CreateOrder command                               | the call fails UNIMPLEMENTED                                            | nothing is recorded                | the business logic is not asked                      |
 
   @BUS-CALL-001
   Rule: A caller that waits for handlers, of any kind, is served before the streams nobody waits for, and is answered with what each made of the events recorded on that stream because of its call; a message to another stream is not waited for; a repeated call that finds the events already handled is told so, without the result

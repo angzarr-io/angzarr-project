@@ -90,16 +90,6 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
       | refusal_type = "examples.v1.InsufficientFunds"             | 8    |
       | reason_code = "ANGZARR_REASON_RETRY_CAP_EXHAUSTED"         | 7    |
 
-  @C-1142
-  Scenario: An undecodable outbox entry cannot be replayed, only read and deleted
-    # Decision 14.160: an entry whose bytes do not decode has no message to
-    # send, so its replay is refused under the key that dead-lettered it.
-    Given the admin store also holds dead letter 9, an undecodable outbox entry of a command of type "/inventory.v1.ReserveStock"
-    When the operator replays dead letter 9
-    Then the call fails DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE, arg kind "command" and arg type_url "/inventory.v1.ReserveStock"
-    And nothing is replayed, and dead letter 9 records no replay
-    And the operator can get dead letter 9 and delete it
-
   @C-1153
   Scenario: A letter whose component no longer runs is replayed to nowhere, the replay recorded failed
     # Decision 14.162: the call succeeds, answering the replay; the replay's

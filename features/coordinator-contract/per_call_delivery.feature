@@ -135,7 +135,7 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
     Then the first and the third flow each record once what "Seating" decides on the StreamEnded
     And the caller is given the results of those two and the error of the second
     And the StreamEnded is dead-lettered for "Seating", and an alert is raised
-    And once a person has "Seating" skip it, its position on "player" "p-1" passes it, and no flow is handed it again
+    And once the business code of "Seating" is corrected and the letter is replayed, the second flow records its decision, and the first and the third are not handed the StreamEnded again
 
   @process_manager
   @C-1339

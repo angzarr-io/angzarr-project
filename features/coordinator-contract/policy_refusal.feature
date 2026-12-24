@@ -92,20 +92,3 @@ Feature: A refused command comes back to the handler that sent it
       | the policy "OrderToInventory"     | answers a fact with no payload            |
       | the process manager "Fulfillment" | fails with INTERNAL                       |
       | the reactor "ShipmentBooker"      | fails with INTERNAL                       |
-
-  @policy_refusal
-  @C-1108
-  Scenario Outline: Through a message outbox, a refusal callback that fails leaves a letter of the refusal, and holds only what follows to that target
-    Given <handler>, its outputs sent through a message outbox, answers OrderPlaced and OrderConfirmed each with a ReserveStock command for "inventory" "inv-7", and its refusal callback fails with INTERNAL
-    And the "inventory" aggregate refuses the first ReserveStock with StockShort
-    When order "order-1" records OrderPlaced and then OrderConfirmed under correlation "0192a6b0-0000-7000-8000-000000000027"
-    Then one dead letter holds the refusal as rejected_refusal, its source_component <handler>, and an alert is raised and <handler> reports degraded
-    And the letter holds the OrderPlaced event's book, the ReserveStock command as it was sent, that StockShort <and>
-    And no dead letter holds the ReserveStock command as rejected_command or the OrderPlaced event as rejected_events, and nothing of the callback's is recorded
-    And <handler> is handed the OrderConfirmed event
-    And its second ReserveStock is not sent until the letter is replayed or skipped, and then is
-
-    Examples:
-      | handler                           | and                                                                                      |
-      | the policy "OrderToInventory"     | and nothing more                                                                         |
-      | the process manager "Fulfillment" | and the flow's stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000027"          |

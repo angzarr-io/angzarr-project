@@ -177,19 +177,19 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And the watch has sent no condition first, then unwritable
 
   @BUS-RUN-002
-  Rule: When its platform stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, unless a broker brings its events again, for the next start to go on with
+  Rule: When its platform stops it, the bus works for the time given, cuts off what still runs, and names every stream left, for the next start to go on with
 
     A stop must end on time, however many streams are left, and must not
     leave work that nobody knows of. Work cut off is an interruption, not a
-    failure: it leaves no letter and is done again at the next start. Only
-    an orderly stop saves: nothing is written for this in ordinary work.
+    failure: it leaves no letter and is done again at the next start. The
+    streams left are saved already: BUS-RUN-005.
 
   @C-1504
   Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
     Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of fifty thousand others waiting their turn
     When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
-    And the stop ends within that time or, asked at once, within seconds, what it saves included
+    And the stop ends within that time or, asked at once, within seconds
     And the platform is told, for each order left, from which event, with a warning, and no letter is written and no alert is raised
     When the runtime starts again
     Then "OrderSummary" is handed the events that were left, those cut off among them, each order's in sequence, with no later event needed
@@ -201,50 +201,40 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | at once            | has handled none of these events           |
 
   @BUS-RUN-004
-  Rule: A handler that starts again without a record of an orderly stop warns that streams may have been left behind, and an operator can ask which
+  Rule: Where its platform has turned the saving of the unfinished list off, a start warns that streams may have been left behind, and an operator can ask which
 
-    Nothing is saved in ordinary work, so what a crash cuts off is lost to the
-    next start. The warning says so, instead of silence. A handler fed by a
-    broker loses nothing, and does not warn.
+    Such a platform has chosen fewer writes, and what a stop or a crash cuts
+    off waits for its stream's next event. The warning says so, instead of
+    silence. A handler fed by a broker loses nothing, and does not warn.
 
   @C-1539
-  Scenario Outline: A start says whether the stop before it was orderly
-    Given a runtime whose projector "OrderSummary" is fed in process, and <before>
+  Scenario Outline: A start warns only where unfinished streams are not saved
+    Given a runtime whose projector "OrderSummary" is fed in process, its platform <saving>, and which <before>
     When the runtime starts
-    Then <warning>
+    Then <outcome>
 
     Examples:
-      | before                                                   | warning                                                                                                             |
-      | crashed with an event of order "order-1" not yet handled | a warning names "OrderSummary", and the operator who asks which streams it is behind on is answered order "order-1" |
-      | was stopped in order, started, and crashed at once       | a warning names "OrderSummary"                                                                                      |
-      | was stopped in order while its store was away            | a warning names "OrderSummary"                                                                                      |
-      | was stopped in order with nothing left                   | nothing is warned                                                                                                   |
-      | never ran before                                         | nothing is warned                                                                                                   |
-
-  @runtime_health
-  @C-1546
-  Scenario: Two copies of a handler that stop in order leave both their streams to the next start
-    # Proposed. Of two copies, one that stops in order hides that the other crashed.
-    Given two runtimes on one store that both run the projector "OrderSummary", fed in process, the one with an event of order "order-1" left to handle, the other with one of order "order-2"
-    When both are stopped in order, one after the other, and one of them starts again
-    Then "OrderSummary" is handed the event of order "order-1" and the event of order "order-2", and nothing is warned
+      | saving                                       | before                                                   | outcome                                                                                                                                                 |
+      | having turned the saving of the list off     | crashed with an event of order "order-1" not yet handled | a warning says that streams may have been left behind, and the operator who asks which streams "OrderSummary" is behind on is answered order "order-1" |
+      | having turned the saving of the list off     | was stopped in order with nothing left                   | a warning says that streams may have been left behind                                                                                                   |
+      | leaving the saving of the list as it is      | crashed with an event of order "order-1" not yet handled | nothing is warned, and "OrderSummary" is handed that event                                                                                              |
 
   @BUS-RUN-005
-  Rule: If its platform wants it, an event or a stream's deletion is recorded together with a note that each handler still has to look at the stream, so that a crash too leaves nothing behind
+  Rule: Unless its platform turns that off, an event or a stream's deletion is recorded together with a note that each handler still has to look at the stream, so that neither a stop nor a crash leaves anything behind
 
-    It is off unless the platform turns it on, in process as over a connection or
-    towards a broker, for it adds to every write. A handler that a broker
-    feeds needs no such note: C-1532. A deleted stream has no next event that
+    Work then goes on after a crash by itself, in process as over a
+    connection or towards a broker. The cost is one small row for each
+    handler in every write. A handler that a broker feeds needs no such note:
+    C-1532. A deleted stream has no next event that
     would bring its handlers back.
 
   @runtime_health
   @C-1541
-  Scenario Outline: A crash leaves nothing behind when each event is noted as it is recorded
-    Given <listener>, and the platform has unfinished streams noted at every write
+  Scenario Outline: A crash leaves nothing behind
+    Given <listener>
     And order "order-1" recorded OrderPlaced, and the runtime crashed before passing it on
     When the runtime starts again
     Then <outcome>, once, with no later event needed
-    And a warning says that the stop was not orderly, names order "order-1" as unfinished, and says that nothing else is left behind
 
     Examples:
       | listener                                                                                       | outcome                                    |
@@ -254,8 +244,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @runtime_health
   @C-1542
-  Scenario: A handler in another process is given what it missed when each event is noted as it is recorded
-    Given a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime that holds "order", and the platform has unfinished streams noted at every write
+  Scenario: A handler in another process is given what it missed
+    Given a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime that holds "order"
     And order "order-1" recorded OrderPlaced and OrderConfirmed while "OrderArchive" was away
     When "OrderArchive" connects again
     Then it projects OrderPlaced and OrderConfirmed, in that order, with no later event needed
@@ -263,7 +253,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1543
   Scenario: An event that has its letter is not tried again because of a crash
-    Given a projector "OrderSummary" of aggregate "order", and the platform has unfinished streams noted at every write
+    Given a projector "OrderSummary" of aggregate "order"
     And "OrderSummary" failed on the OrderPlaced event of order "order-1", its letter kept, and the runtime crashed
     When the runtime starts again
     Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
@@ -271,7 +261,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1545
   Scenario Outline: An event recorded while the handler works is not left behind by a crash
-    Given a projector "OrderSummary" of aggregate "order", <where>, and the platform has unfinished streams noted at every write
+    Given a projector "OrderSummary" of aggregate "order", <where>
     And "OrderSummary" was handling the OrderPlaced event of order "order-1" when that order recorded OrderConfirmed
     When "OrderSummary" has handled OrderPlaced, and the runtime that holds "order" crashes before OrderConfirmed is handed on, and starts again
     Then "OrderSummary" projects OrderConfirmed, once, with no later event needed
@@ -283,9 +273,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @runtime_health
   @C-1548
-  Scenario: A crash just after a stream was deleted leaves no handler untold when each event is noted as it is recorded
-    # Proposed.
-    Given a projector "OrderSummary" of aggregate "order", and the platform has unfinished streams noted at every write
+  Scenario: A crash just after a stream was deleted leaves no handler untold
+    Given a projector "OrderSummary" of aggregate "order"
     And order "order-1" was deleted, and the runtime crashed before telling "OrderSummary"
     When the runtime starts again
     Then "OrderSummary" is told, once, that order "order-1" was deleted

@@ -124,18 +124,18 @@ Feature: Processed state, and a delete that erases its stream and spends its roo
   @C-1445
   Scenario Outline: Asking before a delete shows what it would leave undelivered, and changes nothing
     # Decision 14.191: the delete waits for nothing, so the operator looks
-    # first; an empty answer is no error (decision 14.182). Only a message
-    # outbox holds messages not yet sent (decision 14.194).
+    # first; an empty answer is no error (decision 14.182). Only a delete
+    # that a handler sent is saved before it is sent.
     Given order "order-2" was never deleted, and its events caused <undelivered>
     When the operator asks what the delete of order "order-2" reached
     Then the answer names no delete, and <answer>
     And order "order-2" is unchanged, and nothing is sent or held for the asking
 
     Examples:
-      | undelivered                                                            | answer                                                      |
-      | nothing that is still undelivered                                      | nothing reached                                             |
-      | a dead letter, its handler sending directly                            | the dead letter, with its cause                             |
-      | a "ReserveStock" command waiting in a message outbox and a dead letter | the unsent command and the dead letter, each with its cause |
+      | undelivered                                                           | answer                                                     |
+      | nothing that is still undelivered                                     | nothing reached                                            |
+      | a dead letter                                                         | the dead letter, with its cause                            |
+      | a delete of customer "cust-1" that is not yet sent, and a dead letter | the unsent delete and the dead letter, each with its cause |
 
   # C-1330 (a refusal recorded after a delete) is retired: a message the
   # deleted stream's events caused is erased or already answered for, and a

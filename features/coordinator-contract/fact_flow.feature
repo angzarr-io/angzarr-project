@@ -30,13 +30,13 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | a PaymentCaptured event and then a PaymentUnexpected event, which flags the fact |
 
   @AGG-FAIL-001
-  Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a permanent failure of the aggregate also raises an alert
+  Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a permanent failure or a crash of the aggregate also raises an alert
 
     The client still holds its message, so no letter is kept, but for a fact
     that needs a sensitive value of a shredded subject (Sealing). Logic that
-    crashes or hangs has met a failure that may pass, not a permanent one. That will
-    meet every client, and a person must hear of it even if none of them says
-    so. A write that broke off may have been recorded all the same: only the
+    crashes or hangs has met a failure that may pass, not a permanent one. A
+    permanent failure or a crash is likely to meet every client, and a person
+    must hear of it even if none of them says so. A write that broke off may have been recorded all the same: only the
     same id makes it safe to send again (C-1125). Every failure is logged
     (AGG-RECORD-002). Damage to the store is alerted whoever finds it (C-1192). A handler's message:
     BUS-STUCK-002.
@@ -121,6 +121,18 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | "order" has as many calls waiting as it has room for                            | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_BUSY, naming "order"                             |
       | "order" has stopped                                                             | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED, naming "order"                          |
       | the store cannot be written                                                     | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE                                                   |
+
+  @C-1714
+  Scenario Outline: A crash is alerted each time, though sending the same again may help
+    Given business logic crashes on every AddItem command, though its process lives
+    When a client sends an AddItem command <times>
+    Then each call fails UNAVAILABLE, which tells it that sending the same again may help
+    And <alerts> naming "order", and nothing is recorded, and no letter is kept
+
+    Examples:
+      | times | alerts                |
+      | once  | one alert is raised   |
+      | twice | two alerts are raised |
 
   @C-1124
   Scenario Outline: A call cut short before its write begins records nothing

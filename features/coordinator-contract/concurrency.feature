@@ -79,6 +79,45 @@ Feature: Concurrency - a repeated message, and one that others overtook
       | expected sequence 4, HoldFunds being STRICT | it is answered that the target has moved, and nothing is recorded |
       | stated no expected sequence                 | wallet "p-1" decides on it, and records the hold                  |
 
+  @AGG-REPEAT-002
+  Rule: A client's command is known by the id that its sender gave it; a fact from outside by that too or, without one, by the fields that its type marks as the parts of its id; without any of these it is refused, and nothing is recorded
+
+    Only the sender knows whether a second command is meant as a second one.
+    A fact has already happened, so its own fields can say which one it is.
+    A handler's message gets its id from the event it answers.
+
+  @C-1719
+  Scenario Outline: A client's message that nothing identifies is refused
+    When a client sends <message>
+    Then the call fails INVALID_ARGUMENT, naming the id, which tells it not to send the same again
+    And business logic is not asked, and nothing is recorded on order "order-1"
+
+    Examples:
+      | message                                                                                              |
+      | an AddItem command without an id                                                                     |
+      | a RecordShipmentDispatch fact without an id, its type marking no parts of one                        |
+      | a RecordPriceSeen fact without an id, its type marking shop and day, and both are empty              |
+
+  @C-1720
+  Scenario Outline: A fact without an id is known by the fields its type marks as the parts of one
+    Given RecordPriceSeen marks shop and day as the parts of its id, and not the time it was sent
+    And order "order-1" recorded a RecordPriceSeen fact without an id, for shop "north" and day 3
+    When a client sends another without an id, <differing>
+    Then the answer is accepted, with delivery <delivery>, and order "order-1" holds <held>
+
+    Examples:
+      | differing                                             | delivery  | held                    |
+      | for shop "north" and day 3, sent an hour later        | DUPLICATE | one event of such facts |
+      | for shop "north" and day 4                            | APPLIED   | two events of such facts |
+      | for shop "south" and day 3                            | APPLIED   | two events of such facts |
+
+  @C-1721
+  Scenario: A fact that brings its own id is known by that, whatever its fields hold
+    Given RecordPriceSeen marks shop and day as the parts of its id
+    And order "order-1" recorded a RecordPriceSeen fact with the id "seen-1", for shop "north" and day 3
+    When a client sends one with the id "seen-2", for shop "north" and day 3
+    Then the answer is accepted, with delivery APPLIED, and order "order-1" holds two events of such facts
+
   @AGG-SEQ-001
   Rule: A command may state the sequence it expects; one ahead of the stream is always a sequence error; for one the stream has passed, the command's type says whether it is a sequence error, is for the business logic to settle, or is decided on the stream as it is because the changes do not conflict
 

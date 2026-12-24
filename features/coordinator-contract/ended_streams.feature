@@ -80,3 +80,34 @@ Feature: Ended and deleted streams
       | "player" "p-1" is ended already                   | "player" "p-1"              | succeeds, naming the end it has                                    | the stream holds one end                                                      |
       | "player" "p-1" was deleted                        | "player" "p-1"              | fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED | nothing is written                                                            |
       | "player" "p-1" takes commands                     | a stream that names no root | fails INVALID_ARGUMENT                                             | no stream is ended                                                            |
+
+  @AGG-DELETE-001
+  Rule: Whoever may, deletes one stream by one call to its owner, and the answer says that it is done; if the stream is not at the sequence the caller expected, or there is none, nothing is changed; deleted again, it is still done
+
+    A program that prunes chose the stream by what it saw, and may have it
+    left alone if that has changed. An answer that was lost is asked for
+    again without harm. Business logic is not asked.
+
+  @C-1722
+  Scenario Outline: One call deletes one stream, unless it is not as the caller expects
+    Given the application is a delete build
+    And "player" "p-1" <state>, and "player" "p-2" holds events
+    When a person asks for "player" "p-1" to be deleted, <stating>
+    Then the answer says <answer>
+    And <left>, and "player" "p-2" is as it was, and business logic is not asked
+
+    Examples:
+      | state                                       | stating                              | answer                               | left                                          |
+      | holds events to sequence 4                  | stating no sequence                  | that it is deleted                   | "player" "p-1" holds no event                 |
+      | holds events to sequence 4                  | expecting the next one at sequence 5 | that it is deleted                   | "player" "p-1" holds no event                 |
+      | holds events to sequence 4                  | expecting the next one at sequence 4 | that it has moved on                 | "player" "p-1" holds its events               |
+      | was ended                                   | stating no sequence                  | that it is deleted                   | "player" "p-1" holds no event                 |
+      | was deleted before                          | stating no sequence                  | that it was deleted before           | "player" "p-1" holds no event                 |
+      | was deleted when its next event was to be 5 | expecting the next one at sequence 5 | that it was deleted before           | "player" "p-1" holds no event                 |
+      | never existed                               | stating no sequence                  | that there is no such stream         | nothing is kept for "player" "p-1"            |
+
+  @C-1723
+  Scenario: A caller whom the platform does not let delete changes nothing
+    Given the application is a delete build, and its platform lets only operators delete
+    When a client that is no operator asks for "player" "p-1" to be deleted
+    Then the call is refused as not permitted, and "player" "p-1" holds its events
