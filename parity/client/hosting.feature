@@ -90,5 +90,5 @@ Feature: Component host - serving its registered component over gRPC
   # names no input aggregate) are retired: the coordinator owns every
   # descriptor check (decisions 14.101 and 14.102). Its equivalents are the
   # per-answer refusal ANGZARR_REASON_RULES_VERSION_MISMATCH
-  # (coordinator-contract rules_version.feature, C-0748) and the readiness
+  # (coordinator-contract answer_declarations.feature, C-1089) and the readiness
   # key ANGZARR_REASON_NO_INPUT_AGGREGATE (component_discovery.feature, C-0687).

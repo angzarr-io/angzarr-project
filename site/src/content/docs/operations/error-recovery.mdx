@@ -69,8 +69,8 @@ Every status belongs to one of four classes (decision 14.37). The authoritative 
 |-------|----------|--------------|
 | Business, fatal | `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `OUT_OF_RANGE`, `PERMISSION_DENIED` | Final, never retried. A refused policy command reaches the policy's `HandleRefusal`. |
 | Business, immediate return | `ABORTED` ("re-read and re-decide"), the coordinator's alone | Returned at once to an outside caller, who re-reads and decides again. An event handler's lost race is sent again; its command whose expected sequence no longer holds comes back to its refusal callback, as "the target has moved" (decision 14.196). |
-| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried: dead-lettered and alerted at once. But a command or fact an event handler sent, which its destination's own bug fails, is sent again without limit unless the host set one: a new build may mend it (decision 14.195). Never a policy's `HandleRefusal`. |
-| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter: a `HandleAsync` command up to the retry cap, then dead-lettered and alerted; an event handler's own step, and what it sent, for as long as its host lets it, by default without end (decision 14.195). Never a policy's `HandleRefusal`. |
+| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried, and alerted at once; an event handler's is dead-lettered, a client is told. But a command or fact an event handler sent, which its destination's own bug fails, is sent again without limit unless the host set one: a new build may mend it (decision 14.195). Never a policy's `HandleRefusal`. |
+| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter. A client's command or fact is not: the client is told. An event handler's own step, and what it sent, for as long as its host lets it, by default without end (decision 14.195). Never a policy's `HandleRefusal`. |
 
 The backoff's scale and jitter factor, the retry cap and an event handler's time limit (seconds; -1, the default, is none) are coordinator configuration. While something waits, one alert has been raised and the handler reports `DEGRADED`, naming the stream. Bugs, destinations that stay unreachable and anything past a limit are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
 
@@ -92,26 +92,26 @@ A halt clears itself, and there is no other resume of it: the halt is read from 
 
 ### Lost Races and the Expected Sequence
 
-The coordinator has no conflict-resolution concept (decision 14.92): there is no resolution, window or conflict unit. What it keeps is the store's per-stream optimistic append, and one staleness check (decision 14.94). Ordering is per stream: a write to another stream never matters. The rules are `docs/design/pipeline.md` §4 and §5, and `docs/design/command-handling.md` §4.
+The coordinator keeps the store's per-stream optimistic append, and judges a stale command by its type's conflict mode (decision 14.122); the table shows the default, STRICT. Ordering is per stream: a write to another stream never matters. The rules are `docs/design/pipeline.md` §4 and §5, and `docs/design/command-handling.md` §4.
 
 | The command | What happens |
 |-------------|--------------|
-| Sets `Handling.expected_sequence`, and it is not the head the coordinator loaded (behind or ahead) | Refused before the handler is called: `FAILED_PRECONDITION`, the framework's typed refusal `io.angzarr.v1.ExpectedSequenceMismatch { expected, head }`, travelling as any typed refusal (`ANGZARR_REASON_COMMAND_REFUSED`, `refusal_type` its name). Nothing persisted. |
-| Sets an expected sequence at the head, and loses a race at the write | Re-run, finds the head moved, and is refused `ExpectedSequenceMismatch`. |
+| Sets `Handling.expected_sequence`, and it is not the head the coordinator loaded (behind or ahead) | Answered `ABORTED` `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (args `expected`, `actual`) before the handler is called. Nothing persisted. |
+| Sets an expected sequence at the head, and loses a race at the write | Answered the same. |
 | Sets no expected sequence, and loses a race at the write | Re-run on the new head, with backoff and jitter between runs, under the race re-run cap: a count of runs, the first included, default 10, at least 1 (decision 14.84). |
 | A retry of a command already applied | `DUPLICATE`, whatever its expected sequence: deduplication runs first. |
 
-At the race re-run cap nothing is persisted. A caller waiting on `Handle` or `HandleSync` is answered `INTERNAL`, `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), and the command is **not** dead-lettered: the caller holds it (decision 14.85). A `HandleAsync` command is dead-lettered with that key and alerted. A command an event handler sent is sent again after a delay, until it is answered (decision 14.195).
+At the race re-run cap nothing is persisted. A caller waiting on `Handle` or `HandleSync` is answered `ABORTED`, `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), and the command is **not** dead-lettered: the caller holds it (decision 14.85). A command an event handler sent is sent again after a delay, until it is answered (decision 14.195).
 
 Facts (a timeout, a webhook) are never refused. A fact that loses a race is re-run the same way; at the cap a waiting sender is answered the cap key and resends, and a fact an event handler sent is sent again, with backoff, until it is recorded or a time limit its host set is reached (decisions 14.120 and 14.195).
 
 ### Re-deciding a Stale Command
 
-A caller refused `ExpectedSequenceMismatch` re-reads and re-decides; the refusal's `expected` and `head` say which way it was off.
+A caller answered the mismatch re-reads and re-decides; its `expected` and `actual` say which way it was off.
 
 ```
-1. Command refused FAILED_PRECONDITION, ANGZARR_REASON_COMMAND_REFUSED,
-   refusal_type io.angzarr.v1.ExpectedSequenceMismatch { expected, head }
+1. Command answered ABORTED, ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
+   (expected, actual)
 2. Client reloads the stream's state
 3. Client re-evaluates its business logic against that state
 4. Client builds a new command naming the new head as its expected sequence
@@ -130,15 +130,14 @@ Messages that cannot be processed after retries are routed to a dead letter queu
 
 ### When Messages Go to DLQ
 
-Every dead letter records exactly one why (`AngzarrDeadLetter.why`, decisions 14.101 and 14.107): a typed `refusal` (an asynchronous command's, its key implied as `ANGZARR_REASON_COMMAND_REFUSED`), a `reason` (a key and its args, never text), or a transport's own why (the distributed transport's `PayloadRetrievalFailed`). The rules are `docs/design/dead-letters.md`.
+Every dead letter records exactly one why (`AngzarrDeadLetter.why`, decisions 14.101 and 14.107): a `reason` (a key and its args, never text), or a transport's own why (the distributed transport's `PayloadRetrievalFailed`). The rules are `docs/design/dead-letters.md`.
 
 | Scenario | Result |
 |----------|--------|
-| A fatal bug (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) | Dead-lettered and alerted at once, but for a command or fact an event handler sent, which is sent again until its destination is mended, and dead-lettered only at a time limit the host set |
-| A retryable bug that reaches the retry cap (a `HandleAsync` command) or the host's time limit (an event handler) | Dead-lettered and alerted |
-| A race lost at every write until the race re-run cap, with no caller waiting | Dead-lettered and alerted, reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`). A command or fact whose caller waits is answered the cap key and not dead-lettered; a command or fact an event handler sent is sent again |
+| A fatal bug (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) of an event handler | Dead-lettered and alerted at once, but for a command or fact an event handler sent, which is sent again until its destination is mended, and dead-lettered only at a time limit the host set |
+| An event handler's retryable bug that reaches its host's time limit | Dead-lettered and alerted |
+| A client's command or fact that fails | Never dead-lettered: the client is answered the status, and holds it. A bug also raises an alert |
 | A fact whose handler fails | The sender is answered the status and retries; a client's fact is never dead-lettered. A well-formed fact an event handler sent is sent again until it is recorded; at a time limit its host set, it is dead-lettered as `rejected_fact` and alerted, and the sender goes on (decision 14.195) |
-| A `HandleAsync` command refused (by its handler, or `ExpectedSequenceMismatch`) | Dead-lettered with the typed refusal as its why: resending it verbatim is refused again |
 | An event handler (policy, process manager, projector) failed | Dead-lettered, then parked or halted as its `on_handler_failure` says |
 | A claim-checked payload could not be retrieved | Dead-lettered with a `PayloadRetrievalFailed` as its why (`DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE` implied) |
 

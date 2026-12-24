@@ -1,364 +1,212 @@
-Feature: Concurrency - the per-stream append, race re-runs, the expected sequence and conflict modes
-  The coordinator loads a stream (its snapshot, its pages, its head) and
-  appends a decision's events AT THE HEAD IT LOADED, through the store's
-  per-stream optimistic append; ordering is per stream
-  (docs/design/pipeline.md §4 and §5).
-
-  An input with no expected sequence is decided at the head, and a race
-  lost at the write is re-run on the new head under the race re-run cap (a
-  count of runs, the first included, default 10, at least 1). At the cap
-  nothing is persisted and the outcome follows the delivery mode (decision
-  14.120): a waiting caller is answered ABORTED
-  ANGZARR_REASON_RETRY_CAP_EXHAUSTED and nothing is dead-lettered; a
-  client's asynchronous command is dead-lettered; a command or a fact an
-  event handler sent is sent again (decision 14.195).
-
-  A command may carry an expected sequence E, whoever sent it: a client's
-  in its Handling (decision 14.122), an event handler's as its output
-  stated it (decision 14.196). The command's (command) option names
-  how a stale one is judged, its conflict mode; unset is STRICT:
-
-  - STRICT: E must be the head, or the command is answered ABORTED
-    ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH { expected, actual } before
-    business code; a race lost at the write goes back to the caller the
-    same way, never re-run.
-  - AGGREGATE_HANDLES: the handler decides on the head's state, handed the
-    events after E, the window, which it must resolve.
-  - COMMUTATIVE: the coordinator calls Handle once, at the head, and
-    accepts only if every (window event, command event) pair of types is
-    declared commuting on the events' options; otherwise ABORTED
-    ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE.
-
-  In every mode an E ahead of the head, or a window longer than the
-  configured window cap (default 1000), is the mismatch. A mismatch or a
-  conflict is a status, never a refusal: there is no business answer, and
-  the caller re-reads and decides again. An event handler is told of it by
-  its refusal callback (policy_refusal.feature).
+Feature: Concurrency - a repeated message, and one that others overtook
+  Terms and conflict modes: docs/design/pipeline.md §4 and §5. A handler is
+  told that its command met a sequence error by its refusal callback
+  (policy_refusal.feature).
 
   Background:
-    Given an "order" aggregate
-    And the aggregate has events:
+    Given order "order-1" holds events:
       | sequence | type           |
       | 0        | OrderCreated   |
       | 1        | ItemAdded      |
       | 2        | OrderNoteAdded |
-    # next_sequence is 3
+    And its next event will be at sequence 3
 
-  # ===========================================================================
-  # No expected sequence: decided at the head
-  # ===========================================================================
+  @AGG-REPEAT-001
+  Rule: The same id on the same stream is the same message again, even if the stream has since moved on or ended: nothing runs twice, and it is answered with the events it recorded; one that recorded nothing is decided afresh
 
-  @current_state
-  @C-0155
-  Scenario: A command with no expected sequence is decided on the current state
-    Given an AddItem command with no expected sequence
-    When the coordinator processes the command
-    Then business code is invoked with the stream's history up to its head at sequence 3
-    And business code receives the command with no expected sequence
-    And an ItemAdded event is persisted at sequence 3
+    A sender whose answer was lost can safely send again. The id is looked up
+    before anything else about the stream is judged, and the content is not
+    compared. A fork has ids of its own. What a repeat hears of a projector it
+    names: BUS-CALL-001. A wiped root has no events left to know a repeat by
+    (AGG-OVER-001).
 
-  @write_race
-  @C-0719
-  Scenario: A command without an expected sequence that loses a race at its write is re-run on the new head
-    Given an AddItem command with no expected sequence
-    And another write to the "order" stream lands at sequence 3 after the command is loaded and before it is written
-    When the coordinator processes the command
-    Then business code is invoked twice, the second time against the head at sequence 4
-    And the command succeeds
-    And an ItemAdded event is persisted at sequence 4
-
-  @write_race
-  @C-1011
-  Scenario Outline: An input whose caller is waiting stops at the race re-run cap, answered ABORTED and not dead-lettered
-    # Decision 14.120: at the cap the outcome follows the delivery mode; the
-    # waiting caller holds its input.
-    Given the race re-run cap is 3
-    And the order aggregate declares <kind> <type>
-    And a <type> <kind> for the "order" stream with no expected sequence, sent through <rpc> by a caller waiting for the answer
-    And another write to the "order" stream lands after each run's load and before the input is written
-    When the coordinator processes the input
-    Then business code is invoked 3 times, each time against a newer head
-    And the input persists nothing
-    And the caller is answered ABORTED with reason ANGZARR_REASON_RETRY_CAP_EXHAUSTED, attempts "3" and cap "3"
-    And nothing is dead-lettered
-
-    Examples:
-      | kind    | type                   | rpc        |
-      | command | AddItem                | Handle     |
-      | command | AddItem                | HandleSync |
-      | fact    | RecordShipmentDispatch | Record     |
-      | fact    | RecordShipmentDispatch | RecordSync |
-
-  @write_race
-  @C-0720
-  Scenario: A write to another stream does not make a command stale
-    Given an AddItem command with expected sequence 3
-    And another write lands on a different "order" root's stream after the command is loaded and before it is written
-    When the coordinator processes the command
-    Then the command succeeds
-    And an ItemAdded event is persisted at sequence 3
-
-  # ===========================================================================
-  # STRICT (the default)
-  # ===========================================================================
-
-  @expected_sequence @strict
-  @C-0160
-  Scenario: A command whose expected sequence is the head is decided
-    Given an AddItem command with expected sequence 3
-    When the coordinator processes the command
-    Then business code is invoked
-    And business code receives the command with expected sequence 3, equal to the history's next_sequence
-    And an ItemAdded event is persisted at sequence 3
-
-  @expected_sequence @strict
-  @C-1008
-  Scenario Outline: A STRICT command whose expected sequence is not the head is answered ABORTED before business code
-    # One key for behind and ahead (the conflict-modes review, f1): the
-    # caller's remedy is the same, re-read and decide again.
-    Given AddItem's (command) declaration names no conflict mode
-    And an AddItem command with expected sequence <expected>
-    When the coordinator processes the command
-    Then the command fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "<expected>" and actual "3"
-    And the answer is a status, not a refused answer
-    And business code is not invoked
-    And nothing is persisted
-
-    Examples:
-      | expected |
-      | 1        |
-      | 2        |
-      | 4        |
-      | 7        |
-
-  @expected_sequence @strict
   @C-0728
-  Scenario: A retry of an applied command answers DUPLICATE whatever its expected sequence
-    # Deduplication (pipeline step 3) runs before the check (step 4).
-    Given an AddItem command with command_id "0192f3a4-5b6c-7d8e-9f01-23456789ac28" was applied, its ItemAdded event persisted at sequence 3
-    And a retry of that AddItem command, with the same command_id and expected sequence 9
-    When the coordinator processes the command
-    Then the caller is answered with delivery DUPLICATE and the ItemAdded event at sequence 3
-    And business code is not invoked
-    And no events are persisted
-
-  @expected_sequence @strict
-  @C-1009
-  Scenario: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch
-    When an AddItem command with expected sequence 1 is sent asynchronously
-    Then HandleAsync answers OK
-    And business code is not invoked
-    And no events are persisted
-    And the command is dead-lettered as rejected_command, its reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH with expected "1" and actual "3", and an alert is raised
-    And the command is not retried
-
-  @write_race @strict
-  @C-1010
-  Scenario: A STRICT command at the head that loses a race at its write goes back to its caller, not re-run
-    # Decision 14.120: a race lost on an explicit expected sequence is the
-    # caller's; re-running on the new head is only for an unset one.
-    Given an AddItem command with expected sequence 3
-    And another write to the "order" stream lands at sequence 3 after the command is loaded and before it is written
-    When the coordinator processes the command
-    Then business code is invoked once
-    And the command fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "3" and actual "4"
-    And the command persists nothing
-
-  # ===========================================================================
-  # AGGREGATE_HANDLES
-  # ===========================================================================
-
-  @expected_sequence @aggregate_handles
-  @C-1013
-  Scenario: An AGGREGATE_HANDLES command behind the head is handed the window to resolve
-    # The handler decides on the head's state (the conflict-modes review,
-    # a1 and d1): nothing is folded to the expected sequence.
-    Given AddItem's (command) declaration names conflict mode AGGREGATE_HANDLES
-    And an AddItem command with expected sequence 1
-    And business code resolves the window by adding the item
-    When the coordinator processes the command
-    Then business code is invoked once, with the state at the head at sequence 3
-    And it is handed the window of the ItemAdded event at sequence 1 and the OrderNoteAdded event at sequence 2
-    And an ItemAdded event is persisted at sequence 3
-
-  @expected_sequence @aggregate_handles
-  @C-1014
-  Scenario: An AGGREGATE_HANDLES command at the head is handed an empty window
-    # No mode change at the head (the conflict-modes review, d2).
-    Given AddItem's (command) declaration names conflict mode AGGREGATE_HANDLES
-    And an AddItem command with expected sequence 3
-    When the coordinator processes the command
-    Then business code is invoked once, with an empty window
-    And an ItemAdded event is persisted at sequence 3
-
-  @write_race @aggregate_handles
-  @C-1015
-  Scenario: An AGGREGATE_HANDLES command that loses a race at its write is handed the widened window
-    Given AddItem's (command) declaration names conflict mode AGGREGATE_HANDLES
-    And an AddItem command with expected sequence 2
-    And another write to the "order" stream lands at sequence 3 after the command is loaded and before it is written
-    When the coordinator processes the command
-    Then business code is invoked twice
-    And the second time it is handed the window of the events at sequences 2 and 3, with the state at the head at sequence 4
-    And its events are persisted from sequence 4
-
-  # ===========================================================================
-  # COMMUTATIVE
-  # ===========================================================================
-
-  @expected_sequence @commutative
-  @C-1016
-  Scenario: A stale COMMUTATIVE command whose events commute with every event of the window is accepted at the head
-    # Declared event-type pairs (the conflict-modes review): Handle is called
-    # once, at the head, and each (window event, command event) pair of types
-    # must be declared commuting.
-    Given AddItem's (command) declaration names conflict mode COMMUTATIVE
-    And the ItemAdded event's options declare it commutes with OrderNoteAdded
-    And an AddItem command with expected sequence 2
-    When the coordinator processes the command
-    Then business code is invoked once, with the state at the head at sequence 3
-    And an ItemAdded event is persisted at sequence 3
-    And the acceptance is recorded in the coordinator's traces and logs, naming the mode, the expected sequence, the head and the pairs matched
-    And nothing of the acceptance is recorded on the event
-
-  @expected_sequence @commutative
-  @C-1017
-  Scenario: A stale COMMUTATIVE command with an event pair not declared commuting is answered ABORTED
-    # An undeclared pair is a conflict; it goes back to the caller.
-    Given ChangeShippingAddress's (command) declaration names conflict mode COMMUTATIVE
-    And the ShippingAddressChanged event's options declare it commutes with OrderNoteAdded only
-    And a ChangeShippingAddress command with expected sequence 1
-    When the coordinator processes the command
-    Then business code is invoked once, at the head
-    And the command fails ABORTED with reason ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE, window_event_types "ItemAdded, OrderNoteAdded" and command_event_types "ShippingAddressChanged"
-    And nothing is persisted
-
-  @expected_sequence @commutative
-  @C-1018
-  Scenario: A COMMUTATIVE command at the head has nothing to check
-    Given ChangeShippingAddress's (command) declaration names conflict mode COMMUTATIVE
-    And a ChangeShippingAddress command with expected sequence 3
-    When the coordinator processes the command
-    Then a ShippingAddressChanged event is persisted at sequence 3
-
-  @write_race @commutative
-  @C-1019
-  Scenario: A COMMUTATIVE command that loses a race at its write is run again at the new head and its pairs checked again
-    Given AddItem's (command) declaration names conflict mode COMMUTATIVE
-    And the ItemAdded event's options declare it commutes with OrderNoteAdded
-    And an AddItem command with expected sequence 2
-    And another write to the "order" stream lands an OrderCancelled event at sequence 3 after the command is loaded and before it is written
-    When the coordinator processes the command
-    Then business code is invoked twice, the second time at the head at sequence 4
-    And the command fails ABORTED with reason ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE, window_event_types "OrderNoteAdded, OrderCancelled" and command_event_types "ItemAdded"
-
-  # ===========================================================================
-  # Every mode
-  # ===========================================================================
-
-  @expected_sequence
-  @C-1020
-  Scenario Outline: In every mode an expected sequence ahead of the head is the mismatch
-    Given AddItem's (command) declaration names conflict mode <mode>
-    And an AddItem command with expected sequence 5
-    When the coordinator processes the command
-    Then the command fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "5" and actual "3"
-    And business code is not invoked
+  Scenario Outline: A repeated message is answered with the events it recorded, and nothing runs again
+    Given <message> was applied to order "order-1", recording an event at sequence 3, and <since>
+    When it is sent again with the same id, <stating>
+    Then the answer is accepted, with delivery DUPLICATE, holding that event at sequence 3 and no other
+    And business logic is not asked, and nothing is recorded
 
     Examples:
-      | mode              |
-      | STRICT            |
-      | AGGREGATE_HANDLES |
-      | COMMUTATIVE       |
+      | message                                                            | since                                       | stating                          |
+      | a client's AddItem command, STRICT                                 | nothing else happened                       | stating the sequence 3 it stated |
+      | a client's AddItem command, STRICT                                 | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
+      | a client's AddItem command, STRICT                                 | nothing else happened                       | stating sequence 9               |
+      | a client's AddItem command, its type declared AGGREGATE_HANDLES    | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
+      | a client's AddItem command, its type declared COMMUTATIVE          | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
+      | a client's AddItem command                                         | the stream was ended                        | stating no sequence              |
+      | a policy's AddItem command                                         | the stream has moved on to sequence 7       | stating no sequence              |
+      | a reactor's AddItem command, STRICT                                | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
+      | a carrier's RecordShipmentDispatch fact, external_id "ship-S1"     | the stream has moved on to sequence 7       | naming the same external_id      |
+      | a client's AddItem command for "apple"                             | nothing else happened                       | naming "pear" in place of "apple" |
 
-  @expected_sequence
-  @C-1021
-  Scenario Outline: In every mode a window longer than the configured cap is the mismatch
-    # The window cap is configuration, not wire (the conflict-modes review,
-    # d1), default 1000.
-    Given the coordinator's window cap is 2
-    And AddItem's (command) declaration names conflict mode <mode>
-    And an AddItem command with expected sequence 0
-    When the coordinator processes the command
-    Then the command fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "0" and actual "3"
-    And business code is not invoked
+  @C-1601
+  Scenario: A command that the parent recorded is a new one to its fork
+    Given a client's AddItem command recorded the ItemAdded event at sequence 1 of order "order-1"
+    And order "order-1" is forked into edition "what-if" at sequence 3
+    When the client sends the same command, with the same id, to order "order-1" in edition "what-if"
+    Then the answer is accepted, with delivery APPLIED, holding an ItemAdded event at sequence 4 of the fork
+
+  @C-1125
+  Scenario Outline: A call cut short once its write has begun completes its step, and a resend finds it
+    Given a caller's AddItem command for order "order-1", with its own command_id, whose write has begun
+    When <cut>
+    Then the AddItem command's ItemAdded event is persisted at sequence 3
+    And the caller is not answered the decision
+    And a resend of it with the same command_id is answered accepted, holding the same ItemAdded event with delivery DUPLICATE
 
     Examples:
-      | mode              |
-      | AGGREGATE_HANDLES |
-      | COMMUTATIVE       |
+      | cut                          |
+      | the caller's deadline passes |
+      | the caller drops the call    |
 
-  # ===========================================================================
-  # Commands an event handler sent
-  # ===========================================================================
-
-  @reaction
-  @C-0458
-  Scenario: A command an event handler sent with no expected sequence is decided against the head
-    Given a policy's AddItem command, with produced provenance and no expected sequence
-    When the coordinator processes the command
-    Then the command succeeds
-    And an ItemAdded event is persisted at sequence 3
-
-  @reaction
-  @C-1022
-  Scenario: A command an event handler sent with no expected sequence is guarded only by the destination's own decision
-    Given AddItem's (command) declaration names the refusal OrderClosed in its refuses
-    And a policy's AddItem command, with produced provenance and no expected sequence
-    And business code refuses it with an OrderClosed refusal
-    When the coordinator processes the command
-    Then the answer is OK and refused, carrying the OrderClosed refusal
-    And no events are persisted
-
-  @reaction
-  @C-0460
-  Scenario: A redelivered command an event handler sent is applied once
-    Given a policy's AddItem command
-    When the coordinator processes the command
-    And the coordinator processes the same command again
-    Then exactly one ItemAdded event is persisted
-    And the second delivery answers delivery DUPLICATE with the events of the first
-
-  # ===========================================================================
-  # Edge cases
-  # ===========================================================================
-
-  @reaction @expected_sequence
-  @C-1497
-  Scenario Outline: An event handler's expected sequence is judged as a client's is, one answer for every mismatch
-    # Decision 14.196: one check, whoever states the number; the handler is
-    # told of a mismatch by its refusal callback (policy_refusal.feature),
-    # so it is answered one reason in every mode, a client two.
-    Given AddItem's (command) declaration names conflict mode <mode>, and ItemAdded is declared to commute with no event
-    And a reactor's AddItem command, sent because of an event of the same order, with produced provenance and expected sequence <expected>
-    When the coordinator processes the command
+  @expected_sequence
+  @C-1492
+  Scenario Outline: A late copy of a refused command is accepted only if it stated no expected sequence
+    # A refusal records nothing, so nothing stops a copy delayed on the way
+    # once the target could accept it. A stated number stops that copy; a
+    # command should state one where its handler can.
+    Given wallet "p-1" at sequence 4 refused a reactor "BuyInDesk"'s HoldFunds, sent because of wallet "p-1"'s own FundsDeposited, which <stated>
+    And wallet "p-1" has since recorded a deposit that would cover it
+    When a copy of that HoldFunds, delayed on the way, reaches wallet "p-1"
     Then <outcome>
 
     Examples:
-      | mode        | expected | outcome                                                                                                                                       |
-      | STRICT      | 3        | an ItemAdded event is persisted at sequence 3                                                                                                 |
-      | STRICT      | 1        | it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "1" and actual "3", and business code is not invoked   |
-      | COMMUTATIVE | 1        | it is answered ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "1" and actual "3", and nothing is persisted           |
+      | stated                                      | outcome                                                           |
+      | expected sequence 4, HoldFunds being STRICT | it is answered that the target has moved, and nothing is recorded |
+      | stated no expected sequence                 | wallet "p-1" decides on it, and records the hold                  |
 
-  @edge_case
-  @C-0174
-  Scenario Outline: A new stream accepts its first command at sequence 0
-    Given a new "order" aggregate with no events
-    And a CreateOrder command <handling>
-    When the coordinator processes the command
-    Then the command succeeds
-    And an OrderCreated event is persisted at sequence 0
+  @AGG-SEQ-001
+  Rule: A command may state the sequence it expects; one ahead of the stream is always a sequence error; for one the stream has passed, the command's type says whether it is a sequence error, is for the business logic to settle, or is decided on the stream as it is because the changes do not conflict
+
+    A sender who decided on an old view must not overwrite what it did not
+    see. The type's author knows which changes conflict; unless the type says
+    otherwise it is an error. A sequence error is a status and no refusal: the
+    sender reads again and decides again.
+
+  @expected_sequence
+  @C-0160
+  Scenario Outline: A command that states the stream's next sequence is decided, whatever happens on other streams
+    Given <stream>, and a command whose type is declared <mode>
+    And another order records an event while the command is being decided
+    When <sender> sends it that command, stating sequence <next>
+    Then business logic decides once, with nothing the sender had not seen
+    And the command's event is recorded at sequence <next>
 
     Examples:
-      | handling                  |
-      | with expected sequence 0  |
-      | with no expected sequence |
+      | sender    | mode              | stream                                                                            | next |
+      | a client  | STRICT            | order "order-1"                                                                   | 3    |
+      | a client  | AGGREGATE_HANDLES | order "order-1"                                                                   | 3    |
+      | a client  | COMMUTATIVE       | order "order-1"                                                                   | 3    |
+      | a reactor | STRICT            | order "order-1"                                                                   | 3    |
+      | a client  | STRICT            | a new order, with no events                                                       | 0    |
+      | a client  | STRICT            | an order with a snapshot at sequence 50, and events at sequences 51 and 52        | 53   |
 
-  @edge_case
-  @C-0175
-  Scenario: A snapshot moves the head forward
-    Given an "order" aggregate with a snapshot at sequence 50 and events at sequences 51 and 52
-    And an AddItem command with expected sequence 53
-    When the coordinator processes the command
-    Then the command succeeds
-    And an ItemAdded event is persisted at sequence 53
+  @expected_sequence
+  @C-1008
+  Scenario Outline: A command that states another sequence is answered a sequence error, and can be decided again
+    Given AddItem's type declares <mode>
+    When <sender> sends an AddItem command that states sequence <stated> to <stream>, and <meanwhile>
+    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "<stated>" and actual "<actual>"
+    And business logic was asked <times>, and nothing of the command is recorded
+    And the same command, stating sequence <actual>, is then decided
+
+    Examples:
+      | sender    | mode              | stated | stream                      | meanwhile                                                       | actual | times  |
+      | a client  | no conflict mode  | 1      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | a client  | no conflict mode  | 2      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | a client  | no conflict mode  | 4      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | a client  | AGGREGATE_HANDLES | 5      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | a client  | COMMUTATIVE       | 5      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | a client  | no conflict mode  | 5      | a new order, with no events | nothing else happens                                            | 0      | never  |
+      | a client  | no conflict mode  | 3      | order "order-1"             | another write comes first, at sequence 3, while it is decided   | 4      | once   |
+      | a reactor | STRICT            | 1      | order "order-1"             | nothing else happens                                            | 3      | never  |
+
+  @expected_sequence
+  @C-1013
+  Scenario Outline: An outdated AGGREGATE_HANDLES command is decided with what its sender had not seen
+    Given AddItem's type is declared AGGREGATE_HANDLES, and business logic adds the item whatever came between
+    When <sender> sends order "order-1" an AddItem command that states sequence <stated>, and <meanwhile>
+    Then business logic last decides on the state after sequence <last>, and is told that the sender had not seen <unseen>
+    And one ItemAdded event of the command is recorded, right after that
+
+    Examples:
+      | sender    | stated | meanwhile                                                                       | last | unseen                                                         |
+      | a client  | 1      | nothing else happens                                                            | 2    | the ItemAdded at sequence 1 and the OrderNoteAdded at sequence 2 |
+      | a reactor | 1      | nothing else happens                                                            | 2    | the ItemAdded at sequence 1 and the OrderNoteAdded at sequence 2 |
+      | a client  | 2      | another write comes first, a DiscountApplied at sequence 3, while it is decided | 3    | the OrderNoteAdded at sequence 2 and the DiscountApplied at sequence 3 |
+
+  @expected_sequence
+  @C-1016
+  Scenario Outline: An outdated COMMUTATIVE command that conflicts with nothing since is recorded
+    Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with OrderNoteAdded
+    When <sender> sends order "order-1" an AddItem command that states sequence 2, though an OrderNoteAdded is there
+    Then business logic decides once, on the state after sequence 2
+    And the command is accepted, its ItemAdded event recorded at sequence 3
+
+    Examples:
+      | sender    |
+      | a client  |
+      | a reactor |
+
+  @expected_sequence
+  @C-1017
+  Scenario Outline: An outdated COMMUTATIVE command that conflicts with one change since is a sequence error
+    Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with OrderNoteAdded and nothing else
+    When <sender> sends order "order-1" an AddItem command that states sequence <stated>, and <meanwhile>
+    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "<stated>" and actual "<actual>"
+    And nothing of the command is recorded
+
+    Examples:
+      | sender    | stated | meanwhile                                                                       | actual |
+      | a client  | 1      | nothing else happens, an ItemAdded being there at sequence 1                    | 3      |
+      | a reactor | 1      | nothing else happens, an ItemAdded being there at sequence 1                    | 3      |
+      | a client  | 2      | another write comes first, an OrderCancelled at sequence 3, while it is decided | 4      |
+
+  @AGG-SEQ-002
+  Rule: A command that states no sequence, and every fact, is decided on the stream as it is, and again if another write came first
+
+    The sender said that it does not depend on what it saw. Its message is not
+    lost to a race.
+
+  @C-0155
+  Scenario Outline: A message that states no sequence is decided on the present state
+    When <sender> sends <message> to <stream>
+    Then business logic decides on all of that stream's <held> events
+    And its event is recorded at sequence <held>
+
+    Examples:
+      | sender    | message                                                 | stream                                              | held |
+      | a client  | an AddItem command that states no sequence              | order "order-1"                                     | 3    |
+      | a policy  | an AddItem command that states no sequence              | order "order-1"                                     | 3    |
+      | a carrier | a RecordShipmentDispatch fact                           | order "order-1"                                     | 3    |
+      | a client  | a CreateOrder command that states no sequence           | a new order                                         | 0    |
+      | a client  | a CreateOrder command that states no sequence           | a new order that follows one that was wiped         | 0    |
+
+  @write_race
+  @C-0719
+  Scenario Outline: A message that another write overtakes is decided again, on the new state
+    Given business logic is deciding <message> for order "order-1"
+    When another write lands an event at sequence 3 first
+    Then business logic decides again, knowing that event
+    And the message is accepted, and only what was decided the second time is recorded, at sequence 4
+
+    Examples:
+      | message                                      |
+      | an AddItem command that states no sequence   |
+      | a RecordShipmentDispatch fact                |
+
+  @write_race
+  @C-1011
+  Scenario Outline: A message overtaken at every try is given back to its sender
+    Given another write to order "order-1" comes first each time business logic decides
+    When a client sends <message> through <rpc>
+    Then the call fails ABORTED with reason ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which tells it to try again later
+    And nothing of the message is recorded, and no letter is kept
+
+    Examples:
+      | message                                    | rpc        |
+      | an AddItem command that states no sequence | Handle     |
+      | an AddItem command that states no sequence | HandleSync |
+      | a RecordShipmentDispatch fact              | Record     |
+      | a RecordShipmentDispatch fact              | RecordSync |

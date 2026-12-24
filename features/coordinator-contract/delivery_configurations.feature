@@ -22,23 +22,6 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   # component on tasks of its own (decision 14.198), so no answer waits for a
   # reaction but those of the handlers HandleSync names.
 
-  @delivery_configurations
-  @C-1474
-  Scenario Outline: A call is answered with its own events, whatever its reactions do
-    # Decision 14.198: an application must not learn to rely, in one
-    # process, on a reaction having run when the call returns: distributed,
-    # it has not.
-    Given the application runs <configuration>
-    And "OrderFulfillment" cannot finish its reaction to any OrderCreated event
-    When a CreateOrder command is sent through Handle
-    Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no projections
-    And "OrderFulfillment" goes on trying its reaction after the answer was returned
-
-    Examples:
-      | configuration |
-      | in process    |
-      | over a broker |
-
   @BUS-FEED-002
   Rule: Order, repeats, gaps and waiting follow the same rules whichever transport brings the events
 

@@ -182,8 +182,7 @@ carries `sub_count`, the number of parts. An unsplit event has sub 0 and no
 - Precedent: none found for a sub-sequence; Axon 5's `split(...)` gives the
   halves new identities; Young calls split and merge dangerous because of
   identifiers.
-- Scenarios: C-1003 and C-1004 (`upcasting.feature`), C-1005
-  (`policy_addressing.feature`).
+- Scenarios: C-1003 (AGG-STATE-001), C-1005 (`policy_addressing.feature`).
 
 ## 8. The descriptor and routing
 

@@ -18,8 +18,9 @@ choice, never part of the input: one RPC per mode (decision 14.121).
   Handle       DECISION  Accept or refuse a command synchronously;
                          answers the persisted events or the refusal.
                          Projectors and reactions run asynchronously.
-  HandleAsync  ASYNC     Validate a command, assign ids, enqueue and
-                         return. Nothing about the decision comes back.
+  HandleAsync  ASYNC     In one process: as Handle, but the sender is told
+                         only that the command was handled. Between
+                         processes: not implemented (UNIMPLEMENTED).
   HandleSync   SIMPLE    As Handle, and also waits for the handlers the
                          call names; the result or error of each comes
                          back with it.
@@ -65,31 +66,26 @@ offending field.
 Deduplication is the same in every mode
 ([identity-and-streams.md](identity-and-streams.md) §7): it happens before
 business code runs; a duplicate is answered from the stored events. A
-client's command without a command_id gets a minted UUIDv7, before
-enqueueing in the case of HandleAsync, so redelivery from the queue (and
-a DLQ replay) is deduplicated; a CALLER's own retry is deduplicated only
-when the caller supplied the command_id and reuses it. A fact's fact_id is
-always derived, so its resend is always deduplicated.
+client's command without a command_id gets a minted UUIDv7; a CALLER's own
+retry is deduplicated only when the caller supplied the command_id and reuses
+it. A fact's fact_id is always derived, so its resend is always deduplicated.
 
 ## 3. Status codes
 
 A status means there is no business answer (decision 14.124): a refusal
 is never a status. One set of statuses, used by every coordinator and by
-every framework retry loop (event-handler outputs, asynchronous commands,
-projector retries). The status alone decides an error's class, one of
-four (decision 14.37):
+every framework retry loop (event-handler outputs, projector retries). The
+status alone decides an error's class, one of four (decision 14.37):
 ```text
   Fatal, the caller's: INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND,
               ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED: a
               malformed request or one the runtime cannot serve as sent.
-              Never retried; with no caller to answer, dead-lettered and
-              alerted. INVALID_ARGUMENT is the runtime's alone: it means
+              Never retried. INVALID_ARGUMENT is the runtime's alone: it means
               the sender's malformed input, so a component never answers
               it (below).
   Immediate return: ABORTED, "re-read and re-decide", the
-              coordinator's alone: ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH,
-              ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE or
-              ANGZARR_REASON_RETRY_CAP_EXHAUSTED. A handler never
+              coordinator's alone: ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
+              or ANGZARR_REASON_RETRY_CAP_EXHAUSTED. A handler never
               answers ABORTED: a handler that wants its caller to
               re-read and decide again refuses with a typed refusal
               its command declares. Returned at once to an outside
@@ -104,10 +100,10 @@ four (decision 14.37):
               decision 14.146; a payload that does not decode is
               DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision
               14.160).
-              Never retried by the step that met it; alerted and
-              dead-lettered at once. An event that does not decode is a
-              handler's failure like any other, held under its failure
-              setting (decision 14.197).
+              Never retried by the step that met it; alerted, and an
+              event handler's dead-lettered, at once. An event that does not
+              decode is a handler's failure like any other, held under its
+              failure setting (decision 14.197).
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
@@ -115,14 +111,14 @@ four (decision 14.37):
               default, in a short burst with exponential backoff and
               jitter, up to a count of retries (the scale, the jitter
               factor and the count are configuration; a count of 0
-              retries nothing). After it a HandleAsync command is
-              dead-lettered and alerted; an event handler's own step, and
-              a command or fact it sent, are tried again after a longer
-              delay, for as long as the host lets them (below).
-              Every retryable failure carries a key
+              retries nothing). A client's message is not
+              retried on its behalf (AGG-FAIL-001). An event handler's own
+              step, and a command or fact it sent, are tried again after a
+              longer delay, for as long as the host lets them (below). Every
+              retryable failure carries a key
               ([reason-keys.md](reason-keys.md) §7; decision 14.51), so
-              whoever gives up when the retries are spent reports it: the
-              dead letter's reason, or a caller's last answer.
+              whoever gives up when the retries are spent reports it: the dead
+              letter's reason, or a caller's last answer.
 ```
 
 Only the runtime answers INVALID_ARGUMENT and ABORTED (decision 14.163).
@@ -234,8 +230,6 @@ delivery mode (decision 14.120):
     ABORTED ANGZARR_REASON_RETRY_CAP_EXHAUSTED (args stream, attempts,
     cap), a transient race the caller re-reads and resends; its input
     is not dead-lettered: the caller holds it;
-  - a HandleAsync command is dead-lettered and alerted, its reason this
-    key;
   - a command or fact an event handler sent is sent again after a delay,
     a cause that may pass (§3; decision 14.195).
 ```
@@ -283,34 +277,12 @@ What-if execution is an ordinary command whose cover names an edition
 ([edition-meta-events.md](edition-meta-events.md) §8), in any mode; there
 is no speculative RPC.
 
-## 9. What a handler returns: Emit
+## 9. What a handler returns
 
-Every command handler returns an `Emit`, in every client library
-(decision 14.104); a fact handler returns a `FactEmit`, which carries
-events and steps the same way and fails only with a `Bug`: a classified bug (code, args, retryable status) with no
-refusal and no re-run, `Bug::from_error` or `.bug()` being the explicit
-conversion from an ordinary error, a refusal passed through it demoted to
-a bug whose cause is the refusal's key (decision 14.110). `Emit::of(events)` is a
-list of events, applied in order; `.then(step)` optionally adds a
-continuation, run on the state with those events folded in, which returns
-an `Emit` of its own, and so on. A handler that needs no continuation
-returns `Emit::of(events)` and nothing more.
-
-All of it is one decision: a refusal or a bug from the handler or from any
-step refuses or fails it all, and what is answered is every step's events,
-in order, as one list. The wire stays that one list
-(io.angzarr.component.v1.Accepted.events): a continuation is the
-client library's, never the coordinator's, and the coordinator cannot tell
-an answer built with steps from one built without.
-
-A step, of an `Emit` or a `FactEmit`, must be idempotent on its own result: run again on the state its
-own events produce, it emits nothing and continues nowhere. Each client
-library gives a test helper that checks it.
-
-There is no step cap, and no key for one. The accepted cost: a step that
-always continues never terminates, so its decision never answers. That is
-a handler bug, with no framework guard; the idempotence rule and its test
-helper are the defence.
+A command handler returns a list of events, applied in order, or a typed
+refusal. A fact handler returns events, and fails only with a bug (decision
+14.110). What is returned is one decision
+(io.angzarr.component.v1.Accepted.events).
 
 ## 10. The distributed coordinator's RPCs
 
@@ -331,26 +303,11 @@ Handle (DECISION). Process one command and answer the business's answer:
              infrastructure trouble.
 ```
 
-HandleAsync (ASYNC). Validate the command, assign its ids (pipeline steps
-1-2), enqueue it durably and return. The OK response says only that the
-command was accepted for processing: no decision has been made, and
-deduplication happens when it is processed, so there are no events and no
-delivery outcome to report.
-
-Asynchronous delivery is at least once; the command_id assigned before
-enqueueing makes redelivery from the queue safe. A caller that may itself
-retry the call should supply the command_id, as for Handle.
-
-Validation happens before enqueueing: a malformed command
-([pipeline.md](pipeline.md) §3) is answered here, never enqueued. Later
-failures have no caller to answer: a retryable bug is retried up to its
-cap, and any other failure is dead-lettered and alerted (§3); a refusal is
-dead-lettered as its typed refusal (AngzarrDeadLetter's refusal arm;
-decisions 14.47 and 14.101). A caller that needs the outcome uses Handle,
-or follows the command's correlation_id (EventStreamService.Subscribe,
-CorrelationFrom), subscribing before it sends the command, since a
-subscription is sent nothing from before it opened
-([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
+HandleAsync (ASYNC). In one process the call is handled as Handle is, and its
+answer is empty: a refusal is in the command's log line alone. A malformed
+command, or one that met a failure, is answered its status. Between processes
+the call is answered UNIMPLEMENTED (AGG-ASYNC-001). A sender that needs the
+outcome calls Handle.
 
 HandleSync (SIMPLE). As Handle, and also waits for the handlers the request
 names, of any kind, to handle the persisted events. The accepted arm holds

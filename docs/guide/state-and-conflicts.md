@@ -11,7 +11,7 @@ The normative text lives in the design docs and the protos:
 - `docs/design/pipeline.md` §2 (the pipeline), §4 (concurrency) and §5
   (the expected sequence);
 - `docs/design/command-handling.md` §3 (status codes), §4 (the race
-  re-run cap) and §9 (Emit);
+  re-run cap) and §9 (what a handler returns);
 - `docs/design/handler-contract.md` §3 to §7 (what a handler is handed and
   answers);
 - `docs/design/component-options.md` §11 and §13 (refusals, conflict
@@ -36,11 +36,12 @@ owner's CQRS principles rulings of 2026-12-10 (P1).
 3. [Racing writers and the race re-run cap](#3-racing-writers-and-the-race-re-run-cap)
 4. [The client's expected sequence](#4-the-clients-expected-sequence)
 5. [Conflict modes and business rules](#5-conflict-modes-and-business-rules)
-6. [What your handler returns: Emit, the state and the rules version](#6-what-your-handler-returns-emit-the-state-and-the-rules-version)
-7. [Snapshots](#7-snapshots)
-8. [Versioning commands](#8-versioning-commands)
-9. [Re-running event handlers](#9-re-running-event-handlers)
-10. [What an event carries: intent plus result](#10-what-an-event-carries-intent-plus-result)
+6. [What your handler returns: events, the state and the rules
+version](#6-what-your-handler-returns-events-the-state-and-the-rules-version)
+7. [Snapshots](#7-snapshots) 8. [Versioning commands](#8-versioning-commands)
+9. [Re-running event handlers](#9-re-running-event-handlers) 10. [What an
+event carries: intent plus
+result](#10-what-an-event-carries-intent-plus-result)
 
 ## 1. What your handler is handed
 
@@ -104,7 +105,6 @@ what happens next depends on who is waiting:
 | Input | Caller | At the cap |
 |---|---|---|
 | A command or fact | waiting (`Handle`, `HandleSync`, `Record`, `RecordSync`) | answered ABORTED `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), a transient race: re-read and send again. **Not** dead-lettered, because the caller holds it |
-| A command | none (`HandleAsync`) | dead-lettered with reason `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and alerted |
 | A command or fact | an event handler's output | sent again, after a delay that grows to at most two minutes, until it is answered. Its host may set a time limit, at which it is dead-lettered with that reason and alerted and the handler goes on, reporting it UNDELIVERED; a redrive applies it (decision 14.195; `docs/design/command-handling.md` §3) |
 
 A race at the cap is rare. If you see it often, one stream is too hot:
@@ -124,8 +124,7 @@ the command's conflict mode (§5; `docs/design/pipeline.md` §5):
   `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (args `expected`, `actual`)
   **before your handler runs**. Nothing is written; the client re-reads and
   decides again.
-- **Set, and ahead of the head**, or behind by more than the window cap
-  (configuration, default 1000): the mismatch, in every mode.
+- **Set, and ahead of the head:** the mismatch, in every mode.
 - **Unset:** the client stated none, and the command is decided on the
   current state. The coordinator never stamps one in.
 
@@ -138,8 +137,7 @@ Three consequences:
   sequence is re-run on the new head.
 - **The mismatch is a status, not a refusal.** No command declares it, and for
   a client's command no refusal callback ever sees it (an event handler's is
-  below). A `HandleAsync` command so answered is dead-lettered with it as the
-  dead letter's reason, and alerted.
+  below).
 
 **An event handler may state one too**, on a command it sends
 (`Output.expected_sequence`; decision 14.196), when it reacts to an event of
@@ -170,8 +168,8 @@ Each command names how a stale expected sequence is judged, in its
   accepted when every pair of a window event's type and an answered
   event's type is declared commuting, by `(io.angzarr.v1.commutes_with)`
   on both events of the pair (the generator refuses a pair declared on one
-  side only, naming the line to add); otherwise the caller is answered ABORTED
-  `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE` and nothing is written.
+  side only, naming the line to add); otherwise the caller is answered the
+  mismatch (§4) and nothing is written.
 
 **The example: a lobby profile.** `proto/io/angzarr/examples/v1/lobby.proto`
 (scenarios: `features/example/blackjack-framework/conflict_modes.feature`)
@@ -184,7 +182,7 @@ screens that send the expected sequence they showed:
   the current profile, so a list filled since is refused `FavoritesFull`.
 - `SeatPreferenceSet` does not commute with itself: two screens setting
   the seat from one view would silently lose one, so the second is sent
-  back ABORTED `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`.
+  back with the mismatch.
 - `ReorderFavorites` is AGGREGATE_HANDLES: the handler merges the window,
   keeping favourites added since at the end and dropping those removed
   since.
@@ -248,17 +246,10 @@ A fact can never be refused. A fact handler records the fact on whatever
 the current state is, flagging oddities with events of its own (a payment
 received for an unknown order, say).
 
-## 6. What your handler returns: Emit, the state and the rules version
+## 6. What your handler returns: events, the state and the rules version
 
-Every command and fact handler returns an `Emit`, in every client library
-(`docs/design/command-handling.md` §9): `Emit::of(events)`, a list of
-events applied in order, optionally followed by `.then(step)`, a
-continuation run on the state with those events folded in. All of it is
-one decision: a refusal or a bug anywhere refuses or fails it all, and the
-wire carries one event list (`Accepted.events`). A step must be
-idempotent on its own result, and each library gives a test helper for
-that. There is no step cap: a step that always continues never terminates,
-which is a handler bug.
+Your handler returns a list of events, applied in order, or, for a command, a
+typed refusal (`docs/design/command-handling.md` §9).
 
 The client library fills the rest of the answer:
 

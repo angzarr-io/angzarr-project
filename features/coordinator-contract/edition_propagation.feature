@@ -4,28 +4,6 @@ Feature: A fork's events and messages stay in the fork
   edition, and never forks a stream by itself. See
   docs/design/edition-meta-events.md.
 
-  @C-0409
-  Scenario Outline: The main timeline is spelled one way: unset
-    # types.proto, Cover.edition: main is unset; an empty edition is
-    # malformed, and "angzarr" names an edition like any other (decision
-    # 14.66).
-    Given an "order" aggregate "order-1" with 2 events on the main timeline
-    When a client sends an AddItem command to "order-1" with edition <edition>
-    Then <outcome>
-
-    Examples:
-      | edition   | outcome                                                                                                                       |
-      | unset     | an ItemAdded event is persisted at sequence 2                                                                                 |
-      | ""        | the command fails INVALID_ARGUMENT and nothing is persisted                                                                   |
-      | "angzarr" | the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "order-1", edition "angzarr" |
-
-  @C-1058
-  Scenario: The main timeline cannot be ended
-    Given an "order" aggregate "order-1" with 2 events on the main timeline
-    When EndEdition is requested with an empty name
-    Then the request is refused INVALID_ARGUMENT because main is unnamed and cannot be ended
-    And the aggregate still has 2 events
-
   @HANDLER-FORK-001
   Rule: Every handler is given a fork's events, marked as the fork's; the messages it sends and what is kept for them stay in that fork, and an outside effect is its author's to withhold
 

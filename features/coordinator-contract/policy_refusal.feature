@@ -12,52 +12,6 @@ Feature: A refused command comes back to the handler that sent it
     And a policy "BuyInToWallet" translating from "buy-in" to "wallet" that builds HoldFunds from BuyInStarted, whose sends lists HoldFunds and the "buy-in" fact RecordHoldDecline
     And "BuyInToWallet"'s one refusal callback answers an InsufficientFunds refusal of HoldFunds with the RecordHoldDecline fact for the trigger's root
 
-  @policy_refusal @expected_sequence
-  @C-1490
-  Scenario Outline: A handler's expected sequence is judged by the command's own conflict mode
-    # Decision 14.196: the command's type already says how a stale number
-    # is judged; who stated it changes nothing.
-    Given a reactor "BuyInDesk" answers wallet "p-1"'s FundsDeposited at sequence 3 with a HoldFunds for wallet "p-1", expecting it to be at sequence 4, and HoldFunds declares <mode>
-    And <since>
-    When "BuyInDesk" is handed the FundsDeposited event
-    Then <outcome>
-
-    Examples:
-      | mode              | since                                                                      | outcome                                                                       |
-      | STRICT            | wallet "p-1" is at sequence 4                                              | wallet "p-1" decides on HoldFunds                                             |
-      | AGGREGATE_HANDLES | wallet "p-1" recorded a deposit at sequence 4                              | wallet "p-1" decides on HoldFunds, handed the deposit as what it has not seen |
-      | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that commutes with the hold   | wallet "p-1" records the hold                                                 |
-      | COMMUTATIVE       | wallet "p-1" recorded an event at sequence 4 that does not commute with it | "BuyInDesk"'s HandleRefusal is told that the target has moved                 |
-
-  @policy_refusal @expected_sequence
-  @C-1491
-  Scenario: A command already applied is answered as applied, though its target has moved since
-    # Decision 14.196: the id is looked up before the number is judged, or
-    # a command run again after a crash would be told of its own effect.
-    Given a reactor "BuyInDesk" answered wallet "p-1"'s FundsDeposited with a HoldFunds expecting sequence 4, and wallet "p-1" applied it and is now at sequence 5
-    And "BuyInDesk"'s coordinator crashed before the FundsDeposited event counted as handled
-    When the coordinator is handed the FundsDeposited event again, and "BuyInDesk" answers the same HoldFunds
-    Then wallet "p-1" answers HoldFunds DUPLICATE, and records nothing more
-    And "BuyInDesk"'s HandleRefusal is not called
-
-  @policy_refusal @expected_sequence
-  @C-1492
-  Scenario Outline: A late copy of a refused command is accepted only if it stated no expected sequence
-    # Decision 14.196, the risk accepted and documented: a refusal records
-    # nothing, so nothing stops a copy delayed on the way once the target
-    # could accept it. A stated number stops that copy; a command should
-    # state one where its handler can. What a crash can leave standing is
-    # another case, which no number closes.
-    Given wallet "p-1" at sequence 4 refused a reactor "BuyInDesk"'s HoldFunds, sent because of wallet "p-1"'s own FundsDeposited, which <stated>
-    And wallet "p-1" has since recorded a deposit that would cover it
-    When a copy of that HoldFunds, delayed on the way, reaches wallet "p-1"
-    Then <outcome>
-
-    Examples:
-      | stated                                      | outcome                                                           |
-      | expected sequence 4, HoldFunds being STRICT | it is answered that the target has moved, and nothing is recorded |
-      | stated no expected sequence                 | wallet "p-1" decides on it, and may record the hold               |
-
   @HANDLER-REFUSED-001
   Rule: A handler whose command was refused, or met a sequence error, is told so, and may answer with other messages
 

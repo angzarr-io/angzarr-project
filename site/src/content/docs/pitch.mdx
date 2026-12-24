@@ -349,7 +349,7 @@ How much of a command's processing the caller waits for is a call-level choice, 
 
 | RPC | Mode | Projectors | Policies | Use Case |
 |-----|------|------------|----------|----------|
-| `HandleAsync` | ASYNC | Async | Async | Fire-and-forget, eventual consistency |
+| `HandleAsync` | ASYNC | Async | Async | In one process only: the sender learns that the command was handled, not what was decided. Between processes it is not implemented |
 | `Handle` | DECISION | Async | Async | Accept or reject synchronously |
 | `HandleSync` | SIMPLE | The named ones | Async | Read-after-write for this aggregate |
 
@@ -373,14 +373,14 @@ Every command or fact a policy sends carries its trigger's `correlation_id` unch
 
 ### Choosing the Right Mode
 
-| Requirement | HandleAsync | Handle | HandleSync | Event stream |
-|-------------|-------------|--------|------------|--------------|
-| Know the decision | No | Yes | Yes | Yes (as events) |
-| Return updated read model | No | No | Yes (this aggregate) | No (raw events) |
-| See downstream effects | No | No | No | Yes (as they occur) |
-| Latency | Minimal | + decision | + projectors | Minimal |
+| Requirement | Handle | HandleSync | Event stream |
+|-------------|--------|------------|--------------|
+| Know the decision | Yes | Yes | Yes (as events) |
+| Return updated read model | No | Yes (this aggregate) | No (raw events) |
+| See downstream effects | No | No | Yes (as they occur) |
+| Latency | + decision | + named handlers | Minimal |
 
-**Recommendation:** start with `Handle` (or `HandleAsync` where nothing about the decision is needed). Move to `HandleSync` when you need read-after-write. Use the event stream to watch a workflow unfold.
+**Recommendation:** start with `Handle`. Move to `HandleSync` when you need read-after-write. Use the event stream to watch a workflow unfold.
 
 ---
 

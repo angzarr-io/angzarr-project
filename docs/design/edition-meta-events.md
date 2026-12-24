@@ -32,14 +32,13 @@ up to each fork point, walked back to main, then its own events.
 The parent is authoritative, period (the owner, 2026-11-02: "the parent
 should never have any concept of forks/branches. It is authoritative,
 period."): main's stream holds nothing of any edition, records no fork,
-and is never written, read for, or held back by an edition's lifecycle,
-but for one thing: it is not purged while a stream forked from it exists,
-since the purge would erase the history that stream reads (decision
-14.192; [bus-interface.md](bus-interface.md) §7). A
-store accepts any stated sequence at or below the parent's head for that
-stream (the sequence the parent's version would use next) and refuses one above it as a
-conflict; it never moves a fork to the head. The fork point is per stream:
-no cross-stream snapshot is promised.
+and is never written, read for, or held back by an edition's lifecycle. A
+purge of it takes its forks ([bus-interface.md](bus-interface.md) §7), and its
+end does not: a fork made from a stream that was, or is later, ended goes on.
+A store accepts any stated sequence at or below the parent's head for that
+stream (the sequence the parent's version would use next) and refuses one
+above it as a conflict; it never moves a fork to the head. The fork point is
+per stream: no cross-stream snapshot is promised.
 
 ## 2. The not-forked rule
 
@@ -210,10 +209,9 @@ EditionAdminService's RPC behaviour (moved from
 decision 14.109). What an edition is, and its summary, are core's
 (io/angzarr/v1/meta.proto; decision 14.64).
 
-Every edition operation is authorised as an operator action from the
-call's credentials; a caller not allowed one is refused PERMISSION_DENIED
-(decision 14.143), and who performed one goes to the deployment's
-security log, never into the data
+Who may perform an edition operation is the host's to say; a caller it does
+not allow is answered PERMISSION_DENIED. Who performed one goes to the
+deployment's security log, never into the data
 ([identity-and-streams.md](identity-and-streams.md) §8). Nothing here
 writes to, records in or indexes against main (§7), and main can be
 neither forked into nor ended as an edition (moved from
@@ -271,8 +269,7 @@ ListEditions does, and appends an EditionEnded to each not yet ended
   INVALID_ARGUMENT  name is empty (a name is required; main is unnamed
                     and is never ended as a whole by EndEdition: one
                     main stream is ended by ending it, §4.1);
-  PERMISSION_DENIED the caller is not allowed to end editions (decision
-                    14.143), as every denied call is answered;
+  PERMISSION_DENIED the host does not allow the caller to;
   NOT_FOUND         the edition is unknown (no stream of it is
                     forked);
   UNAVAILABLE       some stream could not be ended within the call
@@ -296,8 +293,7 @@ root (required) and the edition (unset is main).
                        (ANGZARR_REASON_EDITION_NOT_FORKED), or a purged
                        root (ANGZARR_REASON_STREAM_PURGED; bus-interface.md
                        §7);
-  PERMISSION_DENIED    the caller is not allowed to end streams (decision
-                       14.143);
+  PERMISSION_DENIED    the host does not allow the caller to;
   UNAVAILABLE          the append failed
                        (ANGZARR_REASON_STORE_UNAVAILABLE): call again.
 ```
@@ -339,11 +335,7 @@ ancestry). Listing editions and checking that one exists query X's own
 creation events. X's pending messages, positions and deliveries are X's, kept
 apart from main's. Main's coordinators, projectors and readers behave exactly
 as if no edition existed: creating and ending an edition leaves main's
-streams, pending messages and positions byte-for-byte unchanged. The one
-exception is a purge of a main stream, which looks for editions' streams
-forked from it and is refused while one exists, ended ones included (decision
-14.192; [bus-interface.md](bus-interface.md) §7): it reads the editions' own
-creation events, and main still records nothing of them.
+streams, pending messages and positions byte-for-byte unchanged.
 
 ## 8. What-if execution
 

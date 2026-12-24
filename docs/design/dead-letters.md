@@ -21,10 +21,9 @@ the coordinator logs the failure (decision 14.120; [pipeline.md](pipeline.md)
 dead-lettered as rejected_events, its position following the handler's failure
 setting ([command-handling.md](command-handling.md) §3).
 
-A dead letter is its payload and why: a typed refusal, a reason, or a
-transport's own why (decisions 14.78, 14.101 and 14.107). Everything else about why is read
-from it: a refusal's type and fields, or a reason's key, args and the
-key's declared status (its (reason) option;
+A dead letter is its payload and why: a reason, or a transport's own why
+(decisions 14.78, 14.101 and 14.107). Everything else about why is read from
+it: a reason's key, args and the key's declared status (its (reason) option;
 [reason-keys.md](reason-keys.md) §5). Stores from before the rewrite
 cross it by export and import (decision 14.100).
 
@@ -70,11 +69,9 @@ bare.
 ## 2. The payload
 
 ```text
-  rejected_command        a command that failed with no caller waiting (a
-                          HandleAsync command, or one an event handler
-                          sent), stored with its ids assigned (pipeline
-                          step 2) and its provenance as sent, a client's
-                          Handling included.
+  rejected_command        a command an event handler sent, stored with its
+                          ids and its provenance as sent. A client's
+                          command is never dead-lettered (AGG-FAIL-001).
   rejected_events         the book of events an event handler failed on
                           (a policy's, a process manager's, a
                           reactor's or a projector's).
@@ -114,22 +111,16 @@ bare.
                           Its source_component is the producing handler.
 ```
 
-A command refused at validation never reaches the DLQ with a minted id:
-it has none.
-
 ## 3. Why
 
-Why it was dead-lettered is exactly one of a typed refusal, a reason or a
+Why it was dead-lettered is exactly one of a reason or a
 transport's own why, never text (decision 14.37); the one statement of
 why (decisions 14.78, 14.101 and 14.107).
 
-- **refusal**: a typed refusal of an asynchronous command, as its
-  aggregate answered it (decision 14.124): the refusal object, packed.
-  Its type is the Any's own type URL, and its args are its fields.
-- **reason**: every other failure the framework's packages share: a key
+- **reason**: every failure the framework's packages share: a key
   and its args (a Diagnostic; [diagnostics.md](diagnostics.md)).
 - **transport**: a transport's own why: a message of the transport's
-  package, packed, its key implied by its type, as a refusal's is
+  package, packed, its key implied by its type
   (decision 14.107). Core cannot name a transport's types, so it
   holds them as an Any. No transport has one today: a payload that cannot be
   retrieved is a failure that may pass, and is never given up
@@ -137,18 +128,13 @@ why (decisions 14.78, 14.101 and 14.107).
 
 ## 4. The reason, by failure
 
-- A command with no caller waiting that was given up on after losing write
-  races at the race re-run cap (a HandleAsync command; one an event handler
-  sent, at its host's time limit) is `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` with
+- A command an event handler sent that was given up on, at its host's time
+  limit, after losing write races is `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` with
   args attempts and cap, as answered to a waiting caller (decision 14.46);
   that key is for write races only.
 - A retryable bug given up on (at the retry count, or at the host's time
   limit) records the bug's own key and args, as last answered, never
   `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (decision 14.48, amended).
-- An asynchronous command (HandleAsync) whose expected sequence did not
-  match records `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`, and one in
-  conflict `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`; one refused is the
-  refusal arm.
 - An event handler's book (rejected_events) records the handler's bug's
   key: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_UNDECLARED_EVENT`,
@@ -160,12 +146,11 @@ why (decisions 14.78, 14.101 and 14.107).
   `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, its `kind` what the payload is
   (`event`, `snapshot`, `command` or `fact`), at once, retry_count 0,
   whatever the payload arm: rejected_events for an event handler's
-  input or the state it loads, rejected_command for a command no caller
-  waits for, and undecodable for an outbox entry (`kind` the entry's,
-  `command` or `fact`). A fact its destination cannot decode is its
+  input or the state it loads, and undecodable for an outbox entry (`kind` the
+  entry's, `command` or `fact`). A fact its destination cannot decode is its
   sender's bad output: the sender's trigger is dead-lettered as
-  rejected_events under this key, never the fact as rejected_fact
-  (decision 14.160).
+  rejected_events under this key, never the fact as rejected_fact (decision
+  14.160).
 - A failed refusal callback's letter (rejected_refusal, or rejected_events for
   a command sent directly) records the callback's failure:
   `ANGZARR_REASON_NO_REFUSAL_HANDLER`, the key of a check its answer failed
@@ -218,10 +203,9 @@ or the input, by its command_id or fact_id) and its source_component. A letter
 raised again under a key already kept leaves the kept letter unchanged,
 payload, why, retry_count and occurred_at alike, and adds no entry. The new
 failure is recorded only as a replay's why, when a replay caused it (that
-replay ends FAILED); a re-raise with no replay behind it, such as a client's
-resend of an asynchronous command that failed, changes nothing. An event
-already dead-lettered is never handed to its receiver again outside a replay
-(its stream is parked), so it raises nothing
+replay ends FAILED); a re-raise with no replay behind it changes nothing. An
+event already dead-lettered is never handed to its receiver again outside a
+replay (its stream is parked), so it raises nothing
 ([event-receivers.md](event-receivers.md) §2). Once a letter is deleted its
 key is free, and the same failure raised again is kept anew. A replay keeps
 the original id, correlation_id and provenance: it is a redelivery of the same
@@ -229,11 +213,10 @@ message, never a new command, so deduplication answers it DUPLICATE if the
 original did apply after all.
 
 ```text
-  rejected_command        re-sent to the coordinator as an asynchronous
-                          command (HandleAsync), carrying its original
-                          ids and provenance. It is re-sent as it was,
-                          Handling included: a stale command is answered
-                          the mismatch again (decision 14.101).
+  rejected_command        re-sent to the coordinator through Handle, as it
+                          was, its ids and provenance kept: a stale
+                          command is answered the mismatch again (decision
+                          14.101).
   rejected_events         re-delivered to the one component that failed
                           (source_component), never re-published to every
                           subscriber. A source_component no running

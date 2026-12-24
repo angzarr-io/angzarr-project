@@ -134,7 +134,7 @@ How much of a command's processing the caller waits for is a call-level choice, 
 
 | RPC | Mode | Projectors | Policies | Use Case |
 |-----|------|------------|----------|----------|
-| `HandleAsync` | ASYNC | Async | Async | Fire-and-forget: validated and enqueued, nothing about the decision comes back |
+| `HandleAsync` | ASYNC | Async | Async | In one process only: the sender learns that the command was handled, not what was decided. Between processes it is not implemented |
 | `Handle` | DECISION | Async | Async | Accept or reject synchronously; returns the persisted events |
 | `HandleSync` | SIMPLE | The named ones, sync | Async | Read-after-write: also waits for the projectors the call names (`HandleSyncRequest.projectors`, required) |
 

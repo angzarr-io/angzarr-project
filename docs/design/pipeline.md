@@ -84,13 +84,11 @@ retry would append after the original's events with no conflict (applied
 twice). Loading first, a commit after the load is either seen by the
 lookup or fails this delivery's append on its loaded head.
 
-A HandleAsync command refused by business code has no caller to answer:
-it is dead-lettered with its typed refusal (AngzarrDeadLetter's refusal
-arm) and alerted (decisions 14.47, 14.101). A command an event handler
-sent goes back to that handler's refusal callback instead
-([policies.md](policies.md) §3). Deduplication (step 3) comes first, so a
-retry of an applied input is answered DUPLICATE whatever its expected
-sequence.
+A command an event handler sent that is refused goes back to that handler's
+refusal callback ([policies.md](policies.md) §3). Deduplication (step 3) comes
+first, so a retry of an applied input is answered DUPLICATE whatever its
+expected sequence, though the stream has ended since. A wiped root holds no id
+to find.
 
 A call cut short, dropped by its caller or past its caller's deadline,
 cancels its handler only before its store write (step 5's append)
@@ -130,8 +128,8 @@ malformed, refused at step 1, before deduplication or business code:
   [upcasting.md](upcasting.md) §7).
 
 A malformed input from a caller is answered INVALID_ARGUMENT by every
-coordinator RPC (HandleAsync included: it validates before enqueueing), and an
-input in an edition to a stream with no fork there FAILED_PRECONDITION
+coordinator RPC, and an input in an edition to a stream with no fork there
+FAILED_PRECONDITION
 `ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load, before business code
 ([edition-meta-events.md](edition-meta-events.md) §2), and an input to a
 stream whose edition has ended FAILED_PRECONDITION
@@ -144,8 +142,7 @@ refusal's: it purges an ended stream, and finds a spent root done, writing
 nothing ([bus-interface.md](bus-interface.md) §7.1). An input of a rooted type
 addressed to another stream than its root field names is malformed too,
 INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4, since
-only the upcast payload can be read: a caller is answered it, and a
-HandleAsync command is dead-lettered with it and alerted. An event handler's
+only the upcast payload can be read. An event handler's
 malformed output is that handler's bug: its trigger is dead-lettered and
 alerted, and the output never delivered; a command or fact its destination
 rejects as malformed is the same handler's bug
@@ -187,10 +184,9 @@ state. Re-runs are capped by the race re-run cap (a count of runs, the first
 included, default 10, at least 1; decision 14.84), with exponential backoff
 and jitter between them ([command-handling.md](command-handling.md) §4). At
 the cap nothing is persisted; a waiting caller is answered
-`ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered; a
-HandleAsync command is dead-lettered and alerted; a fact's sender is answered
-and retries, and an event handler's command or fact is sent again after a
-delay ([command-handling.md](command-handling.md) §3; decision 14.195).
+`ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered, and an
+event handler's command or fact is sent again after a delay
+([command-handling.md](command-handling.md) §3; decision 14.195).
 
 ## 5. The expected sequence
 
@@ -220,26 +216,16 @@ set it on ([policies.md](policies.md) §2), and judged by the same rules
                      state. Accepted when every pair of a window event's
                      type and an answered event's type is declared
                      commuting ((commutes_with) on both events); otherwise
-                     ABORTED ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE
-                     (window_event_types, command_event_types), nothing
-                     persisted. Losing the race: re-run at the new head
-                     and the pairs checked again, under the race re-run
-                     cap. An acceptance is recorded in the coordinator's
-                     traces and logs (the mode, the expected sequence,
-                     the head, the pairs matched), never on the event.
+                     answered as STRICT is, nothing persisted. Losing the
+                     race: re-run at the new head and the pairs checked
+                     again, under the race re-run cap.
 ```
 
-In every mode an expected sequence AHEAD of the head is the mismatch,
-and so is a window longer than the window cap, which is configuration,
-not wire (default 1000 events). Nothing is folded to the expected
-sequence: a handler decides on the head's state.
+In every mode an expected sequence AHEAD of the head is the mismatch. Nothing
+is folded to the expected sequence: a handler decides on the head's state.
 
-A mismatch and a non-commuting conflict are statuses, not refusals: there is
-no business answer, and the caller's remedy is to re-read and decide again. A
-HandleAsync command so answered is dead-lettered with it as
-AngzarrDeadLetter's reason. An event handler's command whose expected sequence
-is refused is answered the mismatch whatever its mode, a non-commuting
-conflict included, with the sequence it expected and the head: that comes back
+A mismatch is a status, not a refusal: there is no business answer, and the
+caller's remedy is to re-read and decide again. An event handler's comes back
 to the handler, which decides again, and is never dead-lettered
 ([policies.md](policies.md) §3; decision 14.196). Under AGGREGATE_HANDLES the
 handler of the command judges the window, so its answer is an ordinary refusal

@@ -1,10 +1,5 @@
-Feature: Facts and handler context
-  Beyond commands, an aggregate records facts: realities delivered in a
-  reference book through Record (decision 14.121), each recorded by the fact handler
-  registered for its type, optionally followed by events that flag it,
-  never refused. A fact whose type has no fact handler (a command type
-  included: the arm must match the handler's kind) is refused with
-  ANGZARR_REASON_NO_FACT_HANDLER and nothing is recorded. Appliers see each event's
+Feature: Handler context
+  Appliers see each event's
   sequence; handlers read the cover they are handling; a projector fold
   knows where each event sits. A policy handler and a projector fold read
   the event's whole metadata, as delivered: its cover and sequence, and
@@ -15,27 +10,6 @@ Feature: Facts and handler context
   the fixture's CounterState (fixture/FIXTURE.md). Roots, command ids and
   correlations are UUID v5 (NAMESPACE_OID) of the quoted label. Ported from
   angzarr-router's own conformance features (decision 14.42).
-
-  @context
-  @C-0703
-  Scenario: A fact handler records the fact and flags it against the folded state
-    Given a ledger aggregate
-    When an Increased fact is recorded over 3 prior Increased events
-    Then the Increased fact is recorded, flagged by the count 4
-
-  @context
-  @C-0704
-  Scenario: A fact of an undeclared type is refused
-    Given a ledger aggregate
-    When a Reserve fact is recorded over no prior events
-    Then the fact is refused with ANGZARR_REASON_NO_FACT_HANDLER as INTERNAL
-
-  @context
-  @C-0705
-  Scenario: A command delivered as a fact is refused
-    Given a ledger aggregate
-    When an IncreaseBy fact is recorded over no prior events
-    Then the fact is refused with ANGZARR_REASON_NO_FACT_HANDLER as INTERNAL
 
   @context
   @C-0706

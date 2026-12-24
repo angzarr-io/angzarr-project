@@ -5,22 +5,19 @@ title: Dead Letter Queue (DLQ)
 
 A destination for messages that cannot be processed automatically. Messages are routed to the DLQ when:
 
-1. **Lost races**: a `HandleAsync` command that lost a race at every write until the race re-run cap (`ANGZARR_REASON_RETRY_CAP_EXHAUSTED`; decisions 14.46 and 14.85). A caller that waits is answered the key instead, and a command or fact an event handler sent is sent again (item 5).
-2. **Refusals with no caller**: a `HandleAsync` command its handler refused, or one a STRICT conflict mode aborted (`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`; decision 14.122)
-3. **Processing failures** past a retry cap (a `HandleAsync` command) or a time limit the handler's host set, and fatal bugs at once
-4. **Payload retrieval failures** (external storage unavailable)
-5. **Messages given up on**: a command or fact an event handler sent that its destination had not taken by a time limit the host set. There is none by default: the message is sent until it is answered, one alert says that it waits, and the handler is `DEGRADED` meanwhile (decision 14.195). Kept as `rejected_command` or `rejected_fact` and sent when redriven. A command to a stream that was purged or whose edition ended is kept at once. A client's fact is never dead-lettered.
-6. **Failed refusal callbacks**: an event handler's refusal callback (a policy's or reactor's `HandleRefusal`, a process manager's `RecordRefusal`) that fails, or answers what its coordinator's checks refuse. Where the command was sent directly, the default, the event's whole step is unfinished: parked as `rejected_events`, the event, and a redrive runs the step again (decision 14.204). Through a message outbox: parked as `rejected_refusal`, the `RefusedCommand` it was handed (the trigger's book, the refused command as sent, the refusal, and a process manager's instance stream), so a redrive re-runs that callback (decision 14.151).
-7. **Undecodable outbox entries**, where a host composes a message outbox: a command or fact an event handler produced whose stored bytes do not decode. Never sent and never retried: parked as `undecodable` (its bytes, the triggering event it came from, and its producer), cleared from the outbox, and counted as its producer's undelivered output. It cannot be replayed, only inspected and deleted (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`; decision 14.160).
+1. **Processing failures** of an event handler: fatal bugs at once, others at a time limit its host set
+2. **Payload retrieval failures** (external storage unavailable)
+3. **Messages given up on**: a command or fact an event handler sent that its destination had not taken by a time limit the host set. There is none by default: the message is sent until it is answered, one alert says that it waits, and the handler is `DEGRADED` meanwhile (decision 14.195). Kept as `rejected_command` or `rejected_fact` and sent when redriven. A command to a stream that was purged or whose edition ended is kept at once. A client's command or fact is never dead-lettered: the client is told.
+4. **Failed refusal callbacks**: an event handler's refusal callback (a policy's or reactor's `HandleRefusal`, a process manager's `RecordRefusal`) that fails, or answers what its coordinator's checks refuse. Where the command was sent directly, the default, the event's whole step is unfinished: parked as `rejected_events`, the event, and a redrive runs the step again (decision 14.204). Through a message outbox: parked as `rejected_refusal`, the `RefusedCommand` it was handed (the trigger's book, the refused command as sent, the refusal, and a process manager's instance stream), so a redrive re-runs that callback (decision 14.151).
+5. **Undecodable outbox entries**, where a host composes a message outbox: a command or fact an event handler produced whose stored bytes do not decode. Never sent and never retried: parked as `undecodable` (its bytes, the triggering event it came from, and its producer), cleared from the outbox, and counted as its producer's undelivered output. It cannot be replayed, only inspected and deleted (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`; decision 14.160).
 
 ## What an Entry Holds
 
 An entry (`AngzarrDeadLetter`) is its payload and exactly one statement of why (decisions 14.101 and 14.107):
 
-- **Payload**, one of: the rejected command (`rejected_command`, a `CommandBook`, a client's or one an event handler sent, its provenance saying which), the events a policy or projector failed on (`rejected_events`), a stalled fact an event handler sent (`rejected_fact`, a `ReferenceBook`), the refusal, of a command sent through a message outbox, an event handler's refusal callback failed on (`rejected_refusal`), or an outbox entry whose bytes do not decode (`undecodable`, an `UndecodablePayload`).
+- **Payload**, one of: the rejected command (`rejected_command`, a `CommandBook` an event handler sent), the events a policy or projector failed on (`rejected_events`), a stalled fact an event handler sent (`rejected_fact`, a `ReferenceBook`), the refusal, of a command sent through a message outbox, an event handler's refusal callback failed on (`rejected_refusal`), or an outbox entry whose bytes do not decode (`undecodable`, an `UndecodablePayload`).
 - **Why**, one of:
-  - **refusal** — a typed business refusal of an asynchronous command, packed; its key is implied (`ANGZARR_REASON_COMMAND_REFUSED`) and its type is the `Any`'s type URL.
-  - **reason** — every other failure: a key and its args (a `Diagnostic`), never text.
+  - **reason** — a failure: a key and its args (a `Diagnostic`), never text.
   - **transport** — a transport's own why, packed, its key implied by its type: today the distributed transport's **PayloadRetrievalFailed** (the payload's reference and the retrieval's failure; `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`).
 - **retry_count**: the retries after the first attempt.
 
