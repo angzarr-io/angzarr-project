@@ -106,7 +106,7 @@ Feature: Who a policy's output addresses, and the identity it carries
     Examples:
       | aggregate                               | outcome                                                                                                                       |
       | "billing", which declares IssueInvoice  | "billing" "bill-1" handles IssueInvoice                                                                                       |
-      | "audit", which does not                 | "audit"'s coordinator refuses it as a command it does not take, and the trigger follows "OrderToBilling"'s failure setting    |
+      | "audit", which does not                 | "audit"'s coordinator refuses it as a command it does not take, and "OrderToBilling" does not go on past the trigger          |
       | unset                                   | the policy's answer fails INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, and nothing is sent                       |
 
   @policy_addressing

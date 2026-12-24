@@ -21,9 +21,8 @@ Feature: Policy facts - a policy emits what its destination declares
   ANGZARR_REASON_EDITION_ENDED is logged and skipped (the owner's ruling
   Q4, 2026-12-09; edition_forks.feature).
   A fact Record rejects as malformed is not a failure to retry but the
-  policy's bad output: its trigger follows the policy's failure setting,
-  as any output its destination refuses as the policy's (C-0978), and the
-  fact itself is never dead-lettered. A fact its destination cannot
+  policy's bad output: its trigger waits, and the fact itself is
+  never dead-lettered. A fact its destination cannot
   decode is the policy's bad output too. A policy may address its own aggregate, at
   another root, never its trigger's own stream (decision 14.71).
   The correlation ids below are UUIDs, as in every scenario (decision
@@ -70,17 +69,16 @@ Feature: Policy facts - a policy emits what its destination declares
 
   @policy_facts
   @C-1068
-  Scenario: A policy's fact that Record rejects as malformed is the policy's bug, handled by its failure setting
+  Scenario: A policy's fact that Record rejects as malformed is the policy's bug
     # The owner's ruling Q9, reframed: the policy produced bad output, so
-    # its trigger follows its failure setting as C-0978's does; the fact is
-    # never dead-lettered.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
+    # its trigger waits; the fact is never dead-lettered.
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
     And "inventory"'s coordinator rejects the RecordStockHoldRequest fact INVALID_ARGUMENT as malformed
     When an OrderPlaced event is recorded for order "order-1"
     Then the policy's step fails as a bug in the policy, and the fact is not sent again
     And the OrderPlaced trigger is dead-lettered as rejected_events with the destination's reason, and an alert is raised
     And no dead letter holds the RecordStockHoldRequest fact
-    And the policy "OrderToInventory"'s position on order "order-1" follows its failure setting
+    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event
 
   @policy_facts
   @C-1145
@@ -89,7 +87,7 @@ Feature: Policy facts - a policy emits what its destination declares
     # decode is the fact's own badness, as a malformed one is (C-1068): the
     # policy produced bad output, the fact is never dead-lettered, and the
     # trigger waits as for any failure (decision 14.197).
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
     And "inventory"'s router cannot decode the RecordStockHoldRequest fact's payload
     When an OrderPlaced event is recorded for order "order-1"
     Then "inventory"'s coordinator answers the fact DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact", once
@@ -119,14 +117,14 @@ Feature: Policy facts - a policy emits what its destination declares
   Scenario Outline: A policy's output whose cause is not a page of its book is the policy's bug
     # An Output names the handed event that caused it (decision 14.141).
     # A cause that is missing, or names a page the handed book does not
-    # hold, is malformed output: the policy's bug, and the trigger follows
-    # its failure setting as C-0978's does.
+    # hold, is malformed output: the policy's bug, and the trigger
+    # waits.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a ReserveStock command for "inventory" "inv-7" whose cause is <cause>
     When an OrderPlaced event is recorded for order "order-1" at sequence 2
     Then the policy's answer is refused INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, naming component "OrderToInventory", stream order "order-1" and sequence "<sequence>"
     And nothing is sent to "inventory" "inv-7"
     And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And the policy "OrderToInventory"'s position on order "order-1" follows its failure setting
+    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event
 
     Examples:
       | cause      | sequence |

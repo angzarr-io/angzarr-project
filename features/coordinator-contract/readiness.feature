@@ -140,22 +140,22 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
 
   @readiness
   @C-1143
-  Scenario: A policy whose entry in a message outbox did not decode reports undelivered
+  Scenario: A policy whose entry in a message outbox did not decode reports undelivered beside degraded
     # Decision 14.160: the undecodable letter is its producer's, a sent
     # output its destination never received.
     Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is caught up, its outputs going through a message outbox
-    And an outbox entry "OrderToInventory" produced did not decode, and was dead-lettered and cleared
+    And an outbox entry "OrderToInventory" produced did not decode, and was dead-lettered
     When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports undelivered and no other condition, with 0 unreplayed letters and 1 undelivered output
+    Then "OrderToInventory" reports degraded and undelivered, with 0 unreplayed letters and 1 undelivered output
 
   @readiness
   @C-1144
-  Scenario: Deleting an undecodable outbox letter clears undelivered
+  Scenario: Deleting an undecodable outbox letter clears it, and what waited behind the entry is sent
     # Decision 14.160: its replay is refused, so deleting it is the only
     # way the letter stops counting.
-    Given a policy "OrderToInventory" that reports undelivered for 1 outbox entry that did not decode
+    Given a policy "OrderToInventory" that reports degraded and undelivered for 1 outbox entry that did not decode, a later message to the same target behind it
     When the letter is deleted
-    Then "OrderToInventory" reports no condition, with 0 undelivered outputs
+    Then "OrderToInventory" reports no condition, with 0 undelivered outputs, and the later message is sent
 
   # C-1147 C-1208 C-1148 (a handler run inside its caller's call) are retired:
   # there is one way of running (decision 14.198). What a failure that may

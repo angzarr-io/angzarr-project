@@ -74,8 +74,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   @C-0981
   Scenario Outline: Only a refused answer reaches HandleRefusal; a destination that fails does not
     # Decision 14.124: an OK body is the business's answer, final and never
-    # retried; a status is no business answer. Decision 14.195: a target
-    # that has not answered is asked again until it does.
+    # retried; a status is no business answer (BUS-STUCK-002).
     Given wallet "p-1" answers HoldFunds <answer>
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then "BuyInToWallet"'s HandleRefusal <callback>
@@ -85,7 +84,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
       | answer                              | callback                   | outcome                                                                              |
       | refused, carrying InsufficientFunds | is called with the refusal | HoldFunds is neither sent again nor dead-lettered                                    |
       | UNAVAILABLE                         | is not called              | HoldFunds is sent again under the same command_id until it is answered               |
-      | INTERNAL, as its own bug            | is not called              | HoldFunds is sent again under the same command_id until it is answered               |
+      | INTERNAL, as its own bug            | is not called              | HoldFunds is not sent again, and is kept as a dead letter                            |
 
   @policy_refusal @expected_sequence
   @C-1489
@@ -163,7 +162,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     Given "BuyInToWallet" answers BuyInStarted with a fact for wallet "p-1" that states an expected sequence
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then nothing is sent to wallet "p-1"
-    And the BuyInStarted trigger is dead-lettered as rejected_events, an alert is raised, and "BuyInToWallet"'s failure setting applies
+    And the BuyInStarted trigger is dead-lettered as rejected_events, an alert is raised, and "BuyInToWallet"'s position does not pass the BuyInStarted event
 
   @policy_refusal @expected_sequence
   @C-1513
@@ -239,18 +238,17 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
 
   @policy_refusal
   @C-1076
-  Scenario: A HandleRefusal output with no payload is the policy's bug, handled by its failure setting
+  Scenario: A HandleRefusal output with no payload is the policy's bug
     # A policy's bad output is its bug (the owner's ruling Q9, reframed, as
     # C-0978 and C-1068): the source's router answers the fact as one no
-    # handler takes, and the trigger follows the policy's failure setting
-    # (decision 14.163). C-0982 (retried, never dead-lettered) is retired.
-    Given "BuyInToWallet"'s HandleRefusal answers a fact output with no payload for "buy-in"
+    # handler takes, and the trigger waits. C-0982 (retried, never dead-lettered) is retired.
+    Given "BuyInToWallet"'s outputs are sent directly, and its HandleRefusal answers a fact output with no payload for "buy-in"
     And wallet "p-1" has too little available to hold 500
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then recording that fact on "buy-in" fails INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER
     And the fact is not sent again, and no dead letter holds it
     And the BuyInStarted trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And "BuyInToWallet"'s position follows its failure setting
+    And "BuyInToWallet"'s position does not pass the BuyInStarted event
     And nothing is recorded in "buy-in"
 
   @policy_refusal
@@ -308,12 +306,11 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
   Scenario: A target command that lists no refusal cannot refuse, so nothing reaches HandleRefusal
     # Decision 14.95: typed refusals only. A command whose refuses names
     # nothing cannot refuse; the handler's rejection under its own untyped
-    # key is a bug, ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, the target's,
-    # which a fix may mend, so the command waits for it (decision 14.195).
+    # key is a bug, ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, the target's.
     Given the "wallet" aggregate's CloseHold lists no refusal
     And a policy "BuyInToWallet" that builds CloseHold from BuyInCancelled
     And wallet "p-1"'s CloseHold handler fails with its own key ACCOUNT_CLOSED and arg wallet "p-1"
     When "buy-in" records BuyInCancelled for wallet "p-1"
     Then CloseHold is answered INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause ACCOUNT_CLOSED and cause.wallet "p-1"
     And "BuyInToWallet"'s HandleRefusal is not called
-    And an alert is raised, and the CloseHold command is sent again until wallet "p-1" answers it
+    And an alert is raised, and the CloseHold command is not sent again, and is kept as a dead letter

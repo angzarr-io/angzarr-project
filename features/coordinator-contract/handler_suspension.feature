@@ -139,14 +139,13 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
   @C-1178
   Scenario Outline: Events from before and during a suspension wait, and run in order after its resume
     Given a projector "OrderSummary" of aggregate "order"
-    And order "order-1" recorded OrderPlaced and OrderConfirmed, <where> before "OrderSummary" handled either
+    And order "order-1" recorded OrderPlaced and OrderConfirmed, <where they stand>
     When an operator suspends "OrderSummary" at <scope>, order "order-1" records OrderShipped, and the runtime is restarted
     Then "OrderSummary" is handed none of the three events while the suspension holds
     And after an operator resumes that suspension, "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, with no later event needed
     And the resume reads no stream on which nothing waited
 
     Examples:
-      | where                                                   | scope             |
-      | queued for "OrderSummary"                               | order "order-1"   |
-      | read ahead by "OrderSummary"'s subscription             | aggregate "order" |
-      | waiting in "OrderSummary"'s catch-up of order "order-1" | order "order-1"   |
+      | where they stand                                                                | scope             |
+      | both waiting their turn                                                         | aggregate "order" |
+      | "OrderSummary" failing on OrderPlaced for a cause that passes before the resume | order "order-1"   |

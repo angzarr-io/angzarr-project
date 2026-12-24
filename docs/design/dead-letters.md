@@ -107,9 +107,10 @@ bare.
                           sequence of the triggering event it was written
                           past; and the producing handler's registered
                           name. The spec models no outbox entry id. The
-                          entry is cleared from the outbox in the write
-                          that keeps the letter, never sent and never
-                          retried; the producer's position is untouched.
+                          entry stays in the outbox until the letter is
+                          deleted, never sent and never retried, and
+                          holds what follows it to its target stream; the
+                          producer's position is untouched.
                           Its source_component is the producing handler.
 ```
 

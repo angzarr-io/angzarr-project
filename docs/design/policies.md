@@ -359,12 +359,12 @@ all removed by a message outbox:
 
 A failure of the policy's own is found, sent directly, before the write, the
 position still at the trigger. Through a message outbox one found while an
-entry is being sent (an output its destination rejects as the policy's own, a
-refusal callback's failure) finds the position past the trigger; the entry is
-cleared in the letter's write. Either way the failure is dead-lettered and
-alerted, and the setting applies at the position it finds: PARK and HALT park
-the trigger's stream there, so its later events wait in both (decision
-14.168).
+entry is being sent (an output its destination rejects, a target's bug, a
+refusal callback's failure) finds the position past the trigger. Either way
+the failure is dead-lettered and alerted. Sent directly, the trigger's stream
+waits. Through a message outbox the entry stays, and only what follows it to
+the same target stream waits, until the letter is replayed or deleted
+(C-1168, C-1241).
 
 **A refusal callback that fails, sent directly** (decision 14.204), fails the
 event's step, none of which is written: its other messages, a process
@@ -394,10 +394,10 @@ sent as any ([bus-interface.md](bus-interface.md) §7; decision 14.191).
 A message outbox's entry whose stored bytes do not decode has no typed book to
 send. It is never sent and never retried: it is dead-lettered as `undecodable`
 (its bytes, its origin and its producer; ANGZARR_REASON_PAYLOAD_UNDECODABLE),
-alerted, and cleared from the outbox in the write that keeps the letter
+and alerted, and it holds what follows it to its target stream
 ([dead-letters.md](dead-letters.md) §2; decision 14.160). Its producer's
-position is untouched, and the producer reports UNDELIVERED until the letter
-is deleted.
+position is untouched, and the producer reports DEGRADED and UNDELIVERED until
+the letter is deleted, which clears the entry.
 
 ## 6. React and HandleRefusal
 

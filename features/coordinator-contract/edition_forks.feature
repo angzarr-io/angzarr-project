@@ -514,12 +514,12 @@ Feature: Editions are explicit per-stream forks
 
   @editions
   @C-1339
-  Scenario: A process manager that ends its root has a late event of that correlation dead-lettered under its failure setting
+  Scenario: A process manager that ends its root has a late event of that correlation dead-lettered
     # Decision 14.177, an accepted consequence: a process manager is an
     # aggregate (14.168) and may end its own root; a later trigger of that
     # correlation is refused ANGZARR_REASON_EDITION_ENDED before business code, a
     # permanent cause, so it is a letter.
-    Given a process manager "Seating" whose failure setting is PARK
+    Given a process manager "Seating"
     And "Seating" ended its root for correlation "c-1" by deciding an EditionEnded last
     When a "player" event of correlation "c-1" reaches "Seating"
     Then "Seating"'s business code is not called

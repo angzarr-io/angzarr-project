@@ -38,8 +38,7 @@ Feature: Dead letter queue routing
   - retryable bugs a client's asynchronous command met, at the retry cap,
     under their own key as last answered;
   - an event handler's own bugs, at once;
-  - a payload that does not decode, at once and never retried, its
-    handler's failure setting saying what waits
+  - a payload that does not decode, at once and never retried
     (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197), a
     message outbox's entry as the undecodable arm;
   - a command or a fact an event handler sent whose target has a bug, or a
@@ -48,8 +47,8 @@ Feature: Dead letter queue routing
 
   A client's fact is never dead-lettered: its caller holds it (decision
   14.120; fact_flow.feature). An event handler's fact its destination rejects as
-  malformed is the handler's bug: its trigger follows the handler's
-  failure setting (policy_facts.feature; handler_failure.feature).
+  malformed is the handler's bug, and its trigger waits
+  (policy_facts.feature; handler_failure.feature).
 
   @C-0996
   Scenario Outline: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch key
@@ -140,10 +139,10 @@ Feature: Dead letter queue routing
     And the dead letter's why has no reason arm
 
   @C-1140
-  Scenario: A message outbox's entry whose bytes do not decode is dead-lettered with its origin, and cleared
+  Scenario: A message outbox's entry whose bytes do not decode is dead-lettered with its origin, and held
     # Decision 14.160: the entry has no typed book, so no cover; its origin,
     # the triggering event it was written past, locates the letter. It is
-    # never sent and never retried, and the outbox keeps it no longer.
+    # never sent and never retried, and nothing to its target passes it.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose outputs go through a message outbox, which holds a command it produced for the OrderPlaced event at sequence 3 of order "order-1"
     And the outbox entry's bytes do not decode
     When the outbox's messages are sent
@@ -153,5 +152,5 @@ Feature: Dead letter queue routing
     And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "command"
     And the dead letter's retry_count is 0
     And the dead letter's source_component is "OrderToInventory" with source_component_kind COMPONENT_KIND_POLICY
-    And the outbox no longer holds the entry
+    And the outbox keeps the entry, and sends nothing later to its target stream until the letter is deleted
     And an alert is raised

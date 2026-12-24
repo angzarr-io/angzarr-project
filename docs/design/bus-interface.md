@@ -645,12 +645,11 @@ a handler never waits for itself.
     read before the event is called undecodable. A build that reads them
     and a replay clear it, or a person moves past it.
   - Where a message outbox sends the outputs (§5), the position moved past
-    the trigger in the write that saved them. A failure found after
-    that write (an output its destination
-    rejects as the sender's own, a refusal callback's failure) finds the
-    position past the trigger, and parks the trigger's stream at it, so the stream's later events wait
-    for the letter as they would for a failure before the write
-    (decision 14.168).
+    the trigger in the write that saved them. A failure found after that
+    write (an output its destination rejects, a target's bug, a refusal
+    callback's failure) leaves the source stream going on: its entry stays,
+    and only what follows it to the same target stream waits, until the
+    letter is replayed or deleted (C-1168, C-1241).
 - **What angzarr leaves to operations.** An alert, a letter, a held or
   halted handler is an error for the systems and people that watch the
   runtime (command-handling.md §3). angzarr's own part ends when the

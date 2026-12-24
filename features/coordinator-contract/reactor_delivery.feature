@@ -274,7 +274,6 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     # had done nothing for the order.
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
-    And "ShipmentBooker"'s failure setting is PARK
     And the state kept for the order <fault>
     And the order recorded "OrderAmended" at sequence 4
     When the order's "OrderAmended" is delivered to "ShipmentBooker"
@@ -295,7 +294,6 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     # it; clearing is returning an empty state.
     Given "ShipmentBooker" declares a kept state: the carriers it has booked for an order
     And "ShipmentBooker" handled the order's "OrderPlaced", returning a state naming carrier "Swift"
-    And "ShipmentBooker"'s failure setting is PARK
     And the order recorded "OrderAmended" at sequence 4
     When "ShipmentBooker" answers the order's "OrderAmended" with "ShipmentBooked" and no state
     Then nothing is sent

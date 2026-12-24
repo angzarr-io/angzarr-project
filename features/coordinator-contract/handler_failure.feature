@@ -40,13 +40,13 @@ Feature: Handler failure - an event handler's own failure waits
 
   @handler_failure
   @C-1167
-  Scenario Outline: An output its destination rejects as the sender's own follows the sender's setting
+  Scenario Outline: An output its destination rejects as the sender's own is the sender's bug
     # A status of the caller's class, an unknown command type or an input
     # not on its stream is the sender's malformed output, so its own
-    # failure: the setting applies, and the message is never sent again.
+    # failure: the message is never sent again, and its event waits.
     # Sent directly, it is found before the position moves, so the stream
     # is parked at the trigger (decision 14.194).
-    Given a policy "OrderToInventory" translating from "order" to "inventory", whose failure setting is PARK, whose outputs are sent directly
+    Given a policy "OrderToInventory" translating from "order" to "inventory", whose outputs are sent directly
     And "inventory"'s coordinator rejects the policy's ReserveStock command <rejection>
     When an OrderPlaced event is recorded for order "order-1"
     Then the failure is dead-lettered with the destination's reason, and an alert is raised
@@ -57,23 +57,6 @@ Feature: Handler failure - an event handler's own failure waits
       | INVALID_ARGUMENT as malformed                                       |
       | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE            |
       | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM          |
-
-  @handler_failure
-  @C-1168
-  Scenario: A failure a message outbox finds parks the stream at the position already past its trigger
-    # Through a message outbox the position moved past the trigger in the
-    # write that saved the outputs; it stays there. PARK is state the
-    # coordinator writes when the step fails, at the position as it finds
-    # it (decision 14.168), so the stream's later events wait for the
-    # letter as they would for a failure found before the write.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose failure setting is PARK, whose outputs go through a message outbox
-    And "OrderToInventory"'s ReserveStock command for its OrderPlaced trigger on order "order-1" is saved, its position past the trigger
-    And "inventory"'s coordinator rejects the ReserveStock command INVALID_ARGUMENT as malformed
-    And order "order-1" records OrderConfirmed after OrderPlaced
-    When the saved command is sent
-    Then the failure is dead-lettered, and an alert is raised
-    And the policy "OrderToInventory"'s position on order "order-1" stays past the OrderPlaced event, and the stream is parked there
-    And the OrderConfirmed event is not handed to "OrderToInventory" until the letter is cleared
 
   @handler_failure @runtime_statuses
   @C-1169
@@ -123,7 +106,7 @@ Feature: Handler failure - an event handler's own failure waits
     Given a projector "OrderSummary" of aggregate "order" whose business code fails INTERNAL on the OrderPlaced event of order "order-1" in the main history
     And order "order-1" records OrderPlaced and then OrderConfirmed, and order "order-2", and order "order-1" in edition "trial", each record OrderPlaced
     When "OrderSummary" is handed the events of all three streams, and the bus delivers the failed event a second time
-    Then "OrderSummary" is asked for the failed event once, and exactly one dead letter holds it, as rejected_events
+    Then "OrderSummary" is asked for the failed event once, and exactly one dead letter holds it, as rejected_events, its source_component "OrderSummary"
     And "OrderSummary" is not handed the OrderConfirmed event
     And "OrderSummary" projects the OrderPlaced events of the other two
 
@@ -166,17 +149,19 @@ Feature: Handler failure - an event handler's own failure waits
     An outage ends by itself, and giving up would lose an event. Repeating a bug
     repeats its harm, for nothing. The same holds for the handler's own failure
     and for that of the target of a message it sent. Business code
-    that crashes or hangs is tried again too: every failed try alerts, so nobody misses it.
+    that crashes or hangs is tried again too: every failed try alerts, so nobody
+    misses it. A target stream that is over gives an answer, not a failure:
+    BUS-ORDER-003.
 
   @handler_failure
   @C-1485
   Scenario Outline: A handler that cannot answer now is tried until it does
-    Given a projector "OrderSummary" of aggregate "order" that <fault> each time it is handed an event of order "order-1"
-    When order "order-1" records OrderPlaced
-    Then "OrderSummary" is handed the event again a few times at once, each failed try logged
+    Given a projector "OrderSummary" of aggregate "order", set to three quick tries, that <fault> each time it is handed an event of order "order-1"
+    When order "order-1" and order "order-2" each record OrderPlaced
+    Then "OrderSummary" is handed the event of order "order-1" three times in quick succession, each failed try logged, with no alert
     And then again and again, after delays that grow to at most two minutes, an alert raised at every try that fails, and nothing is dead-lettered
-    And "OrderSummary" reports degraded, naming the stream order "order-1" held and not parked
-    And once it can answer, it projects the OrderPlaced event once, and reports no condition
+    And meanwhile "OrderSummary" projects the OrderPlaced event of order "order-2", and reports degraded, naming the stream order "order-1" held and not parked
+    And once it can answer, it projects the OrderPlaced event of order "order-1" once, and reports no condition
 
     Examples:
       | fault                               |
@@ -187,21 +172,22 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1166
   Scenario Outline: A message its target cannot take now is sent again until it is answered
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a <message> for "inventory" "inv-7"
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs <composition>, that answers OrderPlaced with a <message> for "inventory" "inv-7"
     And <target>
     When order "order-1" records OrderPlaced
-    Then the <message> is sent again under the same id, after delays that grow to at most two minutes, an alert raised at every try that fails once the stream is stuck, and nothing is dead-lettered
+    Then the <message> is sent again under the same id, after delays that grow to at most two minutes, an alert raised at every try that fails once the few quick ones are spent, and nothing is dead-lettered
     And "OrderToInventory" reports degraded and not undelivered, and neither its business code nor its refusal callback is asked meanwhile
-    And once <mended>, "inventory" "inv-7" records it once, "OrderToInventory"'s position passes the OrderPlaced event, and it reports no condition
+    And its position <position> the OrderPlaced event meanwhile, and another order's events are handed to it
+    And once <mended>, "inventory" "inv-7" records it once, "OrderToInventory"'s position is past the OrderPlaced event, and it reports no condition
 
     Examples:
-      | message              | target                                                                            | mended                       |
-      | ReserveStock command | "inventory"'s business process cannot be reached                                  | it is reached                |
-      | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached                           | it is reached                |
-      | ReserveStock command | the "inventory" component's inbox stays full                                      | it has room                  |
-      | ReserveStock command | the "inventory" component stays stopped                                           | it is started                |
-      | ReserveStock command | every write of the ReserveStock command loses its race until the race re-run cap  | a write lands                |
-      | ReserveStock command | order "order-1" records in edition "what-if", in which "inventory" "inv-7" is not forked | it is forked there    |
+      | message                     | composition                   | position        | target                                                                                   | mended             |
+      | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                         | it is reached      |
+      | RecordStockHoldRequest fact | sent through a message outbox | is already past | "inventory"'s business process cannot be reached                                         | it is reached      |
+      | ReserveStock command        | sent directly                 | does not pass   | the "inventory" component's inbox stays full                                             | it has room        |
+      | ReserveStock command        | sent directly                 | does not pass   | the "inventory" component stays stopped                                                  | it is started      |
+      | ReserveStock command        | sent directly                 | does not pass   | every write of the ReserveStock command loses its race until the race re-run cap         | a write lands      |
+      | ReserveStock command        | sent directly                 | does not pass   | order "order-1" records in edition "what-if", in which "inventory" "inv-7" is not forked | it is forked there |
 
   @handler_failure
   @C-1165
@@ -221,16 +207,32 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1526
   Scenario Outline: A message whose target has a bug waits for a person
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a ReserveStock command
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a <message>
     And "inventory" <bug>
     When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then the command is not sent again, one dead letter holds it as rejected_command, and an alert is raised once
+    Then the <message> is not sent again, one dead letter holds it as <kept as>, and an alert is raised once
     And "OrderToInventory" is not handed OrderConfirmed, and holds order "order-1", waiting for aggregate "inventory"
-    When "inventory"'s business code is fixed and the letter is replayed
-    Then the command is applied once, and "OrderToInventory" is handed OrderConfirmed
+    When "inventory"'s business code is fixed and the letter is <cleared>
+    Then the <message> is applied <times>, and "OrderToInventory" is handed OrderConfirmed
 
     Examples:
-      | bug                                                                                        |
-      | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | answers every ReserveStock command with an event its emits does not list                   |
-      | answers every ReserveStock command with more than its store takes                          |
+      | message                     | bug                                                                                                 | kept as                         | cleared  | times |
+      | ReserveStock command        | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed | once  |
+      | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed | once  |
+      | ReserveStock command        | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | deleted  | never |
+      | ReserveStock command        | answers every ReserveStock command with more than its store takes                                   | rejected_command                | replayed | once  |
+
+  @handler_failure
+  @C-1168
+  Scenario Outline: Through a message outbox, a message that meets a bug holds only what follows it to the same target
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent through a message outbox, that answers OrderPlaced and OrderConfirmed with a ReserveStock command for "inventory" "inv-7" and OrderShipped with one for "inventory" "inv-8"
+    And "inventory" answers the command OrderPlaced caused <bug>
+    When order "order-1" records OrderPlaced, OrderConfirmed and OrderShipped
+    Then that command is not sent again, one dead letter is kept for it, and an alert is raised
+    And "OrderToInventory" is handed all three events, and "inventory" "inv-8" handles its command
+    And "inventory" "inv-7" is not sent the command OrderConfirmed caused until the letter is <cleared>, and then is, with no further event
+
+    Examples:
+      | bug                                           | cleared  |
+      | INVALID_ARGUMENT, as malformed                | deleted  |
+      | INTERNAL, a bug of its own that is then fixed | replayed |

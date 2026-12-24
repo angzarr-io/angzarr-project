@@ -119,14 +119,13 @@ Feature: Process manager delivery - an event handler with its own stream, decidi
     # An output names its cause (decision 14.141); a process manager
     # decides on one event at a time (decision 14.168), so the one cause
     # it can name is that event. Any other is malformed output: the
-    # handler's bug, and the trigger follows its failure setting as
-    # C-0978's does.
+    # handler's bug, and the trigger waits.
     Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7" whose cause is <cause>
     When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-00000000001c"
     Then "Fulfillment"'s answer is refused INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, naming component "Fulfillment", stream order "order-1" and sequence "<sequence>"
     And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001c" and nothing is sent
     And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And "Fulfillment"'s position on order "order-1" follows its failure setting
+    And "Fulfillment"'s position on order "order-1" does not pass the OrderPlaced event
 
     Examples:
       | cause         | sequence |

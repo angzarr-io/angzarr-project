@@ -15,9 +15,10 @@ Feature: Event receiver - one coordinator for every event handler
     declares it can take an event out of order. Every such replay warns
     its operator, who is responsible for its outcome, and one whose
     stream another letter parks waits until that stream is released;
-  A stream waits for a refusal callback's failure as for any other.
+  Sent directly, a stream waits for a refusal callback's failure as for any
+  other.
 
-  See also handler_failure.feature (the failure setting) and
+  See also handler_failure.feature (what waits) and
   dlq_admin.feature (replay).
 
   Background:
@@ -64,20 +65,17 @@ Feature: Event receiver - one coordinator for every event handler
     When the operator replays the letter again
     Then the second replay is recorded duplicate, and nothing more is appended
 
-  @event_receiver @park
+  @event_receiver
   @C-1241
-  Scenario Outline: A refusal callback's failure under PARK parks the trigger's stream, and the stream's next event is dropped
-    # The owner's ruling, 2026-12-16: PARK is state the coordinator
-    # records in the position store when a step fails, never inferred from
-    # a letter. A refusal letter is keyed by the refused command's id, yet
-    # the trigger's stream is parked all the same.
-    Given <receiver>'s failure setting is PARK, its outputs go through a message outbox, and its refusal callback fails INTERNAL
+  Scenario Outline: Through a message outbox, a refusal callback that fails holds only what follows the refused command to its target
+    Given <receiver>'s outputs go through a message outbox, and its refusal callback fails INTERNAL
     And the "inventory" aggregate refuses ReserveStock with StockShort
     When order "order-1" records OrderPlaced at sequence 0 under correlation "0192a6b0-0000-7000-8000-000000000051"
     Then the refusal is dead-lettered as rejected_refusal, its source_component <receiver>, and an alert is raised
-    And the stream order "order-1" is parked for <receiver>, which reports degraded with order "order-1" among its held streams
+    And <receiver> reports degraded
     When order "order-1" records OrderConfirmed at sequence 1
-    Then <receiver> is not handed the OrderConfirmed event
+    Then <receiver> is handed the OrderConfirmed event
+    And a message it answers for the same "inventory" root is not sent until the letter is replayed or deleted
 
     Examples:
       | receiver           |
