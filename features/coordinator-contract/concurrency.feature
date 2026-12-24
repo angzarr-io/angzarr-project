@@ -17,8 +17,8 @@ Feature: Concurrency - a repeated message, and one that others overtook
     A sender whose answer was lost can safely send again. The id is looked up
     before anything else about the stream is judged or its events are read, and
     the content is not compared. What a repeat hears of a projector it names:
-    BUS-CALL-001. A wiped root has no events left to know a repeat by
-    (AGG-OVER-001).
+    BUS-CALL-001. A deleted root has no events left to know a repeat
+    by (AGG-OVER-001).
 
   @C-0728
   Scenario Outline: A repeated message is answered with the events it recorded, and nothing runs again
@@ -185,7 +185,7 @@ Feature: Concurrency - a repeated message, and one that others overtook
       | a policy  | an AddItem command that states no sequence              | order "order-1"                                     | 3    |
       | a carrier | a RecordShipmentDispatch fact                           | order "order-1"                                     | 3    |
       | a client  | a CreateOrder command that states no sequence           | a new order                                         | 0    |
-      | a client  | a CreateOrder command that states no sequence           | a new order that follows one that was wiped         | 0    |
+      | a client  | a CreateOrder command that states no sequence           | a new order that follows one that was deleted       | 0    |
 
   @write_race
   @C-0719

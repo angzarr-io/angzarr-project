@@ -22,8 +22,8 @@ Feature: State - what business logic decides on
     know. One of an unknown type is a failure that may pass, since a newer
     copy may have recorded it; one whose content does not decode is a bug. An
     event the release knows and does not use is the author's choice and stops
-    nothing; nor does angzarr's own sensitive-data purge event, which no
-    aggregate need declare. One behind a usable snapshot is not read. A
+    nothing; nor does angzarr's own shred event, which no aggregate
+    need declare. One behind a usable snapshot is not read. A
     shredded value can be read: it reads as erased. An old event becomes
     exactly one current event, since a sequence names one event.
 

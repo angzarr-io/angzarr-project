@@ -1,14 +1,14 @@
-Feature: Ended streams and wiped roots
+Feature: Ended and deleted streams
   A stream that is over takes nothing new, and its sender is told why. How a
-  stream is ended: docs/design/identity-and-streams.md section 9. How a root
-  is wiped: processed_state.feature.
+  stream is ended: docs/design/identity-and-streams.md section 9. How a stream
+  is deleted: processed_state.feature.
 
   Background:
     Given a "player" aggregate "p-1" with 5 events
     And a "table" aggregate "t-1" with 3 events
 
   @AGG-OVER-001
-  Rule: A stream that was ended keeps its events and takes no new command or fact; a root that was wiped has lost its events and never starts again; the sender is told which it was
+  Rule: A stream that was ended keeps its events and takes no new command or fact; a root whose stream was deleted has lost its events and never starts again; the sender is told which it was
 
     What is over must not begin again by accident; a new life is a new root.
     Without ending, angzarr and the handlers could not tell that a stream is
@@ -17,12 +17,12 @@ Feature: Ended streams and wiped roots
     handler's message to a stream that is over: BUS-ORDER-003.
 
   @C-1316
-  Scenario Outline: A wiped root refuses every message, and says that it was wiped
-    Given "player" "p-1" applied a client's command "c-1", at sequence 4, and was then wiped
+  Scenario Outline: A deleted root refuses every message, and says that it was deleted
+    Given "player" "p-1" applied a client's command "c-1", at sequence 4, and was then deleted
     When a client sends <message> to "player" "p-1"
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
     And business logic is not asked
-    And "player" "p-1" still holds only what the wipe left, at sequence 0
+    And "player" "p-1" still holds only what the delete left, at sequence 0
 
     Examples:
       | message                                                |
@@ -48,7 +48,7 @@ Feature: Ended streams and wiped roots
 
   @C-1333
   Scenario: A person ends one stream, and others go on
-    Given the application is built without purge
+    Given the application is not a delete build
     When a person ends "player" "p-1"
     Then "player" "p-1" holds every event it held, and then its end
     And a command to it is refused with reason ANGZARR_REASON_STREAM_ENDED
@@ -78,5 +78,5 @@ Feature: Ended streams and wiped roots
       | state                                             | stream                      | answer                                                             | left                                                                          |
       | the store fails the first write to "player" "p-1" | "player" "p-1"              | fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE     | it is not ended; asked again, the call succeeds, and the stream holds one end |
       | "player" "p-1" is ended already                   | "player" "p-1"              | succeeds, naming the end it has                                    | the stream holds one end                                                      |
-      | "player" "p-1" was wiped                          | "player" "p-1"              | fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED | nothing is written                                                            |
+      | "player" "p-1" was deleted                        | "player" "p-1"              | fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED | nothing is written                                                            |
       | "player" "p-1" takes commands                     | a stream that names no root | fails INVALID_ARGUMENT                                             | no stream is ended                                                            |
