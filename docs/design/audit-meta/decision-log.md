@@ -12100,3 +12100,17 @@ and waiting streams.
 - Cost, accepted: a stream that gets no further event stays behind until an
   operator acts, and what a crash cuts off is not listed.
 - Consequences in the spec: rules BUS-STUCK-001 to -003.
+
+**14.214 A snapshot's own failure is logged, and fails nothing.** The owner's
+ruling, 2026-12-24. Amends 14.160, 14.183 and 14.189 where they speak of
+snapshots.
+- "the snapshot failing is a warning/error worth logging, but is tolerated".
+- One that cannot be made or saved is left out of the step's one write; it
+  stays due, and is tried again with the next step. One that does not decode is
+  not used, and the events are read instead.
+- A store that cannot be written still fails the step, and a reactor's kept
+  state is not a snapshot in this sense: its failure stands.
+- Cost, accepted: a stream whose snapshot always fails is read ever longer, and
+  each step logs it.
+- Consequences in the spec: `snapshots.md` §2 and §3; scenario C-1435 changed,
+  C-1603 added.

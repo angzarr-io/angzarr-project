@@ -67,7 +67,9 @@ Feature: Rules version - recording who decided, and choosing snapshots
     It can always be made again from the events. Writing it later could put an
     old one over a newer one. Any new release, a patch included, may work
     out the same kind of state differently, so one made under any other version
-    is not used, and none is upcast.
+    is not used, and none is upcast. A failure of a snapshot's own costs only
+    the reading it would have saved, so it is logged and fails no command. One
+    that could not be saved stays due: the next command tries again.
 
   @snapshot_source
   @C-0519
@@ -117,12 +119,25 @@ Feature: Rules version - recording who decided, and choosing snapshots
 
   @snapshot_source
   @C-1435
-  Scenario: A command whose snapshot cannot be stored records none of its events
-    Given a snapshot of order "order-1" is due with its next answer
-    And that snapshot cannot be stored
-    When an AddItem command is handled for order "order-1"
-    Then the command fails as one whose events cannot be stored does
-    And order "order-1" holds no event of it, and its stored snapshot is as it was
+  Scenario Outline: A snapshot that cannot be made or saved is left out and logged, and the command stands
+    Given a snapshot of order "order-1" is due with its next events, and <fault>
+    When a client sends an AddItem command to order "order-1"
+    Then the command is accepted, and its event is recorded
+    And the snapshot stored before is as it was, and the log names order "order-1" and why the new one failed
+    And once that has passed, the next command to order "order-1" records its event and a snapshot with it
+
+    Examples:
+      | fault                                 |
+      | its state cannot be turned into bytes |
+      | it is larger than the store takes     |
+
+  @snapshot_selection
+  @C-1603
+  Scenario: A snapshot whose content does not decode is logged, and the command is decided on the events
+    Given order "order-1" holds events at sequences 0 to 7, and a snapshot at sequence 5 whose content does not decode
+    When a client sends an AddItem command to order "order-1"
+    Then the command is accepted, decided on the state that all 8 events give
+    And the log names order "order-1" and why its snapshot could not be read
 
   @snapshot_selection
   @C-1260

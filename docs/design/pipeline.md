@@ -67,8 +67,8 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    its conflict mode (§5);
   5. business code CommandHandlerService.Handle for a command, Record for
                    a fact, then the append at the head step 3 loaded, a
-                   snapshot that is due in the same write (snapshots.md
-                   §2; decision 14.183).
+                   snapshot that is due in the same write, or left out
+                   and logged if it fails (snapshots.md §2).
 ```
 
 A process manager runs the same pipeline on each event it receives,

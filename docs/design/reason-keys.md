@@ -173,7 +173,9 @@ decoded as and `ext_err_txt` the protobuf library's text. Raised by the router
 for an input, a stored event or a snapshot it is handed, and by the
 coordinator for a stored event, a snapshot or a message outbox's entry it
 reads. The key is named for what failed, never for where the payload sat.
-Class: by its status, DATA_LOSS, bug, fatal, for every kind: never retried by
+A snapshot's fails no input:
+it is logged, and the events are read instead ([snapshots.md](snapshots.md) §3).
+Class: by its status, DATA_LOSS, bug, fatal, for every other kind: never retried by
 itself, since the same bytes fail the same way. An event handed to a handler
 is its failure like any other, and leaves a letter at once; a build that reads
 the bytes and a replay mend it (BUS-STUCK-002). A command no caller waits for is dead-lettered with it. A command or fact its destination answers it is the message's own

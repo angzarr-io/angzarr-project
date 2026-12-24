@@ -39,7 +39,7 @@ has no typed book and so no cover: its stream is its origin's
 (undecodable.origin.stream, the triggering event's; decision 14.160).
 
 A payload that does not decode (ANGZARR_REASON_PAYLOAD_UNDECODABLE: a stored
-event or snapshot, a command, a fact or an outbox entry) is a bug: another try
+event, a command, a fact or an outbox entry) is a bug: another try
 cannot make bytes decode. With no caller waiting it is dead-lettered at once. A
 build that reads the bytes, then the stream's next event or a replay, handles
 it.
@@ -134,9 +134,9 @@ why (decisions 14.78, 14.101 and 14.107).
   a handler's bug.
 - A payload that does not decode records
   `ANGZARR_REASON_PAYLOAD_UNDECODABLE`, its `kind` what the payload is
-  (`event`, `snapshot`, `command` or `fact`), at once, retry_count 0,
+  (`event`, `command` or `fact`), at once, retry_count 0,
   whatever the payload arm: rejected_events for an event handler's
-  input or the state it loads, and undecodable for an outbox entry (`kind` the
+  input or a stored event it loads, and undecodable for an outbox entry (`kind` the
   entry's, `command` or `fact`). A fact its destination cannot decode is its
   sender's bad output: the sender's trigger is dead-lettered as
   rejected_events under this key, never the fact as rejected_fact (decision

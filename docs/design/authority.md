@@ -73,7 +73,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | Events | the coordinator appends an answer's events, wrapped as pages, at the head it loaded | pipeline.md §4; handler-contract.md §7 |
-| Snapshots | the coordinator, by the storage policy configured per aggregate or process manager, one that is due committing in the step's one write (decision 14.183); business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
+| Snapshots | the coordinator, by the storage policy configured per aggregate or process manager, one that is due committing in the step's one write, or left out and logged if it fails; business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
 | State cache | the coordinator, bounded by its host's byte budget | pipeline.md §4 |
 | Positions and waiting marks | the coordinator's position store, written once a handler's outputs are taken, or after a projector's answer | event-receivers.md §1 |
 | A message outbox, where the host composes one | the coordinator stores each output, addressed and stamped, in the step's one write; the bus sends and clears it | policies.md §5 |

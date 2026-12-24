@@ -43,13 +43,12 @@ delivery to that stream, subject to the validity checks (§3).
 
 A snapshot that is due commits in the same write as the step's events,
 and a process manager's outputs and position with them; there is no
-separate snapshot write (decision 14.183). One that cannot be written
-fails the step, which lands nothing, as when any write is refused
-([health.md](health.md) §5), though the snapshot itself could be rebuilt
-from the events. One refused for its size is the component's bug, fatal
-and not retried (decision 14.189): an event handler's step follows its
-failure setting, and every later step of the stream that has one due fails
-the same, until the storage policy or the state changes. So a step costs one commit, and a slower writer, losing
+separate snapshot write (decision 14.183). One that cannot be made
+or saved, for its size or any reason of its own, never fails the step: the
+write lands without it, still one write, and the failure is logged. The
+snapshot stored before stays, and is still right. The new one stays due, so
+the next step tries it again, and logs it again if it fails. A store that
+cannot be written fails the step as ever ([health.md](health.md) §5). A step costs one commit, and a slower writer, losing
 the race at its append, never replaces a newer snapshot with an older one.
 
 The coordinator decides when to write one; the client library never does. A
@@ -81,6 +80,12 @@ compatibility and never checks or refuses a delivered snapshot. A
 state-schema change or a rules change therefore never needs a snapshot
 migration: the next load replays, and the next snapshot is written under
 the current rules version.
+
+One whose content does not decode is not used either. The coordinator cannot
+see that, the business process does, and answers DATA_LOSS
+`ANGZARR_REASON_PAYLOAD_UNDECODABLE` of kind `snapshot`: the coordinator logs
+it and gives the message again, with no snapshot and every page from sequence
+0. The next snapshot that is due replaces it.
 
 ## 4. Any other version drops a snapshot
 
