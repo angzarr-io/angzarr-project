@@ -102,8 +102,8 @@ status alone decides an error's class, one of four (decision 14.37):
               14.160).
               Never retried by the step that met it; alerted, and an
               event handler's dead-lettered, at once. An event that does not
-              decode is a handler's failure like any other, held under its
-              failure setting (decision 14.197).
+              decode is a handler's failure like any other
+              (BUS-STUCK-002).
   Bug, retryable: UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED
               (a handler's retryable bug picks one:
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
@@ -113,8 +113,8 @@ status alone decides an error's class, one of four (decision 14.37):
               factor and the count are configuration; a count of 0
               retries nothing). A client's message is not
               retried on its behalf (AGG-FAIL-001). An event handler's own
-              step, and a command or fact it sent, are tried again after a
-              longer delay, for as long as the host lets them (below). Every
+              step, and a command or fact it sent, are tried a few times
+              and then leave a letter (below). Every
               retryable failure carries a key
               ([reason-keys.md](reason-keys.md) §7; decision 14.51), so
               whoever gives up when the retries are spent reports it: the dead
@@ -135,26 +135,23 @@ A fact is not dropped (decision 14.120): whatever the status, the fact
 was not recorded, and its sender retries. A client's fact is the
 client's to hold: the coordinator logs the failure and keeps nothing.
 
-**An event handler's commands and facts are sent until they are answered**
-(decision 14.195). The bus that carries them never gives up by itself: a
-message its destination has not answered, or could not take for a cause
-that may pass, is sent again under the same id, after a delay that grows
-with exponential backoff and jitter to at most 120 seconds, the one
-backoff curve of [bus-interface.md](bus-interface.md) §2.2. What waits
-meanwhile is the composition's: sent directly, the event that caused it;
-through a message outbox, the later messages to the same destination
-stream ([policies.md](policies.md) §5). The alerts are BUS-STUCK-003's, and
-the handler is DEGRADED until the wait ends
-([bus-interface.md](bus-interface.md) §2.3).
+**An event handler's command or fact that cannot be delivered leaves a
+letter.** The bus that carries it sends a message its destination has not
+answered, or could not take for a cause that may pass, again under the same id,
+a few times with short pauses, and then leaves a letter and alerts
+(BUS-STUCK-002). Nothing sends it again by itself: the stream's next event, or
+an operator, does. What stays behind meanwhile is the composition's: sent
+directly, the event that caused it; through a message outbox, the later
+messages to the same destination stream ([policies.md](policies.md) §5).
 
 ```text
   May pass, so it     the destination cannot be reached (UNAVAILABLE,
-  is sent again       DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
-                      other retryable statuses); a lost race at the race re-run cap
-                      (§4).
+  is tried a few      DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
+                      other retryable statuses); a lost race at the race
+                      re-run cap (§4); then a letter.
   The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
-  bug                 the message's own badness below: not sent again;
-                      its letter waits for a person (BUS-STUCK-002).
+  bug                 the message's own badness below: not sent again,
+                      but a letter at once (BUS-STUCK-002).
   An answer, final    applied or duplicate; refused, or the target moved
                       (policies.md §3).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
@@ -163,8 +160,7 @@ the handler is DEGRADED until the wait ends
                       skipped, neither sent again nor dead-lettered; a
                       command is dead-lettered with that key
                       (rejected_command) and alerted. It holds nothing
-                      up: the sender goes on, whatever its failure
-                      setting.
+                      up: the sender goes on.
   The sender's bug    malformed, of a type no handler takes, not
                       decodable, or any other status of the caller's
                       class: never sent again (below).
@@ -175,9 +171,9 @@ the handler is DEGRADED until the wait ends
 meets a bug of the destination's like any other.
 
 **What angzarr does not mend is operations' to act on.** angzarr heals
-what it can: it sends again, waits, catches up and carries on. A bug, a
-destination that stays unreachable, or anything past a retry limit
-is an error, reported by an alert, a letter, a log and the readiness
+what it can: it tries a few times, and catches a stream up at its next event.
+A bug, or a destination that stays unreachable, is an error, reported by an
+alert, a letter, a log and the readiness
 ([bus-interface.md](bus-interface.md) §2.3). The systems and people who
 watch those react, and may take steps angzarr does not (page someone,
 restart or replace a service). Monitoring them is part of running
@@ -191,17 +187,15 @@ ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is never dead-lettered
 itself, and never sent again: the same bytes would fail the same way. The
 handler that sent it produced bad output: its step fails as the handler's bug,
 and its trigger is dead-lettered as rejected_events with the destination's
-reason and alerted, and held under the handler's failure setting
-(on_handler_failure; the owner's ruling Q9, reframed; decision 14.197; C-0992,
-C-1167).
+reason and alerted (C-0992, C-1167).
 
 Whose failure an output's is decides what its sender does. The sender's
-own failures, which follow its failure setting: a status of the caller's
+own failures: a status of the caller's
 class (INVALID_ARGUMENT, FAILED_PRECONDITION, NOT_FOUND, ALREADY_EXISTS,
 OUT_OF_RANGE, PERMISSION_DENIED) but the three keys above, and
 ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, ANGZARR_REASON_NO_FACT_HANDLER,
 ANGZARR_REASON_PAYLOAD_UNDECODABLE and ANGZARR_REASON_NOT_ITS_STREAM.
-Everything else is the destination's, and waits as above.
+Everything else is the destination's, as above.
 
 None of these statuses reaches an event handler's HandleRefusal, which
 receives refusals, and the one status that says the target has moved.
@@ -210,7 +204,8 @@ The retryable statuses are not interchangeable: UNAVAILABLE means resend;
 DEADLINE_EXCEEDED means resend only if the call is idempotent (an input is, by
 its id); RESOURCE_EXHAUSTED means wait longer before resending; and ABORTED,
 the coordinator's, means re-read and re-decide. An event handler's own step
-that fails as a bug is dead-lettered, and its stream waits (BUS-STUCK-001).
+that fails as a bug is dead-lettered, and the handler is given no later event of
+that stream first (BUS-STUCK-001).
 
 ## 4. The race re-run cap
 
@@ -228,8 +223,8 @@ delivery mode (decision 14.120):
     ABORTED ANGZARR_REASON_RETRY_CAP_EXHAUSTED (args stream, attempts,
     cap), a transient race the caller re-reads and resends; its input
     is not dead-lettered: the caller holds it;
-  - a command or fact an event handler sent is sent again after a delay,
-    a cause that may pass (§3; decision 14.195).
+  - a command or fact an event handler sent has met a cause that may
+    pass: it is sent again a few times, and then leaves a letter (§3).
 ```
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).
@@ -333,9 +328,8 @@ once. A handler whose position is already past them was handed them by
 another delivery: it is handed nothing, and what it answered for them then
 is its result (C-1531). A command sent again finds a handler that handled the
 events for an earlier call: the answer says that it had, without its result,
-which is not kept. One that cannot be handed them now, its stream parked or
-suspended, is not waited for: its error is given at once, nothing handed
-(C-1458).
+which is not kept. One that cannot be handed them now, suspended there or
+away, is not waited for: its error is given at once, nothing handed (C-1458).
 
 A synchronous call goes before the handler's waiting streams (decision
 14.205). It takes the handler's next free instance, whatever other streams
@@ -355,7 +349,8 @@ retries, and the coordinator logs the failure; nothing is dead-lettered
 RecordSync. As Record, and waits for the named handlers as HandleSync
 does.
 
-A named handler that fails, is stuck or takes too long gives its error, beside
+A named handler that fails, on an earlier event of the stream too, or takes too
+long gives its error, beside
 the results of the others, and what was recorded stands (BUS-CALL-002). The
 caller waits one time for the whole call. That time also ends the wait on an
 exchange with the same stream that never stops; the exchange itself goes on

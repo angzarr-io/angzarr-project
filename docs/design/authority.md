@@ -83,10 +83,9 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | Delivery | the coordinator: one delivery path for every event handler, the books it forms | event-receivers.md §2 and §2.1 |
-| Retries | the bus, for as long as the handler's host lets it, by default without end; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
+| Retries | the bus, a few times, as many as the host sets for the application; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
 | Whether outputs are sent directly or through a message outbox, and whether publishing goes through one | the host, by composition | bus-interface.md §5 and §8 |
-| The failure setting (PARK, HALT) | configuration of the handler in its runtime, never a wire field | bus-interface.md §6; event-receivers.md §3 |
-| Dead letters | the coordinator letters a failure and alerts, and its part ends there; an operator replays or deletes | dead-letters.md §1 and §4; dlq-admin.md §4 and §5 |
+| Dead letters | the coordinator letters a failure and alerts, and its part ends there; an operator replays, skips or deletes | dead-letters.md §1 and §4; dlq-admin.md §4 and §5 |
 | Suspension | an operator | bus-interface.md §6.1 |
 
 ## 6. Concurrency

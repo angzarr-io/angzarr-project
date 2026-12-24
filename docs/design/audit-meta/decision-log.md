@@ -12081,3 +12081,22 @@ sequence), 14.107, 14.129, 14.142, 14.144 and 14.152; amends 14.65, 14.174,
   `EditionAdminService` but for `EndStream`, which goes to
   `StreamAdminService`, and the keys `ANGZARR_REASON_EDITION_NOT_FORKED` and
   `ANGZARR_REASON_PURGE_EDITIONS_EXIST`.
+
+**14.213 A letter after a few tries, and an orderly stop that saves what is
+left.** The owner's rulings, 2026-12-23 and 24. Overtakes 14.176, 14.195 and
+14.197, and what 14.163, 14.199, 14.208 and 14.209 say of parked, halted, held
+and waiting streams.
+- "bug responses should dlq immediately (no retry) and probable transients (the
+  common case) should retry a few times and then dql"; "letter and the stream
+  moves. the next event on stream will force a catch up for that root".
+- Nothing is tried by itself after the letter. The handler's position stays
+  before the failed event, which the stream's next event, a replay or a
+  catch-up brings first. Only a skip passes it.
+- A letter whose event the handler has passed is flagged, for an operator to
+  delete.
+- An orderly stop saves which streams are left, in process and over gRPC; the
+  next start goes on with them, and warns where the last stop saved nothing. A
+  broker is durable and needs none of it.
+- Cost, accepted: a stream that gets no further event stays behind until an
+  operator acts, and what a crash cuts off is not listed.
+- Consequences in the spec: rules BUS-STUCK-001 to -003.

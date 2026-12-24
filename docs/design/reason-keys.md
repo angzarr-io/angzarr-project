@@ -151,7 +151,7 @@ its args `cause.<arg>`, and `cause.status` the original status's name
 
 A handler panicked. Travels only as
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR's cause, under UNAVAILABLE: a
-transient, tried again (C-0786).
+transient (C-0786).
 
 ### 8.3 `ANGZARR_REASON_FOLD_FAILED`
 
@@ -175,13 +175,10 @@ coordinator for a stored event, a snapshot or a message outbox's entry it
 reads. The key is named for what failed, never for where the payload sat.
 Class: by its status, DATA_LOSS, bug, fatal, for every kind: never retried by
 itself, since the same bytes fail the same way. An event handed to a handler
-is its failure like any other, held under its failure setting
-(`docs/design/command-handling.md` §3; decision 14.197): under PARK its letter
-parks the stream, under HALT it halts the handler, and a build that reads the
-bytes and a replay clear it. A command no caller waits for is dead-lettered
-with it. A command or fact its destination answers it is the message's own
-badness, its sender's bug, as a malformed one is, its trigger under the
-sender's failure setting (command-handling.md §3). A message outbox's entry is
+is its failure like any other, and leaves a letter at once; a build that reads
+the bytes and a replay mend it (BUS-STUCK-002). A command no caller waits for is dead-lettered with it. A command or fact its destination answers it is the message's own
+badness, its sender's bug, as a malformed one is, and its trigger is
+dead-lettered (command-handling.md §3). A message outbox's entry is
 dead-lettered as `undecodable` and cleared, and its replay is refused under
 this key ([dead-letters.md](dead-letters.md) §2 and §7).
 
@@ -342,9 +339,8 @@ The race re-run cap, whose rules are `docs/design/command-handling.md` §4: ever
 What happens at the cap follows the delivery mode (decision 14.120): a waiting
 caller (Handle, HandleSync, Record, RecordSync) is answered this key and its
 input is not dead-lettered, since the caller holds it; a
-command or fact an event handler sent is sent again after a delay, for as long
-as its host lets it, and dead-lettered with this key only at a time limit its
-host set (decision 14.195). The key is for write races only: a retryable bug
+command or fact an event handler sent is sent again a few times, and then
+dead-lettered with this key. The key is for write races only: a retryable bug
 dead-lettered at its cap records its own key, as last answered. The race
 re-run cap is at least 1 (decision 14.84).
 
@@ -369,8 +365,7 @@ its process is not running, the connection or the transport failed, or the
 call timed out before an answer (`cause`, the transport's failure, a
 third-party library's text as `cause.ext_err_txt`). Nothing ran and nothing
 was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
-backoff and jitter. Where the retries end (an event handler's time limit,
-[command-handling.md](command-handling.md) §3) the input is dead-lettered with
+backoff and jitter. Where an event handler's few tries end ([command-handling.md](command-handling.md) §3) the input is dead-lettered with
 this key and its args, as last answered, as its AngzarrDeadLetter.reason
 (transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
 for write races only (decision 14.48, amended), and alerted. A business
@@ -502,8 +497,7 @@ decision committed, and a handler of any kind that the call named
 the handler's failure, its key and args;
 `ANGZARR_REASON_HANDLER_UNAVAILABLE` where it had not answered in the time the
 coordinator waits), or could not be handed them, its
-stream parked or suspended (`cause` the parking
-letter's key, or empty for a suspension). The decision stays committed. Bug,
+stream suspended (`cause` empty) or its business process away. The decision stays committed. Bug,
 retryable (decision 14.37): a command sent again under the same id is not run
 again, and waits for a handler still to handle its events (C-0811). Never a dead letter's reason: a caller waits, and
 nothing is undone. It stands beside the results of the other handlers
@@ -575,16 +569,15 @@ handler's command is dead-lettered with it as its reason; an event handler's
 fact so answered is logged and skipped, neither retried nor dead-lettered: a
 ruled exception ([command-handling.md](command-handling.md) §3). A process
 manager's trigger whose own root it ended is dead-lettered as rejected_events
-with it, the PM's failure setting following
-([process-managers.md](process-managers.md) §3; decision 14.177).
+with it ([process-managers.md](process-managers.md) §3; decision 14.177).
 
 ### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
 
-An event handler (`component`, a policy, a process manager or a reactor) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and each of its own events names its cause in that book too (Accepted.causes, one per event; decision 14.174): a cause unset or not in the book, or causes not one per event, is this key; an aggregate, handed no book, answering any cause is this key as well. For causes not one per event `sequence` is empty, there being no one page to name; for an aggregate `stream` and `sequence` both are. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position follows its failure setting (on_handler_failure; decision 14.163). For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
+An event handler (`component`, a policy, a process manager or a reactor) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. A process manager's book is the trigger its recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), and each of its own events names its cause in that book too (Accepted.causes, one per event; decision 14.174): a cause unset or not in the book, or causes not one per event, is this key; an aggregate, handed no book, answering any cause is this key as well. For causes not one per event `sequence` is empty, there being no one page to name; for an aggregate `stream` and `sequence` both are. INTERNAL, fatal: nothing is appended, nothing is sent, the book is dead-lettered and alerted, and the handler's position stays before it. For a refusal callback the causes are checked against the trigger's book, the one the request hands, but the dead letter carries the whole request (rejected_refusal; decision 14.151).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
-A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's trigger is dead-lettered as rejected_events, alerted, its position following its failure setting (on_handler_failure; decision 14.163).
+A component (`component`) answered an input (`input_type`: a command, a fact, or the event that triggered a process manager) with an event (`event_type`) that the input's emits does not list, or, for a process manager, that is not one of its own events (decision 14.146): a bug. INTERNAL, fatal. The coordinator checks every answer against the registered descriptor, after the answer's rules version (§10.11), and nothing of the answer is recorded or sent. It takes the component's fatal-bug path, as ANGZARR_REASON_UNDECLARED_REFUSAL and ANGZARR_REASON_UNDECLARED_OUTPUT do: a waiting caller is answered it, an input nobody waits for is dead-lettered with it and alerted, and a process manager's trigger is dead-lettered as rejected_events, alerted, its position staying before it.
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
@@ -628,9 +621,8 @@ full. A component's coordinator holds a bounded number of calls waiting to
 start, and a call that finds no room is answered at once, never queued and
 never blocked. Nothing ran and nothing was written. UNAVAILABLE, bug,
 retryable (decision 14.37): the caller resends under its retry cap with
-backoff and jitter. Where its retries end, a command, or an event handler's
-command or fact at its host's time limit
-([command-handling.md](command-handling.md) §3), is dead-lettered with this
+backoff and jitter. Where its few tries end, an event handler's
+command or fact ([command-handling.md](command-handling.md) §3) is dead-lettered with this
 key and its args, as last answered (decision 14.51), never
 ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only, and
 alerted. The embedded runtime answers it from a component task's inbox; a
@@ -948,8 +940,7 @@ corrupt filesystem): its content is not what it wrote
 ([health.md](health.md) §5). DATA_LOSS, a fatal bug: no resend mends it,
 an operator repairs or restores the store. Found while running, the
 runtime reports `RUNTIME_CONDITION_STORE_DAMAGED`, readiness NOT_SERVING,
-and alerts, its liveness still SERVING; a delivery that met it is held as any store failure inside
-a delivery is, never dead-lettered for it. Found at open, the open
+and alerts, its liveness still SERVING; a delivery that met it ends there, never dead-lettered for it. Found at open, the open
 refuses it and the runtime never starts. One event that does not decode
 is not this: it is that event's `StoreError::Unreadable`
 (ANGZARR_REASON_PAYLOAD_UNDECODABLE, §8.5). Never a dead letter's
@@ -1011,8 +1002,7 @@ position on `stream` that cannot be resequenced
 ([event-receivers.md](event-receivers.md) §4.1): `check` is "projector"
 (a projector that does not declare accepts_resequenced), the one value
 there is: a purge erases the letters about its stream, so none is left to
-replay. A stream parked by another letter
-fails nothing: the replay is held PENDING (§4.2 there). FAILED_PRECONDITION:
+replay. FAILED_PRECONDITION:
 the replay is recorded FAILED with it as its why, nothing is delivered,
 and the letter stays. Never a dead letter's reason. Decision 14.168.
 
@@ -1023,8 +1013,7 @@ ProjectorDecl.keeps_position) did not answer where it is, at its start or at
 any later ask (ProjectorService.Positions or ListPositions;
 [projectors.md](projectors.md) §7): it cannot open its store, or its query
 failed, its own failure the `cause`. UNAVAILABLE: nothing is handed to it
-until it answers, and its streams are held, reported DEGRADED with the key;
-the miss is never read as "never seen", so it never starts from 0 silently.
+until it answers, with an alert for each failed ask; the miss is never read as "never seen", so it never starts from 0 silently.
 Asked again after the retry policy's delay. Never a dead letter's reason: no
 event failed. Decision 14.172.
 
@@ -1118,7 +1107,7 @@ StateDescriptor.type_name) answered React or HandleRefusal for a trigger of
 `stream` with its state unset ([reactors.md](reactors.md) §6; decision
 14.181). INTERNAL, fatal: the reactor's bug. The whole answer is refused:
 nothing is sent or stored, the state it was handed stands, and the trigger is
-dead-lettered and follows the reactor's failure setting. An empty state
+dead-lettered. An empty state
 message is not unset: it is how a reactor clears its state. Not
 ANGZARR_REASON_STATE_TYPE_MISMATCH (§10.17), because there is no state whose
 type could differ. C-1410.
@@ -1132,8 +1121,7 @@ coordinator, or it does not decode as it, found by its router (`ext_err_txt`,
 the protobuf library's text; empty when the type is what differs)
 ([reactors.md](reactors.md) §6; decision 14.181). INTERNAL, fatal: the
 reactor's failure, since it must read what its older releases wrote or ship an
-upcaster for it. No effect is run, and the trigger is dead-lettered and
-follows the reactor's failure setting. Not ANGZARR_REASON_PAYLOAD_UNDECODABLE
+upcaster for it. No effect is run, and the trigger is dead-lettered. Not ANGZARR_REASON_PAYLOAD_UNDECODABLE
 (§8.5), which names an input that does not decode: here the trigger is sound,
 and the kept state is what fails. C-1439.
 
@@ -1148,9 +1136,9 @@ A step's write to `stream` that is larger than the store takes, made of what a
 component (`component`) answered; `cause` is the store's own code
 ([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
 write is refused every time, so it is never retried and nothing of it lands.
-An event handler's follows its failure setting, its letter carrying this key;
-an aggregate's is answered to its caller; a message an event handler sent is
-sent again, as after any bug of the destination's
+An event handler's leaves a letter at once, carrying this key;
+an aggregate's is answered to its caller; a message an event handler sent leaves
+its sender's letter at once, as after any bug of the destination's
 ([command-handling.md](command-handling.md) §3; decision 14.207). Not
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component answered: what
 it answered is what is refused. C-0965.
@@ -1270,9 +1258,7 @@ reason: a query server queues nothing. (Decision 14.51.)
 A claim-checked payload (PayloadReference, at `uri`) the coordinator could
 not retrieve from its payload store (`cause`, the store's failure, a
 third-party library's text as `cause.ext_err_txt`). Bug, retryable
-(decision 14.37): retried with backoff and jitter until it is retrieved,
-alerted at every try that fails once the few quick ones are spent
-(BUS-STUCK-002). (Decision 14.51.)
+(decision 14.37): tried a few times, and then left as a letter (BUS-STUCK-002). (Decision 14.51.)
 
 ### 12.4 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 

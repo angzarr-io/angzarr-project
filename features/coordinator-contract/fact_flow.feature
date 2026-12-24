@@ -38,7 +38,8 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     meet every client, and a person must hear of it even if none of them says
     so. A write that broke off may have been recorded all the same: only the
     same id makes it safe to send again (C-1125). Every failure is logged
-    (AGG-RECORD-002). Damage to the store is alerted whoever finds it (C-1192). A handler's message: BUS-STUCK-002 and -003.
+    (AGG-RECORD-002). Damage to the store is alerted whoever finds it (C-1192). A handler's message:
+    BUS-STUCK-002.
 
   @C-1069
   Scenario Outline: A malformed message is answered as its sender's mistake

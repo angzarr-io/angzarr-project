@@ -196,7 +196,7 @@ A PM tracks the replies to the steps it starts by handling the events its destin
 
 A destination that **refuses** a PM's command records nothing, and answers a **typed refusal** of its own aggregate (e.g. the wallet's `InsufficientFunds { available, requested }`; every refusal is typed, decision 14.95). The refusal comes back to the PM's refusal callback, recorded by its coordinator as the fact `RecordRefusal`, with the event that caused the command, the command as sent, the refusal and the instance's state. It answers as it does for an event: its own events, its state and its outputs. A command that stated the sequence it expected, and found another, comes back the same way, as "the target has moved" (decision 14.196). It never writes a fact to its own stream.
 
-There is no compensation or notification channel. Undoing a step is the PM's own decision, sent as any output; as a fact it is never refused. A PM's command that its destination does not answer, or fails through its own bug, is sent again until it is answered, or dead-lettered at a time limit the host set; one its destination rejects as malformed, or of a type it does not take, is the PM's own bug, and its trigger follows the PM's failure setting (decision 14.195).
+There is no compensation or notification channel. Undoing a step is the PM's own decision, sent as any output; as a fact it is never refused. A PM's command that its destination does not answer, or fails through its own bug, is dead-lettered, at once for the bug and after a few tries otherwise; one its destination rejects as malformed, or of a type it does not take, is the PM's own bug, and its trigger is dead-lettered.
 
 ---
 

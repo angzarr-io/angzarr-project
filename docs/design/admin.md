@@ -303,10 +303,9 @@ one: a host that exposes an operation to people (a console of its own,
 or the transport's admin services served on a listener of its own,
 decisions 14.132 and 14.162) authenticates and authorizes them itself.
 
-**An event handler's dead letters.** The replay of a letter is handed to the
-handler its `source_component` names by the bus that feeds it, as an event is,
-under the same failure setting and the same park, halt and suspension rules
-([dlq-admin.md](dlq-admin.md) §4). A replay is recorded FAILED
+**An event handler's dead letters.** The replay of a letter puts its
+event back on the bus that feeds the handler its `source_component` names, where
+it goes as any event does ([dlq-admin.md](dlq-admin.md) §4). A replay is recorded FAILED
 `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` only when the application runs
 no component of that name and kind. (Whether a replay of an event the handler
 already handled is delivered again is the coordinator's rule for every event

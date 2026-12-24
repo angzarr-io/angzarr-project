@@ -77,9 +77,7 @@ name `NOT_FOUND`, or `UNIMPLEMENTED` (no health service), is a child that
 breaks this protocol, not one still starting: its start fails at once
 (`EMBEDDED_REASON_CHILD_NOT_SERVING`, section 7). Health never says
 whether the child's component is current: that is its second status,
-`ComponentReadiness`, the set of its conditions (DEGRADED, HALTED, SUSPENDED,
-UNDELIVERED; empty is no condition; [bus-interface.md](bus-interface.md)
-§2.3; decisions 14.159 and 14.166), and a component is `SERVING` whatever its
+`ComponentReadiness` ([bus-interface.md](bus-interface.md) §2.3), and a component is `SERVING` whatever its
 conditions.
 
 ## 3. Stdout and stderr

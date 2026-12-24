@@ -113,8 +113,8 @@ with its payload unset and a ClaimCheck naming it in its place; the
 receiving side resolves every claim check back into its page's payload
 (and checks its content_hash) before anything else sees the book. A
 payload that cannot be retrieved is a failure that may pass
-(DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE): it is tried again until it is
-retrieved (BUS-STUCK-002).
+(DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE): it is tried a few times, and then
+leaves a letter (BUS-STUCK-002).
 
 A PayloadReference (the claim check pattern's reference to an externally
 stored payload) is carried only by a bus envelope, never by a persisted

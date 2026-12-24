@@ -61,18 +61,17 @@ each under a name of its own.
   to it ([admin.md](admin.md) §2.7; decision 14.167). Whether the admin
   application holds a component's admin registration is its lease's,
   never a status (§2.4 there).
-- **Per component, `ComponentReadiness`, which never drains.** DEGRADED,
-  UNDELIVERED, HALTED, SUSPENDED and DISCONNECTED are one component's
-  conditions ([bus-interface.md](bus-interface.md) §2.3) and touch no status:
-  one handler halted must not stop the runtime's commands, and a handler
+- **Per component, `ComponentReadiness`, which never drains.** Its letters,
+  and whether it is suspended or disconnected, are one component's
+  ([bus-interface.md](bus-interface.md) §2.3) and touch no status: one handler's
+  failure must not stop the runtime's commands, and a handler
   catching a stream up, or whose serve is rejoining (§6), is serving. No
   status and no condition says a handler is caught up: a probe is
   constant-cost and never consults the read service, and a host that wants to
   know runs the coordinator's diagnostic, or a triggered catch-up, itself
   ([readiness-admin.md](readiness-admin.md) §5 and §6; decision 14.166). A
   host or console that wants one of them to page someone reads
-  `ComponentReadiness`; a halted handler is also a metric (§7), since no
-  probe shows it.
+  `ComponentReadiness`.
 
 ## 2. The names, and the deployer's rules
 
@@ -319,11 +318,9 @@ documentation.
   whole (§4).
 - **Oversized, the component's bug** (decisions 14.189 and 14.200). The same
   write is refused for its size every time, so it is never retried: the step
-  fails, fatal, and lands nothing. An event handler's follows its failure
-  setting ([bus-interface.md](bus-interface.md) §6); an aggregate's is
+  fails, fatal, and lands nothing. An event handler's leaves a letter at once; an aggregate's is
   answered to its caller as the handler's bug, or dead-lettered where no
-  caller waits for a client's command; a message an event handler sent is
-  sent again, its sender's stream waiting
+  caller waits for a client's command; a message an event handler sent leaves a letter at once, its sender's
   ([command-handling.md](command-handling.md) §3; decision 14.207). Never the store's failure: it sets no condition of the runtime, and
   stops no other write. Every store tells it apart from its other failures;
   the key names the component, the stream and the store's own cause.
@@ -331,8 +328,7 @@ documentation.
   repairs or restores the store. Found at open, the open refuses it and
   the runtime never reports ready. Found while running, a call that met
   it is answered DATA_LOSS `ANGZARR_REASON_STORE_DAMAGED`; a delivery
-  that met it is held, as any store failure inside a delivery is, never
-  dead-lettered for it (the damage is the store's, not the handler's);
+  that met it ends there, never dead-lettered for it (the damage is the store's, not the handler's);
   and the runtime sets STORE_DAMAGED and alerts. Readiness, not
   liveness: a restart mends no damage. One event that does not decode is
   not damage: it stays `Unreadable`, that event's bug (decision 14.160).
@@ -374,17 +370,7 @@ Meanwhile:
   callback, as an error log, and counted in the metric
   `angzarr.serve_failed` (attributes `subscription` and `reason`).
 
-## 7. A halted handler is a metric
-
-A handler halted under its failure setting (bus-interface.md §6) is
-alerted when it halts, and no probe shows it afterwards: it touches no
-status (§1). So the runtime also keeps the gauge `angzarr.handler_halted`
-(attribute `component`), 1 while the handler is halted and 0 otherwise,
-for an alert rule to fire on a halt that lasts. The halt is read from the
-handler's park marks (bus-interface.md §6; decision 14.176), so the
-gauge is set from them at each park, each release and each start.
-
-## 8. Children
+## 7. Children
 
 A host supervises a child by its named statuses, never by `""`
 ([child-protocol.md](child-protocol.md) §2 and §8): the child's

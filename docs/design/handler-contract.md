@@ -207,9 +207,8 @@ no status shows them.
 
 A status answered to Record is not a refusal: the fact was not recorded. Its
 sender retries, and the coordinator logs the failure (decision 14.120). A fact
-is dead-lettered only when an event handler sent it and it was not recorded
-within a time limit its host set; with none, the default, it is sent until it
-is recorded ([command-handling.md](command-handling.md) §3; decision 14.195).
+is dead-lettered only when an event handler sent it: at once for a bug, after a
+few tries for what may pass ([command-handling.md](command-handling.md) §3).
 
 ## 7. What the coordinator builds from an answer
 

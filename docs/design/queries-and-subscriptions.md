@@ -162,8 +162,7 @@ sent a book of the stream's cover and `next_sequence`, one past the last event
 it stands for, with no pages, and the connection stays: that one stream has
 more than can be shown, and every other goes on. Every subscriber accepts such
 a book. An event receiver takes it as word of the event, reads the stream from
-its position, and is held on that stream alone by the read's failure
-([bus-interface.md](bus-interface.md) §16.10). A store that cannot be read at
+its position, and fails on that stream alone if the read fails ([bus-interface.md](bus-interface.md) §16.10). A store that cannot be read at
 all ends the call.
 
 **A purge** is told as it commits, as any event is, at the sequence it took
