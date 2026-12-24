@@ -52,9 +52,9 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
     The first cause is often the one to repair, and the latest shows whether
     a repair helped. Nothing groups or holds back an alert: monitoring does
-    that. How often counts every try. Nobody has to clear the DLQ, and nobody
-    can: that it leaves however it was handled is shown by C-1159 and C-1726,
-    and that it goes with its stream by C-1347.
+    that. How often counts every try. angzarr itself takes one off when it is
+    handled, by whatever way (C-1159, C-1726), or its stream is deleted
+    (C-1347).
 
   @C-0802
   Scenario Outline: A dead letter holds exactly what failed

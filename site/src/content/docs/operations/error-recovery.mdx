@@ -137,7 +137,7 @@ What an event handler fails on goes on the dead letter queue of the bus and stay
 
 ### Putting dead letters back
 
-An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given the event once more, in order with all else that it missed on that stream, and the operator is told of each: handled, failed again and why, or suspended. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled; nobody deletes one or has an event skipped.
+An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given the event once more, in order with all else that it missed on that stream, and the operator is told of each: handled, failed again and why, or suspended. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled. angzarr has no call to discard one, and never skips an event.
 
 A platform may have the dead letters of failures that can pass put back by age. It is off unless the platform sets it.
 

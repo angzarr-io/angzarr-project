@@ -108,8 +108,11 @@ dead letter of a delete leaves once the delete is done.
 
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 
-Nobody deletes a dead letter by hand, or has a handler skip an event. One whose
-handler no longer runs stays until its stream is deleted.
+angzarr itself removes a dead letter in these two cases only, and has no call to
+discard one; the tools of whatever holds a DLQ, a broker's for example, may. Do not
+discard one before a release copes with what it holds. The event is still in the
+store, and its stream still waits: the stream's next event has the failed one
+given first. angzarr never skips an event for a handler.
 
 ## 6. Listing
 
