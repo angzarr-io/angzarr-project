@@ -993,7 +993,7 @@ is a component like any other. A call into the runtime (a command, a fact)
 returns with its own events stored and its reactions unfinished, in every
 configuration, so an application behaves in one process as it does
 distributed. A caller that needs to know what followed waits for it by
-name: HandleSync's projections (command-handling.md §1), the correlation's
+name: HandleSync's named handlers (command-handling.md §1), the correlation's
 events, or the read model.
 
 Not a second way of running, the reactions inside the caller's call,

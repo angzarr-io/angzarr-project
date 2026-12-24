@@ -20,10 +20,11 @@ choice, never part of the input: one RPC per mode (decision 14.121).
                          Projectors and reactions run asynchronously.
   HandleAsync  ASYNC     Validate a command, assign ids, enqueue and
                          return. Nothing about the decision comes back.
-  HandleSync   SIMPLE    As Handle, and also waits for the projectors the
-                         call names; their results come back with it.
+  HandleSync   SIMPLE    As Handle, and also waits for the handlers the
+                         call names; the result or error of each comes
+                         back with it.
   Record       DECISION  Record a fact; answers the persisted events.
-  RecordSync   SIMPLE    As Record, and waits for the named projectors.
+  RecordSync   SIMPLE    As Record, and waits for the named handlers.
 ```
 
 A fact has no asynchronous form: its sender retries, so it must learn the
@@ -32,21 +33,22 @@ outcome.
 Each RPC has its one response, an OK answer whenever the business
 answered (decision 14.124): Handle a CommandResult (accepted: the events
 and the delivery, APPLIED or DUPLICATE; or refused: the typed refusal),
-HandleSync a CommandSyncResult (the same, the accepted arm with the
-projections), Record an Accepted, RecordSync an AcceptedSync. The sync
-forms take the input and the registered names of the projectors to wait
-for, a call-level choice (no projector carries a synchronous mode;
-decision 14.107). The list is required: an empty one is INVALID_ARGUMENT
+HandleSync a CommandSyncResult (the same, the accepted arm with a
+result or an error for each named handler), Record an Accepted, RecordSync an AcceptedSync. The sync
+forms take the input and the registered names of the handlers to wait
+for, of any kind, a call-level choice (no handler carries a synchronous
+mode). The list is required: an empty one is INVALID_ARGUMENT
 ANGZARR_REASON_SYNC_NO_PROJECTORS (a caller that waits for none calls
-Handle or Record), and a named projector not subscribed to the input's
+Handle or Record), and a named handler not subscribed to the input's
 aggregate is INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED,
-both before anything runs. There is no partial answer (BUS-CALL-002). A
-command sent again under the same id is answered with the events it recorded,
-delivery DUPLICATE. It waits for a projector still to handle them; the
-projection of one that has is unavailable (C-0811).
+both before anything runs. A named handler that fails does not fail the
+call: its error stands beside the others' results (BUS-CALL-002). A command
+sent again under the same id is answered with the events it recorded,
+delivery DUPLICATE. It waits for a named handler still to handle them; of one
+that has, the answer says so, without its result (C-0811).
 
-No mode waits for reactions. A call returns with its own events stored; event
-handlers run after that, on their own time (decision 14.198), and a caller
+No call waits for a handler it does not name. A call returns with its own
+events stored; those handlers run after that, on their own time (decision 14.198), and a caller
 that needs a reaction's result follows the correlation (§10) or reads what the
 reaction writes; the commands and facts they send are separate inputs with
 their own outcomes. Every mode publishes the persisted events downstream:
@@ -350,30 +352,46 @@ CorrelationFrom), subscribing before it sends the command, since a
 subscription is sent nothing from before it opened
 ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
 
-HandleSync (SIMPLE). As Handle, and also waits for the projectors the
-request names (each through its ProjectorCoordinatorService HandleSync) to
-project the persisted events; their results come back in the accepted
-arm's projections, one per named projector. A refused command waits for
-nothing. A name listed twice is waited for once.
+HandleSync (SIMPLE). As Handle, and also waits for the handlers the request
+names, of any kind, to handle the persisted events. The accepted arm holds
+one result or one error for each. A refused command waits for nothing. A name
+listed twice is waited for once. What each kind answers (C-1534):
 
-The events reach a named projector through the one delivery path
+- a projector: its projection after the last of the events, or what it
+  published;
+- a policy: the messages it decided to send;
+- a reactor: whether it acted or found it already done, and the messages it
+  decided to send;
+- a process manager: for each flow touched, the events it recorded and the
+  messages it decided to send.
+
+A handler with nothing to do answers an empty result: it has heard.
+
+The wait does not leave the stream (C-1535). A message to another stream is
+answered as decided; whether it arrives, or is refused there, the caller is not
+told. A message back to the same stream is waited for: its events or its
+refusal, and the named handlers of those events. A request that writes to
+several streams (a purge with its forks, a shred) is answered for each of them
+(C-1537).
+
+The events reach a named handler through the one delivery path
 ([event-receivers.md](event-receivers.md) §2; decision 14.188), never
-beside it: from the projector's position, what it had not yet handled of
+beside it: from the handler's position, what it had not yet handled of
 the stream handed first, in order, then the call's events, each handed
-once. A projector whose position is already past them was handed them by
+once. A handler whose position is already past them was handed them by
 another delivery: it is handed nothing, and what it answered for them then
-is in its Projection (C-1531). A command sent again finds a projector that
-handled the events for an earlier call: its projection is then unavailable,
-and its Projection has its next_sequence alone. One that cannot be handed them now, its stream parked or
-suspended, or itself halted, fails the call as one that failed does
-(below), nothing handed; the command stands.
+is its result (C-1531). A command sent again finds a handler that handled the
+events for an earlier call: the answer says that it had, without its result,
+which is not kept. One that cannot be handed them now, its stream parked or
+suspended, is not waited for: its error is given at once, nothing handed
+(C-1458).
 
-A synchronous call goes before the projector's waiting streams (decision
-14.205). It takes the projector's next free instance, whatever other streams
-wait for one, and its own stream is read from the projector's position and
+A synchronous call goes before the handler's waiting streams (decision
+14.205). It takes the handler's next free instance, whatever other streams
+wait for one, and its own stream is read from the handler's position and
 caught up there and then, the call's events last. That does whatever was
 waiting for the stream, so nothing of it is left in the line. Two bounds are
-unchanged: a stream is in the projector's hands once at a time, so a step
+unchanged: a stream is in the handler's hands once at a time, so a step
 already running on it finishes first, and no running step of another stream is
 cut short. The cost: calls that never stop coming keep the waiting streams
 waiting.
@@ -383,8 +401,11 @@ DUPLICATE. Any status means the fact was not recorded: its sender
 retries, and the coordinator logs the failure; nothing is dead-lettered
 (decision 14.120).
 
-RecordSync. As Record, and waits for the named projectors as HandleSync
+RecordSync. As Record, and waits for the named handlers as HandleSync
 does.
 
-A named projector that fails, is stuck or takes too long fails the call
-(BUS-CALL-002).
+A named handler that fails, is stuck or takes too long gives its error, beside
+the results of the others, and what was recorded stands (BUS-CALL-002). The
+caller waits one time for the whole call. That time also ends the wait on an
+exchange with the same stream that never stops; the exchange itself goes on
+(C-1536).

@@ -105,6 +105,7 @@ is the event (rejected_events), its reason the failure's key as last answered,
 its source_component the projector ([dead-letters.md](dead-letters.md) §2 and
 §4). A replay re-delivers it to this projector alone.
 
-A projector a caller waits for that fails fails that call (BUS-CALL-002) with
-ANGZARR_REASON_SYNC_PROJECTION_FAILED, which is never a dead letter's reason
-(decision 14.105; [command-handling.md](command-handling.md) §1).
+A projector a caller waits for that fails is reported to it beside the other
+handlers' results (BUS-CALL-002), as ANGZARR_REASON_SYNC_PROJECTION_FAILED,
+which is never a dead letter's reason (decision 14.105;
+[command-handling.md](command-handling.md) §1).

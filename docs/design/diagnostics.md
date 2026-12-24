@@ -230,9 +230,9 @@ answered or reported instead, each by decision:
   ANGZARR_REASON_EDITION_ENDED) is logged and skipped, neither retried
   nor dead-lettered: the edition is over
   ([command-handling.md](command-handling.md) §3);
-- a synchronous projector that fails after the decision commits fails
-  its caller's call, UNAVAILABLE ANGZARR_REASON_SYNC_PROJECTION_FAILED,
-  and the caller retries; the key is never a dead letter's reason
+- a handler that a caller waits for and that fails after the decision
+  commits is reported to the caller beside the others' results, UNAVAILABLE
+  ANGZARR_REASON_SYNC_PROJECTION_FAILED, and the caller may retry; the key is never a dead letter's reason
   (decision 14.105);
 - a publish of committed events that fails is retried a bounded number
   of times, then reported (an error log and the metric
