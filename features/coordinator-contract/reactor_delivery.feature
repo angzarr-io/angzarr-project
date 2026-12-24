@@ -76,17 +76,17 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     # The outside system has moved on since the letter.
     Given "ShipmentBooker" keeps an entry for each order: the carriers it has booked for it
     And "ShipmentBooker" failed on <input> of the order, which was dead-lettered
-    And "ShipmentBooker" has since handled later events of the order, its entry naming carrier "Heron"
+    And "ShipmentBooker" <since>, its entry naming carrier "Heron"
     When the operator replays the letter
     Then "ShipmentBooker" is asked for its verdict on it with the entry naming carrier "Heron", and answers DELIVER
     And its effect runs, and the entry it returns is its entry for the order
-    And its position on the order is unchanged
-    And the replay is recorded applied, with the warning that it ran out of order
+    And its position on the order <position>
+    And the replay is recorded applied, <warning>
 
     Examples:
-      | input                          |
-      | an event                       |
-      | a refusal of a command it sent |
+      | input                                                         | since                                      | position        | warning                                |
+      | an event                                                      | is stuck there, past the events before it  | passes the event | with no warning                       |
+      | a refusal of a command it sent through a message outbox       | has since handled later events of the order | is unchanged    | with the warning that it ran out of order |
 
   @HANDLER-ENTRY-001
   Rule: With each event, a projector or a reactor is given what it last kept for that one stream; a read model across several streams, of one aggregate or more, is the projector's own to keep
