@@ -151,9 +151,7 @@ the handler is DEGRADED until the wait ends
   May pass, so it     the destination cannot be reached (UNAVAILABLE,
   is sent again       DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
                       other retryable statuses); a lost race at the race re-run cap
-                      (§4); a stream not forked in the edition
-                      (ANGZARR_REASON_EDITION_NOT_FORKED), which may yet
-                      be.
+                      (§4).
   The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
   bug                 the message's own badness below: not sent again;
                       its letter waits for a person (BUS-STUCK-002).
@@ -161,7 +159,7 @@ the handler is DEGRADED until the wait ends
                       (policies.md §3).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
                       checked before any expected sequence, or
-                      ANGZARR_REASON_EDITION_ENDED: a fact is logged and
+                      ANGZARR_REASON_STREAM_ENDED: a fact is logged and
                       skipped, neither sent again nor dead-lettered; a
                       command is dead-lettered with that key
                       (rejected_command) and alerted. It holds nothing
@@ -268,15 +266,11 @@ Record (decision 14.168), and its outputs reach other aggregates through
 these RPCs like any event handler's
 ([process-managers.md](process-managers.md)).
 
-## 8. API sugar and what-if execution
+## 8. API sugar
 
 Client libraries may expose a single handle(book, mode) call as API sugar
 over the command RPCs; the mode still selects the RPC, and is never sent
 on the wire.
-
-What-if execution is an ordinary command whose cover names an edition
-([edition-meta-events.md](edition-meta-events.md) §8), in any mode; there
-is no speculative RPC.
 
 ## 9. What a handler returns
 
@@ -326,11 +320,10 @@ listed twice is waited for once. What each kind answers (C-1534):
 A handler with nothing to do answers an empty result: it has heard.
 
 The wait does not leave the stream (C-1535). A message to another stream is
-answered as decided; whether it arrives, or is refused there, the caller is not
-told. A message back to the same stream is waited for: its events or its
+answered as decided; whether it arrives, or is refused there, the caller is
+not told. A message back to the same stream is waited for: its events or its
 refusal, and the named handlers of those events. A request that writes to
-several streams (a purge with its forks, a shred) is answered for each of them
-(C-1537).
+several streams (a shred) is answered for each of them (C-1537).
 
 The events reach a named handler through the one delivery path
 ([event-receivers.md](event-receivers.md) §2; decision 14.188), never

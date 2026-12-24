@@ -48,12 +48,12 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1158
   Scenario: The stream a handler failed on waits, and its other streams go on
-    Given a projector "OrderSummary" of aggregate "order" whose business code fails INTERNAL on the OrderPlaced event of order "order-1" in the main history
-    And order "order-1" records OrderPlaced and then OrderConfirmed, and order "order-2", and order "order-1" in edition "trial", each record OrderPlaced
-    When "OrderSummary" is handed the events of all three streams, and the bus delivers the failed event a second time
+    Given a projector "OrderSummary" of aggregate "order" whose business code fails INTERNAL on the OrderPlaced event of order "order-1"
+    And order "order-1" records OrderPlaced and then OrderConfirmed, and order "order-2" records OrderPlaced
+    When "OrderSummary" is handed the events of both streams, and the bus delivers the failed event a second time
     Then "OrderSummary" is asked for the failed event once, and exactly one dead letter holds it, as rejected_events, its source_component "OrderSummary"
     And "OrderSummary" is not handed the OrderConfirmed event
-    And "OrderSummary" projects the OrderPlaced events of the other two
+    And "OrderSummary" projects the OrderPlaced event of the other
 
   @handler_failure
   @C-1159
@@ -138,12 +138,11 @@ Feature: Handler failure - an event handler's own failure waits
     And once <mended>, "inventory" "inv-7" records it once, the handler's position is past the OrderPlaced event, and it reports no condition
 
     Examples:
-      | handler                       | message                     | composition                   | position        | target                                                                                   | mended             |
-      | the policy "OrderToInventory" | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                         | it is reached      |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                         | it is reached      |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | sent through a message outbox | is already past | "inventory"'s business process cannot be reached                                         | it is reached      |
-      | the policy "OrderToInventory" | ReserveStock command        | sent directly                 | does not pass   | every write of the ReserveStock command loses its race until the race re-run cap         | a write lands      |
-      | the policy "OrderToInventory" | ReserveStock command        | sent directly                 | does not pass   | order "order-1" records in edition "what-if", in which "inventory" "inv-7" is not forked | it is forked there |
+      | handler                       | message                     | composition                   | position        | target                                                                           | mended        |
+      | the policy "OrderToInventory" | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                 | it is reached |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                 | it is reached |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | sent through a message outbox | is already past | "inventory"'s business process cannot be reached                                 | it is reached |
+      | the policy "OrderToInventory" | ReserveStock command        | sent directly                 | does not pass   | every write of the ReserveStock command loses its race until the race re-run cap | a write lands |
 
   @handler_failure
   @C-1165

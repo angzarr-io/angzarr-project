@@ -12,7 +12,7 @@ not taken is sent again until it is answered, and becomes a letter only where
 the host set a time limit and it is reached (decision 14.195;
 [command-handling.md](command-handling.md) §3). It is then kept as
 rejected_command or rejected_fact, alerted, and sent when redriven; the sender
-goes on. A command to a stream that was purged or whose edition ended is kept
+goes on. A command to a stream that was wiped or ended is kept
 as rejected_command at once; a fact to one is logged and skipped. A client's
 fact is never dead-lettered: it is answered a status, the client retries, and
 the coordinator logs the failure (decision 14.120; [pipeline.md](pipeline.md)
@@ -227,7 +227,7 @@ original did apply after all.
   rejected_fact           re-sent to the destination's coordinator through
                           Record, as it was, its fact_id and provenance
                           kept. A fact is never refused, so once the
-                          destination is fixed, reachable or forked, it
+                          destination is fixed or reachable, it
                           is recorded (APPLIED),
                           or answered DUPLICATE if it already was; one
                           that fails again ends the replay FAILED, its

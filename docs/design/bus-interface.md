@@ -95,9 +95,8 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
 - **The name** keys the positions and, for a policy, derives every
   command id. Two subscriptions on one bus never share a name; a policy's
   name is its `PolicyDescriptor` name.
-- **Scope: every stream of a set of aggregates**, at least one, every
-  edition's streams as main's. A stream that appears later is served from
-  its start. A policy's scope is its one input aggregate.
+- **Scope: every stream of a set of aggregates**, at least one. A stream that
+  appears later is served from its start. A policy's scope is its one input aggregate.
 - **Credit: instances.** At most `instances` items of the subscription are in
   its handler at once, and **one of a stream**, always: a stream's events are
   handled one at a time, in order, for projectors and policies alike.
@@ -439,10 +438,10 @@ park bound): a halt clears itself, and no operator resumes it (§6; decisions
 
 **Suspended: SUSPENDED** (decision 14.163). A handler an operator suspended
 (§6.1) reports SUSPENDED, and names what is suspended in `suspended_streams`
-(one Cover per stream, in its edition) and `suspended_aggregates` (an
-aggregate suspended whole), never in its held streams: a suspension is
-commanded, not a failure, and takes no letter. A handler both halted and
-suspended reports HALTED and SUSPENDED.
+(one Cover per stream) and `suspended_aggregates` (an aggregate suspended
+whole), never in its held streams: a suspension is commanded, not a failure,
+and takes no letter. A handler both halted and suspended reports HALTED and
+SUSPENDED.
 
 **Disconnected: DISCONNECTED** (decision 14.203). A handler fed by a broker, or
 in another process (§16.10), reports it from the moment its connection drops, or could not be made
@@ -517,7 +516,7 @@ never asks a handler whether it has seen an event.
   instances; one's failure or slowness holds none of the others.
 - **What says there is an event.** In process: the commit itself. Every
   write that commits an event, whoever asked for it (a purge and the end of
-  an edition included), tells the bus which streams it wrote and their new
+  a stream included), tells the bus which streams it wrote and their new
   heads, and each handler reads its stream from its position to there. It
   tells where to read, not what was written, so telling too much is
   harmless, and there is no list of recent changes beside the store. A
@@ -527,9 +526,8 @@ never asks a handler whether it has seen an event.
   or at an operator's catch-up (readiness-admin.md §6), an accepted cost
   (decision 14.206). So one process owns a store's handlers, and the others
   send it their commands. Over a broker: the message (§9).
-- **An edition's fork** (`EditionCreated`) is never handed; its sequence
-  counts as handled. Every meta-event on the list is handed to every
-  handler of its stream (event-receivers.md §2.2).
+- **Every meta-event** on the list is handed to every handler of its stream
+  (event-receivers.md §2.2).
 
 ## 5. A handler's outputs: taken by the bus
 
@@ -666,8 +664,7 @@ INVALID_ARGUMENT `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`.
 ```
 
 **SuspendStream and SuspendAggregate** put a suspension in place: one
-stream, named by its Cover, exactly that stream in its edition (unset:
-main; decision 14.180), or a whole aggregate, a filter (every stream of
+stream, named by its Cover, or a whole aggregate, a filter (every stream of
 the domain), for one event handler, named, or, with no
 component, for every event handler that reads it (in a distributed
 coordinator, which runs one, its own). A handler is
@@ -783,9 +780,9 @@ miss (§16.4, item 6).
   mark, and a purged stream has no next event to bring it back. The handler
   then keeps what it holds of the stream, an erased person's rows in a
   projector's own database among them, until an operator asks for a catch-up
-  ([readiness-admin.md](readiness-admin.md) §6). An `EditionEnded` is left the
+  ([readiness-admin.md](readiness-admin.md) §6). A `StreamEnded` is left the
   same way. So operators ask for one after a crash near a purge or the end of
-  an edition; the diagnostic of behind streams names what is owed. The
+  a stream; the diagnostic of behind streams names what is owed. The
   accepted cost of looking for nothing at a start (decision 14.199).
 - **A suspended handler** is handed it at its resume. The purge has erased
   its pending messages and its position on the stream all the same.
@@ -841,11 +838,6 @@ nowhere, and no refusal callback is called.
 recorded as the replay's outcome, and its sender's refusal callback is not
 called ([dlq-admin.md](dlq-admin.md) §4).
 
-**A purge takes the streams forked from the one it purges**, and those forked
-from them, in the same request: below its fork point a fork's stream IS its
-parent's timeline ([edition-meta-events.md](edition-meta-events.md) §1), so it
-would otherwise still show what was erased.
-
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused
 FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED` at load, before business
@@ -853,8 +845,7 @@ code and before the expected sequence is judged, so an input with an
 expected sequence and one without (sequence-finding) are refused alike, the
 sequence playing no part ([pipeline.md](pipeline.md) §3). Not a sequence
 conflict, because the client learns the true reason at once, and does not
-retry as ABORTED would invite it to. An edition cannot be forked from it
-either, the same refusal. A new life is a new root; a derived root
+retry as ABORTED would invite it to. A new life is a new root; a derived root
 (`compute_root`, [identity-and-streams.md](identity-and-streams.md) §3.1)
 of a purged stream names the spent root and is never usable again, the
 accepted cost. A purge of a spent root writes nothing and tells no one
@@ -867,9 +858,6 @@ ever.
   or a projection that the stream's events caused are cleared by the
   meta-event handlers' business code, or by crypto-shredding, specified
   apart.
-- **in a named edition** the purge takes the edition's stream, its fork
-  included, and leaves the StreamClosed at sequence 0 in that edition; the
-  root is spent in that edition, and main's stream is untouched.
 - **the same in every runtime**: angzarr-embedded and the distributed
   system differ in which handlers share the stream's store, and so in what
   the one write reaches, never in what is erased.
@@ -897,7 +885,7 @@ storm when a handler misfires, with no storm guard (below).
 What is settled: the purge meta-event is checked, addressed, stamped and sent
 as any output ([policies.md](policies.md) §5), its id a reaction id as any output's
 ([identity-and-streams.md](identity-and-streams.md) §3.2); it takes its
-trigger's edition and correlation, so an erasure request's id follows the
+trigger's correlation, so an erasure request's id follows the
 chain (decision 14.174 Q-H). A purge that reaches an already purged root
 writes nothing (§7). The code that processes it compiles only with the `purge`
 feature: in the plain build the sender's coordinator does not send it, logs it
@@ -910,31 +898,27 @@ How it travels and is run (the owner's ruling, decision 14.174):
   `io.angzarr.v1.StreamClosed` (reason "purged"), addressed by the output's
   Cover: StreamClosed's type is declared by no aggregate, so the Cover's
   aggregate, the component's, names the target's aggregate, and its root the
-  target's root, the coordinator stamping the trigger's edition over the
-  Cover's as for every output (decision 14.179; policies.md §2); its cause the
-  trigger; sent as any command, its command_id the reaction id. Command, not
-  fact, because the sender must hear a refusal.
-- **The target.** Its coordinator recognises the framework meta-event
-  by its full type name and handles it itself, never dispatching it to
-  business code: the same rule as an aggregate's EditionEnded (decision
-  14.177; edition-meta-events.md §4.1). It deduplicates on the
-  command_id as any input; finds a spent root done, writing nothing;
-  otherwise runs the purge (§7), one write whose StreamClosed holds the input's
-  meta (its CommandCause, whose produced provenance names the trigger).
-  That write answers the request, so a purge of the sender's own trigger's
-  stream leaves no request behind it. The host's own call
-  (angzarr-embedded's `App::purge`) runs the same purge, a client's cause
-  in its meta.
+  target's root; its cause the trigger; sent as any command, its command_id
+  the reaction id. Command, not fact, because the sender must hear a refusal.
+- **The target.** Its coordinator recognises the framework meta-event by its
+  full type name and handles it itself, never dispatching it to business code:
+  the same rule as an aggregate's StreamEnded (decision 14.177). It
+  deduplicates on the command_id as any input; finds a spent root done,
+  writing nothing; otherwise runs the purge (§7), one write whose StreamClosed
+  holds the input's meta (its CommandCause, whose produced provenance names
+  the trigger). That write answers the request, so a purge of the sender's own
+  trigger's stream leaves no request behind it. The host's own call
+  (angzarr-embedded's `App::purge`) runs the same purge, a client's cause in
+  its meta.
 
-**No declaration gates it** (the owner's ruling, decision 14.174). The
-purge meta-event goes by the ordinary output path with no extra gate:
-no component option names the aggregates a component may purge, and no
-key refuses an undeclared purge. Not a declaration, because it is
-complexity the owner has rejected repeatedly. StreamClosed is listed in
-no `sends` and is not refused `ANGZARR_REASON_UNDECLARED_OUTPUT` (the
-owner's ruling), as an `EditionEnded` is listed in
-no emits (edition-meta-events.md §4.1): it is the spec's meta-event,
-not a type of the destination's.
+**No declaration gates it** (the owner's ruling, decision 14.174). The purge
+meta-event goes by the ordinary output path with no extra gate: no component
+option names the aggregates a component may purge, and no key refuses an
+undeclared purge. Not a declaration, because it is complexity the owner has
+rejected repeatedly. StreamClosed is listed in no `sends` and is not refused
+`ANGZARR_REASON_UNDECLARED_OUTPUT` (the owner's ruling), as a `StreamEnded` is
+listed in no emits: it is the spec's meta-event, not a type of the
+destination's.
 
 **No check of who may** (decision 14.191): the target purges for any
 sender whose message reaches it, the output's provenance recorded and not
@@ -1407,7 +1391,7 @@ What the bus does above a transport is the same for every one:
 | Field | Why |
 |---|---|
 | the broker's own handle | what it is answered by (Kafka: topic, partition, offset; AMQP: channel and delivery tag; JetStream: the message's reply subject; SQS: the receipt handle), with the epoch of the serve it belongs to: an answer to an earlier serve's delivery does nothing |
-| the stream: aggregate, root, edition | the position's key, the dead letter's place, the ordering key |
+| the stream: aggregate, root | the position's key, the dead letter's place, the ordering key |
 | the sequence | the position; repeats, by (stream, sequence) |
 | the ordering key | derived from the stream, never chosen by the producer: the partition (Kafka), the consistent-hash routing key (AMQP), the subject token (JetStream), the message group (SQS FIFO) |
 | the body: the event, or a reference | a reference is (stream, sequence), the claim check's case (`BusEnvelope.claim_checks`), resolved by reading the event store at it |
@@ -1547,8 +1531,8 @@ that carried it, without duplicates.
 7. **A failed call** holds the stream at its event (§2.2, §6).
 8. **The catch-up is this walk** (decision 14.166): a stream first heard of
    ahead of its position is walked from there; one with no position from
-   sequence 0 (an edition's from its fork point, and from the start time
-   where one is given, event-receivers.md §1 and §1.1).
+   sequence 0 (from the start time where one is given, event-receivers.md §1
+   and §1.1).
 9. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
    unhandled event. It reads its handlers' waiting marks, and walks those
    streams (decision 14.199; event-receivers.md §1.2). What a crash left with
@@ -1586,7 +1570,7 @@ The remote reads' statuses:
 |---|---|---|
 | `OK`, every sequence asked | recovered | handed in order |
 | `OK`, fewer than asked, or a sequence absent inside the range | a miss at the first absent sequence | held (§15.5) |
-| `NOT_FOUND` (an unknown edition, a stream that does not exist) | a definite miss | as above |
+| `NOT_FOUND` (a stream that does not exist) | a definite miss | as above |
 | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, a dropped stream or connection | not known | tried again (§2.2); never counted as a miss, never a skip |
 | `INVALID_ARGUMENT`, `PERMISSION_DENIED`, any other | the deployment's or the client's bug | held, reported and alerted |
 
@@ -1680,7 +1664,7 @@ and holds on a miss. Spec; its proto is Backlog.
 aggregate's coordinator.** An operation of the aggregate's coordinator
 (the aggregate's owner), generalising its post-persist publish (what it
 publishes after each append) to a range: re-publish stream X (a set of
-streams, or an aggregate, an edition) from sequence `s` (to `t`, or the head)
+streams, or an aggregate) from sequence `s` (to `t`, or the head)
 onto the bus, so every subscription receives those events again as
 ordinary deliveries. Safe by construction: each hub settles what is below
 its position without its handler and fills what it was missing. For an

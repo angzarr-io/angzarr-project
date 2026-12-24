@@ -94,10 +94,9 @@ catches a stream up when an event of that stream arrives for it (decision
 bus's fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
 `GetEvents` or the store directly in process), hands those events in order,
 then hands the event. A receiver with no position in the stream, one added
-over existing history, reads it from sequence 0, an edition's stream from its
-fork point, or from the start time its host gives
-([event-receivers.md](event-receivers.md) §1 and §1.1). This is the one
-catch-up, the same in every configuration, embedded and distributed.
+over existing history, reads it from sequence 0, or from the start time its
+host gives ([event-receivers.md](event-receivers.md) §1 and §1.1). This is the
+one catch-up, the same in every configuration, embedded and distributed.
 
 - **A start goes on with what was left waiting, and looks for nothing
   else** (decision 14.199). At its start, a serve, a rejoin or a reconnect,
@@ -167,7 +166,7 @@ browser does.
 
 Presence (which subjects are held live, by whom) is not an event and not
 core (decision 14.134): a presence is true only while a call lives, has no
-reliable writer for its end, and would be replayed and forked as false
+reliable writer for its end, and would be replayed as false
 history. `EventBook` carries events only. Where NATS is used, an
 application that needs presence keeps it in NATS KV with a TTL, outside
 angzarr's wire.

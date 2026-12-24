@@ -31,7 +31,7 @@ Feature: Dead letter queue routing
     (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197), a
     message outbox's entry as the undecodable arm;
   - a command or a fact an event handler sent whose target has a bug, or a
-    command to a stream that is over, purged or its edition ended, at once
+    command to a stream that is over, wiped or ended, at once
     (BUS-STUCK-002, BUS-ORDER-003).
 
   A client's command or fact is never dead-lettered: AGG-FAIL-001. An event

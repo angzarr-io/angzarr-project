@@ -20,7 +20,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @C-1520
   Scenario Outline: An import takes a handler's records as they are
     # Decision 14.202: a position names a stream that may be in another
-    # store, or gone, so nothing holds it to the events or editions there.
+    # store, or gone, so nothing holds it to the events there.
     Given an export holding <record> of "OrderSummary" on order "0192a6b0-0000-7000-8000-000000000092"
     And the store it is imported into holds <held>
     When the export is imported
@@ -28,11 +28,10 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And the record of "OrderSummary" on order "0192a6b0-0000-7000-8000-000000000092" is as it was exported
 
     Examples:
-      | record                       | held                                      |
-      | a position at sequence 7     | no event of that order                    |
-      | a position at sequence 7     | that order's events at sequences 0 to 2   |
-      | a waiting mark               | no event of that order                    |
-      | a position in edition "gone" | no edition "gone"                         |
+      | record                   | held                                    |
+      | a position at sequence 7 | no event of that order                  |
+      | a position at sequence 7 | that order's events at sequences 0 to 2 |
+      | a waiting mark           | no event of that order                  |
 
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
   # are retired: there is no such feed; a start goes on with the streams its
@@ -101,12 +100,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @BUS-FEED-001
   Rule: A handler is given the events of the aggregates it names and of no others; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded at or after the start time its host sets
 
-    A handler added late still gets the history, and one that must not see
-    old events need not filter for itself. An aggregate named here is a kind,
-    not one instance. How many a handler may follow is the handlers' rule. A
-    fork's first event is the first that the fork itself recorded: its parent's
-    are not given as the fork's. An event of a type that the handler does not
-    list is passed over, and holds nothing up.
+    A handler added late still gets the history, and one that must not see old
+    events need not filter for itself. An aggregate named here is a kind, not
+    one instance. How many a handler may follow is the handlers' rule. An
+    event of a type that the handler does not list is passed over, and holds
+    nothing up.
 
   @catch_up
   @C-0994
@@ -188,8 +186,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
 
     A handler that saw events out of order would reach a wrong state. Two
-    streams have no order between them, and a fork is a stream of its own: an
-    order named with no edition is the main history's. Each call carries one
+    streams have no order between them. Each call carries one
     event. A call to another process that was given up at its deadline may
     still run beside the next: its logic must stop when it is told so.
 
@@ -203,12 +200,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderWatcher" reports no condition
 
     Examples:
-      | kind            | stream                                                                                  | processed                       | first |
-      | projector       | order "0192a6b0-0000-7000-8000-000000000090"                                            | nothing                         | 0     |
-      | policy          | order "0192a6b0-0000-7000-8000-000000000090"                                            | the events at sequences 0 and 1 | 2     |
-      | process manager | order "0192a6b0-0000-7000-8000-000000000090"                                            | the events at sequences 0 and 1 | 2     |
-      | reactor         | order "0192a6b0-0000-7000-8000-000000000090"                                            | nothing                         | 0     |
-      | reactor         | the fork "what-if", made at sequence 3, of order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 4     |
+      | kind            | stream                                       | processed                       | first |
+      | projector       | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
+      | policy          | order "0192a6b0-0000-7000-8000-000000000090" | the events at sequences 0 and 1 | 2     |
+      | process manager | order "0192a6b0-0000-7000-8000-000000000090" | the events at sequences 0 and 1 | 2     |
+      | reactor         | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
 
   @catch_up
   @C-0961

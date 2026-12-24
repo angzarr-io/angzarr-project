@@ -163,7 +163,7 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | rejected_command: for a bug of the aggregate's, a time limit its host set, or a stream that is over; the handler reports it UNDELIVERED and goes on. For a failure of the sender's own (a status of the caller's class, an unknown command type, not its stream) its trigger is, under its failure setting |
 | Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, until it is recorded | a client's never; an event handler's as rejected_fact, only at a time limit its host set, and the handler goes on |
 | Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, for as long as its host lets it | rejected_events (React, and HandleRefusal for a command sent directly) or rejected_refusal (HandleRefusal, through a message outbox), at once for a fatal bug, at the host's time limit for the others; what waits follows on_handler_failure (PARK by default, or HALT) |
-| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug, or an instance stream not forked, for as long as its host lets it | rejected_events, nothing appended; for its refusal callback (RecordRefusal), rejected_events for a command sent directly, rejected_refusal through a message outbox; what waits follows on_handler_failure |
+| Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug, for as long as its host lets it | rejected_events, nothing appended; for its refusal callback (RecordRefusal), rejected_events for a command sent directly, rejected_refusal through a message outbox; what waits follows on_handler_failure |
 | Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, for as long as its host lets it | rejected_events; what waits follows on_handler_failure |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
@@ -193,8 +193,7 @@ The rows, in full:
   park bound (100 by default; decision 14.176). A destination's failure never reaches it: the message is sent
   again, and given up only at that limit, the sender going on and reporting
   UNDELIVERED.
-- **A process manager**: [process-managers.md](process-managers.md) §2,
-  §3 (an instance stream not forked; decision 14.152) and §6.
+- **A process manager**: [process-managers.md](process-managers.md) §2 and §6.
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried by itself, and
@@ -226,9 +225,8 @@ one component that failed, never to every subscriber
 Not every failure is recorded as a dead letter. These are logged,
 answered or reported instead, each by decision:
 
-- a fact to an ended edition (FAILED_PRECONDITION
-  ANGZARR_REASON_EDITION_ENDED) is logged and skipped, neither retried
-  nor dead-lettered: the edition is over
+- a fact to an ended stream (FAILED_PRECONDITION ANGZARR_REASON_STREAM_ENDED)
+  is logged and skipped, neither retried nor dead-lettered: the stream is over
   ([command-handling.md](command-handling.md) §3);
 - a handler that a caller waits for and that fails after the decision
   commits is reported to the caller beside the others' results, UNAVAILABLE

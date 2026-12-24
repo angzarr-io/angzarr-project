@@ -5,8 +5,8 @@ Feature: When an event counts as handled, for the messages a policy answers
   scenario.
 
   Background:
-    Given an "order" aggregate "order-1" on the main timeline
-    And an "inventory" aggregate "inv-7" on the main timeline
+    Given an "order" aggregate "order-1"
+    And an "inventory" aggregate "inv-7"
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
 
   @policy_facts @fact_stall
@@ -47,19 +47,18 @@ Feature: When an event counts as handled, for the messages a policy answers
   @C-1487
   Scenario Outline: A message to a stream that is over holds nothing up
     Given a policy "OrderToInventory" translating from "order" to "inventory"
-    And the "inventory" stream "inv-7" is over in <edition>: it was <ended>
-    And order "order-1" records, in <edition>, OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
+    And the "inventory" stream "inv-7" is over: it was <ended>
+    And order "order-1" records OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
     When "OrderToInventory" is handed the events of order "order-1"
     Then <outcome>
     And "OrderToInventory" is handed the OrderConfirmed event
 
     Examples:
-      | edition         | ended | message              | outcome                                                                                       |
-      | main            | ended | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
-      | main            | wiped | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
-      | main            | wiped | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
-      | edition "trial" | ended | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
-      | edition "trial" | ended | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | ended | message              | outcome                                                                                       |
+      | ended | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_ENDED, and an alert is raised  |
+      | ended | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | wiped | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
+      | wiped | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
 
   @policy_refusal
   @C-1488

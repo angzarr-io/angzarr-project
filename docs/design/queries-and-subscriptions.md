@@ -25,11 +25,6 @@ Upcasting. A coordinator upcasts every event it returns through its
 component's upcaster sidecar (see docs/design/upcasting.md; decision
 14.39).
 
-Editions. A Query or CorrelationQuery naming an unknown edition (no fork
-event of it exists: never created with EditionAdminService.ForkStream;
-[edition-meta-events.md](edition-meta-events.md) §2 and §5) is refused
-NOT_FOUND.
-
 Permission. A caller not allowed a query or a listing is refused
 PERMISSION_DENIED, as every denied call is (decision 14.143): ListStreams
 never answers a denied caller with an empty list.
@@ -46,7 +41,7 @@ The RPCs:
   ListStreams          Every stream, or with ListStreamsRequest.aggregate
                        one aggregate's (SSE; decision 14.128): one
                        StreamHead per stream, its Cover (aggregate,
-                       edition, root) and its head (next_sequence), in
+                       root) and its head (next_sequence), in
                        the store's order (decision 14.166).
 ```
 
@@ -61,15 +56,9 @@ receiver lists streams at its start (decision 14.166).
 
 ## 2. Selecting events: Query
 
-A Query selects events within one aggregate. cover.aggregate is required, and
-cover.edition picks the timeline (unset = main; a set name must be a
-known edition, [edition-meta-events.md](edition-meta-events.md) §2, and
-each stream is read by its fork:
-its parent's timeline below its fork sequence, then the edition's own
-events, so its ancestors' history up to each fork point, walked back to
-main; a stream not yet forked reads as main). For every event of one correlation across
-all aggregates, use EventQueryService.GetCorrelatedEvents (CorrelationQuery,
-§4).
+A Query selects events within one aggregate. cover.aggregate is required. For
+every event of one correlation across all aggregates, use
+EventQueryService.GetCorrelatedEvents (CorrelationQuery, §4).
 
 ```text
   By stream:       cover { aggregate, root }
@@ -115,7 +104,7 @@ the point.
 
 GetCorrelatedEvents answers every event of one correlation, across all
 aggregates: the whole workflow a request or a fact started. It answers one
-EventBook per stream (aggregate, edition, root) holding that stream's pages
+EventBook per stream (aggregate, root) holding that stream's pages
 with the correlation, in sequence order. The order of books is
 unspecified. A Query's correlation selector stays within one aggregate;
 this RPC does not. An unset correlation_id, or one that is not 16 bytes,
@@ -123,13 +112,6 @@ is INVALID_ARGUMENT; a correlation with no events is an empty stream, not
 NOT_FOUND. REST: the path segment is the UUID's bytes, so transcoding
 takes base64 (URL-safe), not canonical UUID text
 ([identity-and-streams.md](identity-and-streams.md) §2).
-
-CorrelationQuery.edition is the timeline, as Cover.edition: unset = main;
-a set name must be non-empty (a set "" is refused INVALID_ARGUMENT) and
-must be a known edition ([edition-meta-events.md](edition-meta-events.md)
-§2), and each stream is read as the
-edition reads it (its parent's timeline below that stream's fork
-sequence, then its own; a stream not yet forked reads as main).
 
 Forward causation, from the result alone. Every input an event handler
 sends carries its trigger's correlation
@@ -199,47 +181,30 @@ that stops reading until that bound fills is dropped, the call ending
 RESOURCE_EXHAUSTED `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`. It may subscribe
 again, and is sent what commits from then on; what it missed is GetEvents'.
 
-Refusals: a target that is unset, a cover with no aggregate or a root that
-is not 16 bytes, a correlation_id unset or not 16 bytes, or an aggregate
-target naming no aggregate, is INVALID_ARGUMENT; an unknown edition is NOT_FOUND (as
-EventQueryService). A target naming a root the caller may not see is
-PERMISSION_DENIED (decision 14.143). A correlation or an aggregate names no
-root, so it is not refused for one: the streams the caller may not see are not
-sent.
+Refusals: a target that is unset, a cover with no aggregate or a root that is
+not 16 bytes, a correlation_id unset or not 16 bytes, or an aggregate target
+naming no aggregate, is INVALID_ARGUMENT. A target naming a root the caller
+may not see is PERMISSION_DENIED (decision 14.143). A correlation or an
+aggregate names no root, so it is not refused for one: the streams the caller
+may not see are not sent.
 
 REST: Server-Sent Events (SSE). A stream subscription is GET
-/v1/stream/{aggregate}/{root}, with cover.edition as a query parameter. A
-correlation subscription is POST /v1/stream/correlations/{correlation_id}, the
-request its body, and an aggregate subscription likewise is POST
-/v1/stream/aggregates/{aggregate}. A browser's EventSource opens GET only, so
-a browser subscribes to either with a fetch-based SSE reader (decision
-14.106: accepted). Path segments that are UUIDs take the UUID's
-bytes field, so HTTP transcoding takes them as base64 (URL-safe), not as
-canonical UUID text (the accepted cost of UUID-typed ids;
+/v1/stream/{aggregate}/{root}. A correlation subscription is POST
+/v1/stream/correlations/{correlation_id}, the request its body, and an
+aggregate subscription likewise is POST /v1/stream/aggregates/{aggregate}. A
+browser's EventSource opens GET only, so a browser subscribes to either with a
+fetch-based SSE reader (decision 14.106: accepted). Path segments that are
+UUIDs take the UUID's bytes field, so HTTP transcoding takes them as base64
+(URL-safe), not as canonical UUID text (the accepted cost of UUID-typed ids;
 [identity-and-streams.md](identity-and-streams.md) §2).
 
 ## 6. What each target covers
 
-One stream (StreamFrom): what commits to it on the timeline cover.edition
-names. A stream not yet forked into that edition reads as main there (§2), so
-main's commits are sent until it is forked. Nothing its parent commits after
-the fork is on its timeline.
+One stream (StreamFrom): what commits to it.
 
 One correlation (CorrelationFrom): every page committed whose
 EventMeta.correlation_id is correlation_id, in every aggregate. correlation_id
-is required. CorrelationFrom.edition is the timeline, as
-CorrelationQuery.edition: unset = main; a set name must be non-empty and a
-known edition.
+is required.
 
-One aggregate (AggregateFrom), every edition (no `edition` set;
-decision 14.142): every page committed to the aggregate's streams in main and
-in every named edition, including editions forked after the subscription
-opened, whose EditionCreated is the first page sent of each. Each book's cover
-names its edition, so a page is sent once, under the edition it committed in.
-aggregate is required.
-
-One aggregate, one edition (AggregateFrom.edition set): every page committed
-to the aggregate's streams in that edition (OneEdition.name; unset is main, a
-set name must be non-empty and a known edition). In a named edition only the
-streams forked into it are sent, from their EditionCreated where that commits
-after the subscription opened; what its ancestor editions commit is not.
+One aggregate (AggregateFrom): every page committed to the aggregate's
+streams. aggregate is required.
