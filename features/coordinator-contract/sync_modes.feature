@@ -20,8 +20,8 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   INVALID_ARGUMENT ANGZARR_REASON_SYNC_NO_PROJECTORS, and a named projector
   not subscribed to the input's aggregate, an unknown name included, is
   INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED (args aggregate,
-  projector), both before anything runs. There is no partial answer, and a
-  synchronous command sent again gets a sequence error.
+  projector), both before anything runs. There is no partial answer. A
+  command sent again under the same id is answered as already applied.
   No mode waits for reactions (decision 2.1): their failure never fails
   the call. No runtime promises a caller that they have run, or have not,
   when its call returns (decision 14.198;
@@ -114,16 +114,17 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
   @error_keys
   @C-0811
-  Scenario Outline: A synchronous command sent again gets a sequence error, and nothing runs
-    Given a CreateOrder command sent through HandleSync naming the projector "OrderSummary" recorded its event, and <ended>
+  Scenario Outline: A synchronous command sent again is answered as already applied, and waits for its projector
+    Given a CreateOrder command sent through HandleSync naming the projector "OrderSummary" recorded its OrderCreated event, and <ended>
     When the caller sends the command again with the same command_id through HandleSync naming the projector "OrderSummary"
-    Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
-    And business code is not invoked, nothing is recorded, and "OrderSummary" is handed nothing
+    Then business code is not invoked, and nothing is recorded
+    And once "OrderSummary" has projected the event, the answer is accepted, holding that event with delivery DUPLICATE and an "OrderSummary" Projection covering it
+    And "OrderSummary" projected the event once in all
 
     Examples:
-      | ended                                                          |
-      | the call failed ANGZARR_REASON_SYNC_PROJECTION_FAILED          |
-      | the call was answered with the "OrderSummary" Projection       |
+      | ended                                                                              |
+      | the call failed ANGZARR_REASON_SYNC_PROJECTION_FAILED, for a cause that has passed |
+      | the call was answered with the "OrderSummary" Projection                           |
 
   @BUS-CALL-001
   Rule: A caller that waits for a projector is served before the streams nobody waits for, and is answered with what the projector made of the caller's events
@@ -173,7 +174,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   Rule: If a projector that a caller waits for fails, is stuck or takes too long, the call fails, and what its command recorded stands
 
     Waiting would block the caller on a repair, and a recorded event is never
-    taken back. The caller then reads.
+    taken back. The caller sends the command again under the same id, or reads.
 
   @error_keys
   @C-0677

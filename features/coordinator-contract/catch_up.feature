@@ -107,7 +107,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes         | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
   @BUS-FEED-001
-  Rule: A handler is given the events of the aggregates it names and of no others; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded after the start time its host sets
+  Rule: A handler is given the events of the aggregates it names and of no others; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded at or after the start time its host sets
 
     A handler added late still gets the history, and one that must not see
     old events need not filter for itself. An aggregate named here is a kind,
@@ -124,7 +124,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up @start_time
   @C-1449
   Scenario Outline: A handler given a start time is handed nothing recorded before it
-    Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", and those at 3 and 4 after it
+    Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", that at 3 at that very instant, and that at 4 after it
     And "OrderSummary" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
     When <asked>
     Then "OrderSummary" is handed the events at sequences 3 to <last> of order "0192a6b0-0000-7000-8000-000000000090", in sequence order

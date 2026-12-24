@@ -144,13 +144,13 @@ Feature: Handler failure - an event handler's own failure waits
     And its connection to the coordinator was not dropped
 
   @BUS-STUCK-002
-  Rule: A failure that says it can pass is tried again, with growing pauses, until it succeeds; any other, an unexplained one included, is a bug: it is not tried again, and waits for a person
+  Rule: A failure that can pass, a crash or a hang included, is tried again, with growing pauses, until it succeeds; any other is a bug: it is not tried again, and waits for a person
 
     An outage ends by itself, and giving up would lose an event. Repeating a bug
     repeats its harm, for nothing. The same holds for the handler's own failure
     and for that of the target of a message it sent. Business code
-    that crashes or hangs is tried again too: every failed try alerts, so nobody
-    misses it. A target stream that is over gives an answer, not a failure:
+    may crash or hang for ever on one event: every failed try alerts, so nobody
+    misses it. A failure that nothing explains is a bug. A target stream that is over gives an answer, not a failure:
     BUS-ORDER-003.
 
   @handler_failure

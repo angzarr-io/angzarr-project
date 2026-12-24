@@ -40,8 +40,9 @@ decision 14.107). The list is required: an empty one is INVALID_ARGUMENT
 ANGZARR_REASON_SYNC_NO_PROJECTORS (a caller that waits for none calls
 Handle or Record), and a named projector not subscribed to the input's
 aggregate is INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED,
-both before anything runs. There is no partial answer (BUS-CALL-002); a
-command sent again gets a sequence error (C-0811).
+both before anything runs. There is no partial answer (BUS-CALL-002). A
+command sent again under the same id is answered with the events it recorded,
+delivery DUPLICATE, once the projectors named have projected them (C-0811).
 
 No mode waits for reactions. A call returns with its own events stored; event
 handlers run after that, on their own time (decision 14.198), and a caller
@@ -360,7 +361,9 @@ beside it: from the projector's position, what it had not yet handled of
 the stream handed first, in order, then the call's events, each handed
 once. A projector whose position is already past them was handed them by
 another delivery: it is handed nothing, and what it answered for them then
-is in its Projection (C-1531). One that cannot be handed them now, its stream parked or
+is in its Projection (C-1531). A command sent again finds a projector that
+handled the events for an earlier call: its Projection then has its
+next_sequence alone. One that cannot be handed them now, its stream parked or
 suspended, or itself halted, fails the call as one that failed does
 (below), nothing handed; the command stands.
 
