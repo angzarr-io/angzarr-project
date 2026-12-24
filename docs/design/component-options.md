@@ -310,9 +310,9 @@ an owner in the set (a folding entry included), generation fails.
 Each component that sends (a policy, a reactor, an ingester) declares the commands
 and facts it may send: PolicyDecl.sends, ReactorDecl.sends and IngesterDecl.sends
 (decisions 14.126 and 14.173). A projector sends nothing; an ingester
-sends facts only. A policy and a reactor may also
-send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
-§7.1; decision 14.174), which no declaration gates.
+sends facts only. A policy or a reactor that has streams deleted lists the
+delete in its sends too; one that sends a delete without listing it is in
+error (HANDLER-SEND-002).
 
 ```text
   option (io.angzarr.v1.component) = {
@@ -324,13 +324,12 @@ send a stream the purge meta-event ([bus-interface.md](bus-interface.md)
   };
 ```
 
-- Each entry must be a command or fact of an aggregate. A policy's React
+- Each entry must be a command or fact of an aggregate, or a delete. A policy's React
   and its refusal callback may each send any entry, a compensation fact
   of its source among them (decisions 14.140 and 14.180).
 - A generated reaction returns a list of a choice of exactly the sends
-  types and the purge meta-event, which takes a typed root (§15) of the
-  aggregate to purge, whichever that is, and fills the Cover's aggregate
-  and root from it: another output does not compile. A handler not generated that
+  types: another output does not compile. A delete, where it is listed,
+  names its stream by an aggregate and a root of it. A handler not generated that
   answers an unlisted output is a bug, refused at run time
   ANGZARR_REASON_UNDECLARED_OUTPUT.
 - The sends narrow the one refusal callback to the refusals of the sent
@@ -449,13 +448,9 @@ answer only through the window's resolve, so forgetting it does not
 compile; the handlers of commands naming another mode take no window.
 
 (io.angzarr.v1.commutes_with), on an aggregate's event message, lists the
-events of the same aggregate it commutes with. Both sides declare a pair
-(the owner's ruling Q8, 2026-12-09): commuting is symmetric, so A naming
-B requires B naming A. Generation fails for an entry that is not an event
-of the same aggregate, and for a pair declared on one
-side only, with an error that names both events and the exact
-declaration to add to the other:
-`option (io.angzarr.v1.commutes_with) = "<the first event>";`.
+events of the same aggregate it commutes with. One event of a pair declares
+it for both. Generation fails for an entry that is not an event of the same
+aggregate.
 The generator copies each command's mode and refuses, and each event's
 commuting events, into the AggregateDescriptor (its commands and events).
 
@@ -482,9 +477,10 @@ gathered; each is stated in its section.
     - a refuses type that does not resolve, or is not a message of the
       command's own aggregate (§11);
     
-    - a sends entry that is not a command or fact of an aggregate (§10);
-    - a commutes_with entry that is not an event of the same aggregate, or a pair declared on
-      one side only (§13);
+    - a sends entry that is neither a command or fact of an aggregate nor a
+      delete (§10);
+    - a commutes_with entry that is not an event of the same aggregate
+      (§13);
     - a (root) mark on a message that is neither a command nor a fact,
       on a field that is not a string or an io.angzarr.v1.UUID, on a
       repeated or map field or a oneof member, or on two fields of one
@@ -520,9 +516,9 @@ consumed event with no owner and no override,
 `ANGZARR_REASON_COMMAND_AND_FACT`; a command, fact or
 refusal outside its aggregate's package, a refusal of another aggregate
 included, `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE`; an unresolved
-refuses type, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; a sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; the two
-commuting rules, `ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT` and
-`ANGZARR_REASON_COMMUTING_ONE_SIDED`; a (root) mark no root derives from,
+refuses type, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; a sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; a
+commuting event that is not its aggregate's own,
+`ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`; a (root) mark no root derives from,
 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; in a generation of policies alone,
 a source no component owns,
 `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; and a hand-written handler

@@ -93,22 +93,9 @@ Feature: Child supervision - how a host keeps its children healthy
     And the command in flight has failed retryably
     And no child has been sent the command a second time
 
-  @C-0869
-  Scenario Outline: A child not SERVING on the host's path within the start limit fails its start
-    # Readiness is health SERVING on the path the host chose, within the
-    # host's time limit for a start (decision 14.80); the fixture's start
-    # limit is 5000 ms.
-    Given a host starting a child serving an aggregate component for aggregate "order"
-    And the child <behaviour>
-    When the start limit passes, a check at a time
-    Then the host fails the start with reason EMBEDDED_REASON_CHILD_NOT_SERVING
-    And the failure's args are component "order", status "<status>" and timeout_ms "5000"
-    And the host has stopped the child and removed the socket file at the path it chose
-
-    Examples:
-      | behaviour                                     | status      |
-      | answers every health Check NOT_SERVING        | NOT_SERVING |
-      | never listens on the path                     | none        |
+  # C-0869 and C-0870 (a child that never reports SERVING, or exits before it
+  # does, fails its host's start) are retired: a component that is only away
+  # does not keep an application from starting (PLATFORM-START-001, C-2107).
 
   @C-1126
   Scenario: A child describing itself as another kind than its configuration names fails its start
@@ -142,14 +129,6 @@ Feature: Child supervision - how a host keeps its children healthy
     And the failure's args are component "order" and component_kind "COMPONENT_KIND_AGGREGATE"
     And the host has stopped the new child
     And aggregate "order" stays registered as the first child described it
-
-  @C-0870
-  Scenario: A child that exits before it reports SERVING fails its start
-    Given a host starting a child serving an aggregate component for aggregate "order"
-    And the child exits with status 3 before any health Check is answered
-    When the host starts the child
-    Then the host fails the start with reason EMBEDDED_REASON_CHILD_NOT_SERVING
-    And the failure's args are component "order", status "none" and timeout_ms "5000"
 
   @C-1201
   Scenario: A child not ready is sent no call and is never restarted for it

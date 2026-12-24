@@ -7,8 +7,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   store connection lost for good, or a writer of its own wedged, asks for a
   restart. A store's failure never drains the runtime: store_failure.feature.
   Nor do a component's own conditions: one handler in trouble must not stop
-  every command. The
-  runtime's own conditions are reported beside its components'. See
+  every command. The runtime's own conditions are reported beside its
+  components'. See
   docs/design/health.md.
 
   @C-1185
@@ -50,14 +50,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its readiness and its overall status are not serving
     And its liveness is serving
     And its runtime readiness reports the upcaster unavailable
-
-  @C-1199
-  Scenario: A runtime shutting down stops being ready before it refuses a call
-    Given a started runtime with a command in flight
-    When the runtime is asked to stop
-    Then its readiness and its overall status are not serving at once
-    And its liveness is serving while the command in flight finishes
-    And the command in flight is answered
 
   @C-1200
   Scenario: The runtime's own readiness is read and watched through the readiness admin

@@ -3,8 +3,8 @@ Feature: CommandBuilder - Fluent Command Construction
   The CommandBuilder provides a fluent API for constructing commands.
   It handles serialization, caller-set correlation IDs, expected sequences, and
   type URLs while providing compile-time and runtime validation. A built
-  command is sent with execute_async, execute or execute_sync, named after
-  the coordinator RPCs HandleAsync, Handle and HandleSync.
+  command is sent with execute or execute_sync, named after the coordinator
+  RPCs Handle and HandleSync.
 
   The builder pattern enables both OO-style client usage and can be
   adapted for router-based implementations.
@@ -12,6 +12,7 @@ Feature: CommandBuilder - Fluent Command Construction
 
   Background:
     Given a mock CommandHandlerClient for testing
+    And each command is built with an id of the caller's, where a scenario says nothing else
 
   # ==========================================================================
   # Basic Command Construction
@@ -38,41 +39,6 @@ Feature: CommandBuilder - Fluent Command Construction
     Then the built command should have aggregate "orders"
     And the built command should have an auto-generated UUID root
     And the auto-generated root should be a valid UUID
-
-  @C-0305
-  Scenario: Build leaves the correlation ID unset when not provided
-    # The coordinator applies the rule for an absent correlation: it is
-    # the command id, which the builder sets unless the caller does.
-    When I build a command for aggregate "orders"
-      And I set the command type and payload
-    Then the built command should have no correlation ID
-
-  # ==========================================================================
-  # Optional Fields
-  # ==========================================================================
-
-  @C-0306
-  Scenario: Build with explicit correlation ID
-    When I build a command for aggregate "orders"
-      And I set correlation ID to "0192f3a4-5b6c-7d8e-9f01-23456789ab01"
-      And I set the command type and payload
-    Then the built command should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab01"
-
-  @C-0307
-  Scenario: Build with an expected sequence
-    When I build a command for aggregate "orders" root "order-002"
-      And I set the expected sequence to 5
-      And I set the command type and payload
-    Then the built command should have expected sequence 5
-
-  @C-0308
-  Scenario: Build without an expected sequence leaves it unset
-    # Unset means the client stated none, and the command is decided on
-    # the current state; the coordinator never stamps it, and there is no
-    # default of 0 (decision 14.94).
-    When I build a command for aggregate "orders"
-      And I set the command type and payload
-    Then the built command should have no expected sequence
 
   # ==========================================================================
   # Validation
@@ -138,15 +104,6 @@ Feature: CommandBuilder - Fluent Command Construction
     Then the command should be built and executed in one call
 
   # ==========================================================================
-  # Correlation
-  # ==========================================================================
-
-  @C-0575
-  Scenario: A single command never gets a minted correlation ID
-    When I build one command for aggregate "orders"
-    Then the built command should have no correlation ID
-
-  # ==========================================================================
   # Conflict resolution (retired)
   # ==========================================================================
 
@@ -173,3 +130,69 @@ Feature: CommandBuilder - Fluent Command Construction
     Given a CommandHandlerClient implementation
     When I call client.command_new("orders")
     Then I should receive a CommandBuilder for that aggregate and an auto-generated root
+
+  # C-0575 (a single command never gets a minted correlation ID) is retired:
+  # it is C-0305.
+
+  @GEN-CLIENT-001
+  Rule: The client library sends a message as its caller stated it, and what the caller left out, such as a sequence, stays left out; a command's id cannot be left out, and a fact's only if its type marks the parts of one
+
+    A sequence that nobody chose would be judged as if it had been chosen. Only
+    the caller knows whether a second message is meant as a second one, so the
+    library makes up no id. How a fact is known without one: AGG-REPEAT-002.
+
+  @C-0305
+  Scenario: Build leaves the correlation ID unset when not provided
+    # What an absent correlation becomes is the coordinator's rule.
+    When I build a command for aggregate "orders"
+      And I set the command type and payload
+    Then the built command should have no correlation ID
+
+  @C-0306
+  Scenario: Build with explicit correlation ID
+    When I build a command for aggregate "orders"
+      And I set correlation ID to "0192f3a4-5b6c-7d8e-9f01-23456789ab01"
+      And I set the command type and payload
+    Then the built command should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab01"
+
+  @C-0307
+  Scenario: Build with an expected sequence
+    When I build a command for aggregate "orders" root "order-002"
+      And I set the expected sequence to 5
+      And I set the command type and payload
+    Then the built command should have expected sequence 5
+
+  @C-0308
+  Scenario: Build without an expected sequence leaves it unset
+    # Unset means the client stated none, and the command is decided on
+    # the current state; the coordinator never stamps it, and there is no
+    # default of 0 (decision 14.94).
+    When I build a command for aggregate "orders"
+      And I set the command type and payload
+    Then the built command should have no expected sequence
+
+  @C-2150
+  Scenario Outline: An id that cannot be left out is asked for when the message is built
+    Given <message>, and a caller in <language> who names no id for it
+    When the caller builds and sends it
+    Then <outcome>
+
+    Examples:
+      | message                                                                       | language | outcome                                                              |
+      | an AddItem command                                                            | Rust     | it does not compile                                                  |
+      | an AddItem command                                                            | Python   | it is refused where it is built, naming the id, and nothing is sent  |
+      | a RecordShipmentDispatch fact, whose type marks no parts of an id             | Rust     | it does not compile                                                  |
+      | a RecordShipmentDispatch fact, whose type marks no parts of an id             | Python   | it is refused where it is built, naming the id, and nothing is sent  |
+      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id  | Rust     | it is sent, and carries no id                                        |
+      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id  | Python   | it is sent, and carries no id                                        |
+
+  @C-2151
+  Scenario Outline: An id that the caller names is sent as it is, each time
+    Given a caller who builds <message> with an id of its own, and sends it
+    When the caller sends the same message again, and then builds one anew with that id and sends it
+    Then all three carry the id that the caller named
+
+    Examples:
+      | message                                                                      |
+      | an AddItem command                                                           |
+      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id |

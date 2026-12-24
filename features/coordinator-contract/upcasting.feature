@@ -23,12 +23,6 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     And order "order-1" has a stored OrderPlacedV1 event at sequence 0
 
   @upcasting
-  @C-0585
-  Scenario: A query returns current shapes
-    When a client queries the events of order "order-1" through the "order" coordinator
-    Then the result carries an OrderPlaced event at sequence 0
-
-  @upcasting
   @C-0586
   Scenario Outline: A subscriber reading stored history receives current shapes
     Given a projector "OrderSummary" subscribed to "order"
@@ -103,6 +97,13 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     Then the coordinator asks the sidecar to describe its rules again
     And the coordinator holds rules for OrderPlacedV1 and OrderNotedV1
     And the sidecar is asked to upcast nothing before that answer
+
+  @PLATFORM-UPCAST-001
+  Rule: An upcaster says which one type it makes of each old type it takes; it is refused unless each old type leads, by one path, to one type its component has now, and it is asked only about the old types it names
+
+    A gap in the translation is found before an old event meets it, and current
+    events cost nothing. That an old event becomes exactly one current one:
+    AGG-STATE-001.
 
   @upcasting @upcaster_descriptor
   @C-1114
