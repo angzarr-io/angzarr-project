@@ -285,9 +285,8 @@ A snapshot is offered only when both hold (`docs/design/snapshots.md` §3,
 
 1. its state type equals the `StateDescriptor.type_name` your component
    registered; and
-2. its rules version is compatible with the registered one: after
-   stripping one leading `v`, both SemVer with equal major.minor; or, when
-   either is not SemVer, equal as recorded.
+2. its rules version is exactly the registered one: any new release, a patch
+   included, starts from the events.
 
 Otherwise the delivery carries no snapshot and every page from 0, and the
 client library folds the full history. So a state-schema change or a rules
@@ -339,16 +338,17 @@ re-runs); the reasoning is decision 13.4 and
 `docs/design/audit-meta/idempotency.md`.
 
 **What deduplicates.** Each command or fact a policy emits gets a derived
-id: UUIDv5 of the trigger event, the policy's registered component name
-and the output's position in its answer
+id: UUIDv5 of the trigger event, the policy's registered component name, the
+target stream, the message's type and its place among those of that type to
+that stream
 (`docs/design/identity-and-streams.md` §3.2). Nothing about the policy's
 code or `rules_version` goes in. So if you reset the policy's checkpoint
 and let it run over triggers it already handled, it emits the same ids,
 and every destination aggregate answers DUPLICATE with
 the events the first, buggy run produced. If the fixed code
-emits other commands, one in a place already taken is dropped, and one that
-moved to a new place is applied again: keep those already taken in their
-places.
+sends the same type to the same stream with other content, the first stands
+and the new one is dropped; another type, or another stream, is recorded beside
+it.
 
 **History is never lost.** Nothing in angzarr overwrites, deletes or
 re-sequences an event of the main timeline. The buggy-era events stay in

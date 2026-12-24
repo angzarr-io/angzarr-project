@@ -107,8 +107,8 @@ provenance     — produced: the triggering event (its EventRef, as
                  causation), the policy's registered name, and the
                  causation depth (the trigger's + 1)
 command_id     — UUIDv5 of (trigger, the policy's registered name,
-  or fact_id     the output's index among those naming that trigger,
-                 commands and facts counted together)
+  or fact_id     the target stream, the message's type, its place
+                 among those of that type to that stream)
 correlation_id — the trigger's, unchanged
 ```
 

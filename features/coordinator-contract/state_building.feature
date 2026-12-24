@@ -19,11 +19,13 @@ Feature: State - what business logic decides on
 
     The business logic need only know current forms. A decision that passed
     over an event in silence would rest on a wrong state, and nobody would
-    know. An event the release knows and does not use is the author's choice
-    and stops nothing; nor does angzarr's own sensitive-data purge event, which
-    no aggregate need declare. One behind a usable snapshot is not read. A
-    shredded value can be read: it reads as erased. An old event becomes exactly
-    one current event, since a sequence names one event.
+    know. One of an unknown type is a failure that may pass, since a newer
+    copy may have recorded it; one whose content does not decode is a bug. An
+    event the release knows and does not use is the author's choice and stops
+    nothing; nor does angzarr's own sensitive-data purge event, which no
+    aggregate need declare. One behind a usable snapshot is not read. A
+    shredded value can be read: it reads as erased. An old event becomes
+    exactly one current event, since a sequence names one event.
 
   @C-0283
   Scenario Outline: The business logic decides on every event of the stream, in order
@@ -100,4 +102,4 @@ Feature: State - what business logic decides on
     Examples:
       | release                                                                          | outcome                                                                                                                                                                       |
       | the "order" aggregate declares OrderNoteAdded, and does not use it for its state | the command is accepted, decided on the state that the other event gives                                                                                                      |
-      | the "order" aggregate does not declare OrderNoteAdded, and no upcaster takes it  | the call fails INTERNAL as the aggregate's bug, naming the type OrderNoteAdded, an alert is raised, the command's log line says so, business logic is not asked, and nothing is recorded |
+      | the "order" aggregate does not declare OrderNoteAdded, and no upcaster takes it  | the call fails UNAVAILABLE, naming the type OrderNoteAdded, business logic is not asked, nothing is recorded, and the command's log line says so; sent again once the release is one that declares it, the command is accepted |

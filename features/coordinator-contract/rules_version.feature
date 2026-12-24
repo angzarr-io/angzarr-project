@@ -65,9 +65,9 @@ Feature: Rules version - recording who decided, and choosing snapshots
   Rule: A snapshot saves reading and changes no decision; it is recorded with its events or not at all, and one that cannot be made to fit the present business logic is not used
 
     It can always be made again from the events. Writing it later could put an
-    old one over a newer one. A new release may work out the same kind of
-    state differently, so one made under another major or minor version is not
-    used.
+    old one over a newer one. Any new release, a patch included, may work
+    out the same kind of state differently, so one made under any other version
+    is not used, and none is upcast.
 
   @snapshot_source
   @C-0519
@@ -85,57 +85,35 @@ Feature: Rules version - recording who decided, and choosing snapshots
   @snapshot_selection
   @C-0568
   Scenario Outline: A decision from a snapshot is the one the whole stream gives, and less is read
-    Given the "order" aggregate is registered with rules version "<registered>"
-    And order "order-1" holds events at sequences 0 to 7, and a snapshot of its state at sequence <at>, recorded under rules version "<recorded>"
+    Given the "order" aggregate is registered with rules version "<version>"
+    And order "order-1" holds events at sequences 0 to 7, and a snapshot of its state at sequence <at>, recorded under that version
     When a client sends an AddItem command to order "order-1"
     Then business logic is given the snapshot and <later>
     And it decides on the state that all 8 events give
 
     Examples:
-      | registered         | recorded           | at | later                                 |
-      | 1.4.2+build.7      | 1.4.2+build.7      | 5  | the events at sequences 6 and 7 alone |
-      | 1.4.2+build.7      | 1.4.2+build.7      | 7  | no event                              |
-      | 1.4.2+build.7      | 1.4.0              | 5  | the events at sequences 6 and 7 alone |
-      | 1.4.2+build.7      | 1.4.9+build.12     | 5  | the events at sequences 6 and 7 alone |
-      | 1.4.2+build.7      | 1.4.3-rc.1         | 5  | the events at sequences 6 and 7 alone |
-      | 1.4.2+build.7      | v1.4.0             | 5  | the events at sequences 6 and 7 alone |
-      | 1.4.2+build.7      | V1.4.9             | 5  | the events at sequences 6 and 7 alone |
-      | v1.4.2             | 1.4.0              | 5  | the events at sequences 6 and 7 alone |
-      | vv1.4.2            | vv1.4.2            | 5  | the events at sequences 6 and 7 alone |
-      | build-2026-10-19.3 | build-2026-10-19.3 | 5  | the events at sequences 6 and 7 alone |
+      | version            | at | later                                 |
+      | 1.4.2+build.7      | 5  | the events at sequences 6 and 7 alone |
+      | 1.4.2+build.7      | 7  | no event                              |
+      | build-2026-10-19.3 | 5  | the events at sequences 6 and 7 alone |
 
   @snapshot_selection
   @C-0524
   Scenario Outline: A snapshot that does not fit is not used, and the command is decided on the events
-    Given the "order" aggregate is registered with rules version "<registered>", and no upcaster takes LegacyOrderState
+    Given the "order" aggregate is registered with rules version "1.4.2+build.7"
     And order "order-1" holds events at sequences 0 to 7, and a snapshot at sequence 5 of type <type>, recorded under rules version "<recorded>"
     When a client sends an AddItem command to order "order-1"
     Then business logic is given no snapshot, and the events at sequences 0 to 7
     And the command is accepted
 
     Examples:
-      | registered         | recorded           | type             |
-      | 1.4.2+build.7      | 1.4.2+build.7      | LegacyOrderState |
-      | 1.4.2+build.7      | 1.3.9              | OrderState       |
-      | 1.4.2+build.7      | 1.5.0              | OrderState       |
-      | 1.4.2+build.7      | 2.4.2              | OrderState       |
-      | 1.4.2+build.7      | 0.4.2              | OrderState       |
-      | v1.4.2             | v1.5.0             | OrderState       |
-      | 1.4.2+build.7      | vv1.4.2            | OrderState       |
-      | 1.4.2+build.7      | 1.4                | OrderState       |
-      | 1.4.2+build.7      | release-1.4.2      | OrderState       |
-      | 1.4.2+build.7      |                    | OrderState       |
-      | build-2026-10-19.3 | build-2026-10-19.4 | OrderState       |
-      | build-2026-10-19.3 | 1.4.2              | OrderState       |
-
-  @upcasting
-  @C-1251
-  Scenario: An old snapshot is brought to its current form, and stays as it was stored
-    Given the "order" upcaster turns OrderStateV1 into OrderState, carrying across a field that OrderState no longer has
-    And order "order-1" has a usable snapshot at sequence 0 whose state is an OrderStateV1 that holds that field
-    When a client sends an AddItem command to order "order-1"
-    Then business logic is given the snapshot at sequence 0 as an OrderState, with what the upcaster made of that field
-    And the stored snapshot is unchanged
+      | recorded       | type             |
+      | 1.4.2+build.7  | LegacyOrderState |
+      | 1.4.1+build.7  | OrderState       |
+      | 1.4.2+build.8  | OrderState       |
+      | v1.4.2+build.7 | OrderState       |
+      | 1.5.0          | OrderState       |
+      |                | OrderState       |
 
   @snapshot_source
   @C-1435

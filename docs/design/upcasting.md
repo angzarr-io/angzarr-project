@@ -1,6 +1,6 @@
 # Upcasting
 
-**Status:** normative (decisions 14.39, 14.96, 14.97, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164; §3.1, a snapshot's state upcast by the same rules, the owner's ruling of 2026-12-16). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
+**Status:** normative (decisions 14.39, 14.96, 14.97, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164; §3.1, what a reactor keeps upcast by the same rules). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
 
 The upcaster's service is the component contract's
 (io.angzarr.component.v1.UpcasterService,
@@ -39,14 +39,13 @@ the sidecar: loading the stream for Handle (an aggregate's events, a
 process manager's state), answering queries (EventQueryService, see
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and wherever stored events reach a subscriber: live
 publishing and every read of stored history (catch-up, gap fill,
-rebuild) alike, and a stored snapshot's state wherever one is offered
-(§3.1). It sends the sidecar only the payloads its described
+rebuild) alike. It sends the sidecar only the payloads its described
 rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
 stream (policies, process managers, projectors, reactors) therefore only ever
 see current event shapes and have no upcasters of their own for them; a
-reactor's upcasts its kept state alone (§3.1). Stored events
+reactor's or projector's upcasts what it keeps alone (§3.1). Stored events
 are never rewritten: upcasting happens on the way out.
 
 ## 3. Commands and facts
@@ -69,28 +68,23 @@ sent and "upcast_type_url" the type URL the sidecar returned (the sent
 one when no rule applies). Commands are never stored, so a command
 upcaster only translates what an out-of-date client sends.
 
-### 3.1 Snapshots
+### 3.1 What a handler keeps
 
-A stored snapshot's state is upcast through the SAME registry and the
-same call, keyed by its type URL, exactly as an event's payload is (the
-owner's ruling, 2026-12-16): there is no snapshot hook of its own, no
-snapshot rule and no snapshot method. When the coordinator offers a
-snapshot ([snapshots.md](snapshots.md) §2), and a described rule takes
-its state's type (§8), it sends the state as stored, the `Any`'s bytes
-unchanged, as the request's lone_payload, and takes the answer entry
-keyed no_sequence, before anything decodes it. The coordinator never
-decodes and re-encodes a state before the upcaster has it: decoding into
-the current type would drop a removed field, and the removed field's old
-data is what an upcast of it needs. So a state type that drops a field
-an upcast must read is a new type, as an event's is, and the old one is
-a rule's from_type. The snapshot's validity is then judged on the upcast
-state ([snapshots.md](snapshots.md) §3); the stored snapshot is never
-rewritten. Scenario: C-1251.
+A snapshot of an aggregate or a process manager is never upcast: one made
+under another version is dropped, and the events are read again
+([snapshots.md](snapshots.md) §4).
 
-A reactor's kept state ([reactors.md](reactors.md) §6; decision 14.181)
-is upcast the same way, by the reactor's own upcaster, before it is
-handed; one that then is not of the declared type, or does not decode, is
-the reactor's failure, since nothing can refold it.
+What a handler keeps for a stream, a reactor's state
+([reactors.md](reactors.md) §6; decision 14.181) or a projector's entry, is
+upcast, by the handler's own upcaster and through the same registry and
+call as an event, since nothing can refold it. When a described rule takes its
+type (§8), the coordinator sends the state as stored, the `Any`'s bytes
+unchanged, as the request's lone_payload, and takes the answer entry keyed
+no_sequence. It never decodes a state before the upcaster has it: decoding
+into the current type would drop a removed field, whose data the upcast may
+need. So a state type that drops a field an upcast must read is a new type.
+One that, upcast, is not of the declared type, or does not decode, is the
+handler's failure.
 
 ## 4. Prefer, in order
 
@@ -176,12 +170,13 @@ rpc, coordinator calls it on startup and then routes appropriately").
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
   its component's name, its own build's rules_version, the aggregate it
   upcasts for, and its rules.
-  Each rule (UpcastRule) is a type it takes (from_type) and the one type it
-  makes of it, both by their
-  fully-qualified names (decision 14.101). What serves the upcaster (the
+  Each rule (UpcastRule) is a type it takes (from_type) and the types it
+  may make of it (to_types), of which it makes one for each event, by the
+  event's content if there are several `[proposed]`; every type by its
+  fully-qualified name (decision 14.101). What serves the upcaster (the
   client library's host, or the angzarr-embedded kernel for a Rust
   upcaster) builds the descriptor from the rules registered with it, each
-  registered with the type it takes and the type it produces; business
+  registered with the type it takes and the types it may produce; business
   code never writes it.
 - **When.** The coordinator calls Describe on the sidecar when it first
   connects to it and again every time that channel comes back up, as it
@@ -225,7 +220,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   nothing. A request holds only the pages routed to the sidecar, and their
   answers are matched back by key (§6), so the book keeps its order.
 - **The answer.** Each payload the sidecar answers for a page or a lone
-  payload of type T is of the type T's chain ends in: the current type
+  payload of type T is of a type T's chain ends in: a current type
   reached from T through the rules. Any other type, T itself among them, is a rule
   bug (§5): nothing of the answer is used.
 - Not a second rpc on UpcasterService: Describe already is the one way a

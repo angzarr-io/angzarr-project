@@ -11,7 +11,7 @@ Snapshots are a framework optimisation, never business data. The client library 
 
 ## When One Is Offered
 
-The coordinator offers a snapshot with a delivery only when its state type is the one the component registered and its rules version is compatible with the registered one (major.minor for SemVer versions, exact equality otherwise). One that fails either check is simply not offered: the delivery carries every page from sequence 0. The rules are `docs/design/snapshots.md`.
+The coordinator offers a snapshot with a delivery only when its state type is the one the component registered and its rules version is exactly the registered one: any new release, a patch included, starts from the events. One that fails either check is simply not offered: the delivery carries every page from sequence 0. The rules are `docs/design/snapshots.md`.
 
 ## Structure
 

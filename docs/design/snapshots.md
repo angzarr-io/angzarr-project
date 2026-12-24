@@ -66,19 +66,16 @@ A snapshot records what produced it: the state's type (the type URL of
 `state`) and the rules version reported with the response that returned
 the state (rules_version, the business binary's full version). The
 coordinator, never the business logic, decides whether a snapshot may be
-used. Its state is first upcast, as stored, through the component's
-upcaster registry by its type URL, like an event's payload
-([upcasting.md](upcasting.md) §3.1); the checks below judge the upcast
-state. It offers a snapshot with a delivery (the history of
+used. It is never upcast. The coordinator offers a snapshot with a delivery
+(the history of
 io.angzarr.component.v1.HandleRequest or RecordRequest, a process
 manager's included) only if both hold:
 
 1. the fully-qualified name its state's type URL ends in (the text after
    its last "/") equals the type_name of the StateDescriptor the
    component registered; and
-2. its rules_version passes the compatibility rule (§4) against
-   the version the component registered
-   (ComponentDescriptor.rules_version).
+2. its rules_version is the one the component registered
+   (ComponentDescriptor.rules_version), byte for byte (§4).
 
 A snapshot that fails either check is simply not offered: the delivery
 carries no snapshot and every page from sequence 0, and business code
@@ -86,25 +83,20 @@ folds the full history. The business logic declares no snapshot
 compatibility and never checks or refuses a delivered snapshot. A
 state-schema change or a rules change therefore never needs a snapshot
 migration: the next load replays, and the next snapshot is written under
-the current rules version. A state type renamed with its rules version
-compatible may still be carried across by an upcaster rule taking the
-old type ([upcasting.md](upcasting.md) §3.1); without one, the old
-snapshot fails check 1 and is not offered.
+the current rules version.
 
-## 4. The compatibility rule
+## 4. Any other version drops a snapshot
 
-The default rule: strip ONE leading "v" or "V" from each version, then
-both parse as SemVer 2.0.0 and their major and minor numbers are equal
-(patch, pre-release and build metadata are ignored), so "v1.4.2" and
-"1.4.7" are compatible. When either does not parse as SemVer 2.0.0 once
-so stripped, the two are compatible only when they are equal as recorded
-(exact string equality, nothing stripped): a rules_version that is not
-SemVer is accepted at registration (decision 14.104, reversing
-14.88's refusal), and a snapshot recorded under it is offered to that
-version alone.
+Versions are compared for equality alone, patch and build metadata included,
+and never parsed. Any release may work out the same kind of state
+differently, a mended sum in a patch above all, and an old snapshot would
+carry the mistake on unseen. Not "the same major and minor version", with
+authors told to raise the minor one: whoever forgot would get a wrong state
+in silence. The cost: each stream is read whole once after every release, and
+again and again while copies of two versions run side by side.
 
-Nothing replaces the default rule: no configuration of a component accepts
-or rejects snapshot versions by pattern (decision 14.66).
+No configuration of a component accepts or rejects snapshot versions by
+pattern (decision 14.66).
 
 ## 5. Queries
 

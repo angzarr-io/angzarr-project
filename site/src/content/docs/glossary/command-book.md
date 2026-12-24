@@ -35,8 +35,8 @@ The page is the one command:
     and its causation depth. Its coordinator stamps it; the handler never
     does.
 - **Identity:** `command_id` (client-supplied or minted for a client's
-  command, derived from the cause, the component and the output's index for
-  a produced one) and `correlation_id` (set by the coordinator when absent,
+  command, derived from the cause, the component, the target stream, the type and the
+  place among those for a produced one) and `correlation_id` (set by the coordinator when absent,
   the cause's for a produced command).
 
 ## Handling

@@ -80,57 +80,71 @@ aggregate and that field ([component-options.md](component-options.md)
 ### 3.2 Reaction ids
 
 (See §6.) The command or fact an event handler (a policy or a process
-manager) sends from React as the index-th output naming cause T (0-based,
-in the order the handler answered them, commands and facts counted
-together; decision 14.69) has
+manager) sends from React because of cause T has
 
 ```text
   id = UUIDv5(ANGZARR_COMMAND_NAMESPACE, name)
   ANGZARR_COMMAND_NAMESPACE = e2c9f744-9fe1-4b4b-bfee-ae514dde293b
 ```
 
-where name is six netstrings, concatenated:
+where name is nine netstrings, concatenated:
 
 ```text
   ns(T.stream.aggregate) ns(T.stream.edition, "" when unset)
   ns(T.stream.root as canonical lowercase text)
   ns(T.sequence in decimal)
-  ns(component) ns(index in decimal)
+  ns(component)
+  ns(target aggregate) ns(target root as canonical lowercase text)
+  ns(type) ns(place in decimal)
 ```
 
-and ns(s) is a netstring: the byte length of the UTF-8 s in decimal, ':',
-s itself, ','. component is the sending component's registered name.
+type is the fully-qualified name of the output's payload type (what its type
+URL ends in). place counts, from 0 and in the order answered, the outputs
+naming T of that type to that target. The target's edition is T's, which the
+name already holds. And ns(s) is a netstring: the byte length of the UTF-8 s
+in decimal, ':', s itself, ','. component is the sending component's registered name.
 Netstrings make the split unambiguous whatever the strings hold (a
 component or edition may contain ':' or ','), and a set edition is never
 empty, so "0:," always means main.
 
+Not the place in the whole answer: a corrected handler that put a message
+before the others would have one of them dropped and another recorded twice.
+Not a name the author gives: one more thing to write, and a careless one does
+the same damage.
+
 Worked example: the trigger {aggregate "list", main, root
 01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f, sequence 7}, component "reminders",
-index 0 has the 70-byte name
+and the first `reminders.v1.ScheduleReminder` to {aggregate "reminder", root
+0192a6b0-0000-7000-8000-000000000001} has the 154-byte name (one line, broken
+here)
 
 ```text
-  4:list,0:,36:01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f,1:7,9:reminders,1:0,
+  4:list,0:,36:01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f,1:7,9:reminders,
+  8:reminder,36:0192a6b0-0000-7000-8000-000000000001,
+  29:reminders.v1.ScheduleReminder,1:0,
 ```
 
-and the id 45764676-e6e4-56fe-8c80-d782423577ee. Index 1 gives
-e45bdfdf-d722-56c8-a4bd-35340c9c3c06; the same trigger in edition
-"what-if" (name 4:list,7:what-if,36:...) gives
-e2321e9e-d55a-5f48-bbe1-b09081c2e445; component "a,b:c" (name
-...,1:7,5:a,b:c,1:0,) gives 27ccb6bf-e37e-54bd-b0f0-9eac56ff5f93.
+and the id 9c24a07f-cae6-57fb-abf2-1abd402cdccb. A second one of that type to
+that stream (place 1) gives 6b18e81d-3dad-5be7-b057-cf5ee893bf9d; a
+`reminders.v1.CancelReminder` there, wherever it stands in the answer, gives
+10c211fb-036e-5f77-9c2b-ea5962a02f05; the same trigger in edition "what-if"
+(name 4:list,7:what-if,36:...) gives 4d7dcbe3-3c8e-5b3a-ba90-9494706d8181;
+component "a,b:c" (name ...,1:7,5:a,b:c,8:reminder,...) gives
+a7949a81-9f7d-535a-b7aa-c4eb54526871.
 
 A process manager handed a purge's tombstone, or an EditionEnded, on
 each of its roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
 adds one netstring after the sequence, ns(the root as canonical lowercase
 text). These are the only triggers handed to more than one root, and
-the name above holds the cause, the component and the index but not the
+the name above does not hold the
 sending root, so without it the outputs two roots send for one tombstone
 would share their ids and the second would be answered DUPLICATE at its
 destination.
 
 A purge meta-event an event handler sends
-([bus-interface.md](bus-interface.md) §7.1) takes the same reaction id,
-its index counted with the commands and facts of the answer: the id its
+([bus-interface.md](bus-interface.md) §7.1) takes the same reaction id, with
+the purge event's type: the id its
 destination deduplicates on, as any input's, though a purged root
 already writes nothing again.
 
@@ -165,46 +179,48 @@ type its destination turns from a command into a fact keeps its id
 
 An output a refusal callback (a policy's or a process manager's
 HandleRefusal) answers takes its id from the REFUSED COMMAND, not from
-its cause. The index-th output (0-based, commands and facts counted
-together, as in §3.2) answering the refusal of command C has
+its cause. An output answering the refusal of command C has
 
 ```text
   id = UUIDv5(ANGZARR_COMMAND_NAMESPACE, name)
   name = ns(C.command_id as canonical lowercase text)
-         ns(component) ns(index in decimal)
+         ns(component)
+         ns(target aggregate) ns(target root as canonical lowercase text)
+         ns(type) ns(place in decimal)
 ```
 
-with ns and component as in §3.2. Not the trigger, because the
-callback's outputs share the trigger with React's: under (trigger,
-component, index), the callback's output i and React's output i would
-have one id, and where both address one stream the compensation would be
-answered DUPLICATE and never recorded (decision 14.145). The refused
+with each part as in §3.2, place counting among this answer's outputs. Not
+the trigger, because the
+callback's outputs share the trigger with React's: one of the same type to
+the same stream would have one id with React's, be answered DUPLICATE and
+never be recorded (decision 14.145). The refused
 command's id is itself derived (§3.2), so a re-run reproduces these ids
 too (§7.4), and the refusals of two commands of one trigger never share
-an output id. The name is three netstrings, a reaction's six or seven, so
+an output id. The name is six netstrings, a reaction's nine or ten, so
 the two namespaces' names never coincide. The output's causation still
 names its cause, the trigger (§6.3).
 
 Worked example: the refused command
-45764676-e6e4-56fe-8c80-d782423577ee (§3.2's index 0), component
-"reminders", index 0 has the 56-byte name
+9c24a07f-cae6-57fb-abf2-1abd402cdccb (§3.2's), component "reminders", and the
+first `reminders.v1.CancelReminder` to the same root has the 138-byte name
 
 ```text
-  36:45764676-e6e4-56fe-8c80-d782423577ee,9:reminders,1:0,
+  36:9c24a07f-cae6-57fb-abf2-1abd402cdccb,9:reminders,
+  8:reminder,36:0192a6b0-0000-7000-8000-000000000001,
+  27:reminders.v1.CancelReminder,1:0,
 ```
 
-and the id a5ae614e-e0d8-5fb4-90e6-cf0fdcc152be; index 1 gives
-05147532-49bb-50af-b73e-efadcb67a96b.
+and the id 11911b5e-72ea-5994-9a68-b29e4f7928fb; place 1 gives
+a19bfdda-8445-5aa0-933a-dcaf08a8db5d.
 
 A process manager's coordinator wraps each trigger as a fact it records
 and never stores (decision 14.168; [process-managers.md](process-managers.md)
 §1). That fact's fact_id is still set, as every fact page's is, but it is
 never a deduplication key: for RecordTrigger it is §3.2's id with the
-book's first event as the trigger and the process manager's name and NO
-index netstring (five netstrings;
-decision 14.174), and for RecordRefusal the
-refused command's form above with no index netstring (two netstrings). A
-name with one netstring fewer never equals an output's, so the wrapped
+book's first event as the trigger, ending at the process manager's name
+(five netstrings; decision 14.174), and for RecordRefusal the
+refused command's form above, ending there too (two netstrings). A
+name with fewer netstrings never equals an output's, so the wrapped
 fact never shares an id with what the process manager sends.
 
 ### 3.4 Three namespaces
@@ -388,11 +404,12 @@ One per input, a UUID, assigned before deduplication:
                   may group them by a shared correlation_id it sets
                   itself.
   produced        a command or fact an event handler sent: derived,
-                  UUIDv5 of (cause EventRef, sending component, index
-                  among the outputs naming that cause); the exact name
+                  UUIDv5 of (cause EventRef, sending component, target
+                  stream, type, place among the outputs of that type to
+                  that stream); the exact name
                   encoding and worked values are in §3.2. A refusal
-                  callback's output: UUIDv5 of (the refused command's
-                  id, sending component, index), §3.3. Stamped by the
+                  callback's output: the same with the refused command's
+                  id for the cause, §3.3. Stamped by the
                   handler's coordinator, never by the handler.
   external fact   derived, UUIDv5(ANGZARR_FACT_CORRELATION_NAMESPACE,
                   FactOrigin.external_id) (§3.3).
@@ -538,17 +555,17 @@ stream, before the handler runs (§6.4).
 
 ### 7.4 Handler re-runs
 
-A reaction id depends only on (cause, component, index), and a refusal
-callback's output id only on (refused command id, component, index)
-(§3.3), never on the handler's rules_version or code. So a handler run
+A reaction id depends only on the cause, the component, the target stream,
+the type and the place among those (§3.2), and a refusal callback's output id
+on the same with the refused command for the cause (§3.3), never on the handler's rules_version or code. So a handler run
 again over an event it already handled (a position reset) sends the same
 ids, which every destination answers DUPLICATE; and the command it sends
 again, refused again, carries the same id, so the refusal callback's
-outputs have the same ids and are answered DUPLICATE. The id
-names a place in an answer, not its content: if the handler's code has
-changed since, a message in a place already taken is answered DUPLICATE and
-dropped, and one that moved to a new place is applied again. So a corrected
-handler keeps the messages already taken in their places. Position resets
+outputs have the same ids and are answered DUPLICATE. If the
+handler's code has changed since, messages in another order, or beside new ones
+of another type or to another stream, keep their ids. One of the same type to
+the same stream with other content is taken for the first, which stands.
+Position resets
 are for recovery only. Repairing what a buggy handler did is done with
 NEW inputs, with new ids, which append new events after the old ones; the
 buggy-era events remain, append-only (decision 13.4).
@@ -564,9 +581,8 @@ Accepted costs (decision 12.2):
 - An id reused for a DIFFERENT input goes undetected: it is answered
   DUPLICATE with the first input's events. Payloads are not
   fingerprinted. A client must mint a new id for every new command. The
-  same holds for a handler re-run whose new code answers another output in
-  the same place; an output that moved to another place is applied twice
-  (§7.4).
+  same holds for a handler re-run whose new code answers other content in the
+  same type to the same stream (§7.4).
 - Deduplication lasts as long as the stream's history: an id that applied
   on a stream never applies on it again while its events are held. There
   is no expiry and no retention window. A purge erases the stream's
