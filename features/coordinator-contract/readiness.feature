@@ -55,7 +55,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
 
   @readiness
   @C-1500
-  Scenario Outline: A letter counts until its event is dealt with, or the letter is deleted
+  Scenario Outline: A letter counts until its event is dealt with, and cannot be deleted before
     Given a projector "OrderSummary" that reports 1 letter not processed, for an event of order "0192a6b0-0000-7000-8000-000000000096"
     When <act>
     Then "OrderSummary" reports <count> not processed
@@ -67,7 +67,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | an operator replays the letter, and the event is handled            | 0 letters | is still listed, flagged as processed |
       | an operator has "OrderSummary" skip the event                       | 0 letters | is still listed, flagged as processed |
       | an operator replays the letter, and the event fails again           | 1 letter  | is still listed, not processed        |
-      | an operator deletes the letter                                      | 0 letters | is gone                               |
+      | an operator asks to delete the letter                               | 1 letter  | is still listed, not processed        |
 
   @MANAGE-SEE-002
   Rule: Asking how the application stands changes nothing and starts nothing, however often it is done
