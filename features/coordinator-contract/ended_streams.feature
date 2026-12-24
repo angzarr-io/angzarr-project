@@ -105,9 +105,3 @@ Feature: Ended and deleted streams
       | was deleted before                          | stating no sequence                  | that it was deleted before           | "player" "p-1" holds no event                 |
       | was deleted when its next event was to be 5 | expecting the next one at sequence 5 | that it was deleted before           | "player" "p-1" holds no event                 |
       | never existed                               | stating no sequence                  | that there is no such stream         | nothing is kept for "player" "p-1"            |
-
-  @C-1723
-  Scenario: A caller whom the platform does not let delete changes nothing
-    Given the application is a delete build, and its platform lets only operators delete
-    When a client that is no operator asks for "player" "p-1" to be deleted
-    Then the call is refused as not permitted, and "player" "p-1" holds its events

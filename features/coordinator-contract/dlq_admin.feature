@@ -45,6 +45,7 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
 
   @C-0804
   Scenario: DeleteDeadLetter is idempotent, the outcome's arm saying which
+    Given dead letter 7 is flagged as processed
     When the operator deletes dead letter 7
     Then the answer's outcome is removed
     When the operator deletes dead letter 7 again
@@ -118,12 +119,10 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
       | deletes dead letter 7      |
 
   @C-1155
-  Scenario: A replay that fails again keeps the first letter, its new failure the replay's why
-    # Decision 14.162 (A4): keep-first; the letter's payload and why never
-    # change, so the later failure is recorded only on the replay.
+  Scenario: A replay that fails again counts on the same letter, which says why it failed first and last
     Given the admin store also holds dead letter 11, events the projector "OrderSummary" failed on with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
     And "OrderSummary" now fails on those events with reason ANGZARR_REASON_HANDLER_UNAVAILABLE
     When the operator replays dead letter 11
     Then the replay is recorded failed, its why reason ANGZARR_REASON_HANDLER_UNAVAILABLE
-    And dead letter 11 is unchanged: its why still reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its retry count and time as first kept
+    And dead letter 11 counts one failure more, its first cause still ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and its latest ANGZARR_REASON_HANDLER_UNAVAILABLE
     And no other dead letter is kept

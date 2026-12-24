@@ -134,7 +134,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregate "order", in the application's own process, whose call for the OrderPlaced event of order "order-1" runs on past its deadline
     Then a dead letter says so at once, an alert is raised, and "OrderSummary" is not called a second time
     When order "order-1" records OrderConfirmed while that call runs
-    Then "OrderSummary" is handed nothing of order "order-1", and the letter counts one failure more
+    Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
     And meanwhile it projects the events of other orders
     When that call has ended, and order "order-1" records OrderShipped
     Then "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped of it, in that order
@@ -175,21 +175,20 @@ Feature: Handler failure - an event handler's failure leaves a letter
   @handler_failure
   @C-1526
   Scenario Outline: A message whose target fails permanently leaves a letter at once
-    Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a <message> and <another>
+    Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a <message>
     And "inventory" <error>
     When order "order-1" records OrderPlaced
     Then the <message> is not sent again, one dead letter of "OrderToInventory" holds it as <kept as>, and an alert is raised once
     And the letter names aggregate "inventory", and the position of "OrderToInventory" does not pass the event
     When "inventory"'s business code is fixed, the event is <cleared>, and order "order-1" records OrderConfirmed
-    Then the <message> is applied <times>, <what became of the other>, and "OrderToInventory" is handed OrderConfirmed
+    Then the <message> is applied <times>, and "OrderToInventory" is handed OrderConfirmed
 
     Examples:
-      | message                     | another                                           | error                                                                                               | kept as                         | cleared                                        | times | what became of the other             |
-      | ReserveStock command        | no other                                          | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed                                       | once  | with no other to send                |
-      | RecordStockHoldRequest fact | no other                                          | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed                                       | once  | with no other to send                |
-      | ReserveStock command        | no other                                          | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | replayed                                       | once  | with no other to send                |
-      | ReserveStock command        | no other                                          | answers every ReserveStock command with more than its store takes                                   | rejected_command                | replayed                                       | once  | with no other to send                |
-      | ReserveStock command        | a command for "shipping", which cannot be reached | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed, once "shipping" can be reached again | once  | "shipping" is sent its command, once |
+      | message                     | error                                                                                               | kept as                         | cleared  | times |
+      | ReserveStock command        | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed | once  |
+      | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed | once  |
+      | ReserveStock command        | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | replayed | once  |
+      | ReserveStock command        | answers every ReserveStock command with more than its store takes                                   | rejected_command                | replayed | once  |
 
   @BUS-STUCK-005
   Rule: If its platform sets an age, the letter of a failure that can pass is put back by itself once its last failure is that old, again and again until its event is handled or its message taken; the letter of a permanent failure never is
@@ -212,6 +211,20 @@ Feature: Handler failure - an event handler's failure leaves a letter
       | answered UNAVAILABLE | "OrderSummary" projects OrderPlaced, and the letter is flagged as processed      |
       | failed INTERNAL      | "OrderSummary" is handed nothing of order "order-1", and the letter is as it was |
 
+  @handler_failure
+  @C-1725
+  Scenario Outline: A letter is put back again and again, each time that long after its last failure
+    Given a handler of "order", its platform having failures that can pass put back after an hour
+    And <failed> at 10:00, and left a letter
+    When the letter is put back at 11:00 and that fails again at 11:05
+    Then it is not put back before 12:05, and then it is
+    And if that succeeds, the letter is flagged as processed and is not put back any more
+
+    Examples:
+      | failed                                                                                      |
+      | the projector "OrderSummary" answered UNAVAILABLE for an event of order "order-1"           |
+      | "inventory", the target of a command of the policy "OrderToInventory", could not be reached |
+
   @BUS-STUCK-006
   Rule: While permanent failures or crashes have a handler stopped on 128 streams at once, or on the number its platform sets, the whole handler is suspended and an operator is alerted; a failure that the logic itself calls passing, an outage, and a call that ran out of time do not count, other handlers go on, and only an operator resumes it
 
@@ -226,7 +239,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregates "order" and "payment", <number>, and a policy "OrderToInventory" from "order" to "inventory"
     And "OrderSummary" <failure> on the OrderPlaced event of each order from "order-1" to "order-<last>", but handles every other event
     When order "order-<last>" records OrderPlaced, the others having done so before
-    Then "OrderSummary" is suspended on "order" and on "payment", and an alert of its own says so
+    Then "OrderSummary", not suspended until then, is suspended on "order" and on "payment", and an alert of its own says so
     And when order "order-900" and payment "pay-1" record an event, "OrderSummary" is handed neither, and "OrderToInventory" is handed the order's
     And after a restart "OrderSummary" is still suspended
 
@@ -242,7 +255,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregate "order", its platform setting three
     And two orders on whose events "OrderSummary" failed INTERNAL
     When <what happens> of a third order
-    Then "OrderSummary" is not suspended, and is handed the events of further orders
+    Then "OrderSummary" is not suspended, and is handed the events of further orders as soon as it can be reached
 
     Examples:
       | what happens                                                                                        |

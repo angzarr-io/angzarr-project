@@ -46,7 +46,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
   @reactor_delivery
   @C-1709
   Scenario Outline: What an effect still owes is brought by the answer that it is done, and what had arrived is not repeated
-    Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "ShipmentBooked", its outputs sent directly
+    Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "ShipmentBooked"
     And "inventory" "inv-7" handled "ReserveStock", and <what stopped it>
     When <it comes back>, and "ShipmentBooker" answers SKIP, carrying <messages>
     Then "ShipmentBooker" was asked for its verdict before anything was sent again, and no carrier booking is made

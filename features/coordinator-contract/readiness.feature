@@ -33,7 +33,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | projector "OrderSummary" of aggregate "order"                 | every one of the few tries failed UNAVAILABLE                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | projector "OrderSummary" of aggregate "order"                 | the event could not be decoded                                 | the event | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
       | policy "OrderToInventory" from "order" to "inventory"         | it answered with a message it does not declare, which is a permanent failure | the event | ANGZARR_REASON_UNDECLARED_OUTPUT       |
-      | process manager "Fulfillment" following "order" and "payment" | it failed on the refusal of a command it sent directly         | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | process manager "Fulfillment" following "order" and "payment" | it failed on the refusal of a command it sent                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
     Examples: A message it sent was not taken
       | handler                                               | failure                                                 | names                                  | cause                                  |
@@ -116,15 +116,16 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
     And once it is back, "OrderSummary" projects all three, with no later event needed
 
     Examples:
-      | away                                             |
-      | its business process cannot be reached           |
-      | the store that keeps what it has handled is away |
+      | away                                                        |
+      | its business process cannot be reached                      |
+      | it runs in a process with a store of its own, which is away |
 
   @readiness
   @C-1544
   Scenario Outline: While the key store is away, only what needs it waits
-    Given a policy "OrderToInventory" translating from "order" to "inventory", and the key store is away
+    Given a policy "OrderToInventory" translating from "order" to "inventory"
     When order "order-1" records OrderPlaced, <needs>, and then OrderConfirmed, and order "order-2" records an event for which no sensitive value is needed
+    And the key store goes away before "OrderToInventory" is handed any of them
     Then "OrderToInventory" handles the event of order "order-2"
     And it has not handled OrderPlaced, nor is it handed OrderConfirmed, of order "order-1", an alert is raised and no letter is written
     And once the key store is back, it handles both events of order "order-1", in that order, with no later event needed

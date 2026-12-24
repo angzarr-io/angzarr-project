@@ -53,11 +53,10 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
-      | held                                                        | it runs again                                        |
-      | not running                                                 | the operator asks for "OrderSummary", started again, to be caught up |
-      | not running                                                 | a late copy of the event at sequence 3 is delivered to "OrderSummary", started again |
-      | suspended on it                                             | the operator resumes "OrderSummary" on it            |
-      | cut off from it, its business process away                  | its business process is back                         |
+      | held                                       | it runs again                             |
+      | not running                                | "OrderSummary" is started again           |
+      | suspended on it                            | the operator resumes "OrderSummary" on it |
+      | cut off from it, its business process away | its business process is back              |
 
   @meta_events
   @C-1464
@@ -70,10 +69,10 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
   @meta_events @entry
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
-    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry, an unsent message and a letter of a message to "shipping", and an entry for order "order-2"
+    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry, an unsent delete and a letter of a message to "shipping", and an entry for order "order-2"
     And the operator suspended "ShipmentBooker" on order "order-1"
     When order "order-1" is deleted <reached>
-    Then none of the three for order "order-1" remains, no message of them is sent, and the entry for order "order-2" is as it was
+    Then none of the three for order "order-1" remains, nothing of them is sent, and the entry for order "order-2" is as it was
     And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed
 
     Examples:
@@ -135,7 +134,7 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
     Then the first and the third flow each record once what "Seating" decides on the StreamEnded
     And the caller is given the results of those two and the error of the second
     And the StreamEnded is dead-lettered for "Seating", and an alert is raised
-    And once the business code of "Seating" is corrected and the letter is replayed, the second flow records its decision, and the first and the third are not handed the StreamEnded again
+    And once the business code of "Seating" is corrected and the letter is replayed, the second flow records its decision, and the first and the third record nothing more
 
   @process_manager
   @C-1339
@@ -172,11 +171,11 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
     And what it answers is taken as its answer to any event, and nothing is dead-lettered
 
     Examples:
-      | handler                           | standing                         | progress                                                                                              | in turn                                                                                       | with                                                                                                       |
-      | the projector "OrderSummary"      | and takes new events             | keeps an entry of it with the subject's name, a sensitive value, and the order's total                           | once, after the event at sequence 2                                                           | the entry handed over with it holds the total, and its name reads as erased                                |
-      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the subject's name, a sensitive value, and the carrier booked                          | once, after its StreamEnded                                                                   | the entry handed over with it holds the carrier, and its name reads as erased                              |
-      | the policy "OrderToInventory"     | and takes new events             | had handled only the event at sequence 0 and was not running, and is caught up by a person afterwards | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased         | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                |
-      | the process manager "Fulfillment" | and takes new events             | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing | once in each of the two flows, and not in the third                                       | the events that each flow had recorded stay, any value for "subj-1" in them reading as erased              |
+      | handler                           | standing             | progress                                                                                                            | in turn                                                                               | with                                                                                                           |
+      | the projector "OrderSummary"      | and takes new events | keeps an entry of it with the subject's name and the name of "subj-2", sensitive values both, and the order's total | once, after the event at sequence 2                                                   | the entry handed over with it holds the total and the name of "subj-2", and the subject's name reads as erased |
+      | the reactor "ShipmentBooker"      | and has ended        | keeps an entry of it with the subject's name, a sensitive value, and the carrier booked                             | once, after its StreamEnded                                                           | the entry handed over with it holds the carrier, and its name reads as erased                                  |
+      | the policy "OrderToInventory"     | and takes new events | had handled only the event at sequence 0 and was not running, and is started again afterwards                       | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                    |
+      | the process manager "Fulfillment" | and takes new events | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing            | once in each of the two flows, and not in the third                                   | the events that each flow had recorded stay, any value for "subj-1" in them reading as erased                  |
 
   @meta_events @sealed
   @C-1712

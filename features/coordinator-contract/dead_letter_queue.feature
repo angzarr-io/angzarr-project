@@ -25,6 +25,7 @@ Feature: Dead letter queue routing
   metadata).
 
   Sources of dead letters, all of them work no caller waits for:
+  - a failure that can pass, once its few tries are spent;
   - an event handler's own errors, at once;
   - a payload that does not decode, at once and never retried
     (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197);
@@ -32,7 +33,8 @@ Feature: Dead letter queue routing
     command to a stream that is over, deleted or ended, at once
     (BUS-STUCK-002, BUS-ORDER-003).
 
-  A client's command or fact is never dead-lettered: AGG-FAIL-001. An event
+  A client's command or fact is never dead-lettered, but for a fact that
+  needs a sensitive value of a shredded subject: AGG-FAIL-001. An event
   handler's fact its destination rejects as malformed is the handler's error
   (HANDLER-SEND-002).
 

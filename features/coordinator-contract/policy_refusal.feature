@@ -3,7 +3,7 @@ Feature: A refused command comes back to the handler that sent it
   of its own, and records nothing. The sender's coordinator hands the
   refusal to its one refusal callback, whose answer is sent as its answer
   to an event is. The same call is made for a command whose stated
-  expected sequence its target has moved past; a policy may state none.
+  expected sequence its target has moved past.
   See docs/design/policies.md sections 3 and 4.
 
   Background:
@@ -22,7 +22,7 @@ Feature: A refused command comes back to the handler that sent it
   @policy_refusal
   @C-0979
   Scenario Outline: A refusal comes back whole to the handler that sent the command, and its answer is sent as new messages
-    Given <handler> answers BuyInStarted with a HoldFunds command of 100 for wallet "p-1" and then one of 500, its outputs sent directly
+    Given <handler> answers BuyInStarted with a HoldFunds command of 100 for wallet "p-1" and then one of 500
     And its refusal callback answers InsufficientFunds with <answer>
     And wallet "p-1" has 220 available
     When "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records BuyInStarted under correlation "0192a6b0-0000-7000-8000-000000000021"
@@ -55,9 +55,8 @@ Feature: A refused command comes back to the handler that sent it
   @policy_refusal @expected_sequence
   @C-1489
   Scenario Outline: A command that expected a sequence its target has moved past comes back to the handler that sent it
-    # A handler knows a number for the stream whose event it reacts to; a
-    # policy may not command that stream, so it states none.
-    Given wallet "p-1" records FundsDeposited at sequence 3, and <handler>, its outputs sent directly, answers it with a HoldFunds for wallet "p-1", expecting it to be at sequence 4
+    # A handler knows a number for the stream whose event it reacts to.
+    Given wallet "p-1" records FundsDeposited at sequence 3, and <handler> answers it with a HoldFunds for wallet "p-1", expecting it to be at sequence 4
     And wallet "p-1"'s HoldFunds takes a stale expected sequence as a mismatch
     And wallet "p-1" is at sequence 6 by then, and <meanwhile>
     When <handler> is handed the FundsDeposited event
@@ -76,7 +75,7 @@ Feature: A refused command comes back to the handler that sent it
   Scenario Outline: A refusal callback that fails before its event's step is finished leaves a letter of the event
     # A letter of the refusal alone, once replayed, would pass the event
     # without the event's other messages.
-    Given <handler>, its outputs sent directly, answers an OrderPlaced event with a ReserveStock command and a NotifyWarehouse command
+    Given <handler> answers an OrderPlaced event with a ReserveStock command and a NotifyWarehouse command
     And the "inventory" aggregate refuses ReserveStock with StockShort, and <handler>'s refusal callback <failure>
     When order "order-1" records OrderPlaced
     Then the OrderPlaced event is dead-lettered as rejected_events, its source_component <handler>, and an alert is raised

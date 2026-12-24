@@ -7,7 +7,7 @@ Feature: Processed state, and a delete that erases its stream and spends its roo
   in one write, unconditionally, waiting for nothing (decisions 14.174 and
   14.191; bus-interface.md section 7): its events, its snapshots and cached
   state, its command ids, every handler's record of it, the dead letters
-  about its events and those addressed to it, and every message its events
+  about its events and those addressed to it, and every delete its events
   caused that is not yet sent. One StreamClosed is left, the stream's only
   record. It records the place the delete had in the
   stream, which is what every event handler is handed (HANDLER-DELETE-001).
@@ -36,16 +36,6 @@ Feature: Processed state, and a delete that erases its stream and spends its roo
     Then order "order-1" still holds only a StreamClosed, at sequence 0
     And no handler of order "order-1" is handed anything
 
-  @C-1331
-  Scenario: A deleted root is never deleted again, so no root is told of it twice
-    # Decision 14.174: a root is spent by its delete, so the process
-    # manager's lookup needs no bound.
-    Given a process manager "Fulfillment" whose root recorded an event caused by an event of order "order-1"
-    And order "order-1" was deleted, and that root was handed its tombstone
-    When order "order-1" is deleted again
-    Then nothing is written to order "order-1"
-    And that root is not handed the tombstone again
-
   @C-1347
   Scenario: A stream parked for a handler is deleted all the same, and the park goes with its letter
     # Decision 14.191: a park holds events back, never an erasure; the
@@ -73,53 +63,28 @@ Feature: Processed state, and a delete that erases its stream and spends its roo
     And the tombstone of customer "cust-1" names the delete of order "order-1" as its cause
 
   @C-1442
-  Scenario Outline: A delete erases what the stream's events caused and is not yet sent
-    # Decision 14.191: a delete is unconditional, a suspended handler's
-    # messages included; an unreachable destination would otherwise hold an
-    # erasure.
-    Given a policy "OrderFulfillment" that answered an event of order "order-1" with a "ReserveStock" command for inventory "sku-1", not yet sent because <cause>
+  Scenario Outline: A delete also takes away the deletes that the stream's events caused and that are not yet done
+    Given a policy "CustomerClosure" answered an event of order "order-1" with a delete of customer "cust-1", which <state>
     When order "order-1" is deleted
     Then order "order-1" holds only a StreamClosed at once
-    And inventory "sku-1" is never sent that "ReserveStock"
-    And no dead letter is written for it
+    And customer "cust-1" is never sent that delete and keeps its events, and no letter of it is kept
 
     Examples:
-      | cause                                                   |
-      | inventory "sku-1" is unreachable                        |
-      | the operator suspended "OrderFulfillment" on the order  |
+      | state                                                      |
+      | is saved but not yet sent                                  |
+      | the process that holds the customer refused, with a letter |
 
   @C-1443
-  Scenario Outline: A dead letter addressed to another stream outlives the delete of the stream that caused it, and one addressed to the deleted stream does not
-    # The letter is about the stream it was sent to. For owner review
-    # (decision 14.191, a default): letters addressed to a deleted stream go
-    # with it, since a replay of one could only be refused.
+  Scenario Outline: The letters that a deleted stream caused, and those addressed to it, go with it
     Given a dead letter holds a fact an event of <source> caused, sent to <destination>
     When order "order-1" is deleted
     Then the dead letter <outcome>
 
     Examples:
-      | source              | destination               | outcome                                                       |
-      | order "order-1"     | erasure register "reg-1"  | is kept, and its replay records the fact on register "reg-1"  |
-      | customer "cust-1"   | order "order-1"           | is gone                                                       |
-
-  @C-1444
-  Scenario Outline: A command replayed after its source stream was deleted, and refused, is the operator's to act on
-    # Decision 14.191: the event that caused the command is erased, so its
-    # sender is not asked to answer the refusal. The replay stays allowed:
-    # the destination may still need the command.
-    Given <sender> sent inventory "sku-1" the command "ReserveStock" because of an event of order "order-1"
-    And "ReserveStock" met an error of inventory's and was kept as a dead letter
-    And order "order-1" was then deleted
-    When the operator replays the dead letter, and inventory "sku-1" refuses "ReserveStock" with OutOfStock
-    Then the replay is recorded failed, its why the refusal OutOfStock
-    And the refusal is not handed to <sender>
-    And the dead letter is kept
-
-    Examples:
-      | sender                              |
-      | the policy "OrderFulfillment"       |
-      | the process manager "Fulfillment"   |
-      | the reactor "StockBooker"           |
+      | source             | destination              | outcome       |
+      | order "order-1"    | erasure register "reg-1" | is gone       |
+      | customer "cust-1"  | order "order-1"          | is gone       |
+      | customer "cust-1"  | erasure register "reg-1" | is as it was  |
 
   @C-1445
   Scenario Outline: Asking before a delete shows what it would leave undelivered, and changes nothing

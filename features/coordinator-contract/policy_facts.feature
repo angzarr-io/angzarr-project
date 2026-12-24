@@ -12,15 +12,11 @@ Feature: When an event counts as handled, for the messages a policy answers
   @policy_facts @fact_stall
   @C-1097
   Scenario: A dead-lettered fact redriven after the fix is recorded, with its own identity
-    # A fact is always accepted: parked is not lost. A redrive is the same
-    # message with the same ids, so it is recorded once however often it
-    # is redriven.
     Given the RecordStockHoldRequest fact "OrderToInventory" sent to "inventory" "inv-7" is dead-lettered as rejected_fact
     And "inventory"'s business process records RecordStockHoldRequest facts as its emits declares
     When the dead letter is replayed
     Then "inventory" "inv-7" records the RecordStockHoldRequest fact, delivery APPLIED
     And the events it records carry the fact cause with the fact_id and the produced provenance the fact was sent with
-    And replaying the dead letter again is answered DUPLICATE, and nothing more is recorded
 
   @BUS-ORDER-003
   Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target; only a delete counts once it is saved for sending
@@ -64,6 +60,15 @@ Feature: When an event counts as handled, for the messages a policy answers
     When order "order-1" records OrderPlaced
     Then "OrderToInventory"'s position does not pass the OrderPlaced event
     And once "order" "order-1" can be reached and the letter is replayed, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
+
+  @policy_facts
+  @C-1726
+  Scenario: A saved delete holds up no later event
+    Given the application is a delete build
+    And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
+    When order "order-1" records OrderPlaced and then OrderConfirmed
+    Then "OrderToInventory" is handed OrderConfirmed, and "inventory" "inv-7" keeps its events
+    And one dead letter holds the delete, and once "inventory" can be reached and the letter is replayed, "inventory" "inv-7" is deleted
 
   @policy_facts @taken
   @C-1495

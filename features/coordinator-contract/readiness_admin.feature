@@ -1,8 +1,8 @@
 Feature: Readiness administration - list, get and watch each component's readiness
   ReadinessAdminService (docs/design/readiness-admin.md; decision 14.162)
   answers the second status of each component a runtime runs, core's
-  ComponentReadiness: its conditions, its unreplayed letters, its
-  undelivered outputs and its held streams (decision 14.159). Every runtime
+  ComponentReadiness: its conditions, its unreplayed letters
+  and its held streams (decision 14.159). Every runtime
   that reports readiness serves it, so an operator reads one status in
   every runtime. List answers every component, paged; Get one by its
   registered name; Watch, as grpc.health.v1.Health/Watch does, sends the

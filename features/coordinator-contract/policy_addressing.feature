@@ -31,6 +31,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "OrderToInventory"                                                  | a RecordStockHoldRequest fact                                  | "inventory" "inv-7"                                  |
       | the policy "OrderToInventory"                                                  | a ReserveStock command whose (root) field sku holds "SKU-42"   | "inventory" root compute_root("inventory", "SKU-42") |
       | the policy "OrderToOrder"                                                      | an AddItem command                                             | "order" "order-2"                                    |
+      | the policy "OrderToOrder"                                                      | an AddItem command                                             | "order" "order-1"                                    |
       | the process manager "Fulfillment"                                              | a ReserveStock command                                         | "inventory" "inv-7"                                  |
       | the process manager "Fulfillment"                                              | a RecordFulfillment fact                                       | "order" "order-1"                                    |
       | the reactor "ShipmentBooker"                                                   | a ReserveStock command                                         | "inventory" "inv-7"                                  |
@@ -107,13 +108,11 @@ Feature: What a handler sends, and what angzarr adds to it
       | a policy "OrderToInventory"                                         | a RecordStockHoldRequest fact that states an expected sequence             | the letter naming the fault                                                                                    |
       | a process manager "Fulfillment"                                     | a ShipmentBooked event of its own, which it does not declare               | INTERNAL ANGZARR_REASON_UNDECLARED_EVENT naming component "Fulfillment" and event_type ShipmentBooked          |
       | a process manager "Fulfillment", registered with rules version "2.0.1", | rules version "2.0.2"                                                  | INTERNAL ANGZARR_REASON_RULES_VERSION_MISMATCH                                                                 |
-      | a policy "OrderToInventory"                                         | an AddItem command for order "order-1", the stream it answers              | INTERNAL ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER naming the trigger's stream and command_type AddItem        |
-      | a policy "OrderToInventory"                                         | a RecordStockNote fact for order "order-1", the stream it answers          | INTERNAL ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER naming the trigger's stream and command_type RecordStockNote |
 
   @policy_facts
   @C-1167
   Scenario Outline: A message its target rejects as the sender's own fault is not sent again
-    Given a policy "OrderToInventory", its outputs sent directly, whose business code answers OrderPlaced with a ReserveStock command for "inventory" "inv-8" and then <message> for "inventory" "inv-7"
+    Given a policy "OrderToInventory" whose business code answers OrderPlaced with a ReserveStock command for "inventory" "inv-8" and then <message> for "inventory" "inv-7"
     And "inventory" "inv-8" takes its command, and the other message is answered <rejection>
     When order "order-1" records OrderPlaced
     Then that message is not sent again, nothing is recorded in "inventory" "inv-7", and the refusal callback of "OrderToInventory" is not called
@@ -151,6 +150,15 @@ Feature: What a handler sends, and what angzarr adds to it
       | a process manager "Closure"   | order "order-1"    | a ClosureStarted event of its own    | its flow records ClosureStarted, though "Closure" crashes before the delete is sent, and once it is started again order "order-1" is deleted, and no other stream is      |
 
   @purge_meta_event
+  @C-1724
+  Scenario: A handler's delete waits until every other message of the answer is taken
+    Given the application is a delete build
+    And a policy "CustomerClosure", which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of that same customer and a CloseAccount command for "billing", which cannot be reached
+    When customer "cust-1" records "ContractExpired"
+    Then customer "cust-1" keeps its events, and a letter holds CloseAccount
+    And once "billing" can be reached and the letter is replayed, "billing" handles CloseAccount, and then customer "cust-1" is deleted
+
+  @purge_meta_event
   @C-1349
   Scenario: In a build that cannot delete, a delete that a handler sends is logged and not sent
     Given the application is not a delete build
@@ -172,4 +180,3 @@ Feature: What a handler sends, and what angzarr adds to it
       | there is no such order                                | nothing is dead-lettered                                                           |
       | the order was deleted before                          | nothing is dead-lettered                                                           |
       | the process that holds the order cannot delete        | one dead letter holds the delete, an alert is raised, and the order keeps its events |
-

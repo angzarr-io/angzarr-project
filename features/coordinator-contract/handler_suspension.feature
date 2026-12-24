@@ -53,9 +53,9 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And "OrderSummary" is still suspended at order "order-1", and OrderConfirmed is not handed to it
 
     Examples:
-      | action                 | outcome                                                                   |
-      | the letter is replayed | the operator is told that it is suspended, and the letter stays as it was |
-      | the letter is deleted  | the letter is gone                                                        |
+      | action                                 | outcome                                                                   |
+      | the letter is replayed                 | the operator is told that it is suspended, and the letter stays as it was |
+      | the operator asks to delete the letter | that is refused, and the letter stays as it was                           |
 
   @handler_suspension
   @C-1182

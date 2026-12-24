@@ -34,7 +34,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
   # are retired: there is no such feed; a start goes on with the streams its
-  # last stop saved.
+  # coordinator has saved as unfinished.
 
   # ---------------------------------------------------------------
   # The diagnostic and the triggered catch-up (ReadinessAdminService)

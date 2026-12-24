@@ -82,7 +82,7 @@ Feature: What a policy, a reactor and a process manager follow, and what a proce
   Scenario Outline: Until a process manager's step is whole, none of its own events is recorded
     # No reader may see that the process manager decided something whose
     # commands were lost.
-    Given "Fulfillment", its outputs sent directly, answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
+    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
     And <trouble>
     When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000018"
     Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds nothing, "Fulfillment" reports degraded, and <letter>

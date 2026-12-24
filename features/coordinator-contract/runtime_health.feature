@@ -110,12 +110,12 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-1193
   Scenario: A store lost for good leaves a delivery unhandled, never dead-lettered
-    # Nothing can be written, so nothing can say the stream waits: it is
-    # as a crash leaves it (decision 14.199).
+    # Nothing can be written any more, but the stream was saved as
+    # unfinished with the event: it is as a crash leaves it.
     Given a projector "OrderSummary" of aggregate "order"
     When the store's connection is lost for good while "OrderSummary" is handed an event
     Then no dead letter is kept for that event
-    And once the runtime has restarted, the event is handed again before its stream's next event, or at a catch-up an operator asks for
+    And once the runtime has restarted, the event is handed again, with no later event needed
 
   @C-1194
   Scenario Outline: A store that refuses its open fails the start
@@ -186,7 +186,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-1504
   Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
-    Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of fifty thousand others waiting their turn
+    Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it does not finish though its deadline is an hour away, and has events of fifty thousand others waiting their turn
     When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds
@@ -232,7 +232,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @C-1541
   Scenario Outline: A crash leaves nothing behind
     Given <listener>
-    And order "order-1" recorded OrderPlaced, and the runtime crashed before passing it on
+    And the runtime crashed at the very moment that order "order-1" had recorded OrderPlaced, before it did anything more
     When the runtime starts again
     Then <outcome>, once, with no later event needed
 
@@ -249,14 +249,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And order "order-1" recorded OrderPlaced and OrderConfirmed while "OrderArchive" was away
     When "OrderArchive" connects again
     Then it projects OrderPlaced and OrderConfirmed, in that order, with no later event needed
-
-  @runtime_health
-  @C-1543
-  Scenario: An event that has its letter is not tried again because of a crash
-    Given a projector "OrderSummary" of aggregate "order"
-    And "OrderSummary" failed on the OrderPlaced event of order "order-1", its letter kept, and the runtime crashed
-    When the runtime starts again
-    Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
 
   @runtime_health
   @C-1545
