@@ -409,6 +409,7 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
                 "ANGZARR_REASON_RULES_VERSION_MISMATCH",
                 "ANGZARR_REASON_STATE_TYPE_MISMATCH",
+                "ANGZARR_REASON_STREAM_ENDED",
                 "ANGZARR_REASON_SYNC_HANDLER_FAILED",
             ],
         )
@@ -425,6 +426,8 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_EDITION_NOT_FORKED": ("FAILED_PRECONDITION", ["stream", "edition"]),
             # the owner's ruling Q4, 2026-12-09
             "ANGZARR_REASON_EDITION_ENDED": ("FAILED_PRECONDITION", ["stream", "edition"]),
+            # 14.177: a stream that was ended alone
+            "ANGZARR_REASON_STREAM_ENDED": ("FAILED_PRECONDITION", ["stream"]),
             # 14.156: a busy or stopped component, and a passed deadline,
             # answered alike by every runtime
             "ANGZARR_REASON_COMPONENT_BUSY": ("UNAVAILABLE", ["component"]),
@@ -531,8 +534,8 @@ class CheckReasonKeysTest(unittest.TestCase):
                 option[crk.READINESS_SURFACE] = {}
                 self.assertProblem(d, f"{key}: status is {crk.READINESS}, and a decision pins {status}")
                 d = _good()
-                _value(d, key)["options"][crk.REASON_OPTION]["args"] = ["stream"]
-                self.assertProblem(d, f"{key}: args are ['stream'], and a decision pins {args}")
+                _value(d, key)["options"][crk.REASON_OPTION]["args"] = ["wrong"]
+                self.assertProblem(d, f"{key}: args are ['wrong'], and a decision pins {args}")
 
     def test_decision_14_65_keys_the_hosts_misconfigurations(self) -> None:
         # One validator, the spec's keys (the owner's ruling on decision 21

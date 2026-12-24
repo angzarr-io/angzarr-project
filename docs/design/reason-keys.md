@@ -528,7 +528,8 @@ ListDeadLetters given a filter or page token (`field`, "filter" or "page_token")
 
 ### 10.29 `ANGZARR_REASON_STREAM_ENDED`
 
-(`ANGZARR_REASON_EDITION_ENDED` until the next change of the wire.) An input,
+(`ANGZARR_REASON_EDITION_ENDED`, for a stream whose edition has ended, goes with the
+editions' next change of the wire.) An input,
 but a purge, to a stream (`stream`) that was ended
 ([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
 before business code. FAILED_PRECONDITION. A client is answered it; an event

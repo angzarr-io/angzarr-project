@@ -62,6 +62,7 @@ ANGZARR_REASON_UNDECLARED_OUTPUT = component "{ $component }" sent a { $output_t
 ANGZARR_REASON_SPLIT_INCOMPLETE = the book of { $stream } holds part 0 of the split event at { $sequence } but not all its { $sub_count } parts
 ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = the command expected sequence { $expected }, and the stream is at { $actual }: read it again and decide again
 ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE = the command's { $command_event_types } do not commute with the { $window_event_types } written since it was decided: read it again and decide again
+ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and takes no new command or fact
 ANGZARR_REASON_EDITION_ENDED = { $stream } has ended in its edition "{ $edition }" (empty is main)
 
 ## Raised by the dead-letter admin.

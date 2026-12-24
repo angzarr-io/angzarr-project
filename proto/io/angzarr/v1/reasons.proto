@@ -372,9 +372,9 @@ enum AngzarrReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
-  // An input but a purge to a stream (`stream`) that has ended in its edition
-  // (`edition`, empty for main): its edition ended, or the stream alone
-  // (decision 14.177). docs/design/reason-keys.md §10.29.
+  // An input but a purge to a stream (`stream`) whose edition (`edition`) has
+  // ended. A stream that was ended alone is ANGZARR_REASON_STREAM_ENDED.
+  // docs/design/reason-keys.md §10.29.
   ANGZARR_REASON_EDITION_ENDED = 43 [(reason) = {
     args: ["stream", "edition"]
     grpc_status: FAILED_PRECONDITION
@@ -1015,5 +1015,14 @@ enum AngzarrReason {
   ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID = 117 [(reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
+  }];
+  // Raised by the coordinator.
+  // A command or a fact to a stream (`stream`) that was ended, checked when it
+  // is loaded, before business code (decision 14.177).
+  // docs/design/reason-keys.md §10.29;
+  // docs/design/identity-and-streams.md §9.
+  ANGZARR_REASON_STREAM_ENDED = 118 [(reason) = {
+    args: ["stream"]
+    grpc_status: FAILED_PRECONDITION
   }];
 }

@@ -193,7 +193,8 @@ message EditionCreated {
 // one stream when that stream is ended (decision 14.177;
 // docs/design/edition-meta-events.md §4.1): how event handlers learn the
 // stream is over. Every event is kept; later inputs are refused
-// ANGZARR_REASON_EDITION_ENDED. On the meta-event list: every event
+// ANGZARR_REASON_STREAM_ENDED, or ANGZARR_REASON_EDITION_ENDED where the whole
+// edition ended. On the meta-event list: every event
 // handler of the stream is handed it (decision 14.174;
 // docs/design/event-receivers.md §2.2). The edition is the page's cover's.
 message EditionEnded {}
