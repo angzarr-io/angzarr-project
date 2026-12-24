@@ -222,9 +222,12 @@ handling up to it. A transport that needs a caught-up moment of its own
 **An orderly stop, a crash and a start** are BUS-RUN-001, -002 and -004. The
 unfinished list (§2) is one part behind one interface: it is saved in one write
 when an orderly stop is signalled, or, where the host wants, written through
-(§8). A start takes it back into memory. Its first storage is a table in the
-event store. A handler fed by a broker needs none saved. Ordinary work writes
-nothing for a start, unless the list is written through.
+(§8). A stop adds its names to those there `[proposed]`; a start takes them
+into memory and removes them in one write, before any work, unless the list is
+written through. Its first storage is a table beside the handler's other
+records; written through, in the event store. A handler fed by a broker needs
+none saved. Ordinary work writes nothing for a start, unless the list is
+written through.
 
 A stop fired before the serve begins delivers nothing: every transport returns
 at once (a pull transport opens no feed). **Dropping the future is a crash, not
@@ -270,13 +273,16 @@ the transport is told "done", so no broker's redelivery count, delay or
 dead-letter mechanism takes part. A broker is given no limit of its own.
 
 **What every event needs is away**: the store it is read from, the handler's
-own store, its key store or its business logic, or, for what sends to a broker,
-the broker. No turn begins, no letter is written, and a transport is told
-"again later". The connection is tried again until it succeeds, with an alert
-at each failed try after a few quick ones, on one curve: 1 s at first,
-multiplied by 1.6, at most 120 s, a fifth of each taken off at random, the
-host's to override. The streams on the unfinished list wait and go on when it
-is back.
+own store or its business logic, or, for what sends to a broker, the broker. No
+turn begins, no letter is written, and a transport is told "again later". The
+connection is tried again until it succeeds, with an alert at each failed try
+after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
+120 s, a fifth of each taken off at random, the host's to override. The streams
+on the unfinished list wait and go on when it is back.
+
+**A key store that is away**, or that the host never supplied, stops only an
+event that holds a sensitive value, or whose answer does, with what follows it
+in its stream: an alert, no letter, and it goes on by itself.
 
 **A predecessor the authoritative store lacks is a loss**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
@@ -293,9 +299,8 @@ reports, the same in every configuration:
                 (§6.1), until that suspension's explicit resume. It names
                 them (`suspended_streams`, `suspended_aggregates`).
   DISCONNECTED  the connection its events come over, to its source's
-                coordinator or to a broker, is down (§16.10), whether the
-                runtime is still trying or has stopped on a refused
-                credential. It clears by connecting alone.
+                coordinator or to a broker, is down (§16.10), and the runtime
+                is trying again. It clears by connecting alone.
 ```
 
 - **None of them makes a handler, or the process, "not ready"** `[proposed]`:
@@ -436,8 +441,8 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
   a bug: the same bytes would fail again. Where they came with a broker's
   message, the store's copy is read before the event is called undecodable.
-- **Of the store, the key store, or business logic that is away**: no event has
-  failed (§2.2).
+- **Of the store, the key store or business logic, when it is away**: no event
+  has failed (§2.2).
 
 Every failure is reported in `Served`'s failures. What a letter holds is
 [dead-letters.md](dead-letters.md).
@@ -812,15 +817,17 @@ is off unless it does.
 
 - **The name goes in the write that records the events**, one row for each
   handler that wants them: the handler, the stream and the last sequence. It is
-  removed in the write that moves that handler's position past the sequence, or
-  that saves its letter. So two writes to one stream, two processes on one
+  removed in the write that moves that handler's position, or that saves its
+  letter, but only if its sequence is no later than what the turn has read,
+  compared in that write. So two writes to one stream, two processes on one
   store, and a server that finishes a write after its client died need nothing
   of their own.
 - **Not before the write, in a storage of its own**, because each write would
   then need its own entry, removed only once the write's outcome is known, by
   one process at a time, and a commit that lands late would still slip through.
-- **Over gRPC** the row is removed when the handler's coordinator answers done,
-  as to a broker. `Subscribe` has no such answer yet.
+- **Over gRPC** the row is removed when the handler's coordinator answers done
+  and up to which sequence, by the same comparison. `Subscribe` has no such
+  answer yet.
 - **Every process that writes to the store** has it on, or none.
 
 **Moving a component between configurations keeps its place**: its
@@ -1393,10 +1400,9 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   handler in another process drops, or cannot be made, over this stream or a
   broker, the handler's own runtime makes it again, never its host's code: on
   the backoff its host configured, §2.1's by default, for as long as it takes.
-  It stops on one answer, a refused credential (UNAUTHENTICATED,
-  PERMISSION_DENIED): asking again with it would be refused again. That is
-  reported and alerted, and the handler connects at its next start. Its
-  readiness shows DISCONNECTED meanwhile (§2.3).
+  A refused credential (UNAUTHENTICATED, PERMISSION_DENIED) is tried again
+  like any other cause `[proposed]`. Its readiness shows DISCONNECTED meanwhile
+  (§2.3).
 - **Connecting asks for nothing** (decision 14.202). Subscribe is live only
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5): opened
   the first time or again, it is told no position and lists no stream, and the

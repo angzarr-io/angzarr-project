@@ -221,6 +221,14 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | was stopped in order with nothing left                   | nothing is warned                                                                                                   |
       | never ran before                                         | nothing is warned                                                                                                   |
 
+  @runtime_health
+  @C-1546
+  Scenario: Two copies of a handler that stop in order leave both their streams to the next start
+    # Proposed. Of two copies, one that stops in order hides that the other crashed.
+    Given two runtimes on one store that both run the projector "OrderSummary", fed in process, the one with an event of order "order-1" left to handle, the other with one of order "order-2"
+    When both are stopped in order, one after the other, and one of them starts again
+    Then "OrderSummary" is handed the event of order "order-1" and the event of order "order-2", and nothing is warned
+
   @BUS-RUN-005
   Rule: If its host wants it, an event is recorded together with a note that each handler still has to look at its stream, so that a crash too leaves nothing behind
 
@@ -258,3 +266,16 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And "OrderSummary" failed on the OrderPlaced event of order "order-1", its letter kept, and the runtime crashed
     When the runtime starts again
     Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
+
+  @runtime_health
+  @C-1545
+  Scenario Outline: An event recorded while the handler works is not left behind by a crash
+    Given a projector "OrderSummary" of aggregate "order", <where>, and the host has unfinished streams noted at every write
+    And "OrderSummary" was handling the OrderPlaced event of order "order-1" when that order recorded OrderConfirmed
+    When "OrderSummary" has handled OrderPlaced, and the runtime that holds "order" crashes before OrderConfirmed is handed on, and starts again
+    Then "OrderSummary" projects OrderConfirmed, once, with no later event needed
+
+    Examples:
+      | where                                         |
+      | in the runtime's own process                  |
+      | in another process, fed by the runtime itself |

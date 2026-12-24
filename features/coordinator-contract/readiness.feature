@@ -90,33 +90,26 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | on which streams "OrderSummary" is behind |
 
   @BUS-RUN-003
-  Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, unless the handler's credential is refused
+  Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, whatever the cause
 
-    No host has to write the loop. A refused credential would only be refused
-    again; it is told to the host and alerted, once.
+    No host has to write the loop. A refused credential is tried again too,
+    for a login service can fail and mend like anything else (proposed).
 
   @readiness @remote_source
   @C-1523
   Scenario Outline: A dropped connection is made again, and is reported until it is
     Given <handler>, connected
-    When the connection drops, and cannot be made for a while
+    When the connection drops, and <trouble>
     Then its runtime tries again with a growing delay, its host doing nothing, an alert raised at every try that fails once the few quick ones are spent
     And it reports disconnected, and no letter is written
-    When the connection can be made again
+    When the cause is gone
     Then the handler is connected, reports no condition, and is handed the next event recorded for an order
 
     Examples:
-      | handler                                                                                                        |
-      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" |
-      | a projector "OrderSummary" of aggregate "order" fed by a broker                                                |
-
-  @readiness @remote_source
-  @C-1524
-  Scenario: A handler whose credential is refused stops asking
-    Given a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order"
-    When its connection is refused for its credential
-    Then the host is told and an alert is raised, once, and its runtime does not try again
-    And "OrderArchive" reports disconnected until it is started with a credential that is accepted
+      | handler                                                                                                        | trouble                       |
+      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | cannot be made for a while    |
+      | a projector "OrderSummary" of aggregate "order" fed by a broker                                                | cannot be made for a while    |
+      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | is refused for its credential |
 
   @readiness
   @C-1540
@@ -127,7 +120,20 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
     And once it is back, "OrderSummary" projects all three, with no later event needed
 
     Examples:
-      | away                                                          |
-      | its business process cannot be reached                        |
-      | the store that keeps what it has handled is away              |
-      | the key store is away, and each event holds a sensitive value |
+      | away                                             |
+      | its business process cannot be reached           |
+      | the store that keeps what it has handled is away |
+
+  @readiness
+  @C-1544
+  Scenario Outline: While the key store is away, only what needs it waits
+    Given a policy "OrderToInventory" translating from "order" to "inventory", and the key store is away
+    When order "order-1" records OrderPlaced, <needs>, and then OrderConfirmed, and order "order-2" records an event for which no sensitive value is needed
+    Then "OrderToInventory" handles the event of order "order-2"
+    And it has not handled OrderPlaced, nor is it handed OrderConfirmed, of order "order-1", an alert is raised and no letter is written
+    And once the key store is back, it handles both events of order "order-1", in that order, with no later event needed
+
+    Examples:
+      | needs                                                                           |
+      | which holds a sensitive value                                                   |
+      | which holds none, but which it answers with a command holding a sensitive value |

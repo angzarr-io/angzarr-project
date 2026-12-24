@@ -134,8 +134,8 @@ browser does.
   writer to remote projectors. `angzarr-store-remote` is the broker-free
   Subscribe client (licence group B).
 - **The runtime reconnects** a handler in another process whose connection
-  drops, on its host's backoff, and stops on a refused credential; its
-  readiness shows DISCONNECTED meanwhile (decision 14.203;
+  drops, on its host's backoff, a refused credential included; its readiness
+  shows DISCONNECTED meanwhile (decision 14.203;
   [bus-interface.md](bus-interface.md) §16.10).
 - **A remote event handler is fed by its own hub** (decision 14.186), over the
   broker or, with none, over this stream ([bus-interface.md](bus-interface.md)

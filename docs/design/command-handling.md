@@ -311,8 +311,8 @@ listed twice is waited for once. What each kind answers (C-1534):
 - a policy: the messages it decided to send;
 - a reactor: whether it acted or found it already done, and the messages it
   decided to send;
-- a process manager: for each flow touched, the events it recorded and the
-  messages it decided to send.
+- a process manager: for each flow touched, the events and the messages it
+  decided `[proposed]`.
 
 A handler with nothing to do answers an empty result: it has heard.
 
