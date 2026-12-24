@@ -70,8 +70,8 @@ StateDescriptor, with its input_aggregates
 ## 2. Delivery
 
 A reactor's coordinator is the event receiver's coordinator
-([event-receivers.md](event-receivers.md)): its position store, park marks,
-one delivery path, the failure setting, the retry policy, and the bus that
+([event-receivers.md](event-receivers.md)): its position store, one delivery
+path, what a failure does, and the bus that
 takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
 (event-receivers.md §6.4) differs from a policy's in two things:
 
@@ -95,8 +95,9 @@ So a reactor that finds its effect done must answer everything the effect owed,
 every message not yet delivered among them: what it leaves out, outputs and
 state, is lost and nothing reports it. An outbox does not lift that duty, since it saves
 the messages only after the effect. A message its destination has not taken is
-sent again without asking the reactor, for a verdict or an effect
-(BUS-ORDER-002, C-1166).
+sent again a few times without asking the reactor, for a verdict or an effect
+(BUS-ORDER-002, C-1166). After the letter the event comes back whole, its
+verdict first, and it is the SKIP that must bring the message (C-1709).
 
 **An effect that is only slow** may run twice with no crash: a call that
 outlasts the host's time limit is given up, and the retry may ask for a verdict
@@ -141,13 +142,12 @@ when the effect tolerates running again (an idempotency key passed to
 the outside system), SKIP for at most once. Nothing is guessed silently:
 
 - A verdict that FAILS (the outside system is unreachable, an error status) is
-  the step's failure, retried or handled under the reactor's failure setting,
-  as any (event-receivers.md §3).
+  the step's failure, as any (event-receivers.md §3).
 - Outputs travel in VerdictResponse only with a SKIP. A verdict left unset
   (`REACTOR_VERDICT_UNSPECIFIED`), or a DELIVER with outputs, is the reactor's
   bug: INTERNAL
   ANGZARR_REASON_REACTOR_VERDICT_INVALID, no effect run, the trigger
-  dead-lettered under the failure setting.
+  dead-lettered.
 - A state returned with a DELIVER is the same bug: a state is what
   a SKIP found, and React returns its own.
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
@@ -212,7 +212,7 @@ is a new input, decided as any. Nothing may
 assume a SKIP resends the original outputs byte for byte.
 
 The coordinator checks every answer as a policy's (policies.md §2), each
-failed check the reactor's bug under its failure setting: an output its
+failed check the reactor's bug: an output its
 sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a
 root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
 
@@ -303,9 +303,9 @@ state of angzarr's.
   counter with each kept state, raised by every write that replaces it, and a
   step's write lands only if the state is still the version the step read;
   otherwise it lands nothing, and the step is done again from the start on the
-  new state, its verdict first. This covers the write of a replay's answer,
-  and of a refusal's where a message outbox sent the command, which move no
-  position, so that no condition on the position guards them. The counter is
+  new state, its verdict first. This covers the write of a refusal's answer
+  where a message outbox sent the command, which moves no
+  position, so that no condition on the position guards it. The counter is
   the store's: it is on no message, and the reactor never sees it. No effect
   is undone by it (one live copy, below). A write so refused is answered by
   the store under a code of its own, never as a position that moved.
@@ -320,7 +320,7 @@ state of angzarr's.
   ([policies.md](policies.md) §5). So a crash leaves the state, the position
   and the outputs as one step left them, and a trigger handed again is handed
   the last state stored. That may be later than the trigger's first delivery:
-  a refusal's answer or a replay's replaces the state and moves no position. A
+  a refusal's answer replaces the state and moves no position. A
   SKIP runs no effect, and its write moves
   the position with the state the verdict returned, or, returning none, with
   the kept one unchanged (§3).
@@ -337,18 +337,17 @@ state of angzarr's.
   state is upcast as stored ([upcasting.md](upcasting.md) §3.1). If its
   type then is not the declared one, or it does not decode, the reactor
   has failed, INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE: no effect
-  is run, and the trigger follows its failure setting. It is never handed
+  is run. It is never handed
   as no state. So a reactor must read the state its older releases wrote,
   or ship an upcaster for it.
 - **Its answer's state is checked** as an aggregate's, a SKIP verdict's
   included: of a type other
   than the registered one, the reactor's bug
-  `ANGZARR_REASON_STATE_TYPE_MISMATCH`, under its failure setting, nothing
+  `ANGZARR_REASON_STATE_TYPE_MISMATCH`, nothing
   written. An answer of React or HandleRefusal with its state unset, from
   a reactor that declares one, is its bug too, INTERNAL
   ANGZARR_REASON_REACTOR_STATE_UNSET: the whole answer is refused,
-  nothing is sent or stored, the state it was handed stands, and the
-  trigger follows the failure setting. A reactor clears its state by
+  nothing is sent or stored, and the state it was handed stands. A reactor clears its state by
   returning an empty state message. The client library fills the state in
   on every answer, so only a hand-written reactor meets this. A state
   answered by a reactor that declares none is not checked, and is neither
@@ -396,20 +395,16 @@ verdicted first.
 
 ## 7. Failures
 
-A reactor's failures are an event handler's (event-receivers.md §3;
-[bus-interface.md](bus-interface.md) §6): its Verdict's, its React's, its
-HandleRefusal's and its answer's checks, classed by status, retried under its
-retry policy, for as long as the host lets it, and then dead-lettered, the
-trigger's stream parked. A trigger that does not decode is such a failure too (decision
-14.197). A message its destination has not taken is sent again, as a policy's
-(policies.md §4 and §5), and the reactor is not asked meanwhile.
+A reactor's failures are an event handler's (event-receivers.md §3 and §5): its
+Verdict's, its React's, its HandleRefusal's and its answer's checks, classed by
+status. A message its destination has not taken is a policy's (policies.md §4
+and §5).
 
-**Its letters can be replayed** (decision 14.190), a refusal's included,
-by [event-receivers.md](event-receivers.md) §4. The verdict is asked first, as
-before every effect, and on DELIVER the effect runs, handed the kept state
-as it is NOW, never as it was when the letter was written. The state it
-returns is stored, and its outputs are sent under their usual ids. A reactor declared idempotent runs its effect on every
-replay.
+**After a letter** the event, or the refusal where a message outbox sent the
+command, is handed again as any: the verdict is asked first, and on DELIVER the
+effect runs, handed the kept state as it is NOW, never as it was when the
+letter was written (C-1463). A reactor declared idempotent runs its effect
+again.
 
 Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no
 state of their own; a reactor here keeps state only by declaring it) and

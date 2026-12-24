@@ -69,12 +69,12 @@ Feature: A refused command comes back to the handler that sent it
       | handler                    | meanwhile                                      | outcome                                                                                                                                                                                                                                                                                       |
       | a process manager "BuyIns" | records nothing more                           | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                       |
       | a reactor "BuyInDesk"      | records nothing more                           | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                       |
-      | a reactor "BuyInDesk"      | records another event before each new HoldFunds reaches it | it is told so of each new HoldFunds, at most as often as the race re-run cap allows, and then reports degraded, an alert raised at every try that fails once the few quick ones are spent, until wallet "p-1" is quiet, when "BuyInDesk" is handed the FundsDeposited event again and wallet "p-1" decides on its HoldFunds |
+      | a reactor "BuyInDesk"      | records another event before each new HoldFunds reaches it | it is told so of each new HoldFunds, at most as often as the race re-run cap allows, and then one dead letter holds the FundsDeposited event and an alert is raised; and once wallet "p-1" is quiet and the letter is replayed, "BuyInDesk" is handed that event again and wallet "p-1" decides on its HoldFunds            |
 
   @policy_refusal
   @C-1521
   Scenario Outline: A refusal callback that fails before its event's step is finished leaves a letter of the event
-    # A letter of the refusal alone, once cleared, would pass the event
+    # A letter of the refusal alone, once replayed, would pass the event
     # without the event's other messages.
     Given <handler>, its outputs sent directly, answers an OrderPlaced event with a ReserveStock command and a NotifyWarehouse command
     And the "inventory" aggregate refuses ReserveStock with StockShort, and <handler>'s refusal callback <failure>
@@ -84,7 +84,7 @@ Feature: A refused command comes back to the handler that sent it
     When <handler>'s refusal callback is mended and the letter is replayed
     Then <handler> handles the OrderPlaced event again, and is handed the refusal of ReserveStock
     And NotifyWarehouse is recorded once at its destination
-    And the replay is recorded applied, and <handler>'s position passes the OrderPlaced event
+    And <handler>'s position passes the OrderPlaced event, and the letter is flagged as processed
 
     Examples:
       | handler                           | failure                                   |
@@ -103,7 +103,7 @@ Feature: A refused command comes back to the handler that sent it
     And the letter holds the OrderPlaced event's book, the ReserveStock command as it was sent, that StockShort <and>
     And no dead letter holds the ReserveStock command as rejected_command or the OrderPlaced event as rejected_events, and nothing of the callback's is recorded
     And <handler> is handed the OrderConfirmed event
-    And its second ReserveStock is not sent until the letter is replayed or deleted, and then is
+    And its second ReserveStock is not sent until the letter is replayed or skipped, and then is
 
     Examples:
       | handler                           | and                                                                                      |

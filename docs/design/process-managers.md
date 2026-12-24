@@ -50,7 +50,7 @@ ProcessManagerDescriptor.input_aggregates), and every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2; decision 14.174). Its
 coordinator receives them as every receiver's does, one stream's events in
 order, upcast, and runs each event through its delivery path
-([event-receivers.md](event-receivers.md) §2): a parked stream's event waits,
+([event-receivers.md](event-receivers.md) §2):
 an event below the PM's position on its stream is already handled, and one
 above it catches the stream up first.
 
@@ -99,7 +99,8 @@ events but decided nothing holds no trace of them (inputs are never
 stored) and is not told: it holds nothing derived from the stream. Each
 delivery is a call and a write of its own, in the lookup's
 order; one that fails keeps no other root from being handed it, and the
-tombstone is dead-lettered only when every root was handed it (C-1710). The
+tombstone is dead-lettered only when every root was handed it. Handed again, or
+skipped, it is so whole: the roots that have it keep it (C-1710). The
 PM's position moves past the tombstone in the write of the last, or with no
 call when the lookup finds none. A delivery handed
 again after its root's write is answered DUPLICATE by the root's stream
@@ -120,7 +121,7 @@ stream (C-1337), each handed the StreamEnded once, no root started,
 with the same DUPLICATE, position and output-id rules as the tombstone's.
 
 **A root that has ended** (§3) takes nothing more. One the lookup finds is
-logged and skipped, not dead-lettered and parking nothing, the other
+logged and skipped, not dead-lettered, the other
 roots handed theirs (decision 14.191): the process manager ended it, so
 there is no one left to tell. The same holds of a StreamEnded, and of a root
 that was purged.
@@ -178,10 +179,8 @@ outbox, each is a row of the write itself. The write is ONE write
 ```text
   - the PM's events, appended at the loaded head;
   - its snapshot, by its storage policy (snapshots.md §2);
-  - its outputs, where a message outbox takes them, as its entries, and
-    the letter of any given up at the host's time limit;
-  - its position on the trigger's stream, past the trigger;
-  - for a replay, the replay's record (event-receivers.md §4).
+  - its outputs, where a message outbox takes them, as its entries;
+  - its position on the trigger's stream, past the trigger.
 ```
 
 It lands on condition of the head step 3 loaded and the position it read.
@@ -189,8 +188,8 @@ Losing either is a lost race: the coordinator runs again from step 3 on the
 new head, under the race re-run cap ([pipeline.md](pipeline.md) §4). So two
 deliveries of one trigger decide once (the second finds the first's position,
 DUPLICATE), and two triggers for one instance, from two source streams, each
-decide on the state the other left. At the cap the event is held and the step
-tried again later (§6).
+decide on the state the other left. At the cap it is a failure that may pass
+(§6).
 
 **Sending directly, a PM's outputs are delivered before its events exist.**
 The other order would lose them: a crash after the write would find the
@@ -200,7 +199,8 @@ position past the trigger and nothing saved to send. So:
   time, every source stream's triggers and every refusal included, so no step
   of its own process takes the instance's head from under another whose
   outputs are already out (decision 14.194).
-- **A crash, or a destination that cannot answer yet, runs the step again.**
+- **A crash, or a destination that did not take a message after a few tries,
+  has the step run again,** the second when the stream is next looked at.
   Delivered outputs are dropped by their ids; the PM decides on the state it
   had. What an interrupted step delivered and what the PM's stream then
   records can differ, if it decides differently the second time or its events
@@ -317,33 +317,26 @@ decision, sent as any output; as a fact it cannot be refused.
 
 ## 6. Failures
 
-A PM whose handler fails is an event handler that fails, its status classed as
-a projector's is ([projectors.md](projectors.md) §6;
-[command-handling.md](command-handling.md) §3): a retryable status and a
-write lost at the race re-run cap may pass: the event is held and the step tried again, for
-as long as the host lets it; then, or at once for a fatal bug, a trigger that
-does not decode or an answer a check of §2 refuses, the trigger's book is
-dead-lettered as rejected_events, its reason the failure's key, and alerted,
-and nothing is appended. The wrapped fact is never itself a letter: the letter
-is the event the PM received. A refusal the PM fails to record, or whose
-answer fails a check, is dead-lettered as a policy's is
-([policies.md](policies.md) §4) and alerted: sent directly, the trigger's book
-as rejected_events, a replay running the whole step again (decision 14.204);
-through a message outbox, the RefusedCommand it wrapped as rejected_refusal, a
-replay recording it again, the instance's stream loaded afresh (decision
-14.151).
+A PM's failures are every event handler's (BUS-STUCK-001 and -002;
+[event-receivers.md](event-receivers.md) §3 and §5), its status classed as a
+projector's is ([projectors.md](projectors.md) §6;
+[command-handling.md](command-handling.md) §3). A retryable status and a write
+lost at the race re-run cap may pass; a fatal one, a trigger that does not
+decode and an answer a check of §2 refuses are bugs. The letter is the event
+the PM received (rejected_events), never the wrapped fact, and nothing is
+appended.
 
-What follows is every event handler's ([event-receivers.md](event-receivers.md)
-§3 and §5): the letter parks the trigger's stream in
-its position store, its other streams flowing, and the stream's later events
-wait until the letter is replayed or deleted, when the stream is caught up
-from its position. A refusal's failure parks the stream of the event that
-caused the refused command, at the position it finds. A command or fact it sent that its destination has not
-taken, for a cause that may pass, is the destination's failure: it is sent
-again for as long as the host lets it, and at a time limit it is dead-lettered
-and the PM reports UNDELIVERED for the letter
-([policies.md](policies.md) §4 and §5;
-[command-handling.md](command-handling.md) §3).
+A refusal the PM fails to record, or whose answer fails a check, is a policy's
+([policies.md](policies.md) §4 and §5): sent directly, the letter is the
+event's and the whole step runs again (decision 14.204); through a message
+outbox it is the RefusedCommand it wrapped, as rejected_refusal, a replay
+recording it again, the instance's stream loaded afresh (decision 14.151). A
+message its destination did not take is the destination's failure
+([policies.md](policies.md) §4).
+
+A letter holds up the stream whose event failed, never the instance: events of
+the other sources go on, so when the event is handed again the PM decides on a
+state that has moved.
 
 ## 7. Deduplication
 
@@ -354,6 +347,5 @@ runs, and one that races the first delivery is answered DUPLICATE at pipeline
 step 3 when it runs again after losing the write's condition, so no event is
 recorded twice and no output is sent again. A refusal is recorded once, in the
 one write of the step that sent the command, or by the clearing of the
-command's entry in a message outbox; a letter's replay once, by its replay
-record. The outputs' derived ids are deduplicated at their destinations like
+command's entry in a message outbox. The outputs' derived ids are deduplicated at their destinations like
 any input ([identity-and-streams.md](identity-and-streams.md) §7).

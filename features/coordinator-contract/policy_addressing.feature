@@ -78,7 +78,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And nothing is dead-lettered for the chain's depth
 
   @HANDLER-SEND-002
-  Rule: A message, a wipe included, that its handler did not declare, or that its target cannot read or does not know, is the handler's bug: it is not sent again, and waits for a person
+  Rule: A message, a wipe included, that its handler did not declare, or that its target cannot read or does not know, is the handler's bug, and leaves a letter at once
 
     Sending it again changes nothing. It is not a refusal, which is an
     answer to a message that was understood. The whole answer is checked

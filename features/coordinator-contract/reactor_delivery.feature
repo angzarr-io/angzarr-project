@@ -45,19 +45,20 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @reactor_delivery
   @C-1709
-  Scenario Outline: What an effect still owed after a crash is brought by the answer that it is done, and what had arrived is not repeated
+  Scenario Outline: What an effect still owes is brought by the answer that it is done, and what had arrived is not repeated
     Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "ShipmentBooked", its outputs sent directly
-    And "inventory" "inv-7" handled "ReserveStock", and "ShipmentBooker" crashed before "ShipmentBooked" was sent
-    When the order's "OrderPlaced" is delivered to "ShipmentBooker" again, and it answers SKIP, carrying <messages>
-    Then no carrier booking is made
+    And "inventory" "inv-7" handled "ReserveStock", and <what stopped it>
+    When <it comes back>, and "ShipmentBooker" answers SKIP, carrying <messages>
+    Then "ShipmentBooker" was asked for its verdict before anything was sent again, and no carrier booking is made
     And "inventory" "inv-7" holds what it recorded for "ReserveStock" once, and shipping holds "ShipmentBooked" once
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
 
     Examples:
-      | messages                                       |
-      | "ReserveStock" and then "ShipmentBooked"       |
-      | "ShipmentBooked" and then "ReserveStock"       |
-      | "ShipmentBooked" alone, all that it still finds |
+      | what stopped it                                                                    | it comes back                                        | messages                                        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                          | the order's "OrderPlaced" is delivered again         | "ReserveStock" and then "ShipmentBooked"        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                          | the order's "OrderPlaced" is delivered again         | "ShipmentBooked" and then "ReserveStock"        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                          | the order's "OrderPlaced" is delivered again         | "ShipmentBooked" alone, all that it still finds |
+      | shipping could not be reached, so "ShipmentBooked" left a letter after a few tries | shipping can be reached, and the letter is replayed  | "ReserveStock" and then "ShipmentBooked"        |
 
   @reactor_delivery
   @C-1291
@@ -74,7 +75,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | every verdict of "ShipmentBooker" fails INTERNAL                                            | the trigger is dead-lettered and alerted                                                                                                                                                         |
       | "ShipmentBooker" answers its verdict unset                                                  | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                                                                   |
       | "ShipmentBooker" answers DELIVER with an entry, which only its effect may answer            | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                                                                   |
-      | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE       | nothing is dead-lettered, "ShipmentBooker" reports degraded, an alert is raised at every try that fails once the few quick ones are spent, and once the carrier can be reached the booking is made once |
+      | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE       | the trigger is dead-lettered after a few tries, and alerted, and once the carrier can be reached and the letter is replayed the booking is made once                                                    |
 
   @reactor_delivery
   @C-1294
@@ -97,11 +98,11 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     Then "ShipmentBooker" is asked for its verdict on it with the entry naming carrier "Heron", and answers DELIVER
     And its effect runs, and the entry it returns is its entry for the order
     And its position on the order <position>
-    And the replay is recorded applied
+    And the letter is flagged as processed
 
     Examples:
       | input                                                   | since                                       | position         |
-      | an event                                                | is stuck there, past the events before it   | passes the event |
+      | an event                                                | handled the events before it, and none after | passes the event |
       | a refusal of a command it sent through a message outbox | has since handled later events of the order | is unchanged     |
 
   @HANDLER-ENTRY-001
@@ -164,8 +165,8 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
   @reactor_delivery @entry
   @C-1462
   Scenario Outline: An answer made on an entry replaced meanwhile is not stored over it
-    # A refusal's answer and a replay's move no position, so only the entry
-    # itself can tell that another answer landed first.
+    # A refusal's answer moves no position, so only the entry itself can
+    # tell that another answer landed first.
     Given "ShipmentBooker" keeps an entry for each order: the carriers it has booked for it
     And "ShipmentBooker", its outputs sent through a message outbox, was handed <input> with its entry for the order naming carrier "Swift"
     And that entry was replaced by one naming carrier "Heron" before it answered
@@ -177,7 +178,6 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | input                            |
       | the order's "OrderAmended"       |
       | a refusal of a command it sent   |
-      | the replay of one of its letters |
 
   @HANDLER-ENTRY-002
   Rule: The host chooses whether what a handler keeps outlives a restart; if it does not, a projector's is made again from its stream, and a reactor goes on from its place without it
@@ -213,6 +213,18 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | handler                      | events                                                                                                                                                                             |
       | the projector "OrderSummary" | the events at sequences 0, 2 and 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last |
       | the reactor "ShipmentBooker" | "OrderAmended" alone, with no entry                                                                                                                                                |
+
+  @entry
+  @C-1711
+  Scenario: A failure while an entry is made again leaves a letter, and the stream's next event begins again
+    Given the host keeps the entries of the projector "OrderSummary" in memory only
+    And "OrderSummary" handled the order to sequence 3, its process has since restarted, and it now fails INTERNAL on the event at sequence 2
+    When the order records "OrderAmended" at sequence 4
+    Then one dead letter holds the event at sequence 2, and an alert is raised
+    And "OrderSummary" is not handed "OrderAmended", and its position on the order stays past sequence 3
+    When its business code is fixed, and the order records "OrderShipped" at sequence 5
+    Then "OrderSummary" is handed the events at sequences 0 to 3 again, and then "OrderAmended" and "OrderShipped"
+    And the letter is flagged as processed
 
   @entry
   @C-1439

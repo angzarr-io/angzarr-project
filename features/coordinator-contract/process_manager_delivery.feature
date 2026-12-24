@@ -90,14 +90,14 @@ Feature: What a policy, a reactor and a process manager follow, and what a proce
 
     Examples:
       | trouble                                          | letter                                                                                                              | mended                                                  |
-      | "inventory" "inv-7" cannot be reached            | nothing is dead-lettered                                                                                            | "inventory" "inv-7" can be reached                      |
+      | "inventory" "inv-7" cannot be reached            | the ReserveStock command is dead-lettered after a few tries, the letter naming "inventory"                          | "inventory" "inv-7" can be reached and the letter is replayed |
       | that business code has a bug, and fails INTERNAL  | the OrderPlaced event is dead-lettered as rejected_events, its source_component "Fulfillment", a process manager    | that code is mended and the letter is replayed          |
 
   @HANDLER-FLOW-002
   Rule: The events of one flow, whichever aggregates they come from, are given to its process manager one at a time
 
-    Two decisions at once would each miss the other. While an event waits
-    for a target that is away, another of the flow may still be decided.
+    Two decisions at once would each miss the other. An event that left a
+    letter holds up only its own stream; the flow's others go on.
 
   @process_manager
   @C-0997

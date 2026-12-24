@@ -29,9 +29,13 @@ entry's type.
   transient (in memory) or durable (in the store); the logic is the same. A
   transient one is lost at a restart, or dropped for want of room, and is made
   again by handing the stream from where it began, in the stream's own turn,
-  passing over an event a person had it skip. The position stays until this
-  passes it. A durable entry that no longer decodes or upcasts to the declared
-  type is made again too.
+  passing over an event an operator had it skip. The position stays until this
+  passes it. A failure on the way is like any other (BUS-STUCK-002): it leaves
+  a letter for the event it failed on, nothing of the load is kept, and the
+  stream's next event, a lookup or a replay begins the load again, before any
+  later event is handed. That letter is flagged as processed when a load has
+  passed its event (C-1711). A durable entry that no longer decodes or upcasts
+  to the declared type is made again too.
 - **Storage of its own**, a database say, for a model that lists, searches or
   joins streams. angzarr keeps no entry then, and hands none. The projector
   saves each event's sequence in the commit that writes its rows, so an event
@@ -84,7 +88,7 @@ as 14.41 applies it to a projector):
 What follows is every handler's (BUS-STUCK-001 and -002). The letter's payload
 is the event (rejected_events), its reason the failure's key as last answered,
 its source_component the projector ([dead-letters.md](dead-letters.md) §2 and
-§4). A replay re-delivers it to this projector alone.
+§4). A replay puts its stream back on the bus for this projector alone.
 
 A projector a caller waits for that fails is reported to it beside the other
 handlers' results (BUS-CALL-002), as ANGZARR_REASON_SYNC_PROJECTION_FAILED,

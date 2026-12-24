@@ -108,22 +108,21 @@ fact carries none: beside one it is malformed output, the handler's bug.
 ```text
   - A fact is never refused by business code. A command or fact that is
     not answered, or that its destination could not take for a cause that
-    may pass (the destination unreachable, or failing with its own bug; a
-    lost race), is sent again under its own id
-    after a delay, for as long as its host lets it: there is no limit by
-    default (decision 14.195; command-handling.md §3). One to a stream
-    that is over is not: a fact answered ANGZARR_REASON_STREAM_ENDED or
-    ANGZARR_REASON_STREAM_PURGED is logged and skipped, a command so
-    answered is kept as a dead letter and alerted, and either way the
-    policy moves on. One rejected as malformed, as one no handler takes,
-    or as one its destination cannot decode is the policy's bug, its
-    trigger handled by the failure setting (§4).
+    may pass (the destination unreachable, or a lost race), is sent again
+    under its own id a few times, and then leaves a letter; one that meets
+    a bug of its destination leaves it at once (BUS-STUCK-002). One to a
+    stream that is over does neither: a fact answered
+    ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED is logged
+    and skipped, a command so answered is kept as a dead letter and
+    alerted, and either way the policy moves on. One rejected as
+    malformed, as one no handler takes, or as one its destination cannot
+    decode is the policy's bug (§4).
   - A command or fact of a type the destination does not declare (a type
     sent to the aggregate its Cover names, that aggregate not taking it; a fact
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router
     (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
-    the policy's, so its trigger follows the failure setting (§4).
+    the policy's (§4).
   - What the coordinator checks of an answer, each a bug of the policy:
     an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
     args component and output_type), one with no payload among them; an
@@ -234,8 +233,8 @@ answers it with outputs (decision 14.140).
     answer sends may itself be refused, and comes back the same way. Only
     business code ends such a round. Commands answered "the target has
     moved" are bounded too: sent directly, one attempt makes at most as
-    many rounds as the race re-run cap, and then the event is held and
-    tried again later, like any failure; what landed is dropped by its id.
+    many rounds as the race re-run cap, and then the event leaves a
+    letter, like any failure; what landed is dropped by its id.
   - A command replayed from its dead letter after the trigger's stream was
     purged, and refused, does not reach HandleRefusal: the
     refusal is the replay's outcome, for the operator
@@ -243,38 +242,19 @@ answers it with outputs (decision 14.140).
   - Only a refusal, and "the target has moved", reach HandleRefusal. Any
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
-  - Whose failure it is decides what happens (decision 14.195). A command
-    or fact its destination fails as its own bug, cannot be reached for,
-    or loses at the race re-run cap is the destination's failure, and may
-    pass: it is sent again until it is answered. Until then the policy has
-    not handled the event (sent directly) or the message waits in its
-    outbox, an alert is raised once, and the policy is DEGRADED. A host
-    may set a time limit; at it the message is dead-lettered
-    (rejected_command or rejected_fact) for the destination's operators,
-    alerted, the policy reports UNDELIVERED for it, and later messages go
-    on, whatever the policy's failure setting: the policy did nothing
-    wrong. A message its destination rejects as the policy's own output (a
+  - Whose failure it is decides what the letter says. A command or fact its
+    destination fails as its own bug, cannot be reached for, or loses at
+    the race re-run cap is the destination's failure: the letter holds the
+    message (rejected_command or rejected_fact) and names the destination.
+    A message its destination rejects as the policy's own output (a
     status of the caller's class, INVALID_ARGUMENT among them;
     ANGZARR_REASON_UNKNOWN_COMMAND_TYPE; ANGZARR_REASON_NO_FACT_HANDLER;
     ANGZARR_REASON_PAYLOAD_UNDECODABLE; ANGZARR_REASON_NOT_ITS_STREAM) is
-    the policy's bug: sending the same bytes again cannot mend it, so it
-    is not sent again, and its trigger follows the failure setting.
-  - The failure setting, on_handler_failure, governs only the policy's
-    own failures: its reaction's fatal error, a retryable one still failing
-    at the time limit its host set, its malformed output, an answer a check of §2
-    refuses, a trigger that does not decode, and its refusal callback's
-    failure: the coordinator dead-letters, alerts and parks the trigger's stream in the policy's
-    position store, its later events waiting while the policy's other
-    streams flow, until the letter is replayed or deleted, when the stream
-    is caught up from its position ([bus-interface.md](bus-interface.md) §6;
-    [event-receivers.md](event-receivers.md) §5). Nothing moves past an
-    event by itself: it waits until it is handled or a person moves past
-    it.
-  - A HandleRefusal that fails (an error status), or whose answer fails
-    a check of §2, is a policy bug, alerted; the trigger follows the
-    failure setting, at the position it finds (§5): the
-    trigger's stream (RefusedCommand.trigger's cover) is parked there,
-    whatever the letter's key (decision 14.168).
+    the policy's bug.
+  - The policy's own failures are its reaction's, its malformed output, an
+    answer a check of §2 refuses, a trigger that does not decode, and its
+    refusal callback's error or refused answer. What follows each is
+    BUS-STUCK-002's ([event-receivers.md](event-receivers.md) §5).
   - What is dead-lettered then is what is unfinished (decision 14.204).
     Sent directly, that is the whole step: the letter is the trigger's book
     (rejected_events), and a replay runs the step again, React first (§5).
@@ -303,22 +283,22 @@ with it:
                  answer is applied, duplicate or refused; a refusal is
                  answered in the same step (§4). Then one write moves the
                  position, on condition that it is still the one the
-                 delivery read (event-receivers.md §4), with the letter of
-                 any message given up at the host's limit. If a message is
-                 not taken nothing is written: the policy has not handled
-                 the event, the event waits, and is handed again.
+                 delivery read (event-receivers.md §4). If a message is
+                 not taken after a few tries, it leaves a letter and the
+                 position stays: when the stream is next looked at, the
+                 event is handed again, whole.
   through a      Taken is SAVED: the messages, addressed and stamped, are
   message        rows of that same one write, in the policy's own store.
-  outbox         They are sent afterwards, each until it is answered and
-                 then cleared, one at a time to a destination stream; what
+  outbox         They are sent afterwards, each cleared when it is
+                 answered, one at a time to a destination stream; what
                  a crash left unsent is sent by the next start, word for
                  word, and the policy is not run again for its trigger.
 ```
 
-**What a crash, or a message still waiting, costs, sent directly.** A crash
-between a delivery and the write runs the policy again for the event. A message
-that is only waiting is sent again as it is, and the policy is not asked
-(BUS-ORDER-002), unless what it decided on has changed. Its messages carry the same ids (§2), so what was already delivered is answered
+**What a crash or a letter costs, sent directly.** A crash
+between a delivery and the write, or a message that left a letter, has the
+policy run again for the whole event. During the few tries of a message the
+policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so what was already delivered is answered
 DUPLICATE. Three things can be left standing, all accepted and documented, and
 all removed by a message outbox:
 
@@ -327,8 +307,8 @@ all removed by a message outbox:
   beside it, but a message of the same type to the same stream, at the same
   place, is taken for the first and dropped, whatever it holds. A policy's React and
   HandleRefusal should answer the same for the same input;
-- a command was refused, its compensation delivered, and the crash came before
-  the write. The command is sent
+- a command was refused, its compensation delivered, and the crash or another
+  message's letter came before the write. The command is sent
   again, and a target that has changed meanwhile may now accept it: the
   command and its compensation both stand;
 - the same, where the command stated the sequence it expected and the target
@@ -342,29 +322,29 @@ A failure of the policy's own is found, sent directly, before the write, the
 position still at the trigger. Through a message outbox one found while an
 entry is being sent (an output its destination rejects, a target's bug, a
 refusal callback's failure) finds the position past the trigger. Either way
-the failure is dead-lettered and alerted. Sent directly, the trigger's stream
-waits. Through a message outbox the entry stays, and only what follows it to
-the same target stream waits, until the letter is replayed or deleted
-(C-1168, C-1108).
+the failure is dead-lettered and alerted. Sent directly, the event is
+unhandled. Through a message outbox the entry stays, and only what follows it to
+the same target stream waits, until the letter is replayed or the message
+skipped (C-1168, C-1108).
 
 **A refusal callback that fails, sent directly** (decision 14.204), fails the
 event's step, none of which is written: its other messages, a process
 manager's own events and a reactor's state are as unfinished as the refusal.
 So the letter is a letter of the EVENT, `rejected_events` with the trigger's
-book, its reason the callback's failure, exactly as if React had failed. A
-replay runs the whole step again at the position: React, its messages under
+book, its reason the callback's failure, exactly as if React had failed. When
+the event is handed again the whole step runs: React, its messages under
 the same ids, the refusal if the command is refused again, and the callback.
-What was delivered is answered DUPLICATE; the three cases above hold for a
-replay as for any second run. Deleting the letter moves past the event and
-gives up what of its step was not delivered. The cost: the letter does not
+What was delivered is answered DUPLICATE; the three cases above hold as for any
+second run. A skip moves past the event and gives up what of its step was not
+delivered. The cost: the letter does not
 show the refusal; the log and the alert do. Not a letter of the refusal,
 because clearing it would pass an event whose step was never finished.
 
 **Order** (decision 14.194). The messages one handler sends to one
 destination stream arrive in the order of the source stream whose events
 caused them: sent directly, the source stream's next event is not handed
-while one waits; through a message outbox, the next message to that
-destination is not sent while one waits, and other destinations flow. No
+before all are answered; through a message outbox, the next message to that
+destination is not sent before the one ahead is answered, and other destinations flow. No
 order is promised between messages caused by different source streams.
 
 A purge of the trigger's stream erases every message its events caused that is
@@ -373,12 +353,12 @@ and waits for none; what the policy sends because of the purge event itself is
 sent as any ([bus-interface.md](bus-interface.md) §7; decision 14.191).
 
 A message outbox's entry whose stored bytes do not decode has no typed book to
-send. It is never sent and never retried: it is dead-lettered as `undecodable`
+send. It is never sent: it is dead-lettered as `undecodable`
 (its bytes, its origin and its producer; ANGZARR_REASON_PAYLOAD_UNDECODABLE),
 and alerted, and it holds what follows it to its target stream
 ([dead-letters.md](dead-letters.md) §2; decision 14.160). Its producer's
 position is untouched, and the producer reports DEGRADED and UNDELIVERED until
-the letter is deleted, which clears the entry.
+the entry is skipped.
 
 ## 6. React and HandleRefusal
 
@@ -411,8 +391,7 @@ caused the command, the refused command exactly as it was sent, and the
 refusal, packed, from the destination's answer, or the target's expected
 and actual sequences. The coordinator builds the rest (§4). An output the destination's router does not take (a fact
 with no payload, a type it has no handler for) is the policy's bad
-output, so its bug: not sent again, never dead-lettered, and the trigger
-follows the failure setting (§2 and §4;
+output, so its bug: the letter is the event's (§2 and §4;
 [command-handling.md](command-handling.md) §3).
 
 ## 7. A command or fact that arrives late
@@ -439,10 +418,7 @@ refuse the command once the compensation is recorded.
 
 A fact expects no sequence and is never refused by business code, so no
 compensation can stand beside it, and a copy of a recorded fact is dropped
-by its id. What remains is order. If the host sets a time limit
-([command-handling.md](command-handling.md) §3) and a fact is given up
-unanswered, a delayed copy can still be recorded, after later messages and
-after its dead letter was written. An aggregate that records facts must
-not assume they arrive in the order they happened. With no time limit, the
-default, the next message is not sent until the fact is answered, and this
-cannot happen.
+by its id. What remains is order. If an operator has the
+event skipped while a fact of it is unanswered, a delayed copy can still be
+recorded, after later messages. An aggregate that records facts must not
+assume they arrive in the order they happened.

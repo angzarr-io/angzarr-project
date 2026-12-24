@@ -58,8 +58,7 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
       | not running                                                 | the operator asks for "OrderSummary", started again, to be caught up |
       | not running                                                 | a late copy of the event at sequence 3 is delivered to "OrderSummary", started again |
       | suspended on it                                             | the operator resumes "OrderSummary" on it            |
-      | behind, no event of it arriving                             | the operator asks for "OrderSummary" to be caught up |
-      | stuck on the event at sequence 2, its business process away | its business process is back                         |
+      | cut off from it, its business process away                  | its business process is back                         |
 
   @meta_events
   @C-1464
