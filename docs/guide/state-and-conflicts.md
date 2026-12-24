@@ -133,7 +133,8 @@ Three consequences:
 - **Deduplication comes first.** A retry of an applied command is answered
   DUPLICATE, whatever its expected sequence.
 - **A STRICT command is never re-run.** One that was at the head and loses
-  a race at its write is answered the mismatch; one with no expected
+  a race at its write is answered the mismatch (DUPLICATE if the write that
+  won was its own other copy); one with no expected
   sequence is re-run on the new head.
 - **The mismatch is a status, not a refusal.** No command declares it, and for
   a client's command no refusal callback ever sees it (an event handler's is
@@ -344,8 +345,10 @@ and the output's position in its answer
 code or `rules_version` goes in. So if you reset the policy's checkpoint
 and let it run over triggers it already handled, it emits the same ids,
 and every destination aggregate answers DUPLICATE with
-the events the first, buggy run produced. Even if the fixed code would now
-emit different commands, the re-run changes nothing.
+the events the first, buggy run produced. If the fixed code
+emits other commands, one in a place already taken is dropped, and one that
+moved to a new place is applied again: keep those already taken in their
+places.
 
 **History is never lost.** Nothing in angzarr overwrites, deletes or
 re-sequences an event of the main timeline. The buggy-era events stay in

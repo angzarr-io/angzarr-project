@@ -544,9 +544,11 @@ callback's output id only on (refused command id, component, index)
 again over an event it already handled (a position reset) sends the same
 ids, which every destination answers DUPLICATE; and the command it sends
 again, refused again, carries the same id, so the refusal callback's
-outputs have the same ids and are answered DUPLICATE. A
-re-run never changes history: it adds nothing where the first run
-applied, even if the handler's code has changed since. Position resets
+outputs have the same ids and are answered DUPLICATE. The id
+names a place in an answer, not its content: if the handler's code has
+changed since, a message in a place already taken is answered DUPLICATE and
+dropped, and one that moved to a new place is applied again. So a corrected
+handler keeps the messages already taken in their places. Position resets
 are for recovery only. Repairing what a buggy handler did is done with
 NEW inputs, with new ids, which append new events after the old ones; the
 buggy-era events remain, append-only (decision 13.4).
@@ -562,8 +564,9 @@ Accepted costs (decision 12.2):
 - An id reused for a DIFFERENT input goes undetected: it is answered
   DUPLICATE with the first input's events. Payloads are not
   fingerprinted. A client must mint a new id for every new command. The
-  same holds for a handler re-run whose new code would send different
-  outputs (§7.4).
+  same holds for a handler re-run whose new code answers another output in
+  the same place; an output that moved to another place is applied twice
+  (§7.4).
 - Deduplication lasts as long as the stream's history: an id that applied
   on a stream never applies on it again while its events are held. There
   is no expiry and no retention window. A purge erases the stream's

@@ -145,7 +145,9 @@ event kept. Every later input to it but a purge (§4) is refused
 FAILED_PRECONDITION
 `ANGZARR_REASON_EDITION_ENDED` before business code (§2), as for a
 stream of an ended edition; every event handler of it is handed the
-`EditionEnded` (§3). It appends and removes nothing else, so it works in
+`EditionEnded` (§3). Whether a stream has ended is asked of the store, never
+told from the pages loaded: a snapshot may cover the end, and a shred may be
+recorded after it. It appends and removes nothing else, so it works in
 the default build, which has no purge. Ending one stream of a named
 edition leaves the edition's other streams open; EndEdition, which ends
 every one, is unchanged (§4).
@@ -251,7 +253,10 @@ test-and-set), writing nothing.
                        stream was purged in this edition or in its
                        parent, its root spent there
                        (ANGZARR_REASON_STREAM_PURGED, naming the purged
-                       stream; bus-interface.md §7);
+                       stream; bus-interface.md §7), or is purged while
+                       the fork is made: one of the two writes sees the
+                       other, so a purge takes the fork or the fork is
+                       refused;
   ABORTED              fork_sequence is above the parent's head for the
                        stream;
   PERMISSION_DENIED    the caller is not allowed to fork.

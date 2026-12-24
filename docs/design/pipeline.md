@@ -47,10 +47,12 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    minted, looked up or stored;
   2. assign ids    mint or derive command_id or fact_id, and set an
                    absent correlation_id (identity-and-streams.md §6);
-  3. load, then    load the stream (snapshot and events, its head)
-     deduplicate   FIRST, then look up (stream, id); a hit is answered
-                   DUPLICATE with the stored events, and nothing below
-                   runs. The loaded pages exclude those the snapshot
+  3. deduplicate,  read the stream's head FIRST, then look up (stream,
+     then load     id); a hit is answered DUPLICATE with the stored
+                   events, and nothing below runs: neither an event of
+                   the stream that cannot be read nor a type no longer
+                   taken stops a repeat. Then load the stream (snapshot
+                   and events). The loaded pages exclude those the snapshot
                    covers (decision 14.40), and the pages and the input's
                    payload are upcast through the component's upcaster
                    sidecar (decision 14.39; upcasting.md) before anything
@@ -72,17 +74,17 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
 A process manager runs the same pipeline on each event it receives,
 wrapped by its coordinator as a fact (RecordTrigger, or RecordRefusal for
 a refusal of a command it sent; decision 14.168). Its step 3 differs in
-the lookup only: the wrapped fact is never stored, so after the load the
+the lookup only: the wrapped fact is never stored, so after the head the
 process manager's position on the trigger's stream is read, a trigger
 below it answered DUPLICATE, and its write lands on condition of that
 position as well as the head
 ([process-managers.md](process-managers.md) §2).
 
-The load comes before the lookup: under READ COMMITTED, a lookup first
-could miss an original delivery that commits before the load, and the
+The head is read before the lookup: under READ COMMITTED, a lookup first
+could miss an original delivery that commits before the head is read, and the
 retry would append after the original's events with no conflict (applied
-twice). Loading first, a commit after the load is either seen by the
-lookup or fails this delivery's append on its loaded head.
+twice). With the head read first, a later commit is either seen by the
+lookup or fails this delivery's append on that head.
 
 A command an event handler sent that is refused goes back to that handler's
 refusal callback ([policies.md](policies.md) §3). Deduplication (step 3) comes
@@ -97,7 +99,10 @@ completes and its answer is discarded (the owner's ruling Q11,
 2026-12-12; decision 14.156): a caller past its deadline is answered
 DEADLINE_EXCEEDED ANGZARR_REASON_DEADLINE_PASSED
 ([reason-keys.md](reason-keys.md) §10.39), and its resend under the same
-id is answered DUPLICATE if the write landed.
+id is answered DUPLICATE if the write landed. A write whose outcome the store
+does not tell (its connection broke after the commit was sent) is answered
+UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE`, and may have landed: only a
+resend under the same id is safe.
 
 ## 3. Validation
 
@@ -192,7 +197,9 @@ seen version N", the stream's next_sequence the client decided against) is
 judged by the command's conflict mode, its (command) option's `conflict`,
 copied into the aggregate's descriptor (decision 14.122;
 [component-options.md](component-options.md) §13). The WINDOW is the stream's
-events from the expected sequence to the head. The coordinator never stamps an
+events from the expected sequence to the head, but for angzarr's own (a shred's
+and a fork's): no author can declare what they commute with, so they conflict
+with nothing and are not shown. The coordinator never stamps an
 expected sequence of its own: an event handler's
 (CommandPage.expected_sequence) is copied from the output its business code
 set it on ([policies.md](policies.md) §2), and judged by the same rules
@@ -203,7 +210,9 @@ set it on ([policies.md](policies.md) §2), and judged by the same rules
                      ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH (expected,
                      actual), before the handler is called. At the head
                      and losing the race at the append: answered the
-                     same, never re-run.
+                     same, never re-run, unless the write that won was
+                     another copy of it (the id is looked up again, §2):
+                     then DUPLICATE.
   AGGREGATE_HANDLES  Handle is called once at the head, with the head's
                      state and the window (HandleRequest.window; empty at
                      the head); the handler resolves it. Losing the race:

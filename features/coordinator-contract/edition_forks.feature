@@ -84,6 +84,7 @@ Feature: Editions - forks of streams, and streams that are ended
       | a stream with no aggregate, into edition "other"                                             | 0     | INVALID_ARGUMENT                                                                  |
       | a stream with no root, into edition "other"                                                  | 0     | INVALID_ARGUMENT                                                                  |
       | "player" "p-2" into edition "other"                                                          | 0     | FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED                      |
+      | "player" "p-3", wiped after its events were read and before the fork is written, into edition "other" | 5 | FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED                 |
       | "table" "t-1" from its parent edition "what-if", which does not hold it, into edition "other" | 0    | FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, naming "what-if" |
 
   @editions
@@ -91,7 +92,7 @@ Feature: Editions - forks of streams, and streams that are ended
   Scenario Outline: A fork is decided on its parent's events before the fork, then its own
     Given "player" "p-1" is forked into edition "what-if" at sequence 5, and records two events there, at sequences 6 and 7
     And it is forked from edition "what-if" into edition "deeper" at sequence 7, and records one event there, at sequence 8
-    And then its main timeline, and edition "what-if", each record 2 more events
+    And then its main timeline records 2 more events, and has a snapshot after them, and edition "what-if" records 2 more
     When a command is sent to "player" "p-1" in edition <edition>
     Then business logic decides on <events>, in that order, and no others
 
@@ -172,6 +173,7 @@ Feature: Editions - forks of streams, and streams that are ended
       | edition "what-if" was ended                             | edition "what-if" | a command that states an outdated sequence |
       | "table" "t-1" was ended on the main timeline            | the main timeline | a command                               |
       | "table" "t-1" was ended on the main timeline            | the main timeline | a fact                                  |
+      | "table" "t-1" was ended on the main timeline, and then a sensitive value in it was shredded | the main timeline | a command |
 
   @editions
   @C-1333
@@ -200,6 +202,7 @@ Feature: Editions - forks of streams, and streams that are ended
     Examples:
       | answer                            | outcome                                                                                                             | next                                                     |
       | PlayerRetired and then the end    | the command is accepted, and "player" "p-1" holds PlayerRetired and then the end as its last events                 | is refused with reason ANGZARR_REASON_EDITION_ENDED      |
+      | PlayerRetired and then the end, a snapshot being due with them | the command is accepted, and "player" "p-1" holds PlayerRetired and then the end as its last events | is refused with reason ANGZARR_REASON_EDITION_ENDED |
       | the end and then PlayerRetired    | the command fails INTERNAL with reason ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST, and "player" "p-1" holds neither      | is accepted                                              |
 
   @editions

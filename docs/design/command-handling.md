@@ -235,8 +235,9 @@ delivery mode (decision 14.120):
 ```
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).
-A command WITH an expected sequence is never re-run: a lost race goes
-back to its caller ([pipeline.md](pipeline.md) §5).
+A STRICT command with an expected sequence is never re-run: a lost race goes
+back to its caller, unless its own other copy won ([pipeline.md](pipeline.md)
+§5).
 
 ## 5. The expected sequence
 

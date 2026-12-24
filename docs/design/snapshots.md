@@ -57,6 +57,9 @@ delivery that offers a snapshot carries only the pages after it: the
 coordinator drops the pages it covers, and the client library folds what it is
 given (decision 14.40).
 
+A fork uses only snapshots of its own, never its parent's, which may hold
+events after the fork point.
+
 ## 3. Validity
 
 A snapshot records what produced it: the state's type (the type URL of

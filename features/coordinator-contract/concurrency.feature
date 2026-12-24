@@ -15,10 +15,10 @@ Feature: Concurrency - a repeated message, and one that others overtook
   Rule: The same id on the same stream is the same message again, even if the stream has since moved on or ended: nothing runs twice, and it is answered with the events it recorded; one that recorded nothing is decided afresh
 
     A sender whose answer was lost can safely send again. The id is looked up
-    before anything else about the stream is judged, and the content is not
-    compared. A fork has ids of its own. What a repeat hears of a projector it
-    names: BUS-CALL-001. A wiped root has no events left to know a repeat by
-    (AGG-OVER-001).
+    before anything else about the stream is judged or its events are read, and
+    the content is not compared. A fork has ids of its own. What a repeat hears
+    of a projector it names: BUS-CALL-001. A wiped root has no events left to
+    know a repeat by (AGG-OVER-001).
 
   @C-0728
   Scenario Outline: A repeated message is answered with the events it recorded, and nothing runs again
@@ -35,10 +35,19 @@ Feature: Concurrency - a repeated message, and one that others overtook
       | a client's AddItem command, its type declared AGGREGATE_HANDLES    | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
       | a client's AddItem command, its type declared COMMUTATIVE          | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
       | a client's AddItem command                                         | the stream was ended                        | stating no sequence              |
+      | a client's AddItem command                                         | an event of a type that this release does not know was recorded at sequence 4 | stating no sequence |
       | a policy's AddItem command                                         | the stream has moved on to sequence 7       | stating no sequence              |
       | a reactor's AddItem command, STRICT                                | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
       | a carrier's RecordShipmentDispatch fact, external_id "ship-S1"     | the stream has moved on to sequence 7       | naming the same external_id      |
       | a client's AddItem command for "apple"                             | nothing else happened                       | naming "pear" in place of "apple" |
+
+  @C-1602
+  Scenario: Two copies of one command at the same moment are recorded once, and neither is a conflict
+    Given AddItem's type is declared STRICT
+    And two copies of a client's AddItem command, with the same id and both stating sequence 3, are being decided at the same moment
+    When both have been answered
+    Then order "order-1" holds one ItemAdded event of it, at sequence 3
+    And both answers are accepted and hold that event, one with delivery APPLIED and the other DUPLICATE
 
   @C-1601
   Scenario: A command that the parent recorded is a new one to its fork
@@ -52,13 +61,14 @@ Feature: Concurrency - a repeated message, and one that others overtook
     Given a caller's AddItem command for order "order-1", with its own command_id, whose write has begun
     When <cut>
     Then the AddItem command's ItemAdded event is persisted at sequence 3
-    And the caller is not answered the decision
+    And the caller is not answered the decision, nor told that nothing was recorded
     And a resend of it with the same command_id is answered accepted, holding the same ItemAdded event with delivery DUPLICATE
 
     Examples:
       | cut                          |
       | the caller's deadline passes |
       | the caller drops the call    |
+      | the store takes the write, and its connection breaks before it says so |
 
   @expected_sequence
   @C-1492
@@ -140,14 +150,15 @@ Feature: Concurrency - a repeated message, and one that others overtook
   @C-1016
   Scenario Outline: An outdated COMMUTATIVE command that conflicts with nothing since is recorded
     Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with OrderNoteAdded
-    When <sender> sends order "order-1" an AddItem command that states sequence 2, though an OrderNoteAdded is there
-    Then business logic decides once, on the state after sequence 2
-    And the command is accepted, its ItemAdded event recorded at sequence 3
+    When <sender> sends order "order-1" an AddItem command that states sequence <stated>, though <unseen> is there
+    Then business logic decides once, on the state after sequence <stated>
+    And the command is accepted, its ItemAdded event recorded right after that
 
     Examples:
-      | sender    |
-      | a client  |
-      | a reactor |
+      | sender    | stated | unseen                                                                       |
+      | a client  | 2      | an OrderNoteAdded                                                            |
+      | a reactor | 2      | an OrderNoteAdded                                                            |
+      | a client  | 3      | angzarr's own event at sequence 3, which says that a sensitive value was shredded |
 
   @expected_sequence
   @C-1017
