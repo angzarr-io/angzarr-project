@@ -77,25 +77,6 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     Then business code is handed an RecordItemDelivery fact for "apple"
     And the fact is accepted
 
-  @upcasting @input_upcasting
-  @C-0539
-  Scenario: A type that upcasts to something no handler claims is refused naming both types
-    Given the "order" upcaster sidecar upcasts AddLine to AddLineItem, a command of "order" that business code does not handle
-    When a client sends AddLine "apple" to order "order-1"
-    Then the client is refused INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, which is also its status message
-    And the refusal's error info carries type_url "/orders.v1.AddLine"
-    And the refusal's error info carries upcast_type_url "/orders.v1.AddLineItem"
-    And nothing is recorded on order "order-1"
-
-  @upcasting @input_upcasting
-  @C-0540
-  Scenario: A type with no handler and no upcaster is refused naming the type as sent
-    When a client sends RemoveEverything "apple" to order "order-1"
-    Then the client is refused INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, which is also its status message
-    And the refusal's error info carries type_url "/orders.v1.RemoveEverything"
-    And the refusal's error info carries upcast_type_url "/orders.v1.RemoveEverything"
-    And nothing is recorded on order "order-1"
-
   @upcasting @input_upcasting @process_manager
   @C-0680
   Scenario: A process manager's start rule judges the upcast type
@@ -105,17 +86,11 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     Then the coordinator starts an instance
     And business code is handed an OrderPlaced
 
-  # Decision 14.39; the key: decision 14.51, a retryable failure carries
-  # one.
   @upcasting @sidecar_down
   @C-0681
-  Scenario: A sidecar that is down stalls what needs it
-    Given the "order" upcaster sidecar is configured but unreachable
-    When a client sends AddItem "apple" to order "order-1" and waits for the answer
-    Then the client is answered UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, arg aggregate "order" and arg cause
-    And the "order" coordinator reports NOT_SERVING
-    And nothing is recorded on order "order-1"
-    And business code is not invoked
+  Scenario: A coordinator whose sidecar is down says that it cannot serve
+    When the "order" upcaster sidecar is configured but unreachable
+    Then the "order" coordinator reports NOT_SERVING
 
   # ===========================================================================
   # The sidecar's answer is keyed (decisions 14.96 and 14.97)

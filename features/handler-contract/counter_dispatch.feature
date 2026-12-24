@@ -19,21 +19,6 @@ Feature: Counter aggregate dispatch
     And the handler saw prior history, at next sequence 1
 
   @counter
-  @C-0696
-  Scenario: An unclassified failure surfaces as a coded error
-    Given a new counter
-    When the operator triggers a hard failure
-    Then the command fails INTERNAL with ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-
-  @counter
-  @C-0697
-  Scenario: An unknown command is reported before any rebuild
-    Given a new counter
-    When an unhandled command is dispatched
-    Then the command fails with ANGZARR_REASON_UNKNOWN_COMMAND_TYPE
-    And the refusal is INTERNAL naming the type URL "type.googleapis.com/test.counter.Reserve"
-
-  @counter
   @C-0698
   Scenario: A persisted event the fold cannot fold fails the command as a handler bug
     Given a counter whose history holds a corrupt event

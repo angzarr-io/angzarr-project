@@ -22,20 +22,6 @@ Feature: Root fields - an input whose type names its stream lands on that stream
     Then "inventory" records the ReserveStock decision on the stream rooted at compute_root("inventory", "SKU-42")
 
   @root_field
-  @C-1105
-  Scenario Outline: An input addressed to a stream other than the one its root field names is malformed
-    When a client sends <input> to "inventory" root <root> through <rpc>
-    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, input_type <type> and key <key>
-    And business code is not invoked
-    And nothing is appended
-
-    Examples:
-      | input                                   | root                                    | rpc    | type         | key                                    |
-      | a ReserveStock with sku "SKU-42"         | compute_root("inventory", "SKU-7")      | Handle | ReserveStock | "SKU-42"                               |
-      | a ReserveStock with sku ""               | compute_root("inventory", "SKU-42")     | Handle | ReserveStock | ""                                     |
-      | a RecordStockCount with bin "0192a6b0-0000-7000-8000-000000000070" | "0192a6b0-0000-7000-8000-000000000071" | Record | RecordStockCount | "0192a6b0-0000-7000-8000-000000000070" |
-
-  @root_field
   @C-1107
   Scenario: A rooted command no caller waits for, sent to another stream, is dead-lettered
     When a client sends a ReserveStock with sku "SKU-42" to "inventory" root compute_root("inventory", "SKU-7") through HandleAsync

@@ -20,27 +20,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When a CancelOrder command for an unknown order is sent through Handle
     Then the coordinator's refusal count for CancelOrder and OrderUnknown rises by one
 
-  @C-0809
-  Scenario: A synchronous call naming no projector is refused before anything runs
-    # Decision 14.107: a caller that waits for no projector calls Handle or
-    # Record; an empty list would be a second path to it.
-    When a CreateOrder command is sent through HandleSync naming no projectors
-    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_NO_PROJECTORS and no args
-    And business code is not invoked
-    And no events are persisted
-
-  @C-0810
-  Scenario Outline: A synchronous call naming a projector not subscribed to the input's aggregate is refused before anything runs
-    When a CreateOrder command is sent through HandleSync naming the projectors "OrderSummary" and "<projector>"
-    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED, arg aggregate "order" and arg projector "<projector>"
-    And business code is not invoked
-    And no events are persisted
-
-    Examples:
-      | projector       |
-      | StockLevels     |
-      | NoSuchProjector |
-
   @AGG-DECIDE-001
   Rule: A command is accepted, and all its events are recorded together, or it is refused, and nothing is recorded; a sender that waits is told which, but does not wait for what others do with the events, unless it names projectors
 

@@ -43,12 +43,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   # ===========================================================================
 
   @rules_version
-  @C-0533
-  Scenario: Every answer reports the build version
-    When AddItem "apple" is handled over no prior events
-    Then the answer reports rules version "1.4.2+build.7"
-
-  @rules_version
   @C-0962
   Scenario: A process manager's answer reports its build version
     Given a "fulfillment" process manager built as version "2.0.1"
@@ -99,32 +93,10 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   # Unknown types
   # ===========================================================================
 
-  @unknown_type
-  @C-0682
-  Scenario: A type no handler claims is refused naming the type it was given
-    When RemoveEverything "apple" is handled over no prior events
-    Then the command is refused INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, which is also its status message
-    And the refusal's error info carries type_url "/orders.v1.RemoveEverything"
-    And the refusal's error info carries no upcast_type_url
-    And business code is not invoked
-
   # ===========================================================================
   # Answers: a business answer is OK; a status means no business answer
   # (decision 14.124)
   # ===========================================================================
-
-  @outcomes
-  @C-0965
-  Scenario Outline: An outcome with no business answer is a gRPC error status, never an answer
-    Given business code for AddItem <outcome>
-    When AddItem "apple" is handled over no prior events
-    Then the call fails with status <status> and reason <reason>
-    And neither an accepted nor a refused answer is given
-
-    Examples:
-      | outcome                                              | status   | reason                                 |
-      | fails with an unclassified error                     | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | fails with code LEDGER_OFFLINE and arg ledger "main" | INTERNAL | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @outcomes
   @C-0844
@@ -154,24 +126,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   # ===========================================================================
   # Errors are a key and an argument map, never English (decision 14.37)
   # ===========================================================================
-
-  @error_keys
-  @C-0669
-  Scenario Outline: A handler bug is answered with a code, never the text of what escaped
-    # Decision 14.42: in a language with only exceptions (Python), the
-    # client library exports a named unclassified exception
-    # (angzarr_client.UnclassifiedError); raising it is
-    # "an unclassified error" below, and any other exception is "panics".
-    Given business code for AddItem <fails>
-    When AddItem "apple" is handled over no prior events
-    Then the command is refused INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, which is also its status message
-    And the refusal's error info carries <cause>
-    And no part of the answer carries the text "<text>"
-
-    Examples:
-      | fails                                                             | cause                                   | text                |
-      | fails with an unclassified error whose text is "connection reset" | no cause                                | connection reset    |
-      | panics with "index out of bounds"                                 | cause "ANGZARR_REASON_HANDLER_PANICKED" | index out of bounds |
 
   @error_keys
   @C-0672

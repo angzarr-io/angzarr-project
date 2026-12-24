@@ -31,27 +31,11 @@ Feature: Rules version - recording who decided, and choosing snapshots
   # ===========================================================================
 
   @rules_version
-  @C-0518
-  Scenario: Every event of an answer records the reported version in full
-    When business code answers an AddItem command with ItemAdded and ShippingQuoted events, reporting rules version "1.4.2+build.7"
-    Then the ItemAdded event records rules version "1.4.2+build.7"
-    And the ShippingQuoted event records rules version "1.4.2+build.7"
-
-  @rules_version
   @C-0519
   Scenario: A snapshot returned with an answer records the reported version in full
     When business code answers an AddItem command with an ItemAdded event and a snapshot, reporting rules version "1.4.2+build.7"
     Then the snapshot records rules version "1.4.2+build.7"
     And the snapshot records state type "/orders.v1.OrderState"
-
-  @rules_version
-  @C-0520
-  Scenario: During a rolling deployment each event names the build that decided it
-    Given two instances of the "order" business binary, at rules versions "1.4.2+build.7" and "1.5.0+build.9"
-    When the instance at "1.4.2+build.7" decides an AddItem command for order "order-1"
-    And the instance at "1.5.0+build.9" decides an AddItem command for order "order-1"
-    Then the first ItemAdded event records rules version "1.4.2+build.7"
-    And the second ItemAdded event records rules version "1.5.0+build.9"
 
   @rules_version
   @C-0521

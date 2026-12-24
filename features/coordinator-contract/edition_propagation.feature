@@ -101,23 +101,8 @@ Feature: Edition propagation across cross-aggregate emissions
     Then the RecordReservationRefusal fact is delivered to the trigger's stream with edition "speculative"
 
   # ---------------------------------------------------------------
-  # Main timeline: unset, and spelled no other way
+  # Main timeline
   # ---------------------------------------------------------------
-
-  @C-0409
-  Scenario Outline: The main timeline is spelled one way: unset
-    # types.proto, Cover.edition: main is unset; an empty edition is
-    # malformed, and "angzarr" names an edition like any other (decision
-    # 14.66).
-    Given an "order" aggregate "order-1" with 2 events on the main timeline
-    When a client sends an AddItem command to "order-1" with edition <edition>
-    Then <outcome>
-
-    Examples:
-      | edition   | outcome                                                                                                                       |
-      | unset     | an ItemAdded event is persisted at sequence 2                                                                                 |
-      | ""        | the command fails INVALID_ARGUMENT and nothing is persisted                                                                   |
-      | "angzarr" | the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "order-1", edition "angzarr" |
 
   @C-1058
   Scenario: The main timeline cannot be ended

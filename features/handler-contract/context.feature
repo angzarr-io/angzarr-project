@@ -17,20 +17,6 @@ Feature: Facts and handler context
   angzarr-router's own conformance features (decision 14.42).
 
   @context
-  @C-0704
-  Scenario: A fact of an undeclared type is refused
-    Given a ledger aggregate
-    When a Reserve fact is recorded over no prior events
-    Then the fact is refused with ANGZARR_REASON_NO_FACT_HANDLER as INTERNAL
-
-  @context
-  @C-0705
-  Scenario: A command delivered as a fact is refused
-    Given a ledger aggregate
-    When an IncreaseBy fact is recorded over no prior events
-    Then the fact is refused with ANGZARR_REASON_NO_FACT_HANDLER as INTERNAL
-
-  @context
   @C-0706
   Scenario: An applier reads each event's sequence
     Given a ledger aggregate

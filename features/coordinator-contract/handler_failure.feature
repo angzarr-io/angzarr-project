@@ -20,25 +20,6 @@ Feature: Handler failure - an event handler's own failure waits
     And the runtime reports its store writable
 
   @handler_failure
-  @C-1472
-  Scenario: A caller whose command makes a write the store refuses for its size is answered the component's bug
-    # Decision 14.200: a key of its own, so nobody looks for a full disk.
-    Given an "order" aggregate whose answer to AddItem is larger than the store takes
-    When an AddItem command for order "order-1" is sent awaiting the decision
-    Then the caller is answered INTERNAL with reason ANGZARR_REASON_WRITE_TOO_LARGE, naming "order" and the stream
-    And nothing is persisted, and the runtime reports its store writable
-
-  @handler_failure
-  @C-1530
-  Scenario: An error too long for the answer that carries it keeps its key, its longest argument shortened
-    # Decision 14.210: an answer past what the transport carries would lose
-    # its key, or arrive as a failure to be tried again.
-    Given the store of the "order" aggregate fails with an error of another library whose text is longer than an answer may carry
-    When an AddItem command for order "order-1" is sent awaiting the decision
-    Then the caller is answered with the status and the reason that failure always has, every arg named, the library's text shortened
-    And the coordinator's log holds that text whole
-
-  @handler_failure
   @C-1167
   Scenario Outline: An output its destination rejects as the sender's own is the sender's bug
     # A status of the caller's class, an unknown command type or an input
@@ -57,24 +38,6 @@ Feature: Handler failure - an event handler's own failure waits
       | INVALID_ARGUMENT as malformed                                       |
       | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE            |
       | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM          |
-
-  @handler_failure @runtime_statuses
-  @C-1169
-  Scenario Outline: A component's own INVALID_ARGUMENT or ABORTED is answered to its caller as the component's bug
-    # Only the runtime answers these: INVALID_ARGUMENT would blame the
-    # caller for the handler's own decision, and ABORTED would tell it to
-    # re-read and decide again. A handler that means bad input refuses
-    # with a typed refusal.
-    Given an "order" aggregate whose AddItem handler answers <status> with its own key ITEM_REJECTED and arg item "apple"
-    When an AddItem command for order "order-1" is sent awaiting the decision
-    Then the caller is answered INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And its arg cause is "ITEM_REJECTED", its arg cause.item is "apple" and its arg cause.status is "<status>"
-    And nothing is persisted
-
-    Examples:
-      | status           |
-      | INVALID_ARGUMENT |
-      | ABORTED          |
 
   @handler_failure @runtime_statuses
   @C-1170

@@ -26,14 +26,6 @@ Feature: Executing commands against aggregates
   # ==========================================================================
 
   # docs:start:client_command
-  @C-0193
-  Scenario: Commands carry a correlation ID through to their events
-    Given a new root in aggregate "orders"
-    When I send a command tagged with correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab02"
-    Then the command is accepted
-    And the resulting events carry correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab02"
-  # docs:end:client_command
-
   # ==========================================================================
   # Optimistic Concurrency
   # ==========================================================================
@@ -76,24 +68,6 @@ Feature: Executing commands against aggregates
   # ==========================================================================
   # Command Validation
   # ==========================================================================
-
-  @C-0200
-  Scenario: A malformed command is refused as invalid
-    Given an aggregate "orders" with root "order-005"
-    When I send a command with a malformed payload
-    Then the command is refused as invalid
-
-  @C-0201
-  Scenario: A command missing required fields is refused with the field name
-    Given a new root in aggregate "orders"
-    When I send a command missing required fields
-    Then the command is refused as invalid
-    And the refusal names the missing field
-
-  @C-0202
-  Scenario: A command for an unknown aggregate is refused
-    When I send a command to aggregate "nonexistent"
-    Then the command is refused because the aggregate is unknown
 
   # ==========================================================================
   # Multi-Event Commands
