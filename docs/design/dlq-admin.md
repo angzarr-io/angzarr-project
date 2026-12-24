@@ -62,9 +62,7 @@ and `root`, the stream it concerns ; and `sequence`, the event on that stream it
 about, unset for a letter about an input to the stream, which its
 payload's command_id or fact_id places. A letter about a message names its
 target too. A console reads where a letter sits, and what it is about,
-without decoding the payload. Before an operator has the event or message
-skipped, the letter says that a skip is final and which messages would then
-never be sent.
+without decoding the payload.
 
 `payload` itself never changes. A sensitive value in it is shown closed, and
 one of a shredded subject is gone (rule MANAGE-LETTER-001).
@@ -78,9 +76,9 @@ failure is kept anew.
 **Processed.** Each entry says whether it is dealt with (rule
 MANAGE-DELETE-001). For an event's letter each look compares the event with the
 handler's position, whichever way that got there: the stream's next event, a
-replay, a backfill or a skip. So the flag means "no longer needed", not
-"handled". The letter of a command to a
-stream that is over is never flagged: it can only be deleted.
+replay or a backfill. So the flag means "no longer needed", not "handled". The
+letter of a command to a stream that is over is processed from the start: no
+replay could have the command taken.
 
 There is no history of replays: what was replayed when, and how it went, stands
 in the host's log.
@@ -176,7 +174,7 @@ selection is all that are processed. He is told how many were deleted. Deleting
 is idempotent: one that is gone already is a success, and not counted (decision
 14.91: no flag).
 
-Deleting a letter deletes only the letter: it skips nothing, and an event that
-is still to be handled leaves a new letter if it fails again `[proposed]`. A
-skip, which passes an event for good, is an act of its own
-([admin.md](admin.md) §1).
+A letter that is not processed is deleted only if nothing else can settle it.
+Any other delete of one is refused, since a failure would vanish while its event
+or message is still to be dealt with. A delete that the target's build cannot do
+is such a letter, and the unsent delete goes with it.

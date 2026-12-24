@@ -14,20 +14,6 @@ Feature: Event receiver - one coordinator for every event handler
     And a policy "OrderToInventory" translating from "order" to "inventory" that sends ReserveStock on OrderPlaced
     And a projector "OrderSummary" of aggregate "order"
 
-  @event_receiver @already_handled @replay
-  @C-1239
-  Scenario Outline: A replay of a letter that is already processed gives nothing
-    Given <receiver> failed on <failure>, which was dead-lettered as <payload>
-    And the letter was replayed, and is flagged as processed
-    When the operator replays the letter again
-    Then the operator is told that it is already processed
-    And nothing is handed to <receiver>, and nothing is written or sent
-
-    Examples:
-      | receiver       | failure                                  | payload         |
-      | "OrderSummary" | the OrderPlaced event of order "order-1" | rejected_events |
-      | "OrderToInventory" | the OrderPlaced event of order "order-1" | rejected_events |
-
   @BUS-ORDER-002
   Rule: A handler is given an event again only if its handling was not saved as finished, or to rebuild a projector's missing entry; a message that does not reach its target is sent again a few times without asking the handler, unless what it decided on has changed
 

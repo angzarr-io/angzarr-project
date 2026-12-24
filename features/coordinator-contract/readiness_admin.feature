@@ -12,7 +12,7 @@ Feature: Readiness administration - list, get and watch each component's readine
 
   Background:
     Given a runtime running the aggregate "order" and the projector "OrderSummary" of aggregate "order"
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000098", which was dead-lettered and its stream parked
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000098", which left a letter
 
   @readiness
   @C-1149
@@ -52,7 +52,7 @@ Feature: Readiness administration - list, get and watch each component's readine
   @C-1151
   Scenario: Watching a component sends its current readiness, then its readiness once it changes
     Given the operator is watching the readiness of "OrderSummary"
-    When the letter "OrderSummary" failed on is deleted
+    When the letter is replayed, and "OrderSummary" handles the event
     Then the watch has sent "OrderSummary" degraded with 1 unreplayed letter, then "OrderSummary" with no condition and 0 unreplayed letters
     And the watch is still open
 

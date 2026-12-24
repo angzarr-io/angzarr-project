@@ -65,6 +65,13 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | an operator replays the letter, and the event fails again           | 1 letter  | is still listed, not processed        |
       | an operator asks to delete the letter                               | 1 letter  | is still listed, not processed        |
 
+  @readiness
+  @C-1904
+  Scenario: An operator who goes through the letters to the end has seen every one
+    Given a projector "OrderSummary" with 250 letters, 100 of them processed, and a policy "OrderToInventory" with one letter
+    When an operator lists the letters, page after page to the last
+    Then each of the 251 letters is answered once, with its handler and whether it is processed
+
   @MANAGE-SEE-002
   Rule: Asking how the application stands changes nothing and starts nothing, however often it is done
 

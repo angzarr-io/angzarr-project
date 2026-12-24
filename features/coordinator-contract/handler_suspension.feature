@@ -80,6 +80,39 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
       | resumes the suspension of "OrderSummary" at order "order-1" | NOT_FOUND           | ANGZARR_REASON_SUSPENSION_NOT_FOUND    |
       | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
+  @MANAGE-RESUME-001
+  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on each stream, in order
+
+    angzarr cannot know whether the cause is gone. When it suspends a
+    handler, and that the streams that failed come first after the resume:
+    BUS-STUCK-006.
+
+  @handler_suspension
+  @C-1905
+  Scenario Outline: Nothing but a resume lets a handler go on that angzarr suspended
+    Given a projector "OrderSummary" of aggregate "order", its platform setting three, which angzarr suspended because it failed INTERNAL on the OrderPlaced events of orders "order-1", "order-2" and "order-3"
+    And a corrected release of "OrderSummary" runs
+    When <what happens>
+    Then "OrderSummary" is handed nothing, and is still suspended
+
+    Examples:
+      | what happens                                                                |
+      | order "order-1" and order "order-4" each record an event                    |
+      | an operator replays the letter of order "order-1"                           |
+      | order "order-1" is deleted, so that fewer than three orders have stopped it |
+      | the application is started again                                            |
+
+  @handler_suspension
+  @C-1906
+  Scenario: A resumed handler takes up each stream where it stopped
+    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1" and had handled that of order "order-2"
+    And both orders then recorded OrderConfirmed and OrderShipped
+    And a corrected release of "OrderSummary" runs
+    When an operator resumes "OrderSummary"
+    Then it projects OrderPlaced, OrderConfirmed and OrderShipped of order "order-1", in that order, each once
+    And it projects OrderConfirmed and OrderShipped of order "order-2", in that order, each once
+    And no later event was needed
+
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited, in order; a caller waiting for it is told at once
 
