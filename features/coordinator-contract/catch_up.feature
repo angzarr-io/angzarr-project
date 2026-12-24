@@ -111,7 +111,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     A handler added late still gets the history, and one that must not see
     old events need not filter for itself. An aggregate named here is a kind,
-    not one instance. How many a handler may follow is the handlers' rule.
+    not one instance. How many a handler may follow is the handlers' rule. A
+    fork's first event is the first that the fork itself recorded: its parent's
+    are not given as the fork's.
 
   @catch_up
   @C-0994

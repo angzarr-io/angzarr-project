@@ -42,10 +42,11 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
-      | held                                        | it runs again                                         |
-      | not running                                 | "OrderSummary" starts again                           |
-      | suspended on it                             | the operator resumes "OrderSummary" on it             |
-      | behind, no event of it arriving             | the operator asks for "OrderSummary" to be caught up  |
+      | held                                                        | it runs again                                        |
+      | not running                                                 | "OrderSummary" starts again                          |
+      | suspended on it                                             | the operator resumes "OrderSummary" on it            |
+      | behind, no event of it arriving                             | the operator asks for "OrderSummary" to be caught up |
+      | stuck on the event at sequence 2, its business process away | its business process is back                         |
 
   @C-0773
   Scenario: A policy is handed a purged source stream's tombstone

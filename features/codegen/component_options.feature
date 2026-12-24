@@ -96,7 +96,7 @@ Feature: Component declarations - lint warnings and errors
     # policy and a reactor follow one.
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
-    And a process manager "Fulfillment" owning aggregate "fulfillment", its starting_types "order.OrderPlaced"
+    And a process manager "Fulfillment" owning aggregate "fulfillment"
     And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
     When the protos are linted
     Then lint reports no error for "Fulfillment"
