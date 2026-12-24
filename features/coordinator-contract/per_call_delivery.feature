@@ -32,6 +32,15 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
       | a projector "OrderSummary", which deletes the order's row,          | the fork of order "order-1" in edition "what-if"                              | deletes the row of that edition                                                                          |
       | a projector "OrderSummary", which deletes the order's row,          | the fork in edition "audit" of the fork of order "order-1" in edition "what-if" | deletes the row of that edition                                                                        |
 
+  @meta_events @editions
+  @C-1708
+  Scenario: A fork wiped alone is told of to its own handlers and those of the forks made from it
+    Given a projector "OrderSummary" keeps an entry for order "order-1" on the main timeline, in edition "what-if", in edition "audit" forked from "what-if", and in edition "trial" forked from the main timeline
+    When order "order-1" is purged in edition "what-if" alone
+    Then "OrderSummary" is handed the purge event of the order in "what-if" and that of it in "audit", once each, and no other
+    And its entries for the order in those two are gone, and the two others are as they were
+    And the order's next event on the main timeline is handed to it with its entry there
+
   @meta_events @process_manager
   @C-1312
   Scenario: A process manager is told of a wipe in every flow that recorded an event because of the stream
