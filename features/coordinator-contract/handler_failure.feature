@@ -41,7 +41,8 @@ Feature: Handler failure - an event handler's own failure waits
     bug leaves a dead letter, a record of the failed event for an operator.
     Replaying it handles the event; deleting it has the handler skip the event.
     An event that is still tried again has no letter, and an operator can have the
-    handler skip it too. The event itself is never deleted, but by a wipe: the
+    handler skip it too. Sent directly, the event's undelivered messages are skipped
+    with it. The event itself is never deleted, but by a wipe: the
     handler is then given the wipe, and nothing older (C-0772, C-1347).
 
   @handler_failure
@@ -151,20 +152,21 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1526
   Scenario Outline: A message whose target has a bug waits for an operator
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a <message>
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a <message> and <another>
     And "inventory" <bug>
     When order "order-1" records OrderPlaced and then OrderConfirmed
     Then the <message> is not sent again, one dead letter of "OrderToInventory" holds it as <kept as>, and an alert is raised once
     And "OrderToInventory" is not handed OrderConfirmed, and holds order "order-1", waiting for aggregate "inventory"
     When "inventory"'s business code is fixed and the letter is <cleared>
-    Then the <message> is applied <times>, and "OrderToInventory" is handed OrderConfirmed
+    Then the <message> is applied <times>, <what became of the other>, and "OrderToInventory" is handed OrderConfirmed
 
     Examples:
-      | message                     | bug                                                                                                 | kept as                         | cleared  | times |
-      | ReserveStock command        | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed | once  |
-      | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed | once  |
-      | ReserveStock command        | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | deleted  | never |
-      | ReserveStock command        | answers every ReserveStock command with more than its store takes                                   | rejected_command                | replayed | once  |
+      | message                     | another                                           | bug                                                                                                 | kept as                         | cleared                                                                 | times | what became of the other                                             |
+      | ReserveStock command        | no other                                          | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed                                                                | once  | with no other to send                                                |
+      | RecordStockHoldRequest fact | no other                                          | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed                                                                | once  | with no other to send                                                |
+      | ReserveStock command        | no other                                          | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | deleted                                                                 | never | with no other to send                                                |
+      | ReserveStock command        | no other                                          | answers every ReserveStock command with more than its store takes                                   | rejected_command                | replayed                                                                | once  | with no other to send                                                |
+      | ReserveStock command        | a command for "shipping", which cannot be reached | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | deleted, the operator told first that neither message will ever be sent | never | "shipping" is never sent its command, though it can be reached again |
 
   @handler_failure
   @C-1168
