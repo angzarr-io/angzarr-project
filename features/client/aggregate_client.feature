@@ -3,9 +3,8 @@ Feature: Executing commands against aggregates
   Clients send commands to aggregates to change their state. Commands are
   validated, processed, and result in events being persisted. Callers can
   send without waiting (handle_async), wait for the decision (handle), or
-  also wait for the projectors the call names (handle_sync, decision
-  14.107); these are named after the coordinator RPCs HandleAsync, Handle
-  and HandleSync. No mode waits for policies or process managers.
+  also wait for the handlers the call names, of any kind (handle_sync); these are named after the coordinator RPCs HandleAsync, Handle
+  and HandleSync.
 
   "At sequence N" sets the command's expected sequence (Handling). Under
   the default conflict mode, STRICT, the coordinator answers a set expected
