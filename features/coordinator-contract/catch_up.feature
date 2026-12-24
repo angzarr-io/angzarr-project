@@ -190,8 +190,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     A handler that saw events out of order would reach a wrong state. Two
     streams have no order between them, and a fork is a stream of its own: an
     order named with no edition is the main history's. Each call carries one
-    event. A call given up at its deadline may still run beside the next: the
-    business logic must stop when it is told so.
+    event. A call to another process that was given up at its deadline may
+    still run beside the next: its logic must stop when it is told so.
 
   @catch_up
   @C-0958
@@ -307,7 +307,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up @waiting_mark
   @C-1479
-  Scenario Outline: An event never tried waits for its stream's next event or an operator
+  Scenario Outline: An event of which nothing was saved waits for its stream's next event or an operator
     Given "OrderSummary" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
     And <missed>
     When the coordinator restarts
@@ -317,10 +317,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderSummary" is handed every event of it that it had not handled, in order
 
     Examples:
-      | processed                       | missed                                                                                        | behind          | later                                                      |
-      | the events at sequences 0 to 3  | the coordinator crashed after the event at sequence 4 was committed and before handing it on  | 1 event behind  | the operator asks for "OrderSummary" to be caught up on it |
-      | the events at sequences 0 to 3  | another process over the same store committed the event at sequence 4                         | 1 event behind  | the event at sequence 5 of it is committed here            |
-      | nothing                         | it was added after all of the events were committed                                           | 5 events behind | the event at sequence 5 of it is committed here            |
+      | processed                      | missed                                                                                       | behind          | later                                                      |
+      | the events at sequences 0 to 3 | the coordinator crashed after the event at sequence 4 was committed and before handing it on | 1 event behind  | the operator asks for "OrderSummary" to be caught up on it |
+      | the events at sequences 0 to 3 | on the first try of the event at sequence 4 its business logic ended the whole process       | 1 event behind  | the operator asks for "OrderSummary" to be caught up on it |
+      | the events at sequences 0 to 3 | another process over the same store committed the event at sequence 4                        | 1 event behind  | the event at sequence 5 of it is committed here            |
+      | nothing                        | it was added after all of the events were committed                                          | 5 events behind | the event at sequence 5 of it is committed here            |
 
   @catch_up @remote_source
   @C-1518

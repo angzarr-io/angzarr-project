@@ -93,11 +93,13 @@ Feature: Handler failure - an event handler's own failure waits
 
     An outage ends by itself, and giving up would lose an event. Repeating a
     bug repeats its harm, for nothing. The same holds for the handler's own
-    failure and for that of the target of a message it sent. Business code
-    may crash or hang for ever on one event: every failed try alerts, so
-    nobody misses it. An exception that nobody caught is a crash. A failure
-    that nothing explains is a bug. A target stream that is over gives an
-    answer, not a failure: BUS-ORDER-003.
+    failure and for that of the target of a message it sent. Business code may
+    crash or hang for ever on one event: every failed try alerts. In the
+    application's own process a hang is not called a second time while its
+    first call runs. If the logic ends the whole process on its first tries,
+    nothing was saved yet, and nobody is alerted: C-1479. An exception that
+    nobody caught is a crash. A failure that nothing explains is a bug. A
+    target stream that is over gives an answer, not a failure: BUS-ORDER-003.
 
   @handler_failure
   @C-1485
@@ -110,10 +112,19 @@ Feature: Handler failure - an event handler's own failure waits
     And once it can answer, it projects the OrderPlaced event of order "order-1" once, and reports no condition
 
     Examples:
-      | fault                               |
-      | answers UNAVAILABLE                 |
-      | crashes                             |
-      | does not answer before its deadline |
+      | fault                                                        |
+      | answers UNAVAILABLE                                          |
+      | crashes, its coordinator living on                           |
+      | does not answer before its deadline, in a process of its own |
+
+  @handler_failure
+  @C-1538
+  Scenario: Logic that hangs in the application's own process is not called again until its call has ended
+    Given a projector "OrderSummary" of aggregate "order", in the application's own process, whose first call for an event of order "order-1" runs on past its deadline
+    When order "order-1" and order "order-2" each record OrderPlaced
+    Then while that call runs, "OrderSummary" is handed nothing more of order "order-1", and an alert is raised each time a try is due once the few quick ones are spent
+    And meanwhile "OrderSummary" projects the OrderPlaced event of order "order-2", and reports degraded, naming the stream order "order-1" held and not parked
+    And once that call has ended, "OrderSummary" is handed the event again, projects it, and reports no condition
 
   @handler_failure
   @C-1166
