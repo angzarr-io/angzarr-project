@@ -78,23 +78,6 @@ Feature: What a handler sends, and what angzarr adds to it
     And the coordinator's causation-depth measure records 9 for "order"
     And nothing is dead-lettered for the chain's depth
 
-  @upcasting @upcast_split
-  @C-1005
-  Scenario Outline: The parts of a split event come in one call, and each message answered to them is its own
-    # A position counts whole events, so part of one can be neither
-    # handled nor waited for.
-    Given order "order-1" holds an OrderPlacedV1 at sequence 0, which the "order" upcaster sidecar splits into OrderPlaced and PaymentRequested
-    And a policy "OrderToBilling" that answers each of the two with a RequestInvoice command for "billing" "bill-1"
-    And <circumstance>
-    When the event at sequence 0 of order "order-1" arrives for "OrderToBilling"
-    Then <outcome>
-
-    Examples:
-      | circumstance                                                                          | outcome                                                                                                                                                                                                                                                                                   |
-      | both parts are in the book                                                            | "OrderToBilling" is handed OrderPlaced and then PaymentRequested in one call, "billing" "bill-1" handles two RequestInvoice commands with different command ids, each naming sequence 0 of order "order-1", and no part of it, as its cause, and the position of "OrderToBilling" passes both |
-      | its business code fails on PaymentRequested the first time, with a failure that can pass | nothing is sent for that call and the position does not move, and "OrderToBilling" is then handed both parts again in one call                                                                                                                                                              |
-      | the book holds part 0 alone, which carries a part count of 2                          | the book is refused INVALID_ARGUMENT with reason ANGZARR_REASON_SPLIT_INCOMPLETE, naming the stream, sequence 0 and the part count 2, and "OrderToBilling" is not called                                                                                                                      |
-
   @HANDLER-SEND-002
   Rule: A message, a wipe included, that its handler did not declare, or that its target cannot read or does not know, is the handler's bug: it is not sent again, and waits for a person
 

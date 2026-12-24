@@ -7,8 +7,7 @@ them outside. Client logic does not care about sync: the coordinator decides.
 
 ## 1. What Project is handed
 
-Project is handed one event of one stream, upcast, with every part of it when
-an upcast split it, and the projector's entry for that stream if it keeps one
+Project is handed one event of one stream, upcast, and the projector's entry for that stream if it keeps one
 (§4). Its answer is the projection, its entry for a projector that keeps one.
 
 ## 2. Per-stream projection: no cross-stream order
@@ -49,16 +48,6 @@ An edition's CloudEvents publish to the configured sinks like main's (decision
 The coordinator records the position ONLY after the projector's affirmative
 answer (decision 14.97); it alone keeps it. An event whose rows were written
 and whose position was not is handed again.
-
-A replay of a projector's letter whose event is below its position is
-handed to it only when it declares accepts_resequenced
-(ProjectorDecl, options.proto): that event, with
-ProjectRequest.resequenced set, the position untouched. Its answer may
-carry ProjectResponse.preview, its own account of the change, kept in the
-replay's record for the operator and opaque to angzarr. A projector that
-does not declare it has the replay recorded FAILED
-ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE (decision 14.168;
-[event-receivers.md](event-receivers.md) §4.1).
 
 ## 5. Reading
 

@@ -186,10 +186,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     A handler that saw events out of order would reach a wrong state. Two
     streams have no order between them, and a fork is a stream of its own: an
-    order named with no edition is the main history's. A
-    person's replay may ask for another order. Each call carries one event, in a
-    book that could hold several. An old event split in parts is still one: all
-    its parts come in one call, and a handler's position counts it once.
+    order named with no edition is the main history's. Each call carries one
+    event, in a book that could hold several.
 
   @catch_up
   @C-0958

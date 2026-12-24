@@ -81,12 +81,12 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     Then "ShipmentBooker" is asked for its verdict on it with the entry naming carrier "Heron", and answers DELIVER
     And its effect runs, and the entry it returns is its entry for the order
     And its position on the order <position>
-    And the replay is recorded applied, <warning>
+    And the replay is recorded applied
 
     Examples:
-      | input                                                         | since                                      | position        | warning                                |
-      | an event                                                      | is stuck there, past the events before it  | passes the event | with no warning                       |
-      | a refusal of a command it sent through a message outbox       | has since handled later events of the order | is unchanged    | with the warning that it ran out of order |
+      | input                                                   | since                                       | position         |
+      | an event                                                | is stuck there, past the events before it   | passes the event |
+      | a refusal of a command it sent through a message outbox | has since handled later events of the order | is unchanged     |
 
   @HANDLER-ENTRY-001
   Rule: With each event, a projector or a reactor is given what it last kept for that one stream; a read model across several streams, of one aggregate or more, is the projector's own to keep

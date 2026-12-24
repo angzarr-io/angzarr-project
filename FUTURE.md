@@ -246,8 +246,7 @@ Settled by: a decision on layout and atomicity, then an adapter that passes the 
 *An operator reads and mends dead letters through the admin API's calls, with no picture of the state behind them.*
 
 A web UI in front of the admin gRPC (`docs/design/admin.md`). It shows, as JSON, a stream's state at a sequence, its
-state now (at the time it is rendered) and an event, and lets a person edit a dead letter's message and send it, a
-resequenced replay included.
+state now (at the time it is rendered) and an event, and lets a person edit a dead letter's message and send it.
 
 **What may be edited: a command or a fact, never an event.** A stored event is not changed. A wrong one is reversed
 by another event, and what should have been recorded is then sent as a command. An edited message is a new input with

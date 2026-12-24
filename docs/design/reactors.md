@@ -76,8 +76,7 @@ takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
 (event-receivers.md §6.4) differs from a policy's in two things:
 
 - **One effect per call.** As every event handler, a reactor is handed one
-  event, the TRIGGER below, as a `ReactorTrigger`: the event whole (every
-  part of it when an upcast split it) and its key. A reactor that declares a
+  event, the TRIGGER below, as a `ReactorTrigger`: the event whole and its key. A reactor that declares a
   state is handed its state for the stream with it (§6).
 - **A verdict before every effect** (§3).
 
@@ -408,13 +407,10 @@ effect is verdicted again before each new attempt, and what its verdict does
 not answer again is lost (§2).
 
 **Its letters can be replayed** (decision 14.190), a refusal's included,
-by [event-receivers.md](event-receivers.md) §4 and §4.1. One whose event
-is below its position is resequenced: the verdict is asked first, as
+by [event-receivers.md](event-receivers.md) §4. The verdict is asked first, as
 before every effect, and on DELIVER the effect runs, handed the kept state
 as it is NOW, never as it was when the letter was written. The state it
-returns is stored, its outputs are sent under their usual ids, and the
-position is unchanged. The replay carries the resequenced warning, as any
-handler's does. A reactor declared idempotent runs its effect on every
+returns is stored, and its outputs are sent under their usual ids. A reactor declared idempotent runs its effect on every
 replay.
 
 Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no

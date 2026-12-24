@@ -155,9 +155,7 @@ a replay), in order:
                 replay, and the events it catches up first (step 5), pass
                 this step.
   4. handled    the event's sequence is below the position: already
-                handled, DROPPED (§4). The position is absolute: a replay
-                of an event below it is never handed at its sequence; it
-                is resequenced instead (§4.1).
+                handled, DROPPED (§4).
   5. catch up   the sequence is above the position: the stream's events
                 from the position up to it (from the start time, where the
                 stream has no position, §1.1) are read from the store and go
@@ -190,7 +188,7 @@ handed an event to decide whether it has seen it.
 ### 2.1 What a call hands: a book
 
 Each call of a kind's step (§6) hands it a BOOK holding one event
-(BUS-ORDER-001), upcast and whole (every part of a split event), of a type it
+(BUS-ORDER-001), upcast, of a type it
 names or on the meta-event list (§2.2).
 
 ### 2.2 The meta-event list
@@ -317,136 +315,11 @@ A replay of a letter whose event is AT the receiver's position (a stream
 parked at the failed event) is handed at its sequence, as the event would have
 been. A replay's record is written in the replayed step's own write (step 7),
 so a replay lands once even if two are asked for at once: the second loses the
-write's condition and, run again, finds the first's record. A replay never
-moves a position back.
-
-### 4.1 Resequencing: a replay below the position
-
-The position wins (the owner's ruling, 2026-12-16): an event below the
-receiver's position is handled, and is never handed again at its original
-position. A letter whose event lies below it (one whose failure was found
-while a message outbox's entry was sent, the position already past the
-trigger) is RESEQUENCED when it is replayed: its event is validated against
-the receiver's current state and then reattempted as a new input on that
-state, the position left where it is.
-
-**The warning.** Every resequenced replay, of any kind, is recorded with
-REPLAY_WARNING_RESEQUENCED (DeadLetterReplay.warnings), set when it is
-requested, so it is in the replay's answer (ReplayDeadLetterResponse) and
-in the letter's record: its event is handled out of order, on state that
-has moved since, and the operator who asks for it is responsible for what
-it does. A replay at the position carries no warning.
-
-Validation, before anything runs, in order; the first check that fails
-records the replay FAILED with its key as the why, delivers nothing, and
-leaves the letter as it was:
-
-```text
-  receiver   the letter's component runs, with its kind
-             (ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN, §7 of
-             dead-letters.md);
-  kind       the receiver is a policy, a process manager or a reactor,
-             or a projector
-             whose descriptor declares accepts_resequenced
-             (ProjectorDecl.accepts_resequenced, copied into
-             ProjectorDescriptor); a projector that does not is
-             ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, check "projector";
-  stream     its edition has not ended
-             (ANGZARR_REASON_EDITION_ENDED); and it is not parked by
-             another letter, which does not fail the replay but HOLDS it
-             (§4.2);
-  payload    the event decodes and upcasts under the receiver's current
-             upcaster (ANGZARR_REASON_PAYLOAD_UNDECODABLE);
-```
-
-**The reattempt is the pipeline's own path for input that was decided
-against no particular head.** No new mechanism: a resequenced event is
-an input with no expected sequence, and the pipeline already decides
-such an input on current state and re-runs it on the new head when it
-loses the race at the append (pipeline.md §4; the race re-run cap,
-decision 14.84). The conflict modes (STRICT, AGGREGATE_HANDLES,
-COMMUTATIVE; pipeline.md §5, decision 14.122) are not that path and do
-not apply: they judge a client's expected sequence ("I decided having
-seen version N") against the head, and a resequenced event carries none,
-since its receiver never decided on any version of its own stream; a
-process manager's input is a fact, which has no Handling and no conflict
-mode, and the generator refuses a mode on a process manager (decision
-14.122). Per kind:
-
-```text
-  process    a RecordTrigger wrapping the letter's event, recorded as any
-  manager    fact is (pipeline.md §4, §7): decided on the instance's
-             current state (its head, its newest snapshot, or the cached
-             state), appended at the head it loaded, a lost race re-run
-             on the new head under the race re-run cap. Only the
-             deduplication by position is skipped, since the replay's
-             record does it. Its write holds its events (EventCause
-             naming the letter's event), its outputs and the replay's
-             record; the position is not written.
-  policy     stateless, so there is no head to decide on: its React,
-             handed a book of the letter's event alone, now. Its outputs'
-             ids derive from (the event, the policy, index) as the first
-             attempt's would have, so a destination that already holds
-             one answers it DUPLICATE; each is sent as any policy output
-             is, and taken by the bus the same way; a command that carries no
-             expected sequence is decided on its destination's current
-             state. The replay's record is the step's one write, with
-             the outputs a message outbox saves; the position is not
-             written.
-  reactor    its verdict first, on the letter's event (or, for a
-             rejected_refusal, on the refusal), then on DELIVER its React
-             (or HandleRefusal), each handed the kept state as it is now
-             (reactors.md §6 and §7). The state it returns, its outputs,
-             their ids as the first attempt's, and the replay's record
-             are one write, landing only if the state is still the one it
-             was handed, and otherwise done again on the new one, verdict
-             first; the position is not written.
-  projector  declaring accepts_resequenced: Project, handed a book of the
-             letter's event alone with ProjectRequest.resequenced set.
-             The projector owns its read model and its state, which the
-             coordinator cannot see or validate; by declaring, it
-             undertakes to apply an event older than those it has
-             projected (it otherwise applies a result only if it is newer
-             than what it holds, decision 14.138, P1). Its answer may
-             carry a preview (ProjectResponse.preview), its own account
-             of the change in its own form, opaque to angzarr, kept in
-             the replay's record (DeadLetterReplay.preview) for the
-             operator. The replay's record is written when the projector
-             answers; the position is not written. Not declaring: the
-             letter is cleared by deleting it, or by rebuilding the
-             projection.
-```
-
-A reattempt that fails is recorded FAILED with its failure as the why,
-the letter kept unchanged (keep-first, dead-letters.md §7); it parks
-nothing and halts nothing, since the position was never at it. A process
-manager's reattempt at the race re-run cap is recorded FAILED
-ANGZARR_REASON_RETRY_CAP_EXHAUSTED. A second replay after one recorded
-APPLIED or DUPLICATE is recorded DUPLICATE (§4).
-
-### 4.2 A resequenced replay held by a park
-
-A resequenced replay of a stream another letter parks would run ahead of
-the event that parks it, so it is HELD, as a suspension holds a replay
-(§2, step 1), never failed:
-
-- **Recorded.** The replay is recorded PENDING when it is asked for, its
-  warning set and DeadLetterReplay.held_by naming a letter that parks the
-  stream (the oldest in the mark); the admin answer is that record. The
-  record is in the store, so a hold survives a restart.
-- **Released.** When the stream's park mark becomes empty (§5), the
-  stream is caught up from its position first, so the events dropped
-  while it was parked are handled in order, and then the held replays
-  run, oldest request first (replayed_at, then letter id), each
-  validated again (§4.1) on the state the catch-up left and recorded
-  then; held_by is cleared as each runs. A catch-up that parks the
-  stream again holds them still, held_by naming the new letter.
-- **One per letter.** A letter has at most one held replay: asking again
-  while one is held answers that record and records nothing new.
-  Deleting a letter drops its held replay. A held replay is not a letter
-  in the park mark and releases nothing.
-- **Suspended as well.** A suspension of the stream holds the release's
-  catch-up and the held replays alike until its resume (§5).
+write's condition and, run again, finds the first's record. An event below the
+position is not replayed: a replay is in order, and passing an event over is final.
+A refusal whose failure was found after the position had passed its event, its
+command sent through a message outbox, is handed to its callback as it would
+have been, the position left where it is.
 
 Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)
@@ -484,7 +357,7 @@ other.
   crash straight after loses nothing: the coordinator catches it up at once
   from its position, that one stream (decision 14.166's catch-up), so the
   events dropped while it was parked are read again from the store and handed
-  in order, and then the resequenced replays it held run (§4.2). A suspension
+  in order. A suspension
   of the stream holds that catch-up until its resume.
 - **Two letters, one stream.** A stream can be parked by more than one
   letter (a refusal callback failing for a command of an earlier trigger

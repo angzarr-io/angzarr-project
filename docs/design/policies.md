@@ -31,8 +31,7 @@ one; a PM subscribes to the events it needs, and sends its own outputs
 
 The policy's coordinator hands React one event of its source stream, upcast,
 of a type the policy names or on the meta-event list
-([event-receivers.md](event-receivers.md) §2.2), with every part of it when an
-upcast split it (C-1005). That event is the cause of every output. The
+([event-receivers.md](event-receivers.md) §2.2). That event is the cause of every output. The
 position passes it only when the bus has taken every output (§5).
 
 **Meta-events.** A policy is handed every meta-event on the list
@@ -93,7 +92,7 @@ and a re-run across the change is answered DUPLICATE.
 a command, how much of the destination's stream it has seen: that stream's
 next_sequence, "I decided having seen version N". It knows one when it reacts
 to an event of the very stream it commands, as a reactor or a process manager
-may: that event's sequence plus one (a split event counts once). Of any other stream it has seen nothing, and sets none.
+may: that event's sequence plus one. Of any other stream it has seen nothing, and sets none.
 A policy may not command its trigger's own stream
 (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71), so today there is
 no stream a policy may use this for; the rules below are every handler's all

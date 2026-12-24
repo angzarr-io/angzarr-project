@@ -62,8 +62,7 @@ instance's stream (§3), mechanically:
     cover      the instance's stream: the PM's aggregate, the trigger's
                edition, the trigger's correlation as root
     page       FactPage
-      payload  RecordTrigger { trigger }: the event, whole, every part of
-               it when an upcast split it (upcasting.md §7)
+      payload  RecordTrigger { trigger }: the event, whole
       produced the event's EventRef, the PM's registered name, its
                depth + 1
       fact_id  derived, never recorded (identity-and-streams.md §3.3)
@@ -180,10 +179,7 @@ outbox, each is a row of the write itself. The write is ONE write
   - its outputs, where a message outbox takes them, as its entries, and
     the letter of any given up at the host's time limit;
   - its position on the trigger's stream, past the trigger;
-  - for a replay, the replay's record (event-receivers.md §4); a replay
-    whose event is below the position is resequenced: decided on the
-    instance's current state, the position left as it is
-    (event-receivers.md §4.1).
+  - for a replay, the replay's record (event-receivers.md §4).
 ```
 
 It lands on condition of the head step 3 loaded and the position it read.

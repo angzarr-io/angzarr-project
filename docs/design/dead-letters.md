@@ -261,16 +261,7 @@ recorded DUPLICATE, a no-op with a recorded outcome (decision 14.168). For a
 letter an event receiver failed on (rejected_events, rejected_refusal) the
 replay's record is written in the write of the step it replays, beside the
 receiver's positions ([event-receivers.md](event-receivers.md) §4); a command
-or fact letter's destination deduplicates the resend by its id as well. A
-letter whose event is below its receiver's position (its failure found while a
-message outbox's entry was sent) is never handed back at its sequence: its
-replay is RESEQUENCED, validated against the receiver's current state and
-reattempted on it, a policy's, a process manager's, a reactor's and a
-projector's that declares accepts_resequenced; any other projector's is
-recorded FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE. Each carries the
-warning REPLAY_WARNING_RESEQUENCED, and one whose stream another letter parks
-is held PENDING until that stream is released
-([event-receivers.md](event-receivers.md) §4.1 and §4.2).
+or fact letter's destination deduplicates the resend by its id as well.
 
 A letter whose source_component_kind is COMPONENT_KIND_UNSPECIFIED names
 no kind any running component has, so its replay finds no receiver: it is

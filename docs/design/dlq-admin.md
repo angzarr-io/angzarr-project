@@ -67,7 +67,7 @@ record, decision 14.160); `sequence`, the event on that stream it is
 about, unset for a letter about an input to the stream, which its
 payload's command_id or fact_id places; and `parks`, the stream it parks
 for its source_component while it is in that stream's park mark, unset
-when it parks none ([event-receivers.md](event-receivers.md) §4.2 and §5;
+when it parks none ([event-receivers.md](event-receivers.md) §5;
 decision 14.168). It is the fact readiness gives from the stream's side: a
 HeldStream is `parked` exactly while some letter's `parks` names it
 ([bus-interface.md](bus-interface.md) §2.3). A console reads where a letter sits, and what it holds,
@@ -167,21 +167,8 @@ its command ids, so an entry of any age replays safely.
 Event entries (rejected_events). Re-delivered to the one component that failed
 (AngzarrDeadLetter.source_component), never re-published to every subscriber,
 through the bus that feeds it, as an event is handed (decision 14.167;
-[admin.md](admin.md) §3). An event entry whose event is below the component's
-position (its failure found while a message outbox's entry was sent) is never
-handed back at its sequence: the replay is resequenced, validated against the
-component's current state and reattempted on it, the position untouched: a
-policy's, a process manager's and a reactor's (decision 14.190), and a
-projector's that declares accepts_resequenced; one that does not is recorded
-FAILED ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE, the entry kept. Every
-resequenced replay is recorded, and answered, with the warning
-REPLAY_WARNING_RESEQUENCED: the operator who asks for it is responsible for
-its outcome. A projector's may carry its preview of the change
-(DeadLetterReplay.preview), in the projector's own form. One whose stream
-another letter parks is held, recorded PENDING with held_by naming that
-letter, and runs once the stream is released and caught up, held replays
-oldest first (decision 14.168; [event-receivers.md](event-receivers.md) §4.1
-and §4.2).
+[admin.md](admin.md) §3). A replay is in order; an event the
+component has passed over is not replayed.
 
 A letter that holds its handler (decision 14.163;
 [bus-interface.md](bus-interface.md) §6): an event or refusal entry
