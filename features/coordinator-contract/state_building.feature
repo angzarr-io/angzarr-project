@@ -1,18 +1,6 @@
 Feature: State - what business logic decides on
-
-  @recorded_at
-  @C-0675
-  Scenario Outline: The coordinator stamps when it accepted the input on the delivery
-    Given the coordinator's clock reads "2026-10-28T12:00:00Z"
-    When <input> is accepted for an "order" aggregate
-    # Handle for a command, Record for a fact (decision 14.121): either
-    # request's recorded_at is stamped before the handler runs.
-    Then the request delivered to business code has recorded_at "2026-10-28T12:00:00Z"
-
-    Examples:
-      | input                      |
-      | an AddItem command         |
-      | an RecordItemDelivery fact      |
+  The state, and what it is told beside its message. That a component's own
+  code is handed it whole: ../handler-contract/context.feature.
 
   @AGG-STATE-001
   Rule: The business logic is given its message and everything the stream has recorded, all in current form; an event that must be read, and that this release does not know or cannot read, stops the decision
@@ -103,3 +91,40 @@ Feature: State - what business logic decides on
       | release                                                                          | outcome                                                                                                                                                                       |
       | the "order" aggregate declares OrderNoteAdded, and does not use it for its state | the command is accepted, decided on the state that the other event gives                                                                                                      |
       | the "order" aggregate does not declare OrderNoteAdded, and no upcaster takes it  | the call fails UNAVAILABLE, naming the type OrderNoteAdded, business logic is not asked, nothing is recorded, and the command's log line says so; sent again once the release is one that declares it, the command is accepted |
+
+  @PLATFORM-CALL-001
+  Rule: With each message, business logic is told its stream, its correlation if it has one, the message that caused it, its sequence once it has one, and when it was recorded or accepted
+
+    Business logic then needs no clock and no lookup, and decides the same when
+    it is asked again. A command or a fact has no sequence yet.
+
+  @recorded_at
+  @C-0675
+  Scenario Outline: The coordinator stamps when it accepted the input on the delivery
+    Given the coordinator's clock reads "2026-10-28T12:00:00Z"
+    When <input> is accepted for an "order" aggregate
+    # Handle for a command, Record for a fact (decision 14.121): either
+    # request's recorded_at is stamped before the handler runs.
+    Then the request delivered to business code has recorded_at "2026-10-28T12:00:00Z"
+
+    Examples:
+      | input                      |
+      | an AddItem command         |
+      | a RecordItemDelivery fact  |
+
+  @C-2122
+  Scenario Outline: Business logic is told where its message belongs, what caused it, and when
+    Given all that happens here has correlation "0192f3a4-5b6c-7d8e-9f01-23456789ab02"
+    When <message> is given to the business logic of <component> at "2026-10-28T12:00:00Z"
+    Then it is told the stream <stream> and that correlation
+    And that the message was caused by <cause>, and has <sequence>
+    And that it was <when>
+
+    Examples:
+      | message                                                                                                  | component                      | stream          | cause                                    | sequence     | when                                                          |
+      | a client's AddItem command for order "order-1"                                                           | the aggregate "order"          | order "order-1" | a client                                 | no sequence  | accepted at "2026-10-28T12:00:00Z"                            |
+      | an AddItem command for order "order-1", sent by a policy for the event at sequence 4 of shipping "ship-1" | the aggregate "order"         | order "order-1" | the event at sequence 4 of shipping "ship-1" | no sequence | accepted at "2026-10-28T12:00:00Z"                         |
+      | a RecordItemDelivery fact for order "order-1", from the carrier's message "ship-S1"                      | the aggregate "order"          | order "order-1" | the carrier's message "ship-S1"          | no sequence  | accepted at "2026-10-28T12:00:00Z"                            |
+      | the ItemAdded event that the command "cmd-1" recorded at sequence 3 of order "order-1" at "2026-10-28T11:00:00Z"       | the policy "OrderToInventory"  | order "order-1" | the command "cmd-1"                      | sequence 3   | recorded at "2026-10-28T11:00:00Z"                            |
+      | the ItemAdded event that the command "cmd-1" recorded at sequence 3 of order "order-1" at "2026-10-28T11:00:00Z"       | the reactor "ShipmentBooker"   | order "order-1" | the command "cmd-1"                      | sequence 3   | recorded at "2026-10-28T11:00:00Z"                            |
+      | the ItemAdded event that the command "cmd-1" recorded at sequence 3 of order "order-1" at "2026-10-28T11:00:00Z"       | the projector "OrderSummary"   | order "order-1" | the command "cmd-1"                      | sequence 3   | recorded at "2026-10-28T11:00:00Z"                            |

@@ -3,6 +3,34 @@ Feature: Handler failure - an event handler's failure leaves a letter
   is its error. See docs/design/bus-interface.md §6, policies.md §4 and §5,
   and command-handling.md §3.
 
+  @PLATFORM-FAIL-001
+  Rule: A failure of business logic is a transient only if the logic says so, or if it crashed, hung or was not reached, in the same process or another; any other is permanent, an answer that is not fit to be recorded included
+
+    To try again what will fail again only repeats the harm. A refusal is an
+    answer, and no failure. What follows a failure: AGG-FAIL-001 for a client,
+    BUS-STUCK-002 for a handler.
+
+  @C-2123
+  Scenario Outline: What a failure is does not depend on where the business logic runs
+    Given the business logic of "order", <where>, <failure> on every AddItem command
+    When a client sends an AddItem command
+    Then the client is told that sending the same again <may help>
+    And nothing is recorded
+
+    Examples:
+      | where                              | failure                                              | may help      |
+      | in the application's own process   | fails, saying that this may pass,                    | may help      |
+      | in a process of its own            | fails, saying that this may pass,                    | may help      |
+      | in the application's own process   | crashes, that process living on,                     | may help      |
+      | in a process of its own            | crashes, and its process ends                        | may help      |
+      | in the application's own process   | hangs past the time that the platform allows         | may help      |
+      | in a process of its own            | hangs past the time that the platform allows         | may help      |
+      | in a process of its own            | cannot be reached                                    | may help      |
+      | in the application's own process   | fails, and does not say that this may pass,          | will not help |
+      | in a process of its own            | fails, and does not say that this may pass,          | will not help |
+      | in the application's own process   | answers with an event that it did not declare        | will not help |
+      | in a process of its own            | answers with an event that it did not declare        | will not help |
+
   @handler_failure
   @C-1456
   Scenario: A write the store refuses for its size is the component's error, not retried
