@@ -21,7 +21,7 @@ Feature: Ended and deleted streams
     When a client sends <message> to "player" "p-1"
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
     And business logic is not asked
-    And "player" "p-1" still holds only what the delete left, at sequence 0
+    And "player" "p-1" still holds no event, only the mark that it was deleted
 
     Examples:
       | message                                                |

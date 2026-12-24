@@ -1,9 +1,8 @@
 Feature: What a handler is told when a stream is deleted or ended
   A delete and an end are each an event, which every handler of the
   stream is handed whether or not its code names it. A handler whose code
-  names no arm for a delete or an end answers nothing. A delete leaves one
-  StreamClosed of the stream, handed as the event "deleted" at the sequence
-  the delete had. See docs/design/event-receivers.md section 2.2
+  names no arm for a delete or an end answers nothing. A delete is handed at
+  the sequence that the stream's next event would have had. See docs/design/event-receivers.md section 2.2
   and docs/design/bus-interface.md section 7.
 
   @HANDLER-DELETE-001
@@ -47,7 +46,7 @@ Feature: What a handler is told when a stream is deleted or ended
     Given order "order-1" holds events at sequences 0 to 4
     And a projector "OrderSummary" of aggregate "order", its position kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
     When order "order-1" is deleted
-    Then its events are gone at once, and it holds only a StreamClosed
+    Then its events are gone at once, and only a mark says that it was deleted
     And when <it runs again>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 2 to 4
     And nothing is reported missing and nothing is dead-lettered
 
