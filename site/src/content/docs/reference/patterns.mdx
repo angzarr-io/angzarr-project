@@ -113,7 +113,7 @@ In short:
 - **No expected sequence**: the command is decided on the current state; a lost race re-runs it on the new head.
 - **An expected sequence** (`Handling.expected_sequence`, the `next_sequence` the client decided against): set and not the head the coordinator loaded, behind or ahead alike, the command's conflict mode decides; by default it is answered `ABORTED` `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (args `expected`, `actual`), before the handler or when it loses a race at its write. The caller re-reads and decides again.
 - **A retry of an applied command** is answered `DUPLICATE`, whatever its expected sequence: deduplication runs first.
-- **At the cap** a waiting caller is answered `ABORTED` `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered; what an event handler sent is sent again a few times, and then left as a dead letter.
+- **At the cap** a waiting caller is answered `ABORTED` `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered; what an event handler sent is sent again a few times, and then the event that led to it is dead-lettered.
 
 Business rules about concurrent intent ("a second bet on the same seat") are the handler's, checked on the current state it is handed and refused with its own typed refusal.
 

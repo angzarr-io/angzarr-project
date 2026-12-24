@@ -1,14 +1,14 @@
 # The distributed transport: entry points, coordinators, the bus and dead letters
 
-**Status:** normative (decisions 14.37, 14.64, 14.105, 14.107, 14.119, 14.121). The services are `CommandHandlerCoordinatorService`, `PolicyCoordinatorService` and `ProjectorCoordinatorService`; the messages are `bus.proto`'s (`BusEnvelope`, `ClaimCheck`, `PayloadReference`) and `dead_letter.proto`'s (`DeadLetterEnvelope`, `PayloadRetrievalFailed`), all in `io.angzarr.transport.distributed.v1`.
+**Status:** normative (decisions 14.37, 14.64, 14.105, 14.107, 14.119, 14.121). The services are `CommandHandlerCoordinatorService`, `PolicyCoordinatorService` and `ProjectorCoordinatorService`; the messages are `bus.proto`'s (`BusEnvelope`, `ClaimCheck`, `PayloadReference`), all in `io.angzarr.transport.distributed.v1`.
 
 What only the distributed transport adds around the core books: who may
 call which coordinator RPC, what the policy and projector coordinators do
 per call, how the message bus carries books (and oversized payloads), and
-how a dead letter is published and stored. The command RPCs' per-RPC
+whose the dead letters behind a broker are. The command RPCs' per-RPC
 behaviour is docs/design/command-handling.md §10; queries and
-subscriptions are docs/design/queries-and-subscriptions.md; the DLQ admin
-service is docs/design/dlq-admin.md, the readiness admin service
+subscriptions are docs/design/queries-and-subscriptions.md; the DLQ of
+angzarr's own bus is docs/design/dead-letters.md, the readiness admin service
 docs/design/readiness-admin.md, and the admin application, which every
 component registers its admin address with and through which a human's
 admin call reaches it, docs/design/admin.md; CloudEvents publishing is
@@ -30,7 +30,7 @@ does not trust restricts produced provenance to framework components,
 authenticated by their mTLS identity, at its gateway or in an
 interceptor.
 
-A framework component (an event handler's coordinator, the DLQ replayer, a coordinator delivering triggers, the
+A framework component (an event handler's coordinator, a coordinator delivering triggers, the
 admin application)
 authenticates with its mTLS identity, issued to framework components
 only. Only such a caller may call PolicyCoordinatorService.Execute, with a
@@ -109,7 +109,7 @@ receiving side resolves every claim check back into its page's payload
 (and checks its content_hash) before anything else sees the book. A
 payload that cannot be retrieved is a failure that may pass
 (DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE): it is tried a few times, and then
-leaves a letter (BUS-STUCK-002).
+leaves a dead letter (BUS-STUCK-002).
 
 A PayloadReference (the claim check pattern's reference to an externally
 stored payload) is carried only by a bus envelope, never by a persisted
@@ -122,20 +122,8 @@ ruled 2026-11-02: there is no separate storage type), for example:
   s3://bucket/prefix/{hash}.bin
 ```
 
-## 5. The dead-letter envelope
+## 5. Dead letters behind a broker
 
-A dead letter as the distributed transport publishes and stores it is a
-DeadLetterEnvelope: core's AngzarrDeadLetter, whole and unchanged,
-wrapped with what only this transport knows (decision 14.64). Topics are
-per aggregate: angzarr.dlq.{aggregate}. The DLQ admin store keeps the
-envelope's bytes (dlq_admin.proto, StoredDeadLetter.payload;
-docs/design/dlq-admin.md). The angzarr-embedded kernel stores the core
-entry bare and never builds one.
-
-The envelope's stack_trace is the failure's cause chain, when one was
-captured: a flat array of captured errors (most-causal-first; the
-originating caught error is the LAST element), matching Sentry's
-`exception.values` shape; linkage via each entry's
-`mechanism.exception_id` / `mechanism.parent_id`. It is empty when no
-capture was attempted. See sererr.fyi/spec/proto for the schema
-rationale.
+A broker owns and manages its own DLQ, with its own tools. angzarr puts no
+envelope around what is on it, lists none of it and puts none of it back. The
+DLQ of angzarr's own bus is [dead-letters.md](dead-letters.md).

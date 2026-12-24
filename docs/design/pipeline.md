@@ -137,8 +137,7 @@ alerted, and the output never delivered; a command or fact its destination
 rejects as malformed is the same handler's bug
 ([command-handling.md](command-handling.md) §3).
 
-A command refused at validation never reaches the DLQ with a minted id:
-it has none ([dead-letters.md](dead-letters.md) §2).
+A command refused at validation has no minted id.
 
 ## 4. Concurrency
 
@@ -173,8 +172,8 @@ included, default 10, at least 1; decision 14.84), with exponential backoff
 and jitter between them ([command-handling.md](command-handling.md) §4). At
 the cap nothing is persisted; a waiting caller is answered
 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and nothing is dead-lettered, and an
-event handler's command or fact is sent again a few times, and then leaves a
-letter ([command-handling.md](command-handling.md) §3).
+event handler's command or fact is sent again a few times, and then its event is
+dead-lettered ([command-handling.md](command-handling.md) §3).
 
 ## 5. The expected sequence
 
@@ -282,7 +281,7 @@ unavailable, or the race re-run cap was reached) is answered a status: its
 sender SHOULD retry, and the coordinator logs enough to diagnose each failure.
 Angzarr dead-letters no fact a caller sends and keeps no state about one it
 did not record (decision 14.120). A fact an event handler sent is sent again
-a few times, and then leaves a letter ([command-handling.md](command-handling.md)
+a few times, and then its event is dead-lettered ([command-handling.md](command-handling.md)
 §3). One answered
 ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED is skipped; one
 rejected as malformed is the handler's bug. The framework deduplicates on the

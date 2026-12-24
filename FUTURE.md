@@ -242,16 +242,16 @@ Settled by: a decision on layout and atomicity, then an adapter that passes the 
 
 ## A web UI for operators
 
-*An operator reads and mends dead letters through the admin API's calls, with no picture of the state behind them.*
+*An operator reads the DLQ and puts dead letters back through calls, with no picture of the state behind them.*
 
 A web UI in front of the admin gRPC (`docs/design/admin.md`). It shows, as JSON, a stream's state at a sequence, its
-state now (at the time it is rendered) and an event, and lets a person edit a dead letter's message and send it.
+state now (at the time it is rendered) and an event, and lets a person send a command or a fact.
 
-**What may be edited: a command or a fact, never an event.** A stored event is not changed. A wrong one is reversed
-by another event, and what should have been recorded is then sent as a command. An edited message is a new input with
-an id of its own: under the old id, a destination that had taken the original would drop the edit as a duplicate.
+**What may be written: a command or a fact, never an event.** A stored event is not changed. A wrong one is reversed
+by another event, and what should have been recorded is then sent as a command. A message a person sends is a new
+input with an id of its own.
 
-Nothing in the runtime waits for it: the letters, their list, delete and replay are there now.
+Nothing in the runtime waits for it: the DLQ's list and its replay are there now.
 
 Settled by: the first screen built on the admin application, and a decision on how a payload becomes JSON there.
 

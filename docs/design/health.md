@@ -65,8 +65,8 @@ each under a name of its own.
   to it ([admin.md](admin.md) §2.7; decision 14.167). Whether the admin
   application holds a component's admin registration is its lease's,
   never a status (§2.4 there).
-- **Per component, `ComponentReadiness`, which never drains.** Its letters,
-  and whether it is suspended or disconnected, are one component's
+- **Per component, `ComponentReadiness`, which never drains.** Whether it is
+  suspended or disconnected, and what it failed on, are one component's
   ([bus-interface.md](bus-interface.md) §2.3) and touch no status: one handler's
   failure must not stop the runtime's commands, and a handler that is behind,
   or whose serve is rejoining (§6), makes nothing "not ready". No
@@ -222,7 +222,7 @@ explicitly issuing a ROLLBACK",
 **While it holds, the bus takes nothing new that needs that store.** Every
 serve whose handlers keep their records there stops taking deliveries
 (bus-interface.md §2.1, step 1, without closing): nothing it took could be
-recorded. No event has failed, so no letter is written (§2.2 there). When
+recorded. No event has failed, so no dead letter is written (§2.2 there). When
 UNWRITABLE clears, the serves take deliveries again from their positions.
 
 **The wedge bound.** A write holding the store's write lock is in flight
@@ -310,9 +310,9 @@ documentation.
   whole (§4).
 - **Oversized, the component's bug** (decisions 14.189 and 14.200). The same
   write is refused for its size every time, so it is never retried: the step
-  fails, fatal, and lands nothing. An event handler's leaves a letter at once; an aggregate's is
-  answered to its caller as the handler's bug, or dead-lettered where no
-  caller waits for a client's command; a message an event handler sent leaves a letter at once, its sender's
+  fails, fatal, and lands nothing. An event handler's leaves a dead letter at once; an aggregate's is
+  answered to its caller as the handler's bug; where an event handler sent the message, the
+  event that led to it is dead-lettered at once, its sender's
   ([command-handling.md](command-handling.md) §3; decision 14.207). Never the store's failure: it sets no condition of the runtime, and
   stops no other write. Every store tells it apart from its other failures;
   the key names the component, the stream and the store's own cause.
@@ -327,7 +327,7 @@ documentation.
 - **Lost, liveness.** A store's pool never reconnects by design, and a moved
   file or a failed fsync needs a fresh open, so every later call on this
   connection would fail or could not be trusted. The runtime never retries it
-  in place and never dead-letters for it (no letter could be written): a call
+  in place and never dead-letters for it (no dead letter could be written): a call
   is answered UNAVAILABLE `ANGZARR_REASON_STORE_LOST`, which its caller
   resends to the restarted runtime; a delivery is left unsettled, as a crash
   leaves it (bus-interface.md §2.1); and the runtime sets STORE_LOST, taking

@@ -72,7 +72,7 @@ The coordinator records a fact through the same pipeline as a command:
 4. Appends the events the handler records at the head it loaded, each carrying the fact's origin (`EventMeta.causation`'s fact arm)
 5. Publishes them to downstream consumers, with ordinary sequence numbers
 
-A failing fact handler is a bug, never a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. A fact an event handler sent is dead-lettered and alerted at once where the destination has a bug, and after a few tries where it cannot be reached; sent again by the stream's next event or a replay, it is recorded once. One to a stream that has ended is logged and skipped. A fact rejected as malformed is its sender's bug.
+A failing fact handler is a bug, never a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. For a fact an event handler sent, the event that led to it is dead-lettered and alerted at once where the destination has a bug, and after a few tries where it cannot be reached; sent again by the stream's next event or a replay, it is recorded once. One to a stream that is over is only logged. A fact rejected as malformed is its sender's bug.
 
 ---
 

@@ -94,7 +94,7 @@ Snapshots cache aggregate state at intervals. Async processing trades immediate 
 
 ## Nothing Disappears
 
-Every event carries a correlation ID linking it to the workflow that spawned it. Every failed event lands in a dead letter queue, tagged with the error and ready for replay. Every refused policy command comes back to the policy's refusal callback, which answers with outputs.
+Every event carries a correlation ID linking it to the workflow that spawned it. Every failed event lands in a dead letter queue, with its cause, until it is handled. Every refused policy command comes back to the policy's refusal callback, which answers with outputs.
 
 The system doesn't silently swallow failures. It surfaces them, traces them, and gives you the tools to recover.
 

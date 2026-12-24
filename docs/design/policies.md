@@ -109,12 +109,13 @@ beside one it is malformed output, the handler's bug.
   - A fact is never refused by business code. A command or fact that is
     not answered, or that its destination could not take for a cause that
     may pass (the destination unreachable, or a lost race), is sent again
-    under its own id a few times, and then leaves a letter; one that meets
-    a bug of its destination leaves it at once (BUS-STUCK-002). One to a
-    stream that is over does neither: a fact answered
-    ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED is logged
-    and skipped, a command so answered is kept as a dead letter and
-    alerted, and either way the policy moves on. One rejected as
+    under its own id a few times, and then its event is dead-lettered; one
+    that meets a bug of its destination has it dead-lettered at once
+    (BUS-STUCK-002). One to a stream that is over does neither: for a
+    command answered ANGZARR_REASON_STREAM_ENDED or
+    ANGZARR_REASON_STREAM_PURGED an alert names the command and the stream,
+    a fact so answered is logged, and either way the event counts as handled
+    and the policy moves on. One rejected as
     malformed, as one no handler takes, or as one its destination cannot
     decode is the policy's bug (§4).
   - A command or fact of a type the destination does not declare (a type
@@ -217,18 +218,14 @@ answers it with outputs (decision 14.140).
     answer sends may itself be refused, and comes back the same way. Only
     business code ends such a round. Commands answered "the target has
     moved" are bounded too: one attempt makes at most as many rounds as the race re-run cap, and then the event leaves a
-    letter, like any failure; what landed is dropped by its id.
-  - A command replayed from its dead letter after the trigger's stream was
-    deleted, and refused, does not reach HandleRefusal: the
-    refusal is the replay's outcome, for the operator
-    ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
+    dead letter, like any failure; what landed is dropped by its id.
   - Only a refusal, and "the target has moved", reach HandleRefusal. Any
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
-  - Whose failure it is decides what the letter says. A command or fact its
+  - Whose failure it is decides what the dead letter says. A command or fact its
     destination fails as its own bug, cannot be reached for, or loses at
-    the race re-run cap is the destination's failure: the letter holds the
-    message (rejected_command or rejected_fact) and names the destination.
+    the race re-run cap is the destination's failure: the event's dead letter has as its
+    reason what the destination answered.
     A message its destination rejects as the policy's own output (a
     status of the caller's class, INVALID_ARGUMENT among them;
     ANGZARR_REASON_UNKNOWN_COMMAND_TYPE; ANGZARR_REASON_NO_FACT_HANDLER;
@@ -239,7 +236,7 @@ answers it with outputs (decision 14.140).
     refusal callback's error or refused answer. What follows each is
     BUS-STUCK-002's ([event-receivers.md](event-receivers.md) §5).
   - What is dead-lettered then is the whole step, which is unfinished
-    (decision 14.204): the letter is the trigger's book (rejected_events),
+    (decision 14.204): the dead letter is the trigger's book (rejected_events),
     and a replay runs the step again, React first (§5).
 ```
 
@@ -254,13 +251,13 @@ message the policy answered for it, HandleRefusal's included, has been
 accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
 the delivery read (event-receivers.md §4). If a message is not answered after a
-few tries, it leaves a letter and the position stays: when the stream is next
+few tries, the event is dead-lettered and the position stays: when the stream is next
 looked at, the event is handed again, whole.
 
 Nothing of a command or a fact is saved for sending. Only a delete is (§1).
 
-**What a crash or a letter costs.** A crash
-between a delivery and the write, or a message that left a letter, has the
+**What a crash or a dead letter costs.** A crash
+between a delivery and the write, or a message that its target did not take, has the
 policy run again for the whole event. During the few tries of a message the
 policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so
 what was already delivered is answered DUPLICATE. Three things can be left
@@ -273,7 +270,7 @@ standing, all accepted and documented:
   HandleRefusal should answer the same for the same input. A policy decides on
   the saved event alone, so only a new release of it answers differently;
 - a command was refused, its compensation delivered, and the crash or another
-  message's letter came before the write. The command is sent
+  message's dead letter came before the write. The command is sent
   again, and a target that has changed meanwhile may now accept it: the
   command and its compensation both stand;
 - the same for a command that stated the sequence it expected, where the
@@ -298,14 +295,13 @@ the trigger. It is dead-lettered and alerted, and the event is unhandled.
 **A refusal callback that fails** (decision 14.204) fails the event's step,
 none of which is written: its other messages and a reactor's state are as
 unfinished as the refusal.
-So the letter is a letter of the EVENT, `rejected_events` with the trigger's
+So the dead letter is a dead letter of the EVENT, `rejected_events` with the trigger's
 book, its reason the callback's failure, exactly as if React had failed. When
 the event is handed again the whole step runs: React, its messages under
 the same ids, the refusal if the command is refused again, and the callback.
 What was delivered is answered DUPLICATE; the three cases above hold as for any
-second run. A skip moves past the event and gives up what of its step was not
-delivered. The cost: the letter does not
-show the refusal; the log and the alert do. Not a letter of the refusal,
+second run. The cost: the dead letter does not
+show the refusal; the log and the alert do. Not a dead letter of the refusal,
 because clearing it would pass an event whose step was never finished.
 
 **Order** (decision 14.194). The messages one handler sends to one
@@ -338,8 +334,7 @@ checks is §2.
 
 **HandleRefusal.** HandleRefusal answers one refusal of the policy's command,
 or its target having moved, with outputs (§3). It is called by the policy's
-coordinator only, for every refusal of one of its commands (but a replayed
-one's whose trigger was erased, §4), or, for a reactor, for a command whose
+coordinator only, for every refusal of one of its commands, or, for a reactor, for a command whose
 target has moved, and for nothing else. The business process runs the policy's
 one refusal callback and answers its outputs (HandleRefusalResponse). An error
 status is a policy bug, dead-lettered and alerted (§4).
@@ -349,7 +344,7 @@ caused the command, the refused command exactly as it was sent, and the
 refusal, packed, from the destination's answer, or the target's expected
 and actual sequences. The coordinator builds the rest (§4). An output the destination's router does not take (a fact
 with no payload, a type it has no handler for) is the policy's bad
-output, so its bug: the letter is the event's (§2 and §4;
+output, so its bug: the dead letter is the event's (§2 and §4;
 [command-handling.md](command-handling.md) §3).
 
 ## 7. A command or fact that arrives late

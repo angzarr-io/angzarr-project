@@ -84,11 +84,11 @@ took part in. So give the aggregate a root that comes from the source stream
 (§2) if it must hear of these.
 
 A stream of the integration aggregate can itself end or be deleted. A fact
-that arrives later is logged and skipped, and a command is kept as a dead
-letter ([command-handling.md](command-handling.md) §3).
+that arrives later is logged, and a command raises an alert
+([command-handling.md](command-handling.md) §3).
 
 **A command that was refused can still be accepted.** After a crash, or a
-letter, the policy sends its commands again, and a target that has changed
+dead letter, the policy sends its commands again, and a target that has changed
 since may now accept one that it refused before ([policies.md](policies.md)
 §5). The integration aggregate may by then have given up. So it must have an
 answer to a late acceptance: it records an event for it, and a policy undoes
@@ -143,7 +143,7 @@ that event as a fact.
 It is a policy that angzarr supplies. It has the ordinary policy interface,
 unchanged ([policies.md](policies.md) §6), and everything that holds for a
 policy holds for it: its position on each source stream, its tries, its
-letters. The coordinator of the aggregate that is fed runs it.
+dead letters. The coordinator of the aggregate that is fed runs it.
 
 - **Nothing is declared.** angzarr works it out from the handler: a fact
   handler whose type is another aggregate's event.

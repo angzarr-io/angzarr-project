@@ -1,6 +1,6 @@
 # The admin surface: the admin application and the internal admin API
 
-**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC and the end of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)) and `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
+**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC and the end of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `StreamAdminService` (`stream_admin.proto`), beside `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
 What an operator does to a running application, and how the call reaches the
 component that does it. The operations are the same in every runtime (§1). A
@@ -17,10 +17,6 @@ doc's; this table names them.
 
 ```text
   service                 method
-  DlqAdminService         ListDeadLetters
-                          GetDeadLetter
-                          ReplayDeadLetter
-                          DeleteDeadLetter
   ReadinessAdminService   ListComponentReadiness
                           GetComponentReadiness
                           WatchComponentReadiness
@@ -38,15 +34,16 @@ doc's; this table names them.
   PurgeAdminService       GetPurgeReach
 ```
 
-- **Acts that have a rule of their own.** To have a handler skip an event or a
-  message, for good (MANAGE-SKIP-001; [bus-interface.md](bus-interface.md) §6),
-  to move an alias to another projector (HANDLER-NAME-001), and to ask for a
+- **The DLQ is the bus's own.** angzarr's own bus lists it and puts dead letters
+  back, `DeadLetterQueueService` ([dead-letters.md](dead-letters.md)); a broker's
+  is managed with the broker's tools. The admin application forwards a call of it
+  like any other here.
+- **Acts that have a rule of their own.** To move an alias to another projector (HANDLER-NAME-001), and to ask for a
   purge or retire a component that is gone, are operations of this surface too.
 - **Looking changes nothing** (MANAGE-SEE-002). Every act is answered with what
   it did, and logged; one that is mistaken changes nothing and says why.
-- **What each component serves.** Every runtime that keeps dead letters
-  provides the DLQ admin, and every runtime that reports readiness the
-  readiness admin (decisions 14.132 and 14.162). The suspension admin is
+- **What each component serves.** Every runtime that reports readiness provides
+  the readiness admin (decision 14.162). The suspension admin is
   provided by every runtime that runs an event handler; the stream admin
   by the runtime that owns an aggregate's events (a distributed
   aggregate's coordinator; angzarr-embedded for every aggregate it
@@ -54,7 +51,8 @@ doc's; this table names them.
 - **angzarr does not check who asks.** Whoever runs the application puts that
   check in front (§2.6).
 - **What an event reached** (decision 14.174). The admin surface answers
-  "everything caused by event E": the events and dead letters whose input's produced provenance names E,
+  "everything caused by event E": the events whose input's produced provenance names
+  E, and the dead letters of what E led to,
   each component answering from its own store by its causation index
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
   operator learns what a purge reached: no propagation log and no recipient
@@ -83,7 +81,7 @@ container beside the components. It holds each component's admin
 registration (§2.2), learns what each serves by reflection (§2.3), keeps
 the registrations alive on a lease (§2.4), and forwards an operator's
 admin call to the component it names (§2.5). It runs no
-component and keeps no event, letter or position: what it forwards is
+component and keeps no event, dead letter or position: what it forwards is
 answered by the component, from the component's own state.
 
 Its protos live in the distributed transport's package,
@@ -162,7 +160,7 @@ as the registration, is the renewal, sent every `heartbeat_interval` (10 s by
 default) on the host's timer; the admin application's `lease` (30 s by default)
 is answered with each. A registration not renewed by its lease's end is shown as
 gone `[proposed]`: the instance stays in ListAdminRegistrations, since its
-letters cannot be read and that must be seen, but is no longer a target, and a
+dead letters cannot be read and that must be seen, but is no longer a target, and a
 call naming a component with no live instance left is NOT_FOUND
 `DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED`. An instance that stops calls
 `DeregisterAdmin` once its readiness has gone NOT_SERVING
@@ -285,9 +283,8 @@ application runs. The host is the caller: one that exposes an operation to
 operators (a console of its own, or the transport's admin services served on a
 listener of its own, decisions 14.132 and 14.162) checks who asks (§2.6).
 
-**An event handler's dead letters.** The replay of a letter puts its
-event back on the bus that feeds the handler its `source_component` names, where
-it goes as any event does ([dlq-admin.md](dlq-admin.md) §4).
+**The DLQ.** The host lists it and puts dead letters back with the same two
+operations as `DeadLetterQueueService`'s ([dead-letters.md](dead-letters.md)).
 
 ## 4. The suspension RPCs
 
@@ -381,7 +378,7 @@ many components' stores. Its path is `POST /v1/admin/purges:reach`.
   again from its event, which its handler is behind on. Asking changes nothing
   and holds nothing: more may be recorded before the purge runs. Whether to go
   on, and asking the operator to confirm, is the operator's tool's. Handlers
-  behind on the stream, with a letter or without, are ListBehindStreams' answer
+  behind on the stream, with a dead letter or without, are ListBehindStreams' answer
   ([readiness-admin.md](readiness-admin.md) §5).
 - **After it: what.** The request names the purged stream by its Cover. The answer (`PurgeReach`) is the chain as found: the
   purge event, the stream's `StreamDeleted` (`purge_event`),

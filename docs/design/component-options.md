@@ -80,9 +80,7 @@ that may not have it, and there is no per-kind validity table.
                    its state; the facts of others that it takes (takes, §7)
   policy           what it sends, of any aggregate; what a call hands it
                    (per_call, §16)
-  projector        whether it accepts a resequenced replay
-                   (accepts_resequenced, decision 14.168;
-                   event-receivers.md §4.1); whether it keeps its own
+  projector        whether it keeps its own
                    position (keeps_position, decision 14.172); what a
                    call hands it (per_call, §16)
   reactor          what it sends, to any aggregate; whether every effect

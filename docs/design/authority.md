@@ -83,7 +83,7 @@ destination, and nothing checks how many aggregates its sends name
 | Delivery | the coordinator: one delivery path for every event handler, the books it forms | event-receivers.md §2 and §2.1 |
 | Retries | the bus, a few times, as many as the host sets for the application; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
 | Whether the list of what is still to be published is written through | the host | bus-interface.md §8 |
-| Dead letters | the coordinator letters a failure and alerts, and its part ends there; an operator replays, skips or deletes | dead-letters.md §1 and §4; dlq-admin.md §4 and §5 |
+| Dead letters | the bus puts what failed on its DLQ and alerts, and takes it off once it is handled; an operator may have it put back, and nobody can skip or delete it | dead-letters.md |
 | Suspension | an operator | bus-interface.md §6.1 |
 
 ## 6. Concurrency

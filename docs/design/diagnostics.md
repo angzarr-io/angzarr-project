@@ -160,10 +160,10 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Kind | Its business answers | A failure | Retried | Dead-lettered |
 |---|---|---|---|---|
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
-| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | rejected_command: at once for a bug of the aggregate's or a stream that is over, after a few tries for what may pass. For a failure of the sender's own (a status of the caller's class, an unknown command type, not its stream) its trigger is |
-| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; an event handler's as rejected_fact, at once for a bug, after a few tries for what may pass |
-| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | rejected_events, for React and for HandleRefusal, at once for a fatal bug, after a few tries for the others |
-| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, a few times | rejected_events |
+| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | the event that led to it: at once for a permanent failure, after a few tries for what may pass; for a stream that is over nothing is, and an alert is raised |
+| Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; for an event handler's the event that led to it, at once for a bug, after a few tries for what may pass |
+| Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | the event, for React and for HandleRefusal, at once for a fatal bug, after a few tries for the others |
+| Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, a few times | the event |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
 
@@ -181,23 +181,21 @@ The rows, in full:
   output, and its trigger is dead-lettered.
 - **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
   callback, decision 14.151.
-- **After the letter** nothing tries by itself. The handler is given no later
+- **After the dead letter** nothing tries by itself. The handler is given no later
   event of that stream before the failed one; its other streams go on. The
-  stream's next event, a replay or a catch-up has the failed event given first;
-  only a skip moves past it (BUS-STUCK-001 and -002).
+  stream's next event, a replay or a catch-up has the failed event given first
+  (BUS-STUCK-001 and -002).
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried by itself, and
   dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. See
   [dead-letters.md](dead-letters.md) §1 (decision 14.160).
-- **What a letter leaves visible**: an event handler reports how many letters
-  it has that are not processed, a sent command's or fact's among them. An
-  aggregate reports none. Health stays SERVING; the second status,
-  `ComponentReadiness`, carries it ([bus-interface.md](bus-interface.md) §2.3).
+- **What a dead letter leaves visible**: it is on the DLQ until it is handled, and
+  counted by the two measures of its handler ([dead-letters.md](dead-letters.md)
+  §8). An aggregate has none. Health stays SERVING.
 
-Every dead letter is its payload and one statement of why, a typed refusal, a
-reason or a transport's own why, on its aggregate's topic,
-angzarr.dlq.{aggregate} ([dead-letters.md](dead-letters.md) §1 to §3). Nothing
+Every dead letter is its payload and why it failed, the first time and the latest,
+a reason or a transport's own why ([dead-letters.md](dead-letters.md) §2 and §3). Nothing
 skips an event by itself, and one stream's or one subscription's failure holds
 no other. A replay re-delivers to the
 one component that failed, never to every subscriber
@@ -206,8 +204,9 @@ one component that failed, never to every subscriber
 Not every failure is recorded as a dead letter. These are logged,
 answered or reported instead, each by decision:
 
-- a fact to an ended stream (FAILED_PRECONDITION ANGZARR_REASON_STREAM_ENDED)
-  is logged and skipped, neither retried nor dead-lettered: the stream is over
+- a message to a stream that is over (FAILED_PRECONDITION
+  ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED) is neither retried
+  nor dead-lettered: a command raises an alert, a fact is logged
   ([command-handling.md](command-handling.md) §3);
 - a handler that a caller waits for and that fails after the decision
   commits is reported to the caller beside the others' results, UNAVAILABLE
@@ -219,7 +218,7 @@ answered or reported instead, each by decision:
   [cross-process-delivery.md](cross-process-delivery.md) §3);
 - a store that is away has the bus wait, and is never counted as the
   handler's failure ([bus-interface.md](bus-interface.md) §2.2);
-- the keys [dead-letters.md](dead-letters.md) §5 lists are never a dead
+- the keys [dead-letters.md](dead-letters.md) §4 lists are never a dead
   letter's reason.
 
 ### Why a refusal is an answer, and a bug is a status
@@ -247,5 +246,5 @@ happened, and the events it is handed are committed (decision 14.41). Their
 failures are bugs, which a fix and a replay mend, so each is dead-lettered as
 the record to replay. The events behind it are handled after it, in order, while
 the handler's other streams go on. A fact is never refused (decision 14.121): its failure is
-infrastructure's or the destination's, and it is kept as a dead letter only when an event handler sent it, since a
+infrastructure's or the destination's, and leaves a dead letter, of the event that led to it, only when an event handler sent it, since a
 client holds its own (decision 14.120).

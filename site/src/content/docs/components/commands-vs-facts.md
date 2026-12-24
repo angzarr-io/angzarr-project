@@ -102,7 +102,7 @@ When the coordinator receives a fact:
 3. **Handle** — the fact's handler records it (possibly with events that flag it, e.g. a payment for an unknown order) and never refuses it
 4. **Append** — at the head the coordinator loaded, like any input; a lost race re-runs it on the new head, and at the race re-run cap its sender is answered `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` and retries
 
-A failing fact handler is a bug, not a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. A fact an event handler sent is dead-lettered and alerted at once where its destination has a bug, and after a few tries where it cannot be reached or loses a race. That fact is not lost: sent again by the stream's next event or a replay, it is recorded once. One to a stream that has ended is logged and skipped. A fact rejected as malformed is its sender's bug.
+A failing fact handler is a bug, not a refusal. A fact is never refused, and a fact that is not recorded is not dropped: it is answered an error status and its sender retries it (decision 14.120). A client that sends one holds it and decides; nothing of it is dead-lettered. For a fact an event handler sent, the event that led to it is dead-lettered and alerted at once where its destination has a bug, and after a few tries where it cannot be reached or loses a race. That fact is not lost: sent again by the stream's next event or a replay, it is recorded once. One to a stream that is over is only logged. A fact rejected as malformed is its sender's bug.
 
 ### Protocol Structure
 

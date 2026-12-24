@@ -24,7 +24,7 @@ of running it, each component on tasks of its own which the host supplies
 They differ by one host configuration call, the transport it names. Handlers,
 their registration and what they may assume are the same in both: a call
 returns with its own events stored, its reactions still to run, and what is
-tried again and what leaves a letter is the bus's. So switching between them is
+tried again and what leaves a dead letter is the bus's. So switching between them is
 as easy as the host can make it, and the in-process bus and NATS are its
 demonstration.
 
@@ -92,7 +92,7 @@ one catch-up, the same in every configuration, embedded and distributed.
 
 - **A start looks for nothing** (BUS-RUN-001): it goes on with the streams the
   last orderly stop saved, so it costs the same whatever the store holds.
-- **What a crash leaves** is behind, with no letter. It is handled when an
+- **What a crash leaves** is behind, with no dead letter. It is handled when an
   event of its stream arrives. On a stream never written again, a purged or an
   ended one always, it waits for an operator: the coordinator that keeps the
   receiver's positions answers, when asked, which streams are behind and by how

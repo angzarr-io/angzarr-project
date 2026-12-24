@@ -111,8 +111,8 @@ status alone decides an error's class, one of four (decision 14.37):
               factor and the count are configuration; a count of 0
               retries nothing). A client's message is not
               retried on its behalf (AGG-FAIL-001). An event handler's own
-              step, and a command or fact it sent, are tried a few times
-              and then leave a letter (below). Every
+              step, and a command or fact it sent, are tried a few times,
+              and then the event is dead-lettered (below). Every
               retryable failure carries a key
               ([reason-keys.md](reason-keys.md) §7; decision 14.51), so
               whoever gives up when the retries are spent reports it: the dead
@@ -133,11 +133,11 @@ A fact is not dropped (decision 14.120): whatever the status, the fact
 was not recorded, and its sender retries. A client's fact is the
 client's to hold: the coordinator logs the failure and keeps nothing.
 
-**An event handler's command or fact that cannot be delivered leaves a
-letter.** The bus that carries it sends a message its destination has not
+**An event handler's command or fact that cannot be delivered has its event
+dead-lettered.** The bus that carries it sends a message its destination has not
 answered, or could not take for a cause that may pass, again under the same id,
-a few times with short pauses, and then leaves a letter and alerts
-(BUS-STUCK-002). Nothing sends it again by itself: the stream's next event, or
+a few times with short pauses; then the event that led to it goes on the DLQ,
+with an alert (BUS-STUCK-002). Nothing sends it again by itself: the stream's next event, or
 an operator, does. The event that
 caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 
@@ -145,19 +145,19 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
   May pass, so it     the destination cannot be reached (UNAVAILABLE,
   is tried a few      DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
                       other retryable statuses); a lost race at the race
-                      re-run cap (§4); then a letter.
+                      re-run cap (§4); then a dead letter.
   The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
   bug                 the message's own badness below: not sent again,
-                      but a letter at once (BUS-STUCK-002).
+                      but a dead letter at once (BUS-STUCK-002).
   An answer, final    applied or duplicate; refused, or the target moved
                       (policies.md §3).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
                       checked before any expected sequence, or
-                      ANGZARR_REASON_STREAM_ENDED: a fact is logged and
-                      skipped, neither sent again nor dead-lettered; a
-                      command is dead-lettered with that key
-                      (rejected_command) and alerted. It holds nothing
-                      up: the sender goes on.
+                      ANGZARR_REASON_STREAM_ENDED: a fact is logged,
+                      and a command raises an alert that names it and
+                      the stream. Neither is sent again nor
+                      dead-lettered: the answer is final, the event
+                      counts as handled, and the sender goes on.
   The sender's bug    malformed, of a type no handler takes, not
                       decodable, or any other status of the caller's
                       class: never sent again (below).
@@ -170,7 +170,7 @@ meets a bug of the destination's like any other.
 **What angzarr does not mend is operations' to act on.** angzarr heals
 what it can: it tries a few times, and catches a stream up at its next event.
 A bug, or a destination that stays unreachable, is an error, reported by an
-alert, a letter, a log and the readiness
+alert, a dead letter, a log and the readiness
 ([bus-interface.md](bus-interface.md) §2.3). The systems and people who
 watch those react, and may take steps angzarr does not (page someone,
 restart or replace a service). Monitoring them is part of running
@@ -221,7 +221,8 @@ delivery mode (decision 14.120):
     cap), a transient race the caller re-reads and resends; its input
     is not dead-lettered: the caller holds it;
   - a command or fact an event handler sent has met a cause that may
-    pass: it is sent again a few times, and then leaves a letter (§3).
+    pass: it is sent again a few times, and then its event is
+    dead-lettered (§3).
 ```
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).

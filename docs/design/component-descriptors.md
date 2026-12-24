@@ -11,15 +11,15 @@ business process is. The coordinator pulls it from the business process
 ([component-registration.md](component-registration.md) §4). Never stored.
 
 ComponentKind names a kind of component as a bare tag: in a dead
-letter (AngzarrDeadLetter.source_component_kind, stored), in the DLQ
-admin's StoredDeadLetter, and as a reason's component_kind arg. A
+letter (AngzarrDeadLetter.handler_kind, stored), and as a reason's
+component_kind arg. A
 declaration and a descriptor say their kind by the case of their `kind`
 oneof (decision 14.78), and each language derives this tag from it, one
 value per arm. COMPONENT_KIND_UPCASTER is the upcaster arm's, which only
 an upcaster sidecar answers (decision 14.155;
 [upcasting.md](upcasting.md) §8): an upcaster is part of its component,
-with no coordinator of its own, so it registers nothing and is never a
-dead letter's source (its rule bug is its component's;
+with no coordinator of its own, so it registers nothing and has no
+dead letters (its rule bug is its component's;
 [upcasting.md](upcasting.md) §5).
 
 ## 2. Always generated
@@ -91,10 +91,6 @@ as one event.
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
-  accepts_resequenced is copied from ProjectorDecl.accepts_resequenced:
-  only when it is set is a replay of its letter below its position handed
-  to it, resequenced (decision 14.168;
-  [event-receivers.md](event-receivers.md) §4.1).
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
   events it names, as a projector's. Its sends are as a policy's: commands and facts, each output's aggregate stamped by the
@@ -200,8 +196,7 @@ ANGZARR_REASON_RULES_VERSION_MISMATCH, never an undeclared answer. Each
 violation is the component's bug, INTERNAL and fatal, and takes the
 component's existing fatal-bug path, as ANGZARR_REASON_FOLD_FAILED_EMITTED
 does: a waiting caller is answered the status, an input nobody waits for
-is dead-lettered with it and alerted, and an event handler's book is
-dead-lettered as rejected_events and alerted, its position following its
-failure setting ([command-handling.md](command-handling.md) §3). An
+is alerted, and an event handler's event is dead-lettered with it and alerted,
+its position staying before the event ([command-handling.md](command-handling.md) §3). An
 upcast stored page is never checked against emits: the checks apply to
 new answers only.

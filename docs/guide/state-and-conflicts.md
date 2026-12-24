@@ -105,7 +105,7 @@ what happens next depends on who is waiting:
 | Input | Caller | At the cap |
 |---|---|---|
 | A command or fact | waiting (`Handle`, `HandleSync`, `Record`, `RecordSync`) | answered ABORTED `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), a transient race: re-read and send again. **Not** dead-lettered, because the caller holds it |
-| A command or fact | an event handler's output | sent again a few times, then dead-lettered with that reason and alerted. The stream's next event, or a replay, has it sent again (`docs/design/command-handling.md` §3) |
+| A command or fact | an event handler's output | sent again a few times, then the event that led to it is dead-lettered with that reason and alerted. The stream's next event, or a replay, has it sent again (`docs/design/command-handling.md` §3) |
 
 A race at the cap is rare. If you see it often, one stream is too hot:
 split the work across more streams (more roots), not more retries.

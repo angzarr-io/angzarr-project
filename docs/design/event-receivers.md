@@ -16,7 +16,7 @@ store, its operational store (decisions 14.164 and 14.165): the next sequence
 the receiver is to be handed on the stream. Every sequence below it is handled
 or passed, the position itself is not. Unset: the receiver has handled nothing
 of the stream, and begins at its start, or at the start time (§1.1). It says
-nothing of a failure: the letter does (§5).
+nothing of a failure: the dead letter does (§5).
 
 The store is the receiver's own: a policy's and a reactor's positions are written in the step's one write (step 7, §2), a
 projector's after its answer, in its coordinator's store (decision 14.97). An
@@ -62,7 +62,7 @@ holds no event. An orderly stop writes it in one write, which also marks it
 complete, though it may be empty. A start takes that mark away before any work
 and goes on with the streams on the list from their positions, by the one
 delivery path. It looks at no other stream. A name leaves the list in the write
-that brings the receiver up to date there, or that saves a letter. A receiver
+that brings the receiver up to date there, or that saves a dead letter. A receiver
 fed by a broker needs no list. A start that finds no mark, though the receiver
 has a position, warns (BUS-RUN-001; C-1504, C-1539).
 
@@ -102,7 +102,7 @@ a replay), in order:
 ```
 
 A dropped event is logged at debug and nothing else: it is no failure, no
-letter and no condition. Every meta-event on the list is handed (§2.2).
+dead letter and no condition. Every meta-event on the list is handed (§2.2).
 
 Steps 2 and 3 read the store, never the receiver: a receiver is never
 handed an event to decide whether it has seen it.
@@ -177,7 +177,7 @@ handler of its stream (the bus's conformance suite, bus-interface.md
 
 ## 3. A failure
 
-What a failure does is BUS-STUCK-001's and -002's: a bug leaves a letter at
+What a failure does is BUS-STUCK-001's and -002's: a bug leaves a dead letter at
 once, a failure that may pass after a few tries. Nothing of the step is
 written, so the position stays at the event (§5).
 
@@ -185,11 +185,11 @@ written, so the position stays at the event (§5).
 14.197). Where its bytes came with a broker's
 message, the store's copy is read first, and the event is handled from it
 if that decodes. A build that reads the bytes handles it when the stream is next
-looked at, or an operator has it skipped.
+looked at.
 
 **A message its destination has not taken** is sent again a few times, the
-receiver asked nothing meanwhile, and then leaves a letter that names the
-destination. The event is then unhandled, and is handed again
+receiver asked nothing meanwhile. Then the event is dead-lettered, its reason what
+the destination answered, and is handed again
 whole ([policies.md](policies.md) §5). A write the store
 refuses for its size is the component's own failure, fatal
 ([health.md](health.md) §5).
@@ -213,13 +213,12 @@ how the delivery came:
   a refusal of a     part of the step that sent it, handled with its
   command sent       event (policies.md §4 and §5).
   a replay of an     as an arriving event: a replay puts the stream back on
-  event's letter     the bus, and gives nothing if the position has passed
+  event's dead letter     the bus, and gives nothing if the position has passed
                      the event.
-  a replay of a      as the message: its target knows one that it has taken
-  message's letter   by its id.
+  a delete put back  its target knows one that it has done by its id.
 ```
 
-A replay is therefore in order, and passing an event over is final.
+A replay is therefore in order.
 
 Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)
@@ -227,20 +226,18 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
 
 ## 5. What a failure leaves
 
-- **A letter**, which names the event or holds the message, and the position
+- **A dead letter**, which holds the event, and the position
   before the event. Nothing else is written, and nothing tries again by
   itself.
 - **What brings the event back** is whatever has the stream looked at: its
   next event, a replay, a catch-up or a resume. The failed event is handed
   first, whole, and then the others in order. If it fails again, the same
-  letter counts it, and the later events are not handed.
-- **A skip** by an operator moves the position past the event, for good.
-  The event's messages not yet delivered are
-  given up with it, and what was delivered stands.
-- **The letter is flagged as processed** once the position has passed its
-  event, by whatever way. Deleting it changes nothing else (BUS-STUCK-003).
+  dead letter counts it, and the later events are not handed.
+- **The dead letter leaves the DLQ** in the write that moves the position past its
+  event, by whatever way that came about (BUS-STUCK-003). Nobody can have the
+  receiver skip the event.
 - **A refusal callback that fails** fails the
-  event's step, so the letter is the event's (rejected_events), and the whole
+  event's step, so the dead letter is the event's (rejected_events), and the whole
   step runs again ([policies.md](policies.md) §5; decision 14.204).
 
 ## 6. The kind's step

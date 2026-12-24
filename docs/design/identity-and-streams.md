@@ -226,8 +226,8 @@ Client-supplied identifiers are never inspected beyond their shape: a
 command_id, correlation_id or root is any 16 bytes (§2); an external_id
 is an opaque string the framework never parses or reformats.
 
-Not identifiers, so not covered: store-assigned row numbers (e.g. the
-DLQ's int64 entry ids).
+Not identifiers, so not covered: store-assigned row numbers (e.g. a dead
+letter's int64 id).
 
 ## 5. Streams and events
 
@@ -458,8 +458,7 @@ index on (stream, id) for that lookup; it is not unique, since one input may
 produce several events. Every backend also answers, by causation, what an
 event caused: the events whose recorded causation names it or an event of a
 given stream after a given sequence (the produced
-provenance of a CommandCause or a FactCause), and the dead letters whose
-produced provenance does. It serves the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
+provenance of a CommandCause or a FactCause), and the dead letters that hold it. It serves the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
 purge removes the index's entries for the purged stream's own events and keeps
 the entry of the `StreamDeleted` it leaves, whose meta keeps the purge's
 causation; entries in other streams naming the purged stream's events are
@@ -580,9 +579,9 @@ is the framework's too, told by its type in the `event` arm.
 
 Every later input but a purge is refused FAILED_PRECONDITION
 `ANGZARR_REASON_STREAM_ENDED` (arg `stream`), checked when it is loaded, before
-business code. A client is answered it; an event handler's command is
-dead-lettered with it, its sender going on; an event handler's fact so answered
-is logged and skipped, a ruled exception to facts not being dropped
+business code. A client is answered it; for an event handler's command an alert is
+raised that names it and the stream, and an event handler's fact so answered is
+logged, a ruled exception to facts not being dropped. Either way the sender goes on
 ([command-handling.md](command-handling.md) §3). Whether a stream has ended is
 asked of the store, never told from the pages loaded: a snapshot may cover the
 end.

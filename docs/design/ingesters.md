@@ -148,18 +148,16 @@ retry policy before it ([bus-interface.md](bus-interface.md) §6):
   dead-lettered, since no record failed.
 - **A fact its destination fails to record** (unreachable, a lost race) is
   sent again as a policy's fact is, until it is answered or a time limit its
-  host set is reached (decision 14.195), then dead-lettered (rejected_fact)
+  host set is reached (decision 14.195), then logged
   and alerted, and the feed moves past it: the destination's failure, not the
   ingester's ([policies.md](policies.md) §2).
 - **The ingester's bug** (a fact a check of §2 refuses, or a record it cannot
-  decode): PARK, the default, letters it (rejected_fact), advances the feed to
-  the record before it, and parks the feed there; HALT letters it, parks the
+  decode): PARK, the default, logs it and alerts, advances the feed to
+  the record before it, and parks the feed there; HALT does the same, parks the
   feed and stops the ingester. A parked feed is not read. Its park mark is the
   ingester's record in the position store under the feed's name, holding no
-  position, with the failing record's `after`. A replay of the letter recorded
-  APPLIED or DUPLICATE releases the mark, and the feed is read again from its
-  position, where the record is now answered DUPLICATE; deleting the letter
-  advances the feed past `after` and releases it.
+  position, with the failing record's `after`. An operator releases the mark, and the feed is
+  read again from its position.
 
 A parked or halted ingester reports DEGRADED or HALTED as any handler
 (event-receivers.md §5).

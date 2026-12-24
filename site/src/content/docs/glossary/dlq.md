@@ -3,52 +3,33 @@ title: Dead Letter Queue (DLQ)
 ---
 # Dead Letter Queue (DLQ)
 
-A destination for messages that cannot be processed automatically. Messages are routed to the DLQ when:
+Where the bus keeps what an event handler failed on, until it is handled. A **dead letter** is one of two things:
 
-1. **Processing failures** of an event handler: fatal bugs at once, others after a few tries
-2. **Payload retrieval failures** (external storage unavailable)
-3. **Messages given up on**: a command or fact an event handler sent that its destination could not take in a few tries, or at once where the destination has a bug. Nothing sends it again by itself: the stream's next event, or a replay, does. Kept as `rejected_command` or `rejected_fact` and sent when redriven. A command to a stream that was purged or has ended is kept at once. A client's command or fact is never dead-lettered: the client is told.
-4. **Failed refusal callbacks**: an event handler's refusal callback (a policy's or a reactor's `HandleRefusal`) that fails, or answers what its coordinator's checks refuse. The event's whole step is unfinished: kept as `rejected_events`, the event, and a redrive runs the step again (decision 14.204).
+- an **event** that a projector, a policy or a reactor failed on: at once for a permanent failure, after a few tries for one that may pass. A failure of the handler's refusal callback, or of the target of a command or fact that it sent, is a failure of the event;
+- a **delete** that a handler sent and that could not be done.
 
-## What an Entry Holds
+A command or a fact is never a dead letter. A client's is answered, and the client tries again; a handler sends its own again when it is given the event again. A command to a stream that is over (ended or deleted) raises an alert, a fact to one is logged, and the handler goes on.
 
-An entry (`AngzarrDeadLetter`) is its payload and exactly one statement of why (decisions 14.101 and 14.107):
-
-- **Payload**, one of: the rejected command (`rejected_command`, a `CommandBook` an event handler sent), the events a policy or projector failed on (`rejected_events`), a fact an event handler sent (`rejected_fact`, a `ReferenceBook`), or a delete it sent (`rejected_delete`, a `DeleteStreamRequest`).
-- **Why**, one of:
-  - **reason** — a failure: a key and its args (a `Diagnostic`), never text.
-  - **transport** — a transport's own why, packed, its key implied by its type: today the distributed transport's **PayloadRetrievalFailed** (the payload's reference and the retrieval's failure; `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`).
-- **retry_count**: the retries after the first attempt.
-
-The distributed transport wraps each entry in a `DeadLetterEnvelope` (decision 14.64) that adds what only it knows: a structured stack trace. The angzarr-embedded kernel stores the core entry bare. Which reason each failure records, and how each payload is replayed: `docs/design/dead-letters.md`.
+## What a dead letter holds
 
 ```protobuf file=proto/io/angzarr/v1/types.proto region=dead_letter
 ```
 
-### Stack traces
+The same event failing again counts on the same dead letter, which keeps the first cause and the latest, and alerts again. Which reason each failure records: `docs/design/dead-letters.md`.
 
-`DeadLetterEnvelope.stack_trace` (the distributed transport's) carries a Sentry-compatible structured capture from the [sererr](https://sererr.fyi) schema: per-frame function/file/line, optional source context, and an `ExceptionMechanism` that links chain entries. The array is the cause chain, most-causal-first; the originating caught error is the last element. Producers capture it at the originating failure site, not at the DLQ-publish layer, and operators read it from the status console's DLQ detail view. See [Stack-trace Proto](/reference/stack-trace-proto) for the shape and producer/consumer conventions.
+## What follows
 
-### One letter per failure, kept first
+The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless the platform has such dead letters put back by age. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, an operator puts the dead letter back.
 
-A letter is kept under its key: its stream, where on it (the event, or the command or fact), and the component that failed. The same failure raised again under that key adds no second letter: the kept one counts it, keeps the first cause and the latest, and alerts again.
+A dead letter leaves the DLQ by itself, once what it holds is handled, whichever way that came about, or when its stream is deleted. Nobody deletes it, and nobody can have the handler skip the event.
 
-A letter replayed to a component that no longer runs is delivered nowhere: the replay is recorded `FAILED` with `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`, and the entry stays for a later replay or a delete.
+## Whose it is
 
-The admin API (`DlqAdminService`) is served at `/v1/admin/dead-letters` over HTTP, replay at `/v1/admin/dead-letters/{id}:replay`; a caller not allowed a call is refused `PERMISSION_DENIED`. How many of a component's letters are not processed is in its readiness, served at `/v1/admin/readiness` (`ReadinessAdminService`).
+The bus owns its DLQ. angzarr's own bus lists it and puts dead letters back:
 
-### What follows a letter
+```protobuf file=proto/io/angzarr/transport/distributed/v1/dead_letter_queue.proto region=dead_letter_queue_service
+```
 
-An event handler that failed is given no later event of that stream before the failed one, while its other streams go on. Nothing tries it again by itself. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay does. Only a skip moves the handler past an event. Once the handler has moved past the letter's event, by whatever way, the letter is flagged as processed, and stays until it is deleted.
+A broker's DLQ is managed with the broker's own tools.
 
-## Topic Structure
-
-Per-aggregate DLQ topics: `angzarr.dlq.{aggregate}`
-
-## Resolution
-
-DLQ messages require manual intervention:
-1. Inspect the failed message and context
-2. Fix the underlying issue
-3. Resubmit (replay) or discard (delete) the message; either releases a stream or handler the letter holds
-4. Update monitoring/alerting as needed
+For each handler, two OpenTelemetry measures say how many dead letters it has and how old the oldest is.

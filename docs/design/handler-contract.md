@@ -199,7 +199,7 @@ no status shows them.
 
 A status answered to Record is not a refusal: the fact was not recorded. Its
 sender retries, and the coordinator logs the failure (decision 14.120). A fact
-is dead-lettered only when an event handler sent it: at once for a bug, after a
+has the event that led to it dead-lettered only when an event handler sent it: at once for a bug, after a
 few tries for what may pass ([command-handling.md](command-handling.md) §3).
 
 ## 7. What the coordinator builds from an answer
@@ -233,8 +233,8 @@ rules_version other than the registered one (an empty one included) is a
 handler bug, ANGZARR_REASON_RULES_VERSION_MISMATCH (decision 14.56), and so
 are an undeclared refusal and an event after a terminal meta-event
 (ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST). A caller of Handle, HandleSync, Record or
-RecordSync is answered INTERNAL, and an alert is raised; a command an event
-handler sent is dead-lettered as well.
+RecordSync is answered INTERNAL, and an alert is raised; for a command an event
+handler sent, the event that led to it is dead-lettered as well.
 
 ## 8. A refusal as HandleRefusal receives it
 

@@ -3,11 +3,10 @@
 **Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5 and §6, the behind streams and the triggered catch-up, are decision 14.166 (the owner's rulings, 2026-12-16); who calls the service, and how, is decision 14.167 ([admin.md](admin.md)). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers how each component stands, beside grpc.health.v1:
-how many of its letters are not processed, what an operator suspended, and
-whether it is disconnected ([bus-interface.md](bus-interface.md) §2.3; rule
+whether it is suspended, and where, and whether it is disconnected ([bus-interface.md](bus-interface.md) §2.3; rule
 MANAGE-SEE-001). None of these makes a component, or its process, "not ready".
-The letters themselves are the dead-letter admin's
-([dlq-admin.md](dlq-admin.md)). Suspending a scope and resuming it are admin
+What a handler failed on is on the DLQ, which the bus lists and puts back
+([dead-letters.md](dead-letters.md)). Suspending a scope and resuming it are admin
 operations of their own, `SuspensionAdminService`'s
 ([bus-interface.md](bus-interface.md) §6.1; [admin.md](admin.md) §4). The
 service lists how all components stand, gets one, and watches them, so an
@@ -27,11 +26,9 @@ deployment, and the host calls them in process in angzarr-embedded.
 ## 1. The service and its failures
 
 ReadinessAdminService is defined in the distributed transport's package,
-beside DlqAdminService and StreamAdminService (decision 14.64: admin
+beside StreamAdminService (decision 14.64: admin
 RPCs live in the transport package, and core holds the messages). Every
-runtime that reports readiness provides it, angzarr-embedded included, as
-every runtime that keeps dead letters provides the DLQ admin (decision
-14.132): a distributed coordinator serves it on its admin address, for
+runtime that reports readiness provides it, angzarr-embedded included: a distributed coordinator serves it on its admin address, for
 the admin application to forward to (decision 14.167; [admin.md](admin.md)
 §2.7), and angzarr-embedded provides it as its internal admin API, which
 its host calls in process (§3 there). Its failure keys are core's for
@@ -41,7 +38,7 @@ A runtime answers for the components it runs: a distributed coordinator
 for its component, angzarr-embedded for every component of its
 application. Each component is named by its registered name
 (`ComponentReadiness.component`). An aggregate is answered as any
-component is: no letter, nothing suspended (decision 14.159).
+component is: nothing suspended, nothing disconnected (decision 14.159).
 
 Every method returns its plain result (decision 14.106); a failure is a
 gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
@@ -98,8 +95,8 @@ Each answer is the readiness at the moment it is read, the value the
 runtime hands its host "now" (bus-interface.md §2.3).
 
 There is no list of streams here: which events a handler failed on is the
-letters' list, by pages ([dlq-admin.md](dlq-admin.md) §3), and which streams it
-is behind on, with a letter or without, is asked (§5).
+DLQ's to say, by pages ([dead-letters.md](dead-letters.md) §6), and which streams it
+is behind on, with a dead letter or without, is asked (§5).
 
 ## 3. Watching
 
@@ -117,8 +114,8 @@ each time it changes, until the caller cancels it or the server stops.
   readiness at each of its changes. Each message is one component's
   whole ComponentReadiness, its `component` saying whose.
 - **What a change is.** Any difference in a component's
-  ComponentReadiness: the count of letters moved, a suspension was made
-  or ended, its connection dropped or came back.
+  ComponentReadiness: a suspension was made or ended, its connection dropped
+  or came back.
 - **The latest, never a backlog.** As Health/Watch does, the server may
   coalesce changes a slow reader has not taken: it may skip an
   intermediate value, never the latest, so a watcher always ends on the
@@ -138,7 +135,7 @@ a runtime has one readiness. Their HTTP paths are `GET
 
 `RuntimeReadiness` is the detail behind the runtime's readiness status,
 grpc.health service `angzarr-readiness`: [health.md](health.md) §3 says which
-conditions take it down. How a component stands never appears in it: a letter, a
+conditions take it down. How a component stands never appears in it: a dead letter, a
 suspension or a lost connection never drains the runtime.
 
 ## 5. Behind streams: a diagnostic, when asked
@@ -164,7 +161,7 @@ stream, those of erased events included ([bus-interface.md](bus-interface.md)
 §7). `aggregate`, when set, names one source aggregate to compare; unset, every
 one the receiver reads.
 
-- **With a letter or without.** A stream whose failed event left a letter is
+- **With a dead letter or without.** A stream whose failed event left a dead letter is
   behind like any other. This is the only look that finds one that has none,
   such as after a crash, of which a start warns (BUS-RUN-004).
 - **Only when asked.** It never runs at a start, a serve or a rejoin,
@@ -199,7 +196,7 @@ stream is read from the receiver's position, from sequence 0 where it holds none
 start, and its events are handed in order, as an arriving event's catch-up hands
 them: the same call, the same positions, the same few tries. One `StreamCatchUp`
 is streamed as each stream's catch-up ends: its cover, the receiver's position
-before and after, its outcome, the letters it wrote, and the progress, `done` of
+before and after, its outcome, the dead letters it wrote, and the progress, `done` of
 `total`, the streams found behind at the start (1 of 1 for a named stream).
 Progress and failures are reported here, never through readiness.
 
@@ -208,7 +205,7 @@ Progress and failures are reported here, never through readiness.
               at that head or past it.
   LEVEL       nothing was owed (a named stream the receiver was level
               with).
-  FAILED      an event failed: its letter is written, or counted once more,
+  FAILED      an event failed: its dead letter is written, or counted once more,
               and the position stays before it. The next stream is caught
               up.
   SUSPENDED   an operator suspended the receiver at the stream
@@ -218,13 +215,13 @@ Progress and failures are reported here, never through readiness.
 
 **A failure partway** is an event's failure as anywhere
 ([bus-interface.md](bus-interface.md) §6): a bug at once, and what can pass
-after a few tries, leaves a letter, alerted and counted in `dead_lettered`. A
-stream that had a letter already has its failed event tried first. The other
+after a few tries, leaves a dead letter, alerted and counted in `dead_lettered`. A
+stream that had a dead letter already has its failed event tried first. The other
 streams go on.
 
 **What cannot be handled at all** (the handler's store or its business
 logic is away, or it is disconnected) is no event's failure and leaves no
-letter: the call fails UNAVAILABLE and what is done stays done `[proposed]`.
+dead letter: the call fails UNAVAILABLE and what is done stays done `[proposed]`.
 
 **While events arrive.** A stream may be caught up while events of it
 arrive for the receiver: each event is handed once, in sequence order,

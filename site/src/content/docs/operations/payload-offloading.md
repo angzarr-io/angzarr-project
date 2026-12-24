@@ -168,12 +168,7 @@ curl -X POST http://localhost:9099/admin/payload-store/cleanup?age=7d
 
 ## Retrieval Failures
 
-When payload retrieval fails, it is retried under the retry cap, then dead-lettered: the core entry's why is its `transport` arm, holding the distributed transport's `PayloadRetrievalFailed` (the payload's reference and the retrieval's failure), whose type implies `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE` (decision 14.107). The `DeadLetterEnvelope` around the entry adds only the captured stack trace:
-
-```protobuf file=proto/io/angzarr/transport/distributed/v1/dead_letter.proto region=dead_letter_envelope
-```
-
-The envelope and the claim check: `docs/design/distributed-transport.md` §4 and §5; the dead letter: `docs/design/dead-letters.md`.
+A payload that cannot be retrieved is a failure that may pass (`DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`): it is tried a few times, and then the event is dead-lettered. The claim check: `docs/design/distributed-transport.md` §4; the dead letter: `docs/design/dead-letters.md`.
 
 Common failure causes:
 
@@ -290,7 +285,7 @@ aws s3 ls s3://my-payloads/ --summarize
 
 ### 4. Handle Retrieval Failures Gracefully
 
-DLQ entries for payload failures need manual intervention — the original payload may be unrecoverable.
+A dead letter for a payload failure stays until the payload can be read. The original may be unrecoverable.
 
 ---
 

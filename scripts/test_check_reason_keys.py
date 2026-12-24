@@ -440,8 +440,7 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "DATA_LOSS",
                 ["kind", "type_url", "message_type", "ext_err_txt"],
             ),
-            # 14.162: a replay to a component no runtime runs, recorded
-            # FAILED under its own key; the readiness admin's unknown
+            # 14.162: a dead letter put back whose handler no runtime runs; the readiness admin's unknown
             # component and bad page token
             "ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN": (
                 "FAILED_PRECONDITION",
@@ -481,12 +480,6 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_SUSPENSION_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             "ANGZARR_REASON_REPUBLISH_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             "ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED": ("FAILED_PRECONDITION", ["aggregate"]),
-            # 14.168: a replay below the receiver's position that cannot
-            # be resequenced, the replay's why
-            "ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE": (
-                "FAILED_PRECONDITION",
-                ["component", "stream", "check"],
-            ),
             # 14.172: a projector keeping its own position that does not
             # answer where it is, held, never started from 0
             "ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED": (

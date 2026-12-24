@@ -68,18 +68,18 @@ Every status belongs to one of four classes (decision 14.37). The authoritative 
 |-------|----------|--------------|
 | Business, fatal | `FAILED_PRECONDITION`, `INVALID_ARGUMENT`, `NOT_FOUND`, `ALREADY_EXISTS`, `OUT_OF_RANGE`, `PERMISSION_DENIED` | Final, never retried. A refused policy command reaches the policy's `HandleRefusal`. |
 | Business, immediate return | `ABORTED` ("re-read and re-decide"), the coordinator's alone | Returned at once to an outside caller, who re-reads and decides again. An event handler's lost race is sent again a few times; its command whose expected sequence no longer holds comes back to its refusal callback, as "the target has moved" (decision 14.196). |
-| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried, and alerted at once; an event handler's is dead-lettered, a command or fact it sent included, and a client is told. Never a policy's `HandleRefusal`. |
-| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter. A client's command or fact is not: the client is told. An event handler's own step, and what it sent, a few times, and then dead-lettered. Never a policy's `HandleRefusal`. |
+| Bug, fatal | `INTERNAL`, `UNKNOWN`, `DATA_LOSS` | Never retried, and alerted at once; an event handler's event is dead-lettered, also where a command or fact it sent fails so, and a client is told. Never a policy's `HandleRefusal`. |
+| Bug, retryable | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNIMPLEMENTED` and every other code | Retried, on by default, with exponential backoff and jitter. A client's command or fact is not: the client is told. An event handler's own step, and what it sent, a few times, and then its event is dead-lettered. Never a policy's `HandleRefusal`. |
 
-The backoff's scale and jitter factor and the number of tries are coordinator configuration. Bugs and destinations that stay unreachable leave a letter and an alert, which are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
+The backoff's scale and jitter factor and the number of tries are coordinator configuration. Bugs and destinations that stay unreachable leave a dead letter and an alert, which are for your monitoring to act on: page someone, restart or replace a service. Angzarr retries and reports; it does neither of those.
 
 Only the runtime answers `INVALID_ARGUMENT` and `ABORTED` (decision 14.163). A component's own `INVALID_ARGUMENT` or `ABORTED` is remapped to `INTERNAL` `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, its key the `cause`, its args `cause.<arg>`, and the original status's name `cause.status`: a bug of the component's, never answered as sent. A handler that means "bad input" refuses with a typed refusal.
 
 ### After an event handler's failure
 
-An event handler (a projector, a policy, a reactor) that fails on an event leaves a dead letter and an alert: at once for a bug, after a few tries for a failure that may pass. Nothing then tries the event by itself. The handler is given no later event of that stream before it, while its other streams go on. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay or a catch-up does. Only a skip moves the handler past an event. The same holds for a command or fact it sent whose destination fails.
+An event handler (a projector, a policy, a reactor) that fails on an event leaves a dead letter and an alert: at once for a bug, after a few tries for a failure that may pass. Nothing then tries the event by itself. The handler is given no later event of that stream before it, while its other streams go on. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay or a catch-up does. The same holds for a command or fact it sent whose destination fails.
 
-An operator may **suspend** a handler, or every handler reading a scope, at one aggregate root or a whole aggregate (`SuspendStream`, `SuspendAggregate`). A suspension is commanded, not a failure: it keeps no letter, stops at once everything of the scope not yet handled (queued, read ahead, in a stream's catch-up), lets a step already in flight finish atomically, replays nothing there until it is lifted, and is lifted only by its explicit `ResumeSuspension`. A suspension is kept in the runtime's operational store, beside its positions, so a restart keeps it and an export and import carry it. Readiness reports it as `SUSPENDED`.
+An operator may **suspend** a handler, or every handler reading a scope, at one aggregate root or a whole aggregate (`SuspendStream`, `SuspendAggregate`). A suspension is commanded, not a failure: it keeps no dead letter, stops at once everything of the scope not yet handled (queued, read ahead, in a stream's catch-up), lets a step already in flight finish atomically, replays nothing there until it is lifted, and is lifted only by its explicit `ResumeSuspension`. A suspension is kept in the runtime's operational store, beside its positions, so a restart keeps it and an export and import carry it. Readiness reports it as `SUSPENDED`.
 
 ### Lost Races and the Expected Sequence
 
@@ -92,9 +92,9 @@ The coordinator keeps the store's per-stream optimistic append, and judges a sta
 | Sets no expected sequence, and loses a race at the write | Re-run on the new head, with backoff and jitter between runs, under the race re-run cap: a count of runs, the first included, default 10, at least 1 (decision 14.84). |
 | A retry of a command already applied | `DUPLICATE`, whatever its expected sequence: deduplication runs first. |
 
-At the race re-run cap nothing is persisted. A caller waiting on `Handle` or `HandleSync` is answered `ABORTED`, `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), and the command is **not** dead-lettered: the caller holds it (decision 14.85). A command an event handler sent is sent again a few times, and then dead-lettered.
+At the race re-run cap nothing is persisted. A caller waiting on `Handle` or `HandleSync` is answered `ABORTED`, `ANGZARR_REASON_RETRY_CAP_EXHAUSTED` (args `stream`, `attempts`, `cap`), and the command is **not** dead-lettered: the caller holds it (decision 14.85). A command an event handler sent is sent again a few times, and then the event that led to it is dead-lettered.
 
-Facts (a timeout, a webhook) are never refused. A fact that loses a race is re-run the same way; at the cap a waiting sender is answered the cap key and resends, and a fact an event handler sent is sent again a few times, and then dead-lettered (decision 14.120).
+Facts (a timeout, a webhook) are never refused. A fact that loses a race is re-run the same way; at the cap a waiting sender is answered the cap key and resends, and a fact an event handler sent is sent again a few times, and then the event that led to it is dead-lettered (decision 14.120).
 
 ### Re-deciding a Stale Command
 
@@ -117,72 +117,31 @@ Simply updating the sequence number is insufficient. The command's payload may d
 
 ## Dead Letter Queue (DLQ)
 
-Messages that cannot be processed after retries are routed to a dead letter queue for manual intervention.
+What an event handler fails on goes on the dead letter queue of the bus and stays there until it is handled. The rules are `docs/design/dead-letters.md`; a short account is in the [glossary](/glossary/dlq).
 
-### When Messages Go to DLQ
-
-Every dead letter records exactly one why (`AngzarrDeadLetter.why`, decisions 14.101 and 14.107): a `reason` (a key and its args, never text), or a transport's own why (the distributed transport's `PayloadRetrievalFailed`). The rules are `docs/design/dead-letters.md`.
+### What goes on it
 
 | Scenario | Result |
 |----------|--------|
-| A fatal bug (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) of an event handler | Dead-lettered and alerted at once |
-| An event handler's retryable bug that lasts through the few tries | Dead-lettered and alerted |
-| A client's command or fact that fails | Never dead-lettered: the client is answered the status, and holds it. A bug also raises an alert |
-| A fact whose handler fails | The sender is answered the status and retries; a client's fact is never dead-lettered. A well-formed fact an event handler sent is dead-lettered as `rejected_fact` and alerted, at once for a bug, after a few tries otherwise |
-| A command or fact an event handler sent meets its destination's bug | Dead-lettered and alerted at once |
-| A claim-checked payload could not be retrieved | Dead-lettered with a `PayloadRetrievalFailed` as its why (`DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE` implied) |
-
-### Topic Naming
-
-DLQ topics are per-aggregate for isolation:
-
-```
-angzarr.dlq.{aggregate}
-```
-
-Examples:
-- `angzarr.dlq.player` — Player aggregate failures
-- `angzarr.dlq.hand` — Hand aggregate failures
-- `angzarr.dlq.table` — Table aggregate failures
+| An event handler fails permanently (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) | Its event is dead-lettered and alerted at once |
+| An event handler's failure that may pass outlasts the few tries | Its event is dead-lettered and alerted |
+| The target of a command or fact that a handler sent fails, or cannot be reached | The event that led to it is dead-lettered: at once for a permanent failure, after a few tries otherwise |
+| A handler's command or fact to a stream that is over | No dead letter: the event counts as handled. A command raises an alert, a fact is logged |
+| A handler's delete that its target cannot do | The delete is dead-lettered |
+| A client's command or fact that fails | Never dead-lettered: the client is answered the status, and tries again. A bug also raises an alert |
 
 ### Dead Letter Structure
 
 ```protobuf file=proto/io/angzarr/v1/types.proto region=dead_letter
 ```
 
-What each failure records, and how each payload is replayed: `docs/design/dead-letters.md`.
+### Putting dead letters back
 
-### DLQ Backends
+An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given the event once more, in order with all else that it missed on that stream, and the operator is told of each: handled, failed again and why, or suspended. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled; nobody deletes one or has an event skipped.
 
-| Backend | Topic Format | Use Case |
-|---------|--------------|----------|
-| Channel | In-memory | Standalone mode, testing |
-| AMQP | `angzarr.dlq` exchange | RabbitMQ production |
-| Kafka | `angzarr-dlq-{aggregate}` | Kafka production |
-| Pub/Sub | `angzarr-dlq-{aggregate}` | GCP production |
-| SNS/SQS | `angzarr-dlq-{aggregate}` | AWS production |
+A platform may have the dead letters of failures that can pass put back by age. It is off unless the platform sets it.
 
-### Configuration
-
-```yaml
-dlq:
-  backend: amqp  # none | channel | amqp | kafka | pubsub | sns_sqs
-  amqp_url: "amqp://localhost:5672"
-  # OR
-  kafka_brokers: "localhost:9092"
-  # OR
-  aws_region: "us-east-1"
-  aws_endpoint_url: "http://localhost:4566"  # LocalStack
-```
-
-### Processing DLQ Messages
-
-Dead letters require manual review. Common actions:
-
-1. **Fix and replay** — Correct the issue, resubmit command
-2. **Skip** — Mark as handled without replay (data not critical)
-3. **Compensate** — Emit compensating events manually
-4. **Escalate** — Route to operations team
+A broker's DLQ is managed with the broker's own tools.
 
 ---
 
@@ -194,13 +153,13 @@ A target that refuses a policy's command (a business rejection: a business statu
 |---------------|--------------|
 | A business rejection (typed) | `HandleRefusal`; its outputs are sent like `React`'s, retried, deduplicated at their destinations by their derived ids |
 | A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; dead-lettered and alerted as any failed refusal callback |
-| The refusal callback fails, or its answer fails a check | A policy bug, dead-lettered and alerted. The letter is the event (`rejected_events`), and a redrive runs the whole step again (decision 14.204) |
+| The refusal callback fails, or its answer fails a check | A policy bug, dead-lettered and alerted. The dead letter is the event, and putting it back runs the whole step again (decision 14.204) |
 | A policy's or a reactor's command that stated the sequence it expected, and the target has moved | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
-| A lost race at the race re-run cap, or a retryable failure | Sent again a few times, then dead-lettered |
+| A lost race at the race re-run cap, or a retryable failure | Sent again a few times, then the event is dead-lettered |
 | Any other terminal failure that is the policy's own (a status of the caller's class) | Its trigger is dead-lettered and alerted: the policy's bug |
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
 | A policy's output to an aggregate its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`; the trigger dead-lettered, nothing delivered |
-| Its destination fails through its own bug or cannot be reached | Dead-lettered (`rejected_command` or `rejected_fact`) and alerted: at once for the bug, after a few tries where it cannot be reached. The stream's next event, or a replay, has it sent again. Never `HandleRefusal` |
+| Its destination fails through its own bug or cannot be reached | The event is dead-lettered and alerted: at once for the bug, after a few tries where it cannot be reached. The stream's next event, or a replay, has it sent again. Never `HandleRefusal` |
 | A policy's command or fact of an arm its destination does not declare | Refused `INTERNAL` by the destination (`ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, `ANGZARR_REASON_NO_FACT_HANDLER`); dead-lettered and alerted |
 
 An output carries only a Cover and a payload (`io.angzarr.component.v1.Output`), and of the Cover only the root is the policy's: the Cover's aggregate, the output's identity, correlation and a fact's origin are the coordinator's, stamped over whatever the policy set, so a policy cannot set them wrongly.
@@ -251,16 +210,7 @@ A hand-written policy whose router has no refusal callback answers `ANGZARR_REAS
 
 ### 4. Monitor DLQ Depth
 
-Set up alerts for DLQ message accumulation:
-
-```yaml
-# Prometheus alert
-- alert: DLQBacklog
-  expr: dlq_messages_total > 100
-  for: 5m
-  labels:
-    severity: warning
-```
+Two OpenTelemetry measures say for each handler how many dead letters it has and how old the oldest is. Watch both: an alert that nobody saw still shows there.
 
 ---
 

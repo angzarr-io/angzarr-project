@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, one live copy the host's to ensure, and the replay of its letters, decision 14.190; a delete erasing its unsent outputs and kept state, decision 14.191. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, and one live copy the host's to ensure, decision 14.190; a delete erasing its unsent outputs and kept state, decision 14.191. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -91,7 +91,7 @@ So a reactor that finds its effect done must answer everything the effect owed,
 every message not yet delivered among them: what it leaves out, outputs and
 state, is lost and nothing reports it. A message its destination has not taken is
 sent again a few times without asking the reactor, for a verdict or an effect
-(BUS-ORDER-002, C-1166). After the letter the event comes back whole, its
+(BUS-ORDER-002, C-1166). After a dead letter the event comes back whole, its
 verdict first, and it is the SKIP that must bring the message (C-1709).
 
 **An effect that is only slow** may run twice with no crash: a call that
@@ -251,10 +251,9 @@ callback may do I/O and is verdicted. It answers HandleRefusalResponse, a
 policy's and a reactor's one answer: outputs and, for a reactor that declares
 one, its state (§6). The refusal is handled in the step that
 sent the command, handed the state that step has so far, and one write saves
-the lot, so a callback that fails there fails the event's step and its letter
+the lot, so a callback that fails there fails the event's step and its dead letter
 is the event's ([policies.md](policies.md) §5; decision 14.204). A reactor that sends no command is
-never called on it, and none is for a command replayed after its trigger's
-stream was deleted ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
+never called on it.
 
 ## 6. Kept state, and private caches
 
@@ -379,9 +378,9 @@ Verdict's, its React's, its HandleRefusal's and its answer's checks, classed by
 status. A message its destination has not taken is a policy's (policies.md §4
 and §5).
 
-**After a letter** the event is handed again as any: the verdict is asked first, and on DELIVER the
+**After a dead letter** the event is handed again as any: the verdict is asked first, and on DELIVER the
 effect runs, handed the kept state as it is NOW, never as it was when the
-letter was written (C-1463). A reactor declared idempotent runs its effect
+dead letter was written (C-1463). A reactor declared idempotent runs its effect
 again.
 
 Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no

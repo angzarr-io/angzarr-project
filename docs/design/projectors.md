@@ -28,11 +28,10 @@ entry's type.
   event and replaced by the answer. The host chooses whether entries are
   transient (in memory) or durable (in the store); the logic is the same. A
   transient one is lost at a restart, or dropped for want of room, and is made
-  again by handing the stream from where it began, in the stream's own turn,
-  passing over an event an operator had it skip. The position stays until this
+  again by handing the stream from where it began, in the stream's own turn. The position stays until this
   passes it. If it fails on the way, nothing of the load is kept. A
   lookup that asked for it gets the error, with an alert. An event that needed
-  it has failed (BUS-STUCK-002): its letter's cause names the event the load
+  it has failed (BUS-STUCK-002): its dead letter's cause names the event the load
   failed on. The next event, replay or lookup begins the load again (C-1711). A durable entry that no longer decodes or upcasts
   to the declared type is made again too.
 - **Storage of its own**, a database say, for a model that lists, searches or
@@ -84,9 +83,9 @@ as 14.41 applies it to a projector):
               command-handling.md §3).
 ```
 
-What follows is every handler's (BUS-STUCK-001 and -002). The letter's payload
-is the event (rejected_events), its reason the failure's key as last answered,
-its source_component the projector ([dead-letters.md](dead-letters.md) §2 and
+What follows is every handler's (BUS-STUCK-001 and -002). The dead letter's payload
+is the event (rejected_events), its reason the failure's key, and its handler
+the projector ([dead-letters.md](dead-letters.md) §2 and
 §4). A replay puts its stream back on the bus for this projector alone.
 
 A projector a caller waits for that fails is reported to it beside the other
