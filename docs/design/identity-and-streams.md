@@ -240,8 +240,9 @@ bytes). Today the framework mints:
 - CommandPage.command_id of a client's command that arrives without one;
 - correlation, only indirectly: an absent correlation on a client's
   command is its command id verbatim (§6.2), which may be a minted one;
-- ids an SDK mints on its caller's behalf (a command helper's command_id,
-  a new aggregate root); these count as client-supplied.
+- ids the client library mints on its caller's behalf (a new aggregate root,
+  and the command_id of each command, when it is built, unless the caller set
+  one); these count as client-supplied.
 
 Client-supplied identifiers are never inspected beyond their shape: a
 command_id, correlation_id or root is any 16 bytes (§2); an external_id
@@ -387,9 +388,11 @@ One per input, a UUID, assigned before deduplication:
 
 ```text
   client command  the caller's CommandPage.command_id (any UUID version,
-                  reused verbatim on every retry of that command; an SDK
-                  mints a v7), or, when the caller supplied none, a
-                  UUIDv7 the coordinator mints (§4). A caller that sends
+                  reused verbatim on every retry of that command). The
+                  client library mints one when the command is built, so
+                  sending the same command again is safe, gRPC's retry
+                  included. For a command that arrives with none the
+                  coordinator mints one (§4). A caller that sends
                   several commands uses one command id per command and
                   may group them by a shared correlation_id it sets
                   itself.

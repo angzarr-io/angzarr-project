@@ -62,7 +62,7 @@ destination, and nothing checks how many aggregates its sends name
 
 | Concern | Who decides | Where |
 |---|---|---|
-| command_id, fact_id | the coordinator: minted for a client's command with none, derived for a produced output and an external fact; a client may supply its own | identity-and-streams.md §3.2, §3.3, §4 and §6.1 |
+| command_id, fact_id | the client library, when a client's command is built, unless the caller sets one; the coordinator: minted for a client's command that arrives with none, derived for a produced output and an external fact | identity-and-streams.md §3.2, §3.3, §4 and §6.1 |
 | correlation_id | the coordinator when absent; a produced output takes its cause's; a client may supply its own | identity-and-streams.md §6.2 |
 | causation | the coordinator stamps produced provenance and every event's EventMeta | identity-and-streams.md §6.3; handler-contract.md §7 |
 | sequence | the coordinator, at the head it loaded, when the event is persisted | identity-and-streams.md §5.2; handler-contract.md §7 |

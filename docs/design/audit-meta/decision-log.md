@@ -12114,3 +12114,14 @@ snapshots.
   each step logs it.
 - Consequences in the spec: `snapshots.md` §2 and §3; scenario C-1435 changed,
   C-1603 added.
+
+**14.215 The client library gives each command its id when it is built.** The
+owner's ruling, 2026-12-24.
+- Unless the caller sets one. A command that still arrives without one, from a
+  client without the library, is given one by the coordinator.
+- Why: sending the same command again is then always safe, gRPC's own retry
+  included.
+- Cost, accepted: a command built anew, after a crash or a double click, needs
+  an id of the caller's own to be known as the same.
+- Consequences in the spec: `identity-and-streams.md` §4 and §6.1,
+  `command-handling.md` §2. No wire change.

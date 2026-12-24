@@ -368,8 +368,8 @@ use them to repair.
 2. Decide the correction as a business question. Often it is a
    compensating command ("reverse charge", "reissue reminder"), not "do it
    again": downstream readers may already have acted on the wrong events.
-3. Send it as NEW commands, each with a fresh `command_id` (let the SDK or
-   coordinator mint it). New ids apply; their events append after the old
+3. Send it as NEW commands, each with a fresh `command_id` (the client library
+   gives each command it builds one). New ids apply; their events append after the old
    ones, with later sequence numbers, and projections see the correction.
 4. Where the fix is "run the corrected policy over these triggers", use a
    re-drive: a new command whose events the fixed policy reacts to.

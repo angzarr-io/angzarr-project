@@ -42,7 +42,7 @@ Feature: CommandBuilder - Fluent Command Construction
   @C-0305
   Scenario: Build leaves the correlation ID unset when not provided
     # The coordinator applies the rule for an absent correlation: it is
-    # the command id (itself minted as a UUIDv7 when absent).
+    # the command id, which the builder sets unless the caller does.
     When I build a command for aggregate "orders"
       And I set the command type and payload
     Then the built command should have no correlation ID

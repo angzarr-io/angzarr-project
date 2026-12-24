@@ -177,7 +177,8 @@ Feature: Commands and facts - what is recorded, and what the sender is told
 
     A refused command leaves nothing in the record, so the log is the only
     place that names it. A malformed one may have no id or stream to name; it
-    is logged with its error and what could be read of it.
+    is logged with its error and what could be read of it, but never with what
+    a sensitive field holds (SEAL-VALUE-001).
 
   @C-1600
   Scenario Outline: Each arrival of a message leaves one log line that says what became of it

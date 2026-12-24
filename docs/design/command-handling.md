@@ -66,9 +66,11 @@ offending field.
 Deduplication is the same in every mode
 ([identity-and-streams.md](identity-and-streams.md) §7): it happens before
 business code runs; a duplicate is answered from the stored events. A
-client's command without a command_id gets a minted UUIDv7; a CALLER's own
-retry is deduplicated only when the caller supplied the command_id and reuses
-it. A fact's fact_id is always derived, so its resend is always deduplicated.
+client library gives each command its command_id when it is built, unless the
+caller sets one, so sending the same command again is deduplicated; a command
+built anew is a new one, unless the caller gives it the same id. A command that
+arrives without one, from a client without the library, gets a minted UUIDv7,
+and its resend is not recognised. A fact's fact_id is always derived, so its resend is always deduplicated.
 
 ## 3. Status codes
 

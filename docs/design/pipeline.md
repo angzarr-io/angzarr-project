@@ -127,7 +127,9 @@ malformed, refused at step 1, before deduplication or business code:
 - a fact whose external provenance has an empty external_id, or whose
   fact_id is not its derivation
   ([identity-and-streams.md](identity-and-streams.md) §6.5);
-- a set UUID that is not 16 bytes.
+- a set UUID that is not 16 bytes;
+- a command or fact in which a field that the component's description names as
+  sensitive is filled in (SEAL-VALUE-001).
 
 A malformed input from a caller is answered INVALID_ARGUMENT by every
 coordinator RPC, and an input to an ended stream FAILED_PRECONDITION
