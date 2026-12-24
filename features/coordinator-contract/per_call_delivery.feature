@@ -81,10 +81,10 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
   @meta_events @entry
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a wiped stream is gone at once, though the handler is suspended
-    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds an entry and an unsent message for order "order-1", and an entry for order "order-2"
+    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry, an unsent message and a letter of a message to "shipping", and an entry for order "order-2"
     And the operator suspended "ShipmentBooker" on order "order-1"
     When order "order-1" is purged <reached>
-    Then neither the entry nor the unsent message for order "order-1" remains, and the entry for order "order-2" is as it was
+    Then none of the three for order "order-1" remains, no message of them is sent, and the entry for order "order-2" is as it was
     And "ShipmentBooker" is handed the purge event, with no entry, only once it is resumed
 
     Examples:
@@ -158,17 +158,17 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
 
   @meta_events @sealed
   @C-1707
-  Scenario Outline: A handler is told of a shred in its turn, with what was kept for it whole but for the person's values
-    Given order "order-1" holds events at sequences 0 to 2, one of them holding values encrypted for person "pers-1", <standing>
+  Scenario Outline: A handler is told of a shred in its turn, with what was kept for it whole but for the subject's values
+    Given order "order-1" holds events at sequences 0 to 2, one of them holding sensitive values of subject "subj-1", <standing>
     And <handler> <progress>
-    When person "pers-1" is shredded
-    Then <handler> is handed the sensitive-data purge event of order "order-1" <in turn>
+    When subject "subj-1" is shredded
+    Then <handler> is handed the sensitive-data purge event of order "order-1", which names subject "subj-1", <in turn>
     And <with>
     And what it answers is taken as its answer to any event, and nothing is dead-lettered
 
     Examples:
       | handler                           | standing                         | progress                                                                                              | in turn                                                                                       | with                                                                                                       |
-      | the projector "OrderSummary"      | and takes new events             | keeps an entry of it with the person's encrypted name and the order's total                           | once, after the event at sequence 2                                                           | the entry handed over with it holds the total, and its name reads as erased                                |
-      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the person's encrypted name and the carrier booked                          | once, after its EditionEnded                                                                  | the entry handed over with it holds the carrier, and its name reads as erased                              |
-      | the policy "OrderToInventory"     | and takes new events             | had handled only the event at sequence 0 and was not running, and is caught up by a person afterwards | once, after the events at sequences 1 and 2, whose values for "pers-1" read as erased         | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                |
-      | the process manager "Fulfillment" | and takes new events             | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing | once in each of the two flows, and not in the third                                       | the events that each flow had recorded stay, any value for "pers-1" in them reading as erased              |
+      | the projector "OrderSummary"      | and takes new events             | keeps an entry of it with the subject's encrypted name and the order's total                           | once, after the event at sequence 2                                                           | the entry handed over with it holds the total, and its name reads as erased                                |
+      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the subject's encrypted name and the carrier booked                          | once, after its EditionEnded                                                                  | the entry handed over with it holds the carrier, and its name reads as erased                              |
+      | the policy "OrderToInventory"     | and takes new events             | had handled only the event at sequence 0 and was not running, and is caught up by a person afterwards | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased         | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                |
+      | the process manager "Fulfillment" | and takes new events             | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing | once in each of the two flows, and not in the third                                       | the events that each flow had recorded stay, any value for "subj-1" in them reading as erased              |
