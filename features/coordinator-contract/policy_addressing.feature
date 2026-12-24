@@ -133,7 +133,7 @@ Feature: What a handler sends, and what angzarr adds to it
   Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is saved and taken; a build that cannot delete does not send it, and logs that
 
     A delete of the stream it answers would otherwise take the rest of that
-    answer with it. The build that cannot delete is C-1349.
+    answer with it.
 
   @purge_meta_event
   @C-1437
@@ -149,3 +149,12 @@ Feature: What a handler sends, and what angzarr adds to it
       | a policy "CustomerClosure"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete |
       | a process manager "Closure"   | that same customer | a ClosureStarted event of its own    | its flow records ClosureStarted, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause                                             |
       | a process manager "Closure"   | order "order-1"    | a ClosureStarted event of its own    | its flow records ClosureStarted, though "Closure" crashes before the delete is sent, and once it is started again order "order-1" is deleted, and no other stream is      |
+
+  @purge_meta_event
+  @C-1349
+  Scenario: In a build that cannot delete, a delete that a handler sends is logged and not sent
+    Given the application is not a delete build
+    And a policy "CustomerErasure", which declares that it sends deletes, answers an order's "ErasureRequested" with a delete of customer "cust-1"
+    When order "order-1" records "ErasureRequested"
+    Then customer "cust-1" is sent nothing and keeps every event, and the log says that this build does not delete
+    And nothing is dead-lettered, and the position of "CustomerErasure" passes the "ErasureRequested" event
