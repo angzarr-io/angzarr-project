@@ -23,6 +23,8 @@ export default defineConfig({
 		'/components/saga': '/components/policy',
 		'/glossary/saga': '/glossary/policy',
 		'/examples/sagas': '/examples/policies',
+		'/components/process-manager': '/components/integration-aggregate',
+		'/glossary/process-manager': '/glossary/integration-aggregate',
 	},
 	markdown: {
 		remarkPlugins: [

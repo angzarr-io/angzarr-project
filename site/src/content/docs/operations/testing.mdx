@@ -355,7 +355,7 @@ Test Angzarr **framework internals** using synthetic aggregates (`EchoAggregate`
 Feature: EventBus interface
   The EventBus distributes committed events to interested subscribers. After
   an aggregate persists events, the bus broadcasts them to policies, projectors,
-  and process managers that need to react.
+  and reactors that need to react.
 
   Background:
     Given an EventBus backend
@@ -557,7 +557,7 @@ Scenario: Cannot reserve more than available balance
 
 #### Cross-Aggregate Scenarios
 
-Show policy/PM translations explicitly without exposing implementation:
+Show policy translations explicitly without exposing implementation:
 
 ```gherkin title="illustrative"
 Scenario: Order completion triggers fulfillment

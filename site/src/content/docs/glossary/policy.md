@@ -5,7 +5,7 @@ title: Policy
 
 Aggregate bridge component. Events from one or more source aggregates in, commands and facts for other aggregates out. Stateless translation; across bounded contexts, the anti-corruption layer.
 
-A policy has any number of sources (decision 14.118); a policy should be single-target, with one policy per target type (guidance, not enforced; decision 14.180). Anything that needs state is a [process manager](/glossary/process-manager).
+A policy has one source aggregate; a policy should be single-target, with one policy per target type (guidance, not enforced; decision 14.180). Work that needs state across aggregates has an [integration aggregate](/glossary/integration-aggregate).
 
 Policies should contain minimal logic — just enough to map fields and construct target commands. If you need conditionals or business rules, that logic belongs in the source aggregate.
 

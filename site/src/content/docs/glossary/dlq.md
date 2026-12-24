@@ -8,7 +8,7 @@ A destination for messages that cannot be processed automatically. Messages are 
 1. **Processing failures** of an event handler: fatal bugs at once, others after a few tries
 2. **Payload retrieval failures** (external storage unavailable)
 3. **Messages given up on**: a command or fact an event handler sent that its destination could not take in a few tries, or at once where the destination has a bug. Nothing sends it again by itself: the stream's next event, or a replay, does. Kept as `rejected_command` or `rejected_fact` and sent when redriven. A command to a stream that was purged or has ended is kept at once. A client's command or fact is never dead-lettered: the client is told.
-4. **Failed refusal callbacks**: an event handler's refusal callback (a policy's or reactor's `HandleRefusal`, a process manager's `RecordRefusal`) that fails, or answers what its coordinator's checks refuse. The event's whole step is unfinished: kept as `rejected_events`, the event, and a redrive runs the step again (decision 14.204).
+4. **Failed refusal callbacks**: an event handler's refusal callback (a policy's or a reactor's `HandleRefusal`) that fails, or answers what its coordinator's checks refuse. The event's whole step is unfinished: kept as `rejected_events`, the event, and a redrive runs the step again (decision 14.204).
 
 ## What an Entry Holds
 

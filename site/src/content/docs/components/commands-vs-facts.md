@@ -132,7 +132,7 @@ Stripe webhook: RecordPayment fact
 Coordinator:   Record (a ReferenceBook) → derive fact_id → deduplicate → append at head → publish
 ```
 
-Downstream consumers (policies, projectors, process managers) see the events a fact produces like any other events, with ordinary sequence numbers.
+Downstream consumers (policies, projectors, reactors) see the events a fact produces like any other events, with ordinary sequence numbers.
 
 ### Benefits
 

@@ -7,13 +7,14 @@ Two fundamental patterns for coordinating distributed workflows.
 
 ## Orchestration
 
-A central coordinator (a process manager) explicitly controls the workflow:
+One place (an integration aggregate) decides each step of the workflow:
 
 ```mermaid
 flowchart LR
-    O["Orchestrator<br/>(Process Manager)"] --> A[Aggregate A]
-    O --> B[Aggregate B]
-    O --> C[Aggregate C]
+    O["Orchestrator<br/>(Integration Aggregate)"] -->|events| P[Policies]
+    P --> A[Aggregate A]
+    P --> B[Aggregate B]
+    P --> C[Aggregate C]
 ```
 
 **Characteristics:**
@@ -22,7 +23,7 @@ flowchart LR
 - Easier to understand/debug
 - Single point of failure
 
-**In Angzarr:** [Process Managers](/glossary/process-manager) implement orchestration: a PM records each next step as its own event, and [policies](/glossary/policy) from its aggregate turn those events into commands.
+**In Angzarr:** an [integration aggregate](/glossary/integration-aggregate) records each next step as its own event, and [policies](/glossary/policy) that follow it turn those events into commands and facts.
 
 ## Choreography
 
@@ -47,7 +48,7 @@ flowchart LR
 
 | Scenario | Pattern |
 |----------|---------|
-| Complex multi-step workflow | Orchestration (PM) |
+| Complex multi-step workflow | Orchestration (integration aggregate) |
 | Simple translation between aggregates | Choreography (Policy) |
 | Independent reactions | Choreography |
 | Need central monitoring | Orchestration |
@@ -58,4 +59,4 @@ flowchart LR
 Angzarr supports combining both:
 - Policies for explicit translation between aggregates
 - Multiple policies reacting to same events (choreography)
-- Process managers for complex orchestration
+- Integration aggregates for complex orchestration

@@ -87,9 +87,9 @@ These aggregates mirror real business separations:
 
 **Same pattern applies to**: order→fulfillment, payment→ledger, user→notification.
 
-### 5. Process Manager Orchestration
+### 5. Work Across Aggregates
 
-**Poker PM**: HandFlowPM coordinates the full hand lifecycle across table and hand aggregates, tracking phase, betting state, and player status.
+**Poker**: a hand's life crosses the table and hand aggregates. An integration aggregate records its phase, and policies carry each step to the table and the hand.
 
 **Same pattern applies to**: order+payment+shipping coordination, approval chains, multi-step onboarding.
 
@@ -159,7 +159,7 @@ Every feature file in ⍼ Angzarr's test suite uses poker examples not because p
 
 - How aggregates maintain consistency boundaries
 - How policies translate between aggregates
-- How process managers coordinate long-running workflows
+- How an integration aggregate and its policies carry long-running work
 - How refusals come back to the aggregate that asked
 - How projectors build read models
 - How snapshots optimize performance

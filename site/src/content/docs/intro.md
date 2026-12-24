@@ -169,7 +169,7 @@ If you're evaluating Angzarr for your organization:
 Ready to build:
 
 - **[Getting Started](./getting-started)** — Prerequisites, installation, first aggregate
-- **[Components](/components/aggregate)** — Aggregates, policies, projectors, process managers
+- **[Components](/components/aggregate)** — Aggregates, policies, projectors, reactors
 - **[Examples](/examples/aggregates)** — Code samples in all six languages
 
 ---

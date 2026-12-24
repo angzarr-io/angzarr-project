@@ -77,7 +77,6 @@ examples/features/
 │   ├── table.feature            # Table aggregate behavior
 │   ├── hand.feature             # Hand aggregate behavior
 │   ├── policy.feature             # Policy patterns
-│   ├── process_manager.feature  # PM patterns
 │   ├── projector.feature        # Projector patterns
 │   └── ...
 └── acceptance/

@@ -13,7 +13,7 @@ The ordered position of an event within an aggregate's timeline. Sequence number
 
 ## In Commands
 
-A command may carry an **expected sequence** (`Handling.expected_sequence`): the stream's `next_sequence` the client decided against ("I decided having seen version N"). A reactor or a process manager may state one on a command to the stream whose event it reacts to (`Output.expected_sequence`), and is told by its refusal callback when the target has moved (decision 14.196). The coordinator has no conflict-resolution concept (decision 14.92); it checks this one thing (decision 14.94; `docs/design/pipeline.md` §5), before the handler is called:
+A command may carry an **expected sequence** (`Handling.expected_sequence`): the stream's `next_sequence` the client decided against ("I decided having seen version N"). A reactor may state one on a command to the stream whose event it reacts to (`Output.expected_sequence`), and is told by its refusal callback when the target has moved (decision 14.196). The coordinator has no conflict-resolution concept (decision 14.92); it checks this one thing (decision 14.94; `docs/design/pipeline.md` §5), before the handler is called:
 
 - **At the head**: the command is decided against the current state.
 - **Not the head, behind or ahead**: refused `FAILED_PRECONDITION`, the framework's typed refusal `ExpectedSequenceMismatch { expected, head }`, and nothing is persisted. The caller re-reads and decides again.
@@ -51,7 +51,7 @@ Use sequence for state reconstruction; use timestamp for temporal queries.
 
 Not every event comes from a decision. A **fact** (payment confirmed, delivery updated) is something that already happened outside the system. It travels to the aggregate's coordinator in a `ReferenceBook` through `Record`, not a `CommandBook` through `Handle`, and its handler records it and never refuses it.
 
-A fact carries no sequence of its own and is never checked against one: a `FactPage` has no `Handling` to set. It is appended at the head the coordinator loaded, like any input, so the events the fact's handler records get ordinary sequence numbers, and downstream consumers (policies, projectors, process managers) see them like any other events.
+A fact carries no sequence of its own and is never checked against one: a `FactPage` has no `Handling` to set. It is appended at the head the coordinator loaded, like any input, so the events the fact's handler records get ordinary sequence numbers, and downstream consumers (policies, projectors, reactors) see them like any other events.
 
 Its provenance rides on its page (`external`, a `FactOrigin { external_id, description }`, or `produced`) and is copied onto every event the fact produces (`EventMeta.causation`'s fact arm). The fact's `fact_id` is derived from that provenance, so a redelivery of the same external id to the same stream is deduplicated, like any command.
 

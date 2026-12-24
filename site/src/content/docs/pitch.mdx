@@ -339,7 +339,7 @@ service PolicyService {
 }
 ```
 
-Policies always run asynchronously, after the source's events are persisted. When a target refuses a policy's command, the target records nothing, and the refusal comes back to the policy's refusal callback, which answers as `React` does, with outputs to any aggregate its `sends` lists: a compensation back to the source is a fact among them (`docs/design/policies.md`). Anything that needs state, or several destinations, is a process manager.
+Policies always run asynchronously, after the source's events are persisted. When a target refuses a policy's command, the target records nothing, and the refusal comes back to the policy's refusal callback, which answers as `React` does, with outputs to any aggregate its `sends` lists: a compensation back to the source is a fact among them (`docs/design/policies.md`). Work that needs state across several aggregates has an [integration aggregate](/components/integration-aggregate).
 
 ---
 
@@ -535,7 +535,7 @@ just deploy
 
 ## Observability
 
-Implementing teams get OpenTelemetry instrumentation for free. The sidecar/coordinator layer instruments every pipeline—aggregate command handling, policy orchestration, process manager workflows, and projector event processing—so business logic code requires zero observability boilerplate.
+Implementing teams get OpenTelemetry instrumentation for free. The sidecar/coordinator layer instruments every pipeline—aggregate command handling, policy orchestration, and projector event processing—so business logic code requires zero observability boilerplate.
 
 ### What You Get Without Writing Any Instrumentation Code
 
@@ -545,7 +545,6 @@ Every command, policy, and projector execution is traced and metered at the coor
 |----------|-------------|---------|
 | Aggregate | `aggregate.handle`, `aggregate.execute`, `aggregate.load_events`, `aggregate.persist`, `aggregate.post_persist`, `aggregate.sync_projectors` | `angzarr.command.duration`, `angzarr.command.total` |
 | Policy | `policy.orchestrate`, `policy.retry`, `orchestration.fetch`, `orchestration.execute` | `angzarr.policy.duration`, `angzarr.policy.retry.total` |
-| Process Manager | `pm.orchestrate`, `orchestration.fetch`, `orchestration.execute` | `angzarr.pm.duration` |
 | Projector | `projector.handle` | `angzarr.projector.duration` |
 | Event Bus | — | `angzarr.bus.publish.duration`, `angzarr.bus.publish.total` |
 | Storage | — | `angzarr.storage.duration_seconds`, `angzarr.events.stored_total`, `angzarr.events.loaded_total`, `angzarr.snapshots.stored_total`, `angzarr.positions.updated_total` |
@@ -683,7 +682,7 @@ For detailed comparison against AWS Lambda + Step Functions, GCP Cloud Run, Axon
 
 - **[Getting Started](/getting-started)** — Prerequisites, installation, and your first aggregate
 - **[Architecture](/architecture)** — Core concepts and data flow
-- **[Components](/components)** — Aggregates, policies, projectors, process managers
+- **[Components](/components)** — Aggregates, policies, projectors, reactors
 
 ---
 

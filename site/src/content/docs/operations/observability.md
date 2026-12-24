@@ -82,7 +82,6 @@ export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod,service.version=1.0.
 |--------|------|--------|-------------|
 | `angzarr.policy.duration` | Histogram | name | Policy execution time |
 | `angzarr.policy.retry.total` | Counter | name | Policy retry attempts |
-| `angzarr.pm.duration` | Histogram | name | Process manager execution time |
 | `angzarr.projector.duration` | Histogram | name | Projector handling time |
 
 ### Labels
@@ -93,7 +92,7 @@ export OTEL_RESOURCE_ATTRIBUTES=deployment.environment=prod,service.version=1.0.
 | `outcome` | `success`, `rejected`, `error` |
 | `reason` | Why a publish was given up: the broker error's code |
 | `bus_type` | `amqp`, `kafka`, `channel`, `ipc` |
-| `component` | `aggregate`, `policy`, `projector`, `process_manager` |
+| `component` | `aggregate`, `policy`, `projector` |
 | `name` | Component instance name |
 
 ---

@@ -30,7 +30,7 @@ Four principles hold every consumer in angzarr:
 
 ### At-Least-Once Delivery
 
-Every handler (policy, process manager, projector) may be handed an event more than once: after a crash between its work and its position's move, after a reconnect, or after a rebuild. Order holds within one stream and nowhere else. Design every consumer to be handed a duplicate.
+Every handler (policy, projector, reactor) may be handed an event more than once: after a crash between its work and its position's move, after a reconnect, or after a rebuild. Order holds within one stream and nowhere else. Design every consumer to be handed a duplicate.
 
 ### The Store Is the Log
 
@@ -166,17 +166,17 @@ Snapshots are the framework's optimisation, never business data: every handler a
 
 ## Component Coordination
 
-### Policy vs Process Manager
+### Policy vs Integration Aggregate
 
-| Aspect | Policy | Process Manager |
+| Aspect | Policy | Integration Aggregate |
 |--------|------|-----------------|
-| **State** | Stateless | Own event stream |
-| **Input** | Events of one or more aggregates | Events of one or more aggregates (never a command or a fact) |
-| **Output** | Commands and facts for the aggregates its `sends` lists | Its own events, and commands and facts to any aggregate |
-| **Identity** | None | Its own stream's root: the trigger's correlation_id |
-| **Deadlines** | No | Through the scheduler: a deadline is an event of an aggregate the scheduler fired a fact into |
+| **State** | Stateless | Its own events, as any aggregate |
+| **Input** | Events of one aggregate | Facts and commands, from policies and clients |
+| **Output** | Commands and facts for the aggregates its `sends` lists | Events; policies that follow them send |
+| **Identity** | None | A root that every event of the work carries, or the correlation_id |
+| **Deadlines** | No | Through the scheduler, which sends it a fact |
 
-**Rule of thumb:** Start with policies. Upgrade to PM when you need state across steps or several destinations.
+**Rule of thumb:** Start with policies. Use an integration aggregate when the next step depends on what happened in several aggregates.
 
 ---
 
@@ -184,4 +184,4 @@ Snapshots are the framework's optimisation, never business data: every handler a
 
 - **[Aggregates](/components/aggregate)** — Command handling
 - **[Policies](/components/policy)** — Cross-aggregate coordination
-- **[Process Managers](/components/process-manager)** — Stateful orchestration
+- **[Integration Aggregates](/components/integration-aggregate)** — Work across several aggregates

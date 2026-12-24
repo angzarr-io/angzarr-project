@@ -9,4 +9,4 @@ Identifies a cross-aggregate business process. Not an aggregate entity ID (like 
 - It rides each command page (`CommandPage.correlation_id`) and is copied onto every event (`EventMeta.correlation_id`); a cover never carries one
 - A client may supply it on its command; when absent, the coordinator sets one before anything else runs (pipeline step 2), so a persisted event never lacks one
 - A policy's outputs, its refusal callback's included, carry their trigger's correlation unchanged, so everything a request led to shares it (`GetCorrelatedEvents`, or a correlation `Subscribe`)
-- A process manager's root is, by convention, the correlation its policies address it by; an input whose correlation differs from its root is still delivered to that root
+- An [integration aggregate](/glossary/integration-aggregate) may use the correlation of its work as its root; the policies that feed it address it so

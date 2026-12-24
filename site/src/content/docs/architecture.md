@@ -50,7 +50,6 @@ Commands use a similar envelope, but a **CommandBook** carries exactly one comma
 | **CommandHandlerCoordinator** | Commands → Aggregates | Command handling, event persistence |
 | **ProjectorCoordinator** | Events → Projectors | Read model updates, side effects |
 | **PolicyCoordinator** | Events → Policies | Cross-aggregate command orchestration |
-| **Process manager coordinator** | Events → Process managers | Stateful multi-aggregate workflows: events in; its own events, commands and facts out |
 
 ```mermaid
 flowchart TB
@@ -207,7 +206,6 @@ Every command, policy, and projector execution is traced and metered at the coor
 |----------|-------------|---------|
 | Aggregate | `aggregate.handle`, `aggregate.execute` | `angzarr.command.duration` |
 | Policy | `policy.orchestrate`, `orchestration.execute` | `angzarr.policy.duration` |
-| Process Manager | `pm.orchestrate` | `angzarr.pm.duration` |
 | Projector | `projector.handle` | `angzarr.projector.duration` |
 
 Every span carries the `correlation_id`, so distributed traces follow commands through aggregate execution, policy fan-out, and downstream projections without manual context propagation.
@@ -228,6 +226,6 @@ For visual explanations of event-driven architecture concepts (events, messaging
 
 ## Next Steps
 
-- **[Components](/components/aggregate)** — Aggregate, policy, projector, process manager deep dives
+- **[Components](/components/aggregate)** — Aggregate, policy and projector deep dives
 - **[Getting Started](./getting-started)** — Set up your first aggregate
 - **[Patterns](/reference/patterns)** — Advanced usage patterns

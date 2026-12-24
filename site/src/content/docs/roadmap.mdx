@@ -20,18 +20,16 @@ Use cases:
 
 ---
 
-### Process Manager Timeouts
+### Timeouts
 
 **Status:** Planned
 
-PM-scheduled timeouts for time-based triggers within process managers. Examples include:
+An aggregate asks for an instant and is sent a fact when it is reached. Examples include:
 - Player action timers (fold if no response within 30 seconds)
 - Turn clocks (auto-advance after timeout)
 - Reservation expiry (release held resources after timeout)
 
-Currently, timeouts must be implemented externally. The planned feature will allow PMs to schedule timeout events that the framework delivers at the specified time.
-
-See: [Process Manager](/components/process-manager)
+Today a timeout must be sent from outside. The shape of the planned scheduler is `docs/design/scheduler.md`.
 
 ---
 

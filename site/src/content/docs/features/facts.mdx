@@ -103,7 +103,7 @@ Webhook retries? Network hiccups? Duplicate deliveries? The derived `fact_id` is
 
 ## Declaring Facts
 
-A fact type is declared on its message with its own option, `(io.angzarr.v1.fact)` (decision 14.91), as a command is with `(io.angzarr.v1.command)`; a message carries one of the two, never both. It is owned by exactly one component, an aggregate or a process manager; code generation emits one handler for it, under the same `#[handles]` attribute as a command's but with no refusal return, and the generated dispatch routes each fact to the handler for its type.
+A fact type is declared on its message with its own option, `(io.angzarr.v1.fact)` (decision 14.91), as a command is with `(io.angzarr.v1.command)`; a message carries one of the two, never both. It is owned by exactly one aggregate; code generation emits one handler for it, under the same `#[handles]` attribute as a command's but with no refusal return, and the generated dispatch routes each fact to the handler for its type.
 
 ```protobuf title="illustrative - fact declaration"
 message RecordShipmentDispatch {

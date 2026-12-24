@@ -201,7 +201,7 @@ Angzarr's ambition is narrower and, we think, honest: **we cannot make CQRS-ES t
 
 | Recurring CQRS-ES pain point | Angzarr's design response |
 |---|---|
-| Hand-rolled event store, coordinator, projection runner (our observation) | Framework ships all of it — aggregates, policies, projectors, process managers, snapshots, DLQ, replay, upcasters — tested across six language SDKs. |
+| Hand-rolled event store, coordinator, projection runner (our observation) | Framework ships all of it — aggregates, policies, projectors, snapshots, DLQ, replay, upcasters — tested across six language SDKs. |
 | Model drift between write and read sides (our observation) | One proto source of truth; generated types everywhere; [upcasters](/features/upcasting) for schema evolution. |
 | Consistency, retry, and idempotency solved piecemeal (our observation) | Coordinator owns sequencing, optimistic concurrency, idempotency keys on external facts and policy commands, refusals returned to the policy's source as facts, dead-letter capture. |
 | Ceremony overhead for every change (our observation) | `@handles` / `@applies` on a single class; no routers to compose; Gherkin specs drive all six language implementations identically. |
@@ -233,7 +233,7 @@ flowchart LR
 
 - Contains business logic and validation rules
 - Enforces invariants (e.g., "can't withdraw more than available balance")
-- Is the consistency boundary: one stream per decision. A rule across streams (a unique username) is a process manager's, and work across aggregates is asynchronous
+- Is the consistency boundary: one stream per decision. A rule across streams (a unique username) is an integration aggregate's, and work across aggregates is asynchronous
 - Never reads a projection: data that lives in the angzarr system comes in as events, facts or the command's own context
 - May read an outside system (an API, a legacy system), always bounded: a timeout and a fast fallback, refusing the command or answering `UNAVAILABLE`, never an unbounded wait
 - Should never write to external systems—leave that to projectors
@@ -264,7 +264,7 @@ flowchart LR
 
 ### Policies
 
-The **aggregate translator**. Subscribes to events of one or more source aggregates and sends commands or facts to the aggregates its `sends` lists.
+The **aggregate translator**. Subscribes to the events of one source aggregate and sends commands or facts to the aggregates its `sends` lists.
 
 ```mermaid
 flowchart LR
@@ -273,33 +273,33 @@ flowchart LR
 
 - Inside angzarr, aggregates talk through policies; across bounded contexts a policy is the anti-corruption layer
 - Stateless—each event processed independently
-- Any number of sources; a policy should be single-target, with one policy per target type (guidance, not enforced; decision 14.180); anything needing state is a process manager
+- One source aggregate; a policy should be single-target, with one policy per target type (guidance, not enforced; decision 14.180); anything needing state across aggregates is an integration aggregate
 - Handles cross-aggregate workflows (order completed → start fulfillment)
 - Contains minimal logic—just field mapping
 - A refused command comes back to its refusal callback, which answers as for an event, with outputs; a compensation back to the source is a fact among them
 
 [Learn more →](/components/policy)
 
-### Process Managers
+### Integration Aggregates
 
-The **stateful orchestrator**. Tracks long-running workflows across multiple aggregates.
+An **ordinary aggregate that joins others**. It records how far work across several aggregates has come.
 
 ```mermaid
 flowchart LR
-    E["Events<br/>(several aggregates)"] --> PM[Process Manager]
-    PM --> P["Its own events<br/>(its own stream)"]
-    PM --> O["Commands and facts"]
+    A["Aggregates A and B"] -->|events| P1[Policies]
+    P1 -->|facts| I[Integration Aggregate]
+    I -->|events| P2[Policies]
+    P2 -->|commands and facts| A
 ```
 
-- Takes events only, from one or more aggregates; it never takes a command or a fact
-- Keeps its own stream, keyed by the correlation ID, and records its own events there
-- Sends commands and facts under ids derived from what caused them, one turn at a time per instance, so a turn run again after a crash sends none twice
-- A refusal of a command it sent comes back to its refusal callback, which answers as it does for an event
-- Compensation is the sender's decision, sent as facts, which are never refused
-- Handles complex multi-step processes, and rules that span streams (a unique username)
-- Used sparingly—adds complexity
+- Policies feed it with facts; it records events; policies that follow its stream send
+- It sends nothing itself, and is no separate kind of component
+- The decision is saved before anything is sent, so a policy run again after a crash sends the same messages under the same ids
+- A refused command comes back to the policy that sent it, which tells the aggregate with a fact
+- Compensation is sent as facts, which are never refused
+- Used sparingly: each one adds events and policies
 
-[Learn more →](/components/process-manager)
+[Learn more →](/components/integration-aggregate)
 
 ---
 
@@ -351,7 +351,7 @@ Every event names its direct cause (the command, fact or event that produced it)
 | **Projection** | Read-optimized view derived from events. Eventually consistent. |
 | **Projector** | Component that builds projections from event streams. |
 | **Policy** | Stateless translator from events of any number of source aggregates to commands and facts for the aggregates its `sends` lists; a refused command comes back to its refusal callback, which answers with outputs (a compensation fact to the source among them). |
-| **Process Manager** | Stateful workflow coordinator across multiple aggregates: it takes events only, records its own events on its own stream (keyed by correlation ID), and sends commands and facts. |
+| **Integration Aggregate** | An ordinary aggregate that joins several others: policies feed it with facts, it records events, and policies that follow it send commands and facts. |
 | **Snapshot** | Cached aggregate state for replay optimization. |
 | **Correlation ID** | Identifier linking related events across aggregates. |
 | **Causation** | The direct cause every event names: the command, fact or event that produced it. |

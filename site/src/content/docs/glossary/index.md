@@ -13,9 +13,9 @@ This glossary defines key terms used throughout the Angzarr documentation, organ
 | Term | Abbr | Description |
 |------|------|-------------|
 | [Aggregate](/glossary/aggregate) | agg | Domain logic. Commands in, events out. Single aggregate source of truth. |
-| [Policy](/glossary/policy) | - | Bridge between aggregates. Events from one or more aggregates, commands and facts to one. Stateless. |
+| [Policy](/glossary/policy) | - | Bridge between aggregates. Events from one aggregate, commands and facts to others. Stateless. |
+| [Integration Aggregate](/glossary/integration-aggregate) | - | An aggregate that joins several others. Policies feed it with facts, and policies that follow it send. |
 | [Projector](/glossary/projector) | prj | Read model builder. Events in, external output. |
-| [Process Manager](/glossary/process-manager) | pmg | Multi-aggregate orchestrator. Stateful correlation via correlation ID. |
 | [Coordinator](/glossary/coordinator) | - | Angzarr sidecar handling infrastructure concerns. |
 
 ## DDD & Angzarr Mapping
@@ -103,7 +103,7 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 | **Request to change** | - | Command | Command | Imperative, can be rejected |
 | **Record of change** | Domain Event | Event | Event | Past tense, immutable, persisted |
 | **Cross-aggregate translation** | Anti-Corruption Layer | Saga / Policy | Policy | Angzarr policy = ACL when crossing BC boundaries; internal coordination otherwise |
-| **Stateful workflow** | - | Saga / Process Manager | Process Manager | Angzarr distinguishes: PM has state, correlation ID as root |
+| **Stateful workflow** | - | Saga / Process Manager | [Integration Aggregate](/glossary/integration-aggregate) | No separate kind: an aggregate that policies feed and follow |
 | **Read model** | - | Projection / Read Model | Projection | Query-optimized view built from events |
 | **Read model builder** | - | Projector / Denormalizer | Projector | Angzarr: events in, external output |
 
@@ -142,7 +142,7 @@ An angzarr aggregate is DDD's aggregate type, **not** a bounded context: a bound
 | **Cross-context calls** | Avoid synchronous | Avoid synchronous | Supported but discouraged; indicates boundary debt |
 | **Aggregate size** | "Just big enough" | Small, enforce one invariant | Decision-containing; can be larger if cohesive |
 | **Domain events** | Stay in context | May cross contexts | Never leave the system raw: a projector's (or other event reader's) business code maps them to the system's own versioned integration events, each carrying state plus a version, over whatever transport it chooses (CloudEvents is one). Inside angzarr, aggregates talk through policies |
-| **Correlation** | N/A | Correlation ID | Correlation ID + PM uses it as aggregate root |
+| **Correlation** | N/A | Correlation ID | Correlation ID; an integration aggregate may use it as its root |
 
 ### Translation Guide
 
@@ -154,7 +154,7 @@ When reading DDD literature:
 - **"Anti-Corruption Layer"** → policy that crosses bounded context boundaries (vs. internal coordination policy)
 
 When reading CQRS/ES articles:
-- **"Saga"** → could be an Angzarr Policy (stateless) or Process Manager (stateful)—check if it has state
+- **"Saga"** → could be an Angzarr Policy (stateless) or an integration aggregate with its policies (stateful)—check if it has state
 - **"Projection"** → Angzarr Projection (the data) built by a Projector (the component)
 - **"Event Stream"** → Angzarr EventBook
 

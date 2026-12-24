@@ -217,9 +217,9 @@ Scale by adding coordinator instances. The event store becomes the bottleneck at
 
 ---
 
-## Process Managers and Correlation IDs
+## Integration Aggregates and Correlation IDs
 
-When workflows span multiple aggregates, **correlation IDs become aggregate roots** in process managers. The PM keeps its own stream—its root is the correlation ID identifying the cross-aggregate process.
+When work spans several aggregates, an [integration aggregate](/components/integration-aggregate) records how far it has come. Its root may be the **correlation ID** of that work.
 
 ```mermaid
 flowchart LR
@@ -227,23 +227,19 @@ flowchart LR
         o1["OrderCreated<br/>correlation: abc-123"]
     end
 
-    subgraph pm["Process Manager"]
-        pm1["PM State<br/>root: abc-123"]
+    subgraph integration["Integration Aggregate"]
+        i1["Its state<br/>root: abc-123"]
     end
 
     subgraph fulfillment["Fulfillment Aggregate"]
         f1["FulfillmentRequested<br/>correlation: abc-123"]
     end
 
-    o1 --> pm1
-    pm1 --> f1
+    o1 -->|policy| i1
+    i1 -->|policy| f1
 ```
 
-The correlation ID (`abc-123`) flows through all events in the workflow. The PM:
-
-1. Handles events from several aggregates, keyed by correlation ID
-2. Maintains its own event-sourced state (keyed by correlation ID)
-3. Records each step as its own event, and sends the next commands and facts to other aggregates, preserving the correlation ID
+The correlation ID (`abc-123`) is on every event of the work. Policies feed the aggregate with facts, it records each step as its own event, and policies that follow it send the next commands and facts.
 
 ### Commands vs Facts
 
@@ -273,14 +269,14 @@ This enables complex orchestration patterns:
 
 | Pattern | Description |
 |---------|-------------|
-| **Policy** | Stateless translation between aggregates (no PM needed) |
+| **Policy** | Stateless translation between aggregates (no state needed) |
 | **Choreography** | Aggregates react to events independently |
-| **Orchestration** | PM coordinates sequence, handles failures |
+| **Orchestration** | An integration aggregate decides each step; policies send |
 
-PMs scale the same way as aggregates—each correlation ID is independent. A PM instance can handle any correlation ID; the event store partitions by root.
+It scales as any aggregate does: each root is independent.
 
 :::note
-Policies are stateless translators. When you need to correlate events across multiple aggregates or maintain workflow state, use a process manager. The correlation ID is your aggregate root.
+Policies are stateless translators. When you need to keep the state of work across several aggregates, use an integration aggregate.
 :::
 
 ---

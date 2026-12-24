@@ -34,6 +34,5 @@ ANGZARR_SUBSCRIPTIONS="order:OrderCreated,OrderCompleted;inventory"
 
 | Component | Typical Target |
 |-----------|---------------|
-| Policy | One or more aggregates, specific events |
-| Process Manager | Multiple aggregates |
+| Policy | One aggregate, specific events |
 | Projector | Single aggregate, all or specific events |

@@ -175,30 +175,6 @@ for cmd in response.commands:
 
 ---
 
-## Debugging Process Managers
-
-For stateful process managers, fetch both the PM's own event stream and the domain events it received:
-
-```python title="illustrative - PM debugging"
-# Fetch PM's state (its own events keyed by correlation_id)
-pm_events = query_client.get_event_book(
-    EventQuery(cover=Cover(aggregate="pm-hand-flow", root=correlation_id))
-)
-
-# Fetch domain events the PM received
-aggregate_events = query_client.get_event_book(aggregate_query)
-
-# Replay through PM
-request = SpeculatePMRequest(
-    pm_events=pm_events.pages,
-    aggregate_events=aggregate_events.pages,
-)
-
-response = client.process_manager(request)
-```
-
----
-
 ## Cross-Aggregate Debugging
 
 For bugs that span multiple aggregates, replay the entire flow:
