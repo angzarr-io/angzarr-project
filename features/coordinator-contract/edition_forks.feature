@@ -49,8 +49,8 @@ Feature: Editions - forks of streams, and streams that are ended
     "What if" must not touch what is. The parent is the main history or
     another fork. A fork that made itself would hide a mistake in an address,
     so a message to a stream not forked in that edition is an error; a
-    handler's waits for the fork (BUS-STUCK-002). A fork holds the personal
-    data it inherits, so a shred reaches it too.
+    handler's waits for the fork (BUS-STUCK-002). A fork holds the
+    sensitive values it inherits, so a shred reaches it too.
 
   @editions
   @C-0628
@@ -137,7 +137,7 @@ Feature: Editions - forks of streams, and streams that are ended
 
     What is over must not begin again by accident; a new life is a new root.
     Without ending, nothing could say that a fork is finished. An ended stream
-    still records that a person's data in it was shredded. A message recorded
+    still records that sensitive values in it were shredded. A message recorded
     before the end is a repeat: AGG-REPEAT-001. A handler's message to a stream
     that is over: BUS-ORDER-003.
 

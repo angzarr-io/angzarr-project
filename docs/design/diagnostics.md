@@ -70,13 +70,14 @@ key (the status's name when it carries none), its args `cause.<arg>`
 the errors it listed still its own (decision 14.163; [handler-contract.md](handler-contract.md) §6). Every handler bug carries a diagnostic code and its args: its
 reason is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, with the handler's own
 code and args as its cause (flattened as in §5; a panic's cause is
-`ANGZARR_REASON_HANDLER_PANICKED`), and what escaped stays in the
+`ANGZARR_REASON_HANDLER_PANICKED`, its status UNAVAILABLE: logic that
+crashes is a transient, C-0786), and what escaped stays in the
 handler's log. A handler that fails with the language's unclassified
 error has no cause. In a language with only exceptions (Python), the
 client library exports a named unclassified exception for that
 (angzarr_client.UnclassifiedError): raising it is a bug with no cause,
 and any other exception is a panic, cause
-`ANGZARR_REASON_HANDLER_PANICKED` (decision 14.42; C-0965).
+`ANGZARR_REASON_HANDLER_PANICKED` (decision 14.42; C-0786).
 
 ## 4. The framework's reason keys
 

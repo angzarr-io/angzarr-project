@@ -238,7 +238,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   @C-1537
   Scenario Outline: Whoever asks for a purge, an end or a shred learns which handlers have heard, on every stream it wrote to
     Given "OrderSummary" and "ShipmentBooker" have handled every event of the orders "order-1", "order-2" and "order-3"
-    And order "order-1" is forked into edition "what-if", and orders "order-2" and "order-3" hold personal data of "Alice"
+    And order "order-1" is forked into edition "what-if", and orders "order-2" and "order-3" hold sensitive values of the subject "Alice"
     And the business process of "ShipmentBooker" is away
     When <request> is asked for, naming "OrderSummary" and "ShipmentBooker"
     Then it is done, and for each of <streams> the answer holds a result for "OrderSummary" and an error for "ShipmentBooker"
@@ -248,4 +248,4 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | request                                          | streams                                |
       | a purge of order "order-1"                       | order "order-1" and its fork "what-if" |
       | the end of the fork "what-if" of order "order-1" | the fork "what-if" of order "order-1"  |
-      | a shred of the personal data of "Alice"          | orders "order-2" and "order-3"         |
+      | a shred of the subject "Alice"                   | orders "order-2" and "order-3"         |

@@ -33,9 +33,10 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a bug in the aggregate also raises an alert
 
     The client still holds its message, so no letter is kept, but for a fact
-    that needs a value of a shredded person (Sealing). A bug will meet every
-    client, and a person must hear of it even if none of them says so.
-    Every failure is logged (AGG-RECORD-002). Damage to the store is alerted
+    that needs a sensitive value of a shredded subject (Sealing). Logic that
+    crashes or hangs has met a failure that may pass, not a bug. A bug will
+    meet every client, and a person must hear of it even if none of them says
+    so. Every failure is logged (AGG-RECORD-002). Damage to the store is alerted
     whoever finds it (C-1192). A handler's message: BUS-STUCK-002 and -003.
 
   @C-1069
@@ -93,7 +94,6 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | message                       | fails                                                                   | reason                                                                                                              |
       | an AddItem command            | fails with an error it gave no code, "connection reset"                 | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, with no cause                                                               |
       | a RecordShipmentDispatch fact | fails with an error it gave no code, "connection reset"                 | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, with no cause                                                               |
-      | an AddItem command            | panics with "index out of bounds"                                       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause "ANGZARR_REASON_HANDLER_PANICKED"                                     |
       | an AddItem command            | fails with its own code LEDGER_OFFLINE and arg ledger "main"            | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause "LEDGER_OFFLINE" and cause.ledger "main"                              |
       | a RecordShipmentDispatch fact | fails with its own code LEDGER_OFFLINE and arg ledger "main"            | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause "LEDGER_OFFLINE" and cause.ledger "main"                              |
       | an AddItem command            | answers INVALID_ARGUMENT with its own code ITEM_REJECTED and arg item "apple" | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, cause "ITEM_REJECTED", cause.item "apple" and cause.status "INVALID_ARGUMENT" |
@@ -113,6 +113,8 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | the business process of "order" cannot be reached                                | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                |
       | the business process of "order" cannot be reached                                | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                |
       | business logic fails, saying that it may pass, with its own code LEDGER_OFFLINE  | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "LEDGER_OFFLINE" |
+      | business logic crashes on the message, though its process lives                  | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" |
+      | business logic hangs, past the time the host allows it                           | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                |
       | the upcaster of "order" cannot be reached                                        | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming "order"               |
       | "order" has as many calls waiting as it has room for                             | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_BUSY, naming "order"            |
       | "order" has stopped                                                              | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED, naming "order"         |

@@ -153,7 +153,8 @@ its args `cause.<arg>`, and `cause.status` the original status's name
 ### 8.2 `ANGZARR_REASON_HANDLER_PANICKED`
 
 A handler panicked. Travels only as
-ANGZARR_REASON_UNHANDLED_HANDLER_ERROR's cause.
+ANGZARR_REASON_UNHANDLED_HANDLER_ERROR's cause, under UNAVAILABLE: a
+transient, tried again (C-0786).
 
 ### 8.3 `ANGZARR_REASON_FOLD_FAILED`
 
