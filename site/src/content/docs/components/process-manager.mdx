@@ -139,7 +139,7 @@ Process managers use the **correlation ID** as their stream's root:
 ```protobuf file=proto/io/angzarr/v1/types.proto region=cover
 ```
 
-A PM instance's stream is the PM's aggregate, the triggering event's edition, and the triggering event's correlation ID as root, unchanged. All events in a workflow share the same correlation ID, so every event of the workflow reaches the same instance, allowing the PM to:
+A PM instance's stream is the PM's aggregate and the triggering event's correlation ID as root, unchanged. All events in a workflow share the same correlation ID, so every event of the workflow reaches the same instance, allowing the PM to:
 - Hear what happened in several aggregates, from their events
 - Maintain workflow state across them
 - Track progress through the state machine
@@ -170,7 +170,7 @@ def on_hand_complete(event: HandComplete, state: WorkflowState):
     ]
 ```
 
-The coordinator stamps each output as a policy's: the destination aggregate named by its type's declaration, the trigger's edition, a derived id, the trigger's correlation, and the event that caused it. A re-run therefore sends the same ids, and each destination answers the repeat as a duplicate. An output whose type the PM's `sends` does not list is a bug (`INTERNAL`, `ANGZARR_REASON_UNDECLARED_OUTPUT`): nothing is appended, nothing is sent, and the book is dead-lettered and alerted.
+The coordinator stamps each output as a policy's: the destination aggregate named by its type's declaration, a derived id, the trigger's correlation, and the event that caused it. A re-run therefore sends the same ids, and each destination answers the repeat as a duplicate. An output whose type the PM's `sends` does not list is a bug (`INTERNAL`, `ANGZARR_REASON_UNDECLARED_OUTPUT`): nothing is appended, nothing is sent, and the book is dead-lettered and alerted.
 
 ---
 
