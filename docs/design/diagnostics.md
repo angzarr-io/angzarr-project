@@ -190,8 +190,8 @@ The rows, in full:
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried by itself, and
-  dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. A message outbox's entry is kept as `undecodable`,
-  cleared from the outbox, its replay refused
+  dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. A
+  message outbox's entry is kept as `undecodable`, its replay refused
   ([dead-letters.md](dead-letters.md) §1, §2 and §7; decision 14.160).
 - **What a letter leaves visible**: an event handler reports how many letters
   it has that are not processed, a sent command's or fact's among them. An
@@ -216,14 +216,12 @@ answered or reported instead, each by decision:
   commits is reported to the caller beside the others' results, UNAVAILABLE
   ANGZARR_REASON_SYNC_PROJECTION_FAILED, and the caller may retry; the key is never a dead letter's reason
   (decision 14.105);
-- a publish of committed events that fails is retried a bounded number
-  of times, then reported (an error log and the metric
-  `angzarr.publish_failed`), never dead-lettered: the events are in the
-  store (decision 14.158;
+- a broker that is away is reported at each failed try (an alert, an error log
+  and the metric `angzarr.publish_failed`), never dead-lettered: the events are
+  in the store (decision 14.158;
   [cross-process-delivery.md](cross-process-delivery.md) §3);
-- the bus's own failures (a store read, a position written, a letter
-  kept) are retried in place, never counted as the handler's
-  ([bus-interface.md](bus-interface.md) §2.2);
+- a store that is away has the bus wait, and is never counted as the
+  handler's failure ([bus-interface.md](bus-interface.md) §2.2);
 - the keys [dead-letters.md](dead-letters.md) §5 lists are never a dead
   letter's reason.
 

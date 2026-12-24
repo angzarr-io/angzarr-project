@@ -179,15 +179,15 @@ watch those react, and may take steps angzarr does not (page someone,
 restart or replace a service). Monitoring them is part of running
 angzarr.
 
-A command or fact its destination rejects because the message itself is bad,
-as malformed (INVALID_ARGUMENT), as one no handler takes (INTERNAL
+A command or fact its destination rejects because the message itself is bad, as
+malformed (INVALID_ARGUMENT), as one no handler takes (INTERNAL
 ANGZARR_REASON_UNKNOWN_COMMAND_TYPE or ANGZARR_REASON_NO_FACT_HANDLER, a fact
 with no payload included) or as one whose payload does not decode (DATA_LOSS
-ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is never dead-lettered
-itself, and never sent again: the same bytes would fail the same way. The
-handler that sent it produced bad output: its step fails as the handler's bug,
-and its trigger is dead-lettered as rejected_events with the destination's
-reason and alerted (C-0992, C-1167).
+ANGZARR_REASON_PAYLOAD_UNDECODABLE, decision 14.160), is not tried again: the
+same bytes would fail the same way. The handler that sent it produced bad
+output: sent directly, its step fails as the handler's bug, and its trigger is
+dead-lettered as rejected_events with the destination's reason (C-0992,
+C-1167); through a message outbox, the letter holds the message (C-1168).
 
 Whose failure an output's is decides what its sender does. The sender's
 own failures: a status of the caller's

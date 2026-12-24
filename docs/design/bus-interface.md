@@ -1,6 +1,16 @@
 # The bus interface: subscriptions served from a stream store
 
-**Status:** the owner's design; §14 to §16 are the transport layer's; §2.3 is decision 14.159 (the owner's ruling, 2026-12-14), its admin service decision 14.162; §6's failure setting, and §6.1's suspension, are decision 14.163; §2.1's rejoin of a dead serve, §2.3's surface beside the runtime's readiness and §6.1's operational state are decision 14.164; §6's halt that clears itself is decision 14.165, the halt read from the park marks alone decision 14.176; the catch-up on an arriving event (§16.4), no catch-up at a start, and §2.3 without BEHIND are decision 14.166; §5's composition, direct or through a message outbox, is decision 14.194; no giving up by default (§2.2, §6), decision 14.195; an event waiting until it is handled (§6), decision 14.197; one way of running, the bus and its transports, and §8's attachments, decision 14.198; the waiting mark, the start and the normal stop, decision 14.199; a subscription live only (§8, §16.10), decision 14.202; §6.1's RPCs and §16.10's republish RPC are decision 14.167 ([admin.md](admin.md)). §3's park mark, §6's PARK held in the position store and its dropped events, and the park of a failure found while a message outbox sends are decision 14.168 ([event-receivers.md](event-receivers.md), the coordinator every event receiver shares). The trait is `angzarr_bus::Bus` in angzarr core's `crates/angzarr-bus`, its conformance suite `angzarr_bus::contract` (feature `contract`); the first implementation is angzarr-embedded's `Bus`. The distributed coordinator's implementation is §9's sketch, not built. The handler contracts it serves are unchanged: `ProjectorService.Project` (docs/design/projectors.md) and `PolicyService.React`/`HandleRefusal` (docs/design/policies.md).
+**Status:** the owner's design. What a handler is given and in what order,
+what follows a failure, and what a stop and a start do are the rules
+`@BUS-FEED`, `@BUS-ORDER`, `@BUS-STUCK`, `@BUS-RUN` and `@BUS-CALL` in
+`features/coordinator-contract`; this document does not repeat them. It holds
+the interface and what the rules ask of it. The trait is `angzarr_bus::Bus` in
+angzarr core's `crates/angzarr-bus`, its conformance suite
+`angzarr_bus::contract` (feature `contract`); the first implementation is
+angzarr-embedded's `Bus`. The distributed coordinator's is §9. The handler
+contracts it serves are `ProjectorService.Project`
+([projectors.md](projectors.md)) and `PolicyService.React`/`HandleRefusal`
+([policies.md](policies.md)).
 
 A bus serves **subscriptions**: each is a named handler, the streams it reads,
 and how much of them it may have in flight. The bus reads every owed event
@@ -11,7 +21,7 @@ for each other: an application written against the trait runs on either, and
 its host picks which, and what wraps it, by composition (§8).
 
 What this document fixes, for every implementation: the two handler kinds
-(§1), the subscription (§2) and its readiness (§2.3), positions (§3), delivery
+(§1), the subscription (§2) and what it reports (§2.3), positions (§3), delivery
 (§4), the taking of a handler's outputs (§5), failures (§6), purged streams
 (§7), and what a host attaches and wraps (§8).
 
@@ -80,7 +90,7 @@ pub trait Bus {
 pub fn stop() -> (StopHandle, Stop);        // StopHandle::fire(); cloneable, any task
 pub enum Report<'a> {                       // made as each delivery settles
     Handled { subscription: &'a str, stream: &'a Cover, sequence: u64 },
-    Failed(&'a Failed),                     // // with what became of it: held, or dead-lettered
+    Failed(&'a Failed),                     // with its letter
 }
 pub struct Served { /* the totals: handled, and every Failed, in the order reported */ }
 
@@ -112,31 +122,26 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   settlements back (§14); `Hub` is the one generic bus over any transport,
   its handlers reached through a `Dispatch` (the kernel in
   angzarr-embedded, the component clients in a coordinator).
-- **The bus decides; a transport moves events** (decision 14.198). The
-  bus decides who wants an event, holds the positions and each stream's
-  order, drops repeats, fills gaps from the store, holds, pauses and
-  retries, and says how much runs at once. A transport is the bus's
-  driver: it connects, reads and writes bytes (their serialization
-  included), and hands the bus what it carried. It is answered one of two
-  things for each event, and decides nothing:
+- **The bus decides; a transport moves events** (decision 14.198). The bus
+  decides who wants an event, holds the positions and each stream's order,
+  drops repeats, fills gaps from the store, tries again and leaves letters, and
+  says how much runs at once. A transport is the bus's driver: it connects,
+  reads and writes bytes (their serialization included), and hands the bus what
+  it carried. It is answered one of two things for each event, and decides
+  nothing:
 
   ```text
-  done           the bus has taken the event and is responsible for it:
-                 the position is past it, or its stream's waiting mark is
-                 saved (event-receivers.md §1.2).
-  again later    the bus could take no responsibility for it, chiefly
-                 because the handler's store cannot be written: carry it
-                 again after the delay given.
+  done           the bus is responsible for it: the position is past it, a
+                 letter for its stream is saved, or the handler is suspended
+                 there.
+  again later    anything else, a stop included: carry it again after the
+                 delay given.
   ```
 
-  An event arriving for a stream whose step is running is answered after that
-  step: done if the position passed it or the waiting mark still stands, and
-  otherwise once it has been handled itself. So a stream that is stuck keeps
-  nothing unanswered at the transport, and blocks no other stream there. The
-  bus takes an event off its transport as it comes, never letting a busy
-  handler slow the transport: per handler it keeps one entry per stream with
-  work, the highest sequence it has heard of, and reads the rest from the
-  store.
+  BUS-FEED-003 is the rule. The bus takes an event off its transport as it
+  comes, never letting a busy handler slow the transport: per handler it keeps
+  one entry per stream with work, the highest sequence it has heard of, and
+  reads the rest from the store.
 - **Serving** has one end: the caller's `stop` (or an error the bus cannot
   go on after: a subscription that cannot be opened, a transport that
   fails), and nothing else, in particular no "idle" moment. §2.1 states what
@@ -195,7 +200,7 @@ handling up to it. A transport that needs a caught-up moment of its own
    dropping its pending `Feed::next`, which a feed must allow (cancel-safe):
    a delivery it was about to return is delivered again by the next feed.
 2. *Settle what is in flight.* Every call in progress finishes: the handler
-   answers, the hub writes the position, or the waiting mark, and only then
+   answers, the hub writes the position, or the letter, and only then
    answers the transport, so what a close later requeues is exactly what was
    not recorded. This is where the brokers differ and the contract is the
    strictest of them: a RabbitMQ channel closed with deliveries unacknowledged
@@ -213,41 +218,20 @@ handling up to it. A transport that needs a caught-up moment of its own
    drain, SQS has nothing to release.
 4. *Return the totals.*
 
-**A normal stop of the runtime** (BUS-RUN-002). The host gives a time, and
-zero is allowed. In this order:
-
-1. No more calls from outside are taken; the event handlers' own commands
-   and facts still are.
-2. The event handlers go on with what is queued, and with what that causes,
-   until nothing is left or the time is up. A held stream is tried again
-   on its usual delay.
-3. Then each step still running is cut off, the handlers stop, and the aggregates
-   after them. Last, every stream still waiting its turn, an event
-   committed meanwhile included, is given the waiting mark "unfinished"
-   (event-receivers.md §1.2), before the stores close: the next start
-   carries on with it. A transport is answered "done" for such an event
-   only after the mark is saved.
-4. The host is told what is left, and warned: each handler, each of its
-   streams waiting, from which position to which head, why if it was held,
-   and whether its mark could be saved. An unsaved one is lost to the
-   start, and waits for the stream's next event or an operator's
-   catch-up.
-
-A crash is no stop: what was queued and had not failed has no mark. It is
-handled at its stream's next event, or when an operator asks for a catch-up
-(§16.4): an accepted cost, in exchange for writing nothing in normal running.
-A purged or ended stream has no next event: §7 says what that asks of an
-operator.
+**An orderly stop, a crash and a start** are BUS-RUN-001, -002 and -004. The
+names of the streams that an orderly stop leaves are saved by each handler's
+coordinator in one write, the stop record, behind an interface of its own whose
+first implementation is a table in the handler's operational store. A handler
+fed by a broker needs none. Ordinary work writes nothing for a start.
 
 A stop fired before the serve begins delivers nothing: every transport returns
-at once (a pull transport opens no feed). **Dropping the future is a crash,
-not a stop**: nothing is drained or closed; the next serve is handed again
-what the transport never settled, carries on with the streams left marked
-(event-receivers.md §1.2), and catches any other stream up from its stored
+at once (a pull transport opens no feed). **Dropping the future is a crash, not
+a stop**: nothing is drained or closed; the next serve is handed again what the
+transport never settled, and catches any other stream up from its stored
 position when an event of it arrives (§16.4). An error the bus cannot go on
 after (a subscription that cannot be opened, a transport that fails) ends the
-serve at once with nothing drained, the same crash. A store that fails inside
-a delivery is not one: §2.2.
+serve at once with nothing drained, the same crash. A store that fails inside a
+delivery is not one: §2.2.
 
 **A dead serve rejoins** (decision 14.164; [health.md](health.md) §6). A serve
 the bus ended on a failure is started again by the runtime that started it
@@ -259,10 +243,8 @@ the process. Meanwhile the handlers it served report DISCONNECTED (§2.3), and
 the runtime's readiness stays SERVING: the broker coming
 back mends it, not a drain. Each failure is reported to the host's `report`,
 logged and counted (`angzarr.serve_failed`), never discarded, and once the few
-quick tries are spent each one raises an alert (C-1523). The rejoined
-serve goes on with the streams left marked (event-receivers.md §1.2) and looks
-for nothing else: any other stream is caught up from its stored position when
-an event of it arrives (§16.4), as on any serve.
+quick tries are spent each one raises an alert (C-1523). The rejoined serve
+goes on with the streams noted in memory and looks for nothing else.
 
 **No new delivery while the store is unwritable.** While the runtime's
 `RUNTIME_CONDITION_UNWRITABLE` holds ([health.md](health.md) §4), every serve
@@ -273,211 +255,60 @@ condition clears.
 **Reports.** `report` is called as each delivery settles, one call at a time
 from whichever task settled it, never batched and never at a quiet moment:
 `Handled` once the position is recorded (so a callback that fires the
-`StopHandle` leaves it durable), `Failed` with what became of it (held, or
-dead-lettered: §6). The totals returned are the sum of what was reported, in
-the order it was. A broker has no "batch ended" event to give a bus, so none
-is invented.
+`StopHandle` leaves it durable), `Failed` with its letter (§6). The totals
+returned are the sum of what was reported, in the order it was. A broker has no
+"batch ended" event to give a bus, so none is invented.
 
-### 2.2 Retries: the broker's, and the bus's own
+### 2.2 Tries: the bus's own, never the broker's
 
-**The bus never turns its own problems into broker redeliveries.** A read of
-the authoritative store that fails (the gap fill, a recovery: in a remote
-setup the `GetEvents` call; a reference's resolution; a position read or
-written; a letter kept) is not the handler's failure, and a broker that
-redelivers for it counts an attempt against a delivery limit
-(`MaxDeliver`, `delivery-limit`, `maxReceiveCount`) for an event no handler
-failed. So the hub retries it in place with a backoff (`Patience`: 100 ms,
-doubling to 5 s), the delivery staying unsettled, and a recovery that failed
-starts again from the sequence it failed at. Deliveries waiting for their
-stream's turn stay unsettled too, as many as the transport's credit lets
-arrive (prefetch, `MaxAckPending`, `max.poll.records`, the receive batch);
-none is handed back to make room.
+**A handler's failure is the bus's to try again** (BUS-STUCK-002): a few tries
+in quick succession, the count and the pauses the host's, one setting for the
+application, three tries by default `[proposed]`. Then the letter is saved and
+the transport is told "done", so no broker's redelivery count, delay or
+dead-letter mechanism takes part. A broker is given no limit of its own.
 
-**The bound.** What the hub may wait is what the broker allows an
-unsettled delivery, which the transport declares (`Transport::ack_wait`):
+**What every event needs is away**: the store it is read from, the handler's
+own store, its key store or its business logic, or, for what sends to a broker,
+the broker. No turn begins, no letter is written, and a transport is told
+"again later". The connection is tried again until it succeeds, with an alert
+at each failed try after a few quick ones, on one curve: 1 s at first,
+multiplied by 1.6, at most 120 s, a fifth of each taken off at random, the
+host's to override. The noted streams wait in memory and go on when it is back.
 
-| Broker | The bound | Default |
-|---|---|---|
-| JetStream | `AckWait`: a message not acked within it is redelivered ([acknowledgment](https://docs.nats.io/learn/jetstream/acknowledgment)) | 30 s |
-| SQS | the visibility timeout: the message is visible to others again after it ([visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)) | 30 s, at most 12 h |
-| RabbitMQ | the consumer's delivery acknowledgement timeout: the channel is closed past it ([consumers](https://www.rabbitmq.com/docs/consumers)) | 30 min |
-| Kafka | none per message: the consumer's `max.poll.interval.ms` between polls | `None` here |
-| in-process store | none | `None` |
+**A predecessor the authoritative store lacks is a loss**, not a delay
+(§15.5): a read that fails is the store being away; a read that answers "none"
+is the miss.
 
-The hub's retries of a stream add up to at most half the declared wait
-(`Patience::share`, the other half left for the handler and the settlement
-that follow the fill). Past it, or on the serve's stop, the stream's waiting
-mark is saved (the failure's code; at a stop, "unfinished"), its waiting
-deliveries are answered "done", and the failure is reported: the bus goes on
-trying from the store by itself. Only if the mark cannot be saved are they
-answered "again later", with the retry policy's first delay: the broker would
-redeliver anyway, so the attempt it counts is the one cost accepted. A
-transport that declares no wait is retried until the serve is stopped. A long
-gap ties up prefetch slots while it is filled; that is the accepted cost of
-not nacking.
+### 2.3 What a handler reports
 
-**A predecessor the authoritative store lacks is a loss**, not a delay: the
-fill stops at it and the stream is held (§15.5), with no grace period. Only a
-read that fails is retried in place; a read that answers "none" is the miss.
-
-**A handler's failure is the bus's to retry, never the transport's**
-(decisions 14.195 and 14.198). The transport has been answered "done": the
-stream's waiting mark is saved, and the bus tries the step again itself,
-from the store. The delays are one curve, the same wherever the runtime
-waits for something to mend: 1 s at first, multiplied by 1.6, at most
-120 s, a fifth of each taken off at random, the host's to override. There
-is no limit on how long: a failure worth retrying is one something outside
-may mend, and giving up is losing an event. The alerts are
-BUS-STUCK-003's.
-
-### 2.3 Degraded, undelivered, halted, suspended, disconnected
-
-Decisions 14.159, 14.161, 14.166 and 14.203. A host needs more than "serving": a
-projector with one stream stopped at a failure serves a read model that is
-current but incomplete, and must not look healthy. So every event handler (a
-projector, a policy, a process manager, a reactor) reports a readiness of its
-own: the set of the conditions that hold for it, each independent of the
-others.
+Every event handler (a projector, a policy, a process manager, a reactor)
+reports, the same in every configuration:
 
 ```text
-  DEGRADED     at least one letter it failed on as the receiver is
-               unreplayed; or one of its streams is held (below); or a
-               message it sent waits in a message outbox after a failed
-               attempt (§5).
-  UNDELIVERED  at least one letter for a command or fact it sent, which
-               its destination did not take, is unreplayed.
-  HALTED       the handler is halted (§6), every stream of it stopped
-               while its park marks call for the halt; never alone:
-               DEGRADED beside it.
-  SUSPENDED    an operator suspended it at a stream or a whole aggregate
-               it reads (§6.1), until that suspension's explicit resume;
-               no failure, so it adds no DEGRADED, and it is reported
-               beside HALTED when both hold.
-  DISCONNECTED the connection its events come over, to its source's
-               coordinator or to a broker, is down (§16.10): it is
-               handed nothing new until it is connected again.
+  letters       how many letters it has that are not yet processed.
+  SUSPENDED     an operator suspended it at a stream or a whole aggregate
+                (§6.1), until that suspension's explicit resume. It names
+                them (`suspended_streams`, `suspended_aggregates`).
+  DISCONNECTED  the connection its events come over, to its source's
+                coordinator or to a broker, is down (§16.10), whether the
+                runtime is still trying or has stopped on a refused
+                credential. It clears by connecting alone.
 ```
 
-**An empty set is no condition**: nothing held, no unreplayed letter.
-No condition hides another: a handler holding a stream and a letter it
-failed on reports DEGRADED once, with both. **No condition says a
-handler is caught up** (decision 14.166). Whether a stream of its
-sources has events past its position is known only by asking the store,
-and a readiness is read by probes that must stay constant-cost and never
-consult the read service; the coordinator answers it when asked
-([readiness-admin.md](readiness-admin.md) §5), and a host that wants
-the guarantee runs that diagnostic, or a triggered catch-up (§6 there),
-itself.
+- **None of them makes a handler, or the process, "not ready"** `[proposed]`:
+  one handler's trouble never stops the runtime's commands. A letter alerts
+  when it is saved; that is how an operator hears of it.
+- **Nothing says that a handler is behind** (decision 14.166). That is known
+  only by asking the store, and readiness is read by probes that must stay
+  constant-cost. An operator asks for it
+  ([readiness-admin.md](readiness-admin.md) §5).
+- **An aggregate reports none.** A refusal is an answer, and a command's
+  failure is its caller's, or the letter of the handler that sent it.
 
-**The same in every configuration.** Whatever carries a handler's events
-to it (§8), it reports the same conditions for the same state.
-
-**Its letters as receiver: DEGRADED.** A letter counts against the
-handler that failed on it: a rejected_events or rejected_refusal letter,
-by its source_component (dead-letters.md §2). It counts from the moment it
-is kept, a letter written while it catches a stream up included, and
-stops counting once a replay of it is recorded APPLIED or
-DUPLICATE, or DeleteDeadLetter removes it (dlq-admin.md §4 and §5); a
-replay PENDING or FAILED leaves it counting. Replaying or deleting every
-one clears DEGRADED.
-
-**Its letters as sender: UNDELIVERED.** A command or fact an event handler
-sent that was given up at the host's time limit, or a command to a stream that
-is over, is dead-lettered as rejected_command or rejected_fact, and that
-letter is the sender's: it counts against `Produced.component`, the name its
-page's `produced` provenance records, whatever the letter's source_component.
-It counts and clears as a receiver's letter does. A client's command (`client`
-provenance) counts against no component. An entry of a message outbox whose
-bytes do not decode is dead-lettered as `undecodable`, and that letter is the
-sender's too: it counts against `undecodable.component`, the producing
-handler, until it is deleted, since its replay is refused (dead-letters.md §7
-and §8; decision 14.160).
-
-**Held streams.** A stream that carries a waiting mark with a failure's code
-([event-receivers.md](event-receivers.md) §1.2) is held: a step that may yet
-succeed and is being tried again (§2.2), a message its destination has not
-taken (§5), a missing sequence (§16.4), a stream parked under the failure
-setting's PARK (§6). **A held stream makes the handler DEGRADED**, whatever
-held it. Its readiness counts them all (`held_count`) and lists a sample of
-them (`held`), each with the failure's code, the aggregate it waits for, and
-whether letters park it, so a host tells a handler that is stuck from one that
-is busy, and an operator what waits for a person. Both are read from the
-waiting marks, whatever wrote them. One that is not parked is being tried
-again, or waits for its handler to go on (halted by another stream, or
-suspended). A stream marked "unfinished" has work owed and nothing wrong, so
-it is not held and is not named. DEGRADED's count is still its letters alone.
-A stream is held while its waiting mark has a code: the first step that moves
-its position without reaching the end of the stream turns the mark to
-"unfinished", and it is held no longer.
-
-- **A count and a sample, never the whole list** (decision 14.209). Nothing
-  bounds how many are held: since a message is sent until it is answered (§5),
-  one destination that is away can hold every stream that sends to it. So
-  `held` is at most 100 of them, parked ones first, because those wait for a
-  person; `held_count` says how many there are. The whole list is asked for by
-  pages, ReadinessAdminService.ListHeldStreams
-  ([readiness-admin.md](readiness-admin.md) §2).
-- **What it waits for** (decision 14.208). A stream held because an aggregate
-  has not taken the message the handler sent it names that aggregate
-  (`HeldStream.target_aggregate`), so an operator sees which destination to
-  mend. Unset when the failure is the handler's own.
-- **OPEN:** what the list shows for a message waiting in a message outbox
-  (§5). It makes the handler DEGRADED and leaves no waiting mark on a source
-  stream, since the position has passed its trigger, so `held` may be empty
-  beside DEGRADED.
-
-**Halted: HALTED** (decision 14.163). A handler halted under the failure
-setting's HALT, or because more of its streams are parked than its park bound
-(§6), reports HALTED beside DEGRADED. The stream whose failure halted it and
-every parked stream are held streams; HALTED says every other stream waits
-too. A host tells a halted handler from one with parked streams by HALTED
-alone. It is read from the park marks when readiness is asked, and clears once
-they no longer call for it (under HALT none left, under PARK no more than the
-park bound): a halt clears itself, and no operator resumes it (§6; decisions
-14.165 and 14.176).
-
-**Suspended: SUSPENDED** (decision 14.163). A handler an operator suspended
-(§6.1) reports SUSPENDED, and names what is suspended in `suspended_streams`
-(one Cover per stream) and `suspended_aggregates` (an aggregate suspended
-whole), never in its held streams: a suspension is commanded, not a failure,
-and takes no letter. A handler both halted and suspended reports HALTED and
-SUSPENDED.
-
-**Disconnected: DISCONNECTED** (decision 14.203). A handler fed by a broker, or
-in another process (§16.10), reports it from the moment its connection drops, or could not be made
-at its start, until it is connected, whether the runtime is still trying or
-has stopped on a refused credential. It is no failure of the handler's: it
-adds no DEGRADED, holds no stream and takes no letter, and it is reported
-beside any other condition that holds. It clears by connecting alone, which
-says nothing of what was committed meanwhile (§16.10).
-
-**Aggregates.** An aggregate reports no condition: a refusal is an
-answer, and a command's bug fails its caller, or, sent by an event
-handler, is that handler's undelivered letter. Its set is empty and its
-counts zero, whatever letters name it.
-
-**The surface.** grpc.health.v1 says whether to restart the runtime
-(liveness, `angzarr-liveness`) and whether to send it calls (readiness,
-`angzarr-readiness`, the runtime's own conditions, and the overall
-status `""`, NOT_SERVING when either is;
-[health.md](health.md); decision 14.164). No condition of a component
-touches either: a component that is serving reports SERVING
-(component-registration.md §8, child-protocol.md §2), whatever its
-conditions, HALTED included, so one halted handler never
-stops the runtime's commands. A halted handler is alerted, and kept as
-the gauge `angzarr.handler_halted` while it lasts ([health.md](health.md)
-§7), since no probe shows it. Beside it, each component has a second
-status of angzarr's own, core's `ComponentReadiness`
-(`io/angzarr/v1/types.proto`): its name and kind, its conditions
-(`repeated ReadinessCondition`), the count of its unreplayed letters as
-receiver, the count of its undelivered outputs as sender, and its held
-streams. The counts travel whatever the conditions. The runtime hands its
-host each component's `ComponentReadiness` the two ways a health service
-answers, now and woken at a change, as the hub's caught-up signal does
-(angzarr core's `angzarr_bus::CaughtUp`). Every runtime that reports
-readiness also provides ReadinessAdminService, which lists, gets and
-watches it, for the host to serve on a listener of its own
-([readiness-admin.md](readiness-admin.md); decision 14.162).
+The message is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`), beside
+grpc.health.v1 and apart from it ([health.md](health.md)). The runtime hands it
+to its host now and at each change, and the host may serve
+ReadinessAdminService with it ([readiness-admin.md](readiness-admin.md)).
 
 ## 3. Positions: one per stream
 
@@ -491,14 +322,10 @@ format of the coordinator's checkpoint (decision 14.68). A policy's position is
 written once its outputs are taken (§5), on condition that it is still the
 position the delivery read.
 
-Beside the position, the same record holds the stream's WAITING MARK, why the
-handler is not moving on it, if it is not (decision 14.199;
-[event-receivers.md](event-receivers.md) §1.2), and its PARK MARK: the dead
-letters that parked the stream, empty when it is not parked (decision 14.168;
-[event-receivers.md](event-receivers.md) §1 and §5). An event of a stream
-whose park mark names a letter is dropped, not handed, and an event below the
-position is already handled and dropped, before anything is handed: the bus
-never asks a handler whether it has seen an event.
+An event below the position is already handled and dropped, before anything is
+handed: the bus never asks a handler whether it has seen an event. Nothing else
+is kept of a stream but its letters: a failure leaves the position before the
+failed event, and a stream is behind for no other reason than its position.
 
 ## 4. Delivery
 
@@ -547,31 +374,32 @@ forms, the host's to compose, and everything else in the step is the same:
   a message        wrapped around the direct one. The bus has taken a
   outbox           message when it is saved in the step's one write; it
                    sends the saved ones afterwards, through the bus it
-                   wraps, until each is answered, and hands a refusal back
-                   as a step of its own.
+                   wraps, and hands a refusal back as a step of its own.
 ```
 
-- **Which a host needs.** Where one process holds the whole store, direct
-  loses no message a handler answers again: a crash, or a message still
-  waiting, runs the handler again, and what was delivered is dropped by its
-  id. A reactor is asked its verdict then, and loses what a SKIP does not
-  answer again: it must answer everything the applied effect owed, or be
-  composed with a message outbox ([reactors.md](reactors.md) §2). No runtime
-  is required to have an outbox. A handler that runs in two processes over one
-  store needs a message outbox ([process-managers.md](process-managers.md)
-  §2), and so does one that may not deliver an answer it would not give again
-  (policies.md §5, what may be left standing).
+- **Which a host needs.** Where one process holds the whole store, direct loses
+  no message a handler answers again: after a crash, or a letter, the handler
+  is asked again, and what was delivered is dropped by its id. A reactor is
+  asked its verdict then, and loses what a SKIP does not answer again: it must
+  answer everything the applied effect owed, or be composed with a message
+  outbox ([reactors.md](reactors.md) §2). No runtime is required to have an
+  outbox. A handler that runs in two processes over one store needs a message
+  outbox ([process-managers.md](process-managers.md) §2), and so does one that
+  may not deliver an answer it would not give again (policies.md §5, what may
+  be left standing).
 - **A message outbox lives in the handler's own event store**, in the same
   database, because its rows are part of the step's one write; the host
   passes it no storage. A store that keeps none is refused
   (ANGZARR_REASON_STORE_NO_OUTBOX) before anything runs.
 - **What it sends.** One message at a time to a destination stream, in the
-  order written; other destinations flow. A pending message whose sender
+  order written; other destinations flow. One that fails is tried a few times,
+  leaves a letter and stays unsent; the next message to that destination has
+  the unsent ones sent first (BUS-STUCK-001). A pending message whose sender
   this process does not run is left to the process that does, since only
-  there is the refusal callback. A start sends what it finds pending.
-- **Not to be confused with a publishing outbox** (§8), which saves which
-  streams have events a broker has not been sent. An event is already in
-  its store, so it needs no copy.
+  there is the refusal callback. A start sends what it finds pending without a
+  letter `[proposed]`.
+- **Only messages need one.** An event is already in its store, and is
+  published from there (§8).
 
 Either way the ids are derived ([policies.md](policies.md) §2), so a re-run, a redelivery or a
 re-sent entry lands nothing twice. A refusal answer's outputs
@@ -584,64 +412,39 @@ a handler never waits for itself.
 
 ## 6. Failures
 
-- **A projector's failure is classed by its status** (command-handling.md
-  §3; decision 14.41), as every framework retry loop's is: a retryable
-  bug ("UNAVAILABLE, DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED ...,
-  UNIMPLEMENTED and every other code", command-handling.md §3) is
-  retried with backoff and jitter for as long as the host lets it (§2.2),
-  then dead-lettered; a fatal bug ("INTERNAL, UNKNOWN, DATA_LOSS"), or a
-  status of the caller's class ("FAILED_PRECONDITION, NOT_FOUND,
-  ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED"), which from a
-  projector is its bug, is dead-lettered at once; its own
-  INVALID_ARGUMENT or ABORTED is remapped to INTERNAL
-  `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, a fatal bug, since only the
-  runtime answers those (decision 14.163). One attempt holds a short burst
-  of retries, a count the host sets (3 by default, 0 for none); after it
-  the event is held, its stream marked, and the step tried again on the
-  curve of §2.2, the handler's other streams going on. There is no limit by
-  default. Dead-lettered, its letter kept, the stream follows the
-  projector's failure setting (below): the letter is the record to replay.
-  A letter the store did not keep and an upcast that failed for a passing
-  cause hold the event the same way. Every failure is reported in
-  `Served`'s failures.
-- **A policy's failure is its router's.** In process the kernel's rules
-  hold unchanged (command-handling.md, policies.md §4): a policy's own
-  error, a retryable failure of its own past the host's time limit, an answer
-  `check_outputs` refuses, a malformed reaction, or an output its
-  destination rejects as the policy's own (a status of the caller's
-  class, `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`,
-  `ANGZARR_REASON_NO_FACT_HANDLER`, `ANGZARR_REASON_PAYLOAD_UNDECODABLE`,
-  `ANGZARR_REASON_NOT_ITS_STREAM`) is
-  the policy's failure: it is dead-lettered, and the failure setting
-  says what follows (below), as policies.md §4 and process-managers.md
-  §6 say. A command or fact its destination has not taken for a cause that
-  may pass is sent again until it is answered (decision 14.195; command-handling.md §3): sent directly, it
-  holds the event, the stream marked and the policy DEGRADED (§2.3); in a
-  message outbox, it holds later messages to that destination stream. A store failure holds
-  the position. Every failure is reported in `Served`'s failures.
-  Distributed: the same rules, by the policy coordinator.
-- **What follows** is BUS-STUCK-001's and -002's, the same for every event
-  handler. The write that keeps the letter writes the stream's park mark
-  (§3), naming the letter, at the position as the failure found it. Its later
-  events are dropped as they arrive, not queued: the store holds them. How the
-  stream is released is [event-receivers.md](event-receivers.md) §5.
-  - **A trigger that does not decode**
-    (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is a fatal failure like any
-    other (decision 14.197). The same bytes would fail again, so it is not retried by
-    itself; where they came with a broker's message, the store's copy is
-    read before the event is called undecodable. A build that reads them
-    and a replay clear it, or a person moves past it.
-  - Where a message outbox sends the outputs (§5), the position moved past
-    the trigger in the write that saved them. A failure found after that
-    write (an output its destination rejects, a target's bug, a refusal
-    callback's failure) leaves the source stream going on: its entry stays,
-    and only what follows it to the same target stream waits, until the
-    letter is replayed or deleted (C-1168, C-1108).
-- **What angzarr leaves to operations.** An alert, a letter, a held or
-  halted handler is an error for the systems and people that watch the
-  runtime (command-handling.md §3). angzarr's own part ends when the
-  letter is kept: it never replays, deletes or passes one by itself
-  ([dead-letters.md](dead-letters.md) §7; decision 14.201).
+What follows a failure is the same for every event handler: BUS-STUCK-001 to
+-003. There is no setting of what follows, only the count of tries and their
+pauses (§2.2). What is classed here is whose failure it is, and which kind.
+
+- **A handler's own.** Its status says the class (command-handling.md §3). A
+  retryable one is a transient. A fatal one, or one of the caller's class,
+  which from an event handler is its bug, is a bug. Its own INVALID_ARGUMENT or
+  ABORTED is remapped to INTERNAL `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`,
+  since only the runtime answers those (decision 14.163).
+- **Of an answer.** An answer `check_outputs` refuses, a malformed reaction, or
+  an output its destination rejects as the sender's own (command-handling.md
+  §3) is the handler's bug: the letter holds the event, or, through a message
+  outbox, the message.
+- **Of a target.** A message its destination could not take is that message's
+  failure, a transient or a bug by the status the target answered. The letter
+  holds the message and names the target. Sent directly, the position stays
+  before the event; through a message outbox it is already past, and only what
+  follows to the same target stream is affected (§5).
+- **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
+  a bug: the same bytes would fail again. Where they came with a broker's
+  message, the store's copy is read before the event is called undecodable.
+- **Of the store, the key store, or business logic that is away**: no event has
+  failed (§2.2).
+
+Every failure is reported in `Served`'s failures. What a letter holds is
+[dead-letters.md](dead-letters.md).
+
+**What angzarr leaves to operations.** A letter and its alert are for the
+systems and people that watch the runtime (command-handling.md §3). angzarr
+never deletes a letter, nor passes an event it failed on. An operator may
+replay the letter, have the event skipped, or delete the letter, which is not a
+skip. A host may set an age after which a transient's letter is put back on
+the bus as an operator would do it; none is set at first `[proposed]`.
 
 ### 6.1 Suspension: the operator's commands
 
@@ -675,55 +478,44 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 (`component`, `aggregate`).
 
 - **At once, on everything not yet handled.** Nothing of the scope is
-  handed to the handler from the moment the suspension is in place:
-  events already queued, events read ahead (prefetched or buffered),
-  events waiting in a stream's catch-up, the messages a message outbox
-  holds for a trigger in the scope (they are not sent), and a
-  parked stream's waiting events once its letter's replay lands.
+  handed to the handler from the moment the suspension is in place, whatever
+  brought it: a commit, a transport, a backfill or a replay. The messages a
+  message outbox holds for a trigger in the scope are not sent.
 - **A step in flight finishes, atomically.** A step already running when the
   suspension lands is not cancelled: its position and any letter land in its
   one write, or none of them does. The suspension's answer comes once no step
   of its scope is in flight, so after it nothing of the scope runs.
-- **A replay into it is PENDING.** A replay of a letter whose stream is
-  suspended for its source_component is taken and recorded PENDING, and
-  delivered at the resume, first, ahead of the stream's waiting events
-  ([dlq-admin.md](dlq-admin.md) §4). A delete is done at once and
-  releases a parked stream, whose events still wait for the resume.
-- **No letter, no alert.** The events wait in the store, each stream with work
-  owed when the suspension lands, or that gets an event under it, marked
-  "unfinished", once (event-receivers.md §1.2); the aggregate itself is not
-  suspended, and its commands and facts are still handled and their events
-  written.
-- **Durable.** A restart keeps the suspension; clearing letters and a
-  replay never lift it.
+- **A replay there gives nothing.** The operator is told that the handler is
+  suspended, and the letter stays as it was (C-1180): the resume gives the
+  event. A skip and a delete are done at once.
+- **No letter, no alert, nothing saved but the suspension.** A broker is told
+  "done". The aggregate itself is not suspended: its commands and facts are
+  still handled and their events written.
+- **Durable.** A restart keeps the suspension; clearing letters never lifts
+  it.
 
 
 **ResumeSuspension** lifts exactly the suspension it names (the same component
 or every handler, and the stream or the whole aggregate), and nothing else: a
-stream another suspension covers stays suspended. Everything that waited then
-runs in order from each stream's position, pending replays first: the streams
-are those the waiting marks name, and no other is looked at. One not in place:
-NOT_FOUND `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`,
-`stream`, each empty where the suspension names none).
+stream another suspension covers stays suspended. The coordinator then looks
+which streams of the scope are behind, and brings each up to date in order, one
+with a letter too `[proposed]`. One not in place: NOT_FOUND
+`ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `stream`, each
+empty where the suspension names none).
 
-**Operational state, never an aggregate's.** A suspension and its
-resume, and a replay's record, are the runtime's operational state
-(decisions 14.164 and 14.165). The runtime keeps them durably in its
-operational store, beside its positions and its dead letters, never as
-events in any aggregate's stream: no aggregate decided them, no handler
-folds them, and an operator's act on a handler is no business fact. An
-export of the store carries them with the positions and the letters, and
-an import restores them, so a store moved keeps what suspended it. A
-halt is not among them: it is read from the park marks (§6), which an
-import carries, so an imported store halts what its marks call for.
-- **Dead letters** are the router's: the kernel keeps each in the store in
-  the step's one write.
+**Operational state, never an aggregate's.** A suspension, like a letter and a
+stop record, is the runtime's operational state (decisions 14.164 and 14.165).
+The runtime keeps it durably in its operational store, beside its positions,
+never as events in any aggregate's stream: no aggregate decided it, no handler
+folds it, and an operator's act on a handler is no business fact. An export of
+the store carries suspensions with the positions and the letters, and an
+import restores them, so a store moved keeps what suspended it.
 
 ## 7. Purged streams
 
 A purge ends a stream's life and erases it, in ONE write, and waits for
 nothing (decisions 14.68, 14.174 and 14.191). It is unconditional: no
-handler, message, suspension, park or halt holds it, there is no
+handler, message, suspension or letter holds it, there is no
 unfinished purge, no repeat that finishes one, and nothing of it to do at
 a start. An operator who wants to know first what is still undelivered
 asks ([admin.md](admin.md) §6); whether to go on is then the operator's,
@@ -737,15 +529,12 @@ and asking them to confirm is their tool's.
   ("outbox/pending items are removed as part of purge"), a suspended
   handler's included; a handler that sends directly has none;
 - every handler's part for the stream that is kept in the same store: its
-  position, its park marks, and a reactor's kept state with its counter
-  (decisions 14.181 and 14.201). A stream that carried a waiting mark
-  keeps it, "unfinished", since its handler is still owed the purge event:
-  the mark holds no content of an event (event-receivers.md §1.2);
+  position, and a reactor's kept state with its counter (decisions 14.181 and
+  14.201);
 - the dead letters about its events (`rejected_events`,
   `rejected_refusal`, `undecodable`), and those addressed TO it (a
   `rejected_command` or `rejected_fact` whose stream it is). They hold what
-  the purge erases, or could only be refused. Erasing a letter releases
-  what it held, as deleting one does.
+  the purge erases, or could only be refused.
 
 It leaves one `io.angzarr.v1.StreamClosed` at sequence 0, the stream's
 only record. That is all or nothing: a purge that fails has erased
@@ -767,17 +556,17 @@ handed as any event.
 of it. A handler is owed it until its position is past the purge event,
 wherever it was before: up to date, lagging, or never on the stream. The
 events it had not reached are gone, and their absence is not a gap or a
-miss (§16.4, item 6).
+miss (§16.4, item 5).
 
-- **How it is found.** By the paths that catch any stream up from the
-  handler's position (event-receivers.md §2, step 5): an arriving event (the
-  purge is one), the waiting marks at a start, a suspension's resume, a park's
-  release, a halt's end, and a catch-up an operator asks. A read that finds no
-  event at or past the position reads sequence 0, and the StreamClosed there
-  is handed as the purge event, at the EventRef it records.
+- **How it is found.** By the paths that catch any stream up from the handler's
+  position (event-receivers.md §2, step 5): an arriving event (the purge is
+  one), a stop record at a start, a suspension's resume, a replay, and a
+  catch-up an operator asks. A read that finds no event at or past the position
+  reads sequence 0, and the StreamClosed there is handed as the purge event, at
+  the EventRef it records.
 - **What a crash near a purge leaves.** A crash after the purge's write and
-  before a handler first tried the purge event leaves that handler no waiting
-  mark, and a purged stream has no next event to bring it back. The handler
+  before a handler was given the purge event leaves that handler behind with no
+  letter, and a purged stream has no next event to bring it back. The handler
   then keeps what it holds of the stream, an erased person's rows in a
   projector's own database among them, until an operator asks for a catch-up
   ([readiness-admin.md](readiness-admin.md) §6). A `StreamEnded` is left the
@@ -786,9 +575,8 @@ miss (§16.4, item 6).
   accepted cost of looking for nothing at a start (decision 14.199).
 - **A suspended handler** is handed it at its resume. The purge has erased
   its pending messages and its position on the stream all the same.
-- **A parked stream** is released, its letters erased; **a halt** the park
-  marks left no longer call for ends, as at any release (§6). A replay
-  held or pending for one of them is gone with it.
+- **A handler that had failed on the stream** is handed it like any other: the
+  letters about its events are erased, and it goes on from the purge event.
 - **The stream's head stays one past its purge event**, so the diagnostic
   of behind streams and `ListStreams` compare a purged
   stream truthfully: a handler that has not handled the purge event is
@@ -810,14 +598,13 @@ erased when the purge event reaches it, by the next rule, and a process
 manager's is found by the write-time check
 ([process-managers.md](process-managers.md) §1).
 
-**What a handler still keeps when the purge event reaches it** is erased
-then, before it is handed the event: its unsent messages the stream's
-events caused, a reactor's kept state, and its letters about the stream.
-That is the whole of the erasure for a handler with a store of its own (a
-distributed coordinator's, a remote runner's), whose part the purge's
-write cannot reach. It is done when the event reaches its coordinator,
-suspended, parked or halted or not: a suspension holds the handing, never
-the erasure. Doing it again changes nothing.
+**What a handler still keeps when the purge event reaches it** is erased then,
+before it is handed the event: its unsent messages the stream's events caused,
+a reactor's kept state, and its letters about the stream. That is the whole of
+the erasure for a handler with a store of its own (a distributed coordinator's,
+a remote runner's), whose part the purge's write cannot reach. It is done when
+the event reaches its coordinator, suspended or not: a suspension holds the
+handing, never the erasure. Doing it again changes nothing.
 
 **What the purge event itself causes is sent as any message** (a policy's
 answer to it, a process manager's, a reactor's report). None of it is an
@@ -835,8 +622,8 @@ nowhere, and no refusal callback is called.
 `rejected_fact` the stream's events caused) is that stream's
 ([dead-letters.md](dead-letters.md) §1), and is kept. A
 `rejected_command` replayed after the purge and refused has the refusal
-recorded as the replay's outcome, and its sender's refusal callback is not
-called ([dlq-admin.md](dlq-admin.md) §4).
+given to the operator as the replay's outcome, and its sender's
+refusal callback is not called ([dlq-admin.md](dlq-admin.md) §4).
 
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused
@@ -938,9 +725,8 @@ sends: a runaway shows as the causation depth metric, never capped
 (decision 14.126; identity-and-streams.md §6.3), and the generator warns
 on a cycle in the component graph (component-options.md §10). The
 remedies are the existing ones: the operator suspends the misfiring
-handler (SuspensionAdminService, §6.1), or its failure setting halts it.
-Not a limiter of its own, because it would be one more mechanism for what
-those already remedy.
+handler (SuspensionAdminService, §6.1). Not a limiter of its own, because it
+would be one more mechanism for what that already remedies.
 
 ## 8. One bus: how it runs, and what a host attaches to it
 
@@ -957,7 +743,7 @@ name: HandleSync's named handlers (command-handling.md §1), the correlation's
 events, or the read model.
 
 Not a second way of running, the reactions inside the caller's call,
-because it needs failure rules of its own (no retry, no failure setting)
+because it needs failure rules of its own (no further tries, no letter)
 and an application written against it breaks when it is distributed.
 
 **The component interface names no transport.** What is generated for each
@@ -1005,40 +791,20 @@ is a policy's or a process manager's record, kept in one write with its
 messages (§5); a stream's messages are still split between the two, and a
 reactor's effect may still run twice.
 
-**What a host wraps** is composition too, each wrapper passing on what it
-does not add (decision 14.194):
+**What a host wraps** is composition too, each wrapper passing on what it does
+not add (decision 14.194): messages through an outbox (§5), commands and facts
+saved in the step's write.
 
-- *messages through an outbox* (§5): commands and facts saved in the step's
-  write;
-- *publishing through an outbox*: around a broker, below.
-
-**Publishing to a broker** (decision 14.199). The publisher is a handler of
-the store's streams. It keeps a position per stream, the last event it has
-sent, publishes each stream in order, and never gives up: while the broker is
-away it holds the stream, tries again on the curve of §2.2, and resumes at
-that position. An alert is raised once, when it begins to wait. What it tried
-and could not send is marked (event-receivers.md §1.2), so once each stream
-has been tried, a stop or a crash during an outage loses nothing of it. Bare,
-one case is left: a crash between a commit and the first attempt to publish
-it, which waits for the stream's next event or an operator's request. Wrapping
-it in an outbox closes that case: before a write, the outbox saves which
-stream is about to be written, and after a crash the publisher sends whatever
-that stream has past its position. It saves no event, so its storage is the
-host's to give, on these terms:
-
-- There is an entry for each write, not one for each stream, and it is removed
-  only once that write's outcome is known and what the stream has past the
-  position is published. Removed sooner, or shared by two writes, it could go
-  while the second is still running, and a crash then would lose its event.
-- An outbox storage is used by one process at a time: another's recovery could
-  remove an entry while the write it guards is still running.
-- A store whose commit can finish after the client that asked for it has died,
-  as a database server's can, keeps the entry in its own transaction, since a
-  recovery could otherwise remove the entry before the commit lands.
-- If the storage fails, the write it guards is not made.
+**Publishing to a broker.** The publisher follows the same rules as a handler
+of the store's streams. It keeps a position per stream, the last event it has
+sent, and publishes each stream in order. While the broker is away no turn
+begins (§2.2). An orderly stop saves the streams it had not passed on, in a
+stop record of its own. A crash loses them, and nothing guards against that:
+such an event is published with its stream's next one, or at an operator's
+request.
 
 **Moving a component between configurations keeps its place**: its
-positions, marks, letters and suspensions are kept under its name in its
+positions, letters and suspensions are kept under its name in its
 operational store, so it is handed only what it has yet to handle, and the
 derived ids deduplicate anything in between.
 
@@ -1140,7 +906,7 @@ earlier `Bus`, or the distributed design as written), and why:
 | Gaps and redelivery | the earlier `Bus` | evented repaired a gap by reading the store when a pushed book arrived past its position (`RepairSequencing`); reading from the store always makes a gap impossible rather than repaired |
 | Positions | the distributed design | a checkpoint per (handler, stream) in `Processed` (decision 14.68), as evented did per root; one number, with no set of what is handled above it (§12) |
 | A policy's commit | the distributed design | evented's mark-before-route lost outputs. The bus moves the position only once it has taken every output (§5): answered, or saved in the position's own write |
-| Retry and dead letters | the distributed design | status classes: a fatal bug is dead-lettered and its stream parked, a passing failure is retried with a growing delay, said once and shown while it lasts (command-handling.md §3, §6); evented retried without bound and without saying so |
+| Retry and dead letters | the distributed design | status classes: a bug leaves a letter at once, a passing failure after a few tries, and each alerts (command-handling.md §3, §6); evented retried without bound and without saying so |
 | Interchangeable transports | evented and the distributed design alike | one narrow interface per handler kind, its in-process and gRPC implementations behind it; the trait keeps that (§1) |
 
 The owner's rulings on the two proposals:
@@ -1181,9 +947,8 @@ What we do differently, and why:
   again.
 - **Acknowledge only after the answer, and show what waits**: evented's
   auto-ack lost failed messages and its unbounded backoff stalled a stream on
-  a bug in silence; the bus writes the position after the answer, parks a bug
-  with its letter, and alerts, marks and reports what it is still trying
-  (§2.2, §6).
+  a bug in silence; the bus writes the position after the answer, tries a few
+  times, and then leaves a letter that alerts (§2.2, §6).
 - **One event of a stream at a time for a policy** (§2): evented's
   coordinators handled a root's books in sequence (the gap repair
   assumed it), which a saga's outputs need; the bus keeps that order for
@@ -1256,35 +1021,36 @@ ephemeral subscription's are §17's. The checks:
   write lands neither the outputs nor the position;
 - one handler's messages reach a destination stream in the order of the
   source stream that caused them, in either composition;
-- a handler's retryable failure is handed again for as long as it takes,
-  past any count, its other streams going on, and said once; with a time
-  limit set, it reaches the failure setting there;
-- a handler's bug is dead-lettered and its stream parked, or the handler
-  halted; nothing passes the event but a replay or a delete;
-- the waiting mark (event-receivers.md §1.2): written once, at the first
-  failed attempt; still there after a step that did not reach the end of
-  the stream, gone after one that did; a new bus over the same state goes
-  on with a marked stream and with no other; nothing is written for a
-  handler that keeps up;
-- a normal stop finishes what is queued within its time, marks what is
-  left, and names it;
+- a handler's transient is tried as often as its host set, and then leaves a
+  letter, its other streams going on; the stream's next event has the failed
+  one handed first, then the rest in order;
+- a handler's bug leaves a letter at once; nothing passes the event but its
+  handling, a skip or a wipe;
+- the same event failing again counts on the same letter; the letter is
+  flagged once the position has passed the event, by whatever way, and only an
+  operator deletes it;
+- a replay is a word that the stream has something to do: below the position
+  it hands nothing;
+- an orderly stop finishes what is queued within its time, saves the names of
+  what is left in one write, and names it to the host; a new bus over the same
+  state removes the record before it works, goes on with exactly those
+  streams, and warns when there is no record;
+- nothing is written in ordinary work but positions and letters;
 - every meta-event on the list (event-receivers.md §2.2) is handed to
   every handler of its stream, a projector and a policy alike, whether or
   not its code names it, then what follows, each position moving past each
   (decision 14.174; a bus that skips any meta-event on the list for any
   kind fails);
 - a commit wakes the bus with no poll;
-- over the suite's scripted transport: out-of-order deliveries handed in
-  stream order from the store, the late originals not handled twice; a
-  policy's triggers likewise; seventy delivered last first handled in
-  order; a missing predecessor held and never skipped; an undecodable
-  carried event handled from the store's copy; a long gap recovered with
-  other streams going on;
-- a transport is answered done for an event of a stuck stream once its mark
-  is saved, and again later where the mark cannot be;
-- the bus's own problems stay in the bus (§2.2): a gap fill that fails is
-  retried in place, and the handler is not called again for a position that
-  could not be written; a delay is never nothing;
+- over the suite's scripted transport: out-of-order deliveries handed in stream
+  order from the store, the late originals not handled twice; a policy's
+  triggers likewise; seventy delivered last first handled in order; a missing
+  predecessor never skipped; an undecodable carried event handled from the
+  store's copy; a long gap recovered with other streams going on;
+- a transport is answered done for an event whose stream has its letter saved,
+  or whose handler is suspended there, and again later where neither could be;
+- while the handler's store is away no turn begins and no letter is written
+  (§2.2); a delay is never nothing;
 - stopping (§2.1): a serve with nothing to serve ends only when it is
   stopped; a stop fired while a delivery is in its handler takes nothing
   new, waits for that delivery and records its position, then returns; a
@@ -1330,22 +1096,19 @@ modes, and a host may not rely on anything the broker-like mode withholds.
 
 **The kit is itself tested.** Every check of `angzarr_bus::contract` and
 `contract::transport` is run, in angzarr core's `tests/contract/flawed.rs`,
-against an implementation broken on purpose: a handler called twice,
-an event skipped or swapped, a failure swallowed, no dead letter kept, a
-credit exceeded or undershot, a delay dropped or made nothing, a delivery
-nacked to make room or a read handed back that the bus should have retried,
-a commit that does not wake,
-a recovery that invents or misnumbers an event, a transport that mislabels
-a delivery, forgets what was unsettled or the positions, ignores a delay,
-drops a purged stream, ends on its own, ignores its stop or ends the moment
-it is stopped with a delivery unsettled, or a bus that reports at the end of
-the serve. Each check must fail its
-flawed implementation (naming why) and pass the same wrapper with no flaw,
-so no check is green by accident; a test lists every check by name and fails
-if one has no flaw. The ports' outbox clearing check has the same
-(`angzarr-ports/tests/meta.rs`). A check that waits does so within one
-deadline (three seconds in the reference run), so a bus that never answers
-fails quickly instead of spinning.
+against an implementation broken on purpose: a handler called twice, an event
+skipped or swapped, a failure swallowed, no dead letter kept, a credit exceeded
+or undershot, a delay dropped or made nothing, a delivery nacked to make room,
+a commit that does not wake, a recovery that invents or misnumbers an event, a
+transport that mislabels a delivery, forgets what was unsettled or the
+positions, ignores a delay, drops a purged stream, ends on its own, ignores its
+stop or ends the moment it is stopped with a delivery unsettled, or a bus that
+reports at the end of the serve. Each check must fail its flawed implementation
+(naming why) and pass the same wrapper with no flaw, so no check is green by
+accident; a test lists every check by name and fails if one has no flaw. The
+ports' outbox clearing check has the same (`angzarr-ports/tests/meta.rs`). A
+check that waits does so within one deadline (three seconds in the reference
+run), so a bus that never answers fails quickly instead of spinning.
 
 **Accepted mutation survivors** (cargo-mutants over the branch's diff; core
 85% and embedded 90% of what is not unviable are the bars). Mutants killed by
@@ -1380,9 +1143,7 @@ What the bus does above a transport is the same for every one:
 - **order comes from the store**: whatever order a transport delivers in,
   the bus hands each stream from its position, reading from the store what did
   not arrive (§16.4). A transport's order never decides correctness;
-- **retries, holds and letters** are the bus's (§2.2, §6). A transport is
-  answered done for a stream that is stuck, its waiting mark saved, so no
-  broker's redelivery count, delay or dead-letter mechanism takes part;
+- **tries and letters** are the bus's (§2.2, §6);
 - **references** are resolved by reading the event store at the delivery's
   stream and sequence.
 
@@ -1404,12 +1165,12 @@ What the bus does above a transport is the same for every one:
 | done | commit the partition's offset up to the lowest one unanswered | `basic.ack` | `ack` | `DeleteMessage` |
 | again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, or a delay exchange | `nak` with the delay | `ChangeMessageVisibility` |
 | the window | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | `MaxAckPending`, 1,000 by default | the receive batch |
-| a delivery limit | none | none set | none set (`MaxDeliver` unlimited) | above any count a store outage can reach |
+| a delivery limit | none | none set | none set (`MaxDeliver` unlimited) | above any count an outage can reach |
 
-- **"Again later" is rare**: the handler's own store could not be written,
-  so not even the waiting mark could be saved. The transport carries the
-  event again no earlier than the delay asked (a broker that counts in
-  whole seconds rounds up), and order is not kept across it.
+- **"Again later" is rare**: a stop, or something every event needs is away
+  (§2.2). The transport carries the event again no earlier than the delay asked
+  (a broker that counts in whole seconds rounds up), and order is not kept
+  across it.
 - **Kafka commits are cumulative per partition**: an offset commit says
   every record below it is done. Its transport keeps the answered offsets
   above the first unanswered one, commits the contiguous prefix, and on
@@ -1425,13 +1186,14 @@ What the bus does above a transport is the same for every one:
 
 **The conformance suite** checks a transport for: a delivery carries its
 stream, sequence and ordering key, and an event equal to the store's or a
-reference the store resolves; an unanswered delivery is delivered again
-after reopening, one answered done is not; one answered again later comes
-again no earlier than its delay; a purged stream delivers its purge event,
-and nothing else of it; a transport with nothing to deliver ends only when
-it is stopped; a stop takes nothing new and waits for the answers owed. It
-runs again broker-like (§13.1), where a duplicate of what was answered done
-is allowed.
+reference the store resolves; an unanswered delivery is delivered again after
+reopening, one answered done is not; one answered again later comes again no
+earlier than its delay; a purged stream delivers its purge event, and nothing
+else of it; a transport with nothing to deliver ends only when it is stopped; a
+stop takes nothing new and waits for the answers owed; a broker's keeps what is
+unanswered through a restart of its own, for each handler (every broker
+transport must be durable). It runs again broker-like (§13.1), where a
+duplicate of what was answered done is allowed.
 
 ## 15. Gaps, misses, and a publish that fails
 
@@ -1440,28 +1202,26 @@ is allowed.
 Events missing or out of order are recovered from the store and **applied
 in stream order**; when the transport's own copies of them arrive later,
 they are **dropped as repeats**, never handed again. A sequence is never
-skipped: what cannot be read holds its stream (§15.5).
+skipped (§15.5).
 
 ### 15.4 Attempts
 
-The bus counts a stream's failed attempts in memory, for the delay's curve
-(§2.2), whatever carried the event. A restart
-starts the count and the clock again, so it errs towards waiting. Not
-stored, because the waiting mark already says what a restart needs: that
-the stream is stuck, and why.
+The bus counts a turn's tries in memory (§2.2), whatever carried the event. A
+restart starts the count again. How often an event has failed in all is on its
+letter.
 
-### 15.5 A miss holds the stream
+### 15.5 A miss is never skipped
 
 A predecessor the store does not return (fewer events than asked, or one
 missing in the range), or a reference it does not resolve, is a miss, not a
 delay: per-stream sequences are dense, assigned under the store's
-optimistic append, so what is missing was lost. It is never skipped. The
-stream is held at it with its waiting mark (`predecessor-missing`),
-reported and alerted (BUS-STUCK-003), and the read is tried again on the curve of
-§2.2, since a store may be restored.
+optimistic append, so what is missing was lost. The turn ends at it with a
+letter at once (`predecessor-missing`), as for a bug (BUS-STUCK-002)
+`[proposed]`. A store may be restored: then the stream's next event, or a
+replay, brings the handler up to date.
 
-A read that FAILS (`UNAVAILABLE`, a dropped connection) is no miss: it is
-retried in place (§2.2).
+A read that FAILS (`UNAVAILABLE`, a dropped connection) is no miss: the store is
+away (§2.2).
 
 ### 15.6 A publish that fails, and no sweep
 
@@ -1470,17 +1230,13 @@ The bus takes every event published after its commit
 the store on a timer for what no transport delivered (decision 14.158). In
 process nothing is published: the commit itself is the word (§4).
 
-- **A publish that fails is tried again until it succeeds** (decision
-  14.199; §8), its stream's later events waiting behind it. When it begins
-  to wait, and at each try that fails, it is reported: an error log, an alert, and the metric
-  `angzarr.publish_failed` with the attributes `aggregate` and `reason`.
-  The commit stands; nothing is dead-lettered.
-- **Nothing is lost.** The events are in the store. An event a crash left
-  unpublished before its first attempt is published with its stream's next
-  event, whose arrival ahead of the position has the bus read what precedes it
-  (§16.4), or handed at a catch-up an operator triggers
-  ([readiness-admin.md](readiness-admin.md) §6), the diagnostic showing the
-  stream behind until then (§5 there).
+- **A publish that fails** means that the broker is away: the publisher waits
+  and goes on when it is back (§8). Each failed try is an error log, an alert
+  after a few quick ones, and the metric `angzarr.publish_failed` with the
+  attributes `aggregate` and `reason`. The commit stands.
+- **Nothing is lost.** The events are in the store. One that a crash left
+  unpublished is published with its stream's next event, or handed at a
+  catch-up an operator triggers ([readiness-admin.md](readiness-admin.md) §6).
 - Not a periodic sweep, because it would end-run a slow or backed-up bus.
 
 ### 15.7 Recovery holds little in memory
@@ -1490,8 +1246,8 @@ is in memory is what is in flight, and the other streams go on in the other
 instances. After each book the stream goes to the back of the line, so one
 long gap does not keep the others out. A synchronous call goes before every
 stream in that line ([command-handling.md](command-handling.md) §10; decision
-14.205). An error part-way holds the stream, and the read starts again from
-the position, never from where the gap began: nothing handed is handed twice.
+14.205). An error part-way ends the turn, and the next one reads from the
+position, never from where the gap began: nothing handed is handed twice.
 
 ### 15.10 What each broker does natively
 
@@ -1513,9 +1269,10 @@ series of calls, each sequence read from the store or taken from a delivery
 that carried it, without duplicates.
 
 1. **An event is heard of** at sequence `k` of a stream, from a commit, a
-   transport, a waiting mark, or an operator's catch-up. Below the position it
-   is a repeat. Otherwise the stream has work to `k`: the bus keeps one entry
-   per stream, the highest sequence heard of, however many events said so.
+   transport, a stop record, a replay, or an operator's catch-up. Below the
+   position it is a repeat. Otherwise the stream has work to `k`: the bus keeps
+   one entry per stream, the highest sequence heard of, however many events
+   said so.
 2. **One reader.** A stream already being handled is not started twice; what
    arrives meanwhile raises its entry.
 3. **The reader walks from the position**, reading a range at a time, and hands
@@ -1523,28 +1280,23 @@ that carried it, without duplicates.
    used only where the store is not being read anyway: it is a hint, never
    data the bus depends on.
 4. **After each book** the position moves, and is written.
-5. **At the end of the stream** the waiting mark, if there is one, is
-   removed in that same write (event-receivers.md §1.2).
-6. **A miss** (the source has no sequence `s`, and no purge event stands in
-   for it, §7) stops the walk at `s`, never skipped, the stream held
-   (§15.5).
-7. **A failed call** holds the stream at its event (§2.2, §6).
-8. **The catch-up is this walk** (decision 14.166): a stream first heard of
+5. **A miss** (the source has no sequence `s`, and no purge event stands in
+   for it, §7) stops the walk at `s`, never skipped (§15.5).
+6. **A failed call** ends the walk, the position before its event, after a few
+   tries (§2.2, §6).
+7. **The catch-up is this walk** (decision 14.166): a stream first heard of
    ahead of its position is walked from there; one with no position from
    sequence 0 (from the start time where one is given, event-receivers.md §1
    and §1.1).
-9. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
-   unhandled event. It reads its handlers' waiting marks, and walks those
-   streams (decision 14.199; event-receivers.md §1.2). What a crash left with
-   no mark, an event committed and never yet attempted, waits for its stream's
-   next event, or for an operator who asks what is behind and has it caught up
-   ([readiness-admin.md](readiness-admin.md) §5 and §6). The cost, accepted:
-   on a stream nothing else writes to, it waits for a person. Not a saved list
-   of recent changes read at each start, because that is a second record of
-   what the store already holds, written on every commit to serve a crash; and
-   the person has the diagnostic. The one exception is a projection held in
-   memory, which its host may ask to have built from the beginning at a start
-   (§17).
+8. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
+   unhandled event (BUS-RUN-001): it walks the streams its stop record names.
+   What a crash left behind waits for its stream's next event, or for an
+   operator who asks what is behind and has it caught up
+   ([readiness-admin.md](readiness-admin.md) §5 and §6). Not a saved list of
+   recent changes, because that is a second record of what the store already
+   holds, written on every commit to serve a crash. The one exception is a
+   projection held in memory, which its host may ask to have built from the
+   beginning at a start (§17).
 
 ### 16.7 The hub's stores, by role, local or remote
 
@@ -1569,23 +1321,22 @@ The remote reads' statuses:
 | `GetEvents` / `GetEventBook` answer | Means | The hub |
 |---|---|---|
 | `OK`, every sequence asked | recovered | handed in order |
-| `OK`, fewer than asked, or a sequence absent inside the range | a miss at the first absent sequence | held (§15.5) |
+| `OK`, fewer than asked, or a sequence absent inside the range | a miss at the first absent sequence | a letter (§15.5) |
 | `NOT_FOUND` (a stream that does not exist) | a definite miss | as above |
-| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, a dropped stream or connection | not known | tried again (§2.2); never counted as a miss, never a skip |
-| `INVALID_ARGUMENT`, `PERMISSION_DENIED`, any other | the deployment's or the client's bug | held, reported and alerted |
+| `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, a dropped stream or connection | not known: the source is away | tried again (§2.2); never counted as a miss, never a skip |
+| `INVALID_ARGUMENT`, `PERMISSION_DENIED`, any other | the deployment's or the client's bug | a letter at once |
 
 ### 16.8 The rule: business logic sees a stream of events
 
-All of this is hidden from business logic, which gets a stream of
-events. Business handlers see only their events, in stream order, through
-angzarr's component contracts (`ProjectRequest { events }`, `ReactRequest {
-events }`, `RefusedCommand`). They never see transports or their answers;
-recovery or fill, or whether an event was pushed, pulled or recovered;
-positions, marks, credit, attempts or retry delays; any store, or its
-client; whether their messages are sent directly or saved first; or what
-attaches them to the bus (§8). The handler's answer (handled, or an error
-classed retryable or a bug, by its status) is the only thing that flows
-back.
+All of this is hidden from business logic, which gets a stream of events.
+Business handlers see only their events, in stream order, through angzarr's
+component contracts (`ProjectRequest { events }`, `ReactRequest { events }`,
+`RefusedCommand`). They never see transports or their answers; recovery or
+fill, or whether an event was pushed, pulled or recovered; positions, credit,
+attempts or pauses; any store, or its client; whether their messages are sent
+directly or saved first; or what attaches them to the bus (§8). The handler's
+answer (handled, or an error classed retryable or a bug, by its status) is the
+only thing that flows back.
 
 ### 16.9 Big events
 
@@ -1610,7 +1361,7 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 §2, positions, failures, dead letters, the start time.
 
 - **Whose what.** The runner's process owns the handler: its hub, its
-  positions and marks, its dead letters, a reactor's kept state, and a message
+  positions, its dead letters, a reactor's kept state, and a message
   outbox if its host composed one (§5), in the runner's own store. It gets
   events from the bus as any other component does, and sends its outputs back
   to the source's coordinator, or any other destination's, as facts and
@@ -1638,9 +1389,9 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   that continues the position is handed as it came, with no read.
 - **An event the other coordinator cannot upcast** arrives as a book with the
   stream's cover and `next_sequence` and no pages (decision 14.202). The hub
-  takes it as word of an event: it reads the stream from its position to
-  there, that read fails, and that one stream is held by the read's status
-  (§16.7). The connection and every other stream go on.
+  takes it as word of an event: it reads the stream from its position to there,
+  that read fails, and that one stream has its letter (§16.7). The connection
+  and every other stream go on.
 - **A handler whose host gives it no stream** from the coordinator that
   holds its source is refused at registration, ANGZARR_REASON_REMOTE_SOURCE
   ([reason-keys.md](reason-keys.md) §9.5).
@@ -1658,7 +1409,7 @@ stream of events for a named subscription and answers each one;
 `PolicyCoordinatorService.Execute` take books but answer none. Its pages would
 enter the hub as arrived deliveries of a push transport, so the fill applies
 them in order, drops what is below the position, recovers what lies before them,
-and holds on a miss. Spec; its proto is Backlog.
+and stops at a miss. Spec; its proto is Backlog.
 
 **2. Republish from a point, to all consumers: decided (a), on the
 aggregate's coordinator.** An operation of the aggregate's coordinator
@@ -1729,16 +1480,16 @@ impl<P> Subscription<P, Q> {
   under the name), and the transport is told not to resume (`Opening::resume`
   false). A stream is handed from sequence 0 when an event of it is first
   heard of, even if rows exist under the name; as at any start, no stream is
-  listed or looked for (§16.4, item 9). Everything else is a durable
-  projector's: one position per stream, the fill, dedup, credit, retry and
-  dead letters; its waiting marks are in memory beside its positions.
+  listed or looked for (§16.4, item 8). Everything else is a durable
+  projector's: one position per stream, the fill, dedup, credit, tries and
+  letters.
 - **Built from the beginning when its host asks** (decision 14.201). A
   projection held in memory is empty when its process starts, so its host may
   have it catch up every stream it reads before it is used: a catch-up of what
   is behind ([readiness-admin.md](readiness-admin.md) §6), which for a
   projector with no positions is everything. Without it, a stream with no new
   event is missing from the view. It is the one exception to a start that
-  looks for nothing (§16.4, item 9), and it is a subscription like any other:
+  looks for nothing (§16.4, item 8), and it is a subscription like any other:
   nothing beside the bus feeds an in-memory view.
 - **Projectors only.** A policy's position must commit atomically with what
   its step saves (§5), which a position in memory cannot: `subscribe` refuses a
@@ -1780,8 +1531,8 @@ says and starts over where it does not; `begin` empties a tracker that does
 not outlive the serve; only a tracker in the store is atomic with outputs.
 The bus suite adds, for an ephemeral projector: it starts at 0 each serve
 and stores no row (and a new bus is handed the history again), an ephemeral
-policy is refused, out-of-order deliveries are recovered, failures are held
-and dead-lettered as a durable one's, and one bus serves a durable and an
+policy is refused, out-of-order deliveries are recovered, failures leave
+letters as a durable one's, and one bus serves a durable and an
 ephemeral projector side by side. The existing checks run unchanged against
 the durable path.
 

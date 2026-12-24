@@ -51,18 +51,17 @@ the data ([identity-and-streams.md](identity-and-streams.md) §8).
 PolicyCoordinatorService orchestrates policy execution. It hands the policy's
 PolicyService.React one source stream's book at a time, checks each answer's
 outputs (a listed type, a root, not the trigger's own stream, a routable
-destination; [policies.md](policies.md) §2), and addresses and stamps each
-one: the Cover's aggregate from its type's declaration, kept where the type
-has none in this process (decision 14.187), the derived id
+destination; [policies.md](policies.md) §2), and addresses and stamps each one:
+the Cover's aggregate from its type's declaration, kept where the type has none
+in this process (decision 14.187), the derived id
 ([identity-and-streams.md](identity-and-streams.md) §3.2), the trigger's
 correlation_id and produced provenance (the cause, the policy's name, the
 depth). It sends each through the destination's coordinator, a command as a
 CommandBook through Handle and a fact as a ReferenceBook through Record,
 directly or, where its host composed one, through a message outbox in its own
-store ([policies.md](policies.md) §5), sending one its destination has not
-taken again for as long as its host lets it
-([command-handling.md](command-handling.md) §3). On a refusal it calls
-PolicyService.HandleRefusal and checks, stamps and sends the outputs it
+store ([policies.md](policies.md) §5); what follows when its destination has
+not taken one is [command-handling.md](command-handling.md) §3. On a refusal it
+calls PolicyService.HandleRefusal and checks, stamps and sends the outputs it
 answers as React's (the one refusal path, [policies.md](policies.md) §3).
 
 Execute executes the policy over a source book: React, then send the
