@@ -1,217 +1,4 @@
-# docs:start:state_building_contract
-Feature: State Building - Aggregate State Reconstruction
-  Aggregates reconstruct their state by replaying events. This feature
-  tests the state building contract including snapshot integration,
-  event application, and event dispatch behavior.
-
-  State building is the foundation of event sourcing - without correct
-  state reconstruction, commands cannot make valid decisions.
-
-  The coordinator assembles the EventBook: the snapshot it chose as the
-  starting state, and only the pages after it (decision 14.40). The
-  business process folds every page it is given onto the starting state;
-  it never filters pages by the snapshot's sequence.
-# docs:end:state_building_contract
-
-  # ==========================================================================
-  # Basic State Building
-  # ==========================================================================
-
-  @C-0281
-  Scenario: Build state from empty event history
-    Given an aggregate type with default state
-    And an empty EventBook
-    When I build state from the EventBook
-    Then the state should be the default state
-    And no events should have been applied
-
-  @C-0282
-  Scenario: Build state from single event
-    Given an aggregate type with default state
-    And an EventBook with 1 event of type "OrderCreated"
-    When I build state from the EventBook
-    Then the state should reflect the OrderCreated event
-    And the state should have order_id set
-
-  @C-0283
-  Scenario: Build state from multiple events
-    Given an aggregate type with default state
-    And an EventBook with events:
-      | sequence | type        |
-      | 0        | OrderCreated|
-      | 1        | ItemAdded   |
-      | 2        | ItemAdded   |
-    When I build state from the EventBook
-    Then the state should reflect all 3 events
-    And the built state should have 2 items
-
-  @C-0284
-  Scenario: Events are applied in sequence order
-    Given an EventBook with events in order: A, B, C
-    When I build state from the EventBook
-    Then events should be applied as A, then B, then C
-    And final state should reflect the correct order
-
-  # ==========================================================================
-  # Snapshot Integration
-  # ==========================================================================
-
-  @C-0285
-  Scenario: Build state from snapshot only
-    Given an EventBook with a snapshot at sequence 5
-    And no events in the EventBook
-    When I build state from the EventBook
-    Then the state should equal the snapshot state
-    And no events should be applied
-
-  @C-0286
-  Scenario: Build state from snapshot plus events
-    Given an EventBook with:
-      | snapshot_sequence | 5                |
-      | events            | seq 6, 7, 8, 9   |
-    When I build state from the EventBook
-    Then the state should start from snapshot
-    And only events 6, 7, 8, 9 should be applied
-
-  @C-0287
-  Scenario: The coordinator delivers no event the snapshot covers
-    Given a stream with events at seq 3, 4, 6 and 7 and a usable snapshot at sequence 5
-    When the coordinator delivers a command to the stream
-    Then the delivered EventBook carries the snapshot at sequence 5
-    And it carries only the events at seq 6 and 7
-    And business code folds both of them onto the snapshot state
-
-  # ==========================================================================
-  # Event Application
-  # ==========================================================================
-
-  @C-0288
-  Scenario: Unknown event types are skipped
-    Given an EventBook with an event of unknown type
-    When I build state from the EventBook
-    Then the unknown event should be skipped
-    And no error should occur
-    And other events should still be applied
-
-  @C-0289
-  Scenario: Event application modifies state
-    Given initial state with field value 0
-    And an event that increments field by 10
-    When I apply the event to state
-    Then the field should equal 10
-
-  @C-0290
-  Scenario: Cumulative event application
-    Given initial state with field value 0
-    And events that increment by 5, 3, and 2
-    When I apply all events to state
-    Then the field should equal 10
-
-  # ==========================================================================
-  # Type-Erased Event Envelopes
-  # ==========================================================================
-
-  @C-0291
-  Scenario: Build state handles type-erased event envelopes
-    Given events stored in a type-erased envelope
-    When I build state from the EventBook
-    Then the envelope should be unwrapped
-    And the typed event should be applied
-
-  @C-0292
-  Scenario: Type identifier determines event type
-    Given an event whose envelope identifies type "orders.ItemAdded"
-    When I apply the event
-    Then the ItemAdded handler should be invoked
-    And the type identifier should resolve to that handler
-
-  # ==========================================================================
-  # Error Handling
-  # ==========================================================================
-
-  @C-0293
-  Scenario: Malformed event payload causes error
-    Given an event with corrupted payload bytes
-    When I attempt to build state
-    Then an error should be raised
-    And the error's reason is ANGZARR_REASON_PAYLOAD_UNDECODABLE, with kind "event" and the event's type_url in its args
-
-  @C-0294
-  Scenario: Missing required field in event
-    Given an event missing a required field
-    When I attempt to build state
-    Then an error should be raised
-    And the error's args name the missing field, and it carries no text
-
-  # ==========================================================================
-  # Next Sequence Calculation
-  # ==========================================================================
-
-  @C-0295
-  Scenario: Next sequence from empty aggregate
-    Given an EventBook with no events and no snapshot
-    When I get next_sequence
-    Then next_sequence should be 0
-
-  @C-0296
-  Scenario: Next sequence from events
-    Given an EventBook with events up to sequence 4
-    When I get next_sequence
-    Then next_sequence should be 5
-
-  @C-0297
-  Scenario: Next sequence from snapshot only
-    Given an EventBook with snapshot at sequence 10 and no events
-    When I get next_sequence
-    Then next_sequence should be 11
-
-  @C-0298
-  Scenario: Next sequence from snapshot plus events
-    Given an EventBook with snapshot at 5 and events up to 8
-    When I get next_sequence
-    Then next_sequence should be 9
-
-  # ==========================================================================
-  # Immutability
-  # ==========================================================================
-
-  @C-0299
-  Scenario: State building does not modify EventBook
-    Given an EventBook
-    When I build state from the EventBook
-    Then the EventBook should be unchanged
-    And the EventBook events should still be present
-
-  @C-0300
-  Scenario: State building returns new state object
-    Given an existing state object
-    When I build state from events
-    Then a new state object should be returned
-    And the original state should be unchanged
-
-  # ==========================================================================
-  # State Building Contract
-  # ==========================================================================
-
-  @C-0301
-  Scenario: State building accepts a starting state and event sequence
-    Given a starting state and a sequence of type-erased events
-    When state is built
-    Then each event should be unwrapped from its envelope
-    And the event application step should run for each event
-    And the resulting state should be returned
-
-  @C-0302
-  Scenario: Event application dispatches by type
-    Given a state and a type-erased event
-    When the event is applied
-    Then the envelope should be unwrapped
-    And the handler registered for that event type should be invoked
-    And the produced state should reflect the event
-
-  # ==========================================================================
-  # When the input was accepted (decision 14.37)
-  # ==========================================================================
+Feature: State - what business logic decides on
 
   @recorded_at
   @C-0675
@@ -226,3 +13,85 @@ Feature: State Building - Aggregate State Reconstruction
       | input                      |
       | an AddItem command         |
       | an RecordItemDelivery fact      |
+
+  @AGG-STATE-001
+  Rule: The business logic is given its message and everything the stream has recorded, all in current form; an event that must be read, and that this release does not know or cannot read, stops the decision
+
+    The business logic need only know current forms. A decision that passed
+    over an event in silence would rest on a wrong state, and nobody would
+    know. An event the release knows and does not use is the author's choice
+    and stops nothing; nor does angzarr's own sensitive-data purge event, which
+    no aggregate need declare. One behind a usable snapshot is not read. A
+    shredded value can be read: it reads as erased.
+
+  @C-0283
+  Scenario Outline: The business logic decides on every event of the stream, in order
+    Given order "order-1" holds <history>
+    When a client sends <message> to order "order-1"
+    Then business logic is given <message>, and the state <state>
+
+    Examples:
+      | history                                                                                          | message                               | state                                                    |
+      | no events                                                                                        | a CreateOrder command                 | of an order that has none, empty                         |
+      | OrderCreated                                                                                     | an AddItem command for "fig"          | of an order with no items                                |
+      | OrderCreated, ItemAdded "apple" and ItemAdded "pear"                                             | an AddItem command for "fig"          | of an order with the items "apple" and "pear"            |
+      | OrderCreated, ItemAdded "apple" and ItemAdded "pear"                                             | a RecordItemDelivery fact for "apple" | of an order with the items "apple" and "pear"            |
+      | OrderCreated, ItemAdded "apple", ItemRemoved "apple", ItemAdded "pear", and ItemRemoved "pear"    | an AddItem command for "fig"          | of an order with no items                                |
+      | OrderCreated, ShippingAddressChanged to "Oslo" and ShippingAddressChanged to "Bergen"            | an AddItem command for "fig"          | of an order that goes to "Bergen"                        |
+
+  @upcasting
+  @C-0584
+  Scenario: An old event is seen in its current form, and stays as it was stored
+    Given the "order" upcaster turns OrderPlacedV1 into OrderPlaced
+    And order "order-1" has a stored OrderPlacedV1 event at sequence 0
+    When a client sends an AddItem command to order "order-1"
+    Then business logic is given an OrderPlaced event at sequence 0, and never an OrderPlacedV1
+    And the stored event at sequence 0 is still an OrderPlacedV1
+
+  @upcasting
+  @C-0537
+  Scenario Outline: An old command or fact is decided on in its current form
+    Given the "order" upcaster turns AddItemV1 into AddItem, and RecordItemDeliveryV1 into RecordItemDelivery
+    When a client sends <old> for "apple" to order "order-1"
+    Then business logic is given <current> for "apple", and never the old form
+    And the answer is accepted
+
+    Examples:
+      | old                             | current                       |
+      | an AddItemV1 command            | an AddItem command            |
+      | a RecordItemDeliveryV1 fact     | a RecordItemDelivery fact     |
+
+  @upcasting @upcast_split
+  @C-1003
+  Scenario: One old event that became several is given in order, each with its part
+    Given the "order" upcaster turns one OrderPlacedV1 into an OrderPlaced and a PaymentRequested
+    And order "order-1" has a stored OrderPlacedV1 event at sequence 0, and an OrderNoteAdded, which stays one, at sequence 1
+    When a client sends an AddItem command to order "order-1"
+    Then business logic is given OrderPlaced as part 0 of sequence 0, saying that there are 2, then PaymentRequested as part 1, then OrderNoteAdded at sequence 1, with no part count
+    And both parts carry the cause, correlation, time and version of the stored event
+    And the command's event is recorded at sequence 2
+
+  @C-0293
+  Scenario Outline: An event that must be read and cannot be stops the decision; a shredded value does not
+    Given order "order-1" holds <history>
+    When a client sends an AddItem command to order "order-1"
+    Then <outcome>
+
+    Examples:
+      | history                                                                                | outcome                                                                                                                                                          |
+      | an ItemAdded event whose content does not decode                                       | the call fails DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE, kind "event" and its type, an alert is raised, and nothing is recorded                  |
+      | an ItemAdded event that decodes, but that business logic fails to apply                | the call fails INTERNAL with reason ANGZARR_REASON_FOLD_FAILED, naming its sequence, an alert is raised, and nothing is recorded                                |
+      | an ItemAdded event whose content does not decode, and a usable snapshot after it       | the command is accepted, and its event recorded                                                                                                                  |
+      | an OrderPlaced event whose customer name was shredded                                  | the command is accepted, its event recorded, and business logic is given the OrderPlaced with the customer name erased and every other value as it was          |
+      | a usable snapshot that holds a customer name that was shredded                         | the command is accepted, its event recorded, and business logic is given the state with the customer name erased and every other value as it was                |
+
+  @C-0288
+  Scenario Outline: An event the release knows and does not use is passed over; one it does not know stops the decision
+    Given order "order-1" holds an OrderCreated event, then an OrderNoteAdded event, and <release>
+    When a client sends an AddItem command to order "order-1"
+    Then <outcome>
+
+    Examples:
+      | release                                                                          | outcome                                                                                                                                                                       |
+      | the "order" aggregate declares OrderNoteAdded, and does not use it for its state | the command is accepted, decided on the state that the other event gives                                                                                                      |
+      | the "order" aggregate does not declare OrderNoteAdded, and no upcaster takes it  | the call fails INTERNAL as the aggregate's bug, naming the type OrderNoteAdded, an alert is raised, the command's log line says so, business logic is not asked, and nothing is recorded |

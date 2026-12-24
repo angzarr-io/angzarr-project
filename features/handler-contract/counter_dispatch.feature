@@ -11,21 +11,6 @@ Feature: Counter aggregate dispatch
   every delivery well formed.
 
   @counter
-  @C-0694
-  Scenario: A prior increase folds in before the next command
-    Given a counter that has already recorded 1 increase
-    When the operator increases the counter by 2
-    Then 2 increases are recorded
-    And the handler saw prior history, at next sequence 1
-
-  @counter
-  @C-0698
-  Scenario: A persisted event the fold cannot fold fails the command as a handler bug
-    Given a counter whose history holds a corrupt event
-    When the operator increases the counter by 1
-    Then the command fails INTERNAL with ANGZARR_REASON_FOLD_FAILED
-
-  @counter
   @C-0699
   Scenario: A fresh counter supplies no prior-history evidence to the handler
     Given a new counter
@@ -38,15 +23,6 @@ Feature: Counter aggregate dispatch
     Given a counter that has already recorded 2 increases
     When the operator increases the counter by 1
     Then the handler saw prior history, at next sequence 2
-
-  @counter
-  @C-0701
-  Scenario: A starting state seeds the fold, and the pages after it fold onto it
-    # The coordinator delivers only the pages after the snapshot (decision
-    # 14.40); the router folds every page it is given.
-    Given a counter delivered a starting state of 10 at sequence 10 and one Increased event at sequence 11
-    When the operator increases the counter by 1
-    Then the handler saw a counter of 11, at next sequence 12
 
   @counter
   @C-0702

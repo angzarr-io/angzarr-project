@@ -5,7 +5,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
 
   Background:
     Given an "order" aggregate that takes the commands AddItem and CapturePayment, and the facts RecordShipmentDispatch and RecordPaymentCapture
-    And a projector "OrderSummary" following "order", and a projector "StockLevels" following "inventory" only
+    And a projector "OrderSummary" following "order", and a projector "StockLevels" and a policy "StockToSupplier" following "inventory" only
     And an "inventory" aggregate whose command ReserveStock names its stream by its string field "sku", and whose fact RecordStockCount names it by its io.angzarr.v1.UUID field "bin"
 
   @AGG-DECIDE-002
@@ -55,6 +55,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | an AddItem command through HandleSync, naming no projector                                      | INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_NO_PROJECTORS                                                         |
       | an AddItem command through HandleSync, naming "OrderSummary" and "StockLevels"                  | INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED, aggregate "order" and projector "StockLevels" |
       | an AddItem command through HandleSync, naming "OrderSummary" and the unknown "NoSuchProjector"  | INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED, aggregate "order" and projector "NoSuchProjector" |
+      | an AddItem command through HandleSync, naming the policy "StockToSupplier"                      | INVALID_ARGUMENT, naming "order" and "StockToSupplier"                                                                 |
       | a ReserveStock command with sku "SKU-42" to the stream that "SKU-7" names                       | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type ReserveStock and key "SKU-42"      |
       | a ReserveStock command with an empty sku to the stream that "SKU-42" names                      | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type ReserveStock and key ""            |
       | a RecordStockCount fact for one bin to the stream of another                                    | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type RecordStockCount and the bin sent  |

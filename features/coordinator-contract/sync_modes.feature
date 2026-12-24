@@ -21,7 +21,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Then the coordinator's refusal count for CancelOrder and OrderUnknown rises by one
 
   @AGG-DECIDE-001
-  Rule: A command is accepted, and all its events are recorded together, or it is refused, and nothing is recorded; a sender that waits is told which, but does not wait for what others do with the events, unless it names projectors
+  Rule: A command is accepted, and all its events are recorded together, or it is refused, and nothing is recorded; a sender that waits is told which, but does not wait for what others do with the events, unless it names handlers to wait for
 
     The sender learns what became of its command, and half a decision never
     stands. A sender that does not wait: AGG-ASYNC-001.

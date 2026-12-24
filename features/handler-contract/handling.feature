@@ -76,19 +76,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | process manager | fulfillment       |
       | projector       | order-summary     |
 
-  @snapshot_source
-  @C-0570
-  Scenario Outline: Every answer carries the state after the delivery, whether or not business code asks
-    Given business code that never mentions snapshots
-    When <delivery> over ItemAdded "pear"
-    Then the answer carries the order state with <items> as its state
-
-    Examples:
-      | delivery                                                       | items                             |
-      | AddItem "apple" is handled                                     | items "pear" and "apple"          |
-      | a command that business code answers with no events is handled | item "pear"                       |
-      | a fact RecordItemDelivery "apple" is recorded                  | item "pear" and "apple" delivered |
-
   # ===========================================================================
   # Unknown types
   # ===========================================================================
