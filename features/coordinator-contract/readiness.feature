@@ -1,176 +1,93 @@
-Feature: Readiness - the conditions an event handler reports: degraded, undelivered, suspended, disconnected
-  An event handler (a projector, a policy, a process manager) that fails on
-  an event for good dead-letters it, and parks its stream; one that fails
-  for what may pass waits, its stream held (decision 14.195). A read model missing
-  events must not look healthy (decision 14.159). Beside the health status, which says only that a component is
-  serving, each component reports the set of conditions that hold for it:
-  degraded (unreplayed letters it failed on as the receiver, or a stream
-  held, a parked one among them), undelivered
-  (unreplayed letters for commands or facts it sent), suspended by a
-  person, or disconnected, with its
-  unreplayed letters, its undelivered outputs and its held streams. None
-  hides another. A letter stops counting once a replay of it lands or it is
-  deleted. A sender's letter is never the aggregate's. A held stream names
-  why it is held, by the code of the failure, the aggregate it waits for
-  where it sent one a message, and whether it is parked, so
-  waiting for a person. A stream with work owed and nothing wrong is not
-  held (decision 14.199). Reading the readiness changes nothing (decision
-  14.201). No condition says a
-  handler is caught up (decision 14.166): a probe never consults the read
-  service, and whether a stream has events past a handler's position is
-  answered by its coordinator's diagnostic, when asked
-  (catch_up.feature). See docs/design/bus-interface.md §2.3 and §8.
+Feature: Readiness - what an event handler reports: its letters, what is suspended, and whether it is disconnected
+  An event handler (a projector, a policy, a process manager, a reactor) that
+  fails on an event leaves a letter, and is handed no later event of that
+  stream until that one is handled or skipped (BUS-STUCK-001). A read model
+  that lacks events must not look complete, so each handler reports how many
+  of its letters are not processed, what an operator has suspended, and
+  whether the connection its events come over is down. None of these makes
+  its process "not ready": one handler's trouble never stops the commands of
+  the others. That a handler is behind is not reported: only a comparison
+  with the store finds it, so an operator asks for it (catch_up.feature). See
+  docs/design/bus-interface.md §2.3 and docs/design/readiness-admin.md.
 
-  @readiness
-  @C-1129
-  Scenario: A projector that dead-lettered an event reports degraded with one letter
-    Given a projector "OrderSummary" of aggregate "order" that is caught up
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000092", which was dead-lettered and its stream parked
-    When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports degraded and no other condition, with 1 unreplayed letter
-    And its health is still serving
+  @MANAGE-SEE-001
+  Rule: An operator can see every letter, with its handler, its event or message, its target, its cause, and whether it is processed; and for each handler how many are not, what is suspended, and whether it is disconnected
 
-  @readiness
-  @C-1130
-  Scenario: A replay of the letter that lands clears degraded
-    Given a projector "OrderSummary" that reports degraded with 1 unreplayed letter
-    When the letter is replayed and the replay is recorded applied
-    Then "OrderSummary" reports no condition, with 0 unreplayed letters
-
-  @readiness
-  @C-1131
-  Scenario: Deleting the letter clears degraded
-    Given a projector "OrderSummary" that reports degraded with 1 unreplayed letter
-    When the letter is deleted
-    Then "OrderSummary" reports no condition, with 0 unreplayed letters
-
-  @readiness
-  @C-1132
-  Scenario: A replay that fails again leaves the handler degraded
-    Given a projector "OrderSummary" that reports degraded with 1 unreplayed letter
-    When the letter is replayed and the replay is recorded failed
-    Then "OrderSummary" reports degraded with 1 unreplayed letter
-
-  @readiness
-  @C-1133
-  Scenario: A policy that dead-lettered its trigger reports degraded
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is caught up
-    And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000093", which was dead-lettered and its stream parked
-    When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports degraded and no other condition, with 1 unreplayed letter
-
-  @readiness
-  @C-1134
-  Scenario: A process manager whose refusal callback failed reports degraded
-    Given a process manager "Fulfillment" handling events of aggregates "order" and "payment" that is caught up
-    And the refusal callback of "Fulfillment" failed on a refused command, which was dead-lettered
-    When the readiness of "Fulfillment" is asked
-    Then "Fulfillment" reports degraded and no other condition, with 1 unreplayed letter
-
-  @readiness
-  @C-1135
-  Scenario: A policy whose sent command met its target's bug reports undelivered beside degraded
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory", its outputs sent directly
-    And the command it sent for an event of order "0192a6b0-0000-7000-8000-000000000095" was dead-lettered for the target's bug
-    When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports degraded and undelivered, with 0 unreplayed letters and 1 undelivered output
-    And order "0192a6b0-0000-7000-8000-000000000095" is among its held streams, waiting for aggregate "inventory"
-
-  @readiness
-  @C-1136
-  Scenario: An aggregate reports no condition for a letter that names it
-    Given a command "OrderToInventory" sent to inventory "0192a6b0-0000-7000-8000-000000000094" was dead-lettered for the destination's bug
-    When the readiness of the "inventory" aggregate is asked
-    Then it reports no condition, with 0 unreplayed letters and 0 undelivered outputs
+    "Nothing fails silently" holds only if someone can find what failed. A
+    letter is its handler's, also where the target of a message it sent is at
+    fault: an aggregate reports none of it. The letters by pages, and the
+    watch, are in readiness_admin.feature and dlq_admin.feature.
 
   @readiness
   @C-1138
-  Scenario Outline: A handler holding a stream at a failure reports degraded, naming the stream and why
-    # Decisions 14.199 and 14.208: one list, whatever stopped the stream, so
-    # an operator sees which streams wait, for what, and whether for a person.
-    Given <handler>
-    And <stopped> on order "0192a6b0-0000-7000-8000-000000000096"
-    When its readiness is asked
-    Then it reports degraded and no other condition, with order "0192a6b0-0000-7000-8000-000000000096" among its held streams, its code <code>, <parked>, <waits for>
-    And its health is still serving
+  Scenario Outline: Whatever failed, the handler has one letter that says what, and why
+    Given a <handler> that has handled everything else it was given
+    And <failure>, for an event of order "0192a6b0-0000-7000-8000-000000000096"
+    When an operator asks for the letters of that handler, and how it stands
+    Then there is one letter, not processed, that names the handler, <names> and the cause <cause>
+    And the handler reports 1 letter not processed, nothing suspended, and that it is connected
+    And aggregate "inventory" reports no letter, and the process is still ready
 
-    Examples:
-      | handler                                                                       | stopped                                                                         | code                                   | parked     | waits for                         |
-      | a projector "OrderSummary" of aggregate "order"                               | it keeps failing UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | not parked | naming no aggregate it waits for  |
-      | a policy "OrderToInventory" from "order" to "inventory", outputs sent directly | the command it sent for an event is not answered, its destination away          | ANGZARR_REASON_HANDLER_UNAVAILABLE     | not parked | waiting for aggregate "inventory" |
-      | a projector "OrderSummary" of aggregate "order"                               | it failed on an event that does not decode                                      | ANGZARR_REASON_PAYLOAD_UNDECODABLE     | parked     | naming no aggregate it waits for  |
+    Examples: The handler's own failure
+      | handler                                                       | failure                                                        | names     | cause                                  |
+      | projector "OrderSummary" of aggregate "order"                 | every one of the few tries failed UNAVAILABLE                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | projector "OrderSummary" of aggregate "order"                 | the event could not be decoded                                 | the event | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
+      | policy "OrderToInventory" from "order" to "inventory"         | it answered with a message it does not declare, which is a bug | the event | ANGZARR_REASON_UNDECLARED_OUTPUT       |
+      | process manager "Fulfillment" following "order" and "payment" | it failed on the refusal of a command it sent directly         | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
-  @readiness
-  @C-1527
-  Scenario: A handler holding very many streams answers how many, and a sample with the parked ones first
-    # Decision 14.209: one destination that is away can hold every stream
-    # that sends to it, and an answer that listed them all would be largest
-    # during the outage it reports.
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that holds 5000 orders, "inventory" being away, and 2 more that are parked
-    When the readiness of "OrderToInventory" is asked
-    Then it reports degraded, with 5002 held streams
-    And it names at most 100 of them, the 2 parked ones first
-
-  @readiness
-  @C-1500
-  Scenario: A held stream is one until its handler has moved past what held it
-    # Decision 14.199: once the failure is past, nothing of the stream is
-    # wrong; what is still owed on it is work, not a failure.
-    Given a projector "OrderSummary" that reports degraded, holding order "0192a6b0-0000-7000-8000-000000000096" at a failure whose cause has passed, more events of the order waiting behind it
-    When "OrderSummary" has handled the event it was held at
-    Then "OrderSummary" reports no condition, and no held stream
-    And it is handed the events that waited, in the order's sequence
-
-  @readiness
-  @C-1501
-  Scenario: Reading a handler's readiness changes nothing
-    # Decision 14.201: a health check does no person's work. A replay a
-    # crash cut short is finished by the next management operation.
-    Given a projector "OrderSummary" that keeps its own position and reports degraded, its stream order "0192a6b0-0000-7000-8000-000000000098" parked by a letter whose replay it applied before a crash, not yet recorded
-    When the readiness of "OrderSummary" is asked, however often
-    Then "OrderSummary" still reports degraded, the letter's replay is still pending and the stream still parked
-
-  @readiness
-  @C-1139
-  Scenario: A policy that parked the stream of a dead-lettered trigger reports degraded
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory"
-    And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000097", which was dead-lettered and its stream parked
-    When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports degraded and no other condition, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-000000000097" among its held streams, parked
-
-  @readiness
-  @C-1143
-  Scenario: A policy whose entry in a message outbox did not decode reports undelivered beside degraded
-    # Decision 14.160: the undecodable letter is its producer's, a sent
-    # output its destination never received.
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is caught up, its outputs going through a message outbox
-    And an outbox entry "OrderToInventory" produced did not decode, and was dead-lettered
-    When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports degraded and undelivered, with 0 unreplayed letters and 1 undelivered output
-
-  @readiness
-  @C-1144
-  Scenario: Deleting an undecodable outbox letter clears it, and what waited behind the entry is sent
-    # Decision 14.160: its replay is refused, so deleting it is the only
-    # way the letter stops counting.
-    Given a policy "OrderToInventory" that reports degraded and undelivered for 1 outbox entry that did not decode, a later message to the same target behind it
-    When the letter is deleted
-    Then "OrderToInventory" reports no condition, with 0 undelivered outputs, and the later message is sent
-
-  # C-1147 C-1208 C-1148 (a handler run inside its caller's call) are retired:
-  # there is one way of running (decision 14.198). What a failure that may
-  # pass leaves for the next start is C-1477 (catch_up.feature).
+    Examples: A message it sent was not taken
+      | handler                                                                      | failure                                                 | names                                        | cause                                  |
+      | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command stayed away for the few tries | the command and its target "inventory"       | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
+      | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command failed on it with a bug       | the command and its target "inventory"       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | policy "OrderToInventory" from "order" to "inventory", with a message outbox | the target of its fact stayed away for the few tries    | the fact and its target "inventory"          | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
+      | policy "OrderToInventory" from "order" to "inventory", with a message outbox | it failed on the refusal of its command                 | the refused command                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | policy "OrderToInventory" from "order" to "inventory", with a message outbox | its saved command could not be decoded                  | the saved command and its target "inventory" | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
 
   @readiness
   @C-1184
-  Scenario: A handler suspended on one stream and stuck on another reports both, naming each stream
-    # A suspension is commanded, a stuck stream is a failure's; both show.
+  Scenario: A handler suspended on one stream, with a letter on another, reports both
     Given a projector "OrderSummary" of aggregate "order"
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a3", which was dead-lettered and its stream parked
+    And "OrderSummary" has a letter for an event of order "0192a6b0-0000-7000-8000-0000000000a3"
     And an operator suspended "OrderSummary" at order "0192a6b0-0000-7000-8000-0000000000a4"
-    When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports degraded and suspended, with order "0192a6b0-0000-7000-8000-0000000000a3" among its held streams
-    And order "0192a6b0-0000-7000-8000-0000000000a4" is among its suspended streams and not among its held streams
+    When an operator asks how "OrderSummary" stands
+    Then it reports 1 letter not processed
+    And it reports that it is suspended at order "0192a6b0-0000-7000-8000-0000000000a4" and nowhere else
+
+  @readiness
+  @C-1500
+  Scenario Outline: A letter counts until its event is dealt with, or the letter is deleted
+    Given a projector "OrderSummary" that reports 1 letter not processed, for an event of order "0192a6b0-0000-7000-8000-000000000096"
+    When <act>
+    Then "OrderSummary" reports <count> not processed
+    And the letter <letter>
+
+    Examples:
+      | act                                                                 | count     | letter                                |
+      | that order's next event brings the failed one back, and it succeeds | 0 letters | is still listed, flagged as processed |
+      | an operator replays the letter, and the event is handled            | 0 letters | is still listed, flagged as processed |
+      | an operator has "OrderSummary" skip the event                       | 0 letters | is still listed, flagged as processed |
+      | an operator replays the letter, and the event fails again           | 1 letter  | is still listed, not processed        |
+      | an operator deletes the letter                                      | 0 letters | is gone                               |
+
+  @MANAGE-SEE-002
+  Rule: Asking how the application stands changes nothing and starts nothing, however often it is done
+
+    A monitoring tool looks every few seconds. If a look finished some work,
+    nobody would know who had done it.
+
+  @readiness
+  @C-1501
+  Scenario Outline: However often an operator looks, everything stays as it was
+    Given a projector "OrderSummary" of aggregate "order" that has a letter for an event of one order, is suspended at a second, and is behind on a third without a letter
+    When an operator asks many times <look>
+    Then every answer is the same
+    And "OrderSummary" is handed no event, its letter is unchanged, the suspension stands, and it is still behind on the third order
+
+    Examples:
+      | look                                      |
+      | for the letters of "OrderSummary"         |
+      | how "OrderSummary" stands                 |
+      | on which streams "OrderSummary" is behind |
 
   @BUS-RUN-003
   Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, unless the handler's credential is refused

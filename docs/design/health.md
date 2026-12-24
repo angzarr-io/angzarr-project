@@ -4,9 +4,9 @@
 
 What a runtime (an angzarr-embedded application, a distributed
 coordinator, a child) tells whoever probes it: whether to restart it,
-whether to send it calls, and, per component, whether what it serves is
-complete (whether it is current is asked of its coordinator, never
-probed: decision 14.166). After Kubernetes' liveness and readiness probes,
+whether to send it calls, and, per component, which failures are open
+(whether it is current is asked of its coordinator, never probed: decision
+14.166). After Kubernetes' liveness and readiness probes,
 each under a name of its own.
 
 ## 1. The statuses
@@ -34,16 +34,20 @@ each under a name of its own.
   deadlock"; "Incorrect implementation of liveness probes can lead to
   cascading failures", Kubernetes,
   [Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)).
-- **Readiness, `angzarr-readiness`.** NOT_SERVING while any of the
-  runtime's conditions holds (§3): the runtime is drained, sent no new
-  call, and not restarted ("If the readiness probe returns a failed
-  state, the EndpointSlice controller removes the Pod's IP address from
-  the EndpointSlices of all Services that match the Pod"; "you don't want
-  to kill the application, but you don't want to send it requests
-  either", Kubernetes,
-  [Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)).
-  A liveness failure is a readiness failure too: a runtime that must be
-  restarted takes no calls meanwhile.
+- **Readiness, `angzarr-readiness`.** NOT_SERVING only while the runtime can
+  serve nothing: it has not started or is stopping, none of its stores can be
+  used, or the business logic of none of its components can be reached. One
+  store or component of several in trouble fails only the calls that need it,
+  retryably, and does not stop unrelated work: SERVING. The accepted cost: a
+  load balancer keeps sending calls that are answered "try again". A runtime
+  that is NOT_SERVING is drained, sent no new call, and not restarted ("If the
+  readiness probe returns a failed state, the EndpointSlice controller removes
+  the Pod's IP address from the EndpointSlices of all Services that match the
+  Pod"; "you don't want to kill the application, but you don't want to send it
+  requests either", Kubernetes, [Configure Liveness, Readiness and Startup
+  Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)).
+  A liveness failure is a readiness failure only where no other store can be
+  used.
 - **The overall status, `""`.** NOT_SERVING whenever liveness or
   readiness is, SERVING when both are. gRPC defines `""` as "the key for
   server's overall health status" and lets it be unhealthy "because it
@@ -64,8 +68,8 @@ each under a name of its own.
 - **Per component, `ComponentReadiness`, which never drains.** Its letters,
   and whether it is suspended or disconnected, are one component's
   ([bus-interface.md](bus-interface.md) §2.3) and touch no status: one handler's
-  failure must not stop the runtime's commands, and a handler
-  catching a stream up, or whose serve is rejoining (§6), is serving. No
+  failure must not stop the runtime's commands, and a handler that is behind,
+  or whose serve is rejoining (§6), makes nothing "not ready". No
   status and no condition says a handler is caught up: a probe is
   constant-cost and never consults the read service, and a host that wants to
   know runs the coordinator's diagnostic, or a triggered catch-up, itself
@@ -87,20 +91,23 @@ language's generator to read, and the same in every runtime.
 
 **Registered before serving.** A runtime registers both names on its health
 service before its server serves, readiness NOT_SERVING
-(`RUNTIME_CONDITION_STARTING`) and liveness SERVING, and `""` follows them:
-"If the service name is not registered, the server returns a `NOT_FOUND` GRPC
-status" (doc/health-checking.md), and a Kubernetes gRPC probe counts every
-error as a failure ("There are no error codes for built-in probes. All errors
-are considered as probe failures"). A health library that registers `""`
-SERVING at its creation (tonic-health's `health_reporter`) is set explicitly
-before the server serves. Readiness becomes SERVING once the runtime is
-started (angzarr-embedded's `AppBuilder::start`; a coordinator, its component
-registered) and no condition holds. It waits on no catch-up, no resume and no
-unsent message: a start lists no stream. It reads the waiting marks its
-receivers left ([event-receivers.md](event-receivers.md) §1.2) and, where a
-message outbox is composed, what is pending there, and goes on with both once
-it serves, so its cost is what was waiting and does not grow with the store
-(decision 14.199).
+(`RUNTIME_CONDITION_STARTING`) and liveness SERVING, and `""` follows them: "If
+the service name is not registered, the server returns a `NOT_FOUND` GRPC
+status" (doc/health-checking.md), and a Kubernetes gRPC probe counts every error
+as a failure ("There are no error codes for built-in probes. All errors are
+considered as probe failures"). A health library that registers `""` SERVING at
+its creation (tonic-health's `health_reporter`) is set explicitly before the
+server serves. Readiness becomes SERVING once the runtime is started
+(angzarr-embedded's `AppBuilder::start`; a coordinator, once bound to the bus)
+and something can be served (§1): at least one store can be used, and the logic
+of at least one component reached. A component that is missing does not stop the
+start, and neither does a store whose server is away: the runtime starts,
+NOT_SERVING while it has no other, and keeps connecting. The accepted cost: a
+wrong address looks like a slow server. Readiness waits on no catch-up, no
+resume and no unsent message: a start lists no stream. It goes on with the
+streams an orderly stop left, and warns where there was none (BUS-RUN-001 and
+-004), and, where a message outbox is composed, with what is pending there, both
+once it serves, so its cost is what was left and does not grow with the store.
 
 **The deployer's rules.**
 
@@ -119,31 +126,30 @@ it serves, so its cost is what was waiting and does not grow with the store
   NOT_SERVING is still an outage for its callers; it avoids only the
   restart loop.
 
-**Bind early, bound what comes first; a start goes on only with what was left
-waiting.** A runtime binds and registers its names as early as its host lets
-it, before its start, which then runs with readiness NOT_SERVING and liveness
+**Bind early, bound what comes first; a start goes on only with what a stop
+left.** A runtime binds and registers its names as early as its host lets it,
+before its start, which then runs with readiness NOT_SERVING and liveness
 SERVING. Whatever a host does before it binds (the store's open, its migration
 check, its lock) is each bound by a deadline of the host's, so it fails rather
-than hangs. A host that cannot bound it, or that migrates before it binds,
-gives its deployer a startup probe ("If a startup probe is configured,
-Kubernetes does not execute liveness or readiness probes until the startup
-probe succeeds"): a gRPC `startupProbe` on `angzarr-liveness`, its
-`failureThreshold` times `periodSeconds` above the longest work before the
-bind, so liveness is judged only once the runtime serves. A start lists no
-stream: a component catches a stream up when an event of it arrives (decision
-14.166), and goes on with the streams it had marked (bus-interface.md §16.4)
-after the runtime serves. Neither is a runtime condition, and neither is what
-a startup probe waits for.
+than hangs. A host that cannot bound it, or that migrates before it binds, gives
+its deployer a startup probe ("If a startup probe is configured, Kubernetes does
+not execute liveness or readiness probes until the startup probe succeeds"): a
+gRPC `startupProbe` on `angzarr-liveness`, its `failureThreshold` times
+`periodSeconds` above the longest work before the bind, so liveness is judged
+only once the runtime serves. A start lists no stream: a component catches a
+stream up when an event of it arrives (decision 14.166), and goes on with the
+streams an orderly stop left (bus-interface.md §16.4) after the runtime serves.
+Neither is a runtime condition, and neither is what a startup probe waits for.
 
 **Shutdown.** Readiness goes NOT_SERVING first (`RUNTIME_CONDITION_STOPPING`),
-and `""` with it, before the runtime refuses a call, so gRPC clients and
-proxies that watch health stop routing to it; then what is in flight and
-queued finishes within the time the host gives, and what is left is marked and
-the host warned of it (bus-interface.md §2.1). Liveness stays SERVING through
-the drain (a supervisor ignores it during a stop it started, §8) and goes
-NOT_SERVING as the server stops. Kubernetes already counts a terminating pod's
-endpoints not ready ("Terminating endpoints always have their `ready` status
-as `false`", [Pod Lifecycle:
+and `""` with it, before the runtime refuses a call, so gRPC clients and proxies
+that watch health stop routing to it; then what is in flight and queued finishes
+within the time the host gives, and what is left is saved by name and the host
+warned of it (bus-interface.md §2.1). Liveness stays SERVING through the drain
+(a supervisor ignores it during a stop it started, §8) and goes NOT_SERVING as
+the server stops. Kubernetes already counts a terminating pod's endpoints not
+ready ("Terminating endpoints always have their `ready` status as `false`", [Pod
+Lifecycle:
 termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/)),
 but the removal reaches every proxy only after a delay, so a deployer behind a
 Service gives the pod a `preStop` sleep of a few seconds before SIGTERM, and a
@@ -151,36 +157,37 @@ Service gives the pod a `preStop` sleep of a few seconds before SIGTERM, and a
 
 ## 3. The runtime's conditions
 
-The runtime's own readiness, `RuntimeReadiness`: the set of
-`RuntimeCondition`s that hold (empty is ready), and for each one a
-failure set, that failure (`RuntimeFailure`: the condition and the last
-failure seen that set or kept it, as a Diagnostic, and for a condition
-judged per store the store, one failure per store, §4). The runtime hands its
-host its `RuntimeReadiness` now and woken at a change, as it hands each
-component's `ComponentReadiness`, and ReadinessAdminService gets and
+The runtime's own readiness, `RuntimeReadiness`: the set of `RuntimeCondition`s
+that hold, and for each one a failure set, that failure (`RuntimeFailure`: the
+condition and the last failure seen that set or kept it, as a Diagnostic, and
+for a condition judged per store the store, one failure per store, §4). The
+runtime hands its host its `RuntimeReadiness` now and woken at a change, as it
+hands each component's `ComponentReadiness`, and ReadinessAdminService gets and
 watches it ([readiness-admin.md](readiness-admin.md) §4).
 
-| Condition | Holds while | Liveness |
-|---|---|---|
-| `STARTING` | registered, not yet started | no |
-| `STOPPING` | shutdown has begun | no |
-| `UNWRITABLE` | a write failed in the unwritable class (§5), and neither a real write nor the test write has landed since (§4) | no |
-| `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since | no |
-| `STORE_DAMAGED` | damage was found in the store while running (§5); alerted | no |
-| `STORE_LOCKED` | another process holds a store's write lock past the wedge bound; per store (§4) | no |
-| `STORE_LOST` | the store's connection is lost for good or must be reopened (§5) | yes |
-| `WRITER_WEDGED` | a write of this process holds a store's write lock past the wedge bound; per store (§4) | yes |
-| `UNREGISTERED` | a component's descriptor is not held ([component-registration.md](component-registration.md) §5 to §8) | no |
-| `UPCASTER_UNAVAILABLE` | a configured upcaster sidecar is unreachable or its descriptor not held ([upcasting.md](upcasting.md) §5 and §8) | no |
+| Condition | Holds while | Restart me | Send me no calls |
+|---|---|---|---|
+| `STARTING` | registered, not yet started | no | yes |
+| `STOPPING` | shutdown has begun | no | yes |
+| `UNWRITABLE` | a write failed in the unwritable class (§5), and neither a real write nor the test write has landed since; per store (§4) | no | if no other store can be used |
+| `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since; per store | no | if no other store can be used |
+| `STORE_DAMAGED` | damage was found in the store while running (§5); alerted; per store | no | if no other store can be used |
+| `STORE_LOCKED` | another process holds a store's write lock past the wedge bound; per store (§4) | no | if no other store can be used |
+| `STORE_LOST` | the store's connection is lost for good or must be reopened (§5); per store | yes | if no other store can be used |
+| `WRITER_WEDGED` | a write of this process holds a store's write lock past the wedge bound; per store (§4) | yes | if no other store can be used |
+| `UNREGISTERED` | a component's descriptor is not held ([component-registration.md](component-registration.md) §5 to §8), or its business logic cannot be reached; per component | no | if the logic of no component can be reached |
+| `UPCASTER_UNAVAILABLE` | a configured upcaster sidecar is unreachable or its descriptor not held ([upcasting.md](upcasting.md) §5 and §8) | no | no |
+
+A condition is what the host and an operator read; what a probe reads follows
+from the last two columns. A store that a server holds and that is away is
+unusable as a full one is.
 
 (Each is `RUNTIME_CONDITION_` and its name.) `STORE_DAMAGED` is alerted
 when it is set and clears only when the store is repaired or restored
 and the runtime restarted; every other condition clears by itself, as
 the table says. A condition never fails a call by itself: a call that
 comes while one holds is attempted, and its own failure is its answer.
-A dependency every instance shares (the upcaster sidecar's, when shared)
-drains every instance at once: that is the readiness asked for, since
-none of them can serve what needs it.
+An upcaster that is away drains nothing: only what needs it fails, retryably.
 
 ## 4. Unwritable, and the wedge bound
 
@@ -189,8 +196,8 @@ that fails in the unwritable class (§5): the medium refused it, full,
 an I/O error, read-only, or cannot be opened. Lock contention (the
 transient class: busy, locked, no pooled connection within its wait)
 never sets it: contention passes, and counting it would flap readiness
-under load. A restart frees no disk, so UNWRITABLE is readiness, never
-liveness.
+under load. A restart frees no disk, so UNWRITABLE never takes liveness
+down.
 
 **A test write finds that it is over** (decision 14.200). A write that fails
 is answered to its caller, UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE`
@@ -228,11 +235,11 @@ Not the failed write itself, kept and tried again, because its caller was
 already answered and will send it again: the runtime would be holding a
 second copy of a decision that is no longer its own to make.
 
-**While it holds, the bus takes nothing new.** Every serve stops taking
-deliveries (bus-interface.md §2.1, step 1, without closing): nothing it took
-could be recorded. Deliveries in flight stay unsettled, retried in place (§2.2
-there). When UNWRITABLE clears, the serves take deliveries again from their
-positions.
+**While it holds, the bus takes nothing new that needs that store.** Every
+serve whose handlers keep their records there stops taking deliveries
+(bus-interface.md §2.1, step 1, without closing): nothing it took could be
+recorded. No event has failed, so no letter is written (§2.2 there). When
+UNWRITABLE clears, the serves take deliveries again from their positions.
 
 **The wedge bound.** A write holding the store's write lock is in flight
 from the moment it holds the lock until it commits or rolls back; waiting
@@ -243,26 +250,27 @@ runtime's configuration `wedged_write_factor`, by default 3, at least 2
 `ANGZARR_REASON_CONFIG_INVALID`): past it, every other writer has already
 given up on the lock at least twice. Judged on the host's timer.
 
-- A write of this process in flight past the bound sets
-  `WRITER_WEDGED`: liveness NOT_SERVING, on that positive in-process
-  signal only, never inferred from a result code. It clears when the
+- A write of this process in flight past the bound sets `WRITER_WEDGED`:
+  liveness NOT_SERVING, for one store of several too, on that positive
+  in-process signal only, never inferred from a result code. It clears when the
   write ends; a restart mends one that never does.
 - This process's writes answered contention without a break for longer
   than the bound, while no write of this process holds the lock, set
   `STORE_LOCKED`: another process holds it, which a restart of this one
-  does not mend, so readiness only. It clears when a write commits.
+  does not mend, so never liveness. It clears when a write commits.
 
-**Per store.** The runtime watches the bound per named store, never once
-for the process: each store it opens gets its own watch from its first
-open, a store opened lazily (at its first use) included, and keeps it
-until the store is closed. `WRITER_WEDGED` and `STORE_LOCKED` are each
-judged on one store's own writes and lock, and aggregated across the
-stores: the condition holds while it holds for any store, appears once
-in `RuntimeReadiness.conditions`, and has one `RuntimeFailure` per store
-it holds for, naming that store (`RuntimeFailure.store`). Each store's
-clears by itself as above; the condition clears when it holds for no
-store. So readiness names the wedged or locked store, and a store opened
-after the start is watched as one opened at it.
+**Per store.** Every condition of a store is judged on that store alone, with
+one `RuntimeFailure` for each store it holds for. The runtime watches the wedge
+bound per named store, never once for the process: each store it opens gets its
+own watch from its first open, a store opened lazily (at its first use)
+included, and keeps it until the store is closed. `WRITER_WEDGED` and
+`STORE_LOCKED` are each judged on one store's own writes and lock, and
+aggregated across the stores: the condition holds while it holds for any store,
+appears once in `RuntimeReadiness.conditions`, and has one `RuntimeFailure` per
+store it holds for, naming that store (`RuntimeFailure.store`). Each store's
+clears by itself as above; the condition clears when it holds for no store. So
+readiness names the wedged or locked store, and a store opened after the start
+is watched as one opened at it.
 
 ## 5. The store's failures, by recovery
 
@@ -324,14 +332,14 @@ documentation.
   ([command-handling.md](command-handling.md) §3; decision 14.207). Never the store's failure: it sets no condition of the runtime, and
   stops no other write. Every store tells it apart from its other failures;
   the key names the component, the stream and the store's own cause.
-- **Damaged, a bug's class.** Never retried in hope: an operator
-  repairs or restores the store. Found at open, the open refuses it and
-  the runtime never reports ready. Found while running, a call that met
-  it is answered DATA_LOSS `ANGZARR_REASON_STORE_DAMAGED`; a delivery
-  that met it ends there, never dead-lettered for it (the damage is the store's, not the handler's);
-  and the runtime sets STORE_DAMAGED and alerts. Readiness, not
-  liveness: a restart mends no damage. One event that does not decode is
-  not damage: it stays `Unreadable`, that event's bug (decision 14.160).
+- **Damaged, a bug's class.** Never retried in hope: an operator repairs or
+  restores the store. Found at open, the open refuses it and the runtime never
+  reports ready. Found while running, a call that met it is answered DATA_LOSS
+  `ANGZARR_REASON_STORE_DAMAGED`; a delivery that met it ends there, never
+  dead-lettered for it (the damage is the store's, not the handler's); and the
+  runtime sets STORE_DAMAGED and alerts. Never liveness: a restart mends no
+  damage. One event that does not decode is not damage: it stays `Unreadable`,
+  that event's bug (decision 14.160).
 - **Lost, liveness.** A store's pool never reconnects by design, and a moved
   file or a failed fsync needs a fresh open, so every later call on this
   connection would fail or could not be trusted. The runtime never retries it
@@ -361,9 +369,9 @@ Meanwhile:
 - every handler the serve served reports DISCONNECTED
   (bus-interface.md §2.3; C-1523): what it is owed
   waits in the transport or the store, and the rejoined serve goes on with the
-  streams its handlers had marked; any other stream is caught up when an event
-  of it arrives (bus-interface.md §2.3 and §16.4; decision 14.199);
-- the runtime's readiness stays SERVING: commands, queries and every
+  streams noted in memory; any other stream is caught up when an event
+  of it arrives (bus-interface.md §2.1 and §16.4);
+- the runtime's readiness is unchanged: commands, queries and every
   other serve go on, and the broker coming back, not a drain or a
   restart, is what mends it;
 - each failure is reported, never discarded: to the host's report

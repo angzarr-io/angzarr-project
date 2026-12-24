@@ -2,44 +2,48 @@
 
 **Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC and the end of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)) and `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
-What an operator does to a running application, and how the call reaches
-the component that does it. The operations are the same in every runtime
-(§1). A distributed deployment runs them through an admin application of
-its own, which every component registers with and which authenticates,
-authorizes and forwards each human's call (§2). angzarr-embedded has no
-admin application: the operations are an internal API its host calls
-directly (§3).
+What an operator does to a running application, and how the call reaches the
+component that does it. The operations are the same in every runtime (§1). A
+distributed deployment runs them through an admin application of its own, which
+every component registers with and which forwards each operator's call (§2).
+angzarr-embedded has no admin application: the operations are an internal API
+its host calls directly (§3).
 
 ## 1. The admin surface
 
 A component's admin surface is the set of admin operations it provides.
 Each operation's semantics, keys and answer are its service's design
-doc's; this table names them and the permission each needs.
+doc's; this table names them.
 
 ```text
-  service                 method                     permission
-  DlqAdminService         ListDeadLetters            read-dead-letters
-                          GetDeadLetter              read-dead-letters
-                          ReplayDeadLetter           replay-dead-letter
-                          DeleteDeadLetter           delete-dead-letter
-  ReadinessAdminService   ListComponentReadiness     read-readiness
-                          GetComponentReadiness      read-readiness
-                          WatchComponentReadiness    read-readiness
-                          GetRuntimeReadiness        read-readiness
-                          WatchRuntimeReadiness      read-readiness
-                          ListHeldStreams            read-readiness
-                          ListBehindStreams          read-readiness
-                          CatchUp                    catch-up
-  SuspensionAdminService  SuspendStream              suspend-stream
-                          SuspendAggregate           suspend-aggregate
-                          ResumeSuspension           resume-suspension
-  StreamAdminService      Republish                  republish
-                          EndStream                  end-stream
-  grpc.health.v1.Health   Check, Watch               read-health
-  AdminRegistryService    ListAdminRegistrations     read-registrations
-  PurgeAdminService       GetPurgeReach              read-purge-reach
+  service                 method
+  DlqAdminService         ListDeadLetters
+                          GetDeadLetter
+                          ReplayDeadLetter
+                          DeleteDeadLetter
+  ReadinessAdminService   ListComponentReadiness
+                          GetComponentReadiness
+                          WatchComponentReadiness
+                          GetRuntimeReadiness
+                          WatchRuntimeReadiness
+                          ListBehindStreams
+                          CatchUp
+  SuspensionAdminService  SuspendStream
+                          SuspendAggregate
+                          ResumeSuspension
+  StreamAdminService      Republish
+                          EndStream
+  grpc.health.v1.Health   Check, Watch
+  AdminRegistryService    ListAdminRegistrations
+  PurgeAdminService       GetPurgeReach
 ```
 
+- **Acts that have a rule of their own.** To have a handler skip an event or a
+  message, for good (MANAGE-SKIP-001; [bus-interface.md](bus-interface.md) §6),
+  to move an alias to another projector (HANDLER-NAME-001), and to ask for a
+  purge or retire a component that is gone, are operations of this surface too.
+- **Looking changes nothing** (MANAGE-SEE-002). Every act is answered with what
+  it did, and logged; one that is mistaken changes nothing and says why.
 - **What each component serves.** Every runtime that keeps dead letters
   provides the DLQ admin, and every runtime that reports readiness the
   readiness admin (decisions 14.132 and 14.162). The suspension admin is
@@ -47,10 +51,8 @@ doc's; this table names them and the permission each needs.
   by the runtime that owns an aggregate's events (a distributed
   aggregate's coordinator; angzarr-embedded for every aggregate it
   registers).
-- **Permissions are open names** (the `AdminOp` ruling of 14.162, made
-  normative here): the table's names are angzarr's, and an application
-  adds its own for the admin services it adds. A method with no
-  permission mapped is denied.
+- **angzarr does not check who asks.** Whoever runs the application puts that
+  check in front (§2.6).
 - **What an event reached** (decision 14.174). The admin surface answers
   "everything caused by event E": the process manager events whose EventCause
   names E, and the events, dead letters and, where a message outbox is
@@ -71,9 +73,9 @@ doc's; this table names them and the permission each needs.
   offline. It is served by the admin application,
   `PurgeAdminService.GetPurgeReach` (§6; decision 14.182), not by
   `EventQueryService`, which is a query service, not the admin surface.
-- **Who called** goes to the security log, never into the data
-  ([identity-and-streams.md](identity-and-streams.md) §8): not into a
-  dead letter's replay record, a suspension or a registration.
+- **Who called** is the host's to log, never in the data
+  ([identity-and-streams.md](identity-and-streams.md) §8): not in a
+  dead letter, a suspension or a registration.
 
 ## 2. Distributed: the admin application
 
@@ -82,8 +84,8 @@ doc's; this table names them and the permission each needs.
 The admin application is an application of its own, deployed as its own
 container beside the components. It holds each component's admin
 registration (§2.2), learns what each serves by reflection (§2.3), keeps
-the registrations alive on a lease (§2.4), and forwards an authorized
-human's admin call to the component it names (§2.5). It runs no
+the registrations alive on a lease (§2.4), and forwards an operator's
+admin call to the component it names (§2.5). It runs no
 component and keeps no event, letter or position: what it forwards is
 answered by the component, from the component's own state.
 
@@ -155,23 +157,23 @@ by hand: what the component serves is what reflection answers.
 
 ### 2.4 A component that went away: the lease
 
-Whether an instance is still there is angzarr's one liveness API's
-outcome ([liveness.md](liveness.md)): each instance is a holder, the
-admin application its watcher, and the admin application acts on
-`alive` and `lost` alone. Its default mechanism is `heartbeat`, the
-lease: `RegisterAdmin`, the same request as the
-registration, is the renewal, sent every `heartbeat_interval` (10 s by
-default) on the host's timer; the admin application's `lease` (30 s by
-default) is answered with each. A registration not renewed by its
-lease's end is dropped: the instance is no longer a target, and a call
-naming a component with no live instance left is NOT_FOUND
-`DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED`. An instance that stops
-calls `DeregisterAdmin` once its readiness has gone NOT_SERVING
-([health.md](health.md) §2, shutdown), so it leaves at once. The
-registrations are the admin application's memory, kept in no store: a
-restarted admin application is refilled by the next renewals, each
-registering anew, so the admin application is a plain gRPC and web
-application that uses no angzarr store, aggregate or event.
+Whether an instance is still there is angzarr's one liveness API's outcome
+([liveness.md](liveness.md)): each instance is a holder, the admin application
+its watcher, and the admin application acts on `alive` and `lost` alone. Its
+default mechanism is `heartbeat`, the lease: `RegisterAdmin`, the same request
+as the registration, is the renewal, sent every `heartbeat_interval` (10 s by
+default) on the host's timer; the admin application's `lease` (30 s by default)
+is answered with each. A registration not renewed by its lease's end is shown as
+gone `[proposed]`: the instance stays in ListAdminRegistrations, since its
+letters cannot be read and that must be seen, but is no longer a target, and a
+call naming a component with no live instance left is NOT_FOUND
+`DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED`. An instance that stops calls
+`DeregisterAdmin` once its readiness has gone NOT_SERVING
+([health.md](health.md) §2, shutdown), so it leaves at once. The registrations
+are the admin application's memory, kept in no store: a restarted admin
+application is refilled by the next renewals, each registering anew, and no
+longer knows those that had gone, so the admin application is a plain gRPC and
+web application that uses no angzarr store, aggregate or event.
 
 The host may select another mechanism (`liveness.mechanism`,
 [liveness.md](liveness.md) §1). Under `health` the admin application
@@ -180,7 +182,7 @@ it holds a channel to the admin address with HTTP/2 keepalive, where no
 terminating proxy sits between. Under either, `RegisterAdmin` is sent at
 the instance's start and again whenever its channel to the admin
 application comes back up, which is what refills a restarted admin
-application; `lost` drops the instance as the lease's expiry does.
+application; `lost` shows the instance as gone, as the lease's expiry does.
 
 Why a lease, not the admin application watching each instance with
 `grpc.health.v1.Health/Watch`: a watch lives in the admin application's
@@ -193,9 +195,9 @@ HTTP/2-terminating proxy answers itself ([liveness.md](liveness.md)
 each instance's liveness and readiness there, and a lease's end says
 only that the instance stopped renewing.
 
-### 2.5 Forwarding a human's call
+### 2.5 Forwarding an operator's call
 
-The admin application serves, to humans, every service it learned (§2.3)
+The admin application serves, to operators, every service it learned (§2.3)
 and its own `ListAdminRegistrations` and `GetPurgeReach` (§6), and
 forwards each call to a learned service unchanged:
 the same method, the same request bytes, the deadline and cancellation,
@@ -221,32 +223,17 @@ a streaming call as a stream.
   ErrorInfo key and args, and its messages are passed back unchanged.
   The admin application adds only its own keys (§2.8), raised before
   anything is forwarded.
-- **What is not forwarded.** The human's credentials (the
-  `authorization` metadata, a client certificate) never leave the admin
-  application; the call reaches the component under the admin
-  application's identity. The two target keys are removed too.
+- **What is not forwarded.** A caller's credentials (the `authorization`
+  metadata, a client certificate) never leave the admin application; the call
+  reaches the component under the admin application's identity. The two target
+  keys are removed too.
 
-### 2.6 Authentication and authorization
+### 2.6 Who may ask: the host's
 
-Every human call is authenticated and authorized at the admin
-application, before anything is forwarded:
-
-- **Authenticated** by the deployment's identity provider: a bearer token
-  (RFC 6750) in the `authorization` metadata, validated against the
-  provider's issuer and keys, or a client certificate. A call with no
-  credential, or one that does not validate, is UNAUTHENTICATED, the
-  status alone, and nothing is forwarded.
-- **Authorized** per method, by its permission (§1), against the
-  deployment's grant of permissions to the caller (the admin
-  application's configuration). A caller not allowed the method is
-  PERMISSION_DENIED, the status alone, as every denied call is answered
-  (decisions 14.143 and 14.162, A3), and nothing is forwarded.
-- **Logged.** Each call, allowed or denied, goes to the security log
-  with who called, the method and the target.
-- **No trusted network.** No caller is admitted for where it calls from
-  (14.162's token-gate ruling, made normative here): a listener declared
-  loopback ([reason-keys.md](reason-keys.md) §10.51) admits no admin call
-  without its credential.
+angzarr does not check who asks, in either mode. Whoever runs the application
+puts that check in front of the admin application, and must: these calls can
+erase data, and an admin application left open lets anyone do so. angzarr's own
+identities are between its processes only (§2.7).
 
 ### 2.7 The component's admin server
 
@@ -262,8 +249,7 @@ statuses ([health.md](health.md) §1), and
   call only under the admin application's identity (mTLS, a framework
   identity, [distributed-transport.md](distributed-transport.md) §1);
   any other caller is PERMISSION_DENIED, the status alone, whatever
-  network it calls from. It does not authorize the human again: the
-  admin application did, and the human's credential never reaches it.
+  network it calls from. An operator's credential never reaches it.
 - **Health is served here too**, so the admin application, and through it
   a console, reads the same `angzarr-liveness` and `angzarr-readiness` a
   probe reads.
@@ -283,9 +269,9 @@ statuses ([health.md](health.md) §1), and
                      a RegisterAdmin field missing or malformed
   UNAVAILABLE        DISTRIBUTED_REASON_ADMIN_REFLECTION_FAILED
                      the admin address did not answer reflection
-  UNAUTHENTICATED    a human call with no valid credential, the status
-                     alone
-  PERMISSION_DENIED  a caller not allowed the call, the status alone
+  PERMISSION_DENIED  a component's own call (RegisterAdmin,
+                     DeregisterAdmin) without a framework identity, the
+                     status alone
 ```
 
 ([reason-keys.md](reason-keys.md) §12.5 to §12.10.) None of these is
@@ -298,31 +284,26 @@ forwarding. Its admin surface (§1) is an internal API of the runtime
 that the host, the application embedding it, calls directly in process:
 the same operations, with the same semantics, answers (core's messages)
 and keys as the services' design docs give, for every component the
-application runs. The host is the caller, so the runtime authorizes no
-one: a host that exposes an operation to people (a console of its own,
-or the transport's admin services served on a listener of its own,
-decisions 14.132 and 14.162) authenticates and authorizes them itself.
+application runs. The host is the caller: one that exposes an operation to
+operators (a console of its own, or the transport's admin services served on a
+listener of its own, decisions 14.132 and 14.162) checks who asks (§2.6).
 
 **An event handler's dead letters.** The replay of a letter puts its
 event back on the bus that feeds the handler its `source_component` names, where
-it goes as any event does ([dlq-admin.md](dlq-admin.md) §4). A replay is recorded FAILED
-`ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` only when the application runs
-no component of that name and kind. (Whether a replay of an event the handler
-already handled is delivered again is the coordinator's rule for every event
-handler, a decision of its own.)
+it goes as any event does ([dlq-admin.md](dlq-admin.md) §4).
 
 ## 4. The suspension RPCs
 
 `SuspensionAdminService` carries bus-interface.md §6.1's three
-operations, their semantics, permissions and keys unchanged:
+operations, their semantics and keys unchanged:
 
 ```text
   SuspendStream(SuspendStreamRequest) -> Suspension
-      POST /v1/admin/suspensions:suspend-stream      suspend-stream
+      POST /v1/admin/suspensions:suspend-stream
   SuspendAggregate(SuspendAggregateRequest) -> Suspension
-      POST /v1/admin/suspensions:suspend-aggregate   suspend-aggregate
+      POST /v1/admin/suspensions:suspend-aggregate
   ResumeSuspension(ResumeSuspensionRequest) -> Empty
-      POST /v1/admin/suspensions:resume              resume-suspension
+      POST /v1/admin/suspensions:resume
 ```
 
 - **The answer.** SuspendStream and SuspendAggregate answer the
@@ -344,7 +325,7 @@ operations, their semantics, permissions and keys unchanged:
   `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID` (`field`).
 - **Other failures**, as §6.1 has them:
   `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`,
-  `ANGZARR_REASON_SUSPENSION_NOT_FOUND` and PERMISSION_DENIED; the store not answering,
+  `ANGZARR_REASON_SUSPENSION_NOT_FOUND`; the store not answering,
   `ANGZARR_REASON_STORE_UNAVAILABLE`.
 - **What is suspended is read in readiness.** A handler's suspensions
   are in its `ComponentReadiness` (`suspended_streams`,
@@ -352,11 +333,10 @@ operations, their semantics, permissions and keys unchanged:
 
 ## 5. Republish
 
-`StreamAdminService.Republish` is bus-interface.md §16.10's republish
-from a point (2), decided on the aggregate's coordinator: it republishes
-an aggregate's stored events onto the bus, so every subscription
-receives them again as ordinary deliveries. Its permission is
-`republish`; its path `POST /v1/admin/streams:republish`.
+`StreamAdminService.Republish` is bus-interface.md §16.10's republish from a
+point (2), decided on the aggregate's coordinator: it republishes an aggregate's
+stored events onto the bus, so every subscription receives them again as
+ordinary deliveries. Its path is `POST /v1/admin/streams:republish`.
 
 - **What.** Its scope is a oneof (decision 14.180): one stream, named by
   its Cover (`stream`), or every stream of an aggregate (`filter`, an
@@ -377,27 +357,23 @@ receives them again as ordinary deliveries. Its permission is
 - **Cancelling** ends the call after the event in hand; the answers
   already streamed say where each stream stopped.
 - **Failures.** A missing or malformed field (no scope, no aggregate, no
-  `from_sequence`, a stream's root unset or not 16 bytes, a
-  `to_sequence` below `from_sequence`): INVALID_ARGUMENT
-  `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID` (`field`). An aggregate
-  whose events the runtime does not own: FAILED_PRECONDITION
-  `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED` (`aggregate`). The read
-  service or the store not answering: UNAVAILABLE
-  `ANGZARR_REASON_STORE_UNAVAILABLE`. A caller not allowed it:
-  PERMISSION_DENIED.
+  `from_sequence`, a stream's root unset or not 16 bytes, a `to_sequence` below
+  `from_sequence`): INVALID_ARGUMENT `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
+  (`field`). An aggregate whose events the runtime does not own:
+  FAILED_PRECONDITION `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED`
+  (`aggregate`). The read service or the store not answering: UNAVAILABLE
+  `ANGZARR_REASON_STORE_UNAVAILABLE`.
 - **In angzarr-embedded** it is the internal API's `republish` (§3), as §16.10
   describes its twin: each subscription is told of the scope's stored events
   again from `from_sequence`, and drops what is below its mark.
 
 ## 6. What a purge reached
 
-`PurgeAdminService.GetPurgeReach` answers what a purge reached, or, asked
-before the purge, what it would leave undelivered (§1;
-decisions 14.174 and 14.191), as the admin application's own RPC (decision 14.182):
-it is served by the admin application, never forwarded to one
-component, because its answer runs through many components' stores.
-Its permission is `read-purge-reach`; its path
-`POST /v1/admin/purges:reach`.
+`PurgeAdminService.GetPurgeReach` answers what a purge reached, or, asked before
+the purge, what it would leave undelivered (§1; decisions 14.174 and 14.191), as
+the admin application's own RPC (decision 14.182): it is served by the admin
+application, never forwarded to one component, because its answer runs through
+many components' stores. Its path is `POST /v1/admin/purges:reach`.
 
 - **Before a purge.** A purge waits for nothing and erases what is not yet
   sent ([bus-interface.md](bus-interface.md) §7), so an operator can look
@@ -409,7 +385,7 @@ Its permission is `read-purge-reach`; its path
   again from its event, which its handler is behind on. Asking changes nothing
   and holds nothing: more may be recorded before the purge runs. Whether to go
   on, and asking the operator to confirm, is the operator's tool's. Handlers
-  merely behind on the stream are ListBehindStreams' answer
+  behind on the stream, with a letter or without, are ListBehindStreams' answer
   ([readiness-admin.md](readiness-admin.md) §5).
 - **After it: what.** The request names the purged stream by its Cover. The answer (`PurgeReach`) is the chain as found: the
   purge event the stream's sequence-0 `StreamClosed` records (`purge_event`),
@@ -437,9 +413,8 @@ Its permission is `read-purge-reach`; its path
   It is no proof that an erasure is complete.
 - **A stream not purged with nothing undelivered** answers nothing, and
   that is an answer, not an error, so a mistyped root looks the same.
-- **Failures.** UNAUTHENTICATED and PERMISSION_DENIED as every human call
-  (§2.6). A malformed request (a stream with no aggregate, or a root unset or
-  not 16 bytes): INVALID_ARGUMENT `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
-  (`field`; decision 14.200).
+- **Failures.** A malformed request (a stream with no aggregate, or a root unset
+  or not 16 bytes): INVALID_ARGUMENT
+  `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID` (`field`; decision 14.200).
 - **In angzarr-embedded** it is an operation of the internal admin API
   (§3), walking the runtime's own stores, with the same answer.

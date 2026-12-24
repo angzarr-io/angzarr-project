@@ -1,6 +1,6 @@
 # Dead-letter administration
 
-**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167, 14.168, 14.190 and 14.191). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter`, `DeadLetterReplay`, `ReplayOutcome` and the requests and responses).
+**Status:** normative (decisions 14.37, 14.47, 14.64, 14.79; as amended by decisions 14.91, 14.101, 14.106, 14.107, 14.160, 14.162, 14.163, 14.165, 14.167, 14.168, 14.190 and 14.191). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/dlq_admin.proto` (decision 14.109). The service is `io.angzarr.transport.distributed.v1.DlqAdminService`; the messages are `dlq_admin.proto`'s (`StoredDeadLetter` and the requests and responses).
 
 The Dead Letter Queue admin service serves an operations console
 (`angzarr-status`), which calls it through the admin application in a
@@ -30,13 +30,11 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
                     an id with no entry (GetDeadLetter, ReplayDeadLetter)
   INVALID_ARGUMENT  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID
                     a filter or page token that does not parse
-  PERMISSION_DENIED a caller not allowed the call, on any method, as
-                    every denied call is answered (decision 14.143); its
-                    permissions are admin.md §1's
 ```
 
 (io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md)
-§10.26 to §10.28). A console renders a failed
+§10.26 to §10.28; a replay's own failures are §4's.) angzarr does not check who
+asks: that is the host's ([admin.md](admin.md) §2.6). A console renders a failed
 call as that panel's error. An HTTP gateway may map gRPC statuses to
 `application/problem+json` (RFC 9457) at the edge; that is the gateway's
 concern, and no proto message carries it.
@@ -62,34 +60,33 @@ dead letter is, is its reason's key.
 Beside the payload, an entry names where its letter is kept: `aggregate`
 and `root`, the stream it concerns (`aggregate` empty and `root` unset
 for a letter about no stream: an undecodable outbox entry with no trigger on
-record, decision 14.160); `sequence`, the event on that stream it is
+record, decision 14.160); and `sequence`, the event on that stream it is
 about, unset for a letter about an input to the stream, which its
-payload's command_id or fact_id places; and `parks`, the stream it parks
-for its source_component while it is in that stream's park mark, unset
-when it parks none ([event-receivers.md](event-receivers.md) §5;
-decision 14.168). It is the fact readiness gives from the stream's side: a
-HeldStream is `parked` exactly while some letter's `parks` names it
-([bus-interface.md](bus-interface.md) §2.3). A console reads where a letter sits, and what it holds,
-without decoding the payload.
+payload's command_id or fact_id places. A letter about a message names its
+target too. A console reads where a letter sits, and what it is about,
+without decoding the payload. Before an operator has the event or message
+skipped, the letter says that a skip is final and which messages would then
+never be sent.
 
-`payload` itself never changes; replays are recorded beside it, in
-StoredDeadLetter.replays: every replay of the entry, oldest first, the
-record of when it was replayed and with what result (who replayed it is
-in the security log, not here). A DeadLetterReplay is recorded in the
-entry when the replay is requested and updated when its result is known;
-its outcome is PENDING until the replayed delivery is decided.
+`payload` itself never changes. A sensitive value in it is shown closed, and
+one of a shredded subject is gone (rule MANAGE-LETTER-001).
 
-Keep-first (decision 14.162). A letter is kept under its key: the stream
-it concerns ([dead-letters.md](dead-letters.md) §1), where on that stream
-(the event it is about, by its sequence, or the input, by its
-command_id or fact_id) and its source_component. A letter raised again
-under a key already kept leaves the kept letter unchanged: its payload,
-its why, its retry_count and its occurred_at stay as first written, and
-no second entry is made. The new failure is recorded only as a replay's
-why, when a replay caused it: the replay ends FAILED, the failure its
-why. A re-raise with no replay behind it (a broker's redelivery of an
-event already dead-lettered, say) changes nothing. A letter deleted is no
-longer kept, so the same failure raised after it is kept anew.
+**One letter for each failed event or message**, counted (BUS-STUCK-003). A
+letter is kept under its key ([dead-letters.md](dead-letters.md) §7). The same
+event failing again writes no second letter: this one says how often it failed,
+and why the first time and the latest. Once a letter is deleted, the same
+failure is kept anew.
+
+**Processed.** Each entry says whether it is dealt with (rule
+MANAGE-DELETE-001). For an event's letter each look compares the event with the
+handler's position, whichever way that got there: the stream's next event, a
+replay, a backfill or a skip. So the flag means "no longer needed", not
+"handled". A letter about a message in an outbox is flagged once its target has
+taken the message, or the message was skipped. The letter of a command to a
+stream that is over is never flagged: it can only be deleted.
+
+There is no history of replays: what was replayed when, and how it went, stands
+in the host's log.
 
 ## 3. Listing: the filter and pagination
 
@@ -101,14 +98,14 @@ The filter is an AIP-160 filter string. Grammar (simple AND-only for v1):
   field "=" string-literal { "AND" field "=" string-literal }
 ```
 
-Recognised fields: aggregate, correlation_id, reason_code (the reason's
-key, StoredDeadLetter.reason.code; for a transport why, its type's
-implied key; a refusal entry has none), refusal_type (a refusal entry's type, its Any's fully-qualified
-type name), source_component, occurred_after, occurred_before. The
-filter is text, so it is an input boundary: a correlation_id literal is
-the UUID's canonical text (hyphenated 8-4-4-4-12 hex, either case),
-parsed by the server; a filter that does not parse is INVALID_ARGUMENT
-ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
+Recognised fields: aggregate, correlation_id, reason_code (the reason's key,
+StoredDeadLetter.reason.code; for a transport why, its type's implied key; a
+refusal entry has none), refusal_type (a refusal entry's type, its Any's
+fully-qualified type name), source_component, processed (`"true"` or `"false"`),
+occurred_after, occurred_before. The filter is text, so it is an input boundary:
+a correlation_id literal is the UUID's canonical text (hyphenated 8-4-4-4-12
+hex, either case), parsed by the server; a filter that does not parse is
+INVALID_ARGUMENT ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
 
 Example:
 
@@ -125,139 +122,75 @@ resource itself).
 
 ## 4. Replay semantics
 
-Same message, same ids. A replay is a redelivery, never a new command: it
-keeps the original id, correlation_id and provenance (the dead letter
-stores the command with its ids assigned). If
-the original did apply after all, deduplication answers the replay
-DUPLICATE, so a replay can never apply a command twice (except one whose
+Rule MANAGE-REPLAY-001. An operator replays one letter, or all the letters of
+one handler or one aggregate that are not processed. Each letter is a replay of
+its own: one that fails again does not stop the others.
+
+**An event's letter puts its event back on the bus** that feeds the handler its
+source_component names ([dead-letters.md](dead-letters.md) §7;
+[bus-interface.md](bus-interface.md) §16.4). It takes the ordinary way: the
+handler is given what it missed on that stream, in order, that event first, and
+no other handler is given it. A letter about a message sent directly is
+replayed so too, since its event is not yet handled.
+
+**A message's letter, through an outbox, has the message sent again**, as the
+letter holds it: the same message, never a new command. It keeps its id, its
+correlation_id and its provenance, so a target that has it already answers
+DUPLICATE, and a replay can never apply a command twice (except one whose
 original decision produced no events, which is decided again;
-[identity-and-streams.md](identity-and-streams.md) §7 and §7.5). The replayer
-sends as a framework component (mTLS identity;
-[distributed-transport.md](distributed-transport.md) §1), so a command an
-event handler sent keeps its produced provenance. The replay itself (time,
-outcome) is recorded in the entry (StoredDeadLetter.replays), not on the
-replayed message; who asked for it goes to the security log.
+[identity-and-streams.md](identity-and-streams.md) §7 and §7.5). A stale command
+is answered the expected-sequence mismatch again, which is correct: no mode
+clears its expected sequence. A message its target refuses is taken: the refusal
+goes to its sender. The replayer sends as a framework component (mTLS identity;
+[distributed-transport.md](distributed-transport.md) §1).
 
-One replay, as-is (decision 14.101): the entry is re-sent exactly
-as it was dead-lettered, Handling included. A replayed stale command is
-answered the expected-sequence mismatch again, which is correct; there is
-no mode that clears its expected sequence: resubmit it instead.
+**A refusal's letter** has the callback that failed run again: a policy's
+HandleRefusal, a reactor's verdict and then its HandleRefusal, handed the kept
+state as it is now ([reactors.md](reactors.md) §7), or a process manager's
+RecordRefusal, its instance's stream loaded afresh
+([process-managers.md](process-managers.md) §5). Its outputs' ids are derived
+from the refused command's, so nothing is sent twice.
 
-Command entries. Sent to their target again as their sender's coordinator sent
-them; the recorded replay's outcome is PENDING until the command is decided. A
-replayed command that fails again is tried again or dead-lettered like any
-command an event handler sent, and its letter, raised again under the key
-already kept, leaves the entry as it was and ends the replay FAILED, the
-failure its why (§2); one refused ends the replay FAILED, the refusal its
-why. A replay's why has the arms the letter's why has (a reason, a refusal,
-or a transport's own why, packed, its key implied by its type; decision
-14.107): the letter a failed replay raises again may carry any of them, and
-the replay records it as raised. Where a purge has erased the stream whose event caused the command,
-that record is all: the refusal callback of the policy, process manager
-or reactor that sent it is not called (decision 14.191), since its trigger
-is erased and that stream takes nothing more. The replay itself is
-allowed, since the destination may still need the command. Cost, accepted:
-a handler that would have compensated another stream is not asked.
+**There is no age limit.** Ids are known for as long as the stream has its
+history, and a wipe takes the letters about the stream with it, those that hold
+a message for another stream included.
 
-There is no age limit: deduplication by command_id lasts as long as the
-stream's history, and a purge deletes the letters about the stream with
-its command ids, so an entry of any age replays safely.
+**What the operator is told.** A replay is a call that waits for its outcome
+`[proposed]`:
 
-Event entries (rejected_events). Re-delivered to the one component that failed
-(AngzarrDeadLetter.source_component), never re-published to every subscriber,
-through the bus that feeds it, as an event is handed (decision 14.167;
-[admin.md](admin.md) §3). A replay is in order; an event the
-component has passed over is not replayed.
+```text
+  handled          the event was handled, or the message taken. The letter
+                   stays, flagged as processed.
+  failed again     and why. The same letter counts it, keeps the first cause
+                   and the latest, and alerts (BUS-STUCK-003).
+  processed        the letter was processed already: nothing runs.
+  already
+```
 
-A letter that holds its handler (decision 14.163;
-[bus-interface.md](bus-interface.md) §6): an event or refusal entry
-whose failure parked its stream, or halted its handler, is replayed to
-it all the same, since the replay is the operator acting. A replay
-recorded APPLIED or DUPLICATE releases what the letter holds: it is
-removed from the stream's park mark, in the write of the step it
-replayed, and with no letter left in the mark the stream is released and
-caught up at once from its position, the events dropped while it was
-parked read again in order ([event-receivers.md](event-receivers.md) §5;
-decision 14.168); a halted handler runs again once its park marks no
-longer call for the halt (under HALT none left, under PARK no more than
-the park bound): a halt is read from the marks, and has no resume of its
-own (decisions 14.165 and 14.176). A replay FAILED or PENDING releases
-nothing.
+A replay that cannot be made runs nothing and leaves the letter as it was:
 
-A letter already replayed (decision 14.168). Once a replay of an entry
-is recorded APPLIED or DUPLICATE, ReplayDeadLetter of it again delivers
-nothing: the new replay is recorded DUPLICATE, at once, and answered. The
-coordinator never forwards what its receiver has already handled
-([event-receivers.md](event-receivers.md) §4).
-
-A letter in a suspended scope (decision 14.163;
-[bus-interface.md](bus-interface.md) §6.1): a replay of an event or
-refusal entry whose stream an operator suspended for its
-source_component is taken and recorded PENDING, delivered when that
-suspension is resumed, ahead of the stream's waiting events, and its
-outcome recorded then. A delete of it is done at once.
-
-Refusal entries (rejected_refusal, kept where the command went through a
-message outbox; decision 14.151). Re-delivered to the one
-policy, process manager or reactor that failed
-(AngzarrDeadLetter.source_component), a policy's through its HandleRefusal,
-handed the RefusedCommand as it was, a reactor's through its verdict and then
-its HandleRefusal, handed the kept state as it is now
-([reactors.md](reactors.md) §7; decision 14.190), and a process manager's
-recorded again as the fact RecordRefusal, its instance's stream loaded afresh
-by the aggregate pipeline (decision 14.168;
-[process-managers.md](process-managers.md) §5): the callback that failed runs
-again, and its answer, its outputs' ids derived from the refused command's, is
-checked and written as any refusal's answer is. A callback that failed for a
-command sent directly left an event entry instead, whose replay runs the whole
-step again ([policies.md](policies.md) §5; decision 14.204).
-
-Fact entries (rejected_fact; decisions 14.147 and 14.148). Re-sent to the
-destination's coordinator through Record, as it was, its fact_id and
-provenance kept, and the replay's outcome is Record's answer: APPLIED
-once recorded, DUPLICATE if the fact was recorded already (deduplication
-by fact_id lasts as long as the stream's history, and a purge deletes
-the letters about the stream with its ids, so an entry of any age replays
-safely), or
-FAILED with the key as answered, the entry kept for another replay.
-
-A receiver that is not running (decision 14.162). An event or refusal entry
-whose source_component (with its source_component_kind) no running component
-is, a component removed or renamed since the letter was kept, or whose kind is
-COMPONENT_KIND_UNSPECIFIED, which no running component has, has nowhere to go:
-nothing is delivered, and the replay is recorded FAILED with
-ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN as its why (args `component` and
-`component_kind`, the letter's). The call itself succeeds, answering that
-replay: the request was taken, and its outcome is the record. The entry stays,
-for a replay once the component runs again, or for a Delete.
-
-Undecodable entries (undecodable; decision 14.160). Never replayed: a message
-outbox's entry whose bytes do not decode has no message to send.
-ReplayDeadLetter of one fails DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE,
-with the entry's kind and type_url; nothing is replayed and no replay is
-recorded. Get, List and Delete take it as any entry: inspecting and deleting
-it are its only operations.
-
-What ReplayDeadLetter answers: a replay was requested. The dead-letter
-row stays in `dlq_entries` (the operator can `Delete` it explicitly once
-the outcome is confirmed; operators delete explicitly after confirming
-the outcome), and the replay is recorded in it
-(StoredDeadLetter.replays). The replayed message keeps its original
-correlation_id; follow that, or re-read the entry, for the outcome. The
-response's replay is the replay as recorded in the entry (outcome
-PENDING for a command); its replayed_at is when the replay was
-published.
+- **Suspended.** The handler is suspended at the letter's stream, and the
+  operator is told so. The resume gives the event
+  ([bus-interface.md](bus-interface.md) §6.1).
+- **No receiver.** No running component is the letter's source_component, or its
+  kind is COMPONENT_KIND_UNSPECIFIED: FAILED_PRECONDITION
+  ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN (args `component` and
+  `component_kind`, the letter's). The letter stays, for a replay once the
+  component runs again, or for a delete.
+- **Undecodable** (an outbox entry whose bytes do not decode; decision 14.160).
+  There is no message to send: DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE,
+  with the entry's kind and type_url. The operator reads it, has it skipped, or
+  deletes the letter.
 
 ## 5. Deleting
 
-DeleteDeadLetter deletes a single entry and is idempotent: a row was removed,
-or none matched; either is a success, and the response's arm says which
-(decision 14.91: no flag). Deleting a letter that holds its handler releases
-what it holds, as a replay that lands does (§4): a parked stream moves past
-the event without it (decision 14.163).
+Rule MANAGE-DELETE-001. angzarr deletes no letter by itself; a wipe takes those
+of its stream. An operator deletes the letters selected, in one act, and one
+selection is all that are processed. He is told how many were deleted. Deleting
+is idempotent: one that is gone already is a success, and not counted (decision
+14.91: no flag).
 
-A crash can cut a delete or a replay short between two writes.
-It is finished by the next management operation that touches the letter (its
-stream's letters listed, or one replayed or deleted), and by nothing else:
-until then the component stays DEGRADED, which is true. Reading readiness
-finishes nothing (decision 14.201).
+Deleting a letter deletes only the letter: it skips nothing, and an event that
+is still to be handled leaves a new letter if it fails again `[proposed]`. A
+skip, which passes an event for good, is an act of its own
+([admin.md](admin.md) §1).
