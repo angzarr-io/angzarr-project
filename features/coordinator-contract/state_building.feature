@@ -22,7 +22,8 @@ Feature: State - what business logic decides on
     know. An event the release knows and does not use is the author's choice
     and stops nothing; nor does angzarr's own sensitive-data purge event, which
     no aggregate need declare. One behind a usable snapshot is not read. A
-    shredded value can be read: it reads as erased.
+    shredded value can be read: it reads as erased. An old event becomes exactly
+    one current event, since a sequence names one event.
 
   @C-0283
   Scenario Outline: The business logic decides on every event of the stream, in order
@@ -61,15 +62,20 @@ Feature: State - what business logic decides on
       | an AddItemV1 command            | an AddItem command            |
       | a RecordItemDeliveryV1 fact     | a RecordItemDelivery fact     |
 
-  @upcasting @upcast_split
+  @upcasting
   @C-1003
-  Scenario: One old event that became several is given in order, each with its part
-    Given the "order" upcaster turns one OrderPlacedV1 into an OrderPlaced and a PaymentRequested
-    And order "order-1" has a stored OrderPlacedV1 event at sequence 0, and an OrderNoteAdded, which stays one, at sequence 1
+  Scenario Outline: An upcaster gives exactly one event for each old one; more or fewer is its bug
+    Given the "order" upcaster takes OrderPlacedV1 and OrderNotedV1
+    And order "order-1" has a stored OrderPlacedV1 event at sequence 0, and an OrderNotedV1 at sequence 1
+    And for these two the upcaster gives <answer>
     When a client sends an AddItem command to order "order-1"
-    Then business logic is given OrderPlaced as part 0 of sequence 0, saying that there are 2, then PaymentRequested as part 1, then OrderNoteAdded at sequence 1, with no part count
-    And both parts carry the cause, correlation, time and version of the stored event
-    And the command's event is recorded at sequence 2
+    Then the call fails INTERNAL as the upcaster's bug, an alert is raised, business logic is not asked, and nothing is recorded
+
+    Examples:
+      | answer                                                                         |
+      | an OrderPlaced and a PaymentRequested for sequence 0, and an OrderNoted for 1  |
+      | one OrderPlaced for both                                                       |
+      | an OrderPlaced for sequence 0, and nothing for sequence 1                      |
 
   @C-0293
   Scenario Outline: An event that must be read and cannot be stops the decision; a shredded value does not

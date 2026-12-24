@@ -18,7 +18,8 @@ flowchart LR
 - Adding required fields with defaults
 - Renaming fields
 - Restructuring nested objects
-- Splitting/merging event types
+
+An upcaster makes exactly one current event of each old one: it never splits, merges or drops one.
 
 ## Upcaster Chain
 

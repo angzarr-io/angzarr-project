@@ -1,6 +1,6 @@
 # Upcasting
 
-**Status:** normative (decisions 14.39, 14.96, 14.97, 14.123, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164; §3.1, a snapshot's state upcast by the same rules, the owner's ruling of 2026-12-16). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
+**Status:** normative (decisions 14.39, 14.96, 14.97, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164; §3.1, a snapshot's state upcast by the same rules, the owner's ruling of 2026-12-16). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
 
 The upcaster's service is the component contract's
 (io.angzarr.component.v1.UpcasterService,
@@ -85,8 +85,7 @@ data is what an upcast of it needs. So a state type that drops a field
 an upcast must read is a new type, as an event's is, and the old one is
 a rule's from_type. The snapshot's validity is then judged on the upcast
 state ([snapshots.md](snapshots.md) §3); the stored snapshot is never
-rewritten. A split answered for a snapshot's state (more than one
-payload) is a rule bug (§5): a state is one message. Scenario: C-1251.
+rewritten. Scenario: C-1251.
 
 A reactor's kept state ([reactors.md](reactors.md) §6; decision 14.181)
 is upcast the same way, by the reactor's own upcaster, before it is
@@ -144,45 +143,27 @@ An upcaster is handed either a stream's pages to bring to their current
 shape, with their sequences and EventMeta, read-only, or a lone command or
 fact payload, which has no stream sequence (decision 14.97).
 
-It answers each payload in its current shape, transformed where a rule
+It answers each payload with exactly one (§7), in its current shape, transformed where a rule
 applies, keyed by the page's sequence (decision 14.96), or
 no_sequence for a lone payload (decision 14.97; the owner: "NO_SEQ or
 something similar"): matched to the request by key, never by position. A
 page's sequence and EventMeta are the coordinator's and stay as stored, so
 an upcaster cannot rewrite them. An answer missing a requested sequence,
 naming one not requested, or naming one twice is a rule bug (an error from
-the upcaster; §5). A split (§7) answers several payloads for one page,
-keyed by the page's sequence with parts 0, 1, ..., the first carrying the
-part count; a split whose parts are not contiguous from 0, or whose count
-does not match, is a rule bug too.
+the upcaster; §5).
 
-## 7. Splits
+## 7. One for one
 
-An upcast may SPLIT one stored event into several (decision 14.123).
-Every event's identity is a `Sequence`: (sequence, sub). A stored event is
-sub 0; the parts of a split are subs 0, 1, ..., and only part (n, 0)
-carries `sub_count`, the number of parts. An unsplit event has sub 0 and no
-`sub_count`, so it costs nothing on the wire.
+An upcaster answers exactly one event for each event it is given: it never
+splits one into several, merges several into one, or drops one. More or
+fewer is its bug (§5).
 
-- **All parts are handed in one call**, and what is answered to them names
-  the stored event, not a part, as its cause. Its messages are told apart by
-  their index in the answer (C-1005).
-- **One book.** All parts of a split travel in the SAME `EventBook`,
-  consecutive and in sub order. Bus delivery is not strictly ordered; the
-  book's page list is what guarantees it. A book holding (n, 0) but not all
-  of n's parts is malformed and refused (INVALID_ARGUMENT
-  `ANGZARR_REASON_SPLIT_INCOMPLETE`).
-- **Positions stay at the plain sequence.** A handler's position passes n
-  only when every part of n is handled.
-- **Each part keeps the stored event's EventMeta.**
-- **Merges are deferred.** The planned design is the merged event at the
-  last sequence and no-ops at the others, filtered by the coordinator but
-  advanced past. Any merge design must first solve the batch-boundary
-  problem (a merge group split across books, snapshots or resume points).
-- Precedent: none found for a sub-sequence; Axon 5's `split(...)` gives the
-  halves new identities; Young calls split and merge dangerous because of
-  identifiers.
-- Scenarios: C-1003 (AGG-STATE-001), C-1005 (`policy_addressing.feature`).
+- **Why.** A sequence names one event. Were one stored event to become
+  several, every position, cause and derived id would need a second number,
+  and every handler would have to take several events in one call.
+- **The cost.** An old event that held two things stays one. Whoever handles
+  the new kind of event also handles the old, combined one.
+- Scenarios: C-1003 (AGG-STATE-001), C-0821.
 
 ## 8. The descriptor and routing
 
@@ -195,12 +176,12 @@ rpc, coordinator calls it on startup and then routes appropriately").
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
   its component's name, its own build's rules_version, the aggregate it
   upcasts for, and its rules.
-  Each rule (UpcastRule) is a type it takes (from_type) and the types it
-  may produce (to_types; several for a split, §7), every type by its
-  fully-qualified name (decision 14.101). What serves the upcaster (the
+  Each rule (UpcastRule) is a type it takes (from_type) and the one type it
+  makes of it, both by their
+  fully-qualified names (decision 14.101). What serves the upcaster (the
   client library's host, or the angzarr-embedded kernel for a Rust
   upcaster) builds the descriptor from the rules registered with it, each
-  registered with the type it takes and the types it produces; business
+  registered with the type it takes and the type it produces; business
   code never writes it.
 - **When.** The coordinator calls Describe on the sidecar when it first
   connects to it and again every time that channel comes back up, as it
@@ -244,8 +225,8 @@ rpc, coordinator calls it on startup and then routes appropriately").
   nothing. A request holds only the pages routed to the sidecar, and their
   answers are matched back by key (§6), so the book keeps its order.
 - **The answer.** Each payload the sidecar answers for a page or a lone
-  payload of type T is of a type T's chain ends in: a current type reached
-  from T through the rules. Any other type, T itself among them, is a rule
+  payload of type T is of the type T's chain ends in: the current type
+  reached from T through the rules. Any other type, T itself among them, is a rule
   bug (§5): nothing of the answer is used.
 - Not a second rpc on UpcasterService: Describe already is the one way a
   coordinator learns what it talks to, with its lifecycle (pulled on

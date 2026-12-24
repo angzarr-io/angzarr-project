@@ -547,7 +547,9 @@ An event handler (`component`, a policy, a process manager or a reactor) answere
 
 ### 10.23 `ANGZARR_REASON_SPLIT_INCOMPLETE`
 
-A book holding part 0 of a split event (`stream`, `sequence`), which says it has `sub_count` parts, without all of them, consecutive and in part order (decision 14.123; [upcasting.md](upcasting.md) §7): malformed. INVALID_ARGUMENT; no handler is called with the book.
+Answered by nothing: an upcaster gives one event for one
+([upcasting.md](upcasting.md) §7), so no book can lack a part. The key goes
+with the next change of the wire.
 
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 

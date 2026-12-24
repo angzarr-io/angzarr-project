@@ -24,8 +24,8 @@ An aggregate takes two kinds of input, each in its own book (decision
                  external FactOrigin | produced.
 ```
 
-`produced` is the same on both: the event that caused the input (an EventRef,
-part included), the registered name of the component that sent it, and its
+`produced` is the same on both: the event that caused the input (an EventRef),
+the registered name of the component that sent it, and its
 causation depth. Only a client's command carries Handling; an event handler's
 command may carry an expected sequence of its own
 (CommandPage.expected_sequence; §5; decision 14.196), and a fact none. Who may
@@ -122,10 +122,7 @@ malformed, refused at step 1, before deduplication or business code:
 - a fact whose external provenance has an empty external_id, or whose
   fact_id is not its derivation
   ([identity-and-streams.md](identity-and-streams.md) §6.5);
-- a set UUID that is not 16 bytes, or a set empty Cover.edition;
-- a book holding part 0 of a split event without all its parts
-  (INVALID_ARGUMENT `ANGZARR_REASON_SPLIT_INCOMPLETE`;
-  [upcasting.md](upcasting.md) §7).
+- a set UUID that is not 16 bytes, or a set empty Cover.edition.
 
 A malformed input from a caller is answered INVALID_ARGUMENT by every
 coordinator RPC, and an input in an edition to a stream with no fork there

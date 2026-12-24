@@ -89,13 +89,12 @@ together; decision 14.69) has
   ANGZARR_COMMAND_NAMESPACE = e2c9f744-9fe1-4b4b-bfee-ae514dde293b
 ```
 
-where name is six netstrings, concatenated, or seven for a part other than
-0 of a split event:
+where name is six netstrings, concatenated:
 
 ```text
   ns(T.stream.aggregate) ns(T.stream.edition, "" when unset)
   ns(T.stream.root as canonical lowercase text)
-  ns(T.sequence in decimal) [ns(T.sub in decimal), when T.sub > 0]
+  ns(T.sequence in decimal)
   ns(component) ns(index in decimal)
 ```
 
@@ -103,10 +102,7 @@ and ns(s) is a netstring: the byte length of the UTF-8 s in decimal, ':',
 s itself, ','. component is the sending component's registered name.
 Netstrings make the split unambiguous whatever the strings hold (a
 component or edition may contain ':' or ','), and a set edition is never
-empty, so "0:," always means main. The part is in the name so that two
-parts' outputs are never deduplicated as each other's (decision 14.123);
-it is left out for part 0, so an unsplit event's ids are those of its
-part 0.
+empty, so "0:," always means main.
 
 Worked example: the trigger {aggregate "list", main, root
 01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f, sequence 7}, component "reminders",
@@ -125,7 +121,7 @@ e2321e9e-d55a-5f48-bbe1-b09081c2e445; component "a,b:c" (name
 A process manager handed a purge's tombstone, or an EditionEnded, on
 each of its roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
-adds one netstring after the part, ns(the root as canonical lowercase
+adds one netstring after the sequence, ns(the root as canonical lowercase
 text). These are the only triggers handed to more than one root, and
 the name above holds the cause, the component and the index but not the
 sending root, so without it the outputs two roots send for one tombstone
@@ -205,7 +201,7 @@ and never stores (decision 14.168; [process-managers.md](process-managers.md)
 §1). That fact's fact_id is still set, as every fact page's is, but it is
 never a deduplication key: for RecordTrigger it is §3.2's id with the
 book's first event as the trigger and the process manager's name and NO
-index netstring (five netstrings, or six for a part other than 0;
+index netstring (five netstrings;
 decision 14.174), and for RecordRefusal the
 refused command's form above with no index netstring (two netstrings). A
 name with one netstring fewer never equals an output's, so the wrapped
@@ -269,9 +265,8 @@ main. What an edition is and how it behaves:
 
 An EventPage is one persisted event. Every event sequence on the wire is
 one Sequence message (pages, EventRefs, snapshots, next_sequence,
-expected sequences, positions, query ranges): its plain sequence a uint64,
-so a stream's sequence space is not bounded at 2^32, and its part (`sub`,
-with `sub_count` on part 0) set only when an upcast split a stored event
+expected sequences, positions, query ranges), a uint64, so a stream's
+sequence space is not bounded at 2^32. It names one event, upcast or not
 ([upcasting.md](upcasting.md) §7).
 
 An event has no business-time field of its own: when it was recorded is
@@ -291,8 +286,8 @@ identity (EventRef).
 
 ### 5.3 Event identity: EventRef
 
-An EventRef identifies one event: the page at `sequence` (its part
-included) in the stream `stream`. This is an event's identity (no separate
+An EventRef identifies one event: the page at `sequence`
+in the stream `stream`. This is an event's identity (no separate
 event id is minted) and is how an input an event handler sent names the
 event that caused it (Produced.causation).
 
@@ -313,7 +308,7 @@ deduplication key on the stream (§7). A process manager's coordinator
 receives events only and records each as a fact it never stores
 ([process-managers.md](process-managers.md); decision 14.168), so its own
 event's cause is an event: EventCause, the process manager's produced
-provenance (§6.3: the causing event's EventRef, part included, the
+provenance (§6.3: the causing event's EventRef, the
 process manager's name, the causing event's depth + 1). The causing event
 is an event of the book the recorded fact wraps (RecordTrigger), the one
 its answer names for it (Accepted.causes; decision 14.174), or, for a
@@ -433,7 +428,7 @@ Produced is what an event handler's coordinator stamps on every command
 and fact the handler sends (decision 14.119):
 
 ```text
-  causation  the EventRef of the event that caused it, part included:
+  causation  the EventRef of the event that caused it:
              the output's cause, named by the handler, or, for a refusal
              fact, the refused command's own causation, so it names the
              very stream the fact is addressed to;

@@ -655,13 +655,12 @@ reactor) declares, on its kind's arm, what one call hands it
 (`per_call`, of the enum `CallShape`; decision 14.174). Every call hands
 it a BOOK, consecutive events of one source stream whose types it
 names, and every meta-event on the list (event-receivers.md §2.2), in
-stream order, upcast, each whole; the declaration says how many
+stream order, upcast; the declaration says how many
 a book may hold:
 
 ```text
-  CALL_SHAPE_EVENT  one: every book it is handed holds one event (every
-                    part of it when an upcast split it). The default:
-                    per_call unset is one event.
+  CALL_SHAPE_EVENT  one: every book it is handed holds one event. The
+                    default: per_call unset is one event.
   CALL_SHAPE_BOOK   one or more: the consecutive events available,
                     with no bound; business code relies on no grouping.
 ```

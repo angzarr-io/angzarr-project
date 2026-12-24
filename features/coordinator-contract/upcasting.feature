@@ -64,23 +64,16 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   @upcasting @upcast_keying
   @C-0821
-  Scenario Outline: An answer whose keys are not exactly the requested pages' is a rule bug
-    # docs/design/upcasting.md §5 and §6: a handler bug, with no key of
-    # its own (guide §6: none was added).
+  Scenario: An answer for a sequence that was not asked for is the upcaster's bug
+    # docs/design/upcasting.md §5 and §6: a bug with no key of its own. More
+    # or fewer events than were asked for: C-1003.
     Given order "order-1" also has a stored OrderNotedV1 event at sequence 1
     And the "order" upcaster sidecar upcasts OrderNotedV1 to OrderNoted
-    And the "order" upcaster sidecar answers the pages of order "order-1" <answer>
+    And the "order" upcaster sidecar answers the pages of order "order-1" with entries for sequences 0 and 7
     When a client sends AddItem "apple" to order "order-1" and waits for the answer
     Then the client is answered with an error status
     And business code is not invoked
     And nothing is recorded on order "order-1"
-
-    Examples:
-      | answer                                  |
-      | with no entry for sequence 1            |
-      | with an entry for sequence 7            |
-      | split into parts 0 and 2 of sequence 1  |
-      | with two entries for sequence 0         |
 
   # ===========================================================================
   # The sidecar describes its rules; the coordinator routes by them
