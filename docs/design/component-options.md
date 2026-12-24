@@ -168,8 +168,8 @@ Each kind's required field:
 An event handler's (a policy's, a process manager's, a projector's, a
 reactor's)
 SOURCES are never declared: they are derived from the events it names
-(decision 14.78, from the owner's ruling #3), and are one aggregate, but for a
-process manager, which may have several (BUS-FEED-001). The owner of an event is the one stateful
+(decision 14.78, from the owner's ruling #3), and are one aggregate for a policy or
+a reactor, one or several for a projector or a process manager. The owner of an event is the one stateful
 component in the descriptor set that folds it, and the event's aggregate is
 its owner's aggregate. An aggregate's (event) entry always folds. A process
 manager's entry folds an event no aggregate in the set folds and that
@@ -209,7 +209,7 @@ the type has none in this process (decisions 14.179, 14.180 and 14.187). Guidanc
 one policy per target type. The rest of a policy's outputs is
 `docs/design/policies.md` §2.
 
-A projector's one handler dispatches each event by its type and receives its
+A projector's one handler serves all its sources, dispatching each event by its type and receiving its
 source aggregate with it (decision 14.50). Each stream arrives independently,
 in any order across streams: there is no cross-stream order.
 

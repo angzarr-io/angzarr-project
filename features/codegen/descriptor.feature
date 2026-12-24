@@ -7,7 +7,7 @@ Feature: The generated component descriptor
   one of its events (each with the events it commutes with); a process
   manager's aggregate, state, own events, derived input aggregates,
   starting events and sends; a policy's derived input aggregate and its sends;
-  a projector's derived input aggregate; with the build's baked-in version as
+  a projector's derived input aggregates; with the build's baked-in version as
   its rules version. The descriptor is always the generated one: no
   business process writes its own (decision 14.146). The coordinator checks
   every answer against it: an event an input's emits or a process manager's
@@ -127,6 +127,17 @@ Feature: The generated component descriptor
     Then its aggregate arm lists fact "order.RecordPayment" with emits "order.PaymentRecorded"
     And command "order.NoteSeen" with no emits
     And events "order.ItemAdded", "order.OrderAudited" and "order.PaymentRecorded", each once
+
+  @descriptor
+  @C-0867
+  Scenario: A projector's descriptor lists each aggregate whose events it names
+    # Derived from the events it names (decision 14.78); no wildcard aggregate
+    # (decision 14.53).
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
+    And a projector "projector-billing" whose (event) entries name "order.OrderPlaced" and "payment.PaymentCaptured"
+    When the component's descriptor is generated
+    Then its projector arm lists input_aggregates "order" and "payment"
 
   @descriptor @root_field
   @C-1103

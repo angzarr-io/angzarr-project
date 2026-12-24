@@ -92,7 +92,8 @@ Feature: Component declarations - lint warnings and errors
 
   @C-1038
   Scenario: A process manager whose events come from several aggregates has each as a source
-    # Only a process manager follows more than one aggregate.
+    # A process manager or a projector may follow several aggregates; a
+    # policy and a reactor follow one.
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
     And a process manager "Fulfillment" owning aggregate "fulfillment", its starting_types "order.OrderPlaced"

@@ -9,8 +9,8 @@ facts their destination declares. What follows is every runtime's
 A policy translates events of its source aggregate into commands and facts
 for aggregates. Its source is derived from the events it
 names (PolicyDescriptor.input_aggregates;
-[component-options.md](component-options.md) §4), all of one aggregate
-(BUS-FEED-001). What it may
+[component-options.md](component-options.md) §4), all of one aggregate.
+What it may
 send is declared (its sends, decision 14.126): commands and facts of any
 aggregate, a compensation back to its source among them (§3). It
 declares no destination: each output's aggregate is its type's, stamped

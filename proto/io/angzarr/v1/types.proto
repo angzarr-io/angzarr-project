@@ -782,7 +782,7 @@ message PolicyDescriptor {
 
 // A projector's descriptor: its sources.
 message ProjectorDescriptor {
-  // The one aggregate whose events it projects: derived by the generator from the
+  // The aggregates whose events it projects: derived by the generator from the
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;

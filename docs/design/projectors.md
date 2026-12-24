@@ -19,11 +19,9 @@ it (§5).
 
 ## 2. Per-stream projection: no cross-stream order
 
-A projector follows the events of one aggregate (BUS-FEED-001). It receives
-each stream independently, in any order across streams: there is NO
-cross-stream order. Within one stream the events are in sequence order. A view
-of two aggregates is read from two read models, or built from the events of a
-process manager that brought them together.
+A projector may follow several aggregates. It receives each stream
+independently, in any order across streams: there is NO cross-stream order.
+Within one stream the events are in sequence order.
 
 ## 3. Editions
 

@@ -33,13 +33,13 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
 
   @handler_suspension
   @C-1177
-  Scenario: A suspension of an aggregate stops every stream of it, and no other aggregate's
-    # The handler waits on the whole aggregate; its other sources flow.
-    Given a process manager "Fulfillment" handling events of aggregates "order" and "payment"
-    And an operator suspended "Fulfillment" at aggregate "order"
+  Scenario: A suspension of an aggregate stops every stream of that domain
+    # The whole domain waits for the handler; its other sources flow.
+    Given a projector "AuditLog" of aggregates "order" and "payment"
+    And an operator suspended "AuditLog" at aggregate "order"
     When order "order-1" and order "order-2" each record OrderPlaced, and payment "pay-1" records PaymentReceived
-    Then no event of aggregate "order" is handed to "Fulfillment"
-    And "Fulfillment" is handed the PaymentReceived event of payment "pay-1"
+    Then no event of aggregate "order" is handed to "AuditLog"
+    And "AuditLog" projects the PaymentReceived event of payment "pay-1"
 
   @handler_suspension
   @C-1179

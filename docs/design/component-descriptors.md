@@ -97,7 +97,7 @@ as one event.
   process (decisions 14.179, 14.180 and 14.187). Its
   sends are as a process manager's; the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
-- **Projector**: its source, the one aggregate whose events it projects,
+- **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
   accepts_resequenced is copied from ProjectorDecl.accepts_resequenced:
