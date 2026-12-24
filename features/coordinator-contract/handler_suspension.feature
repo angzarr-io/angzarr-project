@@ -65,24 +65,20 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And "OrderSummary" is still suspended at order "order-1", and OrderConfirmed is not handed to it
 
     Examples:
-      | action                 | outcome                                                                    |
-      | the letter is replayed | the replay is recorded PENDING, and nothing is delivered to "OrderSummary" |
-      | the letter is deleted  | the letter is deleted and the stream is no longer parked                   |
+      | action                 | outcome                                                                   |
+      | the letter is replayed | the operator is told that it is suspended, and the letter stays as it was |
+      | the letter is deleted  | the letter is deleted and the stream is no longer parked                  |
 
   @handler_suspension
   @C-1181
-  Scenario: An explicit resume lifts the suspension, its pending replay delivered first
-    # What waited runs in order from the stream's position; the replay the
-    # operator asked for during the suspension is the parked event's, so it
-    # comes first.
+  Scenario: A resume lifts the suspension, and not the wait for an operator
+    # They are two reasons to wait, and each is ended by its own act.
     Given a projector "OrderSummary" of aggregate "order" whose stream order "order-1" is parked at its OrderPlaced event
     And order "order-1" recorded OrderConfirmed after OrderPlaced
-    And an operator suspended "OrderSummary" at order "order-1", and then replayed the letter, recorded PENDING
-    And "OrderSummary"'s business code was fixed
+    And an operator suspended "OrderSummary" at order "order-1", and its business code was then fixed
     When an operator resumes the suspension of "OrderSummary" at order "order-1"
-    Then the replay is delivered, and recorded applied
-    And "OrderSummary" then projects OrderConfirmed of order "order-1"
-    And "OrderSummary" is not suspended
+    Then "OrderSummary" is not suspended, and is handed nothing of order "order-1"
+    And once the letter is replayed, "OrderSummary" projects OrderPlaced and then OrderConfirmed of order "order-1"
 
   @handler_suspension
   @C-1182
@@ -121,7 +117,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited, in order; a caller waiting for it is told at once
 
-    Only a person may stop more than one stream, and stopping must lose nothing.
+    Only an operator may stop more than one stream, and stopping must lose nothing.
     That a caller is told is shown by C-1458.
 
   @handler_suspension

@@ -107,17 +107,22 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     the same stream is waited for, and so are the named handlers of what it
     records there. One to another stream is answered as decided: whether it
     arrives is not told. A request that writes to several streams, such as a
-    purge with its forks, is answered for each of them. What a handler made at
+    wipe with its forks, is answered for each of them. What a handler made at
     an earlier event is not kept.
 
   @C-1522
-  Scenario: A synchronous call does not wait behind other streams
-    Given "OrderSummary" handles one stream at a time, and a thousand other orders each have events waiting for it
+  Scenario Outline: A synchronous call does not wait behind other streams
+    Given events reach "OrderSummary" <by>, it handles one stream at a time, and thousands of other orders each have events waiting for it, one of them a hundred thousand
     And "OrderSummary" has not yet projected the first two events of order "order-1", which wait behind them
     When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
     Then the next stream "OrderSummary" is handed is order "order-1"'s: the first two events and then the third, each once
     And the call is answered before the other orders' waiting events are all projected
     And those events are then projected, each once
+
+    Examples:
+      | by                                     |
+      | in process                             |
+      | over a broker, in a process of its own |
 
   @C-1457
   Scenario: A named projector behind on the stream is caught up before the call's events
@@ -190,7 +195,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
     Waiting would block the caller on a repair, and a recorded event is never
     taken back. The other handlers still run and answer. The one that failed is
-    tried again, or waits for a person, as without a caller. The caller waits
+    tried again, or waits for an operator, as without a caller. The caller waits
     one time for the whole call, which also ends a wait that would go on for
     ever. It sends the command again under the same id, or reads.
 
@@ -236,7 +241,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And every event recorded stays persisted, and "OrderEcho" is handed the next one
 
   @C-1537
-  Scenario Outline: Whoever asks for a purge, an end or a shred learns which handlers have heard, on every stream it wrote to
+  Scenario Outline: Whoever asks for a wipe, an end or a shred learns which handlers have heard, on every stream it wrote to
     Given "OrderSummary" and "ShipmentBooker" have handled every event of the orders "order-1", "order-2" and "order-3"
     And order "order-1" is forked into edition "what-if", and orders "order-2" and "order-3" hold sensitive values of the subject "Alice"
     And the business process of "ShipmentBooker" is away
@@ -246,6 +251,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
     Examples:
       | request                                          | streams                                |
-      | a purge of order "order-1"                       | order "order-1" and its fork "what-if" |
+      | a wipe of order "order-1"                        | order "order-1" and its fork "what-if" |
       | the end of the fork "what-if" of order "order-1" | the fork "what-if" of order "order-1"  |
       | a shred of the subject "Alice"                   | orders "order-2" and "order-3"         |

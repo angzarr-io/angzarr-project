@@ -105,14 +105,16 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     old events need not filter for itself. An aggregate named here is a kind,
     not one instance. How many a handler may follow is the handlers' rule. A
     fork's first event is the first that the fork itself recorded: its parent's
-    are not given as the fork's.
+    are not given as the fork's. An event of a type that the handler does not
+    list is passed over, and holds nothing up.
 
   @catch_up
   @C-0994
-  Scenario Outline: A handler is given the events of each aggregate it names, and of no other
+  Scenario Outline: A handler is given the events it lists of each aggregate it names, and of no other
     Given <handler>
-    When an OrderPlaced event is recorded for order "order-1", a ReturnReceived event for returns "ret-1" and a PaymentReceived event for payment "pay-1"
-    Then it is given <events>, and nothing of any other aggregate
+    When an OrderNoted event, which it does not list, and then an OrderPlaced event are recorded for order "order-1", a ReturnReceived event for returns "ret-1" and a PaymentReceived event for payment "pay-1"
+    Then it is given <events>, and nothing else
+    And it is behind on none of the aggregates it names
 
     Examples:
       | handler                                                                             | events                                             |
@@ -147,7 +149,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     After "done" the broker forgets the event, so the bus must have it safe. A
     broker's own retries are not used for a stuck handler: brokers count
-    attempts and give up.
+    attempts and give up. A copy too damaged to say which stream it is of is
+    done, with an alert: bringing it again would not mend it.
 
   @delivery_configurations
   @C-1476
@@ -238,7 +241,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @BUS-STUCK-003
   Rule: When a stream gets stuck, the cause is saved and a person is alerted, again at every try that fails; a restart forgets neither the event nor why it waits
 
-    A person can see what waits and for what, and the event is handled even if
+    An operator can see what waits and for what, and the event is handled even if
     its stream never gets another. A bug makes a stream stuck at once, and is
     not tried again. A failure that can pass does after a few quick tries, each
     one logged; slower tries follow. Nothing groups or holds back an alert:
@@ -249,9 +252,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Scenario Outline: A restart goes on with a stuck stream, though it gets no other event
     Given events reach "OrderSummary" <by>
     And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
-    And it was stuck at the event at sequence 3 for a cause that may pass, and the coordinator then crashed
+    And it was stuck at the event at sequence 3, "OrderSummary" failing for a cause that may pass, with its own code LEDGER_OFFLINE, and the coordinator then crashed
     When the coordinator restarts
-    Then "OrderSummary" reports the order held, with the code of that failure
+    Then "OrderSummary" reports the order held, with the code of that failure and its cause LEDGER_OFFLINE
     When the cause has passed
     Then "OrderSummary" is handed the events at sequences 3 and 4 of it, in sequence order, with no later event committed, and reports no held stream
 
@@ -270,11 +273,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @event_receiver @park
   @C-1243
-  Scenario: A stream that waits for a person still waits after a restart
-    Given "OrderSummary" failed INTERNAL on the event at sequence 3 of order "0192a6b0-0000-7000-8000-000000000090", and its letter is kept
+  Scenario: A stream that waits for an operator still waits after a restart
+    Given "OrderSummary" failed INTERNAL with its own code LEDGER_MISMATCH on the event at sequence 3 of order "0192a6b0-0000-7000-8000-000000000090", and its letter is kept
     When the coordinator restarts, and the event at sequence 5 of it arrives for "OrderSummary"
     Then "OrderSummary" is handed nothing of it until the letter is replayed or deleted
-    And it reports the order held and parked, with the code of that failure
+    And it reports the order held and parked, with the code of that failure and its cause LEDGER_MISMATCH
 
   @C-1506
   Scenario: Events a broker cannot be sent alert at every failed try, and are sent in order when it is back, through a stop
@@ -288,7 +291,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Rule: When a handler starts or connects, nothing searches for events it missed: it goes on with the streams saved as waiting, and any other waits for its next event or a person
 
     A search would load everything at the moment everything restarts. What a
-    broker still holds is already on its way, and is delivered.
+    broker still holds is already on its way, and is delivered. What an outbox
+    still holds is sent (C-1496).
 
   @catch_up @waiting_mark
   @C-1478
@@ -302,7 +306,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up @waiting_mark
   @C-1479
-  Scenario Outline: An event never tried waits for its stream's next event or a person
+  Scenario Outline: An event never tried waits for its stream's next event or an operator
     Given "OrderSummary" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
     And <missed>
     When the coordinator restarts

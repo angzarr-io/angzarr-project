@@ -25,9 +25,10 @@ Feature: When an event counts as handled, for the messages a policy answers
   @BUS-ORDER-003
   Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or saved for delivery
 
-    Otherwise a later event's message could arrive before an earlier one's. A
-    purged stream or an ended edition can never accept, so its answer is final.
-    "Saved" means in an outbox.
+    Otherwise a later event's message could arrive before an earlier one's.
+    A stream that was wiped or ended can never accept, so its answer is
+    final: a command to it leaves a letter that holds nothing up. "Saved"
+    means in an outbox.
 
   @policy_facts @order
   @C-1494
@@ -53,11 +54,12 @@ Feature: When an event counts as handled, for the messages a policy answers
     And "OrderToInventory" is handed the OrderConfirmed event
 
     Examples:
-      | edition         | ended  | message              | outcome                                                                                       |
-      | main            | purged | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
-      | main            | purged | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
-      | edition "trial" | ended  | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
-      | edition "trial" | ended  | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | edition         | ended | message              | outcome                                                                                       |
+      | main            | ended | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
+      | main            | wiped | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
+      | main            | wiped | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | edition "trial" | ended | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised |
+      | edition "trial" | ended | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
 
   @policy_refusal
   @C-1488

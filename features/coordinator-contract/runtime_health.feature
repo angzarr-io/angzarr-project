@@ -179,15 +179,16 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @BUS-RUN-002
   Rule: When its host stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, for the next start to go on with
 
-    A stop must end on time, and must not leave work that nobody knows of. Work
-    cut off is an interruption, not a failure: it raises no alert and is done
-    again at the next start.
+    A stop must end on time, however many streams it has to save, and must
+    not leave work that nobody knows of. Work cut off is an interruption,
+    not a failure: it raises no alert and is done again at the next start.
 
   @C-1504
   Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
-    Given a runtime whose projector "OrderSummary" is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of many others waiting their turn
+    Given a runtime whose projector "OrderSummary" is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of fifty thousand others waiting their turn
     When its host asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
+    And the stop ends within that time or, asked at once, within seconds, what it saves included
     And the host is told, for each order left, from which event it waits and why, and no alert is raised
     When the runtime starts again
     Then "OrderSummary" is handed the events that were left, those cut off among them, each order's in sequence, with no later event needed

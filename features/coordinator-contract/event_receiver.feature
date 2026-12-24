@@ -46,7 +46,7 @@ Feature: Event receiver - one coordinator for every event handler
   Rule: A handler is given an event again only if its handling was not saved as finished, or to rebuild a projector's missing entry; a message that does not reach its target is sent again without asking the handler, unless what it decided on has changed
 
     Business code need not ask "have I seen this?", except about an outside
-    effect that a crash may repeat. A replay that a person asks for is not
+    effect that a crash may repeat. A replay that an operator asks for is not
     covered here. That a message is sent again is shown by C-1166; that the
     handler is asked again, once what it decided on has changed, by
     C-1489. An entry is what is kept of a projector for one stream; its
