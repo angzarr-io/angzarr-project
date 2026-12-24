@@ -80,9 +80,7 @@ ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE (decision 14.168;
 What Project answers is the projection, and nothing the coordinator knows.
 The coordinator builds core's Projection from it: cover the run's,
 projector the component's registered name, next_sequence the last page's
-sequence + 1. A HandleSync whose events the projector was already past
-answers next_sequence its position and no projection
-([command-handling.md](command-handling.md) §10). That is what HandleSync answers its caller
+sequence + 1. That is what HandleSync answers its caller
 (io.angzarr.transport.distributed.v1.CommandSyncResult.projections) and
 what the projector's position records.
 

@@ -359,9 +359,8 @@ The events reach a named projector through the one delivery path
 beside it: from the projector's position, what it had not yet handled of
 the stream handed first, in order, then the call's events, each handed
 once. A projector whose position is already past them was handed them by
-another delivery, or an earlier try of the same call: it is handed
-nothing, and its Projection is answered with its next_sequence and no
-projection. One that cannot be handed them now, its stream parked or
+another delivery: it is handed nothing, and what it answered for them then
+is in its Projection (C-1531). One that cannot be handed them now, its stream parked or
 suspended, or itself halted, fails the call as one that failed does
 (below), nothing handed; the command stands.
 

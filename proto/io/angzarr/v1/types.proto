@@ -385,8 +385,8 @@ message Projection {
   // stream's next_sequence once the projected events are applied, i.e. the
   // sequence of the last projected event + 1.
   Sequence next_sequence = 3;
-  // Unset where a synchronous call's events were already projected: the
-  // projector is not handed them again (docs/design/command-handling.md §10).
+  // What the projector answered for a synchronous call's events, whichever
+  // delivery handed them to it (docs/design/command-handling.md §10).
   google.protobuf.Any projection = 4;
 }
 
@@ -908,8 +908,8 @@ enum ReadinessCondition {
   // letter is kept. Never lifted by a replay or a delete; independent of
   // HALTED, and reported beside it.
   READINESS_CONDITION_SUSPENDED = 5;
-  // The handler runs in another process than its source's coordinator, and
-  // its connection is down: dropped or not yet made, its runtime trying
+  // The connection the handler's events come over, to its source's
+  // coordinator or to a broker, is down: dropped or not yet made, its runtime trying
   // again, or stopped on a refused credential (decision 14.203;
   // docs/design/bus-interface.md §16.10). It adds no DEGRADED.
   READINESS_CONDITION_DISCONNECTED = 6;

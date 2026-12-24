@@ -183,15 +183,15 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   Scenario Outline: A dropped connection is made again, and is reported until it is
     Given <handler>, connected
     When the connection drops, and cannot be made for a while
-    Then its runtime tries again with a growing delay, its host doing nothing
-    And <reported>, and the handler is not degraded and holds no stream
+    Then its runtime tries again with a growing delay, its host doing nothing, an alert raised at every try that fails once the few quick ones are spent
+    And it reports disconnected, and the handler is not degraded and holds no stream
     When the connection can be made again
     Then the handler is connected, reports no condition, and is handed the next event recorded for an order
 
     Examples:
-      | handler                                                                                                          | reported                                                                      |
-      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order"    | it reports disconnected                                                       |
-      | a projector "OrderSummary" of aggregate "order" fed by a broker                                                  | the failure is told to the host and counted, the runtime's readiness serving |
+      | handler                                                                                                        |
+      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" |
+      | a projector "OrderSummary" of aggregate "order" fed by a broker                                                |
 
   @readiness @remote_source
   @C-1524

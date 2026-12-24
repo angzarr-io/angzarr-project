@@ -256,11 +256,11 @@ the bus ended on a failure is started again by the runtime that started it
 backoff (1 s initial, 1.6 multiplier, 0.2 jitter, at most 120 s; the host's to
 override, waited out on the host's timer), reset once the rejoined serve
 receives its first message; never by the host's code, and never by restarting
-the process. Meanwhile the handlers it served report no condition for it,
-unless they run in another process than their source's coordinator (§2.3,
-DISCONNECTED), and the runtime's readiness stays SERVING: the broker coming
+the process. Meanwhile the handlers it served report DISCONNECTED (§2.3), and
+the runtime's readiness stays SERVING: the broker coming
 back mends it, not a drain. Each failure is reported to the host's `report`,
-logged and counted (`angzarr.serve_failed`), never discarded. The rejoined
+logged and counted (`angzarr.serve_failed`), never discarded, and once the few
+quick tries are spent each one raises an alert (C-1523). The rejoined
 serve goes on with the streams left marked (event-receivers.md §1.2) and looks
 for nothing else: any other stream is caught up from its stored position when
 an event of it arrives (§16.4), as on any serve.
@@ -354,8 +354,8 @@ others.
                it reads (§6.1), until that suspension's explicit resume;
                no failure, so it adds no DEGRADED, and it is reported
                beside HALTED when both hold.
-  DISCONNECTED the handler runs in another process than its source's
-               coordinator, and its connection is down (§16.10): it is
+  DISCONNECTED the connection its events come over, to its source's
+               coordinator or to a broker, is down (§16.10): it is
                handed nothing new until it is connected again.
 ```
 
@@ -368,9 +368,7 @@ and a readiness is read by probes that must stay constant-cost and never
 consult the read service; the coordinator answers it when asked
 ([readiness-admin.md](readiness-admin.md) §5), and a host that wants
 the guarantee runs that diagnostic, or a triggered catch-up (§6 there),
-itself. A dead serve's rejoin (§2.1) adds no condition either: it is
-reported and counted, but for a handler in another process, which reports
-DISCONNECTED meanwhile.
+itself.
 
 **The same in every configuration.** Whatever carries a handler's events
 to it (§8), it reports the same conditions for the same state.
@@ -446,8 +444,8 @@ aggregate suspended whole), never in its held streams: a suspension is
 commanded, not a failure, and takes no letter. A handler both halted and
 suspended reports HALTED and SUSPENDED.
 
-**Disconnected: DISCONNECTED** (decision 14.203). A handler in another process
-(§16.10) reports it from the moment its connection drops, or could not be made
+**Disconnected: DISCONNECTED** (decision 14.203). A handler fed by a broker, or
+in another process (§16.10), reports it from the moment its connection drops, or could not be made
 at its start, until it is connected, whether the runtime is still trying or
 has stopped on a refused credential. It is no failure of the handler's: it
 adds no DEGRADED, holds no stream and takes no letter, and it is reported

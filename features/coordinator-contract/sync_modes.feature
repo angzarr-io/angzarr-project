@@ -143,9 +143,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   @C-1457
   Scenario: A named projector behind on the stream is caught up before the call's events
     Given "OrderSummary" has not yet projected the first two events of order "order-1"
-    When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
-    Then "OrderSummary" projects the first two events and then the third, each once
-    And the answer is accepted, its projections holding the "OrderSummary" Projection covering the third
+    When a command that records a third and a fourth is sent through HandleSync naming the projector "OrderSummary"
+    Then "OrderSummary" projects the first two events, then the third and the fourth, each once
+    And the answer is accepted, its projections holding the "OrderSummary" Projection covering the fourth
 
   @C-0808
   Scenario Outline: A synchronous call answers one projection for each projector it names, and waits for nothing else
@@ -166,7 +166,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given "OrderSummary" is projecting an earlier event of order "order-1"
     When a command to order "order-1" is sent through HandleSync naming the projector "OrderSummary"
     And "OrderSummary" goes straight on to the command's event, before the call's own turn
-    Then the answer is accepted, its projections holding the "OrderSummary" Projection covering that event
+    Then the answer is accepted, its projections holding the "OrderSummary" Projection covering that event, with what "OrderSummary" answered for it
     And "OrderSummary" projects the event once
 
   @BUS-CALL-002
@@ -178,16 +178,17 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   @error_keys
   @C-0677
   Scenario Outline: A named projector that fails or takes too long fails the call, and the command stands
-    Given the projector "OrderSummary" <trouble>
-    When a CreateOrder command is sent through HandleSync naming the projector "OrderSummary"
+    Given the projector "OrderSummary" <trouble>, and "OrderAudit" projects every event
+    When a CreateOrder command is sent through HandleSync naming the projectors "OrderAudit" and "OrderSummary"
     Then the call fails UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED, arg stream naming the order stream, arg projector "OrderSummary" and arg cause naming <cause>
     And the failure carries no text
-    And the OrderCreated event stays persisted, and nothing is dead-lettered
+    And the OrderCreated event stays persisted, and <afterwards>
 
     Examples:
-      | trouble                                                                 | cause                                  |
-      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR    | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | is still at work when the time the coordinator waits for it has passed  | the time that passed                   |
+      | trouble                                                                | cause                                  | afterwards                                                                 |
+      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR   | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | once "OrderSummary" can, it projects the event, with no later event needed |
+      | is still at work when the time the coordinator waits for it has passed | ANGZARR_REASON_HANDLER_UNAVAILABLE     | once "OrderSummary" can, it projects the event, with no later event needed |
+      | fails INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR      | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | one dead letter holds the event for "OrderSummary"                         |
 
   @error_keys
   @C-1458

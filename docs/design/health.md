@@ -362,9 +362,8 @@ receives its first message, as gRFC A17 resets its own
 ([A17](https://github.com/grpc/proposal/blob/master/A17-client-side-health-checking.md)).
 Meanwhile:
 
-- every handler the serve served reports no condition for it, but for one in
-  another process than its source's coordinator, which reports DISCONNECTED
-  (bus-interface.md §2.3; decision 14.203): what it is owed
+- every handler the serve served reports DISCONNECTED
+  (bus-interface.md §2.3; C-1523): what it is owed
   waits in the transport or the store, and the rejoined serve goes on with the
   streams its handlers had marked; any other stream is caught up when an event
   of it arrives (bus-interface.md §2.3 and §16.4; decision 14.199);
