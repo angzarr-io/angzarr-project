@@ -6,8 +6,8 @@ Feature: Component discovery - the coordinator asks the business process what it
   component (ComponentDescriptor): its name, its build version, and its
   kind as a oneof arm holding what that kind has: an aggregate's or a
   process manager's aggregate and state type (by fully-qualified name), a
-  process manager's starting types, a policy's one input and one output
-  aggregate, a projector's input aggregates (decisions 14.78 and 14.101). The
+  process manager's starting types, the one input aggregate of a policy, a
+  projector or a reactor (decisions 14.78 and 14.101). The
   coordinator owns every descriptor check (decisions 14.101, 14.102); each
   failed check is a readiness key. The component is registered while the coordinator
   holds its description from the latest answer.

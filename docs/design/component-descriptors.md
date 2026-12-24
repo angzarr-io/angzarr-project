@@ -88,8 +88,8 @@ as one event.
   14.126). Its events are its own: the events it folds
   ([component-options.md](component-options.md) §4), the only events it
   may record.
-- **Policy**: its sources and what it sends. The
-  input_aggregates are the aggregates whose events it reacts to, derived by the
+- **Policy**: its source and what it sends. Its
+  input_aggregates hold the one aggregate whose events it reacts to, derived by the
   generator from the events it names
   ([component-options.md](component-options.md) §4). It names no
   destination: the coordinator stamps each Output's aggregate from its
@@ -97,7 +97,7 @@ as one event.
   process (decisions 14.179, 14.180 and 14.187). Its
   sends are as a process manager's; the coordinator answers an output of
   another type ANGZARR_REASON_UNDECLARED_OUTPUT.
-- **Projector**: its sources, the aggregates whose events it projects,
+- **Projector**: its source, the one aggregate whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
   accepts_resequenced is copied from ProjectorDecl.accepts_resequenced:

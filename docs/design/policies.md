@@ -6,11 +6,11 @@ Policies: stateless translation from source events to the commands and
 facts their destination declares. What follows is every runtime's
 (decision 14.64).
 
-A policy translates events of its source aggregates into commands and facts
-for aggregates. Its sources are derived from the events it
+A policy translates events of its source aggregate into commands and facts
+for aggregates. Its source is derived from the events it
 names (PolicyDescriptor.input_aggregates;
-[component-options.md](component-options.md) §4): like every event
-handler, it may subscribe to more than one (decision 14.118). What it may
+[component-options.md](component-options.md) §4), all of one aggregate
+(BUS-FEED-001). What it may
 send is declared (its sends, decision 14.126): commands and facts of any
 aggregate, a compensation back to its source among them (§3). It
 declares no destination: each output's aggregate is its type's, stamped
@@ -20,8 +20,8 @@ by the coordinator (§2; decisions 14.179 and 14.180).
 policy should be single-target, with one policy per target type. Nothing
 checks it.
 
-A destination is an aggregate. It may be one of the policy's
-own source aggregates, at another root than its trigger's (decision 14.69).
+A destination is an aggregate. It may be the policy's
+own source aggregate, at another root than its trigger's (decision 14.69).
 A process manager takes events only (decision 14.118): no policy sends to
 one; a PM subscribes to the events it needs, and sends its own outputs
 ([process-managers.md](process-managers.md)).

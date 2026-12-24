@@ -8,9 +8,9 @@ what "registered" means.
 ## 1. One coordinator, one component, one business process
 
 A component is one aggregate, one policy, one process manager or one
-projector, and a business process hosts exactly one. (A projector may
-react to several input aggregates, and a process manager may handle events
-of several aggregates; that is still one component.)
+projector, and a business process hosts exactly one. (A process
+manager may handle events of several aggregates; that is still one
+component.)
 
 A component's upcasters are part of it, not components of their own: they
 run in the component's upcaster sidecar, which serves UpcasterService to

@@ -112,25 +112,12 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When a RecordPaymentCapture fact is sent through Record
     Then the answer is accepted, holding the PaymentCaptured event with delivery APPLIED
 
-  @error_keys
-  @C-0811
-  Scenario Outline: A synchronous command sent again is answered as already applied, and waits for its projector
-    Given a CreateOrder command sent through HandleSync naming the projector "OrderSummary" recorded its OrderCreated event, and <ended>
-    When the caller sends the command again with the same command_id through HandleSync naming the projector "OrderSummary"
-    Then business code is not invoked, and nothing is recorded
-    And once "OrderSummary" has projected the event, the answer is accepted, holding that event with delivery DUPLICATE and an "OrderSummary" Projection covering it
-    And "OrderSummary" projected the event once in all
-
-    Examples:
-      | ended                                                                              |
-      | the call failed ANGZARR_REASON_SYNC_PROJECTION_FAILED, for a cause that has passed |
-      | the call was answered with the "OrderSummary" Projection                           |
-
   @BUS-CALL-001
-  Rule: A caller that waits for a projector is served before the streams nobody waits for, and is answered with what the projector made of the caller's events
+  Rule: A caller that waits for a projector is served before the streams nobody waits for, and is answered with what the projector made of the caller's events; a repeated call that finds them already handled is told that the projection is unavailable
 
     The caller needs to see its own write, and must not pay for other streams'
-    backlog.
+    backlog. What a projector made at an earlier event is not kept, so a late
+    repeat reads the read model instead.
 
   @C-1522
   Scenario: A synchronous call does not wait behind other streams
@@ -169,6 +156,20 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And "OrderSummary" goes straight on to the command's event, before the call's own turn
     Then the answer is accepted, its projections holding the "OrderSummary" Projection covering that event, with what "OrderSummary" answered for it
     And "OrderSummary" projects the event once
+
+  @error_keys
+  @C-0811
+  Scenario Outline: A synchronous command sent again is answered as already applied, and waits only for a projector still to handle it
+    Given a CreateOrder command sent through HandleSync naming the projector "OrderSummary" recorded its OrderCreated event, and <ended>
+    When the caller sends the command again with the same command_id through HandleSync naming the projector "OrderSummary"
+    Then business code is not invoked, and nothing is recorded
+    And the answer is accepted, holding that event with delivery DUPLICATE, <projection>
+    And "OrderSummary" projected the event once in all
+
+    Examples:
+      | ended                                                                                                        | projection                                                                |
+      | the call failed ANGZARR_REASON_SYNC_PROJECTION_FAILED, for a cause that passes while the repeated call waits | and, once "OrderSummary" has projected the event, what it answered for it |
+      | "OrderSummary" has handled the event                                                                         | and the "OrderSummary" projection marked unavailable                      |
 
   @BUS-CALL-002
   Rule: If a projector that a caller waits for fails, is stuck or takes too long, the call fails, and what its command recorded stands

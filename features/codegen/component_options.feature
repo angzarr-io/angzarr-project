@@ -91,12 +91,11 @@ Feature: Component declarations - lint warnings and errors
       | a process manager owning aggregate "fulfillment" |
 
   @C-1038
-  Scenario: A policy whose events come from several aggregates has each as a source
-    # Every event handler may subscribe to more than one source (decision
-    # 14.118).
+  Scenario: A process manager whose events come from several aggregates has each as a source
+    # Only a process manager follows more than one aggregate.
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
-    And a policy "Fulfillment"
+    And a process manager "Fulfillment" owning aggregate "fulfillment", its starting_types "order.OrderPlaced"
     And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
     When the protos are linted
     Then lint reports no error for "Fulfillment"

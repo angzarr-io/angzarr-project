@@ -386,8 +386,8 @@ message Projection {
   // sequence of the last projected event + 1.
   Sequence next_sequence = 3;
   // What the projector answered for a synchronous call's events, whichever
-  // delivery handed them to it. Unset where the call repeats one whose events
-  // the projector had handled before (docs/design/command-handling.md §10).
+  // delivery handed them to it. Unset, so unavailable, where the call repeats
+  // one whose events the projector had handled before (docs/design/command-handling.md §10).
   google.protobuf.Any projection = 4;
 }
 
@@ -769,7 +769,7 @@ message ProcessManagerDescriptor {
 message PolicyDescriptor {
   reserved 2;
   reserved "output_aggregate";
-  // The aggregates whose events it reacts to: derived by the generator from
+  // The one aggregate whose events it reacts to: derived by the generator from
   // the events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
@@ -782,7 +782,7 @@ message PolicyDescriptor {
 
 // A projector's descriptor: its sources.
 message ProjectorDescriptor {
-  // The aggregates whose events it projects: derived by the generator from the
+  // The one aggregate whose events it projects: derived by the generator from the
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
@@ -803,7 +803,7 @@ message ProjectorDescriptor {
 // A reactor's descriptor: an event handler that may do I/O (decision
 // 14.173; docs/design/reactors.md).
 message ReactorDescriptor {
-  // The aggregates whose events wake it: derived by the generator from the
+  // The one aggregate whose events wake it: derived by the generator from the
   // events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;

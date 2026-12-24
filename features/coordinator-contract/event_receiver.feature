@@ -186,13 +186,14 @@ Feature: Event receiver - one coordinator for every event handler
       | "Fulfillment"'s starting types do not list OrderPlaced, and it has no instance for the event's correlation | ANGZARR_REASON_PM_NO_INSTANCE                    |
 
   @BUS-ORDER-002
-  Rule: A handler is given an event again only if its handling was not saved as finished; a message that does not reach its target is sent again without asking the handler, unless what it decided on has changed
+  Rule: A handler is given an event again only if its handling was not saved as finished, or to rebuild a projector's missing entry; a message that does not reach its target is sent again without asking the handler, unless what it decided on has changed
 
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash may repeat. A replay that a person asks for is not
     covered here. That a message is sent again is shown by C-1166; that the
     handler is asked again, once what it decided on has changed, by C-1513 and
-    C-1514.
+    C-1514. An entry is what is kept of a projector for one stream; its
+    rebuilding belongs to the projectors' scenarios.
 
   @event_receiver @already_handled
   @C-1238

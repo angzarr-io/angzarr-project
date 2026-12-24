@@ -107,19 +107,26 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes         | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
   @BUS-FEED-001
-  Rule: A handler is given the events of the aggregates it names and of no others; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded at or after the start time its host sets
+  Rule: A handler is given the events of its own aggregate and of no other, except a process manager, which is given those of each aggregate it names; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded at or after the start time its host sets
 
     A handler added late still gets the history, and one that must not see
-    old events need not filter for itself. An aggregate named here is a kind,
-    not one instance.
+    old events need not filter for itself. Working across aggregates is a
+    process manager's purpose. An aggregate named here is a kind, not one
+    instance.
 
-  @policy_addressing
+  @catch_up
   @C-0994
-  Scenario: A policy is given the events of each aggregate it names, and of no other
-    Given a policy "ToInventory" translating OrderPlaced from "order" and ReturnReceived from "returns" into ReserveStock for "inventory"
+  Scenario Outline: A handler is given the events of its own aggregate, a process manager those of each aggregate it names
+    Given <handler>
     When an OrderPlaced event is recorded for order "order-1", a ReturnReceived event for returns "ret-1" and a PaymentReceived event for payment "pay-1"
-    Then "ToInventory" is given the OrderPlaced event and the ReturnReceived event, and nothing of payment "pay-1"
-    And "inventory" handles two ReserveStock commands, each naming the event that caused it as its causation
+    Then it is given <events>, and nothing of any other aggregate
+
+    Examples:
+      | handler                                                                             | events                                             |
+      | a projector "OrderSummary" of aggregate "order"                                     | the OrderPlaced event                              |
+      | a policy "OrderToInventory" translating from "order" to "inventory"                 | the OrderPlaced event                              |
+      | a reactor "ShipmentBooker" of aggregate "order"                                     | the OrderPlaced event                              |
+      | a process manager "Fulfillment" handling events of aggregates "order" and "returns" | the OrderPlaced event and the ReturnReceived event |
 
   @catch_up @start_time
   @C-1449
@@ -208,20 +215,12 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up
   @C-0961
-  Scenario: A handler over several aggregates catches up only the stream an event arrives on
+  Scenario: A process manager over several aggregates catches up only the stream an event arrives on
     Given a process manager "Fulfillment" handling events of aggregates "order" and "payment", with no position recorded
     And payment "0192a6b0-0000-7000-8000-000000000091" holds events at sequences 0 and 1
     When the event at sequence 2 of payment "0192a6b0-0000-7000-8000-000000000091" arrives for "Fulfillment"
     Then "Fulfillment" is handed the events at sequences 0 to 2 of payment "0192a6b0-0000-7000-8000-000000000091", in sequence order
     And "Fulfillment" is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
-
-  @projector_delivery
-  @C-0840
-  Scenario: A projector over two aggregates is given each stream on its own
-    Given a projector "AuditLog" of aggregates "order" and "payment"
-    And order "0192a6b0-0000-7000-8000-000000000070" and payment "0192a6b0-0000-7000-8000-000000000071" each record events
-    When the coordinator delivers to "AuditLog"
-    Then "AuditLog" is handed every event of both, one in each call, each stream's in sequence order
 
   @catch_up
   @C-1218

@@ -6,8 +6,8 @@ Feature: The generated component descriptor
   emits, conflict mode and refusals), facts (each with its emits) and every
   one of its events (each with the events it commutes with); a process
   manager's aggregate, state, own events, derived input aggregates,
-  starting events and sends; a policy's derived input aggregates and its sends;
-  a projector's derived input aggregates; with the build's baked-in version as
+  starting events and sends; a policy's derived input aggregate and its sends;
+  a projector's derived input aggregate; with the build's baked-in version as
   its rules version. The descriptor is always the generated one: no
   business process writes its own (decision 14.146). The coordinator checks
   every answer against it: an event an input's emits or a process manager's
@@ -52,16 +52,14 @@ Feature: The generated component descriptor
 
   @descriptor
   @C-1033
-  Scenario: A policy's descriptor names its derived input aggregates and what it sends
-    # Every event handler may have several sources (decision 14.118); sends
-    # is declared (decision 14.126); a policy declares no output aggregate
+  Scenario: A policy's descriptor names its derived input aggregate and what it sends
+    # Sends is declared (decision 14.126); a policy declares no output aggregate
     # (decision 14.180).
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And an aggregate component "ReturnsState" owning aggregate "returns" that folds "returns.ReturnReceived"
-    And a policy "to-inventory" whose (event) entries name "order.OrderPlaced" and "returns.ReturnReceived"
+    And a policy "to-inventory" whose (event) entries name "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock"
     When the component's descriptor is generated
-    Then the descriptor's policy arm carries input_aggregates "order" and "returns" and sends "inventory.ReserveStock"
+    Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock"
     And the descriptor has no aggregate, process_manager or projector arm
 
   @descriptor
@@ -129,17 +127,6 @@ Feature: The generated component descriptor
     Then its aggregate arm lists fact "order.RecordPayment" with emits "order.PaymentRecorded"
     And command "order.NoteSeen" with no emits
     And events "order.ItemAdded", "order.OrderAudited" and "order.PaymentRecorded", each once
-
-  @descriptor
-  @C-0867
-  Scenario: A projector's descriptor lists each aggregate whose events it names
-    # Derived from the events it names (decision 14.78); no wildcard aggregate
-    # (decision 14.53).
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
-    And a projector "projector-billing" whose (event) entries name "order.OrderPlaced" and "payment.PaymentCaptured"
-    When the component's descriptor is generated
-    Then its projector arm lists input_aggregates "order" and "payment"
 
   @descriptor @root_field
   @C-1103
