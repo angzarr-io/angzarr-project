@@ -116,8 +116,7 @@ one catch-up, the same in every configuration, embedded and distributed.
 ## 5. Subscribe: the broker-free path and the browser's
 
 `EventStreamService.Subscribe` (decisions 14.128, 14.134 and 14.202) follows
-one stream, one correlation, or one aggregate, live only: what commits from
-the moment it is open, with no history, no listing and no place to start from.
+one stream or one aggregate, live only: what commits from the moment it is open, with no history, no listing and no place to start from.
 It is how a client with no broker reads live events, and the only way a
 browser does.
 
@@ -128,7 +127,7 @@ browser does.
   stream whose last event was one of those waits for its next event, or for
   management's backfill (§4). A client that needs history reads GetEvents, and
   joins the two without a gap by subscribing first and reading after
-  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
+  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §4).
 - **Not a second live protocol.** There is no Follow and no push from a
   writer to remote projectors. `angzarr-store-remote` is the broker-free
   Subscribe client (licence group B).

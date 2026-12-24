@@ -120,7 +120,7 @@ is a rule bug, the upcaster's: a bug in decision 14.37's sense, with no
 key of its own. On a subscription either costs the stream alone: the
 subscriber is sent the stream's cover and next_sequence with no pages, and the
 connection stays (decision 14.202;
-[queries-and-subscriptions.md](queries-and-subscriptions.md) §5).
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §4).
 
 ## 6. The request and the answer
 

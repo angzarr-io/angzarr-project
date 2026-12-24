@@ -1217,7 +1217,7 @@ third-party library's text as `cause.ext_err_txt`). Bug, retryable
 ### 12.4 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 
 EventStreamService.Subscribe ([queries-and-subscriptions.md](queries-and-subscriptions.md)
-§5): the subscriber stopped reading, so the books the server holds unsent
+§4): the subscriber stopped reading, so the books the server holds unsent
 for it filled and it was dropped. No args. The call ends
 RESOURCE_EXHAUSTED. Class: by its status. The subscriber may subscribe again,
 and is sent what commits from then on; what it missed is GetEvents'. Not a

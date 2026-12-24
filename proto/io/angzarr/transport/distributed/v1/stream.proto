@@ -15,8 +15,8 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // nothing else (decision 14.202); the broker-free path to live events and
 // the browser's (decision 14.134). docs/design/cross-process-delivery.md.
 service EventStreamService {
-  // Subscribe to one target (SubscribeRequest.target): one stream, every
-  // stream of one correlation, or every stream of one aggregate. Live only:
+  // Subscribe to one target (SubscribeRequest.target): one stream, or
+  // every stream of one aggregate. Live only:
   // from the moment it is open, what commits in the target and what the
   // caller may see. Nothing committed before is sent, and no stream is
   // listed: history is EventQueryService.GetEvents'. Each answer is an
@@ -24,14 +24,10 @@ service EventStreamService {
   // with no pages stands for events that cannot be upcast, its
   // next_sequence one past them. A subscriber that stops reading is dropped
   // (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW).
-  // docs/design/queries-and-subscriptions.md §5.
+  // docs/design/queries-and-subscriptions.md §4.
   rpc Subscribe(SubscribeRequest) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {
       get: "/v1/stream/{stream.cover.aggregate}/{stream.cover.root.value}"
-      additional_bindings {
-        post: "/v1/stream/correlations/{correlation.correlation_id.value}"
-        body: "*"
-      }
       additional_bindings {
         post: "/v1/stream/aggregates/{aggregate.aggregate}"
         body: "*"
@@ -48,35 +44,21 @@ message SubscribeRequest {
   oneof target {
     // One stream's pages.
     StreamFrom stream = 1;
-    // Every page of one correlation, in every aggregate.
-    CorrelationFrom correlation = 2;
     // Every page of one aggregate's streams (decision 14.128).
-    AggregateFrom aggregate = 3;
+    AggregateFrom aggregate = 2;
   }
 }
 
 // One stream: what commits to it on cover.edition's timeline
-// (docs/design/queries-and-subscriptions.md §6).
+// (docs/design/queries-and-subscriptions.md §5).
 message StreamFrom {
   reserved 2;
   reserved "from_sequence";
   io.angzarr.v1.Cover cover = 1;
 }
 
-// One correlation: what commits with it, in every aggregate
-// (docs/design/queries-and-subscriptions.md §6).
-message CorrelationFrom {
-  reserved 2;
-  reserved "seen";
-  // Required.
-  io.angzarr.v1.UUID correlation_id = 1;
-  // The timeline, as CorrelationQuery.edition: unset = main; a set name
-  // must be non-empty and a known edition.
-  optional string edition = 3;
-}
-
 // One aggregate: what commits to its streams
-// (docs/design/queries-and-subscriptions.md §6). With no `edition`: in EVERY
+// (docs/design/queries-and-subscriptions.md §5). With no `edition`: in EVERY
 // edition, main and each named one, including editions forked after the
 // subscription opened, each book's cover naming its edition. With
 // `edition`: in that one edition only.

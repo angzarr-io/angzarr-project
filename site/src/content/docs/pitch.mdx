@@ -356,7 +356,7 @@ No mode waits for reactions. There are no synchronous cascades across aggregates
 
 ### Observing Effects: the Event Stream
 
-To observe what a command sets off downstream rather than wait for it, subscribe to its `correlation_id` before sending the command: the subscription is live only, sent what commits from the moment it is open (`docs/design/queries-and-subscriptions.md` §5):
+To observe what a command sets off downstream rather than wait for it, subscribe to the stream or the aggregate it leads to before sending the command: the subscription is live only, sent what commits from the moment it is open (`docs/design/queries-and-subscriptions.md` §4):
 
 ```protobuf file=proto/io/angzarr/transport/distributed/v1/stream.proto region=event_stream_service
 ```
@@ -391,12 +391,11 @@ The EventQuery service provides direct access to the event store for replay, deb
 service EventQueryService {
   rpc GetEventBook(Query) returns (EventBook);                       // one book
   rpc GetEvents(Query) returns (stream EventBook);                   // bulk retrieval
-  rpc GetCorrelatedEvents(CorrelationQuery) returns (stream EventBook); // one workflow, every aggregate
   rpc ListStreams(google.protobuf.Empty) returns (stream Cover);     // every stream
 }
 
 message Query {
-  Cover cover = 1;              // one aggregate: by root, or with correlation_id
+  Cover cover = 1;              // one stream: its aggregate and root
   oneof selection {
     SequenceRange range = 2;    // Partial replay
     SequenceSet sequences = 3;  // Specific sequences

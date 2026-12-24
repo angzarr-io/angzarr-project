@@ -389,9 +389,9 @@ Correlation is never unset on a persisted event, and the framework never
 mints one of its own. It groups a workflow and is not an identity: two
 sources' external ids can coincide, and a sender that must keep them
 apart supplies correlation_id itself. Correlation is recorded per page
-only (covers carry none); Query.correlation_id, CorrelationQuery and
-EventStreamService.Subscribe (CorrelationFrom) select by it. Every event
-carries it (EventMeta.correlation_id).
+only (covers carry none), and no query or subscription selects by it: an
+application that wants a whole workflow at once keeps a projection of it. Every
+event carries it (EventMeta.correlation_id).
 
 ### 6.3 Produced provenance
 

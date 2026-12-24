@@ -346,7 +346,7 @@ message EventBook {
   // Computed on load, never stored: (last page seq OR snapshot seq if no
   // pages) + 1. In a subscription's book with neither, one past the events
   // it stands for, which cannot be upcast
-  // (docs/design/queries-and-subscriptions.md §5).
+  // (docs/design/queries-and-subscriptions.md §4).
   Sequence next_sequence = 4;
 }
 // endregion

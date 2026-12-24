@@ -673,7 +673,7 @@ its answer depends on which (§16.8):
 ```text
   in process      the store's own commits tell the bus (§4).
   the in-process  EventStreamService.Subscribe
-  bus over gRPC   (queries-and-subscriptions.md §5): a component in
+  bus over gRPC   (queries-and-subscriptions.md §4): a component in
                   another process follows the bus of the process that owns
                   the store. It keeps its positions in a store of its own
                   and names none of them: from the moment it is attached
@@ -1296,7 +1296,7 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   like any other cause `[proposed]`. Its readiness shows DISCONNECTED meanwhile
   (§2.3).
 - **Connecting asks for nothing** (decision 14.202). Subscribe is live only
-  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §5): opened
+  ([queries-and-subscriptions.md](queries-and-subscriptions.md) §4): opened
   the first time or again, it is told no position and lists no stream, and the
   hub reads no stream because it connected. A stream whose last event was
   committed while the runner was away waits for its next event, or for

@@ -223,9 +223,8 @@ shows them seated (or credited).
 (`command_handler.proto` command modes; decision-log 2.1).
 
 **Candidates.**
-- **(a) Client-side wait.** Send with `Handle` (DECISION), then follow the
-  command's `correlation_id` (`EventStreamFilter` /
-  `GetCorrelatedEvents`) until `BuyInCompleted` or the credit. This fits
+- **(a) Client-side wait.** Send with `Handle` (DECISION), then subscribe to
+  the buy-in's stream until `BuyInCompleted` or the credit. This fits
   the plan's player seam, whose Act half needs a "my action landed" signal
   anyway.
 - **(b) Wait on the player-view projection** until it shows the seat.

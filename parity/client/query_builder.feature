@@ -130,4 +130,3 @@ Feature: QueryBuilder - Fluent Query Construction
     Given a QueryClient implementation
     When I call client.query_domain("orders")
     Then I should receive a QueryBuilder with no root set
-    And I can chain by_correlation_id

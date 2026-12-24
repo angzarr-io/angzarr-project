@@ -1,10 +1,10 @@
 # Queries and subscriptions
 
-**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106, 14.166 and 14.202, a subscription live only). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `CorrelationQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `CorrelationFrom`, `AggregateFrom`).
+**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106, 14.166 and 14.202, a subscription live only). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `AggregateFrom`).
 
 How events are read back: EventQueryService for what is stored, and
 EventStreamService for what commits from now on. History is GetEvents';
-EventStreamService.Subscribe sends none of it (§5).
+EventStreamService.Subscribe sends none of it (§4).
 
 ## 1. EventQueryService
 
@@ -35,8 +35,6 @@ The RPCs:
                        with gRPC tooling.
   GetEvents            The EventBooks matching a Query, streamed: for
                        bulk retrieval (SSE).
-  GetCorrelatedEvents  Every event of one correlation, across all
-                       aggregates (§4).
   ListStreams          Every stream, or with ListStreamsRequest.aggregate
                        one aggregate's (SSE; decision 14.128): one
                        StreamHead per stream, its Cover (aggregate,
@@ -47,35 +45,23 @@ The RPCs:
 ListStreams is answered without reading events: its cost is per stream,
 never per event; how a store does that is the store's. Each head is the
 stream's next_sequence, as a GetEventBook of the stream would answer it,
-a purged stream's one past its purge event, though it holds one event, at
-sequence 0 ([bus-interface.md](bus-interface.md) §7). It is what a coordinator compares with its
+a deleted stream's one past its `StreamDeleted`, the only event it holds
+([bus-interface.md](bus-interface.md) §7). It is what a coordinator compares with its
 receiver's positions to answer which streams are behind
 ([readiness-admin.md](readiness-admin.md) §5), only when asked: no
 receiver lists streams at its start (decision 14.166).
 
 ## 2. Selecting events: Query
 
-A Query selects events within one aggregate. cover.aggregate is required. For
-every event of one correlation across all aggregates, use
-EventQueryService.GetCorrelatedEvents (CorrelationQuery, §4).
+A Query selects events of one stream: cover.aggregate and cover.root are
+required. The selection (a SequenceRange, a SequenceSet or a TemporalQuery),
+when set, says which of its events. A SequenceRange with no upper queries to
+the latest.
 
-```text
-  By stream:       cover { aggregate, root }
-  By correlation:  cover { aggregate } + correlation_id; every stream of the
-                   aggregate is searched, one EventBook per matching stream
-  Both:            cover { aggregate, root } + correlation_id; that stream only
-```
-
-The selection (a SequenceRange, a SequenceSet or a TemporalQuery), when
-set, applies within each selected stream. A SequenceRange with no upper
-queries to the latest.
-
-The correlation selector (Query.correlation_id): when set, only pages
-whose EventMeta.correlation_id equals it (the same 16 bytes) are
-returned; a set value that is not 16 bytes is INVALID_ARGUMENT.
-Correlation is recorded per page only (covers carry none); all pages of
-one write share one correlation. It never crosses cover.aggregate
-(CorrelationQuery does).
+No query selects by correlation, neither within an aggregate nor across them.
+The correlation stands on each event (EventMeta.correlation_id) and in the log,
+and an application that wants to read a whole workflow at once keeps a
+projection of it.
 
 ## 3. Temporal queries
 
@@ -99,37 +85,13 @@ the book carries no snapshot and every page from 0 up to the point.
 Either way, folding the book yields the same state as a full replay to
 the point.
 
-## 4. Correlated events and forward causation
-
-GetCorrelatedEvents answers every event of one correlation, across all
-aggregates: the whole workflow a request or a fact started. It answers one
-EventBook per stream (aggregate, root) holding that stream's pages
-with the correlation, in sequence order. The order of books is
-unspecified. A Query's correlation selector stays within one aggregate;
-this RPC does not. An unset correlation_id, or one that is not 16 bytes,
-is INVALID_ARGUMENT; a correlation with no events is an empty stream, not
-NOT_FOUND. REST: the path segment is the UUID's bytes, so transcoding
-takes base64 (URL-safe), not canonical UUID text
-([identity-and-streams.md](identity-and-streams.md) §2).
-
-Forward causation, from the result alone. Every input an event handler
-sends carries its trigger's correlation
-([identity-and-streams.md](identity-and-streams.md) §6.2), so everything
-event E led to is in the result, and every edge is in the store
-(decision 14.127): each event's causation carries its input's id and
-provenance, and a produced provenance names the event that caused the
-input (E). So the chain E -> the inputs a handler sent for
-it -> their events is read from the events alone. Refused commands leave
-no events, so they do not appear.
-
-## 5. EventStreamService.Subscribe: live only
+## 4. EventStreamService.Subscribe: live only
 
 Subscribe opens a connection and does nothing else (decision 14.202). It takes
-one target (SubscribeRequest.target): one stream, every stream of one
-correlation, or every stream of one aggregate (decision 14.128). From the
-moment it is open, the subscriber is sent what commits in that target and what
+one target (SubscribeRequest.target): one stream, or every stream of one
+aggregate (decision 14.128). From the moment it is open, the subscriber is sent what commits in that target and what
 it may see, each answer an EventBook of one stream's pages, as they commit. In
-all three forms nothing committed before is sent, no stream is listed, and the
+both forms nothing committed before is sent, no stream is listed, and the
 request names no place to start from: no sequence, no list of positions. Why:
 sending every stream's missed events to each caller that connects is load at
 the worst moment, when everything reconnects at once.
@@ -163,11 +125,9 @@ a book. An event receiver takes it as word of the event, reads the stream from
 its position, and fails on that stream alone if the read fails ([bus-interface.md](bus-interface.md) §16.10). A store that cannot be read at
 all ends the call.
 
-**A purge** is told as it commits, as any event is, at the sequence it took
-(`StreamClosed.purge_event`; decision 14.191). A subscriber away for it is not
-told on connecting; GetEvents answers the StreamClosed that is left. A purge
-carries its own correlation, so one subscribed to another correlation is not
-told of it.
+**A delete** is told as it commits, as any event is: a `StreamDeleted` at the
+sequence it took. A subscriber away for it is not told on connecting; GetEvents
+answers the StreamDeleted that is left.
 
 Subscribe is the broker-free path to live events, and the browser's
 (decision 14.134; [cross-process-delivery.md](cross-process-delivery.md)).
@@ -179,29 +139,23 @@ RESOURCE_EXHAUSTED `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`. It may subscribe
 again, and is sent what commits from then on; what it missed is GetEvents'.
 
 Refusals: a target that is unset, a cover with no aggregate or a root that is
-not 16 bytes, a correlation_id unset or not 16 bytes, or an aggregate target
-naming no aggregate, is INVALID_ARGUMENT. A target naming a root the caller
-may not see is PERMISSION_DENIED (decision 14.143). A correlation or an
-aggregate names no root, so it is not refused for one: the streams the caller
+not 16 bytes, or an aggregate target naming no aggregate, is INVALID_ARGUMENT. A target naming a root the caller
+may not see is PERMISSION_DENIED (decision 14.143). An aggregate
+target names no root, so it is not refused for one: the streams the caller
 may not see are not sent.
 
 REST: Server-Sent Events (SSE). A stream subscription is GET
-/v1/stream/{aggregate}/{root}. A correlation subscription is POST
-/v1/stream/correlations/{correlation_id}, the request its body, and an
-aggregate subscription likewise is POST /v1/stream/aggregates/{aggregate}. A
-browser's EventSource opens GET only, so a browser subscribes to either with a
+/v1/stream/{aggregate}/{root}. An aggregate subscription is POST
+/v1/stream/aggregates/{aggregate}, the request its body. A
+browser's EventSource opens GET only, so a browser subscribes to an aggregate with a
 fetch-based SSE reader (decision 14.106: accepted). Path segments that are
 UUIDs take the UUID's bytes field, so HTTP transcoding takes them as base64
 (URL-safe), not as canonical UUID text (the accepted cost of UUID-typed ids;
 [identity-and-streams.md](identity-and-streams.md) §2).
 
-## 6. What each target covers
+## 5. What each target covers
 
 One stream (StreamFrom): what commits to it.
-
-One correlation (CorrelationFrom): every page committed whose
-EventMeta.correlation_id is correlation_id, in every aggregate. correlation_id
-is required.
 
 One aggregate (AggregateFrom): every page committed to the aggregate's
 streams. aggregate is required.

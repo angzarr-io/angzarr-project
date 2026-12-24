@@ -359,11 +359,10 @@ output was never sent (for example after restoring a position store). Do not
 use them to repair.
 
 **How to repair: issue new commands.**
-1. Find what to fix. `GetCorrelatedEvents` gives you each affected
-   workflow; `EventMeta.rules_version` tells you which events the buggy
-   version decided. (Which trigger led to which reaction command is in the
-   coordinators' traces, not on the events; see
-   `docs/design/queries-and-subscriptions.md` §4.)
+1. Find what to fix. `EventMeta.rules_version` tells you which events the buggy
+   version decided, and `EventMeta.correlation_id` which workflow each belongs
+   to; a projection by correlation shows a whole workflow at once. The cause on
+   each event names what led to it (`docs/design/identity-and-streams.md` §6).
 2. Decide the correction as a business question. Often it is a
    compensating command ("reverse charge", "reissue reminder"), not "do it
    again": downstream readers may already have acted on the wrong events.

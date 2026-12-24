@@ -24,11 +24,6 @@ service EventQueryService {
   rpc GetEvents(Query) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events/stream"};
   }
-  // Every event of one correlation, across all aggregates: one EventBook per
-  // stream. docs/design/queries-and-subscriptions.md §4.
-  rpc GetCorrelatedEvents(CorrelationQuery) returns (stream io.angzarr.v1.EventBook) {
-    option (google.api.http) = {get: "/v1/query/correlations/{correlation_id.value}/events"};
-  }
   // List every stream, or one aggregate's (SSE): one StreamHead (the
   // stream's Cover and its next_sequence) per stream, in the store's order,
   // answered without reading events: its cost is per stream, never per
@@ -38,7 +33,7 @@ service EventQueryService {
     option (google.api.http) = {get: "/v1/query/streams"};
   }
   // Live events: EventStreamService.Subscribe
-  // (docs/design/queries-and-subscriptions.md §5).
+  // (docs/design/queries-and-subscriptions.md §4).
 }
 
 // region query_types
@@ -66,9 +61,8 @@ message TemporalQuery {
   }
 }
 
-// Selects events within one aggregate (cover.aggregate, required): by stream,
-// by correlation, or both, on cover.edition's timeline; the selection, when
-// set, applies within each selected stream.
+// Selects events of one stream, on cover.edition's timeline: cover.aggregate
+// and cover.root are required. The selection, when set, says which of them.
 // docs/design/queries-and-subscriptions.md §2.
 message Query {
   io.angzarr.v1.Cover cover = 1;
@@ -77,10 +71,6 @@ message Query {
     SequenceSet sequences = 3;
     TemporalQuery temporal = 4;
   }
-  // Correlation selector: optional; when set, only pages with this
-  // EventMeta.correlation_id, within cover.aggregate. Not 16 bytes is
-  // INVALID_ARGUMENT. docs/design/queries-and-subscriptions.md §2.
-  io.angzarr.v1.UUID correlation_id = 5;
 }
 
 // What ListStreams lists (decision 14.128).
@@ -96,23 +86,8 @@ message ListStreamsRequest {
 message StreamHead {
   io.angzarr.v1.Cover cover = 1;
   // The stream's head: the sequence its next event takes (its last
-    // event's + 1; a purged stream's, its purge event's + 1), as
+  // event's + 1; a deleted stream's, its StreamDeleted's + 1), as
   // EventBook.next_sequence.
   io.angzarr.v1.Sequence next_sequence = 2;
 }
-
-// region correlation_query
-// Selects every event of one correlation, across all aggregates: the whole
-// workflow a request or a fact started (EventQueryService.GetCorrelatedEvents).
-// The result, and the forward causation it gives:
-// docs/design/queries-and-subscriptions.md §4.
-message CorrelationQuery {
-  // Required: INVALID_ARGUMENT when unset or not 16 bytes.
-  io.angzarr.v1.UUID correlation_id = 1;
-  // The timeline, as Cover.edition: unset = main; a set name must be
-  // non-empty and a known edition (docs/design/queries-and-subscriptions.md
-  // §4).
-  optional string edition = 2;
-}
-// endregion
 // endregion

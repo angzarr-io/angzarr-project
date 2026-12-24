@@ -145,7 +145,7 @@ For observing events as they happen rather than waiting:
 ```protobuf file=proto/io/angzarr/transport/distributed/v1/stream.proto region=event_stream_service
 ```
 
-Events are correlated via each event's `EventMeta.correlation_id`, allowing clients to track causally-related events across aggregate boundaries: a subscription to one stream or to one correlation is sent what commits from the moment it is open, ordered per stream only, and history is a query (`docs/design/queries-and-subscriptions.md` §5 and §6).
+Events are correlated via each event's `EventMeta.correlation_id`, allowing clients to track causally-related events across aggregate boundaries: a subscription to one stream or to one aggregate is sent what commits from the moment it is open, ordered per stream only, and history is a query (`docs/design/queries-and-subscriptions.md` §4 and §5).
 
 ---
 

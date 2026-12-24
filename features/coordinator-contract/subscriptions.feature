@@ -9,7 +9,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   needs it subscribes first and reads after, which leaves no gap. Order is per
   stream only: a stream's pages arrive in sequence order, and pages of
   different streams in no defined order
-  (docs/design/queries-and-subscriptions.md §5 and §6).
+  (docs/design/queries-and-subscriptions.md §4 and §5).
 
   Subscribe is the broker-free path to live events and the browser's
   (decision 14.134): it has no presence and no credit protocol, only the
