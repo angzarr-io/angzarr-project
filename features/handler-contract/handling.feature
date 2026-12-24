@@ -27,7 +27,6 @@ Feature: Handling a delivered command or fact - what the client library's router
       | kind            | name              |
       | aggregate       | payment           |
       | policy          | order-fulfillment |
-      | process manager | fulfillment       |
       | projector       | order-summary     |
 
   # ===========================================================================

@@ -7,7 +7,7 @@ Feature: Dead letter queue routing
 
   - the payload, one of: rejected_command (a command an event handler
     sent), rejected_events (the events a
-    policy, process manager, projector or reactor failed on, a refusal
+    policy, projector or reactor failed on, a refusal
     of a command sent for them included), or rejected_fact (a fact an event
     handler sent, as sent);
   - why, exactly one of: reason (a failure: a Diagnostic, a key and its args,
@@ -16,7 +16,7 @@ Feature: Dead letter queue routing
   - retry_count (the retries after the first attempt), occurred_at, and
     the producing component's name and kind (source_component,
     source_component_kind: COMPONENT_KIND_AGGREGATE, _POLICY,
-    _PROCESS_MANAGER or _PROJECTOR; never _UPCASTER, whose failure is its
+    _REACTOR or _PROJECTOR; never _UPCASTER, whose failure is its
     component's, decision 14.155).
 
   Whether a failure was transient is read from the reason key's declared

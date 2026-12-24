@@ -157,8 +157,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | policy          | sends nothing                                                                                    | an empty result                                                                                                    |
       | reactor         | books a shipment and sends the order a ShipmentBooked fact                                       | that it acted, and the fact with the event it recorded                                                             |
       | reactor         | finds the shipment already booked                                                                | that it was already done, and no message                                                                           |
-      | process manager | records FulfillmentStarted and sends ReserveStock to "inventory"                                 | its flow, the FulfillmentStarted event and the ReserveStock command                                                |
-      | process manager | records FulfillmentStarted and sends ReserveStock to "inventory", whose business process is away | its flow, the FulfillmentStarted event and the ReserveStock command, as decided, though its flow holds nothing yet |
 
   @C-1535
   Scenario: The wait follows what comes back to the same stream, and no other

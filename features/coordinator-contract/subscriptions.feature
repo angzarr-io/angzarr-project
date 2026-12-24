@@ -175,7 +175,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   @C-0832
   Scenario: ListStreams answers one entry per stream, of every kind
     Given payment "pay-1" has events
-    And a process manager "Fulfillment" has an instance stream at root "0192a6b0-0000-7000-8000-000000000031"
+    And aggregate "fulfillment" has a stream at root "0192a6b0-0000-7000-8000-000000000031"
     When a client calls ListStreams
     Then it receives exactly one entry for each of: order "order-1", payment "pay-1" and "fulfillment" "0192a6b0-0000-7000-8000-000000000031"
     And each entry's cover names its aggregate and its root

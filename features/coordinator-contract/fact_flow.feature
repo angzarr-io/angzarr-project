@@ -160,8 +160,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   Rule: Every event names what caused it, where that came from, and the version of the business logic that decided it
 
     A person can follow what happened, and find what a faulty release
-    recorded. The cause is a command, a fact, or for a process manager's own
-    events an event. A person's end of a stream, or a shred, names the request
+    recorded. The cause is a command or a fact. A person's end of a stream, or a shred, names the request
     for it; no business logic decided it.
 
   @C-0973

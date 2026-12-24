@@ -6,7 +6,7 @@ Client-surface cucumber, run by every `client-*-lang` repo.
 
 Dispatch behaviour — routing by type, state rebuild, command/fact/
 refusal/compensation/undo dispatch, policy reactions and refusal
-translation, and process-manager handling —
+translation —
 is specified **only** by the handler-contract tier
 ([`../handler-contract/`](../handler-contract/), decision 14.42), the
 router's complete contract. Every router's CI (angzarr-router's, and

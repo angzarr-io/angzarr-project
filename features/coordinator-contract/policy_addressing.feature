@@ -1,5 +1,5 @@
 Feature: What a handler sends, and what angzarr adds to it
-  A policy, a reactor and a process manager answer an event with messages:
+  A policy and a reactor answer an event with messages:
   commands, which their target may refuse (policy_refusal.feature), and
   facts. See docs/design/policies.md sections 2 to 5. The correlation ids
   below are UUIDs, as in every scenario.
@@ -32,8 +32,6 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "OrderToInventory"                                                  | a ReserveStock command whose (root) field sku holds "SKU-42"   | "inventory" root compute_root("inventory", "SKU-42") |
       | the policy "OrderToOrder"                                                      | an AddItem command                                             | "order" "order-2"                                    |
       | the policy "OrderToOrder"                                                      | an AddItem command                                             | "order" "order-1"                                    |
-      | the process manager "Fulfillment"                                              | a ReserveStock command                                         | "inventory" "inv-7"                                  |
-      | the process manager "Fulfillment"                                              | a RecordFulfillment fact                                       | "order" "order-1"                                    |
       | the reactor "ShipmentBooker"                                                   | a ReserveStock command                                         | "inventory" "inv-7"                                  |
       | the reactor "ShipmentBooker"                                                   | a ConfirmOrder command                                         | "order" "order-1"                                    |
       | the reactor "ShipmentBooker"                                                   | a RecordBooking fact                                           | "order" "order-1"                                    |
@@ -100,14 +98,11 @@ Feature: What a handler sends, and what angzarr adds to it
     Examples:
       | handler                                                             | fault                                                                      | why                                                                                                            |
       | a policy "OrderToInventory"                                         | a ReleaseStock command, which its sends does not list                      | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and output_type ReleaseStock     |
-      | a process manager "Fulfillment"                                     | a CreateShipment command, which its sends does not list                    | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "Fulfillment" and output_type CreateShipment        |
       | a reactor "ShipmentBooker", which finds the effect already done,    | an InvoiceIssued fact, which its sends does not list                       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker" and output_type InvoiceIssued      |
       | a reactor "ShipmentBooker", which finds the effect already done,    | a delete of order "order-2", without declaring that it sends deletes       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker"                                    |
       | a policy "OrderToInventory"                                         | a fact with no payload                                                     | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type         |
       | a policy "OrderToInventory"                                         | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock      |
       | a policy "OrderToInventory"                                         | a RecordStockHoldRequest fact that states an expected sequence             | the letter naming the fault                                                                                    |
-      | a process manager "Fulfillment"                                     | a ShipmentBooked event of its own, which it does not declare               | INTERNAL ANGZARR_REASON_UNDECLARED_EVENT naming component "Fulfillment" and event_type ShipmentBooked          |
-      | a process manager "Fulfillment", registered with rules version "2.0.1", | rules version "2.0.2"                                                  | INTERNAL ANGZARR_REASON_RULES_VERSION_MISMATCH                                                                 |
 
   @policy_facts
   @C-1167
@@ -146,8 +141,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | handler                       | target             | also                                 | outcome                                                                                                                                                                   |
       | a reactor "CustomerCloser"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete  |
       | a policy "CustomerClosure"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete |
-      | a process manager "Closure"   | that same customer | a ClosureStarted event of its own    | its flow records ClosureStarted, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause                                             |
-      | a process manager "Closure"   | order "order-1"    | a ClosureStarted event of its own    | its flow records ClosureStarted, though "Closure" crashes before the delete is sent, and once it is started again order "order-1" is deleted, and no other stream is      |
+      | a policy "CustomerClosure"    | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and, though "CustomerClosure" crashes before the delete is sent, once it is started again order "order-1" is deleted, and no other stream is |
 
   @purge_meta_event
   @C-1724

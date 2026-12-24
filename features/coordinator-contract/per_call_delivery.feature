@@ -7,10 +7,10 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
   and docs/design/bus-interface.md section 7.
 
   @HANDLER-DELETE-001
-  Rule: Every handler of a deleted stream is told, even if it was away, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what a flow recorded stays
+  Rule: Every handler of a deleted stream is told, even if it was away, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
 
     It has copies of its own to erase, and the events that it missed no
-    longer exist. A flow's events are a record too. What angzarr keeps in
+    longer exist. The events of other streams are a record of their own. What angzarr keeps in
     another store than the stream's goes when the handler is told; until
     then the handler may still be given an older event.
 
@@ -31,16 +31,15 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
       | a projector "OrderSummary", which deletes the order's row,          | deletes the row                                                                         |
       | a reactor "OrderArchiver", which deletes an order's outside record, | is asked for its verdict first, answers DELIVER, and deletes the order's outside record |
 
-  @meta_events @process_manager
-  @C-1312
-  Scenario: A process manager is told of a delete in every flow that recorded an event because of the stream
-    Given a process manager "Fulfillment" that handles "order" events
-    And three flows of "Fulfillment" each recorded an event caused by an event of order "order-1", and the third has since ended itself
-    And a fourth flow was handed an event of order "order-1" and decided nothing
+  @meta_events @integration_aggregate
+  @C-1728
+  Scenario: What another stream recorded because of a deleted stream stays, and a policy can tell it of the delete
+    Given a policy "OrderToFulfillment" that sends facts to the "fulfillment" stream of the same root as the order it follows
+    And "fulfillment" recorded FulfillmentStarted there, because of OrderPlaced of order "order-1"
+    And "OrderToFulfillment" answers an order's delete with a RecordOrderDeleted fact
     When order "order-1" is deleted
-    Then the first and the second flow are each handed the delete of order "order-1" once, and record what "Fulfillment" decides on it after what they held
-    And the third and the fourth are not handed it, and record nothing
-    And no flow is begun for it, no dead letter is written, and the position of "Fulfillment" on order "order-1" passes it
+    Then that "fulfillment" stream still holds FulfillmentStarted, and after it what "fulfillment" decided on the RecordOrderDeleted fact
+    And no other stream of "fulfillment" is told of the delete
 
   @meta_events
   @C-0772
@@ -114,49 +113,11 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
       | a projector |
       | a reactor   |
 
-  @meta_events
-  @C-1337
-  Scenario: Every flow that holds an event because of an ended stream is told of the end
-    Given a process manager "Seating" that handles "player" events
-    And two flows of "Seating" each recorded an event caused by an event of "player" "p-1"
-    And a third flow of "Seating" was handed an event of "player" "p-1" and decided nothing
-    When an operator ends "player" "p-1"
-    Then each of the two flows is handed the StreamEnded of "player" "p-1" once
-    And the third flow is not handed it
-    And no flow of "Seating" is begun for it
-
-  @meta_events
-  @C-1710
-  Scenario: A flow that fails on the end of a stream keeps no other flow from being told
-    Given three flows of the process manager "Seating" each recorded an event caused by an event of "player" "p-1"
-    And the business code of "Seating" fails INTERNAL on the end for the second of them alone
-    When "player" "p-1" is ended by a call that waits for "Seating"
-    Then the first and the third flow each record once what "Seating" decides on the StreamEnded
-    And the caller is given the results of those two and the error of the second
-    And the StreamEnded is dead-lettered for "Seating", and an alert is raised
-    And once the business code of "Seating" is corrected and the letter is replayed, the second flow records its decision, and the first and the third record nothing more
-
-  @process_manager
-  @C-1339
-  Scenario Outline: A late event for a flow that is over is logged and passed over
-    Given a process manager "Seating"
-    And <over>
-    When "player" "p-1" records an event of correlation "c-1" and then one of correlation "c-2"
-    Then "Seating"'s business code is not called for the first, which is logged with reason <reason>, and nothing is appended to the flow for correlation "c-1"
-    And no message of "Seating" is sent for the first
-    And nothing is dead-lettered, and "Seating" is handed the second
-
-    Examples:
-      | over                                                                                   | reason                       |
-      | "Seating" ended its flow for correlation "c-1" by deciding a StreamEnded last          | ANGZARR_REASON_STREAM_ENDED  |
-      | an operator deleted the flow of "Seating" for correlation "c-1"                        | ANGZARR_REASON_STREAM_PURGED |
-
   @HANDLER-SHRED-001
   Rule: Every handler of a stream that recorded a shred is given that event like any other; what angzarr keeps for it loses only that subject's sensitive values, which read as erased; one whose events hold sensitive fields and whose author wrote nothing for a shred fails on it
 
     Destroying the key does not reach copies that a handler made in the
-    clear, and an author who forgot them must hear of it. A process manager
-    is told in each flow that the stream touched, as it is of an end. In
+    clear, and an author who forgot them must hear of it. In
     which streams the shred is recorded, and what becomes of the key, are
     Sealing's.
 
@@ -175,7 +136,6 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
       | the projector "OrderSummary"      | and takes new events | keeps an entry of it with the subject's name and the name of "subj-2", sensitive values both, and the order's total | once, after the event at sequence 2                                                   | the entry handed over with it holds the total and the name of "subj-2", and the subject's name reads as erased |
       | the reactor "ShipmentBooker"      | and has ended        | keeps an entry of it with the subject's name, a sensitive value, and the carrier booked                             | once, after its StreamEnded                                                           | the entry handed over with it holds the carrier, and its name reads as erased                                  |
       | the policy "OrderToInventory"     | and takes new events | had handled only the event at sequence 0 and was not running, and is started again afterwards                       | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                    |
-      | the process manager "Fulfillment" | and takes new events | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing            | once in each of the two flows, and not in the third                                   | the events that each flow had recorded stay, any value for "subj-1" in them reading as erased                  |
 
   @meta_events @sealed
   @C-1712

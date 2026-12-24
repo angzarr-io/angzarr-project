@@ -4,8 +4,7 @@ Cucumber specs for the **router**: what a client library's router does when
 the coordinator calls the business process. Inside
 `CommandHandlerService.Handle` (commands) and `Record` (facts; two verbs,
 decision 14.121), `PolicyService.React` and `HandleRefusal`,
-`Record` of a process manager's `RecordTrigger` and `RecordRefusal`
-(decision 14.168), and `ProjectorService.Project`, that is what
+and `ProjectorService.Project`, that is what
 happens between the delivery and business code and between business code and
 the answer. The messages are the component package's
 (`io.angzarr.component.v1`, decision 14.118): each request carries the books,
@@ -18,7 +17,7 @@ router; this tier holds what only a router's own answer shows.
 
 The router does only dispatch: routing by type URL, folding the starting
 state and the pages it is given, running a command's or a fact's handler, a policy's
-reaction and its one refusal callback, a process manager's reaction, and a
+reaction and its one refusal callback, and a
 projector, reporting the rules version and the state, answering a typed
 refusal in the refused arm, and turning what escaped business code into a key and its args. It never
 upcasts (14.39), never loads a snapshot (14.40), and never admits, guards an

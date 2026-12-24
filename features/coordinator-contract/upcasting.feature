@@ -6,7 +6,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   from stored history (catching up, filling a gap, rebuilding). Live
   publishing carries only newly appended events, already in the current
   shape, so old shapes reach subscribers through stored history.
-  Policies, process managers and projectors reading another component's
+  Policies, reactors and projectors reading another component's
   stream never see an old shape and have no upcasters of their own.
 
   What an aggregate is given: AGG-STATE-001 and AGG-STATE-002.

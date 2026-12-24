@@ -4,7 +4,7 @@ package orders.v1;
 
 // The handler-contract tier's order vocabulary
 // (angzarr-project features/handler-contract/handling.feature). Plain
-// messages: the harness builds the order aggregate, the fulfillment process manager and
+// messages: the harness builds the order aggregate and
 // the order-fulfillment policy by hand.
 
 // Commands. RemoveEverything is not handled. AddItemV1, AddLine and
@@ -45,10 +45,6 @@ message ItemDelivered {
 message Acknowledge {
   string item = 1;
 }
-
-// The Fulfillment process manager's event: it started fulfilling. The
-// process manager handles OrderPlaced (decision 14.118).
-message FulfillmentStarted {}
 
 // Facts, named in the imperative. RecordItemDeliveryV1 is
 // RecordItemDelivery's old name.
@@ -105,7 +101,3 @@ message RecordStockUnavailable {
   string item = 1;
 }
 
-// The Fulfillment process manager's state.
-message FulfillmentState {
-  uint32 placed = 1;
-}

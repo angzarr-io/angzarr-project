@@ -4,14 +4,13 @@ Feature: Component declarations - lint warnings and errors
   handler interfaces and dispatch tables (docs/design/component-options.md).
   A component is declared on its anchor message by
   (io.angzarr.v1.component): its one required component_name and a kind
-  oneof, aggregate { aggregate, state }, process_manager { aggregate, starting_types,
-  sends }, policy { sends } or projector {} (decisions
-  14.78, 14.87, 14.126, 14.170, 14.180). An event handler's sources (a policy's, a process
-  manager's, a projector's) are never declared: they are derived from the
-  events its (event) entries name, from one aggregate or several (decision
-  14.118). A command carries (command), a fact its own option (fact), never
-  both (decision 14.91); both belong to an aggregate, since a process
-  manager takes events only. A command names its conflict mode, and an
+  oneof, aggregate { aggregate, state }, policy { sends }, reactor { sends }
+  or projector {} (decisions
+  14.78, 14.87, 14.126, 14.170, 14.180). An event handler's sources (a
+  policy's, a reactor's, a projector's) are never declared: they are derived
+  from the events its (event) entries name (GEN-FOLLOW-001). A command carries
+  (command), a fact its own option (fact), never
+  both (decision 14.91); both belong to an aggregate. A command names its conflict mode, and an
   event the events it commutes with (decision 14.122). These scenarios pin what `angzarr lint` reports: cross-component
   warnings for declarations that compile but are unlikely to work (a
   warning leaves the exit status unaffected), and errors for declarations
@@ -46,18 +45,6 @@ Feature: Component declarations - lint warnings and errors
     Then lint reports warning ANZ102 naming "Fulfillment" and source aggregate "order"
     And lint exits with status 0
 
-  @C-1036
-  Scenario: A process manager naming another aggregate's event handles it, and that aggregate is one of its sources
-    # A process manager is an event handler with its own stream (decision
-    # 14.118): another aggregate's event is its trigger, its own events are
-    # folded into its state.
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And a process manager "Fulfillment" owning aggregate "fulfillment" that folds "fulfillment.FulfillmentStarted"
-    And an (event) entry for "order.OrderPlaced" naming "Fulfillment"
-    When the handler interfaces are generated
-    Then "Fulfillment" has a handler for "order.OrderPlaced" and an applier for "fulfillment.FulfillmentStarted"
-    And its descriptor's input_aggregates are "order"
-
   @C-1037
   Scenario: An event folded by two aggregates fails generation
     # An event has one owner (component-options.md §4).
@@ -88,30 +75,6 @@ Feature: Component declarations - lint warnings and errors
       | kind                                             |
       | a policy                                         |
       | a projector                                      |
-      | a process manager owning aggregate "fulfillment" |
-
-  @C-1038
-  Scenario: A process manager whose events come from several aggregates has each as a source
-    # A process manager or a projector may follow several aggregates; a
-    # policy and a reactor follow one.
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
-    And a process manager "Fulfillment" owning aggregate "fulfillment"
-    And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
-    When the protos are linted
-    Then lint reports no error for "Fulfillment"
-    And its descriptor's input_aggregates are "order" and "payment"
-
-  @C-0857
-  Scenario: An aggregate override on an event whose owner is in the set fails generation
-    # EventConsumer.aggregate is an override only, for an owner outside the
-    # descriptor set (decision 14.78).
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And a policy "Fulfillment"
-    And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
-    When the protos are linted
-    Then lint reports an error with reason ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT naming "order.OrderPlaced" and the override on its entry for "Fulfillment"
-    And lint exits with a non-zero status
 
   @C-0858
   Scenario: A consumer outside the generated set is skipped with a warning naming it
@@ -156,40 +119,6 @@ Feature: Component declarations - lint warnings and errors
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_DUPLICATE_COMPONENT naming the component_name "order"
     And lint exits with a non-zero status
-
-  @C-0611
-  Scenario: A process manager listing no starting types is a generator warning
-    # It could never start an instance (component-options.md §9).
-    Given a process manager "Fulfillment" owning aggregate "fulfillment"
-    And "Fulfillment" declares no starting_types
-    When the protos are linted
-    Then lint reports a warning naming "Fulfillment" and its empty starting_types
-    And lint exits with status 0
-
-  @C-1040
-  Scenario: A starting type that is not an event the process manager handles fails generation
-    # A process manager takes events only (decision 14.118), so it starts
-    # from one.
-    Given a process manager "Fulfillment" owning aggregate "fulfillment" whose (event) entries name "order.OrderPlaced"
-    And an aggregate component "OrderState" owning aggregate "order" with command "order.PlaceOrder"
-    And "Fulfillment" declares starting_types "order.PlaceOrder"
-    When the protos are linted
-    Then lint reports an error with reason ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED naming "Fulfillment" and its starting type "order.PlaceOrder"
-    And lint exits with a non-zero status
-
-  @C-1041
-  Scenario Outline: A command or a fact naming a process manager fails generation
-    # A process manager takes events only (decision 14.118).
-    Given a process manager "Fulfillment" owning aggregate "fulfillment"
-    And the message "fulfillment.<message>" carries <option> naming "Fulfillment"
-    When the protos are linted
-    Then lint reports an error with reason ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER naming "fulfillment.<message>" and "Fulfillment": a process manager takes no <kind>
-    And lint exits with a non-zero status
-
-    Examples:
-      | message                | option    | kind    |
-      | StartFulfillment       | (command) | command |
-      | RecordStockReservation | (fact)    | fact    |
 
   @C-1111
   Scenario Outline: A command, a fact or a refusal declared outside its aggregate's package fails generation
@@ -240,11 +169,11 @@ Feature: Component declarations - lint warnings and errors
   @C-0879
   Scenario: A policy naming an event that no component folds and no override covers fails generation
     # Section 4 of component-options.md: an event's owner is the aggregate
-    # or process manager that folds it; with none in the set and no
+    # that folds it; with none in the set and no
     # EventConsumer.aggregate override, the policy's source is unknown.
     Given a policy "Fulfillment"
     And an (event) entry for "order.OrderPlaced" naming "Fulfillment"
-    And no aggregate or process manager folds "order.OrderPlaced"
+    And no aggregate folds "order.OrderPlaced"
     And the entry for "Fulfillment" has no aggregate override
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_EVENT_SOURCE_UNKNOWN naming "Fulfillment" and the event "order.OrderPlaced": it has no owner
@@ -385,15 +314,6 @@ Feature: Component declarations - lint warnings and errors
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_COMMUTING_ONE_SIDED naming "order.ItemAdded" and "order.OrderNoteAdded": the pair is declared on one side only
     And the error gives the declaration to add to "order.OrderNoteAdded": option (io.angzarr.v1.commutes_with) = "order.ItemAdded";
-    And lint exits with a non-zero status
-
-  @C-1050
-  Scenario: A commuting event declared on a process manager's event fails generation
-    # Conflict modes are an aggregate's only (decision 14.122).
-    Given a process manager "Fulfillment" owning aggregate "fulfillment" that folds "fulfillment.FulfillmentStarted" and "fulfillment.StockReserved"
-    And the event "fulfillment.FulfillmentStarted" declares it commutes with "fulfillment.StockReserved"
-    When the protos are linted
-    Then lint reports an error with reason ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER naming "fulfillment.FulfillmentStarted" and "Fulfillment": conflict modes are an aggregate's
     And lint exits with a non-zero status
 
   @C-0626
@@ -576,3 +496,46 @@ Feature: Component declarations - lint warnings and errors
       | a command "inventory.ReserveStock" whose repeated string field "skus" is marked (root)             |
       | a command "inventory.ReserveStock" whose string field "sku", a member of a oneof, is marked (root) |
       | an event "inventory.StockReserved" whose string field "sku" is marked (root)                       |
+
+  @GEN-FOLLOW-001
+  Rule: The aggregates that a handler follows are worked out from the events it names, and cannot be stated; a projector may name events of several, and a policy or a reactor that does is refused
+
+    Two statements could disagree. How many each kind of handler may follow
+    is HANDLER-FOLLOW-001's.
+
+  @C-1038
+  Scenario: A projector whose events come from several aggregates has each as a source
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
+    And a projector "OrderBoard"
+    And (event) entries naming "OrderBoard" for "order.OrderPlaced" and "payment.PaymentCaptured"
+    When the protos are linted
+    Then lint reports no error for "OrderBoard"
+    And its descriptor's input_aggregates are "order" and "payment"
+
+  @C-1730
+  Scenario Outline: A policy or a reactor whose events come from two aggregates fails generation
+    # What joins several aggregates is an aggregate of its own, fed with facts.
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
+    And <kind> "Fulfillment"
+    And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
+    When the protos are linted
+    Then lint reports an error naming "Fulfillment" and both aggregates "order" and "payment"
+    And lint exits with a non-zero status
+
+    Examples:
+      | kind      |
+      | a policy  |
+      | a reactor |
+
+  @C-0857
+  Scenario: An aggregate override on an event whose owner is in the set fails generation
+    # EventConsumer.aggregate is an override only, for an owner outside the
+    # descriptor set (decision 14.78).
+    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
+    And a policy "Fulfillment"
+    And an (event) entry for "order.OrderPlaced" naming "Fulfillment" with the aggregate override "order"
+    When the protos are linted
+    Then lint reports an error with reason ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT naming "order.OrderPlaced" and the override on its entry for "Fulfillment"
+    And lint exits with a non-zero status

@@ -8,9 +8,7 @@ import "io/angzarr/v1/options.proto";
 // the generated clients must pass the SAME behavior suite as the hand-written
 // harness. Three components are declared here over one event so the
 // multi-consumer model is exercised hard — Increased folds into the aggregate,
-// folds the projector, AND triggers the policy. (No process manager: since
-// decision 14.31 a process manager is an aggregate fed commands by policies, with no
-// triggers.) The declarations follow options.proto (decisions 14.78, 14.87,
+// folds the projector, AND triggers the policy. The declarations follow options.proto (decisions 14.78, 14.87,
 // 14.91 and 14.95): one required component_name, the kind a oneof, sources
 // derived from the events named (so Increased's owner, the aggregate, makes
 // "counter" the policy's and the projector's source), and every refusal a

@@ -117,7 +117,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | a policy "OrderToInventory" translating from "order" to "inventory"                 | the OrderPlaced event                              |
       | a reactor "ShipmentBooker" of aggregate "order"                                     | the OrderPlaced event                              |
       | a projector "OrderSummary" of aggregates "order" and "returns"                      | the OrderPlaced event and the ReturnReceived event |
-      | a process manager "Fulfillment" handling events of aggregates "order" and "returns" | the OrderPlaced event and the ReturnReceived event |
 
   @catch_up @start_time
   @C-1449
@@ -207,17 +206,16 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | kind            | stream                                       | processed                       | first |
       | projector       | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
       | policy          | order "0192a6b0-0000-7000-8000-000000000090" | the events at sequences 0 and 1 | 2     |
-      | process manager | order "0192a6b0-0000-7000-8000-000000000090" | the events at sequences 0 and 1 | 2     |
       | reactor         | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
 
   @catch_up
   @C-0961
-  Scenario: A process manager over several aggregates catches up only the stream an event arrives on
-    Given a process manager "Fulfillment" handling events of aggregates "order" and "payment", with no position recorded
+  Scenario: A projector over several aggregates catches up only the stream an event arrives on
+    Given a projector "OrderBoard" of aggregates "order" and "payment", with no position recorded
     And payment "0192a6b0-0000-7000-8000-000000000091" holds events at sequences 0 and 1
-    When the event at sequence 2 of payment "0192a6b0-0000-7000-8000-000000000091" arrives for "Fulfillment"
-    Then "Fulfillment" is handed the events at sequences 0 to 2 of payment "0192a6b0-0000-7000-8000-000000000091", in sequence order
-    And "Fulfillment" is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
+    When the event at sequence 2 of payment "0192a6b0-0000-7000-8000-000000000091" arrives for "OrderBoard"
+    Then "OrderBoard" is handed the events at sequences 0 to 2 of payment "0192a6b0-0000-7000-8000-000000000091", in sequence order
+    And "OrderBoard" is handed nothing of order "0192a6b0-0000-7000-8000-000000000090"
 
   @projector_delivery
   @C-0840
@@ -237,7 +235,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | handler                                                              | other cause                                                |
       | "OrderSummary"                                                       | the operator asks for "OrderSummary" to be caught up on it |
-      | a process manager "Fulfillment" handling events of aggregate "order" | the bus delivers the same event a second time              |
+      | a policy "OrderToInventory" translating from "order" to "inventory"  | the bus delivers the same event a second time              |
 
   @BUS-STUCK-003
   Rule: A letter alerts an operator, and keeps the event and the cause through a restart; the same event failing again counts on the same letter; once the handler has passed the event, the letter is flagged as processed, until an operator deletes it

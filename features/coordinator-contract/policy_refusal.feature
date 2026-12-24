@@ -36,7 +36,6 @@ Feature: A refused command comes back to the handler that sent it
       | the policy "BuyInToWallet"   | the RecordHoldDecline fact for the trigger's root                      | "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline                                                                     |
       | the policy "BuyInToWallet"   | the "wallet" fact ReleaseHold for wallet "p-1"                         | wallet "p-1" records ReleaseHold, delivery APPLIED, not taken for a repeat of the first HoldFunds                                                  |
       | the reactor "BuyInDesk"      | a FreeSeat command for "table" "t-1", and a new entry                                   | "table" "t-1" handles FreeSeat, and its entry for the stream is replaced                                                                                                                     |
-      | the process manager "BuyIns" | a BuyInStalled event of its own and the RecordHoldDecline fact, on the state of its flow         | stream "buy-ins" root "0192a6b0-0000-7000-8000-000000000021" holds BuyInStalled, its cause the BuyInStarted event, and "buy-in" records RecordHoldDecline |
 
   @policy_refusal
   @C-0981
@@ -66,7 +65,6 @@ Feature: A refused command comes back to the handler that sent it
 
     Examples:
       | handler                    | meanwhile                                      | outcome                                                                                                                                                                                                                                                                                       |
-      | a process manager "BuyIns" | records nothing more                           | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                       |
       | a reactor "BuyInDesk"      | records nothing more                           | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                       |
       | a reactor "BuyInDesk"      | records another event before each new HoldFunds reaches it | it is told so of each new HoldFunds, at most as often as the race re-run cap allows, and then one dead letter holds the FundsDeposited event and an alert is raised; and once wallet "p-1" is quiet and the letter is replayed, "BuyInDesk" is handed that event again and wallet "p-1" decides on its HoldFunds            |
 
@@ -89,5 +87,4 @@ Feature: A refused command comes back to the handler that sent it
       | handler                           | failure                                   |
       | the policy "OrderToInventory"     | fails with INTERNAL                       |
       | the policy "OrderToInventory"     | answers a fact with no payload            |
-      | the process manager "Fulfillment" | fails with INTERNAL                       |
       | the reactor "ShipmentBooker"      | fails with INTERNAL                       |

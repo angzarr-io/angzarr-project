@@ -55,11 +55,11 @@ Feature: Processed state, and a delete that erases its stream and spends its roo
     # A policy's delete, sent by the ordinary output path
     # (bus-interface.md section 7.1), names its triggering event as its
     # cause, as any output does.
-    Given a process manager "Fulfillment" recorded an event on a root, caused by the delete of order "order-1"
+    Given the aggregate "fulfillment" recorded an event for a fact that a policy "OrderToFulfillment" sent it because of the delete of order "order-1"
     And a policy "CustomerErasure" answered that delete with a delete of customer "cust-1"
     And customer "cust-1" was deleted by it
     When the operator asks what the delete of order "order-1" reached
-    Then the answer holds the event of "Fulfillment"'s root and the delete of customer "cust-1", at the place it had in that stream
+    Then the answer holds that event of "fulfillment" and the delete of customer "cust-1", at the place it had in that stream
     And the tombstone of customer "cust-1" names the delete of order "order-1" as its cause
 
   @C-1442

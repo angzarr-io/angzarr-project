@@ -4,14 +4,11 @@ Feature: The generated component descriptor
   descriptor's kind oneof, decision 14.78), what that kind has: an
   aggregate component's aggregate name, state, commands (each with its
   emits, conflict mode and refusals), facts (each with its emits) and every
-  one of its events (each with the events it commutes with); a process
-  manager's aggregate, state, own events, derived input aggregates,
-  starting events and sends; a policy's derived input aggregate and its sends;
+  one of its events (each with the events it commutes with); a policy's derived input aggregate and its sends;
   a projector's derived input aggregates; with the build's baked-in version as
   its rules version. The descriptor is always the generated one: no
   business process writes its own (decision 14.146). The coordinator checks
-  every answer against it: an event an input's emits or a process manager's
-  own events do not list, a refusal a command does not list, an output a
+  every answer against it: an event an input's emits do not list, a refusal a command does not list, an output a
   handler's sends does not list, a stale command by its conflict mode
   (decisions 14.122, 14.124, 14.126, 14.146). Types are named by their fully-qualified NAME, never a
   type URL (StateDescriptor.type_name; decision 14.101). The business
@@ -60,7 +57,7 @@ Feature: The generated component descriptor
     And its sends lists "inventory.ReserveStock"
     When the component's descriptor is generated
     Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock"
-    And the descriptor has no aggregate, process_manager or projector arm
+    And the descriptor has no aggregate or projector arm
 
   @descriptor
   @C-0716
@@ -78,25 +75,7 @@ Feature: The generated component descriptor
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
-      | a process manager | fulfillment          | whose (event) entries name "order.OrderPlaced" | process_manager | aggregate, events, input_aggregates, starting_types and sends |
       | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_aggregates only               |
-
-  @descriptor
-  @C-1034
-  Scenario: A process manager's descriptor names its own aggregate, its sources, its starting events and what it sends
-    # A process manager takes events only (decision 14.118): its starting
-    # types are events it handles, and its sources are derived from them.
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And a process manager "fulfillment" owning aggregate "fulfillment" whose state message is "fulfillment.v1.FulfillmentState"
-    And an (event) entry for "order.OrderPlaced" naming "fulfillment"
-    And an (event) entry for "fulfillment.FulfillmentStarted", which no aggregate folds, naming "fulfillment"
-    And "fulfillment" declares starting_types "order.OrderPlaced" and sends "inventory.ReserveStock"
-    When the component's descriptor is generated
-    Then its process_manager arm carries aggregate "fulfillment" and input_aggregates "order"
-    And its events are "fulfillment.FulfillmentStarted", the events it folds, and not "order.OrderPlaced"
-    And its state type_name is "fulfillment.v1.FulfillmentState"
-    And its starting_types are "order.OrderPlaced", a name with no type URL prefix
-    And its sends are "inventory.ReserveStock"
 
   @descriptor
   @C-1035

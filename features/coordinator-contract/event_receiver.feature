@@ -1,5 +1,5 @@
 Feature: Event receiver - one coordinator for every event handler
-  A projector, a policy and a process manager are handed events by one
+  A projector, a policy and a reactor are handed events by one
   coordinator design, the same for every kind (decision 14.168,
   docs/design/event-receivers.md). For each stream it keeps the receiver's
   position in the receiver's position store. From it alone it decides, before
@@ -12,7 +12,6 @@ Feature: Event receiver - one coordinator for every event handler
   Background:
     Given an "inventory" aggregate whose ReserveStock lists the refusal StockShort
     And a policy "OrderToInventory" translating from "order" to "inventory" that sends ReserveStock on OrderPlaced
-    And a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced and OrderConfirmed of "order", that sends ReserveStock to "inventory" on OrderPlaced
     And a projector "OrderSummary" of aggregate "order"
 
   @event_receiver @already_handled @replay
@@ -27,7 +26,7 @@ Feature: Event receiver - one coordinator for every event handler
     Examples:
       | receiver       | failure                                  | payload         |
       | "OrderSummary" | the OrderPlaced event of order "order-1" | rejected_events |
-      | "Fulfillment"  | the OrderPlaced event of order "order-1" | rejected_events |
+      | "OrderToInventory" | the OrderPlaced event of order "order-1" | rejected_events |
 
   @BUS-ORDER-002
   Rule: A handler is given an event again only if its handling was not saved as finished, or to rebuild a projector's missing entry; a message that does not reach its target is sent again a few times without asking the handler, unless what it decided on has changed
@@ -52,7 +51,6 @@ Feature: Event receiver - one coordinator for every event handler
       | "OrderSummary"               | in process    |
       | "OrderSummary"               | over a broker |
       | "OrderToInventory"           | in process    |
-      | "Fulfillment"                | in process    |
       | the reactor "ShipmentBooker" | in process    |
 
   @event_receiver @already_handled

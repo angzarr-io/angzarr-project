@@ -1,5 +1,5 @@
 Feature: Readiness - what an event handler reports: its letters, what is suspended, and whether it is disconnected
-  An event handler (a projector, a policy, a process manager, a reactor) that
+  An event handler (a projector, a policy, a reactor) that
   fails on an event leaves a letter, and is handed no later event of that
   stream until that one is handled (BUS-STUCK-001). A read model
   that lacks events must not look complete, so each handler reports how many
@@ -33,7 +33,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | projector "OrderSummary" of aggregate "order"                 | every one of the few tries failed UNAVAILABLE                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | projector "OrderSummary" of aggregate "order"                 | the event could not be decoded                                 | the event | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
       | policy "OrderToInventory" from "order" to "inventory"         | it answered with a message it does not declare, which is a permanent failure | the event | ANGZARR_REASON_UNDECLARED_OUTPUT       |
-      | process manager "Fulfillment" following "order" and "payment" | it failed on the refusal of a command it sent                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | policy "OrderToInventory" from "order" to "inventory"         | it failed on the refusal of a command it sent                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
     Examples: A message it sent was not taken
       | handler                                               | failure                                                 | names                                  | cause                                  |

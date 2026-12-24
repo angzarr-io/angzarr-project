@@ -1,6 +1,5 @@
 Feature: Delivery configurations - one bus feeds every event receiver, in process or over a broker
-  Every event receiver (a policy, a process manager, a projector, a
-  reactor) is fed by the bus, and nothing else runs it (decision 14.171).
+  Every event receiver (a policy, a projector, a reactor) is fed by the bus, and nothing else runs it (decision 14.171).
   There is one way of running it: each component on tasks of its own,
   handed work by the bus (decision 14.198). An application runs in one of
   two configurations, in process or over a broker, and a component in
