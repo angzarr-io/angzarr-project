@@ -2,12 +2,12 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   A runtime tells whoever probes it two things apart (decision 14.164):
   its liveness, whether a restart would mend it, and its readiness,
   whether it should be sent calls now. Its overall status is down when
-  either is. A restart frees no disk and brings back no dependency, so a
-  store that cannot be written, a damaged store, a missing descriptor or
-  an unreachable sidecar drain the runtime and never restart it; only a
-  store connection lost for good, or a writer of its own wedged, does. A
-  component's own conditions never drain
-  the runtime: one handler in trouble must not stop every command. The
+  either is. A restart brings back no dependency, so a missing descriptor or
+  an unreachable sidecar drains the runtime and never restarts it; only a
+  store connection lost for good, or a writer of its own wedged, asks for a
+  restart. A store's failure never drains the runtime: store_failure.feature.
+  Nor do a component's own conditions: one handler in trouble must not stop
+  every command. The
   runtime's own conditions are reported beside its components'. See
   docs/design/health.md.
 
@@ -25,97 +25,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     When its health is asked
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports no condition
-
-  @C-1187
-  Scenario: A store that refuses a write for its medium drains the runtime and never restarts it
-    # A restart frees no disk: readiness, never liveness.
-    Given a started runtime whose store's medium has become full
-    When a command's write fails for the store's medium
-    Then the caller is answered UNAVAILABLE ANGZARR_REASON_STORE_UNAVAILABLE
-    And the runtime's readiness and overall status are not serving
-    And its liveness is still serving
-    And its runtime readiness reports unwritable, with the store's failure
-
-  @C-1188
-  Scenario: A store that can be written again is found out by the runtime itself, with no caller's write
-    # Decision 14.200: a drained runtime is sent no calls, so none can
-    # show it that the store has mended. The caller has its answer and
-    # sends its command again; the runtime keeps no copy to retry.
-    Given a runtime that reports unwritable after a command's write failed
-    When the store's medium has room again, and nobody calls the runtime
-    Then the runtime reports no condition and its readiness is serving
-    And that command has written nothing until its caller sends it again
-
-  
-  @C-1502
-  Scenario Outline: Finding out whether the store can be written leaves no trace in it
-    # Decision 14.200: no heartbeat is kept, and a store that is gone is
-    # not found writable by making a new one.
-    Given a runtime that reports unwritable, and <medium>
-    When it has tried several times whether its store can be written
-    Then the runtime <reports>
-    And the store holds what it held before, no row, table or file added
-
-    Examples:
-      | medium                                  | reports                                 |
-      | its store's medium is still full        | still reports unwritable                |
-      | its store's medium has room again       | reports no condition                    |
-      | its store's file has been removed       | does not report its store writable      |
-
-  
-  @C-1503
-  Scenario: A medium with room for the check but none for the work is not tried every second
-    # Decision 14.200: the waits go on growing until a real write commits,
-    # so a nearly full disk does not flap.
-    Given a runtime whose store has had room for the check and for no command's write, several times over
-    When unwritable is reported once more
-    Then the wait before the next check is longer than the one before it, up to at most two minutes
-    And once a command's write commits, the next unwritable is checked after the shortest wait again
-
-  @C-1189
-  Scenario: Lock contention never makes the runtime unwritable
-    Given a started runtime whose store another writer keeps busy
-    When a command's write fails because the store is busy
-    Then the caller is answered UNAVAILABLE ANGZARR_REASON_STORE_UNAVAILABLE
-    And the runtime reports no unwritable condition and its readiness is serving
-
-  @C-1190
-  Scenario: While the store cannot be written, the bus hands no handler a new event
-    Given a projector "OrderSummary" of aggregate "order"
-    And an event of order "0192a6b0-0000-7000-8000-0000000000b0" that the runtime committed and "OrderSummary" had not been handed when a write failed for the store's medium
-    When the runtime reports unwritable
-    Then "OrderSummary" is handed nothing until unwritable clears
-    And it is handed that event once unwritable clears
-
-  @C-1191
-  Scenario Outline: A store failure drains or restarts as its class says
-    Given a started runtime
-    When the store fails a call in the <class> class
-    Then the caller is answered <status> <key>
-    And the runtime's liveness is <liveness> and its readiness is <readiness>
-    And its runtime readiness reports <condition>
-
-    Examples:
-      | class     | status      | key                              | liveness    | readiness   | condition      |
-      | transient | UNAVAILABLE | ANGZARR_REASON_STORE_UNAVAILABLE | serving     | serving     | no condition   |
-      | lost      | UNAVAILABLE | ANGZARR_REASON_STORE_LOST        | not serving | not serving | store lost     |
-      | damaged   | DATA_LOSS   | ANGZARR_REASON_STORE_DAMAGED     | serving     | not serving | store damaged  |
-
-  @C-1192
-  Scenario: Damage found while running is alerted
-    Given a started runtime
-    When the store reports damage on a read
-    Then an alert is raised naming the store's failure
-    And no dead letter is kept for it
-
-  @C-1193
-  Scenario: A store lost for good leaves a delivery unhandled, never dead-lettered
-    # Nothing can be written any more, but the stream was saved as
-    # unfinished with the event: it is as a crash leaves it.
-    Given a projector "OrderSummary" of aggregate "order"
-    When the store's connection is lost for good while "OrderSummary" is handed an event
-    Then no dead letter is kept for that event
-    And once the runtime has restarted, the event is handed again, with no later event needed
 
   @C-1195
   Scenario: A stuck handler never drains the runtime
@@ -149,12 +58,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its readiness and its overall status are not serving at once
     And its liveness is serving while the command in flight finishes
     And the command in flight is answered
-
-  
-
-  
-
-  
 
   @C-1200
   Scenario: The runtime's own readiness is read and watched through the readiness admin
