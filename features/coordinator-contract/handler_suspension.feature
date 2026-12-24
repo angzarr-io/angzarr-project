@@ -108,5 +108,5 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
 
     Examples:
       | where they stand                                                                                 | scope             |
-      | both waiting their turn                                                                          | aggregate "order" |
+      | neither handed to "OrderSummary" yet                                                             | aggregate "order" |
       | "OrderSummary" failed on OrderPlaced, its letter kept, for a cause that passes before the resume | order "order-1"   |

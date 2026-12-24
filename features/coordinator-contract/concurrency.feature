@@ -187,10 +187,9 @@ Feature: Concurrency - a repeated message, and one that others overtook
     And the command is accepted, its ItemAdded event recorded right after that
 
     Examples:
-      | sender    | stated | unseen                                                                       |
-      | a client  | 2      | an OrderNoteAdded                                                            |
-      | a reactor | 2      | an OrderNoteAdded                                                            |
-      | a client  | 3      | angzarr's own event at sequence 3, which says that a sensitive value was shredded |
+      | sender    | stated | unseen            |
+      | a client  | 2      | an OrderNoteAdded |
+      | a reactor | 2      | an OrderNoteAdded |
 
   @expected_sequence
   @C-1017

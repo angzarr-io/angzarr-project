@@ -12,8 +12,7 @@ Feature: Ended and deleted streams
 
     What is over must not begin again by accident; a new life is a new root.
     Without ending, angzarr and the handlers could not tell that a stream is
-    finished. An ended stream still records that sensitive values in it were
-    shredded. A message recorded before the end is a repeat: AGG-REPEAT-001. A
+    finished. A message recorded before the end is a repeat: AGG-REPEAT-001. A
     handler's message to a stream that is over: BUS-ORDER-003.
 
   @C-1316
@@ -34,17 +33,16 @@ Feature: Ended and deleted streams
 
   @C-1066
   Scenario Outline: An ended stream refuses every new message, and says that it was ended
-    Given "table" "t-1" was ended<then>
+    Given "table" "t-1" was ended
     When a client sends <message> to "table" "t-1"
     Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_ENDED, naming the stream
     And business logic is not asked, and nothing is written
 
     Examples:
-      | then                                            | message                                    |
-      |                                                 | a command                                  |
-      |                                                 | a fact                                     |
-      |                                                 | a command that states an outdated sequence |
-      | , and then a sensitive value in it was shredded | a command                                  |
+      | message                                    |
+      | a command                                  |
+      | a fact                                     |
+      | a command that states an outdated sequence |
 
   @C-1333
   Scenario: A person ends one stream, and others go on

@@ -32,8 +32,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   @AGG-FAIL-001
   Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a permanent failure or a crash of the aggregate also raises an alert
 
-    The client still holds its message, so no letter is kept, but for a fact
-    that needs a sensitive value of a shredded subject (Sealing). Logic that
+    The client still holds its message, so no letter is kept. Logic that
     crashes or hangs has met a failure that may pass, not a permanent one. A
     permanent failure or a crash is likely to meet every client, and a person
     must hear of it even if none of them says so. A write that broke off may have been recorded all the same: only the
@@ -160,7 +159,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   Rule: Every event names what caused it, where that came from, and the version of the business logic that decided it
 
     A person can follow what happened, and find what a faulty release
-    recorded. The cause is a command or a fact. A person's end of a stream, or a shred, names the request
+    recorded. The cause is a command or a fact. A person's end of a stream names the request
     for it; no business logic decided it.
 
   @C-0973
@@ -188,8 +187,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
 
     A refused command leaves nothing in the record, so the log is the only
     place that names it. A malformed one may have no id or stream to name; it
-    is logged with its error and what could be read of it, but never with what
-    a sensitive field holds (SEAL-VALUE-001).
+    is logged with its error and what could be read of it.
 
   @C-1600
   Scenario Outline: Each arrival of a message leaves one log line that says what became of it

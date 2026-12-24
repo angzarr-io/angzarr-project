@@ -151,12 +151,6 @@ as the answer's last event. A `StreamClosed` is written by a delete alone.
 The list is by type, whichever arm of the EventPage carries it
 (StreamClosed the event arm, StreamEnded the meta_event arm).
 
-**The shred event** (HANDLER-SHRED-001) joins the list with its message, not
-yet defined. It is not terminal: it is handed in its turn, after a
-`StreamEnded` too. Where the events a handler follows hold a sensitive field
-and its code names no arm for a shred, the generated arm fails UNIMPLEMENTED,
-a bug (C-1712).
-
 What a meta-event means is business code's. A projector drops what it
 holds of a deleted stream; a policy that must tell
 another aggregate sends it a command or a fact in answer, as to any

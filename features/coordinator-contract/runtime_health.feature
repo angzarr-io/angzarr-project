@@ -186,7 +186,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-1504
   Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
-    Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it does not finish though its deadline is an hour away, and has events of fifty thousand others waiting their turn
+    Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it does not finish though its deadline is an hour away, and has events of fifty thousand others still waiting
     When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds

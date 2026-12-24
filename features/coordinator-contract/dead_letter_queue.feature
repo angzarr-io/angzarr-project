@@ -33,8 +33,7 @@ Feature: Dead letter queue routing
     command to a stream that is over, deleted or ended, at once
     (BUS-STUCK-002, BUS-ORDER-003).
 
-  A client's command or fact is never dead-lettered, but for a fact that
-  needs a sensitive value of a shredded subject: AGG-FAIL-001. An event
+  A client's command or fact is never dead-lettered (AGG-FAIL-001). An event
   handler's fact its destination rejects as malformed is the handler's error
   (HANDLER-SEND-002).
 

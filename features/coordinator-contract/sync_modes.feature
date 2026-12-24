@@ -126,7 +126,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   Scenario: A caller gets its result though ordinary delivery reaches the projector first
     Given "OrderSummary" is projecting an earlier event of order "order-1"
     When a command to order "order-1" is sent through HandleSync naming the projector "OrderSummary"
-    And "OrderSummary" goes straight on to the command's event, before the call's own turn
+    And "OrderSummary" goes straight on to the command's event, before it takes up the call that waits
     Then the answer is accepted, its results holding that of "OrderSummary" for that event, with what "OrderSummary" answered for it
     And "OrderSummary" projects the event once
 

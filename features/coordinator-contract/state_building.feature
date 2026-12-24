@@ -22,9 +22,7 @@ Feature: State - what business logic decides on
     know. One of an unknown type is a failure that may pass, since a newer
     copy may have recorded it; one whose content does not decode is a permanent failure. An
     event the release knows and does not use is the author's choice and stops
-    nothing; nor does angzarr's own shred event, which no aggregate
-    need declare. One behind a usable snapshot is not read. A
-    shredded value can be read: it reads as erased. An old event becomes
+    nothing. One behind a usable snapshot is not read. An old event becomes
     exactly one current event, since a sequence names one event.
 
   @C-0283
@@ -80,7 +78,7 @@ Feature: State - what business logic decides on
       | an OrderPlaced for sequence 0, and nothing for sequence 1                      |
 
   @C-0293
-  Scenario Outline: An event that must be read and cannot be stops the decision; a shredded value does not
+  Scenario Outline: An event that must be read and cannot be stops the decision
     Given order "order-1" holds <history>
     When a client sends an AddItem command to order "order-1"
     Then <outcome>
@@ -90,8 +88,6 @@ Feature: State - what business logic decides on
       | an ItemAdded event whose content does not decode                                       | the call fails DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE, kind "event" and its type, an alert is raised, and nothing is recorded                  |
       | an ItemAdded event that decodes, but that business logic fails to apply                | the call fails INTERNAL with reason ANGZARR_REASON_FOLD_FAILED, naming its sequence, an alert is raised, and nothing is recorded                                |
       | an ItemAdded event whose content does not decode, and a usable snapshot after it       | the command is accepted, and its event recorded                                                                                                                  |
-      | an OrderPlaced event whose customer name was shredded                                  | the command is accepted, its event recorded, and business logic is given the OrderPlaced with the customer name erased and every other value as it was          |
-      | a usable snapshot that holds a customer name that was shredded                         | the command is accepted, its event recorded, and business logic is given the state with the customer name erased and every other value as it was                |
 
   @C-0288
   Scenario Outline: An event the release knows and does not use is passed over; one it does not know stops the decision

@@ -1,5 +1,5 @@
-Feature: What a handler is told when a stream is deleted, ended or shredded
-  A delete, an end and a shred are each an event, which every handler of the
+Feature: What a handler is told when a stream is deleted or ended
+  A delete and an end are each an event, which every handler of the
   stream is handed whether or not its code names it. A handler whose code
   names no arm for a delete or an end answers nothing. A delete leaves one
   StreamClosed of the stream, handed as the event "deleted" at the sequence
@@ -112,39 +112,3 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
       | a policy    |
       | a projector |
       | a reactor   |
-
-  @HANDLER-SHRED-001
-  Rule: Every handler of a stream that recorded a shred is given that event like any other; what angzarr keeps for it loses only that subject's sensitive values, which read as erased; one whose events hold sensitive fields and whose author wrote nothing for a shred fails on it
-
-    Destroying the key does not reach copies that a handler made in the
-    clear, and an author who forgot them must hear of it. In
-    which streams the shred is recorded, and what becomes of the key, are
-    Sealing's.
-
-  @meta_events @sealed
-  @C-1707
-  Scenario Outline: A handler is told of a shred in its turn, with what was kept for it whole but for the subject's values
-    Given order "order-1" holds events at sequences 0 to 2, one of them holding sensitive values of subject "subj-1", <standing>
-    And <handler> <progress>
-    When subject "subj-1" is shredded
-    Then <handler> is handed the shred event of order "order-1", which names subject "subj-1", <in turn>
-    And <with>
-    And what it answers is taken as its answer to any event, and nothing is dead-lettered
-
-    Examples:
-      | handler                           | standing             | progress                                                                                                            | in turn                                                                               | with                                                                                                           |
-      | the projector "OrderSummary"      | and takes new events | keeps an entry of it with the subject's name and the name of "subj-2", sensitive values both, and the order's total | once, after the event at sequence 2                                                   | the entry handed over with it holds the total and the name of "subj-2", and the subject's name reads as erased |
-      | the reactor "ShipmentBooker"      | and has ended        | keeps an entry of it with the subject's name, a sensitive value, and the carrier booked                             | once, after its StreamEnded                                                           | the entry handed over with it holds the carrier, and its name reads as erased                                  |
-      | the policy "OrderToInventory"     | and takes new events | had handled only the event at sequence 0 and was not running, and is started again afterwards                       | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                    |
-
-  @meta_events @sealed
-  @C-1712
-  Scenario Outline: A handler whose author wrote nothing for a shred fails on it only if its events hold sensitive fields
-    Given a projector "OrderSummary" whose code names no arm for a shred, and which follows <events>
-    When order "order-1" records the shred event of subject "subj-1"
-    Then <outcome>
-
-    Examples:
-      | events                                                    | outcome                                                                                                                                            |
-      | the "order" event OrderPlaced, which has a sensitive field | the shred event is dead-lettered for "OrderSummary" with UNIMPLEMENTED, an alert is raised, and its position on order "order-1" does not pass it |
-      | only the "order" event OrderShipped, which has none       | "OrderSummary" answers nothing, its position on order "order-1" passes it, and nothing is dead-lettered                                             |
