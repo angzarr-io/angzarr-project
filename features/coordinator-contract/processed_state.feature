@@ -128,20 +128,19 @@ Feature: Deleting a stream - what goes, what stays, and which build can
       | another reader is in the middle of a read of the store | at the latest once the last connection to the store is closed |
 
   @STORE-DELETE-003
-  Rule: Only a delete build can remove events; any other answers that deleting is not enabled and removes nothing, and still answers that a stream was deleted before
+  Rule: Only a delete build can remove events; any other answers that deleting is not enabled and removes nothing
 
     Code that is not there cannot destroy a record by mistake. A delete that a
     handler sends in such a build: C-1349.
 
   @C-1813
-  Scenario Outline: A build that cannot delete says so, and still knows what was deleted before
+  Scenario Outline: A build that cannot delete removes nothing, and a stream that is gone is deleted in every build
     Given the application is not a delete build
-    And <state>
-    When a client sends <message>
-    Then the call fails FAILED_PRECONDITION with reason <reason>
-    And <left>
+    And order "order-1" <state>
+    When a person asks for order "order-1" to be deleted
+    Then <outcome>
 
     Examples:
-      | state                                                                | message                             | reason                           | left                                   |
-      | order "order-1" holds events                                         | a request to delete order "order-1" | ANGZARR_REASON_PURGE_NOT_ENABLED | order "order-1" holds its events       |
-      | order "order-1" was deleted while the application was a delete build | a command to order "order-1"        | ANGZARR_REASON_STREAM_PURGED     | nothing is recorded on order "order-1" |
+      | state                                                | outcome                                                                                                               |
+      | holds events                                         | the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and order "order-1" holds its events |
+      | was deleted while the application was a delete build | the answer says that it is deleted, and nothing is changed                                                            |

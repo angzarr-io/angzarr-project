@@ -116,18 +116,15 @@ message EndStreamResponse {
 message DeleteStreamResponse {
   oneof outcome {
     Deleted deleted = 1;
-    DeletedBefore deleted_before = 2;
-    NoSuchStream no_such_stream = 3;
-    MovedOn moved_on = 4;
+    NoSuchStream no_such_stream = 2;
+    MovedOn moved_on = 3;
   }
 }
 
+// The stream is deleted, by this call or by an earlier one.
 message Deleted {
   repeated io.angzarr.v1.HandlerResult results = 1; // One for each handler named
 }
-
-// The stream was deleted by an earlier call; nothing is changed.
-message DeletedBefore {}
 
 // There is no such stream; nothing is changed.
 message NoSuchStream {}

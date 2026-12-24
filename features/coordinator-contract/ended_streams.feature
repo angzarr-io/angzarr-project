@@ -100,6 +100,6 @@ Feature: Ended and deleted streams
       | holds events to sequence 4                  | expecting the next one at sequence 5 | that it is deleted                   | "player" "p-1" holds no event                 |
       | holds events to sequence 4                  | expecting the next one at sequence 4 | that it has moved on                 | "player" "p-1" holds its events               |
       | was ended                                   | stating no sequence                  | that it is deleted                   | "player" "p-1" holds no event                 |
-      | was deleted before                          | stating no sequence                  | that it was deleted before           | "player" "p-1" holds no event                 |
-      | was deleted when its next event was to be 5 | expecting the next one at sequence 5 | that it was deleted before           | "player" "p-1" holds no event                 |
+      | was deleted before                          | stating no sequence                  | that it is deleted                   | "player" "p-1" holds no event                 |
+      | was deleted when its next event was to be 5 | expecting the next one at sequence 5 | that it is deleted                   | "player" "p-1" holds no event                 |
       | never existed                               | stating no sequence                  | that there is no such stream         | nothing is kept for "player" "p-1"            |
