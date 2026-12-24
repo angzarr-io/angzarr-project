@@ -7,7 +7,7 @@ Protos live in `proto/io/angzarr/examples/v1/`.
   (L1, L2) for the wallet, the table, a round and the deterministic shoe.
   In-process tier.
 - **[`blackjack-framework/`](blackjack-framework/)** — framework concepts
-  (translators, the buy-in process manager, the wallet-ledger and
+  (translators, the buy-in, which joins the table and the wallet, the wallet-ledger and
   table-ledger projectors,
   snapshots, a player bot playing a seat, a lobby profile showing the
   conflict modes) demonstrated through the blackjack components. In-process tier
@@ -20,10 +20,11 @@ Protos live in `proto/io/angzarr/examples/v1/`.
 - **Three aggregates** — the wallet owns money off the table, the table owns
   chips on it, and each person's player (a bot) decides their moves; every
   transfer and every turn between them is explicit (decision 14.38)
-- **One real process manager** — a buy-in secures a seat and funds in two
-  aggregates, one step at a time
+- **One integration aggregate** — a buy-in secures a seat and funds in two
+  aggregates, one step at a time: policies feed it facts, and policies that
+  follow it send
 - **In-aggregate lifecycle** — a whole round (deal, turns, dealer, settlement)
-  is one aggregate's job, showing when *not* to use a process manager
+  is one aggregate's job, showing when *not* to use an integration aggregate
 - **Money provably balances** — ledger invariants L1–L3 are checked in their
   own aggregates, and L4 end to end over both ledgers once a run settles
 - **Deterministic** — the shoe is shuffled from a seed with a pinned algorithm,

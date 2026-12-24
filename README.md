@@ -5,7 +5,7 @@ Core resources for the [Angzarr](https://angzarr.io) polyglot event-sourcing fra
 - **`site/`** — Documentation site (Astro + Starlight), deployed to [angzarr.io](https://angzarr.io)
 - **`proto/`** — Canonical Protocol Buffer definitions (single source of truth), in four packages (decision 14.64):
   - `io/angzarr/v1` — core: messages only (books, pages, covers, snapshots, descriptors, options, the router's and kernel's reason keys, dead letters); imports nothing else of angzarr's and no sererr;
-  - `io/angzarr/component/v1` — the component contract: the business-logic services and the messages they take and answer (`CommandHandlerService`, an aggregate's and a process manager's, with the facts a process manager's coordinator wraps, `RecordTrigger` and `RecordRefusal` (decision 14.168); `PolicyService`, `ProjectorService`, `ReactorService` and `IngesterService` (decision 14.173), `UpcasterService`, `ComponentService`);
+  - `io/angzarr/component/v1` — the component contract: the business-logic services and the messages they take and answer (`CommandHandlerService`, an aggregate's; `PolicyService`, `ProjectorService`, `ReactorService` and `IngesterService` (decision 14.173), `UpcasterService`, `ComponentService`);
   - `io/angzarr/transport/embedded/v1` — the local-process transport: the child launch protocol's constants and its reason keys;
   - `io/angzarr/transport/distributed/v1` — the distributed transport: the coordinator, query, stream, DLQ-admin, readiness-admin, suspension-admin and stream-admin services, the admin application's registry (decision 14.167), the bus envelope and claim check, the dead-letter envelope, CloudEvents, and its reason keys.
 

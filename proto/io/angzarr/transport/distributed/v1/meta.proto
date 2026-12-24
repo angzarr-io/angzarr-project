@@ -110,7 +110,7 @@ message EndStreamRequest {
 
 message EndStreamResponse {
   io.angzarr.v1.EventRef ended = 1;
-  repeated io.angzarr.v1.HandlerResult results = 2; // One for each handler named, or for each of its flows
+  repeated io.angzarr.v1.HandlerResult results = 2; // One for each handler named
 }
 
 message DeleteStreamResponse {
@@ -123,7 +123,7 @@ message DeleteStreamResponse {
 }
 
 message Deleted {
-  repeated io.angzarr.v1.HandlerResult results = 1; // One for each handler named, or for each of its flows
+  repeated io.angzarr.v1.HandlerResult results = 1; // One for each handler named
 }
 
 // The stream was deleted by an earlier call; nothing is changed.

@@ -3,7 +3,6 @@ package io.angzarr.component.v1;
 
 import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
-import "io/angzarr/component/v1/policy.proto";
 import "io/angzarr/v1/types.proto";
 
 option csharp_namespace = "Angzarr.Component";
@@ -16,10 +15,7 @@ option ruby_package = "Angzarr::Component";
 // one service its business process serves for it, called by its
 // coordinator. Two verbs (decision 14.121): Handle for commands, Record for
 // facts. A business answer is an OK answer; a status means there is no
-// business answer (decision 14.124). A process manager's business process
-// serves it too, called on Record only, with each event its coordinator
-// receives wrapped as a fact (RecordTrigger, RecordRefusal; decision
-// 14.168). docs/design/handler-contract.md, process-managers.md.
+// business answer (decision 14.124). docs/design/handler-contract.md.
 service CommandHandlerService {
   // Decide one command: accepted (its events and the state) or refused
   // (a typed refusal of the command's refuses). docs/design/handler-contract.md §3.
@@ -74,7 +70,9 @@ message RecordResponse {
   string rules_version = 2; // As HandleResponse.rules_version
 }
 
-// An accepted input: what business code decided.
+// An accepted input: what business code decided, which is events only. What
+// follows from them is sent by the policies and reactors that follow the
+// stream (docs/design/policies.md, reactors.md).
 message Accepted {
   // The events, payloads only, in order: empty, one or many. How they are
   // wrapped: docs/design/handler-contract.md §7. The last may be the
@@ -86,20 +84,4 @@ message Accepted {
   // The state with the events folded in, filled by the client library for
   // a component that declares a state; unset for one that declares none.
   google.protobuf.Any state = 2;
-  // The commands and facts the answer sends, a process manager's only (decision
-  // 14.168): each a Cover naming its root, a payload in its kind's arm and its
-  // cause, the trigger the recorded fact wraps; the Cover's aggregate and
-  // edition stamped by the coordinator (decision 14.179). Taken by the bus
-  // before the write that appends the events: answered by their targets. An aggregate has
-  // no sends, so any output it answers is ANGZARR_REASON_UNDECLARED_OUTPUT.
-  // docs/design/process-managers.md §2.
-  repeated Output outputs = 3;
-  // Each event's cause, a process manager's only (decision 14.174): one
-  // per event, in order, each the sequence of an event of the book its
-  // recorded fact wraps (RecordTrigger, or RecordRefusal's trigger), filled
-  // by the client library when the book holds one event. Unset, or not a
-  // page of that book: ANGZARR_REASON_CAUSE_NOT_IN_BOOK. An aggregate is
-  // handed no book: any cause it answers is that key too.
-  // docs/design/process-managers.md §2.
-  repeated io.angzarr.v1.Sequence causes = 4;
 }

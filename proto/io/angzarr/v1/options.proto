@@ -9,14 +9,14 @@ option java_multiple_files = true;
 option java_package = "io.angzarr";
 option ruby_package = "Angzarr";
 
-// Custom options declaring dispatch components (aggregate, policy, process
-// manager, projector) on messages: the annotations are the declaration, and
+// Custom options declaring dispatch components (aggregate, policy,
+// projector, reactor) on messages: the annotations are the declaration, and
 // there are no services or rpcs. Type references are fully-qualified message
 // names, as strings (decision 14.99). What the options declare and
 // the generator's rules: docs/design/component-options.md.
 
 // Component declaration carried on a message, its anchor: the state message
-// of an aggregate or process manager, or a marker naming its state (its
+// of an aggregate, or a marker naming its state (its
 // declaration's `state`; decision 14.170), a projector's
 // projection message, a policy's empty marker message
 // (docs/design/component-options.md §1). The
@@ -30,11 +30,10 @@ message ComponentOptions {
   string component_name = 1;
   oneof kind {
     AggregateDecl aggregate = 2;
-    ProcessManagerDecl process_manager = 3;
-    PolicyDecl policy = 4;
-    ProjectorDecl projector = 5;
-    ReactorDecl reactor = 6;
-    IngesterDecl ingester = 7;
+    PolicyDecl policy = 3;
+    ProjectorDecl projector = 4;
+    ReactorDecl reactor = 5;
+    IngesterDecl ingester = 6;
   }
 }
 
@@ -48,26 +47,6 @@ message AggregateDecl {
   // Unset: its events fold into the anchor and it is never snapshotted
   // (decision 14.170). docs/design/component-options.md §1 and §3.
   string state = 2;
-}
-
-// A process manager's declaration: an event handler with its own stream
-// (decision 14.118). Its sources are derived from the events it names.
-message ProcessManagerDecl {
-  // The aggregate of its own workflow stream. Required; carried by its
-  // angzarr.io/pm label.
-  string aggregate = 1;
-  // The fully-qualified names of the events, of those it handles, that may
-  // START an instance; copied into ProcessManagerDescriptor.starting_types.
-  // docs/design/component-options.md §9; docs/design/process-managers.md §4.
-  repeated string starting_types = 2;
-  // The fully-qualified names of the commands and facts it may send
-  // (decision 14.126). docs/design/component-options.md §10.
-  repeated string sends = 3;
-  // Its state message, as AggregateDecl.state (decision 14.170).
-  string state = 4;
-  // What a call hands it: one event or a book (decision 14.174). Its book
-  // holds one instance's events. docs/design/component-options.md §16.
-  CallShape per_call = 5;
 }
 
 // A policy's declaration. Its sources are derived from the events it names
@@ -129,8 +108,8 @@ message ReactorDecl {
   string state = 4;
 }
 
-// What one call hands an event handler (a policy, a projector, a process
-// manager, a reactor; decision 14.174): always a book of consecutive
+// What one call hands an event handler (a policy, a projector, a
+// reactor; decision 14.174): always a book of consecutive
 // events of one source stream, holding one event or one or more. Declared
 // on the kind's arm, copied into its descriptor; every coordinator honours
 // it the same way. docs/design/component-options.md §16;
@@ -202,9 +181,8 @@ message FactOptions {
 }
 
 // Marks a message as an EVENT consumed by ONE component: a state applier
-// for the aggregate or process manager that owns it, a handler for an
-// event handler (a policy, a process manager, a projector) of another
-// aggregate's. Repeated, one entry per consumer.
+// for the aggregate that owns it, a handler for an event handler (a
+// policy, a reactor, a projector). Repeated, one entry per consumer.
 // docs/design/component-options.md §8.
 message EventConsumer {
   // The anchor message of the component that consumes this event. One

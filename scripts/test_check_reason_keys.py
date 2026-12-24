@@ -39,7 +39,6 @@ READINESS_KEY = "ANGZARR_REASON_MISSING_RULES_VERSION"
 # under a spec key (the owner's ruling, 2026-12-12), each INTERNAL, with
 # its args.
 MISCONFIGURATIONS_14_157 = {
-    "ANGZARR_REASON_UNDO_TARGETS_COMMAND": ["step", "command_type"],
     "ANGZARR_REASON_COMPONENT_NOT_DECLARED": ["component"],
     "ANGZARR_REASON_DESCRIPTOR_UNDECODABLE": ["component", "ext_err_txt"],
     "ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT": ["component", "component_kind"],
@@ -65,14 +64,11 @@ MISCONFIGURATIONS_14_157 = {
     "ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT": ["event_type", "component", "aggregate"],
     "ANGZARR_REASON_EVENT_FOLDED_TWICE": ["event_type", "first", "second"],
     "ANGZARR_REASON_EVENT_SOURCE_UNKNOWN": ["component", "event_type"],
-    "ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED": ["component", "starting_type"],
-    "ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER": ["message", "component", "input_kind"],
     "ANGZARR_REASON_COMMAND_AND_FACT": ["message"],
     "ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE": ["message", "package", "aggregate_package"],
     "ANGZARR_REASON_SENDS_NOT_INPUT": ["component", "output_type"],
     "ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT": ["event_type", "other_type"],
     "ANGZARR_REASON_COMMUTING_ONE_SIDED": ["event_type", "other_type", "declaration"],
-    "ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER": ["event_type", "component"],
     "ANGZARR_REASON_GENERATED_NAME_TAKEN": ["name", "first", "second"],
     "ANGZARR_REASON_NAME_RESERVED": ["message", "name"],
     "ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE": ["message", "field"],
@@ -410,7 +406,6 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "ANGZARR_REASON_EDITION_ENDED",
                 "ANGZARR_REASON_EDITION_NOT_FORKED",
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
-                "ANGZARR_REASON_PM_NO_INSTANCE",
                 "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
                 "ANGZARR_REASON_RULES_VERSION_MISMATCH",
                 "ANGZARR_REASON_STATE_TYPE_MISMATCH",

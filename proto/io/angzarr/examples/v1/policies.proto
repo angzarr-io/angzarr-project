@@ -25,9 +25,8 @@ option ruby_package = "Angzarr::Examples";
 // sends has a refusal path (decision 14.76): the policy translates its
 // refusal into a fact of its source.
 //
-// The buy-in needs no policy: pmg-buy-in, a process manager, handles the
-// table's and the wallet's events itself and sends their commands and
-// facts (buy_in.proto; decision 14.136).
+// The buy-in is an integration aggregate (buy_in.proto): two policies feed it
+// with facts, and two follow its events and send. They are the last four here.
 //
 // Two reactions of the earlier spec are not part of this port:
 // policy-wallet-table (top-ups, whose refusal was compensated back to the
@@ -77,5 +76,65 @@ message PlayerTablePolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-player-table"
     policy: {}
+  };
+}
+
+// policy-table-buy-in: feeds the buy-in from the table. Root = buy_in_id.
+// SeatHeld becomes RecordSeatHeld, its table_root the event's own stream root;
+// PlayerSeated becomes RecordPlayerSeated. It sends no command, so no refusal
+// comes back to it.
+message TableBuyInPolicy {
+  option (io.angzarr.v1.component) = {
+    component_name: "policy-table-buy-in"
+    policy: {
+      sends: "io.angzarr.examples.v1.RecordSeatHeld"
+      sends: "io.angzarr.examples.v1.RecordPlayerSeated"
+    }
+  };
+}
+
+// policy-wallet-buy-in: feeds the buy-in from the wallet. Root = hold_id,
+// which is the buy_in_id. FundsHeld becomes RecordFundsHeld, and FundsCaptured
+// becomes RecordFundsCaptured. It sends no command, so no refusal comes back to
+// it.
+message WalletBuyInPolicy {
+  option (io.angzarr.v1.component) = {
+    component_name: "policy-wallet-buy-in"
+    policy: {
+      sends: "io.angzarr.examples.v1.RecordFundsHeld"
+      sends: "io.angzarr.examples.v1.RecordFundsCaptured"
+    }
+  };
+}
+
+// policy-buy-in-wallet: asks the wallet for the buy-in. Root = player_root.
+// BuyInStarted becomes HoldFunds, BuyInSeated becomes CaptureFunds, and
+// BuyInLateFundsHeld and BuyInSeatLost each become ReleaseHold. When the wallet
+// refuses HoldFunds with InsufficientFunds, it tells the buy-in with
+// RecordFundsRefused.
+message BuyInWalletPolicy {
+  option (io.angzarr.v1.component) = {
+    component_name: "policy-buy-in-wallet"
+    policy: {
+      sends: "io.angzarr.examples.v1.HoldFunds"
+      sends: "io.angzarr.examples.v1.CaptureFunds"
+      sends: "io.angzarr.examples.v1.ReleaseHold"
+      sends: "io.angzarr.examples.v1.RecordFundsRefused"
+    }
+  };
+}
+
+// policy-buy-in-table: asks the table for the buy-in. Root = table_root.
+// BuyInFundsHeld becomes ConfirmSeat, and BuyInFailed and BuyInSeatLost each
+// become ReleaseSeat. When the table refuses ConfirmSeat with
+// SeatNotConfirmable, it tells the buy-in with RecordSeatRefused.
+message BuyInTablePolicy {
+  option (io.angzarr.v1.component) = {
+    component_name: "policy-buy-in-table"
+    policy: {
+      sends: "io.angzarr.examples.v1.ConfirmSeat"
+      sends: "io.angzarr.examples.v1.ReleaseSeat"
+      sends: "io.angzarr.examples.v1.RecordSeatRefused"
+    }
   };
 }

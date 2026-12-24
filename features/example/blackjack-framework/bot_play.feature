@@ -23,7 +23,7 @@ Feature: A player bot plays a seat
 
   Background:
     Given table "Main" with bets from 10 to 100 and buy-ins from 100 to 1000
-    And no buy-in process manager is deployed
+    And the buy-in and its policies are not deployed
 
   # ==========================================================================
   # Seating without a buy-in

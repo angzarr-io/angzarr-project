@@ -57,8 +57,8 @@ option ruby_package = "Angzarr::Examples";
 //                         the second is decided on the state the first left,
 //                         and refused by the rules when it no longer fits
 //                         (NotYourTurn, NoRoundInProgress).
-// ConfirmSeat (a command) and ReleaseSeat (a fact) are pmg-buy-in's
-// outputs: they carry no Handling, the table appends at the head it loaded, and
+// ConfirmSeat (a command) and ReleaseSeat (a fact) come from
+// policy-buy-in-table: they carry no Handling, the table appends at the head it loaded, and
 // redelivery is deduplicated on their derived id. A driver with no buy-in
 // deployed (the angzarr-embedded demo) sends ConfirmSeat itself, as a
 // client command, after RequestSeat; nothing then holds or captures the
@@ -93,7 +93,7 @@ message CreateTable {
   uint64 shoe_seed = 8;
 }
 
-// Hold a seat for a buy-in (SeatHeld), the event that starts pmg-buy-in.
+// Hold a seat for a buy-in (SeatHeld), the event that starts the buy-in.
 // buy_in_id = request_id. Refused when the seat is seated or held, the player
 // is already seated at this table, or amount is outside
 // [min_buy_in, max_buy_in]. A player may have buy-ins pending for several
@@ -111,7 +111,7 @@ message RequestSeat {
   bytes player_root = 1;
   int32 seat = 2;
   int64 amount = 3;
-  bytes request_id = 4; // Client-chosen idempotency key; becomes the buy_in_id
+  bytes request_id = 4; // 16 bytes chosen by the client, its idempotency key; becomes the buy_in_id, the root of the buy-in
 }
 
 // Cash out the whole stack and free the seat (PlayerCashedOut). Refused while
@@ -217,15 +217,15 @@ message DoubleDown {
 }
 
 // -----------------------------------------------------------------------------
-// Commands — the buy-in (pmg-buy-in's outputs)
+// Commands — the buy-in (from policy-buy-in-table)
 // -----------------------------------------------------------------------------
 
 // Seat the player on a held seat with the buy-in as stack (PlayerSeated).
 // Repeating a confirmation already applied succeeds with no events. When
 // the hold is gone or the player took another seat meanwhile, the table
 // refuses it with SeatNotConfirmable and records nothing, and the refusal
-// comes back to pmg-buy-in's refusal callback (decisions 14.140 and 14.151;
-// the refusal flows in buy_in.proto). Which of these refusals are
+// comes back to policy-buy-in-table's refusal callback (decisions 14.140 and
+// 14.151), which tells the buy-in (buy_in.proto). Which of these refusals are
 // business refusals is still the buy-in refusal ruling (R2).
 message ConfirmSeat {
   option (io.angzarr.v1.command) = {
@@ -246,8 +246,7 @@ message SeatNotConfirmable {
 // Free a held seat (SeatReleased). A fact (decision 14.69): the buy-in's
 // compensation of its held seat, which the table records and never
 // refuses. Releasing a hold that no longer exists records nothing.
-// pmg-buy-in sends it as its undo of the held seat when it rolls back
-// (decision 14.74; buy_in.proto).
+// policy-buy-in-table sends it when the buy-in has failed (buy_in.proto).
 message ReleaseSeat {
   option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.TableState"
@@ -380,12 +379,12 @@ message ShoeShuffled {
   repeated Card cards = 4;
 }
 
-// A seat is held for a buy-in: the event that starts pmg-buy-in (see
+// A seat is held for a buy-in: the event that starts the buy-in (see
 // buy_in.proto).
 message SeatHeld {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
+    component: "io.angzarr.examples.v1.TableBuyInPolicy"
   };
   bytes buy_in_id = 1;
   bytes player_root = 2;
@@ -405,7 +404,7 @@ message SeatReleased {
 message PlayerSeated {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
+    component: "io.angzarr.examples.v1.TableBuyInPolicy"
   };
   option (io.angzarr.v1.event) = {
     component: "io.angzarr.examples.v1.TableLedgerProjection"

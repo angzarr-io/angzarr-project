@@ -1,8 +1,8 @@
 # Allocated: EA-0014 .. EA-0050
 Feature: Blackjack on a deployed cluster
   The blackjack example deployed as separate services, each one component
-  with its own coordinator: the wallet, the table, the buy-in process, the
-  table-to-wallet translator, the wallet ledger and the table ledger. These scenarios only make sense over a real
+  with its own coordinator: the wallet, the table, the buy-in, the
+  policies between them, the wallet ledger and the table ledger. These scenarios only make sense over a real
   network: they observe what a caller waiting for an answer actually gets,
   what happens when two callers act on the same thing at once, what survives
   a restart, and what the stored history can be asked afterwards.
@@ -91,7 +91,7 @@ Feature: Blackjack on a deployed cluster
   # ==========================================================================
   # Rule: N/A — cross-aggregate process coordination over the deployed cluster
 
-  @pm @command-mode @cluster @needs-core-X-031
+  @integration_aggregate @command-mode @cluster @needs-core-X-031
   @EA-0026
   Scenario: Each step of a buy-in is decided before the next one starts
     Given player "Alice" is registered and has deposited 1000
@@ -184,7 +184,7 @@ Feature: Blackjack on a deployed cluster
     Then within 15 seconds "Alice" has a bankroll of 500 and a stack of 520 at table "Main"
     And the next round at table "Main" is dealt from where the shoe left off
 
-  @pm @durability @cluster @needs-core-X-031
+  @integration_aggregate @durability @cluster @needs-core-X-031
   @EA-0049
   Scenario: A buy-in interrupted by a restart holds and spends the money once
     Given player "Alice" is registered and has deposited 1000

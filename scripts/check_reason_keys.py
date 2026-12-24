@@ -101,7 +101,6 @@ EXACT_KEYS = {
 # a refusal to register, subscribe, bind, start or build, INTERNAL, with its
 # args.
 MISCONFIGURATION_KEYS = {
-    "ANGZARR_REASON_UNDO_TARGETS_COMMAND": ["step", "command_type"],
     "ANGZARR_REASON_COMPONENT_NOT_DECLARED": ["component"],
     "ANGZARR_REASON_DESCRIPTOR_UNDECODABLE": ["component", "ext_err_txt"],
     "ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT": ["component", "component_kind"],
@@ -127,14 +126,11 @@ MISCONFIGURATION_KEYS = {
     "ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT": ["event_type", "component", "aggregate"],
     "ANGZARR_REASON_EVENT_FOLDED_TWICE": ["event_type", "first", "second"],
     "ANGZARR_REASON_EVENT_SOURCE_UNKNOWN": ["component", "event_type"],
-    "ANGZARR_REASON_STARTING_TYPE_NOT_HANDLED": ["component", "starting_type"],
-    "ANGZARR_REASON_INPUT_FOR_PROCESS_MANAGER": ["message", "component", "input_kind"],
     "ANGZARR_REASON_COMMAND_AND_FACT": ["message"],
     "ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE": ["message", "package", "aggregate_package"],
     "ANGZARR_REASON_SENDS_NOT_INPUT": ["component", "output_type"],
     "ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT": ["event_type", "other_type"],
     "ANGZARR_REASON_COMMUTING_ONE_SIDED": ["event_type", "other_type", "declaration"],
-    "ANGZARR_REASON_COMMUTING_ON_PROCESS_MANAGER": ["event_type", "component"],
     "ANGZARR_REASON_GENERATED_NAME_TAKEN": ["name", "first", "second"],
     "ANGZARR_REASON_NAME_RESERVED": ["message", "name"],
     "ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE": ["message", "field"],
@@ -151,7 +147,6 @@ MISCONFIGURATION_KEYS = {
 # Keys an owner's decision pinned; each must be live.
 PINNED = (
     "ANGZARR_REASON_DUPLICATE_COMPONENT",
-    "ANGZARR_REASON_PM_NO_INSTANCE",
     # 14.46
     "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
     # 14.49
@@ -230,7 +225,6 @@ PINNED = (
 # arg, the stream's text (decision 14.65, from the owner's ruling on
 # decision 11 of the 2026-10-31 run).
 STREAM_KEYS = (
-    "ANGZARR_REASON_PM_NO_INSTANCE",
     "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
     "ANGZARR_REASON_HANDLER_UNAVAILABLE",
     "ANGZARR_REASON_RULES_VERSION_MISMATCH",

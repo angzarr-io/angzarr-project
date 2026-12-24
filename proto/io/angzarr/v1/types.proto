@@ -59,7 +59,7 @@ message UUID {
 message Cover {
   string aggregate = 1; // Aggregate name; never contains ':' (the root-derivation separator)
   // The stream's root: caller-chosen (any 16 bytes), derived by
-  // compute_root (UUIDv5) or minted (UUIDv7); a process manager's too.
+  // compute_root (UUIDv5) or minted (UUIDv7).
   // docs/design/identity-and-streams.md §5.1.
   UUID root = 2;
   // Edition: the NAME of the timeline the stream belongs to. Unset is the
@@ -221,8 +221,7 @@ message DeleteStreamRequest {
 // event arm, with the meta of the purge's write, its place the stream's
 // next sequence. On the meta-event list, and terminal: every event
 // handler of the stream is handed it (docs/design/event-receivers.md
-// §2.2), a process manager on each of its roots holding an event the
-// stream caused (docs/design/process-managers.md §1). One write erases
+// §2.2). One write erases
 // the stream and the unsent messages its events caused, waiting for nothing
 // (decision 14.191), and leaves one StreamClosed at sequence 0, the
 // stream's only record, handed as the purge event it records; the root is
@@ -293,13 +292,10 @@ message EventMeta {
   // producing input's kind (decision 14.102): its id, the deduplication key
   // on the stream (docs/design/identity-and-streams.md §7), and its
   // provenance, so the store holds the whole causation chain (decision
-  // 14.127). A process manager's own event is caused by the handed event
-  // its coordinator wrapped (decision 14.168); its arm is numbered 6
-  // because a oneof's arms share EventMeta's numbers and 3 to 5 are taken.
+  // 14.127).
   oneof causation {
     CommandCause command = 1;
     FactCause fact = 2;
-    EventCause event = 6;
   }
   // The producing input's correlation. Never unset on a persisted event.
   UUID correlation_id = 3;
@@ -339,26 +335,11 @@ message FactCause {
     Produced produced = 3;
   }
 }
-
-// An event's cause when a process manager decided it: the trigger its
-// coordinator wrapped as the recorded fact (RecordTrigger), or, for a
-// refusal it records (RecordRefusal), the event that caused the refused
-// command (decision 14.168). The wrapped fact is never stored, so no input
-// id: the process manager's position on the source stream, written in the
-// same write, deduplicates (docs/design/identity-and-streams.md §7.2).
-message EventCause {
-  // causation the causing event's EventRef, part included; component the
-  // process manager's registered name; depth the causing event's depth + 1
-  // (docs/design/identity-and-streams.md §6.3).
-  Produced produced = 1;
-}
 // endregion
 
 // region aggregate_snapshot
-// Snapshot of an aggregate's or a process manager's state at a given
-// sequence number, of one that declares a state (decision 14.170), one
-// mechanism for both: a framework optimisation,
-// never business data. Where snapshots come from and when
+// Snapshot of an aggregate's state at a given sequence number, of one that
+// declares a state (decision 14.170): a framework optimisation, never business data. Where snapshots come from and when
 // one is offered (state type and rules version checks):
 // docs/design/snapshots.md.
 message Snapshot {
@@ -410,20 +391,19 @@ message Projection {
 }
 
 // region handler_result
-// What one handler made of the events of a call that waited for it. A
-// process manager gives one for each flow. Never persisted.
+// What one handler made of the events of a call that waited for it. Never
+// persisted.
 message HandlerResult {
   string handler = 1; // Its registered name
-  Cover flow = 2; // The flow's stream; a process manager's only
   oneof outcome {
     // What it answered, its sensitive values closed: a projector's or a
-    // reactor's entry, or what a policy or a process manager decided.
-    google.protobuf.Any answered = 3;
+    // reactor's entry, or what a policy decided.
+    google.protobuf.Any answered = 2;
     // It had handled the events before this call; what it answered then is
     // not kept.
-    AlreadyHandled already_handled = 4;
+    AlreadyHandled already_handled = 3;
     // Its error; what the call recorded stands.
-    Diagnostic failed = 5;
+    Diagnostic failed = 4;
   }
 }
 
@@ -590,8 +570,7 @@ message AngzarrDeadLetter {
 // One refusal of a command an event handler sent, or its target having moved
 // past the sequence the command expected, and what caused it: the trigger's
 // book, the command as it was sent, and the answer. What HandleRefusal is
-// handed and a process manager's RecordRefusal fact wraps
-// (docs/design/policies.md §3, process-managers.md §5).
+// handed (docs/design/policies.md §3).
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command.
   EventBook trigger = 1;
@@ -602,11 +581,8 @@ message RefusedCommand {
     // The typed refusal, packed.
     google.protobuf.Any refusal = 3;
     // The target is not where the command expected it (decision 14.196).
-    TargetMoved moved = 5;
+    TargetMoved moved = 4;
   }
-  // The process manager instance's own stream; set only when a process
-  // manager sent the command, unset for a policy.
-  Cover instance = 4;
 }
 
 // The one status that comes back to the handler that sent the command
@@ -642,11 +618,10 @@ enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;
   COMPONENT_KIND_AGGREGATE = 1;
   COMPONENT_KIND_POLICY = 2;
-  COMPONENT_KIND_PROCESS_MANAGER = 3;
-  COMPONENT_KIND_PROJECTOR = 4;
-  COMPONENT_KIND_UPCASTER = 5;
-  COMPONENT_KIND_REACTOR = 6;
-  COMPONENT_KIND_INGESTER = 7;
+  COMPONENT_KIND_PROJECTOR = 3;
+  COMPONENT_KIND_UPCASTER = 4;
+  COMPONENT_KIND_REACTOR = 5;
+  COMPONENT_KIND_INGESTER = 6;
 }
 
 // Component self-description: the one component a business process is,
@@ -669,15 +644,14 @@ message ComponentDescriptor {
   // Which kind of component, and what that kind has (decision 14.78).
   oneof kind {
     AggregateDescriptor aggregate = 3;
-    ProcessManagerDescriptor process_manager = 4;
-    PolicyDescriptor policy = 5;
-    ProjectorDescriptor projector = 6;
+    PolicyDescriptor policy = 4;
+    ProjectorDescriptor projector = 5;
     // COMPONENT_KIND_UPCASTER: an upcaster sidecar's, never a business
     // process's; the rules it upcasts by, which the coordinator routes by
     // (decision 14.155).
-    UpcasterDescriptor upcaster = 7;
-    ReactorDescriptor reactor = 8;
-    IngesterDescriptor ingester = 9;
+    UpcasterDescriptor upcaster = 6;
+    ReactorDescriptor reactor = 7;
+    IngesterDescriptor ingester = 8;
   }
 }
 
@@ -749,34 +723,6 @@ message EventDescriptor {
   repeated string commutes_with = 2;
 }
 
-// A process manager's descriptor: an event handler with its own stream,
-// deciding through the aggregate pipeline (decisions 14.118 and 14.168).
-message ProcessManagerDescriptor {
-  // The aggregate of its own workflow stream, copied from its declaration
-  // (ProcessManagerDecl.aggregate). Required (decision 14.101).
-  string aggregate = 1;
-  // Its state type, as AggregateDescriptor.state.
-  StateDescriptor state = 2;
-  // The aggregates whose events it handles: derived by the generator from the
-  // events it names. Empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
-  repeated string input_aggregates = 3;
-  // The fully-qualified type NAMES of the events that may START an
-  // instance, copied from its declaration's starting_types.
-  // docs/design/component-descriptors.md §5.
-  repeated string starting_types = 4;
-  // The commands and facts it may send, copied from its declaration's
-  // sends (decision 14.126); any other output is
-  // ANGZARR_REASON_UNDECLARED_OUTPUT.
-  repeated string sends = 5;
-  // The fully-qualified names of its own events, the events it folds
-  // (docs/design/component-options.md §4); any other event it answers is
-  // ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146).
-  repeated string events = 6;
-  // Copied from its declaration (ProcessManagerDecl.per_call), never
-  // unspecified (decision 14.174; docs/design/component-options.md §16).
-  CallShape per_call = 7;
-}
-
 // A policy's descriptor: its sources and what it sends.
 message PolicyDescriptor {
   reserved 2;
@@ -785,7 +731,9 @@ message PolicyDescriptor {
   // the events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
-  // As ProcessManagerDescriptor.sends.
+  // The commands and facts it may send, copied from its declaration's
+  // sends (decision 14.126); any other output is
+  // ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 3;
   // Copied from its declaration (PolicyDecl.per_call), never unspecified
   // (decision 14.174; docs/design/component-options.md §16).
@@ -819,7 +767,7 @@ message ReactorDescriptor {
   // events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
-  // As ProcessManagerDescriptor.sends: the commands and facts it may send,
+  // As PolicyDescriptor.sends: the commands and facts it may send,
   // to the aggregates their declarations name.
   repeated string sends = 2;
   // Whether it declared every effect idempotent, copied from its

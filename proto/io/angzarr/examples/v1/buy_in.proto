@@ -10,98 +10,63 @@ option java_package = "io.angzarr.examples";
 option ruby_package = "Angzarr::Examples";
 
 // =============================================================================
-// pmg-buy-in — the buy-in process manager (aggregate "buy-in")
+// Buy-in aggregate ("buy-in") — one buy-in across the table and the wallet
 // =============================================================================
-// A buy-in must secure two resources in two aggregates — a held seat at the
-// table and held funds in the wallet — and confirm each in turn. It is the
-// example's only process manager, and a deliberate multi-source one: it
-// handles the events of both the table and the wallet.
-// A process manager takes EVENTS ONLY (decision 14.136): no command or fact is
-// addressed to it, and no policy sends it anything. Its instance is the one its
-// trigger's correlation names: the instance stream's root is the correlation id
-// itself, unchanged (docs/design/process-managers.md §3). The buy-in starts
-// from a table event: a client's RequestSeat holds a seat (SeatHeld), and that
-// event, under the client's correlation, starts the instance. Every later
-// trigger carries the same correlation, because the commands and facts the
-// buy-in sends carry it and their events inherit it. For each event it records
-// its own event and sends the next step's command or fact itself (its sends),
-// taken by the bus in the step that writes its events (decision
-// 14.118). Flow:
-//   source event          phase change                       PM event        output
-//   table  SeatHeld       (new) -> AWAITING_HOLD             BuyInStarted    wallet HoldFunds (a command)
-//   wallet FundsHeld      AWAITING_HOLD -> AWAITING_SEAT     BuyInFundsHeld  table  ConfirmSeat (a command)
-//   table  PlayerSeated   AWAITING_SEAT -> AWAITING_CAPTURE  BuyInSeated     wallet CaptureFunds (a fact)
-//   wallet FundsCaptured  AWAITING_CAPTURE -> COMPLETED      BuyInCompleted  —
-// SeatHeld is its one starting type: it alone starts an instance for a
-// correlation the buy-in has not seen. Any other of these events for a
-// correlation with no buy-in instance is skipped
-// (ANGZARR_REASON_PM_NO_INSTANCE: logged and counted, never dead-lettered).
-// Compensation (decision 14.74). The buy-in's two steps, each paired with
-// its undo, a fact of the step's destination (so an undo is never refused,
-// and compensation never loops):
-//   step        recorded by      undo
-//   hold seat   BuyInStarted     table  ReleaseSeat (a fact)
-//   hold funds  BuyInFundsHeld   wallet ReleaseHold (a fact)
-// A refusal rolls the buy-in back in one answer: its failed event, then the
-// undo of each completed step, newest first.
-// A refusal of a command it sent comes back to its own refusal callback,
-// recorded as the fact RecordRefusal (decisions 14.151 and 14.168),
-// handed the refused command, the destination's typed refusal object and
-// the instance's state:
-// THE WALLET CANNOT FUND THE BUY-IN.
-//   1. SeatHeld -> the buy-in records BuyInStarted and sends HoldFunds to
-//      the wallet;
-//   2. the wallet refuses it (FAILED_PRECONDITION,
-//      INSUFFICIENT_AVAILABLE_FUNDS) with its typed refusal object
-//      InsufficientFunds{available, requested} (HoldFunds' refuses,
-//      wallet.proto), and records NOTHING;
-//   3. the buy-in's refusal callback reads InsufficientFunds and rolls
-//      back: BuyInFailed{reason, available, requested} (phase
-//      AWAITING_HOLD -> FAILED), and ReleaseSeat to the table (the held
-//      seat's undo; the funds were never held), which records SeatReleased.
-// THE TABLE CANNOT CONFIRM THE SEAT (the hold is gone, or the player took
-// another seat meanwhile).
-//   1. FundsHeld -> the buy-in records BuyInFundsHeld and sends ConfirmSeat
-//      to the table;
-//   2. the table refuses it (FAILED_PRECONDITION) with its typed refusal
-//      object SeatNotConfirmable{reason} (ConfirmSeat's refuses,
-//      table.proto), and records NOTHING;
-//   3. the buy-in's refusal callback reads SeatNotConfirmable and rolls
-//      back: BuyInSeatLost{reason} (phase AWAITING_SEAT -> FAILED), then
-//      ReleaseHold to the wallet (the held funds' undo), then ReleaseSeat to
-//      the table (the held seat's), newest first; the wallet records
-//      HoldReleased and the table SeatReleased.
-// A LATE REPLY. Funds held for a buy-in that has already failed are
-// recorded as BuyInLateFundsHeld, not BuyInFundsHeld (which would ask the
-// table to confirm the seat), and undone at once: ReleaseHold to the
-// wallet, so the wallet releases the hold and the table is never asked.
-// NO REFUSED UNDO. An undo's target must be a fact (decision 14.83; the
-// owner's ruling F4): both of the buy-in's are (ReleaseHold, ReleaseSeat),
-// so no undo can be refused. CaptureFunds is a fact too (decision 14.69).
-// Which refusals the table and the wallet answer this way, and which are
-// bugs, is still the buy-in refusal ruling (R2) in
-// docs/design/blackjack-latest-proto-rulings.md.
-// The buy-in never refuses: an event whose id field (buy_in_id, or
-// hold_id from the wallet, which equals the buy_in_id) does not match
-// state.buy_in_id, or that arrives in the wrong phase, is stale, so it
-// records and sends nothing for it (decision 14.75: an answer may be
-// empty). It makes no business decisions: validation lives in the two
-// aggregates. Each of its events and outputs names the handed event that
-// caused it; its outputs' ids are derived from that event, so a re-run
-// step is deduplicated at its destination.
+//
+// A buy-in needs two things from two aggregates: a held seat at the table and
+// held funds in the wallet. It confirms each in turn. The buy-in is an
+// integration aggregate (docs/design/integration-aggregates.md): an ordinary
+// aggregate whose purpose is to join others. Facts feed it, it records events,
+// and it sends nothing itself. Policies do the sending:
+//   policy-table-buy-in    the table's events  -> facts for the buy-in
+//   policy-wallet-buy-in   the wallet's events -> facts for the buy-in
+//   policy-buy-in-wallet   the buy-in's events -> messages for the wallet
+//   policy-buy-in-table    the buy-in's events -> messages for the table
+// The stream's root is the buy_in_id, 16 bytes, which every event of the table
+// and the wallet carries (as hold_id in the wallet), so each policy reads the
+// root from its event.
+//
+//   source event          fact for the buy-in    buy-in event     then sent
+//   table  SeatHeld       RecordSeatHeld         BuyInStarted     wallet HoldFunds (a command)
+//   wallet FundsHeld      RecordFundsHeld        BuyInFundsHeld   table  ConfirmSeat (a command)
+//   table  PlayerSeated   RecordPlayerSeated     BuyInSeated      wallet CaptureFunds (a fact)
+//   wallet FundsCaptured  RecordFundsCaptured    BuyInCompleted   (nothing)
+// The phase goes AWAITING_HOLD, AWAITING_SEAT, AWAITING_CAPTURE, COMPLETED.
+//
+// A REFUSED COMMAND comes back to the policy that sent it, which tells the
+// buy-in with a fact. The side that refused records nothing. The buy-in then
+// fails, and the policies undo each step that it had completed:
+//   refusal                              fact                 buy-in event   undo
+//   wallet InsufficientFunds (HoldFunds) RecordFundsRefused   BuyInFailed    table ReleaseSeat
+//   table SeatNotConfirmable             RecordSeatRefused    BuyInSeatLost  table ReleaseSeat
+//     (ConfirmSeat)                                                          wallet ReleaseHold
+// Each undo is a fact, so it cannot be refused. The two undos of
+// BuyInSeatLost are sent by two policies, in no fixed order: neither depends
+// on the other.
+//
+// FUNDS HELD TOO LATE. Funds held for a buy-in that has already failed are
+// recorded as BuyInLateFundsHeld, not BuyInFundsHeld, which would ask the table
+// to confirm the seat. policy-buy-in-wallet releases them at once.
+//
+// The buy-in cannot refuse a fact. One that arrives in the wrong phase, or for
+// a buy-in that was never started, records nothing (decision 14.75). The buy-in
+// decides nothing about seats or money: those rules are the table's and the
+// wallet's. Which of their refusals are business refusals, and which are bugs,
+// is the open ruling R2 in docs/design/blackjack-latest-proto-rulings.md.
+//
 // Invariant L3 (buy-in half): each PlayerSeated(B, X) pairs with exactly one
 // FundsCaptured(B, X).
 
 // -----------------------------------------------------------------------------
-// The PM's events
+// Facts — from the table and the wallet, through policies
 // -----------------------------------------------------------------------------
 
-// Starts a buy-in, and records its first step done: the seat is held. Sent
-// with it: HoldFunds{hold_id = buy_in_id, table_root, amount} to
-// player_root.
-message BuyInStarted {
-  option (io.angzarr.v1.event) = {
+// The table holds a seat: starts the buy-in. From policy-table-buy-in, on
+// SeatHeld.
+message RecordSeatHeld {
+  option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.BuyInState"
+    emits: "io.angzarr.examples.v1.BuyInStarted"
   };
   bytes buy_in_id = 1;
   bytes player_root = 2;
@@ -110,98 +75,151 @@ message BuyInStarted {
   int64 amount = 5;
 }
 
-// The wallet holds the funds: the second step done. Sent with it:
-// ConfirmSeat{buy_in_id} to table_root.
-message BuyInFundsHeld {
-  option (io.angzarr.v1.event) = {
+// The wallet holds the funds. From policy-wallet-buy-in, on FundsHeld.
+message RecordFundsHeld {
+  option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.BuyInState"
+    emits: "io.angzarr.examples.v1.BuyInFundsHeld"
+    emits: "io.angzarr.examples.v1.BuyInLateFundsHeld"
   };
+  bytes buy_in_id = 1;
+}
+
+// The table seated the player. From policy-table-buy-in, on PlayerSeated.
+message RecordPlayerSeated {
+  option (io.angzarr.v1.fact) = {
+    component: "io.angzarr.examples.v1.BuyInState"
+    emits: "io.angzarr.examples.v1.BuyInSeated"
+  };
+  bytes buy_in_id = 1;
+  int64 stack = 2;
+}
+
+// The wallet spent the hold. From policy-wallet-buy-in, on FundsCaptured.
+message RecordFundsCaptured {
+  option (io.angzarr.v1.fact) = {
+    component: "io.angzarr.examples.v1.BuyInState"
+    emits: "io.angzarr.examples.v1.BuyInCompleted"
+  };
+  bytes buy_in_id = 1;
+}
+
+// The wallet refused HoldFunds. From policy-buy-in-wallet, when it is told of
+// the refusal.
+message RecordFundsRefused {
+  option (io.angzarr.v1.fact) = {
+    component: "io.angzarr.examples.v1.BuyInState"
+    emits: "io.angzarr.examples.v1.BuyInFailed"
+  };
+  bytes buy_in_id = 1;
+  int64 available = 2; // From the wallet's InsufficientFunds
+  int64 requested = 3; // From the wallet's InsufficientFunds
+}
+
+// The table refused ConfirmSeat. From policy-buy-in-table, when it is told of
+// the refusal.
+message RecordSeatRefused {
+  option (io.angzarr.v1.fact) = {
+    component: "io.angzarr.examples.v1.BuyInState"
+    emits: "io.angzarr.examples.v1.BuyInSeatLost"
+  };
+  bytes buy_in_id = 1;
+  string reason = 2; // From the table's SeatNotConfirmable
+}
+
+// -----------------------------------------------------------------------------
+// Events
+// -----------------------------------------------------------------------------
+// Each carries what the policies that follow it need: a policy keeps no state.
+
+// The buy-in began: the seat is held. policy-buy-in-wallet sends
+// HoldFunds{hold_id = buy_in_id, table_root, amount} to player_root.
+message BuyInStarted {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
+  bytes buy_in_id = 1;
+  bytes player_root = 2;
+  bytes table_root = 3;
+  int32 seat = 4;
+  int64 amount = 5;
+}
+
+// The funds are held. policy-buy-in-table sends ConfirmSeat{buy_in_id} to
+// table_root.
+message BuyInFundsHeld {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes table_root = 2;
-  bytes player_root = 3; // Whose funds are held: the undo's target root
+  bytes player_root = 3; // Whose funds are held
 }
 
-// The wallet held the funds after the buy-in failed: a late reply,
-// recorded apart from BuyInFundsHeld so the table is never asked to
-// confirm the seat, and undone at once: sent with it, ReleaseHold to
-// player_root.
+// The wallet held the funds after the buy-in had failed. policy-buy-in-wallet
+// sends ReleaseHold to player_root; the table is not asked.
 message BuyInLateFundsHeld {
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-  };
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
   bytes buy_in_id = 1;
-  bytes player_root = 2; // Whose hold the undo releases
+  bytes player_root = 2; // Whose hold is released
 }
 
-// The player is seated. Sent with it: CaptureFunds{hold_id = buy_in_id} to
-// player_root.
+// The player is seated. policy-buy-in-wallet sends
+// CaptureFunds{hold_id = buy_in_id} to player_root.
 message BuyInSeated {
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-  };
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
   bytes buy_in_id = 1;
   int64 stack = 2;
   bytes player_root = 3;
 }
 
+// The funds are spent: the buy-in is done.
 message BuyInCompleted {
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-  };
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
   bytes buy_in_id = 1;
 }
 
-// The buy-in failed: the wallet refused HoldFunds with InsufficientFunds.
-// Sent with it: ReleaseSeat to table_root, the held seat's undo.
+// The buy-in failed: the wallet could not fund it. policy-buy-in-table sends
+// ReleaseSeat to table_root.
 message BuyInFailed {
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-  };
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes table_root = 2; // The table of the held seat
-  string reason = 3; // The refusal's reason, e.g. INSUFFICIENT_AVAILABLE_FUNDS
+  string reason = 3; // INSUFFICIENT_AVAILABLE_FUNDS
   int64 available = 4; // From the wallet's InsufficientFunds
   int64 requested = 5; // From the wallet's InsufficientFunds
 }
 
-// The buy-in failed: the table refused ConfirmSeat with
-// SeatNotConfirmable. Sent with it, newest step first: ReleaseHold to
-// player_root, then ReleaseSeat to the held seat's table.
+// The buy-in failed: the table could not confirm the seat.
+// policy-buy-in-wallet sends ReleaseHold to player_root, and
+// policy-buy-in-table sends ReleaseSeat to table_root.
 message BuyInSeatLost {
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-  };
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes player_root = 2; // The player whose funds were held
   string reason = 3; // The refusal's reason, e.g. SEAT_HOLD_NOT_FOUND
+  bytes table_root = 4; // The table of the held seat
 }
 
-// The BuyInProcessManager. Owns the "buy-in" stream; handles the table's
-// SeatHeld and PlayerSeated and the wallet's FundsHeld and FundsCaptured
-// (the (event) entries naming it, in table.proto and wallet.proto), so its
-// sources are "table" and "wallet"; started by SeatHeld; sends the
-// wallet's HoldFunds, CaptureFunds and ReleaseHold and the table's
-// ConfirmSeat and ReleaseSeat.
+// -----------------------------------------------------------------------------
+// State
+// -----------------------------------------------------------------------------
+
 message BuyInState {
   option (io.angzarr.v1.component) = {
-    component_name: "pmg-buy-in"
-    process_manager: {
-      aggregate: "buy-in"
-      starting_types: "io.angzarr.examples.v1.SeatHeld"
-      sends: "io.angzarr.examples.v1.HoldFunds"
-      sends: "io.angzarr.examples.v1.CaptureFunds"
-      sends: "io.angzarr.examples.v1.ReleaseHold"
-      sends: "io.angzarr.examples.v1.ConfirmSeat"
-      sends: "io.angzarr.examples.v1.ReleaseSeat"
-    }
+    component_name: "buy-in"
+    aggregate: { aggregate: "buy-in" }
   };
   enum Phase {
-    PHASE_UNSPECIFIED = 0; // No buy-in started under this correlation
+    PHASE_UNSPECIFIED = 0; // Not started
     PHASE_AWAITING_HOLD = 1;
     PHASE_AWAITING_SEAT = 2;
     PHASE_AWAITING_CAPTURE = 3;
     PHASE_COMPLETED = 4;
-    PHASE_FAILED = 5; // Rolled back (BuyInFailed or BuyInSeatLost)
+    PHASE_FAILED = 5; // BuyInFailed or BuyInSeatLost
   }
   bytes buy_in_id = 1;
   bytes player_root = 2;

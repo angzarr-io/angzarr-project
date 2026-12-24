@@ -85,7 +85,7 @@ message WatchRuntimeReadinessRequest {}
 
 // ----- ListBehindStreams ------------------------------------------------
 
-// The event receiver (a projector, a policy, a process manager) whose
+// The event receiver (a projector, a policy, a reactor) whose
 // sources to compare with its positions, by its registered name
 // (docs/design/readiness-admin.md §5).
 message ListBehindStreamsRequest {
