@@ -6,7 +6,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   store that cannot be written, a damaged store, a missing descriptor or
   an unreachable sidecar drain the runtime and never restart it; only a
   store connection lost for good, or a writer of its own wedged, does. A
-  component's own conditions, halted among them, never drain
+  component's own conditions never drain
   the runtime: one handler in trouble must not stop every command. The
   runtime's own conditions are reported beside its components'. See
   docs/design/health.md.
@@ -130,14 +130,13 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | is damaged                                            |
 
   @C-1195
-  Scenario: A halted handler never drains the runtime
+  Scenario: A stuck handler never drains the runtime
     # One handler in trouble must not stop every command (decision 14.164).
-    Given a projector "OrderSummary" of aggregate "order", whose failure setting is HALT
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000b1", which was dead-lettered and halted it
+    Given a projector "OrderSummary" of aggregate "order"
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000b1", which was dead-lettered and its stream parked
     When a command for aggregate "order" is sent
     Then the command is answered
     And the runtime's readiness is serving
-    And the gauge of halted handlers counts "OrderSummary" as halted
 
   @C-1197
   Scenario: A missing descriptor drains the coordinator and never restarts it

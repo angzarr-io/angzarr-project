@@ -176,7 +176,7 @@ Feature: Policy refusals - a refused command comes back to the policy, which ans
     And wallet "p-1" records another event before each HoldFunds reaches it
     When "BuyInDesk" is handed the FundsDeposited event
     Then it is told that the target has moved at most as many times as the race re-run cap allows, and that attempt ends
-    And nothing is dead-lettered, an alert says once that the event waits, and "BuyInDesk" reports degraded
+    And nothing is dead-lettered, "BuyInDesk" reports degraded, and once the few quick tries are spent an alert is raised at every try that fails
     And once wallet "p-1" is quiet, "BuyInDesk" is handed the FundsDeposited event again, and wallet "p-1" decides on its HoldFunds
 
   @policy_refusal

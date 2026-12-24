@@ -249,7 +249,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   bug (§5): nothing of the answer is used.
 - Not a second rpc on UpcasterService: Describe already is the one way a
   coordinator learns what it talks to, with its lifecycle (pulled on
-  connect and reconnect, checked, a readiness refusal, an alert after the
-  grace period); an upcaster arm reuses all of it.
+  connect and reconnect, checked, a readiness refusal, an alert at every
+  failed call after the first few); an upcaster arm reuses all of it.
 - Scenarios: C-1112 to C-1118 (`upcasting.feature`); a business process
   describing an upcaster, C-0687 (`component_discovery.feature`).

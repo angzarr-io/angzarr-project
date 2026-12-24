@@ -89,9 +89,8 @@ A failed Describe call (the business process unreachable, or an error
 status) leaves the coordinator holding no descriptor, delivering nothing
 and its readiness NOT_SERVING (§8), until a later Describe on a
 re-established channel succeeds. Its liveness stays SERVING: a restart of
-the coordinator mends no business process. Every failed call is logged. An alert is raised only once
-Describe has kept failing for longer than the coordinator's
-describe_alert_grace_period (configuration; default 2 minutes), so a
+the coordinator mends no business process. Every failed call is logged. The first few come
+quickly; after them, every failed call raises an alert (C-0566), so a
 business process that is merely restarting does not page anyone.
 
 ## 8. Readiness

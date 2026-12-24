@@ -1,14 +1,13 @@
-Feature: Readiness - the conditions an event handler reports: degraded, undelivered, halted, suspended, disconnected
+Feature: Readiness - the conditions an event handler reports: degraded, undelivered, suspended, disconnected
   An event handler (a projector, a policy, a process manager) that fails on
-  an event for good dead-letters it, and then parks its stream or halts,
-  as its failure setting says (decision 14.163); one that fails for what
-  may pass waits, its stream held (decision 14.195). A read model missing
+  an event for good dead-letters it, and parks its stream; one that fails
+  for what may pass waits, its stream held (decision 14.195). A read model missing
   events must not look healthy (decision 14.159). Beside the health status, which says only that a component is
   serving, each component reports the set of conditions that hold for it:
   degraded (unreplayed letters it failed on as the receiver, or a stream
   held, a parked one among them), undelivered
-  (unreplayed letters for commands or facts it sent) and halted (every
-  stream stopped until its letters are cleared), or disconnected, with its
+  (unreplayed letters for commands or facts it sent), suspended by a
+  person, or disconnected, with its
   unreplayed letters, its undelivered outputs and its held streams. None
   hides another. A letter stops counting once a replay of it lands or it is
   deleted. A sender's letter is never the aggregate's. A held stream names
@@ -70,11 +69,12 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
 
   @readiness
   @C-1135
-  Scenario: A policy whose sent command was given up reports undelivered, not degraded
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory" that is caught up, its host having set a time limit
-    And a command "OrderToInventory" sent to inventory "0192a6b0-0000-7000-8000-000000000094" was dead-lettered at the limit for the destination's bug
+  Scenario: A policy whose sent command met its target's bug reports undelivered beside degraded
+    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory", its outputs sent directly
+    And the command it sent for an event of order "0192a6b0-0000-7000-8000-000000000095" was dead-lettered for the target's bug
     When the readiness of "OrderToInventory" is asked
-    Then "OrderToInventory" reports undelivered and no other condition, with 0 unreplayed letters and 1 undelivered output
+    Then "OrderToInventory" reports degraded and undelivered, with 0 unreplayed letters and 1 undelivered output
+    And order "0192a6b0-0000-7000-8000-000000000095" is among its held streams, waiting for aggregate "inventory"
 
   @readiness
   @C-1136
@@ -133,7 +133,7 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   @readiness
   @C-1139
   Scenario: A policy that parked the stream of a dead-lettered trigger reports degraded
-    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory", whose failure setting is PARK
+    Given a policy "OrderToInventory" from aggregate "order" to aggregate "inventory"
     And "OrderToInventory" failed on an event of order "0192a6b0-0000-7000-8000-000000000097", which was dead-lettered and its stream parked
     When the readiness of "OrderToInventory" is asked
     Then "OrderToInventory" reports degraded and no other condition, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-000000000097" among its held streams, parked
@@ -162,36 +162,14 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
   # pass leaves for the next start is C-1477 (catch_up.feature).
 
   @readiness
-  @C-1171
-  Scenario: A halted handler reports halted beside degraded
-    # Decision 14.163: HALTED tells a halted handler from one with a parked
-    # stream.
-    Given a projector "OrderSummary" of aggregate "order", whose failure setting is HALT
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a1", which was dead-lettered and halted it
-    When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports degraded and halted and no other condition, with 1 unreplayed letter and order "0192a6b0-0000-7000-8000-0000000000a1" among its held streams
-    And its health is still serving
-
-  @readiness
-  @C-1172
-  Scenario: A handler with a parked stream is not halted
-    # PARK holds one stream; only HALT, or a failure past the park bound,
-    # stops the handler, and only then does it report halted.
-    Given a projector "OrderSummary" of aggregate "order", whose failure setting is PARK
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a2", which was dead-lettered and its stream parked
-    When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports degraded and not halted, with order "0192a6b0-0000-7000-8000-0000000000a2" among its held streams, parked
-
-  @readiness
   @C-1184
-  Scenario: A handler both suspended and halted reports suspended beside halted, naming the suspended stream
-    # Decision 14.163: a suspension is commanded, a halt is a failure's;
-    # each is its own condition, and both show when both hold.
-    Given a projector "OrderSummary" of aggregate "order", whose failure setting is HALT
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a3", which was dead-lettered and halted it
+  Scenario: A handler suspended on one stream and stuck on another reports both, naming each stream
+    # A suspension is commanded, a stuck stream is a failure's; both show.
+    Given a projector "OrderSummary" of aggregate "order"
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000a3", which was dead-lettered and its stream parked
     And an operator suspended "OrderSummary" at order "0192a6b0-0000-7000-8000-0000000000a4"
     When the readiness of "OrderSummary" is asked
-    Then "OrderSummary" reports degraded, halted and suspended
+    Then "OrderSummary" reports degraded and suspended, with order "0192a6b0-0000-7000-8000-0000000000a3" among its held streams
     And order "0192a6b0-0000-7000-8000-0000000000a4" is among its suspended streams and not among its held streams
 
   @BUS-RUN-003

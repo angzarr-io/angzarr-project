@@ -127,19 +127,8 @@ Feature: Component discovery - the coordinator asks the business process what it
 
   @discovery
   @C-0566
-  Scenario: A failing describe request is logged every time and alerted only after the grace period
-    Given the coordinator's describe alert grace period is 2 minutes
-    And the "order" business binary does not answer requests to describe its component
-    When the coordinator has been trying to connect for 1 minute
-    Then the coordinator has logged an error for every failed request
-    And the coordinator reports itself not ready
-    And no alert has been raised
-    When the coordinator has been trying to connect for 3 minutes
-    Then an alert is raised
-
-  @discovery
-  @C-0567
-  Scenario: The describe alert grace period defaults to 2 minutes
-    Given a coordinator configured without a describe alert grace period
-    Then its describe alert grace period is 2 minutes
-
+  Scenario: A coordinator that cannot learn its component says so at every try, until it can
+    Given the "order" business binary does not answer requests to describe its component
+    When the coordinator keeps trying
+    Then every failed request is logged, and once the few quick tries are spent an alert is raised at each one that fails
+    And the coordinator reports itself not ready until the "order" business binary answers

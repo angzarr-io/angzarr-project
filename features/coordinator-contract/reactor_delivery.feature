@@ -56,7 +56,7 @@ Feature: A reactor - an effect outside angzarr, a verdict before each
     Given the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
     Then no carrier booking is made and nothing is dead-lettered
-    And "ShipmentBooker" reports degraded, holding the order's stream, and an alert is raised once
+    And "ShipmentBooker" reports degraded, holding the order's stream, and once the few quick tries are spent an alert is raised at every try that fails
     And once the carrier can be reached, "ShipmentBooker" is asked its verdict again and the trigger is handled
 
   @reactor_delivery

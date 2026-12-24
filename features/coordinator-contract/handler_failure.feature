@@ -113,8 +113,9 @@ Feature: Handler failure - an event handler's own failure waits
 
     Order matters more than progress, and no failure may stop a whole handler. A
     bug leaves a dead letter, a record of the failed event for a person.
-    Replaying it handles the event; deleting it has the handler skip the event,
-    which itself is never deleted.
+    Replaying it handles the event; deleting it has the handler skip the event.
+    An event that is still tried again has no letter, and a person can have the
+    handler skip it too. The event itself is never deleted.
 
   @handler_failure
   @C-1158
@@ -138,15 +139,16 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1160
   Scenario Outline: A person has the handler skip an event, and a replay that fails moves nothing
-    Given a projector "OrderSummary" of aggregate "order" stuck on the OrderPlaced event of order "order-1", its letter kept
+    Given a projector "OrderSummary" of aggregate "order" stuck on the OrderPlaced event of order "order-1", <why it waits>
     And order "order-1" recorded OrderConfirmed after it
     When <operator action>
     Then <outcome>
 
     Examples:
-      | operator action                                          | outcome                                                                          |
-      | the letter is deleted                                    | "OrderSummary" projects OrderConfirmed, and never OrderPlaced                    |
-      | the letter is replayed and the replay is recorded failed | an alert is raised, and OrderConfirmed is not handed to "OrderSummary"           |
+      | why it waits                         | operator action                                          | outcome                                                                       |
+      | its letter kept                      | the letter is deleted                                    | "OrderSummary" projects OrderConfirmed, and never OrderPlaced                 |
+      | still tried again and with no letter | a person has "OrderSummary" skip the event               | "OrderSummary" projects OrderConfirmed, and is never handed OrderPlaced again |
+      | its letter kept                      | the letter is replayed and the replay is recorded failed | an alert is raised, and OrderConfirmed is not handed to "OrderSummary"        |
 
   @catch_up @remote_source
   @C-1519
@@ -164,30 +166,23 @@ Feature: Handler failure - an event handler's own failure waits
     An outage ends by itself, and giving up would lose an event. Repeating a bug
     repeats its harm, for nothing. The same holds for the handler's own failure
     and for that of the target of a message it sent. Business code
-    that crashes or hangs on the same event again and again has a bug.
+    that crashes or hangs is tried again too: every failed try alerts, so nobody misses it.
 
   @handler_failure
   @C-1485
-  Scenario: A handler that cannot answer now is tried until it does
-    Given a projector "OrderSummary" of aggregate "order" that answers UNAVAILABLE on every event of order "order-1"
+  Scenario Outline: A handler that cannot answer now is tried until it does
+    Given a projector "OrderSummary" of aggregate "order" that <fault> each time it is handed an event of order "order-1"
     When order "order-1" records OrderPlaced
     Then "OrderSummary" is handed the event again a few times at once, each failed try logged
     And then again and again, after delays that grow to at most two minutes, an alert raised at every try that fails, and nothing is dead-lettered
     And "OrderSummary" reports degraded, naming the stream order "order-1" held and not parked
     And once it can answer, it projects the OrderPlaced event once, and reports no condition
 
-  @handler_failure
-  @C-1533
-  Scenario Outline: Business code that dies on the same event again and again waits for a person
-    Given a projector "OrderSummary" of aggregate "order" whose business code <fault> each time it is handed the OrderPlaced event of order "order-1"
-    When order "order-1" and order "order-2" each record OrderPlaced
-    Then after a few tries "OrderSummary" is not handed that event again, exactly one dead letter holds it, and an alert is raised
-    And "OrderSummary" projects the OrderPlaced event of order "order-2"
-
     Examples:
-      | fault                                 |
-      | crashes its process                   |
-      | does not answer before its deadline   |
+      | fault                               |
+      | answers UNAVAILABLE                 |
+      | crashes                             |
+      | does not answer before its deadline |
 
   @handler_failure
   @C-1166
