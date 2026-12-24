@@ -1,8 +1,7 @@
 # docs:start:query_builder_contract
 Feature: QueryBuilder - Fluent Query Construction
   The QueryBuilder provides a fluent API for constructing event queries.
-  It supports various selection modes: ranges, temporal queries, and
-  correlation-based queries. Handles pagination.
+  It supports ranges and temporal queries. Handles pagination.
 
   The builder pattern enables both OO-style client usage and can be
   adapted for router-based implementations.
@@ -72,23 +71,7 @@ Feature: QueryBuilder - Fluent Query Construction
     Then query building should fail
     And the error should indicate invalid timestamp
 
-  # ==========================================================================
-  # Correlation ID Queries
-  # ==========================================================================
-
-  @C-0392
-  Scenario: Build query by correlation ID
-    When I build a query for aggregate "orders"
-      And I set by_correlation_id to "0192f3a4-5b6c-7d8e-9f01-23456789ab03"
-    Then the built query should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab03"
-    And the built query should have no root
-
-  @C-0393
-  Scenario: Correlation ID clears root
-    When I build a query for aggregate "orders" root "order-006"
-      And I set by_correlation_id to "0192f3a4-5b6c-7d8e-9f01-23456789ab04"
-    Then the built query should have no root
-    And the built query should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab04"
+  # C-0392 and C-0393 (a query by correlation) are retired with C-0241.
 
   # ==========================================================================
   # Fluent Chaining

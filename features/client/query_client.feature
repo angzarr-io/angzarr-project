@@ -2,8 +2,8 @@
 Feature: Querying aggregate event histories
   Clients need read access to an aggregate's recorded history so they can
   reconstruct state, catch up read models, and investigate what happened.
-  The query surface supports asking for everything, a range, a point in time,
-  or all activity tied to a correlation.
+  The query surface supports asking for everything, a range, or a point in
+  time. What a reader is given of a stream: PLATFORM-READ-001.
 
   Without this access, clients cannot reconstruct aggregate state,
   catch up projectors, or debug what happened in the system.
@@ -16,20 +16,12 @@ Feature: Querying aggregate event histories
   # Basic Event Retrieval
   # ==========================================================================
 
+  # C-0231, C-0232 and C-0234 to C-0238 (a whole stream, a range, a point in
+  # history) are retired: they are the rows of C-2121. C-0241 and C-0242
+  # (everything of one correlation) are retired: a correlation stays on each
+  # event, and a projector can build that view.
+
   # docs:start:client_query
-  @C-0231
-  Scenario: A query against an unknown aggregate returns nothing
-    Given an aggregate "orders" with root "order-new"
-    When I query events for "orders" root "order-new"
-    Then the history is empty and the next sequence is 0
-
-  @C-0232
-  Scenario: A query returns the full history of an aggregate
-    Given an aggregate "orders" with root "order-001" has 5 events
-    When I query events for "orders" root "order-001"
-    Then I receive 5 events
-    And the events are in sequence order 0 to 4
-
   @C-0233
   Scenario: A query preserves event types and payloads exactly
     Given an aggregate "orders" with root "order-002" has event "OrderCreated" with data "test-payload"
@@ -37,64 +29,6 @@ Feature: Querying aggregate event histories
     Then the first event has type "OrderCreated"
     And the first event has payload "test-payload"
   # docs:end:client_query
-
-  # ==========================================================================
-  # Range Queries
-  # ==========================================================================
-
-  @C-0234
-  Scenario: A range query starting at a sequence returns the tail of history
-    Given an aggregate "orders" with root "order-003" has 10 events
-    When I query events for "orders" root "order-003" from sequence 5
-    Then I receive 5 events
-    And the first event has sequence 5
-
-  @C-0235
-  Scenario: A range query with an upper bound includes both endpoints
-    Given an aggregate "orders" with root "order-004" has 10 events
-    When I query events for "orders" root "order-004" from sequence 3 to 7
-    # The upper bound is inclusive: sequences 3, 4, 5, 6, 7 -> 5 events.
-    Then I receive 5 events
-    And the first event has sequence 3
-    And the last event has sequence 7
-
-  @C-0236
-  Scenario: A range query starting past the end of history returns nothing
-    Given an aggregate "orders" with root "order-005" has 5 events
-    When I query events for "orders" root "order-005" from sequence 100
-    Then I receive no events
-
-  # ==========================================================================
-  # Temporal Queries
-  # ==========================================================================
-
-  @C-0237
-  Scenario: A query as of a sequence returns history up to that point
-    Given an aggregate "orders" with root "order-006" has 10 events
-    When I query events for "orders" root "order-006" as of sequence 5
-    Then I receive 6 events
-    And the last event has sequence 5
-
-  @C-0238
-  Scenario: A query as of a timestamp returns history up to that moment
-    Given an aggregate "orders" with root "order-007" has events at known timestamps
-    When I query events for "orders" root "order-007" as of time "2024-01-15T10:30:00Z"
-    Then I receive events up to that timestamp
-
-  # ==========================================================================
-  # Correlation ID Queries
-  # ==========================================================================
-
-  @C-0241
-  Scenario: A correlation query gathers events across every aggregate it touched
-    Given events with correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab03" exist in multiple aggregates
-    When I query events by correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab03"
-    Then I receive events from all correlated aggregates
-
-  @C-0242
-  Scenario: A correlation query with no matches returns nothing
-    When I query events by correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789abff"
-    Then I receive no events
 
   # ==========================================================================
   # Snapshot Integration
