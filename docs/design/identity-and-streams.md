@@ -564,8 +564,8 @@ that the data was erased, which a reader must be able to tell from an end.
 
 ### 9.1 The meta-event
 
-`StreamEnded` is the last event an ended stream takes (decision 14.177), but
-for a shred's. A meta-event is a real event, appended to a stream and stamped
+`StreamEnded` is the last event an ended stream takes (decision 14.177). A
+meta-event is a real event, appended to a stream and stamped
 like any other, but the framework's. It is told apart by TYPE: an EventPage's
 body is `oneof { google.protobuf.Any event; MetaEvent meta_event }` (decision
 14.106), and `StreamEnded` is in the `meta_event` arm. A purge's `StreamDeleted`
@@ -585,7 +585,7 @@ dead-lettered with it, its sender going on; an event handler's fact so answered
 is logged and skipped, a ruled exception to facts not being dropped
 ([command-handling.md](command-handling.md) §3). Whether a stream has ended is
 asked of the store, never told from the pages loaded: a snapshot may cover the
-end, and a shred may be recorded after it.
+end.
 
 ### 9.2 Who ends a stream
 

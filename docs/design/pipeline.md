@@ -117,9 +117,7 @@ malformed, refused at step 1, before deduplication or business code:
 - a fact whose external provenance has an empty external_id, or whose
   fact_id is not its derivation
   ([identity-and-streams.md](identity-and-streams.md) §6.5);
-- a set UUID that is not 16 bytes;
-- a command or fact in which a field that the component's description names as
-  sensitive is filled in (SEAL-VALUE-001).
+- a set UUID that is not 16 bytes.
 
 A malformed input from a caller is answered INVALID_ARGUMENT by every
 coordinator RPC, and an input to an ended stream FAILED_PRECONDITION
@@ -185,9 +183,7 @@ seen version N", the stream's next_sequence the client decided against) is
 judged by the command's conflict mode, its (command) option's `conflict`,
 copied into the aggregate's descriptor (decision 14.122;
 [component-options.md](component-options.md) §13). The WINDOW is the stream's
-events from the expected sequence to the head, but for the
-event that says a sensitive value was shredded: no author can declare what it
-commutes with, so it conflicts with nothing and is not shown. The coordinator never stamps an
+events from the expected sequence to the head. The coordinator never stamps an
 expected sequence of its own: an event handler's
 (CommandPage.expected_sequence) is copied from the output its business code
 set it on ([policies.md](policies.md) §2), and judged by the same rules

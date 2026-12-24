@@ -222,7 +222,7 @@ after a few tries, leaves a letter, alerted and counted in `dead_lettered`. A
 stream that had a letter already has its failed event tried first. The other
 streams go on.
 
-**What cannot be handled at all** (the handler's store, key store or business
+**What cannot be handled at all** (the handler's store or its business
 logic is away, or it is disconnected) is no event's failure and leaves no
 letter: the call fails UNAVAILABLE and what is done stays done `[proposed]`.
 

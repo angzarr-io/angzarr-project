@@ -375,7 +375,7 @@ message Projection {
 message HandlerResult {
   string handler = 1; // Its registered name
   oneof outcome {
-    // What it answered, its sensitive values closed: a projector's or a
+    // What it answered: a projector's or a
     // reactor's entry, or what a policy decided.
     google.protobuf.Any answered = 2;
     // It had handled the events before this call; what it answered then is

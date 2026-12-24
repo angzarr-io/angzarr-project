@@ -70,9 +70,9 @@ A fact that led to no event may be judged again on a newer state if it is sent a
 
 ---
 
-## Deletes, ends and shreds
+## Deletes and ends
 
-A policy that follows a stream is told when that stream is deleted or ended, and when a subject in it is shredded. It may answer with a fact for the integration aggregate. It has only the root of that stream and the event, so it can tell the integration aggregate only if it can work out that aggregate's root from them. What the integration aggregate has recorded stays.
+A policy that follows a stream is told when that stream is deleted or ended. It may answer with a fact for the integration aggregate. It has only the root of that stream and the event, so it can tell the integration aggregate only if it can work out that aggregate's root from them. What the integration aggregate has recorded stays.
 
 ---
 

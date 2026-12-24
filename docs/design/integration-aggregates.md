@@ -47,8 +47,8 @@ A projector may follow several, but it only writes for reading.
   ([policies.md](policies.md) §2).
 - **The root.** Every message names the stream it is for. Choose a root that
   every policy feeding the aggregate can work out from its own source stream:
-  the order's own id, where all of the work belongs to one order. A delete, an
-  end and a shred of that stream then find it too (§3). An id that the events
+  the order's own id, where all of the work belongs to one order. A delete
+  and an end of that stream then find it too (§3). An id that the events
   carry, as the buy-in's here, serves for the events that carry it. The
   correlation id serves too, with two costs: a delete carries the correlation
   of its own request, and work whose messages do not all carry the same
@@ -71,13 +71,13 @@ more policy than if the aggregate sent for itself.
   ([policies.md](policies.md) §3). That policy knows the event that caused the
   command, and answers with a fact for the integration aggregate, which
   decides what to undo.
-- **A delete, an end or a shred** of a stream that it joins is handed to every
+- **A delete or an end** of a stream that it joins is handed to every
   handler of that stream ([event-receivers.md](event-receivers.md) §2.2), so
   to the policy that feeds it. The policy may answer with a fact. What the
   integration aggregate has recorded stays (C-1728).
 
 **Its root must be one that the policy can work out.** A policy handed a
-delete, an end or a shred has the source stream's own root and the event, and
+delete or an end has the source stream's own root and the event, and
 no more. The correlation of a delete is that of the request to delete, not that
 of the work. angzarr does not look up which integration aggregates a stream
 took part in. So give the aggregate a root that comes from the source stream

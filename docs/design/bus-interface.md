@@ -280,11 +280,6 @@ after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. The streams
 on the unfinished list wait and go on when it is back.
 
-**A key store that is away**, or that the host never supplied, stops only an
-event that holds a sensitive value, or whose answer does, with what follows it
-in its stream: an alert, no letter, and it goes on by itself. So does the
-coordinator that keeps the event's value.
-
 **A predecessor the authoritative store lacks is a loss**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
 is the miss.
@@ -415,7 +410,7 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
   a bug: the same bytes would fail again. Where they came with a broker's
   message, the store's copy is read before the event is called undecodable.
-- **Of the store, the key store or business logic, when it is away**: no event
+- **Of the store or business logic, when it is away**: no event
   has failed (§2.2).
 
 Every failure is reported in `Served`'s failures. What a letter holds is
@@ -607,8 +602,7 @@ ever.
   is not erased: what an integration aggregate recorded, a destination's
   events
   or a projection that the stream's events caused are cleared by the
-  meta-event handlers' business code. Personal data is erased by a shred,
-  which reaches every store.
+  meta-event handlers' business code.
 - **the same in every runtime**: angzarr-embedded and the distributed
   system differ in which handlers share the stream's store, and so in what
   the one write reaches, never in what is erased.
@@ -641,8 +635,6 @@ is what §7 calls a purge.
   any sender whose message reaches it, recorded and not judged (decision
   14.191). Nothing limits how many a handler that misfires sends: it shows in
   the causation depth metric, and an operator suspends the handler (§6.1).
-
-A shred is not asked for this way: a reactor makes the management call.
 
 ## 8. One bus: how it runs, and what a host attaches to it
 
