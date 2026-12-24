@@ -49,7 +49,7 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   # 14.174). Their ids are never reused.
 
   @STORE-DELETE-001
-  Rule: Deleting removes a stream in one write that waits for nothing: events with their sensitive values, snapshots, letters and unsent deletes, those it caused for other streams and those sent to it, and what handlers kept for it in that store; only a mark that it was deleted, and each handler's position and suspensions, stay
+  Rule: Deleting removes a stream in one write that waits for nothing: events with their sensitive values, snapshots, dead letters and unsent deletes, those it caused for other streams and those sent to it, and what handlers kept for it in that store; only a mark that it was deleted, and each handler's position and suspensions, stay
 
     One handler that is away would otherwise hold the delete up for ever. A
     message that goes this way never arrives. What handlers kept, and that a
@@ -73,39 +73,39 @@ Feature: Deleting a stream - what goes, what stays, and which build can
 
   @C-1811
   Scenario: A delete that a crash cut off has removed nothing
-    Given order "order-1" holds events and a snapshot, and the store holds an entry and a letter for it
+    Given order "order-1" holds events and a snapshot, and the store holds an entry and a dead letter for it
     When the application crashes while the delete of order "order-1" is being saved, and starts again
-    Then the events, the snapshot, the entry and the letter are all there
+    Then the events, the snapshot, the entry and the dead letter are all there
     And no handler is told of a delete, and order "order-1" takes the next command
 
   @C-1347
-  Scenario: A stream that a handler is stopped on is deleted all the same, and its letter with it
-    Given a projector "OrderSummary" of aggregate "order" has a letter for the event at sequence 1 of order "order-1", and is stopped before that event
+  Scenario: A stream that a handler is stopped on is deleted all the same, and its dead letter with it
+    Given a projector "OrderSummary" of aggregate "order" has a dead letter for the event at sequence 1 of order "order-1", and is stopped before that event
     When order "order-1" is deleted
-    Then the letter is gone, and "OrderSummary" is handed the delete of order "order-1" and none of its events
+    Then the dead letter is gone, and "OrderSummary" is handed the delete of order "order-1" and none of its events
 
   @C-1442
   Scenario Outline: A delete also takes away the deletes that the stream's events caused and that are not yet done
-    Given a policy "CustomerClosure" answered an event of order "order-1" with a delete of customer "cust-1", which <state>
+    Given a policy "CustomerClosure" answered an event of order "order-1" with a delete of customer "cust-1" in the same store, which <state>
     When order "order-1" is deleted
-    Then customer "cust-1" is never sent that delete and keeps its events, and no letter of it is kept
+    Then customer "cust-1" is never sent that delete and keeps its events, and no dead letter of it is kept
 
     Examples:
-      | state                                                      |
-      | is saved but not yet sent                                  |
-      | the process that holds the customer refused, with a letter |
+      | state                                                           |
+      | is saved but not yet sent                                       |
+      | the process that holds the customer refused, with a dead letter |
 
   @C-1443
-  Scenario Outline: The letters that a deleted stream caused, and those addressed to it, go with it
-    Given a dead letter holds a fact an event of <source> caused, sent to <destination>
+  Scenario Outline: The dead letters that a deleted stream caused, and those addressed to it, go with it
+    Given a dead letter in the store that holds order "order-1", for a delete of <target> that an event of <source> led to
     When order "order-1" is deleted
     Then the dead letter <outcome>
 
     Examples:
-      | source            | destination              | outcome      |
-      | order "order-1"   | erasure register "reg-1" | is gone      |
-      | customer "cust-1" | order "order-1"          | is gone      |
-      | customer "cust-1" | erasure register "reg-1" | is as it was |
+      | source            | target            | outcome      |
+      | order "order-1"   | customer "cust-2" | is gone      |
+      | customer "cust-1" | order "order-1"   | is gone      |
+      | customer "cust-1" | customer "cust-2" | is as it was |
 
   @STORE-DELETE-002
   Rule: Once a delete is saved, no new reader can find what it removed; a store kept in a file also overwrites the bytes, at the latest when it is closed, and on a database server that is its operator's task; copies made before, such as backups, exports and what a broker keeps, still hold them

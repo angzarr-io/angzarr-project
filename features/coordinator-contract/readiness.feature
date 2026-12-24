@@ -1,76 +1,70 @@
-Feature: Readiness - what an event handler reports: its letters, what is suspended, and whether it is disconnected
-  An event handler (a projector, a policy, a reactor) that
-  fails on an event leaves a letter, and is handed no later event of that
-  stream until that one is handled (BUS-STUCK-001). A read model
-  that lacks events must not look complete, so each handler reports how many
-  of its letters are not processed, what an operator has suspended, and
-  whether the connection its events come over is down. None of these makes
-  its process "not ready": one handler's trouble never stops the commands of
-  the others. That a handler is behind is not reported: only a comparison
-  with the store finds it, so an operator asks for it (catch_up.feature). See
-  docs/design/bus-interface.md §2.3 and docs/design/readiness-admin.md.
+Feature: Readiness - what an event handler reports: what is suspended, and whether it is disconnected
+  An event handler (a projector, a policy, a reactor) that fails on an event
+  leaves a dead letter, and is handed no later event of that stream until that
+  one is handled (BUS-STUCK-001). A read model that lacks events must not look
+  complete, so an operator can list the dead letters, and each handler reports
+  what is suspended and whether the connection its events come over is down.
+  None of these makes its process "not ready": one handler's trouble never
+  stops the commands of the others. That a handler is behind is not reported:
+  only a comparison with the store finds it, so an operator asks for it
+  (catch_up.feature). See docs/design/bus-interface.md §2.3 and
+  docs/design/readiness-admin.md.
 
   @MANAGE-SEE-001
-  Rule: An operator can see every letter, with its handler, its event or message, its target, its cause, and whether it is processed; and for each handler how many are not, what is suspended, and whether it is disconnected
+  Rule: An operator can list the DLQ, and see for each handler what is suspended and whether it is disconnected
 
     "Nothing fails silently" holds only if someone can find what failed. A
-    letter is its handler's, also where the target of a message it sent is at
-    fault: an aggregate reports none of it. The letters by pages, and the
-    watch, are in readiness_admin.feature and dlq_admin.feature.
+    dead letter is its handler's, also where the target of a message it sent
+    is at fault. What a dead letter holds: BUS-STUCK-003. Listing and watching
+    how handlers stand: readiness_admin.feature.
 
   @readiness
   @C-1138
-  Scenario Outline: Whatever failed, the handler has one letter that says what, and why
+  Scenario Outline: Whatever failed, the handler has one dead letter that says why
     Given a <handler> that has handled everything else it was given
     And <failure>, for an event of order "0192a6b0-0000-7000-8000-000000000096"
-    When an operator asks for the letters of that handler, and how it stands
-    Then there is one letter, not processed, that names the handler, <names> and the cause <cause>
-    And the handler reports 1 letter not processed, nothing suspended, and that it is connected
-    And aggregate "inventory" reports no letter, and the process is still ready
+    When an operator lists the DLQ, and asks how that handler stands
+    Then there is one dead letter, which names the handler, holds the event, and gives the reason <reason>
+    And the handler reports nothing suspended, and that it is connected
+    And the process is still ready
 
-    Examples: The handler's own failure
-      | handler                                                       | failure                                                        | names     | cause                                  |
-      | projector "OrderSummary" of aggregate "order"                 | every one of the few tries failed UNAVAILABLE                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | projector "OrderSummary" of aggregate "order"                 | the event could not be decoded                                 | the event | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
-      | policy "OrderToInventory" from "order" to "inventory"         | it answered with a message it does not declare, which is a permanent failure | the event | ANGZARR_REASON_UNDECLARED_OUTPUT       |
-      | policy "OrderToInventory" from "order" to "inventory"         | it failed on the refusal of a command it sent                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-
-    Examples: A message it sent was not taken
-      | handler                                               | failure                                                 | names                                  | cause                                  |
-      | policy "OrderToInventory" from "order" to "inventory" | the target of its command stayed away for the few tries | the command and its target "inventory" | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
-      | policy "OrderToInventory" from "order" to "inventory" | the target of its command failed on it for good         | the command and its target "inventory" | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+    Examples:
+      | handler                                               | failure                                                                      | reason                                 |
+      | projector "OrderSummary" of aggregate "order"         | every one of the few tries failed UNAVAILABLE                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | projector "OrderSummary" of aggregate "order"         | the event could not be decoded                                               | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
+      | policy "OrderToInventory" from "order" to "inventory" | it answered with a message it does not declare, which is a permanent failure | ANGZARR_REASON_UNDECLARED_OUTPUT       |
+      | policy "OrderToInventory" from "order" to "inventory" | it failed on the refusal of a command it sent                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | policy "OrderToInventory" from "order" to "inventory" | the target of its command stayed away for the few tries                      | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
+      | policy "OrderToInventory" from "order" to "inventory" | the target of its command failed on it for good                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @readiness
   @C-1184
-  Scenario: A handler suspended on one stream, with a letter on another, reports both
+  Scenario: A handler suspended on one stream reports that stream and no other
     Given a projector "OrderSummary" of aggregate "order"
-    And "OrderSummary" has a letter for an event of order "0192a6b0-0000-7000-8000-0000000000a3"
+    And "OrderSummary" has a dead letter for an event of order "0192a6b0-0000-7000-8000-0000000000a3"
     And an operator suspended "OrderSummary" at order "0192a6b0-0000-7000-8000-0000000000a4"
     When an operator asks how "OrderSummary" stands
-    Then it reports 1 letter not processed
-    And it reports that it is suspended at order "0192a6b0-0000-7000-8000-0000000000a4" and nowhere else
+    Then it reports that it is suspended at order "0192a6b0-0000-7000-8000-0000000000a4" and nowhere else
 
   @readiness
-  @C-1500
-  Scenario Outline: A letter counts until its event is dealt with, and cannot be deleted before
-    Given a projector "OrderSummary" that reports 1 letter not processed, for an event of order "0192a6b0-0000-7000-8000-000000000096"
-    When <act>
-    Then "OrderSummary" reports <count> not processed
-    And the letter <letter>
+  @C-1032
+  Scenario Outline: The DLQ is listed whole, or for one handler or one stream
+    Given the projector "OrderSummary" has a dead letter for order "order-1" and one for order "order-2", and the policy "OrderToInventory" one for order "order-1"
+    When the operator lists the DLQ <for>
+    Then the answer holds exactly <which>
 
     Examples:
-      | act                                                                 | count     | letter                                |
-      | that order's next event brings the failed one back, and it succeeds | 0 letters | is still listed, flagged as processed |
-      | an operator replays the letter, and the event is handled            | 0 letters | is still listed, flagged as processed |
-      | an operator replays the letter, and the event fails again           | 1 letter  | is still listed, not processed        |
-      | an operator asks to delete the letter                               | 1 letter  | is still listed, not processed        |
+      | for                          | which                       |
+      | for every handler and stream | all three                   |
+      | for "OrderSummary"           | the two of "OrderSummary"   |
+      | for order "order-1"          | the two for order "order-1" |
 
   @readiness
   @C-1904
-  Scenario: An operator who goes through the letters to the end has seen every one
-    Given a projector "OrderSummary" with 250 letters, 100 of them processed, and a policy "OrderToInventory" with one letter
-    When an operator lists the letters, page after page to the last
-    Then each of the 251 letters is answered once, with its handler and whether it is processed
+  Scenario: An operator who goes through the DLQ to the end has seen every dead letter
+    Given a projector "OrderSummary" with 250 dead letters, and a policy "OrderToInventory" with one
+    When an operator lists the DLQ, page after page to the last
+    Then each of the 251 dead letters is answered once, with its handler
 
   @MANAGE-SEE-002
   Rule: Asking how the application stands changes nothing and starts nothing, however often it is done
@@ -81,14 +75,14 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
   @readiness
   @C-1501
   Scenario Outline: However often an operator looks, everything stays as it was
-    Given a projector "OrderSummary" of aggregate "order" that has a letter for an event of one order, is suspended at a second, and is behind on a third without a letter
+    Given a projector "OrderSummary" of aggregate "order" that has a dead letter for an event of one order, is suspended at a second, and is behind on a third without a dead letter
     When an operator asks many times <look>
     Then every answer is the same
-    And "OrderSummary" is handed no event, its letter is unchanged, the suspension stands, and it is still behind on the third order
+    And "OrderSummary" is handed no event, its dead letter is unchanged, the suspension stands, and it is still behind on the third order
 
     Examples:
       | look                                      |
-      | for the letters of "OrderSummary"         |
+      | for the dead letters of "OrderSummary"    |
       | how "OrderSummary" stands                 |
       | on which streams "OrderSummary" is behind |
 
@@ -104,7 +98,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
     Given <handler>, connected
     When the connection drops, and <trouble>
     Then its runtime tries again with a growing delay, its platform doing nothing, an alert raised at every try that fails once the few quick ones are spent
-    And it reports disconnected, and no letter is written
+    And it reports disconnected, and no dead letter is written
     When the cause is gone
     Then the handler is connected, reports no condition, and is handed the next event recorded for an order
 
@@ -119,7 +113,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
   Scenario Outline: While what every event needs is away, no event has failed
     Given a projector "OrderSummary" of aggregate "order", and <away>
     When three orders each record an event
-    Then "OrderSummary" is handed none of them, no letter is written, and an alert is raised at each try to connect that fails, once the few quick ones are spent
+    Then "OrderSummary" is handed none of them, no dead letter is written, and an alert is raised at each try to connect that fails, once the few quick ones are spent
     And once it is back, "OrderSummary" projects all three, with no later event needed
 
     Examples:
@@ -134,5 +128,5 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
     Given a projector "OrderSummary" of aggregate "order" fed by a broker, which has yet to handle two events of order "order-1"
     And the coordinator that holds "order" is away
     When the broker brings the second of them
-    Then "OrderSummary" is handed nothing of order "order-1", an alert is raised and no letter is written
+    Then "OrderSummary" is handed nothing of order "order-1", an alert is raised and no dead letter is written
     And once that coordinator is back, it projects both events, in that order

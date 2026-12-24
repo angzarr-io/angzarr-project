@@ -46,24 +46,6 @@ message GetComponentReadinessRequest {
   string component = 1;
 }
 
-// ----- ListHeldStreams --------------------------------------------------
-
-// The event receiver whose held streams to list, by its registered name
-// (docs/design/readiness-admin.md §2; decision 14.209).
-message ListHeldStreamsRequest {
-  string component = 1;
-  // AIP-158, as ListComponentReadinessRequest's.
-  int32 page_size = 2;
-  string page_token = 3;
-}
-
-// A page of the receiver's held streams, by aggregate, edition and root.
-message ListHeldStreamsResponse {
-  repeated io.angzarr.v1.HeldStream held = 1;
-  // AIP-158: empty on the last page.
-  string next_page_token = 2;
-}
-
 // ----- WatchComponentReadiness ------------------------------------------
 
 // The component to watch, by its registered name; empty watches every
@@ -146,15 +128,11 @@ enum CatchUpOutcome {
   CATCH_UP_OUTCOME_CAUGHT_UP = 1;
   // Nothing was owed: the receiver was level with the stream's head.
   CATCH_UP_OUTCOME_LEVEL = 2;
-  // Stopped at a failure and the stream is held at it: a retryable failure,
-  // a stream parked under the failure setting's PARK, or a sequence the
-  // store lacks. The receiver's other streams go on.
-  CATCH_UP_OUTCOME_HELD = 3;
-  // The receiver is halted, by a failure in this catch-up or before it;
-  // nothing more is handed and the call ends after this answer.
-  CATCH_UP_OUTCOME_HALTED = 4;
-  // An operator suspended the receiver at this stream: nothing was handed.
-  CATCH_UP_OUTCOME_SUSPENDED = 5;
+  // An event failed, and the position stays before it. The receiver's other
+  // streams go on.
+  CATCH_UP_OUTCOME_FAILED = 3;
+  // The receiver is suspended at this stream: nothing was handed.
+  CATCH_UP_OUTCOME_SUSPENDED = 4;
 }
 
 // One stream's catch-up, answered once that stream's catch-up ends.
@@ -166,9 +144,7 @@ message StreamCatchUp {
   // Its position when it ended.
   io.angzarr.v1.Sequence position = 3;
   CatchUpOutcome outcome = 4;
-  // Letters written during the catch-up, by a failure that parked the
-  // stream or halted the receiver, or for a message given up at the host's
-  // time limit.
+  // Dead letters written, or counted once more, during the catch-up.
   uint32 dead_lettered = 5;
   // Progress: this answer is the done-th of total, the streams the
   // catch-up found behind when it started (1 of 1 for a named stream).
@@ -187,12 +163,6 @@ service ReadinessAdminService {
   // One component's readiness (AIP-131: the resource itself).
   rpc GetComponentReadiness(GetComponentReadinessRequest) returns (io.angzarr.v1.ComponentReadiness) {
     option (google.api.http) = {get: "/v1/admin/readiness/{component}"};
-  }
-
-  // Every held stream of one event receiver, paginated: its readiness
-  // holds their count and a sample (docs/design/readiness-admin.md §2).
-  rpc ListHeldStreams(ListHeldStreamsRequest) returns (ListHeldStreamsResponse) {
-    option (google.api.http) = {get: "/v1/admin/readiness/{component}/held"};
   }
 
   // grpc.health.v1.Health/Watch's semantics: each watched component's

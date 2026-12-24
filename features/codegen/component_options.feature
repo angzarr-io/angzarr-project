@@ -609,10 +609,10 @@ Feature: Component declarations - lint warnings and errors
     And nothing is recorded on any stream of "inventory"
 
     Examples:
-      | type               | sender                                              | refused                                                                                                            |
-      | string             | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                 |
-      | io.angzarr.v1.UUID | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                 |
-      | string             | a policy "OrderToInventory", answering OrderPlaced, | that is the policy's error, under reason ANGZARR_REASON_ROOT_FIELD_EMPTY, and a letter holds the OrderPlaced event |
+      | type               | sender                                              | refused                                                                                                                 |
+      | string             | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                      |
+      | io.angzarr.v1.UUID | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                      |
+      | string             | a policy "OrderToInventory", answering OrderPlaced, | that is the policy's error, under reason ANGZARR_REASON_ROOT_FIELD_EMPTY, and a dead letter holds the OrderPlaced event |
 
   @root_field
   @C-2146

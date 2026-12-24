@@ -54,11 +54,11 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
 
     Examples:
-      | what stopped it                                                                    | it comes back                                        | messages                                        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                          | the order's "OrderPlaced" is delivered again         | "ReserveStock" and then "ShipmentBooked"        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                          | the order's "OrderPlaced" is delivered again         | "ShipmentBooked" and then "ReserveStock"        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                          | the order's "OrderPlaced" is delivered again         | "ShipmentBooked" alone, all that it still finds |
-      | shipping could not be reached, so "ShipmentBooked" left a letter after a few tries | shipping can be reached, and the letter is replayed  | "ReserveStock" and then "ShipmentBooked"        |
+      | what stopped it                                                                  | it comes back                                            | messages                                        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                        | the order's "OrderPlaced" is delivered again             | "ReserveStock" and then "ShipmentBooked"        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                        | the order's "OrderPlaced" is delivered again             | "ShipmentBooked" and then "ReserveStock"        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                        | the order's "OrderPlaced" is delivered again             | "ShipmentBooked" alone, all that it still finds |
+      | shipping could not be reached, so the event left a dead letter after a few tries | shipping can be reached, and the dead letter is put back | "ReserveStock" and then "ShipmentBooked"        |
 
   @reactor_delivery
   @C-1291
@@ -71,11 +71,11 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And <what follows>
 
     Examples:
-      | verdict                                                                                     | what follows                                                                                                                                                                                     |
-      | every verdict of "ShipmentBooker" fails INTERNAL                                            | the trigger is dead-lettered and alerted                                                                                                                                                         |
-      | "ShipmentBooker" answers its verdict unset                                                  | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                                                                   |
-      | "ShipmentBooker" answers DELIVER with an entry, which only its effect may answer            | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                                                                   |
-      | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE       | the trigger is dead-lettered after a few tries, and alerted, and once the carrier can be reached and the letter is replayed the booking is made once                                                    |
+      | verdict                                                                               | what follows                                                                                                                                              |
+      | every verdict of "ShipmentBooker" fails INTERNAL                                      | the trigger is dead-lettered and alerted                                                                                                                  |
+      | "ShipmentBooker" answers its verdict unset                                            | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
+      | "ShipmentBooker" answers DELIVER with an entry, which only its effect may answer      | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
+      | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE | the trigger is dead-lettered after a few tries, and alerted, and once the carrier can be reached and the dead letter is put back the booking is made once |
 
   @reactor_delivery
   @C-1294
@@ -89,16 +89,16 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @reactor_delivery
   @C-1463
-  Scenario: A letter of a reactor is replayed on its current entry, its verdict first
-    # The outside system has moved on since the letter.
+  Scenario: A dead letter of a reactor is put back on its current entry, its verdict first
+    # The outside system has moved on since the dead letter.
     Given "ShipmentBooker" keeps an entry for each order: the carriers it has booked for it
     And "ShipmentBooker" failed on an event of the order, which was dead-lettered
     And "ShipmentBooker" handled the events before it, and none after, its entry naming carrier "Heron"
-    When the operator replays the letter
+    When the operator puts back the dead letter
     Then "ShipmentBooker" is asked for its verdict on it with the entry naming carrier "Heron", and answers DELIVER
     And its effect runs, and the entry it returns is its entry for the order
     And its position on the order passes the event
-    And the letter is flagged as processed
+    And the dead letter has left the DLQ
 
   @HANDLER-ENTRY-001
   Rule: With each event, a projector or a reactor is given what it last kept for that one stream; a read model across several streams, of one aggregate or more, is the projector's own to keep
@@ -216,7 +216,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And "OrderSummary" is not handed "OrderAmended", and its position on the order stays past sequence 3
     When its business code is fixed, and the order records "OrderShipped" at sequence 5
     Then "OrderSummary" is handed the events at sequences 0 to 3 again, and then "OrderAmended" and "OrderShipped"
-    And the letter is flagged as processed
+    And the dead letter has left the DLQ
 
   @entry
   @C-1439

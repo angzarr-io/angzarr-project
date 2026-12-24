@@ -60,7 +60,7 @@ option ruby_package = "Angzarr::Examples";
 //
 // AN INVALID ID. A request_id that is not 16 bytes names no stream.
 // policy-table-buy-in's answer to its SeatHeld is then refused, the event
-// leaves a letter, and the seat stays held until an operator acts. The example
+// leaves a dead letter, and the seat stays held until an operator acts. The example
 // leaves it so.
 //
 // The buy-in cannot refuse a fact. One that arrives in the wrong phase, or for

@@ -1,4 +1,4 @@
-Feature: Handler failure - an event handler's failure leaves a letter
+Feature: Handler failure - an event handler's failure leaves a dead letter
   Only the runtime answers INVALID_ARGUMENT and ABORTED: a component's own
   is its error. See docs/design/bus-interface.md §6, policies.md §4 and §5,
   and command-handling.md §3.
@@ -35,11 +35,11 @@ Feature: Handler failure - an event handler's failure leaves a letter
   @C-1456
   Scenario: A write the store refuses for its size is the component's error, not retried
     # Decision 14.189: the same bytes are refused every time, so a retry
-    # would only delay the letter.
+    # would only delay the dead letter.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose step writes more than the store takes
     When order "order-1" records OrderPlaced
     Then the policy is handed the OrderPlaced event once, and nothing of its step is saved
-    And the OrderPlaced event is dead-lettered as rejected_events with reason ANGZARR_REASON_WRITE_TOO_LARGE, and an alert is raised
+    And the OrderPlaced event is dead-lettered with reason ANGZARR_REASON_WRITE_TOO_LARGE, and an alert is raised
     And the runtime reports its store writable
 
   @handler_failure @runtime_statuses
@@ -50,7 +50,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregate "order", whose business code answers <status> with its own key VIEW_REJECTED
     When an OrderCreated event for "order-1" is delivered to the projector
     Then the handler is attempted once
-    And the dead letter's why is the reason arm, code ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, arg cause VIEW_REJECTED and arg cause.status "<status>"
+    And the reason of the dead letter is VIEW_REJECTED
 
     Examples:
       | status           |
@@ -62,8 +62,8 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
     Order matters more than progress. How many streams are too many:
     BUS-STUCK-006. The handler's place stays before the failed event, so whatever
-    makes the bus look at the stream again, a new event, a replay, a
-    catch-up, brings that event first. Nobody can have the handler pass over
+    makes the bus look at the stream again, a new event, a dead letter put
+    back, a catch-up, brings that event first. Nobody can have the handler pass over
     it: logic that copes with the event, or an upcaster, does that for every
     stream at once. The event itself is never deleted, but with its whole
     stream: the handler is then given the
@@ -75,37 +75,33 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregate "order" whose business code fails INTERNAL on the OrderPlaced event of order "order-1"
     When order "order-1" records OrderPlaced, order "order-2" records OrderPlaced, and order "order-1" then records OrderConfirmed
     Then "OrderSummary" is handed the OrderPlaced event of order "order-1" again for OrderConfirmed, and never OrderConfirmed
-    And exactly one dead letter holds that event, as rejected_events, its source_component "OrderSummary", counted twice, an alert raised each time
+    And exactly one dead letter holds that event, naming "OrderSummary" and counting two failures, an alert raised each time
     And "OrderSummary" projects the OrderPlaced event of order "order-2"
 
   @handler_failure
   @C-1159
   Scenario Outline: Whatever has the stream looked at again, the failed event comes first and the later ones follow
-    Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its letter kept
+    Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And order "order-1" recorded OrderConfirmed after it
     And "OrderSummary"'s business code was fixed
     When <cause>
     Then "OrderSummary" projects <events> of order "order-1", in that order, each once
-    And the letter is flagged as processed, and stays until it is deleted
+    And the dead letter has left the DLQ, nobody having removed it
 
     Examples:
       | cause                                                      | events                                       |
-      | the letter is replayed                                     | OrderPlaced and OrderConfirmed               |
+      | the dead letter is put back                                | OrderPlaced and OrderConfirmed               |
       | the operator asks for "OrderSummary" to be caught up on it | OrderPlaced and OrderConfirmed               |
       | order "order-1" records OrderShipped                       | OrderPlaced, OrderConfirmed and OrderShipped |
 
   @handler_failure
   @C-1160
-  Scenario Outline: Nothing an operator does moves the handler past an event it has not handled
-    Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its letter kept
+  Scenario: A dead letter put back that fails again moves the handler past nothing
+    Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And order "order-1" recorded OrderConfirmed after it
-    When <operator action>
-    Then <outcome>
-
-    Examples:
-      | operator action                                        | outcome                                                                                                    |
-      | the operator asks to delete the letter                 | that is refused, the letter stays, and "OrderSummary" is handed nothing                                     |
-      | the letter is replayed, and "OrderSummary" fails again | the letter counts one failure more, an alert is raised, and OrderConfirmed is not handed to "OrderSummary" |
+    When the dead letter is put back, and "OrderSummary" fails again
+    Then the dead letter stays, counting one failure more, and an alert is raised
+    And OrderConfirmed is not handed to "OrderSummary"
 
   @catch_up @remote_source
   @C-1519
@@ -114,11 +110,11 @@ Feature: Handler failure - an event handler's failure leaves a letter
     And an event of order "order-1" cannot be upcast where it is held
     When that event is committed, and then an event of order "order-2"
     Then "OrderArchive" is handed the event of order "order-2"
-    And its letter names that event of order "order-1", and no later event of that order is handed to it
+    And its dead letter names that event of order "order-1", and no later event of that order is handed to it
     And its connection to the coordinator was not dropped
 
   @BUS-STUCK-002
-  Rule: A permanent failure leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
+  Rule: A permanent failure puts the event on the DLQ at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such dead letters put back by age, but the stream's next event, or an operator, has the failed event given first
 
     A short outage ends within the few tries. Repeating a permanent failure repeats its
     harm, for nothing. Waiting longer would need saved work and a schedule;
@@ -126,7 +122,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     own failure and for that of the target of a message it sent. An
     exception that nobody caught is a crash. A call that hangs in the
     application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
-    is a permanent failure. If the logic ends the whole process, no letter
+    is a permanent failure. If the logic ends the whole process, no dead letter
     can be saved, and the next start brings the event again: C-1715.
     A target stream that is over gives an answer, not a failure:
     BUS-ORDER-003.
@@ -137,10 +133,10 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregate "order", set to three tries, that <fault> each time it is handed an event of order "order-1"
     When order "order-1" and order "order-2" each record OrderPlaced
     Then "OrderSummary" is handed the event of order "order-1" three times in quick succession, each failed try logged, and then no more
-    And one dead letter holds that event with the cause, and an alert is raised once
+    And one dead letter holds that event with the reason, counting three failures, and an alert is raised once
     And meanwhile "OrderSummary" projects the OrderPlaced event of order "order-2"
     When it can answer, and order "order-1" records OrderConfirmed
-    Then it projects OrderPlaced and then OrderConfirmed of order "order-1", each once, and the letter is flagged as processed
+    Then it projects OrderPlaced and then OrderConfirmed of order "order-1", each once, and the dead letter has left the DLQ
 
     Examples:
       | fault                                                        |
@@ -153,7 +149,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
   Scenario: An event whose logic ends the whole process is met again at every start, until a corrected release
     Given a projector "OrderSummary" of aggregate "order", in the application's own process, whose logic ends that process at the OrderPlaced event of order "order-1"
     When order "order-1" records OrderPlaced, and the application is started again each time it ends
-    Then each start hands "OrderSummary" that event, with no later event needed, and no letter is written
+    Then each start hands "OrderSummary" that event, with no later event needed, and no dead letter is written
     When a corrected release is started
     Then "OrderSummary" projects OrderPlaced, once
 
@@ -163,28 +159,28 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a projector "OrderSummary" of aggregate "order", in the application's own process, whose call for the OrderPlaced event of order "order-1" runs on past its deadline
     Then a dead letter says so at once, an alert is raised, and "OrderSummary" is not called a second time
     When order "order-1" records OrderConfirmed while that call runs
-    Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
+    Then "OrderSummary" is handed nothing of order "order-1", and the dead letter is as it was
     And meanwhile it projects the events of other orders
     When that call has ended, and order "order-1" records OrderShipped
     Then "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped of it, in that order
 
   @handler_failure
   @C-1166
-  Scenario Outline: A message its target cannot take now is sent again a few times, and then leaves a letter
+  Scenario Outline: A message its target cannot take now is sent again a few times, and then leaves a dead letter
     Given <handler> of "order", set to three tries, answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
     And <target>
     When order "order-1" records OrderPlaced
     Then the <message> is sent three times under the same id, and the handler's business code is asked nothing meanwhile, neither for a verdict nor through its refusal callback
-    And one dead letter of the handler names "inventory", and an alert is raised once
+    And one dead letter of the handler holds the OrderPlaced event, with <reason>, and an alert is raised once
     And its position does not pass the OrderPlaced event, and when order "order-2" records OrderShipped, "shipping" handles the command that answers it
-    And once <mended> and the letter is replayed, "inventory" "inv-7" records it once, its position is past the OrderPlaced event, and the letter is flagged as processed
+    And once <mended> and the dead letter is put back, "inventory" "inv-7" records it once, its position is past the OrderPlaced event, and the dead letter has left the DLQ
 
     Examples:
-      | handler                       | message                     | target                                                                           | mended        |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached                                 | it is reached |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached                                 | it is reached |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached                                 | it is reached |
-      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | a write lands |
+      | handler                       | message                     | target                                                                           | reason                             | mended        |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
+      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED | a write lands |
 
   @handler_failure
   @C-1165
@@ -192,62 +188,62 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Given a policy "OrderToInventory" translating from "order" to "inventory"
     And <failure> on the OrderPlaced event of order "order-1"
     When "OrderToInventory" is handed that event
-    Then exactly one dead letter holds the OrderPlaced event, its reason <reason>, its retry_count 0, and an alert is raised once
+    Then exactly one dead letter holds the OrderPlaced event, its reason <reason>, counting one failure, and an alert is raised once
     And "OrderToInventory"'s business code is asked for the event <times>
 
     Examples:
-      | failure                                                            | reason                                                                | times    |
-      | the payload does not decode, in the store's own copy either,       | ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event"              | not once |
-      | its business code fails INTERNAL with its own code LEDGER_MISMATCH | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR with arg cause LEDGER_MISMATCH | once     |
-      | its business code fails UNKNOWN, giving no cause,                  | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR                                | once     |
+      | failure                                                            | reason                                                   | times    |
+      | the payload does not decode, in the store's own copy either,       | ANGZARR_REASON_PAYLOAD_UNDECODABLE with arg kind "event" | not once |
+      | its business code fails INTERNAL with its own code LEDGER_MISMATCH | LEDGER_MISMATCH                                          | once     |
+      | its business code fails UNKNOWN, giving no cause,                  | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR                   | once     |
 
   @handler_failure
   @C-1526
-  Scenario Outline: A message whose target fails permanently leaves a letter at once
+  Scenario Outline: A message whose target fails permanently leaves a dead letter at once
     Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a <message>
     And "inventory" <error>
     When order "order-1" records OrderPlaced
-    Then the <message> is not sent again, one dead letter of "OrderToInventory" holds it as <kept as>, and an alert is raised once
-    And the letter names aggregate "inventory", and the position of "OrderToInventory" does not pass the event
-    When "inventory"'s business code is fixed, the event is <cleared>, and order "order-1" records OrderConfirmed
-    Then the <message> is applied <times>, and "OrderToInventory" is handed OrderConfirmed
+    Then the <message> is not sent again, one dead letter of "OrderToInventory" holds the OrderPlaced event with the target's own reason, and an alert is raised once
+    And the position of "OrderToInventory" does not pass the event
+    When "inventory"'s business code is fixed, the dead letter is put back, and order "order-1" records OrderConfirmed
+    Then the <message> is applied once, and "OrderToInventory" is handed OrderConfirmed
 
     Examples:
-      | message                     | error                                                                                               | kept as                         | cleared  | times |
-      | ReserveStock command        | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed | once  |
-      | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed | once  |
-      | ReserveStock command        | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | replayed | once  |
-      | ReserveStock command        | answers every ReserveStock command with more than its store takes                                   | rejected_command                | replayed | once  |
+      | message                     | error                                                                                               |
+      | ReserveStock command        | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        |
+      | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | ReserveStock command        | answers every ReserveStock command with an event its emits does not list                            |
+      | ReserveStock command        | answers every ReserveStock command with more than its store takes                                   |
 
   @BUS-STUCK-005
-  Rule: If its platform sets an age, the letter of a failure that can pass is put back by itself once its last failure is that old, again and again until its event is handled or its message taken; the letter of a permanent failure never is
+  Rule: If its platform sets an age, the dead letter of a failure that can pass is put back by itself once its last failure is that old, again and again until it is handled; that of a permanent failure never is
 
     A quiet stream then mends without an operator; an alarm whose target was
-    away is not left to one. The letter takes the ordinary way back, as when
-    an operator replays it. It is off unless the platform sets an age, for after a
-    long outage many letters come back together.
+    away is not left to one. The dead letter takes the ordinary way back, as when
+    an operator puts it back. It is off unless the platform sets an age, for after a
+    long outage many dead letters come back together.
 
   @handler_failure
   @C-1547
-  Scenario Outline: A letter is put back by itself once it is as old as its platform allows, unless a permanent failure left it
+  Scenario Outline: A dead letter is put back by itself once it is as old as its platform allows, unless a permanent failure left it
     Given a projector "OrderSummary" of aggregate "order", its platform having failures that can pass put back after an hour
-    And "OrderSummary" <failure> on the OrderPlaced event of order "order-1", which left a letter, and can handle it now
+    And "OrderSummary" <failure> on the OrderPlaced event of order "order-1", which left a dead letter, and can handle it now
     When an hour has passed since that failure, and order "order-1" records nothing more
     Then <outcome>
 
     Examples:
-      | failure              | outcome                                                                          |
-      | answered UNAVAILABLE | "OrderSummary" projects OrderPlaced, and the letter is flagged as processed      |
-      | failed INTERNAL      | "OrderSummary" is handed nothing of order "order-1", and the letter is as it was |
+      | failure              | outcome                                                                               |
+      | answered UNAVAILABLE | "OrderSummary" projects OrderPlaced, and the dead letter has left the DLQ             |
+      | failed INTERNAL      | "OrderSummary" is handed nothing of order "order-1", and the dead letter is as it was |
 
   @handler_failure
   @C-1725
-  Scenario Outline: A letter is put back again and again, each time that long after its last failure
+  Scenario Outline: A dead letter is put back again and again, each time that long after its last failure
     Given a handler of "order", its platform having failures that can pass put back after an hour
-    And <failed> at 10:00, and left a letter
-    When the letter is put back at 11:00 and that fails again at 11:05
+    And <failed> at 10:00, and left a dead letter
+    When the dead letter is put back at 11:00 and that fails again at 11:05
     Then it is not put back before 12:05, and then it is
-    And if that succeeds, the letter is flagged as processed and is not put back any more
+    And if that succeeds, the dead letter has left the DLQ and is not put back any more
 
     Examples:
       | failed                                                                                      |
@@ -257,7 +253,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
   @BUS-STUCK-006
   Rule: While permanent failures or crashes have a handler stopped on 128 streams at once, or on the number its platform sets, the whole handler is suspended and an operator is alerted; a failure that the logic itself calls passing, an outage, and a call that ran out of time do not count, other handlers go on, and only an operator resumes it
 
-    One bad release would otherwise leave a letter for every stream, or
+    One bad release would otherwise leave a dead letter for every stream, or
     repeat a wrong act without end. After an outage nobody is needed. The
     suspension is like an operator's (BUS-STUCK-004). It does not matter
     whether the handler or the target of its message failed. A stream counts until
@@ -297,12 +293,12 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Then "OrderSummary" is not suspended, and is handed the events of further orders as soon as it can be reached
 
     Examples:
-      | what happens                                                                                        |
-      | "OrderSummary" answers UNAVAILABLE for an event                                                     |
-      | "OrderSummary", in a process of its own, cannot be reached for an event                             |
-      | "OrderSummary", in a process of its own, does not answer before its deadline for an event           |
-      | one of the two letters is replayed and handled, and "OrderSummary" then fails INTERNAL on an event  |
-      | one of the two orders is deleted, and "OrderSummary" then fails INTERNAL on an event                |
+      | what happens                                                                                            |
+      | "OrderSummary" answers UNAVAILABLE for an event                                                         |
+      | "OrderSummary", in a process of its own, cannot be reached for an event                                 |
+      | "OrderSummary", in a process of its own, does not answer before its deadline for an event               |
+      | one of the two dead letters is put back and handled, and "OrderSummary" then fails INTERNAL on an event |
+      | one of the two orders is deleted, and "OrderSummary" then fails INTERNAL on an event                    |
 
   @handler_failure
   @C-1718
@@ -315,6 +311,6 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Then it is handed the 128 failed events first, and <outcome>
 
     Examples:
-      | release                                    | outcome                                                                                        |
-      | a corrected release runs                   | projects each, the letters are flagged as processed, and it then projects that of "order-900" |
-      | the release that fails on them still runs  | is suspended again, with an alert, each letter counting one failure more                      |
+      | release                                   | outcome                                                                                     |
+      | a corrected release runs                  | projects each, the dead letters have left the DLQ, and it then projects that of "order-900" |
+      | the release that fails on them still runs | is suspended again, with an alert, each dead letter counting one failure more               |

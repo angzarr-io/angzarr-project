@@ -37,11 +37,11 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     # One front authorizes every operator, and the answer is the
     # component's own, so it reads the same as in every runtime.
     Given "OrderSummary" is registered with the admin application
-    And "OrderSummary" failed on an event, which was dead-lettered
+    And "OrderSummary" is suspended at order "order-1"
     And an operator allowed to read readiness
     When the operator asks the admin application for the readiness of "OrderSummary"
     Then the call reaches the coordinator of "OrderSummary" under the admin application's identity, without the operator's credential
-    And the operator is answered "OrderSummary" degraded with 1 unreplayed letter, as its coordinator answered
+    And the operator is answered that "OrderSummary" is suspended at order "order-1", as its coordinator answered
 
   @admin_app
   @C-1225
@@ -51,14 +51,14 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     Given "OrderSummary" is registered with the admin application
     And "OrderSummary" failed on an event, which was dead-lettered
     And an operator <who>
-    When the operator asks the admin application to replay the letter of "OrderSummary"
+    When the operator asks the admin application to put back the dead letter of "OrderSummary"
     Then the call fails <status> with no reason key
-    And nothing is forwarded to "OrderSummary", and the letter has no replay
+    And nothing is forwarded to "OrderSummary", and the dead letter is as it was
 
     Examples:
-      | who                                        | status            |
-      | with no valid credential                   | UNAUTHENTICATED   |
-      | allowed to read dead letters, not replay   | PERMISSION_DENIED |
+      | who                                      | status            |
+      | with no valid credential                 | UNAUTHENTICATED   |
+      | allowed to list the DLQ, not to put back | PERMISSION_DENIED |
 
   @admin_app
   @C-1226
@@ -92,14 +92,13 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
 
   @admin_embedded
   @C-1229
-  Scenario: The platform replays a handler's dead letter through the internal admin API
-    # Its letters must be replayable in process, or the stream they park is
-    # held for good.
+  Scenario: The platform puts a handler's dead letter back in process
+    # Otherwise a stream that stays quiet would wait for good.
     Given an embedded application with a projector "OrderSummary"
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered and its stream parked
-    When the platform replays the letter in process, after mending the cause
-    Then the event is handed to "OrderSummary" as any event is, and the replay is recorded applied
-    And "OrderSummary" reports no condition, with 0 unreplayed letters
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered
+    When the platform puts the dead letter back in process, after mending the cause
+    Then the event is handed to "OrderSummary" as any event is, and the platform is told that it was handled
+    And the dead letter has left the DLQ
 
   @admin_purge_reach
   @C-1473

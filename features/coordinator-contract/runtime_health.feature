@@ -30,7 +30,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   Scenario: A stuck handler never drains the runtime
     # One handler in trouble must not stop every command (decision 14.164).
     Given a projector "OrderSummary" of aggregate "order"
-    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000b1", which was dead-lettered and its stream parked
+    And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-0000000000b1", which was dead-lettered
     When a command for aggregate "order" is sent
     Then the command is answered
     And the runtime's readiness is serving
@@ -64,7 +64,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
     A stop must end on time, however many streams are left, and must not
     leave work that nobody knows of. Work cut off is an interruption, not a
-    failure: it leaves no letter and is done again at the next start. The
+    failure: it leaves no dead letter and is done again at the next start. The
     streams left are saved already: BUS-RUN-005.
 
   @C-1504
@@ -73,7 +73,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds
-    And the platform is told, for each order left, from which event, with a warning, and no letter is written and no alert is raised
+    And the platform is told, for each order left, from which event, with a warning, and no dead letter is written and no alert is raised
     When the runtime starts again
     Then "OrderSummary" is handed the events that were left, those cut off among them, each order's in sequence, with no later event needed
     And it is not handed again an event it had handled

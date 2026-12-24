@@ -19,7 +19,7 @@ Feature: Moving a store by export and import
       | three events of order "order-1", the first in the format of an earlier release                                 | order "order-1" holds the same three, each at its sequence, with its content, cause and time, and in the format it was written in |
       | a snapshot of order "order-1" at sequence 2, its last event                                                    | the next command to order "order-1" is decided on that snapshot, and no event is read                                             |
       | the position of the reactor "ShipmentBooker" past sequence 3 of order "order-1", and its entry for that order  | "ShipmentBooker" is handed the event at sequence 4 as the next one, with that entry                                               |
-      | a letter of the projector "OrderSummary"                                                                       | the letter is listed under the same id, with the same event, causes and number of failures                                        |
+      | a dead letter of the projector "OrderSummary"                                                                  | the dead letter is listed under the same id, with the same event, causes and number of failures                                   |
       | an event of order "order-1" that the projector "OrderSummary" had still to handle                              | "OrderSummary" is handed that event, with no later event needed                                                                   |
       | an operator's suspension of the projector "OrderSummary" on order "order-1", and an event recorded there since | "OrderSummary" is still suspended on order "order-1", and is not handed that event                                                |
       | the alias "orders", standing for the projector "OrderSummary2"                                                 | whoever looks up "orders" is answered by "OrderSummary2"                                                                          |
@@ -39,9 +39,9 @@ Feature: Moving a store by export and import
     And the store is as it was
 
     Examples:
-      | state                             |
-      | is saved but not yet sent         |
-      | failed for good and left a letter |
+      | state                                  |
+      | is saved but not yet sent              |
+      | failed for good and left a dead letter |
 
   @C-1816
   Scenario Outline: An import that cannot give the whole store changes nothing

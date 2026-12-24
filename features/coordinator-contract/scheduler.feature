@@ -108,7 +108,7 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
     Given the alarm "pay" of order "order-1" is set for 10:15
     And a policy "PaymentDeadline" from "order" answers OrderPaid with a cancel that names no alarm
     When order "order-1" records OrderPaid
-    Then "PaymentDeadline" has a letter for that event, and an alert is raised
+    Then "PaymentDeadline" has a dead letter for that event, and an alert is raised
     And "pay" still fires at 10:15
 
   @SCHED-FIRE-001

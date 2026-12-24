@@ -61,11 +61,11 @@ Feature: What a handler sends, and what angzarr adds to it
     Then <outcome>
 
     Examples:
-      | knowledge                                                                            | aggregate                              | outcome                                                                                                                                                                                                      |
-      | of which its process has no declaration                                              | "billing", which declares IssueInvoice | "billing" "bill-1" handles IssueInvoice                                                                                                                                                                      |
-      | of which its process has no declaration                                              | "audit", which does not                | "audit"'s coordinator refuses it as a command it does not take, and "OrderToBilling"'s position does not pass the OrderPlaced event                                                                          |
-      | of which its process has no declaration                                              | unset                                  | nothing is sent, and the OrderPlaced event is dead-lettered as rejected_events with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming command_type IssueInvoice, its retry_count 0, and an alert is raised       |
-      | declared a command of "billing", an aggregate no coordinator known to this one holds | "billing"                              | nothing is sent, and the OrderPlaced event is dead-lettered as rejected_events with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming aggregate "billing" and command_type IssueInvoice, its retry_count 0, and an alert is raised |
+      | knowledge                                                                            | aggregate                              | outcome                                                                                                                                                                                                     |
+      | of which its process has no declaration                                              | "billing", which declares IssueInvoice | "billing" "bill-1" handles IssueInvoice                                                                                                                                                                     |
+      | of which its process has no declaration                                              | "audit", which does not                | "audit"'s coordinator refuses it as a command it does not take, and "OrderToBilling"'s position does not pass the OrderPlaced event                                                                         |
+      | of which its process has no declaration                                              | unset                                  | nothing is sent, and the OrderPlaced event is dead-lettered with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming command_type IssueInvoice, and an alert is raised                         |
+      | declared a command of "billing", an aggregate no coordinator known to this one holds | "billing"                              | nothing is sent, and the OrderPlaced event is dead-lettered with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming aggregate "billing" and command_type IssueInvoice, and an alert is raised |
 
   @policy_addressing
   @C-0993
@@ -77,7 +77,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And nothing is dead-lettered for the chain's depth
 
   @HANDLER-SEND-002
-  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's error, and leaves a letter at once
+  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's error, and leaves a dead letter at once
 
     Sending it again changes nothing. It is not a refusal, which is an
     answer to a message that was understood. The whole answer is checked
@@ -92,17 +92,17 @@ Feature: What a handler sends, and what angzarr adds to it
     And its business code answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", and with <fault>
     When order "order-1" records OrderPlaced
     Then nothing of the answer is sent or recorded, the ReserveStock commands included
-    And a dead letter holds the OrderPlaced event as rejected_events, <why>, its retry_count 0, and an alert is raised
+    And a dead letter holds the OrderPlaced event, <why>, and an alert is raised
     And the handler's position on order "order-1" does not pass the OrderPlaced event
 
     Examples:
-      | handler                                                             | fault                                                                      | why                                                                                                            |
-      | a policy "OrderToInventory"                                         | a ReleaseStock command, which its sends does not list                      | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and output_type ReleaseStock     |
-      | a reactor "ShipmentBooker", which finds the effect already done,    | an InvoiceIssued fact, which its sends does not list                       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker" and output_type InvoiceIssued      |
-      | a reactor "ShipmentBooker", which finds the effect already done,    | a delete of order "order-2", without declaring that it sends deletes       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker"                                    |
-      | a policy "OrderToInventory"                                         | a fact with no payload                                                     | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type         |
-      | a policy "OrderToInventory"                                         | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock      |
-      | a policy "OrderToInventory"                                         | a RecordStockHoldRequest fact that states an expected sequence             | the letter naming the fault                                                                                    |
+      | handler                                                          | fault                                                                | why                                                                                                        |
+      | a policy "OrderToInventory"                                      | a ReleaseStock command, which its sends does not list                | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and output_type ReleaseStock |
+      | a reactor "ShipmentBooker", which finds the effect already done, | an InvoiceIssued fact, which its sends does not list                 | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker" and output_type InvoiceIssued  |
+      | a reactor "ShipmentBooker", which finds the effect already done, | a delete of order "order-2", without declaring that it sends deletes | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker"                                |
+      | a policy "OrderToInventory"                                      | a fact with no payload                                               | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type     |
+      | a policy "OrderToInventory"                                      | a second ReserveStock command, which names no root                   | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock  |
+      | a policy "OrderToInventory"                                      | a RecordStockHoldRequest fact that states an expected sequence       | the dead letter naming the fault                                                                           |
 
   @policy_facts
   @C-1167
@@ -111,7 +111,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And "inventory" "inv-8" takes its command, and the other message is answered <rejection>
     When order "order-1" records OrderPlaced
     Then that message is not sent again, nothing is recorded in "inventory" "inv-7", and the refusal callback of "OrderToInventory" is not called
-    And one dead letter holds the OrderPlaced event as rejected_events with the target's reason, none holds the message, and an alert is raised
+    And one dead letter holds the OrderPlaced event with the target's reason, and an alert is raised
     And the position of "OrderToInventory" does not pass the OrderPlaced event, and what "inventory" "inv-8" recorded stands
 
     Examples:
@@ -149,8 +149,8 @@ Feature: What a handler sends, and what angzarr adds to it
     Given the application is a delete build
     And a policy "CustomerClosure", which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of that same customer and a CloseAccount command for "billing", which cannot be reached
     When customer "cust-1" records "ContractExpired"
-    Then customer "cust-1" keeps its events, and a letter holds CloseAccount
-    And once "billing" can be reached and the letter is replayed, "billing" handles CloseAccount, and then customer "cust-1" is deleted
+    Then customer "cust-1" keeps its events, and a dead letter holds the "ContractExpired" event
+    And once "billing" can be reached and the dead letter is put back, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
 
   @purge_meta_event
   @C-1349

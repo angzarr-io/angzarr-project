@@ -14,8 +14,9 @@ Feature: When an event counts as handled, for the messages a policy answers
 
     Otherwise a later event's message could arrive before an earlier one's. A
     stream that was deleted or ended can never accept, so its answer is final:
-    a command to it leaves a letter that holds nothing up, and a fact is
-    logged and passed over. A delete goes last and waits for nothing, so once
+    a command to it raises an alert, a fact to it is only logged, and the
+    event counts as handled. So nothing is left that could still be handled,
+    and nothing goes on the DLQ. A delete goes last and waits for nothing, so once
     it is saved, no crash loses it (HANDLER-DELETE-002).
 
   @policy_facts @order
@@ -37,11 +38,11 @@ Feature: When an event counts as handled, for the messages a policy answers
     And "OrderToInventory" is handed the OrderConfirmed event
 
     Examples:
-      | ended   | message              | outcome                                                                                       |
-      | ended   | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_ENDED, and an alert is raised  |
-      | ended   | OrderShipped fact    | the fact is logged and passed over, and nothing is dead-lettered                                  |
-      | deleted | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
-      | deleted | OrderShipped fact    | the fact is logged and passed over, and nothing is dead-lettered                                  |
+      | ended   | message              | outcome                                                                                                                        |
+      | ended   | ReserveStock command | an alert is raised that names ReserveStock and "inv-7", with reason ANGZARR_REASON_STREAM_ENDED, and nothing is dead-lettered  |
+      | ended   | OrderShipped fact    | the fact is only logged, and nothing is dead-lettered                                                                          |
+      | deleted | ReserveStock command | an alert is raised that names ReserveStock and "inv-7", with reason ANGZARR_REASON_STREAM_PURGED, and nothing is dead-lettered |
+      | deleted | OrderShipped fact    | the fact is only logged, and nothing is dead-lettered                                                                          |
 
   @policy_refusal
   @C-1488
@@ -50,7 +51,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     And "inventory" "inv-7" refuses ReserveStock, and "order" "order-1" cannot be reached for the fact
     When order "order-1" records OrderPlaced
     Then "OrderToInventory"'s position does not pass the OrderPlaced event
-    And once "order" "order-1" can be reached and the letter is replayed, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
+    And once "order" "order-1" can be reached and the dead letter is put back, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
 
   @policy_facts
   @C-1726
@@ -59,7 +60,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
     When order "order-1" records OrderPlaced and then OrderConfirmed
     Then "OrderToInventory" is handed OrderConfirmed, and "inventory" "inv-7" keeps its events
-    And one dead letter holds the delete, and once "inventory" can be reached and the letter is replayed, "inventory" "inv-7" is deleted
+    And one dead letter holds the delete, and once "inventory" can be reached and the dead letter is put back, "inventory" "inv-7" is deleted and the dead letter has left the DLQ
 
   @policy_facts @taken
   @C-1495

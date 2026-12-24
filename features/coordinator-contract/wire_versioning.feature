@@ -47,10 +47,10 @@ Feature: Wire versioning - a package per break, and a store that another release
   @wire-versioning
   @C-0886
   Scenario: Everything in a store of an earlier release can be read
-    Given a store written by an earlier release, noting its format, that holds order "order-1", the position of the projector "OrderSummary" on it, and a letter of "OrderSummary"
+    Given a store written by an earlier release, noting its format, that holds order "order-1", the position of the projector "OrderSummary" on it, and a dead letter of "OrderSummary"
     When this release opens it
     Then each event of order "order-1" reads in the present format, with the sequence, content, cause, correlation, time and version it was recorded with
-    And "OrderSummary" is handed no event that it had handled, and its letter is listed as before
+    And "OrderSummary" is handed no event that it had handled, and its dead letter is listed as before
 
   @wire-versioning
   @C-0887

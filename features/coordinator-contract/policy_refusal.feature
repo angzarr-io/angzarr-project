@@ -44,12 +44,12 @@ Feature: A refused command comes back to the handler that sent it
     And wallet "p-1"'s business code fails on it <how>
     When "buy-in" records BuyInStarted for 500 from wallet "p-1"
     Then "BuyInToWallet"'s refusal callback is not called
-    And the <command> is not sent again and is kept as a dead letter, its reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, and an alert is raised
+    And the <command> is not sent again, a dead letter holds the BuyInStarted event, its reason <reason>, and an alert is raised
 
     Examples:
-      | command   | refusals          | how                                                   |
-      | HoldFunds | InsufficientFunds | with INTERNAL                                         |
-      | CloseHold | no refusal        | with its own key ACCOUNT_CLOSED, meant as a refusal   |
+      | command   | refusals          | how                                                 | reason                                 |
+      | HoldFunds | InsufficientFunds | with INTERNAL                                       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | CloseHold | no refusal        | with its own key ACCOUNT_CLOSED, meant as a refusal | ACCOUNT_CLOSED                         |
 
   @policy_refusal @expected_sequence
   @C-1489
@@ -64,25 +64,25 @@ Feature: A refused command comes back to the handler that sent it
     And <outcome>
 
     Examples:
-      | handler                    | meanwhile                                      | outcome                                                                                                                                                                                                                                                                                       |
-      | a policy "HoldOnDeposit"   | records nothing more                           | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                       |
-      | a reactor "BuyInDesk"      | records nothing more                           | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                       |
-      | a reactor "BuyInDesk"      | records another event before each new HoldFunds reaches it | it is told so of each new HoldFunds, at most as often as the race re-run cap allows, and then one dead letter holds the FundsDeposited event and an alert is raised; and once wallet "p-1" is quiet and the letter is replayed, "BuyInDesk" is handed that event again and wallet "p-1" decides on its HoldFunds            |
+      | handler                  | meanwhile                                                  | outcome                                                                                                                                                                                                                                                                                                               |
+      | a policy "HoldOnDeposit" | records nothing more                                       | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                                               |
+      | a reactor "BuyInDesk"    | records nothing more                                       | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                                               |
+      | a reactor "BuyInDesk"    | records another event before each new HoldFunds reaches it | it is told so of each new HoldFunds, at most as often as the race re-run cap allows, and then one dead letter holds the FundsDeposited event and an alert is raised; and once wallet "p-1" is quiet and the dead letter is put back, "BuyInDesk" is handed that event again and wallet "p-1" decides on its HoldFunds |
 
   @policy_refusal
   @C-1521
-  Scenario Outline: A refusal callback that fails before its event's step is finished leaves a letter of the event
-    # A letter of the refusal alone, once replayed, would pass the event
+  Scenario Outline: A refusal callback that fails before its event's step is finished leaves a dead letter of the event
+    # A dead letter of the refusal alone, once put back, would pass the event
     # without the event's other messages.
     Given <handler> answers an OrderPlaced event with a ReserveStock command and a NotifyWarehouse command
     And the "inventory" aggregate refuses ReserveStock with StockShort, and <handler>'s refusal callback <failure>
     When order "order-1" records OrderPlaced
-    Then the OrderPlaced event is dead-lettered as rejected_events, its source_component <handler>, and an alert is raised
-    And no dead letter holds the refusal, nothing <handler> answered to it is sent or recorded, and <handler>'s position does not pass the OrderPlaced event
-    When <handler>'s refusal callback is mended and the letter is replayed
+    Then the OrderPlaced event is dead-lettered for <handler>, and an alert is raised
+    And nothing <handler> answered to it is sent or recorded, and <handler>'s position does not pass the OrderPlaced event
+    When <handler>'s refusal callback is mended and the dead letter is put back
     Then <handler> handles the OrderPlaced event again, and is handed the refusal of ReserveStock
     And NotifyWarehouse is recorded once at its destination
-    And <handler>'s position passes the OrderPlaced event, and the letter is flagged as processed
+    And <handler>'s position passes the OrderPlaced event, and the dead letter has left the DLQ
 
     Examples:
       | handler                           | failure                                   |

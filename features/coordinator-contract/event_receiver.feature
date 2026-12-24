@@ -7,7 +7,7 @@ Feature: Event receiver - one coordinator for every event handler
   position is never handed again, by a replay either.
 
   See also handler_failure.feature (what a failure leaves) and
-  dlq_admin.feature (replay).
+  dead_letter_queue.feature (putting one back).
 
   Background:
     Given an "inventory" aggregate whose ReserveStock lists the refusal StockShort

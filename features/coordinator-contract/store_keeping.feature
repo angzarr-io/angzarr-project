@@ -35,7 +35,7 @@ Feature: What the store keeps, and what a reader sees of it
       | an operator deletes order "order-2"                                        |
 
   @STORE-KEEP-002
-  Rule: A step's events, position, entry, letters and unsent deletes are saved in one write: all of them, or none; a due snapshot is saved with them, or left out and logged
+  Rule: A step's events, position, entry, dead letters and unsent deletes are saved in one write: all of them, or none; a due snapshot is saved with them, or left out and logged
 
     A half-saved step would lose a message or do something twice, and nobody
     could tell which. A step is the handling of one command or fact, of one
@@ -53,7 +53,7 @@ Feature: What the store keeps, and what a reader sees of it
       | step                                                                                                                                | nothing                                                                       | again                                                                                                                                                        |
       | business logic accepted a client's AddItem command for order "order-1" with two events, a snapshot being due with them              | order "order-1" holds neither event, and its snapshot is the one from before  | when the client sends the command again, order "order-1" holds both events and the new snapshot                                                              |
       | the reactor "ShipmentBooker" answered the event at sequence 3 of order "order-1" with a new entry and a delete of customer "cust-1" | the entry is the one from before, and customer "cust-1" has been sent nothing | "ShipmentBooker" is handed the event again, and once that is saved the entry is the new one, customer "cust-1" is deleted, and the event is not handed again |
-      | the projector "OrderSummary" failed for good on the event at sequence 3 of order "order-1"                                          | no letter of "OrderSummary" is listed                                         | "OrderSummary" is handed the event again, and when it fails again there is one letter, and its position is still before that event                           |
+      | the projector "OrderSummary" failed for good on the event at sequence 3 of order "order-1"                                          | no dead letter of "OrderSummary" is listed                                    | "OrderSummary" is handed the event again, and when it fails again there is one dead letter, and its position is still before that event                      |
 
   @STORE-KEEP-003
   Rule: A write is refused, and saves nothing, if since they were read the stream it adds to has grown, the stream it answers was deleted, or the handler's position or entry has changed or gone, whichever process did it

@@ -244,7 +244,7 @@ Feature: Concurrency - a repeated message, and one that others overtook
     Given another write to order "order-1" comes first each time business logic decides
     When a client sends <message> through <rpc>
     Then the call fails ABORTED with reason ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which tells it to try again later
-    And nothing of the message is recorded, and no letter is kept
+    And nothing of the message is recorded, and no dead letter is kept
 
     Examples:
       | message                                    | rpc        |

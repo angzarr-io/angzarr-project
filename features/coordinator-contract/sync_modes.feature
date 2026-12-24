@@ -104,9 +104,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And the answer is accepted, its results holding that of "OrderSummary" for the fourth
 
     Examples:
-      | why                                                                      |
-      | which it was never given                                                 |
-      | having failed on the first, its letter kept, for a cause that has passed |
+      | why                                                                           |
+      | which it was never given                                                      |
+      | having failed on the first, its dead letter kept, for a cause that has passed |
 
   @C-0808
   Scenario Outline: A synchronous call answers one result for each handler it names, and waits for nothing else
@@ -171,7 +171,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
     Waiting would block the caller on a repair, and a recorded event is
     never taken back. The other handlers still run and answer. The one that
-    failed leaves a letter, as without a caller. The caller waits one time
+    failed leaves a dead letter, as without a caller. The caller waits one time
     for the whole call, which also ends a wait that would go on for ever. It
     sends the command again under the same id, or reads.
 

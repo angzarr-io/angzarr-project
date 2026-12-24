@@ -28,7 +28,7 @@ message GetPurgeReachRequest {
   io.angzarr.v1.Cover stream = 1;
 }
 
-// One thing the walk found: a stored event or a kept dead
+// One thing the walk found: a stored event or a dead
 // letter whose recorded causation names `cause`.
 message PurgeReached {
   // The event it was found caused by: the purge event, or an event the
@@ -41,8 +41,8 @@ message PurgeReached {
     // was deleted too, from which the walk goes on. None for a stream that is
     // not deleted.
     io.angzarr.v1.EventRef event = 3;
-    // A kept dead letter, by its id in that component's store
-    // (DlqAdminService.GetDeadLetter).
+    // A dead letter, by its id in that component's store
+    // (AngzarrDeadLetter.id).
     int64 dead_letter = 4;
   }
 }

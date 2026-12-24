@@ -65,11 +65,10 @@ ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE = the command's { $command_event_types }
 ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and takes no new command or fact
 ANGZARR_REASON_EDITION_ENDED = { $stream } has ended in its edition "{ $edition }" (empty is main)
 
-## Raised by the dead-letter admin.
+## Raised by the DLQ.
 
-ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE = the dead-letter store could not be reached: try again
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
-ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } does not parse
+ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse
 ANGZARR_REASON_CAUSE_NOT_IN_BOOK = component "{ $component }" named the cause "{ $sequence }", which is not a page of the book it was handed from { $stream }: a bug in the component
 ANGZARR_REASON_NOT_ITS_STREAM = a { $input_type } keyed "{ $key }" names another stream than { $stream }: send it to the stream its key names
 ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component
@@ -125,7 +124,7 @@ ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED = field { $field } of { $message } has t
 ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED = enum { $enum_name } has the zero value { $value }: zero is the wire's absence, so name it *_UNSPECIFIED
 ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX = state message { $message } does not end in State: name it { $suggested_name }
 ANGZARR_REASON_HANDLER_KIND_MISMATCH = the handler of { $message }, a { $input_kind }, is routed as a { $handler_kind } handler: route it as its message's option says
-ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = no running component is the { $component_kind } "{ $component }" the letter is replayed to: nothing was delivered; replay it once that component runs, or delete it
+ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = no running component is the { $component_kind } "{ $component }" that this dead letter is of: nothing was tried; put it back once that component runs
 ANGZARR_REASON_COMPONENT_NOT_FOUND = this runtime runs no component "{ $component }"
 ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = the page token does not parse: list again from the first page
 ANGZARR_REASON_SUSPENSION_NOT_FOUND = no suspension of aggregate "{ $aggregate }" or stream "{ $stream }" for "{ $component }" is in place: there is nothing to resume
@@ -138,7 +137,6 @@ ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = the request's { $field } is missing or
 ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = the suspension request's { $field } is missing or malformed
 ANGZARR_REASON_REPUBLISH_REQUEST_INVALID = the republish request's { $field } is missing or malformed
 ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED = this runtime does not own the events of aggregate "{ $aggregate }": republish them at that aggregate's coordinator
-ANGZARR_REASON_REPLAY_NOT_RESEQUENCEABLE = the letter's event on { $stream } is behind { $component }'s position and cannot be resequenced ({ $check }): the letter stays
 ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = { $component } keeps its own position and did not say where it is: nothing is handed to it until it does
 ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream }, not at { $expected } where the ask expected it
 ANGZARR_REASON_POSITION_DISCONTINUOUS = { $component } was handed sequence { $found } of { $stream } where { $expected } was due

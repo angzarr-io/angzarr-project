@@ -38,7 +38,7 @@ Feature: When the store fails
     Given a projector "OrderSummary" of aggregate "order", which handled an event of order "order-1" that could not be saved as handled, the store's disk being full
     And an event of order "order-2" that was recorded before, and that "OrderSummary" had not been handed
     When the disk stays full
-    Then "OrderSummary" is not handed the event of order "order-2", and no letter is written
+    Then "OrderSummary" is not handed the event of order "order-2", and no dead letter is written
     And once the disk has room, "OrderSummary" handles both events, with no later event needed
 
   @C-1188
@@ -58,7 +58,7 @@ Feature: When the store fails
   @STORE-FAIL-002
   Rule: When a store is damaged, or lost until a restart, an operator is alerted and told which of a repair or a restart is needed, and no handler or command is blamed; the application stays ready
 
-    No try mends either of them, and a letter would send an operator to the
+    No try mends either of them, and a dead letter would send an operator to the
     wrong place. Lost is a file that was replaced under the application, or a
     save that broke off so that nothing after it can be trusted.
 
@@ -80,11 +80,11 @@ Feature: When the store fails
     Given a projector "OrderSummary" of aggregate "order", and a store in which the events of order "order-1" are damaged
     When "OrderSummary" is to be handed the next event of order "order-1"
     Then an alert is raised that names the store, its failure, and that a repair is needed
-    And no letter is written, "OrderSummary" is not suspended, and its position on order "order-1" is as it was
+    And no dead letter is written, "OrderSummary" is not suspended, and its position on order "order-1" is as it was
 
   @C-1193
   Scenario: A store lost while a handler works leaves its event as a crash leaves it
     Given a projector "OrderSummary" of aggregate "order"
     When the store is lost while "OrderSummary" is handling an event
-    Then an alert is raised that says that a restart is needed, and no letter is written for that event
+    Then an alert is raised that says that a restart is needed, and no dead letter is written for that event
     And once the application has restarted, "OrderSummary" is handed the event again, with no later event needed

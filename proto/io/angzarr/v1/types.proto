@@ -507,43 +507,37 @@ enum DeliveryOutcome {
 // ============================================================================
 
 // region dead_letter
-// Dead letter queue entry for work no caller waited for that
-// failed: its payload and why (decisions 14.78 and 14.101). A fact is
-// dead-lettered only when an event handler sent it and it could not be
-// recorded within the time limit its host set, there being none by default
-// (decision 14.195; docs/design/command-handling.md §3). Per-aggregate topics:
-// angzarr.dlq.{aggregate}. What lands here, the reason by failure, and replay:
+// A dead letter: an event that a handler failed on, or a delete it sent that
+// could not be done, on the dead letter queue (DLQ) until it is handled. It
+// then leaves by itself. A command or a fact is no payload: it is sent
+// directly, so when it fails, the event that led to it is what failed, and the
+// handler sends it again. A client's command or fact is never on the DLQ.
 // docs/design/dead-letters.md.
 message AngzarrDeadLetter {
+  int64 id = 1; // The store's number for it
+  string handler = 2; // The registered name of the handler that failed
+  ComponentKind handler_kind = 3;
   oneof payload {
-    // A command that failed, a client's or a produced one, stored with its
-    // ids assigned and a client's Handling as sent.
-    CommandBook rejected_command = 1;
-    EventBook rejected_events = 2; // Events an event handler failed on
-    // A fact an event handler sent that could not be recorded within its
-    // host's time limit, as sent: its fact_id and provenance kept (decision
-    // 14.195).
-    ReferenceBook rejected_fact = 10;
-    // A delete an event handler sent that its target could not do, as sent.
-    DeleteStreamRequest rejected_delete = 11;
+    EventBook rejected_events = 4; // The event itself, with its stream
+    DeleteStreamRequest rejected_delete = 5; // A handler's delete that could not be done
   }
-  // Why: exactly one of a typed refusal, a reason or a transport's own why,
-  // never text (decision 14.37). docs/design/dead-letters.md §3 to §5.
+  // How often it failed, every try counted.
+  uint32 failures = 6;
+  LetterFailure first = 7;
+  LetterFailure latest = 8;
+}
+
+// One failure of what a dead letter holds: when, and why, never text (decision
+// 14.37).
+message LetterFailure {
+  google.protobuf.Timestamp at = 1;
   oneof why {
-    // A typed business refusal of a command no caller waited for, packed:
-    // its type is the Any's type URL, and its args its fields.
-    google.protobuf.Any refusal = 3;
-    // Every other failure: a key and its args.
-    Diagnostic reason = 4;
+    // The logic's own code, if it gave one; else angzarr's.
+    Diagnostic reason = 2;
     // A transport's own why, packed, its key implied by its type (decision
     // 14.107).
-    google.protobuf.Any transport = 5;
+    google.protobuf.Any transport = 3;
   }
-  // The retries after the first attempt (0 when it was tried once).
-  uint32 retry_count = 6;
-  google.protobuf.Timestamp occurred_at = 7;
-  string source_component = 8; // Which component sent to DLQ
-  ComponentKind source_component_kind = 9; // Its kind
 }
 
 // One refusal of a command an event handler sent, or its target having moved
@@ -587,11 +581,11 @@ message TargetMoved {
 // ============================================================================
 
 // ComponentKind names a kind of component as a bare tag (a dead letter's
-// source_component_kind, StoredDeadLetter, a reason's component_kind arg),
+// handler_kind, a reason's component_kind arg),
 // derived from a descriptor's `kind` oneof (decision 14.78), one value per
 // arm. COMPONENT_KIND_UPCASTER is an upcaster sidecar's (decision 14.155):
 // part of its component, with no coordinator of its own, and never a dead
-// letter's source. COMPONENT_KIND_REACTOR and COMPONENT_KIND_INGESTER are
+// letter's handler. COMPONENT_KIND_REACTOR and COMPONENT_KIND_INGESTER are
 // decision 14.173's. docs/design/component-descriptors.md §1.
 enum ComponentKind {
   COMPONENT_KIND_UNSPECIFIED = 0;
@@ -731,15 +725,10 @@ message ProjectorDescriptor {
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
-  // Whether it can project an event out of order, copied from its
-  // declaration (ProjectorDecl.accepts_resequenced): a resequenced replay
-  // of its letter is handed to it only when set (decision 14.168;
-  // docs/design/event-receivers.md §4.1).
-  bool accepts_resequenced = 2;
   // Whether it keeps its own position, copied from its declaration
   // (ProjectorDecl.keeps_position): set, the coordinator keeps no position
   // for it and asks it (decision 14.172; docs/design/projectors.md §7).
-  bool keeps_position = 3;
+  bool keeps_position = 2;
   // Copied from its declaration (ProjectorDecl.per_call), never
   // unspecified (decision 14.174; docs/design/component-options.md §16).
   CallShape per_call = 4;
@@ -832,92 +821,38 @@ message UpcastRule {
 // ListBehindStreams, answered only when asked (decision 14.166).
 enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
-  // At least one unreplayed letter it failed on as the receiver; or a stream of
-  // its scope held at a failure (a parked stream among them), or a message it
-  // sent that its target has not taken, or the handler halted.
-  READINESS_CONDITION_DEGRADED = 2;
-  // At least one unreplayed letter for a command or fact it sent that its
-  // destination did not take. One still being tried holds the event that caused
-  // it, and is DEGRADED (decisions 14.194 and
-  // 14.195).
-  READINESS_CONDITION_UNDELIVERED = 3;
-  // The handler is halted, every stream of it stopped, while its park marks
-  // call for it: under HALT while any stream of it is parked, under PARK
-  // while more are parked than its park bound. Read from the marks, never
-  // kept apart from them (decision 14.176). Never without DEGRADED.
-  READINESS_CONDITION_HALTED = 4;
   // It is suspended, by an operator at one stream or a whole aggregate it
   // reads, or whole by angzarr, until an explicit resume of that suspension.
   // Everything of the scope not yet handled waits, events already queued or
-  // read ahead included, and no letter is kept. Never lifted by a replay or a delete; independent of
-  // HALTED, and reported beside it.
-  READINESS_CONDITION_SUSPENDED = 5;
+  // read ahead included, and no dead letter is written. Never lifted by a
+  // replay.
+  READINESS_CONDITION_SUSPENDED = 1;
   // The connection the handler's events come over, to its source's
   // coordinator or to a broker, is down: dropped or not yet made, its runtime trying
   // again, or stopped on a refused credential (decision 14.203;
-  // docs/design/bus-interface.md §16.10). It adds no DEGRADED.
-  READINESS_CONDITION_DISCONNECTED = 6;
+  // docs/design/bus-interface.md §16.10).
+  READINESS_CONDITION_DISCONNECTED = 2;
 }
 
 // One component's second status, beside grpc.health.v1, whose SERVING it
 // leaves unchanged: a component is SERVING whatever its conditions, and
 // none of them drains the runtime (decisions 14.159 and 14.164;
 // docs/design/bus-interface.md §2.3). An aggregate's
-// conditions are empty and its counts zero. Never stored.
+// conditions are empty. What it failed on is on the DLQ
+// (DeadLetterQueueService). Never stored.
 message ComponentReadiness {
   string component = 1; // The component's registered name
   ComponentKind component_kind = 2; // Its kind
   // The conditions that hold, each at most once, in any order; empty is no
   // condition. Never READINESS_CONDITION_UNSPECIFIED.
   repeated ReadinessCondition conditions = 3;
-  // Its letters as the receiver (rejected_events) with no
-  // replay recorded APPLIED or DUPLICATE and not deleted. Set whatever the
-  // conditions.
-  uint64 unreplayed_letters = 4;
-  // Its letters as the sender: rejected_command and rejected_fact letters
-  // whose page's produced provenance names it, unreplayed as above. Set
-  // whatever the conditions.
-  uint64 undelivered_outputs = 5;
-  reserved 6;
-  reserved "held_streams";
-  // The streams an operator suspended for it, each in its edition; never
-  // in held (decisions 14.163 and 14.180).
-  repeated Cover suspended_streams = 7;
+  // The streams an operator suspended for it, each in its edition
+  // (decisions 14.163 and 14.180). Suspended with neither a stream nor an
+  // aggregate named, the whole handler is, which only angzarr does.
+  repeated Cover suspended_streams = 4;
   // The aggregates an operator suspended for it whole, every stream of
   // each (decision 14.163).
-  repeated string suspended_aggregates = 8;
-  // A sample of the streams that are held, at most 100, parked ones first:
-  // a stream whose waiting mark holds a failure's
-  // code, whatever wrote it (an attempt that will be made again, a message
-  // not taken, a missing sequence, a letter that parks the stream; decision
-  // 14.199, docs/design/event-receivers.md §1.2). Any makes the handler
-  // DEGRADED. ReadinessAdminService.ListHeldStreams answers every one
-  // (decision 14.209; docs/design/bus-interface.md §2.3).
-  // Never a stream whose mark says only that work is owed, and never counted
-  // in unreplayed_letters.
-  repeated HeldStream held = 9;
-  // How many streams are held, those not in `held` included.
-  uint64 held_count = 10;
-}
-
-// One stream an event receiver is stopped on by a failure (decision 14.199;
-// docs/design/event-receivers.md §1.2). Never stored in this form.
-message HeldStream {
-  Cover stream = 1; // The stream, in its edition
-  // The stable code of the failure that stopped it, the one that parked it
-  // where letters do. The code alone: an error's args can quote an event,
-  // and a letter or the log holds them.
-  string code = 2;
-  // Whether letters park the stream (its park mark names one), so that it
-  // waits for a person. Each of those letters names the stream in its
-  // StoredDeadLetter.parks. Unset, it is not parked: it is being tried again,
-  // or waits for its handler to go on (the handler halted by another
-  // stream, or suspended).
-  bool parked = 3;
-  // The aggregate the stream waits for: the one that has not taken a message
-  // the handler sent it. Unset when the failure is the handler's own
-  // (decision 14.208).
-  string target_aggregate = 4;
+  repeated string suspended_aggregates = 5;
 }
 
 // One condition of a runtime's own readiness, the process's rather than a

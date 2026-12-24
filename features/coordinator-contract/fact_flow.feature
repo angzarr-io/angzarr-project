@@ -32,7 +32,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   @AGG-FAIL-001
   Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a permanent failure or a crash of the aggregate also raises an alert
 
-    The client still holds its message, so no letter is kept. Logic that
+    The client still holds its message, so no dead letter is kept. Logic that
     crashes or hangs has met a failure that may pass, not a permanent one. A
     permanent failure or a crash is likely to meet every client, and a person
     must hear of it even if none of them says so. A write that broke off may have been recorded all the same: only the
@@ -45,7 +45,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     When a client sends <message>
     Then the call fails <error>, which tells it not to send the same again
     And business logic is not asked, and nothing is recorded on any stream
-    And no alert is raised, and no letter is kept
+    And no alert is raised, and no dead letter is kept
 
     Examples:
       | message                                                                                         | error                                                                                                                  |
@@ -68,7 +68,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     When a client sends <message>
     Then the call fails INTERNAL with reason <reason>, which tells it not to send the same again
     And business logic is not asked, and nothing is recorded
-    And no alert is raised, and no letter is kept
+    And no alert is raised, and no dead letter is kept
 
     Examples:
       | message                                             | reason                                                                                                                      |
@@ -87,7 +87,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     Then the call fails INTERNAL with reason <reason>, which tells it not to send the same again
     And the answer holds nothing of the text of what went wrong
     And an alert is raised, naming "order"
-    And nothing is recorded, and no letter is kept
+    And nothing is recorded, and no dead letter is kept
     And the runtime reports its store writable, and the next command that business logic can decide is accepted
 
     Examples:
@@ -105,7 +105,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     Given order "order-1" holds 3 events, and <trouble>
     When a client sends <message> to order "order-1"
     Then the call fails <error>, which tells it that sending the same again may help
-    And nothing is recorded, and no letter is kept
+    And nothing is recorded, and no dead letter is kept
     And once that has passed, the client sends the same again, and it is accepted, its events recorded once, from sequence 3
 
     Examples:
@@ -126,7 +126,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     Given business logic crashes on every AddItem command, though its process lives
     When a client sends an AddItem command <times>
     Then each call fails UNAVAILABLE, which tells it that sending the same again may help
-    And <alerts> naming "order", and nothing is recorded, and no letter is kept
+    And <alerts> naming "order", and nothing is recorded, and no dead letter is kept
 
     Examples:
       | times | alerts                |

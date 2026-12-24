@@ -1,8 +1,8 @@
 Feature: Handler suspension - an operator suspends a stream or an aggregate
   SuspendStream and SuspendAggregate suspend one event handler, or every
   handler reading the scope, at one stream, or a whole aggregate, lifted only
-  by its explicit ResumeSuspension, never by clearing letters. A step already
-  in flight finishes, atomically. A suspension keeps no letter. It is kept in
+  by its explicit ResumeSuspension. A step already in flight finishes,
+  atomically. A suspension writes no dead letter. It is kept in
   the runtime's operational store, beside its positions, so a restart keeps it
   and an export and import carry it (decision 14.165). See
   docs/design/bus-interface.md §6.1.
@@ -43,19 +43,13 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
 
   @handler_suspension
   @C-1180
-  Scenario Outline: A suspension is not lifted by clearing letters
+  Scenario: A dead letter put back during a suspension is not tried, and the operator is told so
     # A suspension is commanded, and only its explicit resume revokes it.
-    Given a projector "OrderSummary" of aggregate "order" whose stream order "order-1" failed at its OrderPlaced event, its letter kept
-    And order "order-1" recorded OrderConfirmed after OrderPlaced
+    Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And an operator suspended "OrderSummary" at order "order-1"
-    When <action>
-    Then <outcome>
-    And "OrderSummary" is still suspended at order "order-1", and OrderConfirmed is not handed to it
-
-    Examples:
-      | action                                 | outcome                                                                   |
-      | the letter is replayed                 | the operator is told that it is suspended, and the letter stays as it was |
-      | the operator asks to delete the letter | that is refused, and the letter stays as it was                           |
+    When the dead letter is put back
+    Then the operator is told that "OrderSummary" is suspended, and the dead letter is as it was
+    And "OrderSummary" is handed nothing, and is still suspended at order "order-1"
 
   @handler_suspension
   @C-1182
@@ -98,7 +92,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     Examples:
       | what happens                                                                |
       | order "order-1" and order "order-4" each record an event                    |
-      | an operator replays the letter of order "order-1"                           |
+      | an operator puts back the dead letter of order "order-1"                    |
       | order "order-1" is deleted, so that fewer than three orders have stopped it |
       | the application is started again                                            |
 
@@ -129,6 +123,6 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And after an operator resumes that suspension, "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, with no later event needed
 
     Examples:
-      | where they stand                                                                                 | scope             |
-      | neither handed to "OrderSummary" yet                                                             | aggregate "order" |
-      | "OrderSummary" failed on OrderPlaced, its letter kept, for a cause that passes before the resume | order "order-1"   |
+      | where they stand                                                                                      | scope             |
+      | neither handed to "OrderSummary" yet                                                                  | aggregate "order" |
+      | "OrderSummary" failed on OrderPlaced, its dead letter kept, for a cause that passes before the resume | order "order-1"   |

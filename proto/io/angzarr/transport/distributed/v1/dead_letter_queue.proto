@@ -1,0 +1,67 @@
+// The dead letter queue (DLQ) of angzarr's own bus: listing it, and putting
+// dead letters back on the bus. docs/design/dead-letters.md.
+
+syntax = "proto3";
+
+package io.angzarr.transport.distributed.v1;
+
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// region dead_letter_queue_service
+// The DLQ of angzarr's own bus. A broker's is managed by the broker's tools.
+service DeadLetterQueueService {
+  // Lists what is on the DLQ, by pages.
+  rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse);
+  // Puts them back on the bus, in order within a stream, and tells of each as
+  // it ends.
+  rpc ReplayDeadLetters(ReplayDeadLettersRequest) returns (stream ReplayedDeadLetter);
+}
+// endregion
+
+message ListDeadLettersRequest {
+  string handler = 1; // Empty: of every handler
+  io.angzarr.v1.Cover stream = 2; // Unset: of every stream
+  // AIP-158 pagination: 0 is the server's default, and values above the
+  // server's cap are clamped. A page token that does not parse is
+  // INVALID_ARGUMENT ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+// A page of the DLQ.
+message ListDeadLettersResponse {
+  repeated io.angzarr.v1.AngzarrDeadLetter dead_letters = 1;
+  string next_page_token = 2; // Empty on the last page
+}
+
+// Which dead letters to put back. With none named nothing is put back, and
+// the call fails INVALID_ARGUMENT ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID.
+message ReplayDeadLettersRequest {
+  oneof which {
+    int64 id = 1; // This one
+    string handler = 2; // All of this handler
+    io.angzarr.v1.Cover stream = 3; // All that are about this stream
+  }
+}
+
+// What became of one dead letter that was put back.
+message ReplayedDeadLetter {
+  int64 id = 1;
+  oneof outcome {
+    Handled handled = 2; // It has left the DLQ
+    io.angzarr.v1.LetterFailure failed_again = 3;
+    Suspended suspended = 4; // Nothing was tried
+  }
+}
+
+// The event, or the delete, was handled.
+message Handled {}
+
+// The handler is suspended there, and the resume gives it what waits.
+message Suspended {}
