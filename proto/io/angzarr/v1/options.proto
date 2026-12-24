@@ -258,6 +258,12 @@ extend google.protobuf.FieldOptions {
   // root itself, as a typed root of the aggregate.
   // docs/design/component-options.md §15.
   bool root = 50112;
+  // On fields of a (fact) message: together they say which fact it is, when
+  // its sender gives no external_id. The coordinator derives the fact_id from
+  // the stream, the fact's type and these fields alone, so what may rightly
+  // be reported twice must differ in one of them. A mark on a message that is
+  // not a fact fails generation.
+  bool id_part = 50113;
 }
 
 // region refusals

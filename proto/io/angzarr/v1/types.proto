@@ -150,8 +150,10 @@ message EventRef {
 // records (FactCause). docs/design/identity-and-streams.md §6.4.
 message FactOrigin {
   // The external system's id for this fact (e.g. "pi_1234" from Stripe),
-  // in that system's format. Required: empty is refused INVALID_ARGUMENT.
-  // The fact's fact_id is derived from it.
+  // in that system's format. The fact's fact_id is derived from it. May be
+  // empty if the fact's type marks the parts of its id (`id_part`) and at
+  // least one of them holds something: the fact_id is then derived from
+  // those. With neither, it is refused INVALID_ARGUMENT.
   // docs/design/identity-and-streams.md §6.4.
   string external_id = 1;
   string description = 2; // Human-readable origin (e.g. "Stripe webhook"); audit only, not part of the derivation
@@ -195,6 +197,22 @@ message EditionCreated {
 // handler of the stream is handed it (decision 14.174;
 // docs/design/event-receivers.md §2.2). The edition is the page's cover's.
 message EditionEnded {}
+// endregion
+
+// region delete_stream
+// Asks the owner of one stream to delete it, ended or not: what
+// DeleteStream takes, and what an event handler's delete is kept as in a
+// dead letter. Business logic is not asked.
+message DeleteStreamRequest {
+  // The stream: aggregate and root required; edition unset is main.
+  Cover stream = 1;
+  // The sequence the caller believes the stream's next event will have. If
+  // it has another, nothing is deleted. Unset: deleted wherever it is.
+  Sequence expected_sequence = 2;
+  // The registered names of the handlers whose answers the caller waits for,
+  // of any kind. Empty: it waits for none.
+  repeated string handlers = 3;
+}
 // endregion
 
 // region tombstone
@@ -391,6 +409,27 @@ message Projection {
   google.protobuf.Any projection = 4;
 }
 
+// region handler_result
+// What one handler made of the events of a call that waited for it. A
+// process manager gives one for each flow. Never persisted.
+message HandlerResult {
+  string handler = 1; // Its registered name
+  Cover flow = 2; // The flow's stream; a process manager's only
+  oneof outcome {
+    // What it answered, its sensitive values closed: a projector's or a
+    // reactor's entry, or what a policy or a process manager decided.
+    google.protobuf.Any answered = 3;
+    // It had handled the events before this call; what it answered then is
+    // not kept.
+    AlreadyHandled already_handled = 4;
+    // Its error; what the call recorded stands.
+    Diagnostic failed = 5;
+  }
+}
+
+message AlreadyHandled {}
+// endregion
+
 // region handling
 // How a client asks for one command to be treated; only a client's command
 // carries one (ClientProvenance). A produced command's expected sequence is
@@ -416,9 +455,9 @@ message CommandPage {
     ClientProvenance client = 2;
     Produced produced = 3;
   }
-  // The command's id: client-supplied or minted for a client's, derived
-  // for a produced one (docs/design/identity-and-streams.md §3.2); unset
-  // from a client means "mint one". Recorded on every event it produces,
+  // The command's id: set by the caller for a client's, derived
+  // for a produced one (docs/design/identity-and-streams.md §3.2); a
+  // client's without one is refused INVALID_ARGUMENT. Recorded on every event it produces,
   // and the deduplication key there (§6.1).
   UUID command_id = 4;
   // The workflow correlation; set by the coordinator when absent, the
@@ -478,7 +517,7 @@ message FactPage {
 
 // region command_book
 // Exactly one command addressed to one stream (decision 1.4); the request
-// of Handle, HandleAsync and HandleSync. docs/design/pipeline.md §9.
+// of Handle and HandleSync. docs/design/pipeline.md §9.
 message CommandBook {
   Cover cover = 1; // The target stream (aggregate, edition, root)
   CommandPage page = 2;
@@ -526,16 +565,8 @@ message AngzarrDeadLetter {
     // host's time limit, as sent: its fact_id and provenance kept (decision
     // 14.195).
     ReferenceBook rejected_fact = 10;
-    // A refusal an event handler's refusal callback failed on, of a command
-    // sent through a message outbox: what its HandleRefusal was handed, or a
-    // process manager's RecordRefusal wrapped, whole, so a redrive re-runs
-    // that callback (decisions 14.151 and 14.168). For a command sent
-    // directly the letter is rejected_events, the trigger's book (decision
-    // 14.204).
-    RefusedCommand rejected_refusal = 11;
-    // A message outbox's entry whose bytes do not decode: no typed book, so
-    // no cover; its origin locates it. Never replayed (decision 14.160).
-    UndecodablePayload undecodable = 12;
+    // A delete an event handler sent that its target could not do, as sent.
+    DeleteStreamRequest rejected_delete = 11;
   }
   // Why: exactly one of a typed refusal, a reason or a transport's own why,
   // never text (decision 14.37). docs/design/dead-letters.md §3 to §5.
@@ -556,30 +587,11 @@ message AngzarrDeadLetter {
   ComponentKind source_component_kind = 9; // Its kind
 }
 
-// A message outbox's entry, a command or fact an event handler produced and
-// saved there until it is answered, whose bytes do not decode (decision
-// 14.160): its bytes as held and where it came from. The spec models no outbox
-// entry id. docs/design/dead-letters.md §2.
-message UndecodablePayload {
-  // The entry's bytes as held, packed under the type URL the outbox recorded.
-  google.protobuf.Any payload = 1;
-  // The triggering event the entry was written past: its stream and
-  // sequence. The letter's location.
-  EventRef origin = 2;
-  // The producing handler's registered name; the letter counts against it
-  // as undelivered (docs/design/dead-letters.md §8).
-  string component = 3;
-}
-
 // One refusal of a command an event handler sent, or its target having moved
 // past the sequence the command expected, and what caused it: the trigger's
 // book, the command as it was sent, and the answer. What HandleRefusal is
 // handed and a process manager's RecordRefusal fact wraps
-// (docs/design/policies.md §3, process-managers.md §5), and what a dead letter
-// holds when that callback fails for a command sent through a message outbox
-// (rejected_refusal; decisions 14.151 and 14.204). Defined
-// once, here, so the letter is the callback's input as it was handed.
-// docs/design/dead-letters.md §2.
+// (docs/design/policies.md §3, process-managers.md §5).
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command.
   EventBook trigger = 1;
@@ -890,12 +902,11 @@ enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
   // At least one unreplayed letter it failed on as the receiver; or a stream of
   // its scope held at a failure (a parked stream among them), or a message it
-  // sent waiting in a message outbox after a failed attempt, or the handler
-  // halted.
+  // sent that its target has not taken, or the handler halted.
   READINESS_CONDITION_DEGRADED = 2;
   // At least one unreplayed letter for a command or fact it sent that its
   // destination did not take. One still being tried holds the event that caused
-  // it, or waits in a message outbox, and is DEGRADED (decisions 14.194 and
+  // it, and is DEGRADED (decisions 14.194 and
   // 14.195).
   READINESS_CONDITION_UNDELIVERED = 3;
   // The handler is halted, every stream of it stopped, while its park marks
@@ -927,7 +938,7 @@ message ComponentReadiness {
   // The conditions that hold, each at most once, in any order; empty is no
   // condition. Never READINESS_CONDITION_UNSPECIFIED.
   repeated ReadinessCondition conditions = 3;
-  // Its letters as the receiver (rejected_events, rejected_refusal) with no
+  // Its letters as the receiver (rejected_events) with no
   // replay recorded APPLIED or DUPLICATE and not deleted. Set whatever the
   // conditions.
   uint64 unreplayed_letters = 4;

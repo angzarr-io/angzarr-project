@@ -65,7 +65,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given the application runs <configuration>
     And neither "OrderSummary" nor "OrderFulfillment" can finish its work on any OrderCreated event
     When a CreateOrder command is sent through Handle
-    Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no projections
+    Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no results
     And "OrderSummary" and "OrderFulfillment" go on trying after the answer was returned
 
     Examples:
@@ -101,7 +101,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given "OrderSummary" has not yet projected the first two events of order "order-1", <why>
     When a command that records a third and a fourth is sent through HandleSync naming the projector "OrderSummary"
     Then "OrderSummary" projects the first two events, then the third and the fourth, each once
-    And the answer is accepted, its projections holding the "OrderSummary" Projection covering the fourth
+    And the answer is accepted, its results holding that of "OrderSummary" for the fourth
 
     Examples:
       | why                                                                      |
@@ -109,11 +109,11 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | having failed on the first, its letter kept, for a cause that has passed |
 
   @C-0808
-  Scenario Outline: A synchronous call answers one projection for each projector it names, and waits for nothing else
+  Scenario Outline: A synchronous call answers one result for each handler it names, and waits for nothing else
     Given a projector "OrderHistory" subscribed to "order" that never answers
     When a <input> is sent through <call> naming the projectors "OrderSummary", "OrderAudit" and "OrderSummary"
     Then the answer is accepted, holding the <event> event with delivery APPLIED
-    And its projections hold exactly one Projection for "OrderSummary" and one for "OrderAudit", each covering that event
+    And its results are exactly one for "OrderSummary" and one for "OrderAudit", each for that event
     And "OrderSummary" projects the event once
     And the answer carries nothing of the OrderFulfillment policy
 
@@ -127,7 +127,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given "OrderSummary" is projecting an earlier event of order "order-1"
     When a command to order "order-1" is sent through HandleSync naming the projector "OrderSummary"
     And "OrderSummary" goes straight on to the command's event, before the call's own turn
-    Then the answer is accepted, its projections holding the "OrderSummary" Projection covering that event, with what "OrderSummary" answered for it
+    Then the answer is accepted, its results holding that of "OrderSummary" for that event, with what "OrderSummary" answered for it
     And "OrderSummary" projects the event once
 
   @error_keys
@@ -141,7 +141,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
     Examples:
       | handler        | ended                                                                                                                    | result                                             |
-      | OrderSummary   | the call answered its error ANGZARR_REASON_SYNC_PROJECTION_FAILED, for a cause that passes while the repeated call waits | what it answered once it had handled the event     |
+      | OrderSummary   | the call answered its error ANGZARR_REASON_SYNC_HANDLER_FAILED, for a cause that passes while the repeated call waits | what it answered once it had handled the event     |
       | OrderSummary   | it has handled the event                                                                                                 | that it had already handled it, without its result |
       | ShipmentBooker | it has handled the event                                                                                                 | that it had already handled it, without its result |
 
@@ -165,7 +165,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given "ShipmentBooker" answers OrderCreated with a ShipmentBooked fact for the order and a command for "billing"
     And "billing" answers that command with an event that a policy turns into a fact for the order
     When a CreateOrder command is sent through HandleSync naming "ShipmentBooker" and "OrderSummary"
-    Then the "OrderSummary" Projection covers the event that the ShipmentBooked fact recorded
+    Then the result of "OrderSummary" is for the event that the ShipmentBooked fact recorded
     And the answer waits neither for "billing" nor for what comes of its event
 
   @BUS-CALL-002
@@ -183,7 +183,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given the projector "OrderSummary" <trouble>, and "OrderAudit" and "ShipmentBooker" handle every event
     When a CreateOrder command is sent through HandleSync naming "OrderSummary", "OrderAudit" and "ShipmentBooker"
     Then the answer is accepted, holding the OrderCreated event, with the results of "OrderAudit" and "ShipmentBooker" for it
-    And for "OrderSummary" it holds the error UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED, arg stream naming the order stream, arg projector "OrderSummary" and arg cause naming <cause>, and no text
+    And for "OrderSummary" it holds the error UNAVAILABLE with reason ANGZARR_REASON_SYNC_HANDLER_FAILED, arg stream naming the order stream, arg handler "OrderSummary" and arg cause naming <cause>, and no text
     And the OrderCreated event stays persisted, and <afterwards>
 
     Examples:
@@ -198,7 +198,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Given <state>
     When a command to order "order-1" is sent through HandleSync naming "<handler>" and "OrderAudit"
     Then the answer is accepted, holding the command's events, with the result of "OrderAudit"
-    And for "<handler>" it holds at once the error UNAVAILABLE with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED and arg projector "<handler>"
+    And for "<handler>" it holds at once the error UNAVAILABLE with reason ANGZARR_REASON_SYNC_HANDLER_FAILED and arg handler "<handler>"
     And the command's events stay persisted
     And "<handler>" is handed none of the command's events
 
@@ -212,8 +212,8 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   Scenario: An endless exchange with the same stream ends the wait, and nothing else
     Given a reactor "OrderEcho" that answers every event of an order with a fact for that order, which records an event
     When a CreateOrder command is sent through HandleSync naming "OrderEcho" and "OrderSummary"
-    Then once the time the coordinator waits has passed, the answer is accepted, and for "OrderEcho" it holds the error with reason ANGZARR_REASON_SYNC_PROJECTION_FAILED and arg cause naming ANGZARR_REASON_HANDLER_UNAVAILABLE
-    And for "OrderSummary" it holds the Projection of what it had handled by then
+    Then once the time the coordinator waits has passed, the answer is accepted, and for "OrderEcho" it holds the error with reason ANGZARR_REASON_SYNC_HANDLER_FAILED and arg cause naming ANGZARR_REASON_HANDLER_UNAVAILABLE
+    And for "OrderSummary" it holds the result of what it had handled by then
     And every event recorded stays persisted, and "OrderEcho" is handed the next one
 
   @C-1537

@@ -214,7 +214,7 @@ answered or reported instead, each by decision:
   ([command-handling.md](command-handling.md) §3);
 - a handler that a caller waits for and that fails after the decision
   commits is reported to the caller beside the others' results, UNAVAILABLE
-  ANGZARR_REASON_SYNC_PROJECTION_FAILED, and the caller may retry; the key is never a dead letter's reason
+  ANGZARR_REASON_SYNC_HANDLER_FAILED, and the caller may retry; the key is never a dead letter's reason
   (decision 14.105);
 - a broker that is away is reported at each failed try (an alert, an error log
   and the metric `angzarr.publish_failed`), never dead-lettered: the events are

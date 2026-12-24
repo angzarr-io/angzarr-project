@@ -158,7 +158,7 @@ statuses are transient, every other status is not.
   `ANGZARR_REASON_NO_HANDLERS_REGISTERED`,
   `ANGZARR_REASON_DUPLICATE_COMPONENT` and
   `ANGZARR_REASON_HANDLER_PANICKED` (only ever a cause);
-- `ANGZARR_REASON_SYNC_PROJECTION_FAILED`, whose decision committed and
+- `ANGZARR_REASON_SYNC_HANDLER_FAILED`, whose decision committed and
   whose caller retries (decision 14.105);
 - the dead-letter admin's own keys (`ANGZARR_REASON_DEAD_LETTER_*`;
   decision 14.106), `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`

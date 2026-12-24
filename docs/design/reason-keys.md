@@ -491,7 +491,7 @@ it and alerted. The coordinator's equivalent of the retired host check
 beside ANGZARR_REASON_RULES_VERSION_MISMATCH, which is the equivalent for
 the rules version.
 
-### 10.18 `ANGZARR_REASON_SYNC_PROJECTION_FAILED`
+### 10.18 `ANGZARR_REASON_SYNC_HANDLER_FAILED`
 
 HandleSync only ([command-handling.md](command-handling.md) §10): the
 decision committed, and a handler of any kind that the call named
@@ -505,13 +505,13 @@ again, and waits for a handler still to handle its events (C-0811). Never a dead
 nothing is undone. It stands beside the results of the other handlers
 (BUS-CALL-002).
 
-### 10.19 `ANGZARR_REASON_SYNC_NO_PROJECTORS`
+### 10.19 `ANGZARR_REASON_SYNC_NO_HANDLERS`
 
 HandleSync with no handler named (HandleSyncRequest.projectors empty): a
 caller that waits for no handler calls Handle. Business, fatal (decision
 14.37): nothing runs. (Decision 14.107.)
 
-### 10.20 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
+### 10.20 `ANGZARR_REASON_SYNC_HANDLER_NOT_SUBSCRIBED`
 
 HandleSync naming a handler (`projector`) that is not subscribed to the
 command's aggregate (`aggregate`), a name no handler is registered under

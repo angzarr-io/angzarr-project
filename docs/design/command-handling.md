@@ -39,9 +39,9 @@ result or an error for each named handler), Record an Accepted, RecordSync an Ac
 forms take the input and the registered names of the handlers to wait
 for, of any kind, a call-level choice (no handler carries a synchronous
 mode). The list is required: an empty one is INVALID_ARGUMENT
-ANGZARR_REASON_SYNC_NO_PROJECTORS (a caller that waits for none calls
+ANGZARR_REASON_SYNC_NO_HANDLERS (a caller that waits for none calls
 Handle or Record), and a named handler not subscribed to the input's
-aggregate is INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED,
+aggregate is INVALID_ARGUMENT ANGZARR_REASON_SYNC_HANDLER_NOT_SUBSCRIBED,
 both before anything runs. A named handler that fails does not fail the
 call: its error stands beside the others' results (BUS-CALL-002). A command
 sent again under the same id is answered with the events it recorded,

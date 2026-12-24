@@ -50,11 +50,22 @@ service EditionAdminService {
   // End one stream in its edition, main included: append one EditionEnded
   // at its next sequence, every event kept (decision 14.177). Answers the
   // EditionEnded's EventRef, the existing one when the stream had already
-  // ended. Behaviour and status codes: docs/design/edition-meta-events.md
+  // ended, and the result of each handler the request names. Behaviour and status codes: docs/design/edition-meta-events.md
   // §4.1 and §5.
-  rpc EndStream(EndStreamRequest) returns (io.angzarr.v1.EventRef) {
+  rpc EndStream(EndStreamRequest) returns (EndStreamResponse) {
     option (google.api.http) = {
       post: "/v1/admin/streams:end"
+      body: "*"
+    };
+  }
+  // Delete one stream, ended or not: its events are removed in one write that
+  // waits for nothing. Asked again, it answers that the stream was deleted
+  // before. A build that cannot delete refuses it
+  // ANGZARR_REASON_PURGE_NOT_ENABLED, and removes nothing. Whether the caller
+  // may delete is the platform's to decide before the call gets here.
+  rpc DeleteStream(io.angzarr.v1.DeleteStreamRequest) returns (DeleteStreamResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/streams:delete"
       body: "*"
     };
   }
@@ -92,5 +103,37 @@ message EndStreamRequest {
   // The stream: aggregate and root required; edition unset is main, a set
   // edition non-empty and the stream forked there.
   io.angzarr.v1.Cover stream = 1;
+  // The registered names of the handlers to wait for, of any kind. Empty: it
+  // waits for none.
+  repeated string handlers = 2;
+}
+
+message EndStreamResponse {
+  io.angzarr.v1.EventRef ended = 1;
+  repeated io.angzarr.v1.HandlerResult results = 2; // One for each handler named, or for each of its flows
+}
+
+message DeleteStreamResponse {
+  oneof outcome {
+    Deleted deleted = 1;
+    DeletedBefore deleted_before = 2;
+    NoSuchStream no_such_stream = 3;
+    MovedOn moved_on = 4;
+  }
+}
+
+message Deleted {
+  repeated io.angzarr.v1.HandlerResult results = 1; // One for each handler named, or for each of its flows
+}
+
+// The stream was deleted by an earlier call; nothing is changed.
+message DeletedBefore {}
+
+// There is no such stream; nothing is changed.
+message NoSuchStream {}
+
+// The stream is not where the caller expected it; nothing is deleted.
+message MovedOn {
+  io.angzarr.v1.Sequence next_sequence = 1; // What its next event will have
 }
 // endregion

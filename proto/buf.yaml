@@ -21,6 +21,7 @@ lint:
   ignore:
     - google
     - io/cloudevents
+# Off before the first release (the recipe proto-breaking says so).
 # Breaking checks report wire + JSON incompatibility, and gate (decision
 # 14.54): `just proto-breaking` runs in `just contracts`, the Contracts
 # workflow and the pre-push hook, against the merge base with the spec

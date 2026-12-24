@@ -83,7 +83,7 @@ Many systems use an [ACL](https://learn.microsoft.com/en-us/azure/architecture/p
 
 ## Angzarr's Solution
 
-Angzarr gives a fact its own book and its own verb (decisions 14.119 and 14.121). A command travels in a `CommandBook` through the coordinator's `Handle`, `HandleAsync` or `HandleSync`, which answer accepted or refused; a fact travels in a `ReferenceBook` through `Record` or `RecordSync`, which answer accepted only, so a refused fact cannot be represented. Each page carries a provenance oneof: a command's is `client` (with its `Handling`) or `produced`; a fact's is `external` (its `FactOrigin`) or `produced`.
+Angzarr gives a fact its own book and its own verb (decisions 14.119 and 14.121). A command travels in a `CommandBook` through the coordinator's `Handle` or `HandleSync`, which answer accepted or refused; a fact travels in a `ReferenceBook` through `Record` or `RecordSync`, which answer accepted only, so a refused fact cannot be represented. Each page carries a provenance oneof: a command's is `client` (with its `Handling`) or `produced`; a fact's is `external` (its `FactOrigin`) or `produced`.
 
 ### Commands vs Facts
 

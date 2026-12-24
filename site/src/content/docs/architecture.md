@@ -132,11 +132,10 @@ flowchart TB
 
 How much of a command's processing the caller waits for is a call-level choice, never part of the command: one RPC per mode.
 
-| RPC | Mode | Projectors | Policies | Use Case |
+| RPC | Mode | Handlers named | All others | Use Case |
 |-----|------|------------|----------|----------|
-| `HandleAsync` | ASYNC | Async | Async | In one process only: the sender learns that the command was handled, not what was decided. Between processes it is not implemented |
-| `Handle` | DECISION | Async | Async | Accept or reject synchronously; returns the persisted events |
-| `HandleSync` | SIMPLE | The named ones, sync | Async | Read-after-write: also waits for the projectors the call names (`HandleSyncRequest.projectors`, required) |
+| `Handle` | DECISION | None | Async | Accept or reject synchronously; returns the persisted events |
+| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Read-after-write: also waits for the projectors the call names (`HandleSyncRequest.projectors`, required) |
 
 No mode waits for reactions. Policies always run asynchronously, after the command's events are persisted, and the commands they send are separate commands with their own outcomes. Every mode publishes the persisted events downstream: there is no mode that writes silently. (Synchronous cascades were removed, decision 2.1: they coupled aggregates' availability and hid partial failure.)
 

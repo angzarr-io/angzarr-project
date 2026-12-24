@@ -44,7 +44,6 @@ MISCONFIGURATIONS_14_157 = {
     "ANGZARR_REASON_DESCRIPTOR_UNDECODABLE": ["component", "ext_err_txt"],
     "ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT": ["component", "component_kind"],
     "ANGZARR_REASON_POSITIONS_NOT_ATOMIC": ["component"],
-    "ANGZARR_REASON_STORE_NO_OUTBOX": ["component"],
     "ANGZARR_REASON_AGGREGATE_NOT_REGISTERED": ["aggregate"],
     "ANGZARR_REASON_NO_EXECUTOR": [],
     "ANGZARR_REASON_CONFIG_INVALID": ["path", "cause"],
@@ -412,11 +411,10 @@ class CheckReasonKeysTest(unittest.TestCase):
                 "ANGZARR_REASON_EDITION_NOT_FORKED",
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
                 "ANGZARR_REASON_PM_NO_INSTANCE",
-                "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER",
                 "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
                 "ANGZARR_REASON_RULES_VERSION_MISMATCH",
                 "ANGZARR_REASON_STATE_TYPE_MISMATCH",
-                "ANGZARR_REASON_SYNC_PROJECTION_FAILED",
+                "ANGZARR_REASON_SYNC_HANDLER_FAILED",
             ],
         )
 
@@ -430,7 +428,6 @@ class CheckReasonKeysTest(unittest.TestCase):
     def test_decision_14_65_pins_its_keys_their_statuses_and_args(self) -> None:
         pinned = {
             "ANGZARR_REASON_EDITION_NOT_FORKED": ("FAILED_PRECONDITION", ["stream", "edition"]),
-            "ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER": ("INTERNAL", ["stream", "command_type"]),
             # the owner's ruling Q4, 2026-12-09
             "ANGZARR_REASON_EDITION_ENDED": ("FAILED_PRECONDITION", ["stream", "edition"]),
             # 14.156: a busy or stopped component, and a passed deadline,

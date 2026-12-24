@@ -12,7 +12,7 @@ Common CQRS and Event Sourcing patterns used in angzarr.
 
 | Category | Patterns |
 |----------|----------|
-| [Delivery](#delivery-patterns) | At-Least-Once Delivery, Idempotent Consumer, Outbox, Outbound Side Effects |
+| [Delivery](#delivery-patterns) | At-Least-Once Delivery, Idempotent Consumer, Outbound Side Effects |
 | [Schema Evolution](#schema-evolution) | Upcasting |
 | [Coordination](#coordination-patterns) | Correlation ID, Concurrency, Command Modes |
 | [Query](#query-patterns) | Temporal Query |
@@ -35,10 +35,6 @@ Every handler (policy, process manager, projector) may be handed an event more t
 ### The Store Is the Log
 
 There is no dual write. Events are stored once, in the store's single write; they are published after that write commits, and every handler catches up from the store, so a lost publish is a delay, never a lost event. A broker, however durable, cannot make "write the store, then publish" atomic; catching up from the store can.
-
-### Outbox
-
-An outbox is a host's choice, not a requirement (decision 14.194). An event handler's position passes an event when the bus has taken what it sent: by default when each command and fact has been delivered and answered; with a **message outbox**, when they are saved in the same write as the position (and a process manager's events), to be sent and then cleared. Every output carries an id derived from its cause, so a re-run sends the same ids and each destination answers the repeat as a duplicate. A separate **publishing outbox** keeps which streams a broker has yet to be sent. Rules: `docs/design/process-managers.md` §2 and `docs/design/policies.md`.
 
 ### Idempotent Consumer
 
@@ -127,11 +123,10 @@ What each status means to a caller, which class it belongs to (decision 14.37) a
 
 How much of a command's processing returns to the caller is chosen by the RPC called:
 
-| RPC | Mode | Projectors | Policies | Use Case |
+| RPC | Mode | Handlers named | All others | Use Case |
 |-----|------|------------|----------|----------|
-| `HandleAsync` | ASYNC | Async | Async | In one process only: the sender learns that the command was handled, not what was decided. Between processes it is not implemented |
-| `Handle` | DECISION | Async | Async | Accept or reject synchronously; returns the persisted events |
-| `HandleSync` | SIMPLE | The named ones, sync | Async | Read-after-write: also waits for the projectors `HandleSyncRequest.projectors` names (required, non-empty) |
+| `Handle` | DECISION | None | Async | Accept or reject synchronously; returns the persisted events |
+| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Read-after-write: also waits for the handlers `HandleSyncRequest.handlers` names (required, non-empty) |
 
 No mode waits for reactions. Policies always run asynchronously, after the command's events are persisted, and the commands they send are separate commands with their own outcomes. Every mode publishes the persisted events downstream: there is no mode that writes silently. There are no synchronous cascades (decision 2.1): they would couple aggregates' availability and hide partial failure.
 

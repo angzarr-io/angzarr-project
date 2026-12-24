@@ -347,11 +347,10 @@ Policies always run asynchronously, after the source's events are persisted. Whe
 
 How much of a command's processing the caller waits for is a call-level choice, never part of the command: one RPC per mode on the command handler coordinator (`CommandHandlerCoordinatorService` in `command_handler.proto`).
 
-| RPC | Mode | Projectors | Policies | Use Case |
+| RPC | Mode | Handlers named | All others | Use Case |
 |-----|------|------------|----------|----------|
-| `HandleAsync` | ASYNC | Async | Async | In one process only: the sender learns that the command was handled, not what was decided. Between processes it is not implemented |
-| `Handle` | DECISION | Async | Async | Accept or reject synchronously |
-| `HandleSync` | SIMPLE | The named ones | Async | Read-after-write for this aggregate |
+| `Handle` | DECISION | None | Async | Accept or reject synchronously |
+| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Read-after-write for this aggregate |
 
 No mode waits for reactions. There are no synchronous cascades across aggregates (decision 2.1): they would couple one aggregate's availability to every aggregate downstream of it and hide partial failure. Policies always run asynchronously; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's refusal callback.
 

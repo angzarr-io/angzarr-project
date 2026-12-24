@@ -131,7 +131,7 @@ CQRS/ES architectures **cannot provide distributed ACID transactions**. Instead:
 2. **Handle refusals**: the refusal callback answers the rare refused command, a compensation to the source among its outputs
 3. **Eventual consistency**: cross-aggregate operations settle over time
 
-A policy's position passes an event only when the bus has taken every command and fact it sent for it, its refusal callback's included: by default when each has been delivered and answered, or, where the host composes a message outbox, when they are saved in the position's own write. After a crash the policy runs again and the same outputs carry the same ids, so nothing is applied twice (decision 14.194).
+A policy's position passes an event only when the bus has taken every command and fact it sent for it, its refusal callback's included: when each has been delivered and answered. After a crash the policy runs again and the same outputs carry the same ids, so nothing is applied twice (decision 14.194).
 
 **If a policy's commands are frequently refused, reconsider your aggregate boundaries.**
 

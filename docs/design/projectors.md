@@ -90,6 +90,6 @@ its source_component the projector ([dead-letters.md](dead-letters.md) §2 and
 §4). A replay puts its stream back on the bus for this projector alone.
 
 A projector a caller waits for that fails is reported to it beside the other
-handlers' results (BUS-CALL-002), as ANGZARR_REASON_SYNC_PROJECTION_FAILED,
+handlers' results (BUS-CALL-002), as ANGZARR_REASON_SYNC_HANDLER_FAILED,
 which is never a dead letter's reason (decision 14.105;
 [command-handling.md](command-handling.md) §1).

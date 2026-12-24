@@ -115,7 +115,8 @@ proto-lint:
 # 14.113), the last released protos, so a break committed on the draft
 # itself, which has no base of its own to differ from, is refused too. The
 # baseline may only move to a commit that is itself clean against the one
-# before it, so moving it cannot launder a break. A removed field, value or
+# before it, so moving it cannot launder a break. Off before the first
+# release. A removed field, value or
 # message needs a `reserved` statement; an incompatible change needs a new
 # package (a frozen one is `proto-frozen`'s). Run by `contracts`, CI and the
 # pre-push hook.
@@ -123,6 +124,13 @@ proto-breaking ref="" base=("origin/" + DRAFT_BRANCH):
     #!/usr/bin/env bash
     set -euo pipefail
     root="$(git rev-parse --show-toplevel)"
+    # Before the first release nobody depends on the messages, so a removed one
+    # disappears and numbers close up. From 1.0.0 on this gate runs by itself:
+    # base it on what that release published.
+    if grep -qE '^version *= *"0\.' "$root/Cargo.toml"; then
+        echo "off  proto-breaking (before the first release; it runs from 1.0.0 on)"
+        exit 0
+    fi
     # The common git dir is the real repository even from a linked
     # worktree; mount it at the same path so buf's git input resolves.
     gitdir="$(git rev-parse --path-format=absolute --git-common-dir)"

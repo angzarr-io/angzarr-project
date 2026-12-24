@@ -87,7 +87,7 @@ ProjectorCoordinatorService orchestrates projection processing.
   with no mode wrapper. The command coordinator's HandleSync (SIMPLE)
   calls this for each projector its caller named; an error status here
   is given to the caller beside the other handlers' results, as UNAVAILABLE
-  ANGZARR_REASON_SYNC_PROJECTION_FAILED, this status's key its cause
+  ANGZARR_REASON_SYNC_HANDLER_FAILED, this status's key its cause
   (BUS-CALL-002).
 - HandleAsync: asynchronous processing: accept the events for projection
   and return without waiting (fire and forget).

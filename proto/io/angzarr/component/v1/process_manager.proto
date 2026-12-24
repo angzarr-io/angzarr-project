@@ -37,9 +37,8 @@ message RecordTrigger {
 // The fact a process manager's coordinator records when a command the
 // process manager sent is refused, or its target has moved past the sequence
 // the command expected: the command, that answer and the event that caused it,
-// the instance set. Recorded in the step's one write, or, where a message
-// outbox sent the command, in the write that clears its entry (decisions
-// 14.168, 14.194 and 14.196). docs/design/process-managers.md §5.
+// the instance set. Recorded in the step's one write (decisions 14.168 and
+// 14.196). docs/design/process-managers.md §5.
 message RecordRefusal {
   io.angzarr.v1.RefusedCommand refused = 1;
 }

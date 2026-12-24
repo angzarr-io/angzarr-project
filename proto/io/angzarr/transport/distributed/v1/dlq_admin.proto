@@ -45,9 +45,7 @@ message StoredDeadLetter {
   // (who is in the security log; docs/design/dlq-admin.md §2).
   repeated DeadLetterReplay replays = 12;
   // The root of the stream the letter concerns, `aggregate`'s
-  // (docs/design/dead-letters.md §1); unset for a letter about no stream
-  // (an undecodable outbox entry with no trigger on record; decision
-  // 14.160).
+  // (docs/design/dead-letters.md §1); always set.
   io.angzarr.v1.UUID root = 13;
   // Where on its stream the letter is: the sequence of the event it is
   // about (a policy's trigger, the first of a handler's events); unset
@@ -214,7 +212,7 @@ service DlqAdminService {
     };
   }
 
-  // Replay a dead-letter entry: a command through HandleAsync, an event
+  // Replay a dead-letter entry: a command through Handle, an event
   // book to the component that failed; one whose component is not running
   // is recorded FAILED, the call answered (docs/design/dlq-admin.md §4).
   rpc ReplayDeadLetter(ReplayDeadLetterRequest) returns (ReplayDeadLetterResponse) {

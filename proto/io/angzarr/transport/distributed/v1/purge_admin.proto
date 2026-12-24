@@ -29,8 +29,8 @@ message GetPurgeReachRequest {
   io.angzarr.v1.Cover stream = 1;
 }
 
-// One thing the walk found: a stored event, a message a message outbox holds
-// unsent or a kept dead letter whose recorded causation names `cause`.
+// One thing the walk found: a stored event or a kept dead
+// letter whose recorded causation names `cause`.
 message PurgeReached {
     // The event it was found caused by: the purge event, or an event the
   // walk found before it; for a stream not purged, an event of that stream.
@@ -43,12 +43,9 @@ message PurgeReached {
     // (StreamClosed.purge_event), from which the walk goes on. None for a
     // stream not purged.
     io.angzarr.v1.EventRef event = 3;
-    // An unsent message in the component's message outbox, by its
-    // entry's id; none for a component that has no message outbox (decision 14.194).
-    io.angzarr.v1.UUID outbox_entry = 4;
     // A kept dead letter, by its id in that component's store
     // (DlqAdminService.GetDeadLetter).
-    int64 dead_letter = 5;
+    int64 dead_letter = 4;
   }
 }
 
