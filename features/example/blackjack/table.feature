@@ -143,6 +143,38 @@ Feature: Table seats and chips
     When the seat held by buy-in "B9" is released because "funds were refused"
     Then the request succeeds without any change to the table
 
+    @EU-1465
+  Scenario: Releasing a confirmed seat that nobody paid for takes the chips back
+    # The confirmation came after its buy-in had failed.
+    Given table "Main" exists
+    And "Alice" is seated at seat 0 of table "Main" through buy-in "B1" of 500
+    When the seat held by buy-in "B1" is released because "the buy-in was over"
+    Then seat 0 at table "Main" is free
+    And table "Main" has taken in 0 chips
+    And the table "Main" ledger balances
+
+  @EU-1466
+  Scenario: A seat with a bet in play is released when the round is settled
+    Given table "Main" exists
+    And "Alice" is seated at seat 0 of table "Main" through buy-in "B1" of 500
+    And seat 0 at table "Main" has a bet of 50 in play
+    When the seat held by buy-in "B1" is released because "the buy-in was over"
+    Then "Alice" is still seated at seat 0 of table "Main"
+    When the round at table "Main" is settled
+    Then seat 0 at table "Main" is free
+    And table "Main" has taken in 0 chips
+    And the table "Main" ledger balances
+
+  @EU-1467
+  Scenario: A held seat is released before a confirmed one of the same buy-in
+    # The id of a buy-in that seated a player was used again. That player paid.
+    Given table "Main" exists
+    And "Alice" is seated at seat 0 of table "Main" through buy-in "B1" of 500
+    And seat 1 at table "Main" is held for "Bob" by buy-in "B1" of 500
+    When the seat held by buy-in "B1" is released because "the buy-in was over"
+    Then seat 1 at table "Main" is free
+    And "Alice" is still seated at seat 0 of table "Main"
+
   # ==========================================================================
   # Leaving
   # ==========================================================================

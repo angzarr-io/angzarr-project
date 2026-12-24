@@ -1,4 +1,4 @@
-# Allocated: EU-1565 .. EU-1579, EU-1613
+# Allocated: EU-1565 .. EU-1579, EU-1613, EU-1616
 Feature: The money ledgers
   Two read models, each built from one aggregate's events (decision 14.96: the
   examples use no multi-aggregate projector). The wallet ledger
@@ -70,6 +70,12 @@ Feature: The money ledgers
     Given the table ledger has applied table "Main" opening
     When the table ledger applies "Alice" seated at table "Main" through buy-in "B1" with a stack of 500
     Then the table ledger shows table "Main" with stacks of 500 and chips in of 500
+
+  @EU-1616
+  Scenario: A confirmed seat that is released takes its chips off the table
+    Given the table ledger has applied "Alice" seated at table "Main" through buy-in "B1" with a stack of 500
+    When the table ledger applies seat 0 of table "Main" released, taking back 500 chips
+    Then the table ledger shows table "Main" with stacks of 0 and chips in of 0
 
   # EU-1572 (a buy-in seen on only one side is in flight) is retired: no
   # ledger pairs a transfer across the wallet and the table any more, so

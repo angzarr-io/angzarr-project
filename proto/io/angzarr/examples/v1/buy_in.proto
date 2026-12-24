@@ -48,6 +48,21 @@ option ruby_package = "Angzarr::Examples";
 // recorded as BuyInLateFundsHeld, not BuyInFundsHeld, which would ask the table
 // to confirm the seat. policy-buy-in-wallet releases them at once.
 //
+// A SEAT TOO LATE. A buy-in that is over (failed or completed) may still be
+// told of a seat. It records BuyInLateSeat, and policy-buy-in-table releases
+// that seat at once. Two ways lead there:
+//   - ConfirmSeat was refused and the buy-in failed, but the policy crashed
+//     before its position was saved. It sends ConfirmSeat again, and by then
+//     the table can accept it. The player sits without having paid.
+//   - A client used the request_id of a finished buy-in again, so the table
+//     holds a seat for a buy-in that will not go on.
+// Its state does not change: the buy-in stays over.
+//
+// AN INVALID ID. A request_id that is not 16 bytes names no stream.
+// policy-table-buy-in's answer to its SeatHeld is then refused, the event
+// leaves a letter, and the seat stays held until an operator acts. The example
+// leaves it so.
+//
 // The buy-in cannot refuse a fact. One that arrives in the wrong phase, or for
 // a buy-in that was never started, records nothing (decision 14.75). The buy-in
 // decides nothing about seats or money: those rules are the table's and the
@@ -55,18 +70,19 @@ option ruby_package = "Angzarr::Examples";
 // is the open ruling R2 in docs/design/blackjack-latest-proto-rulings.md.
 //
 // Invariant L3 (buy-in half): each PlayerSeated(B, X) pairs with exactly one
-// FundsCaptured(B, X).
+// FundsCaptured(B, X), or with a SeatReleased(B) that takes the X chips back.
 
 // -----------------------------------------------------------------------------
 // Facts — from the table and the wallet, through policies
 // -----------------------------------------------------------------------------
 
-// The table holds a seat: starts the buy-in. From policy-table-buy-in, on
-// SeatHeld.
+// The table holds a seat: starts the buy-in, or is too late for one that is
+// over (BuyInLateSeat). From policy-table-buy-in, on SeatHeld.
 message RecordSeatHeld {
   option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.BuyInState"
     emits: "io.angzarr.examples.v1.BuyInStarted"
+    emits: "io.angzarr.examples.v1.BuyInLateSeat"
   };
   bytes buy_in_id = 1;
   bytes player_root = 2;
@@ -85,11 +101,13 @@ message RecordFundsHeld {
   bytes buy_in_id = 1;
 }
 
-// The table seated the player. From policy-table-buy-in, on PlayerSeated.
+// The table seated the player. A failed buy-in records it as BuyInLateSeat.
+// From policy-table-buy-in, on PlayerSeated.
 message RecordPlayerSeated {
   option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.BuyInState"
     emits: "io.angzarr.examples.v1.BuyInSeated"
+    emits: "io.angzarr.examples.v1.BuyInLateSeat"
   };
   bytes buy_in_id = 1;
   int64 stack = 2;
@@ -202,6 +220,16 @@ message BuyInSeatLost {
   bytes player_root = 2; // The player whose funds were held
   string reason = 3; // The refusal's reason, e.g. SEAT_HOLD_NOT_FOUND
   bytes table_root = 4; // The table of the held seat
+}
+
+// The table held or confirmed a seat for a buy-in that is over.
+// policy-buy-in-table sends ReleaseSeat to table_root. It is the table of that
+// seat, which need not be the table that the buy-in began at.
+message BuyInLateSeat {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
+  bytes buy_in_id = 1;
+  bytes table_root = 2;
 }
 
 // -----------------------------------------------------------------------------

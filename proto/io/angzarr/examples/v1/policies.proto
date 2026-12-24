@@ -125,8 +125,8 @@ message BuyInWalletPolicy {
 }
 
 // policy-buy-in-table: asks the table for the buy-in. Root = table_root.
-// BuyInFundsHeld becomes ConfirmSeat, and BuyInFailed and BuyInSeatLost each
-// become ReleaseSeat. When the table refuses ConfirmSeat with
+// BuyInFundsHeld becomes ConfirmSeat, and BuyInFailed, BuyInSeatLost and
+// BuyInLateSeat each become ReleaseSeat. When the table refuses ConfirmSeat with
 // SeatNotConfirmable, it tells the buy-in with RecordSeatRefused.
 message BuyInTablePolicy {
   option (io.angzarr.v1.component) = {

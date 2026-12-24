@@ -28,7 +28,7 @@ citations.
 | AHR-10 | A player may hit, stand or double. Doubling is allowed on the first two cards only, needs a stack at least equal to the wager, doubles the wager and deals exactly one card, finishing the hand. A bust finishes the hand. |
 | AHR-11 | The dealer stands on every 17, soft or hard, and draws below 17 — but draws nothing when no hand remains that is neither busted nor a blackjack. |
 | AHR-12 | Settlement: a win returns twice the wager, a blackjack the wager plus 3/2 of it, a push the wager, a loss nothing. A busted hand loses whatever the dealer holds. The house gains the wagers less everything returned. The action that finishes the last hand also plays the dealer and settles, in the same step. |
-| AHR-13 | Seats are taken in two steps: held for a buy-in, then confirmed. A seat that is held or taken cannot be requested, and a seated player cannot request another seat. A buy-in, and a stack after a top-up, stay within `[min_buy_in, max_buy_in]`. Chips can be added, and a player can leave, only when their seat has no wager in the current round. Leaving cashes out the whole stack. |
+| AHR-13 | Seats are taken in two steps: held for a buy-in, then confirmed. A seat that is held or taken cannot be requested, and a seated player cannot request another seat. A buy-in, and a stack after a top-up, stay within `[min_buy_in, max_buy_in]`. Chips can be added, and a player can leave, only when their seat has no wager in the current round. Leaving cashes out the whole stack. A confirmed seat that no money was spent for is released: at once, or, with a wager in the current round, once that round is settled. |
 
 ## Ledger invariants
 
@@ -36,7 +36,7 @@ citations.
 |----|-----------|
 | L1 | Wallet, after every event: `bankroll >= sum(open holds) >= 0`, every open hold is positive, and `bankroll = deposited - withdrawn - sent to tables + received from tables`. |
 | L2 | Table, after every event: `sum(stacks) + sum(wagers) + house result = chips in - chips out`. |
-| L3 | Pairing: every seat confirmation pairs with exactly one spent buy-in hold for the same buy-in and amount; every chips-added with exactly one settled top-up; every cash-out with exactly one cash-out credit. |
+| L3 | Pairing: every seat confirmation pairs with exactly one spent buy-in hold for the same buy-in and amount, or with a release of that seat which takes the chips back; every chips-added with exactly one settled top-up; every cash-out with exactly one cash-out credit. |
 | L4 | System-wide, once a run settles, across the wallet ledger and the table ledger: `sum(bankrolls) + sum(stacks + wagers) + sum(house results) = deposits - withdrawals` (an end-to-end assertion over both read models; decision 14.96). |
 
 ## Rule → scenarios
@@ -55,7 +55,7 @@ citations.
 | AHR-10 | EU-1483 .. EU-1489, EU-1508, EU-1509, EA-0052 |
 | AHR-11 | EU-1490, EU-1491, EU-1492 |
 | AHR-12 | EU-1497 .. EU-1501, EU-1510 |
-| AHR-13 | EU-1443 .. EU-1450, EU-1453, EU-1454, EU-1460 .. EU-1463 |
+| AHR-13 | EU-1443 .. EU-1450, EU-1453, EU-1454, EU-1460 .. EU-1463, EU-1465 .. EU-1467 |
 | L1 | EU-1407 .. EU-1413, EU-1415, EU-1417 .. EU-1422, EU-1437 |
 | L2 | EU-1504 |
 | L3 | EA-0046 |

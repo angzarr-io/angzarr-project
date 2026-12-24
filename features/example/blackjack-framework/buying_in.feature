@@ -26,7 +26,8 @@ Feature: Buying in
 
   Each step of a failed buy-in is undone by news that its side records and
   cannot refuse, so undoing can never fail or loop. Money held after the buy-in
-  failed is recorded apart and released at once.
+  failed, and a seat that comes once the buy-in is over, are recorded apart
+  and released at once.
   Which refusals are business refusals, and which are bugs, waits on the
   buy-in refusal ruling in docs/design/blackjack-latest-proto-rulings.md.
   See docs/design/integration-aggregates.md.
@@ -101,6 +102,31 @@ Feature: Buying in
     Then buy-in "B1" has still failed
     And the wallet of "Alice" is told to release the hold for buy-in "B1"
     And table "Main" is not asked to confirm buy-in "B1"
+
+    @EU-1614
+  Scenario: A seat confirmed after the buy-in failed is freed at once
+    # A crash can have the table asked again about a seat that it refused, and
+    # by then it may agree. Without this the player would sit without paying.
+    Given buy-in "B1" for "Alice" at seat 0 of table "Main" has failed because the seat could not be confirmed
+    When "Alice" is seated at seat 0 of table "Main" through buy-in "B1" with a stack of 500
+    Then buy-in "B1" has still failed
+    And table "Main" is told to release seat 0 for buy-in "B1"
+    And the wallet of "Alice" is not told to spend anything for buy-in "B1"
+
+  @EU-1615
+  Scenario Outline: A seat held for a buy-in that is over is freed at once
+    # A client may use the id of an old buy-in again.
+    Given buy-in "B1" for "Alice" at seat 0 of table "Main" <is over>
+    When seat 1 at table <table> is held for "Alice" by buy-in "B1" of 500
+    Then buy-in "B1" <still>
+    And table <table> is told to release seat 1 for buy-in "B1"
+    And the wallet of "Alice" is not asked to hold anything for buy-in "B1"
+
+    Examples:
+      | is over                                       | table  | still                  |
+      | has failed because the funds were insufficient | "Main" | has still failed       |
+      | is completed                                  | "Main" | is still completed     |
+      | is completed                                  | "Side" | is still completed     |
 
   @EU-1612
   Scenario: A seat released twice is released once

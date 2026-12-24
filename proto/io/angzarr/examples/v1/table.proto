@@ -33,8 +33,8 @@ option ruby_package = "Angzarr::Examples";
 //
 // Invariant L2 (after every event):
 //   sum(stacks) + sum(wagers) + house_result = chips_in - chips_out
-// where chips_in counts buy-ins (PlayerSeated) and chips_out counts
-// cash-outs (PlayerCashedOut). Top-ups (AddChips / ChipsAdded) are not part
+// where chips_in counts buy-ins (PlayerSeated), less those that a SeatReleased
+// takes back, and chips_out counts cash-outs (PlayerCashedOut). Top-ups (AddChips / ChipsAdded) are not part
 // of this port: they wait on the top-up ruling in
 // docs/design/blackjack-latest-proto-rulings.md.
 //
@@ -156,6 +156,7 @@ message DealRound {
     emits: "io.angzarr.examples.v1.TurnStarted"
     emits: "io.angzarr.examples.v1.DealerPlayed"
     emits: "io.angzarr.examples.v1.RoundSettled"
+    emits: "io.angzarr.examples.v1.SeatReleased"
     refuses: "io.angzarr.examples.v1.TableNotFound"
     refuses: "io.angzarr.examples.v1.RoundInProgress"
     refuses: "io.angzarr.examples.v1.NoBets"
@@ -179,6 +180,7 @@ message Hit {
     emits: "io.angzarr.examples.v1.TurnStarted"
     emits: "io.angzarr.examples.v1.DealerPlayed"
     emits: "io.angzarr.examples.v1.RoundSettled"
+    emits: "io.angzarr.examples.v1.SeatReleased"
     refuses: "io.angzarr.examples.v1.TableNotFound"
     refuses: "io.angzarr.examples.v1.NoRoundInProgress"
     refuses: "io.angzarr.examples.v1.NotYourTurn"
@@ -193,6 +195,7 @@ message Stand {
     emits: "io.angzarr.examples.v1.TurnStarted"
     emits: "io.angzarr.examples.v1.DealerPlayed"
     emits: "io.angzarr.examples.v1.RoundSettled"
+    emits: "io.angzarr.examples.v1.SeatReleased"
     refuses: "io.angzarr.examples.v1.TableNotFound"
     refuses: "io.angzarr.examples.v1.NoRoundInProgress"
     refuses: "io.angzarr.examples.v1.NotYourTurn"
@@ -207,6 +210,7 @@ message DoubleDown {
     emits: "io.angzarr.examples.v1.TurnStarted"
     emits: "io.angzarr.examples.v1.DealerPlayed"
     emits: "io.angzarr.examples.v1.RoundSettled"
+    emits: "io.angzarr.examples.v1.SeatReleased"
     refuses: "io.angzarr.examples.v1.TableNotFound"
     refuses: "io.angzarr.examples.v1.NoRoundInProgress"
     refuses: "io.angzarr.examples.v1.NotYourTurn"
@@ -243,14 +247,22 @@ message SeatNotConfirmable {
   string reason = 1; // SEAT_HOLD_NOT_FOUND or PLAYER_ALREADY_SEATED
 }
 
-// Free a held seat (SeatReleased). A fact (decision 14.69): the buy-in's
-// compensation of its held seat, which the table records and never
-// refuses. Releasing a hold that no longer exists records nothing.
-// policy-buy-in-table sends it when the buy-in has failed (buy_in.proto).
+// Free the seat of a buy-in (SeatReleased). A fact (decision 14.69): the
+// buy-in's compensation, which the table records and never refuses.
+//   - A seat held for the buy-in is freed.
+//   - With no such hold, a player seated through the buy-in loses the seat: no
+//     money was spent for it (buy_in.proto, "A SEAT TOO LATE"). The table takes
+//     the chips back and credits no wallet. While the seat has a wager in the
+//     current round, the table records SeatReleaseDue, and SeatReleased follows
+//     the RoundSettled of that round.
+//   - With neither, or with a release that is already due, nothing is recorded.
+// policy-buy-in-table sends it when the buy-in has failed, or is told of a seat
+// once it is over.
 message ReleaseSeat {
   option (io.angzarr.v1.fact) = {
     component: "io.angzarr.examples.v1.TableState"
     emits: "io.angzarr.examples.v1.SeatReleased"
+    emits: "io.angzarr.examples.v1.SeatReleaseDue"
   };
   bytes buy_in_id = 1;
   string reason = 2;
@@ -392,12 +404,29 @@ message SeatHeld {
   int64 amount = 4;
 }
 
+// The seat of a buy-in is free again. For a player who was seated, the stack
+// leaves the table: chips_in falls by chips_taken_back, and house_delta goes to
+// the house result, so L2 holds. For a held seat both are 0.
 message SeatReleased {
   option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
+  option (io.angzarr.v1.event) = {
+    component: "io.angzarr.examples.v1.TableLedgerProjection"
+  };
   bytes buy_in_id = 1;
   bytes player_root = 2;
   int32 seat = 3;
   string reason = 4;
+  int64 chips_taken_back = 5; // The buy-in amount, which nobody paid
+  int64 house_delta = 6; // The stack less chips_taken_back: what play added or cost
+}
+
+// The seat is to be released when the current round is settled: the player has a
+// wager in it.
+message SeatReleaseDue {
+  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
+  bytes buy_in_id = 1;
+  int32 seat = 2;
+  string reason = 3;
 }
 
 // The buy-in chips arrived: the player sits with `stack`.
@@ -587,6 +616,10 @@ message TableSeat {
   int64 wager = 3; // Wager in the current round, 0 when none
   SeatHand hand = 4;
   bool finished = 5; // Hand finished this round (stood, doubled, busted, blackjack)
+  bytes buy_in_id = 6; // The buy-in that seated the player
+  int64 buy_in = 7; // Its chips
+  bool release_due = 8; // Release when the round is settled (SeatReleaseDue)
+  string release_reason = 9; // Set with release_due
 }
 
 message TableSeatHold {
