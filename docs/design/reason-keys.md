@@ -50,9 +50,10 @@ condition before the build (the generator, `angzarr lint`,
 keys off one name wherever it was found (decisions 14.65 and 14.157). A failure of the machine around the host is no misconfiguration:
 a configuration file that cannot be read, a launch program that is not
 found or cannot be spawned, a socket directory that is not private to its
-owner, a socket already in use, a store whose migrations are pending or
-newer than the build. Such a failure keeps its implementation's code,
-unless a key is ruled for it.
+owner, a socket already in use, a store written by a newer build. Such a
+failure keeps its implementation's code, unless a key is ruled for it, as for a
+store that is damaged (§10.65), or that has to be updated or moved first
+(§10.87 to §10.89).
 
 ## 3. The wire form
 
@@ -370,7 +371,7 @@ with this key and its args, as last answered, as its AngzarrDeadLetter.reason
 (transient, by its status), and alerted; a waiting caller is answered this
 key. A write that lost a race is never this: the store was sure, and the
 coordinator re-runs it. Its `unwritable` class sets the runtime's UNWRITABLE
-or STORE_UNREADABLE condition, readiness, never liveness
+or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 ([health.md](health.md) §4). (Decisions 14.51 and 14.164.)
 
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
@@ -488,7 +489,7 @@ A command's handler answered refused with a refusal (`refusal_type`) that the co
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
-An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), the purge meta-event excepted, which no sends lists ([bus-interface.md](bus-interface.md) §7.1): a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
+An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), a delete (`io.angzarr.v1.DeleteStreamRequest`) included: a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
 ### 10.23 `ANGZARR_REASON_SPLIT_INCOMPLETE`
 
@@ -527,9 +528,8 @@ ListDeadLetters given a filter or page token (`field`, "filter" or "page_token")
 
 ### 10.29 `ANGZARR_REASON_STREAM_ENDED`
 
-(`ANGZARR_REASON_EDITION_ENDED`, for a stream whose edition has ended, goes with the
-editions' next change of the wire.) An input,
-but a purge, to a stream (`stream`) that was ended
+(For a stream whose edition has ended: `ANGZARR_REASON_EDITION_ENDED`.) An
+input, but a delete, to a stream (`stream`) that was ended
 ([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
 before business code. FAILED_PRECONDITION. A client is answered it; an event
 handler's command is dead-lettered with it as its reason; an event handler's
@@ -574,8 +574,8 @@ which one runs would be the sidecar's secret. Readiness
 ### 10.36 `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`
 
 An upcaster of `component` whose chain from `from_type` does not end in
-the component's current types: a rule producing nothing, a produced type
-(`to_type`, empty for a rule producing nothing) that is neither current
+the component's current types: a rule that makes no type, a made type
+(`to_type`, empty for a rule that makes none) that is neither current
 nor taken by another rule, or a chain coming back to a type it has
 passed. Readiness (`docs/design/upcasting.md` §8; decision 14.155).
 
@@ -894,8 +894,8 @@ The coordinator's event store is damaged (`cause`, the store's
 corrupt filesystem): its content is not what it wrote
 ([health.md](health.md) §5). DATA_LOSS, a fatal bug: no resend mends it,
 an operator repairs or restores the store. Found while running, the
-runtime reports `RUNTIME_CONDITION_STORE_DAMAGED`, readiness NOT_SERVING,
-and alerts, its liveness still SERVING; a delivery that met it ends there, never dead-lettered for it. Found at open, the open
+runtime reports `RUNTIME_CONDITION_STORE_DAMAGED` and alerts, its readiness and
+its liveness still SERVING; a delivery that met it ends there, never dead-lettered for it. Found at open, the open
 refuses it and the runtime never starts. One event that does not decode
 is not this: it is that event's `StoreError::Unreadable`
 (ANGZARR_REASON_PAYLOAD_UNDECODABLE, §8.5). Never a dead letter's
@@ -1032,10 +1032,10 @@ be declared and the answer still be malformed by its order. Decision
 
 ### 10.79 `ANGZARR_REASON_STREAM_PURGED`
 
-Any input but a purge, which finds the root done and writes nothing
-([bus-interface.md](bus-interface.md) §7.1), to a purged stream
-(`stream`), with an expected sequence or without: its root is spent, its only event the terminal `StreamClosed`,
-from the purge's write on
+Any input but a delete, which finds the root done and writes nothing
+([bus-interface.md](bus-interface.md) §7.1), to a deleted stream
+(`stream`), with an expected sequence or without: its root is spent, its only
+event the terminal `StreamDeleted`, from the delete's write on
 ([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
 load, before business code and before the expected sequence, which plays
 no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
@@ -1047,12 +1047,13 @@ ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 
 ### 10.80 `ANGZARR_REASON_PURGE_NOT_ENABLED`
 
-A purge meta-event (`io.angzarr.v1.StreamClosed`) a component
-(`component`, a policy or a reactor) sent to a stream
-(`stream`), in a build without the `purge` feature, whose
-purge processing is disabled ([bus-interface.md](bus-interface.md)
-§7.1; decision 14.174). The sender's coordinator does not send it, and logs
-it under this key; nothing waits and nothing is dead-lettered (C-1349).
+A delete of a stream (`stream`) that still holds events, asked of a build
+without the `purge` feature: nothing is removed
+([bus-interface.md](bus-interface.md) §7). FAILED_PRECONDITION. A person who
+asks is answered it (C-1813). A delete that a handler answers with is not sent:
+its coordinator logs it under this key, and nothing waits and nothing is
+dead-lettered (C-1349). A stream that is already deleted is answered as deleted
+in every build.
 
 ### 10.81 `ANGZARR_REASON_REACTOR_STATE_UNSET`
 
@@ -1102,6 +1103,54 @@ it answered is what is refused. C-0965.
 GetPurgeReach given a request field (`field`) that is missing or malformed: no
 stream, a stream with no aggregate or no root, a root not 16 bytes ([admin.md](admin.md) §6). INVALID_ARGUMENT. Raised by the admin
 application, and by a runtime that serves the walk in process. C-1473.
+
+### 10.86 `ANGZARR_REASON_AGGREGATE_NO_STORE`
+
+An aggregate (`aggregate`) of the application for which the platform handed in
+no store: angzarr opens none by itself. A misconfiguration, found before
+anything serves: the runtime does not start. C-2106.
+
+### 10.87 `ANGZARR_REASON_STORE_CONTENT_UNPLACED`
+
+A store of an earlier release holds tables (`tables`, their names, a comma
+between them) that this release has no place for. Updating the store would lose
+what is in them, so it is refused when it is opened and left as it was, and the
+runtime does not start. C-1194.
+
+### 10.88 `ANGZARR_REASON_STORE_UPDATE_NEEDED`
+
+A store of an earlier release, opened where the platform keeps updates for a
+step of its own, as angzarr's own program does on a shared database: that step
+has to run first. The store is as it was, and the runtime does not start.
+C-1807.
+
+### 10.89 `ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE`
+
+A store written before the first release, and before a breaking change. No code
+is written to read what an unreleased build wrote, so the store has to be moved
+by an export and an import, or begun afresh. It is refused when it is opened
+and left as it was, and the runtime does not start. C-1194.
+
+### 10.90 `ANGZARR_REASON_STORE_FORMAT_CHANGED`
+
+Another release has brought the store to its own format while this program ran.
+Nothing is written, and the runtime stops and tells its host that it has to be
+restarted. UNAVAILABLE for whoever waits: the message is sent again, and a
+restarted program takes it, or refuses to open the store. C-1810.
+
+### 10.91 `ANGZARR_REASON_EXPORT_REFUSED`
+
+A store that cannot be exported now, no export being left behind and the store
+as it was. `check` names what forbids it: `unsent-delete`, a delete that a
+handler answered with and that is not yet sent, since both stores would send
+it. FAILED_PRECONDITION: it is tried again once the delete is sent. C-1815.
+
+### 10.92 `ANGZARR_REASON_IMPORT_REFUSED`
+
+An import that could not give the whole store. Nothing of it is saved. `check`
+names why: `store-not-empty`, the store holds something already;
+`export-incomplete`, the export was cut short; `export-format-unknown`, it is in
+a format that this release does not read. FAILED_PRECONDITION. C-1816.
 
 ## 11. The local-process transport's keys
 
@@ -1281,10 +1330,11 @@ is generated, fixed in the protos. Where a runtime refuses the same
 condition, the generator answers that key: one component_name for two
 components (§8.11), a component with no kind arm (§10.15), and in a
 generation of policies alone a policy's input aggregate that no component
-owns (§10.57). §13.1 to §13.14 are the conditions only the generator
+owns (§10.57). §13.1 to §13.13 and §13.24 are the conditions only the generator
 sees in the component options, each in its section of
 component-options.md; their scenarios are
-features/codegen/component_options.feature. §13.16 to §13.22 refuse a
+features/codegen/component_options.feature. §13.23 is raised by the code that
+it generates. §13.16 to §13.22 refuse a
 shape the generated code cannot take: the names and types the generator's
 domain layer and JSON writer derive from the protos (in every language it
 writes, under the options angzarr-build holds in io.angzarr.codegen.v1:
@@ -1372,11 +1422,6 @@ An event (`event_type`) declared to commute with a type (`other_type`)
 that is no event of its own aggregate: a window holds the stream's own
 events (§13; decision 14.122). C-1049.
 
-### 13.14 `ANGZARR_REASON_COMMUTING_ONE_SIDED`
-
-Raised by nothing: one event of a commuting pair declares it for both
-(component-options.md §13).
-
 ### 13.16 `ANGZARR_REASON_GENERATED_NAME_TAKEN`
 
 Two declarations (`first`, `second`, each by its full name) for which the
@@ -1427,3 +1472,19 @@ routed as the other kind's handler (`handler_kind`): how a handler is
 routed follows its message's option (decision 14.110). Raised where the
 generator's scaffold completes a hand-written component and finds its
 handler taking the input as the other kind. C-0877.
+
+### 13.23 `ANGZARR_REASON_ROOT_FIELD_EMPTY`
+
+A command or a fact (`message`) whose field marked (root) (`field`) is empty
+when it is to be sent. The generated code raises it, for a client's message and
+a handler's alike, and nothing is sent: every empty key would otherwise name one
+and the same stream. INVALID_ARGUMENT for a caller of the client; in a handler
+it is the handler's error. Raised there and not by the coordinator, which knows
+the field by its number alone. C-2145.
+
+### 13.24 `ANGZARR_REASON_TWO_INPUT_AGGREGATES`
+
+A policy or a reactor (`component`; `component_kind`) that names events of two
+aggregates (`first`, `second`): it follows one. Work that joins several is an
+integration aggregate's (component-options.md §4;
+[integration-aggregates.md](integration-aggregates.md)). C-1730.

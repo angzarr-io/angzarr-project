@@ -35,7 +35,7 @@ Feature: Moving a store by export and import
   Scenario Outline: A store with an unsent delete is not exported
     Given a policy "CustomerClosure" answered an event with a delete of customer "cust-1", which <state>
     When the store is exported
-    Then the export is refused, saying that a delete is unsent, and leaves no export behind
+    Then the export is refused with reason ANGZARR_REASON_EXPORT_REFUSED, arg check "unsent-delete", and leaves no export behind
     And the store is as it was
 
     Examples:
@@ -47,11 +47,11 @@ Feature: Moving a store by export and import
   Scenario Outline: An import that cannot give the whole store changes nothing
     Given <export>, and <store>
     When it is imported into that store
-    Then the import is refused, saying why
+    Then the import is refused with reason ANGZARR_REASON_IMPORT_REFUSED, arg check "<check>"
     And the store holds what it held before, and nothing else
 
     Examples:
-      | export                                       | store                             |
-      | a whole export                               | a store that holds a single event |
-      | an export that was cut short                 | an empty store                    |
-      | an export in one of the six earliest formats | an empty store                    |
+      | export                                       | store                             | check                 |
+      | a whole export                               | a store that holds a single event | store-not-empty       |
+      | an export that was cut short                 | an empty store                    | export-incomplete     |
+      | an export in one of the six earliest formats | an empty store                    | export-format-unknown |

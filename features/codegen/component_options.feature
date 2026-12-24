@@ -110,7 +110,7 @@ Feature: Component declarations - lint warnings and errors
     And <kind> "Fulfillment"
     And (event) entries naming "Fulfillment" for "order.OrderPlaced" and "payment.PaymentCaptured"
     When the protos are linted
-    Then lint reports an error naming "Fulfillment" and both aggregates "order" and "payment"
+    Then lint reports an error with reason ANGZARR_REASON_TWO_INPUT_AGGREGATES naming "Fulfillment" and both aggregates "order" and "payment"
     And lint exits with a non-zero status
 
     Examples:
@@ -609,10 +609,10 @@ Feature: Component declarations - lint warnings and errors
     And nothing is recorded on any stream of "inventory"
 
     Examples:
-      | type                 | sender                                            | refused                                                                         |
-      | string               | a caller of the generated client                  | the caller is refused                                                           |
-      | io.angzarr.v1.UUID   | a caller of the generated client                  | the caller is refused                                                           |
-      | string               | a policy "OrderToInventory", answering OrderPlaced, | that is the policy's error, and a letter holds the OrderPlaced event          |
+      | type               | sender                                              | refused                                                                                                            |
+      | string             | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                 |
+      | io.angzarr.v1.UUID | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                 |
+      | string             | a policy "OrderToInventory", answering OrderPlaced, | that is the policy's error, under reason ANGZARR_REASON_ROOT_FIELD_EMPTY, and a letter holds the OrderPlaced event |
 
   @root_field
   @C-2146

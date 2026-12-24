@@ -68,10 +68,10 @@ Feature: Wire versioning - a package per break, and a store that another release
     Then <outcome>
 
     Examples:
-      | program                                                                            | outcome                                                                                                                                |
-      | a program that embeds angzarr, its platform saying nothing about updates,          | the store is brought up to date, and the application runs                                                                              |
-      | a program that embeds angzarr, its platform keeping updates for a step of its own, | it does not start and says that an update is needed, the store is as it was, and after that step the application runs                  |
-      | angzarr's own program, the store being a shared database,                          | it does not start and says that an update is needed, the store is as it was, and after an operator ran the update the application runs |
+      | program                                                                            | outcome                                                                                                                                             |
+      | a program that embeds angzarr, its platform saying nothing about updates,          | the store is brought up to date, and the application runs                                                                                           |
+      | a program that embeds angzarr, its platform keeping updates for a step of its own, | it does not start, for reason ANGZARR_REASON_STORE_UPDATE_NEEDED, the store is as it was, and after that step the application runs                  |
+      | angzarr's own program, the store being a shared database,                          | it does not start, for reason ANGZARR_REASON_STORE_UPDATE_NEEDED, the store is as it was, and after an operator ran the update the application runs |
 
   @STORE-OPEN-002
   Rule: A store that is damaged, newer than this release, or not in a form it knows is refused when it is opened and left as it was, and the application does not start, or stops if the store was away and proves so when it comes back; one that is only away or full keeps no application from starting
@@ -89,14 +89,14 @@ Feature: Wire versioning - a package per break, and a store that another release
     And the store is as it was
 
     Examples:
-      | fault                                                                            | why                                                                             |
-      | that is found damaged as it is opened                                            | that the store is damaged                                                       |
-      | written by a newer release                                                       | angzarr-ports-store-wire-newer-than-build                                       |
-      | that notes no format                                                             | angzarr-ports-store-wire-unrecognised, and that an earlier release can note one |
-      | whose tables something other than angzarr has changed                            | angzarr-ports-store-wire-unrecognised                                           |
-      | of an earlier release, holding something that this release has no place for      | what that is                                                                    |
-      | of an earlier release, its platform wanting a backup first, which cannot be made | that the backup cannot be made                                                  |
-      | written before the first release, and before a breaking change                   | that it has to be moved by an export and an import, or begun afresh             |
+      | fault                                                                            | why                                                                                                                |
+      | that is found damaged as it is opened                                            | ANGZARR_REASON_STORE_DAMAGED                                                                                       |
+      | written by a newer release                                                       | angzarr-ports-store-wire-newer-than-build                                                                          |
+      | that notes no format                                                             | angzarr-ports-store-wire-unrecognised, and that an earlier release can note one                                    |
+      | whose tables something other than angzarr has changed                            | angzarr-ports-store-wire-unrecognised                                                                              |
+      | of an earlier release, holding something that this release has no place for      | ANGZARR_REASON_STORE_CONTENT_UNPLACED, naming that                                                                 |
+      | of an earlier release, its platform wanting a backup first, which cannot be made | that the backup cannot be made                                                                                     |
+      | written before the first release, and before a breaking change                   | ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE, and that it has to be moved by an export and an import, or begun afresh |
 
   @wire-versioning
   @C-1808
@@ -123,7 +123,7 @@ Feature: Wire versioning - a package per break, and a store that another release
     Examples:
       | away                                  | fault                 | why                                       |
       | was away when the application started | is of a newer release | angzarr-ports-store-wire-newer-than-build |
-      | was away when the application started | is found damaged      | that the store is damaged                 |
+      | was away when the application started | is found damaged      | ANGZARR_REASON_STORE_DAMAGED              |
       | went away while the application ran   | is of a newer release | angzarr-ports-store-wire-newer-than-build |
 
   @STORE-FORMAT-001
@@ -138,7 +138,7 @@ Feature: Wire versioning - a package per break, and a store that another release
     Given an application running on a store, and a newer release that has since brought that store up to date
     When <write>
     Then nothing of it is saved
-    And the application stops, and its platform is told that it must be restarted
+    And the application stops, and its platform is told ANGZARR_REASON_STORE_FORMAT_CHANGED, and that it must be restarted
 
     Examples:
       | write                                                          |

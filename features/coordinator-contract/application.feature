@@ -123,7 +123,7 @@ Feature: An application - what it is given, where its parts run, and how it star
       | parts                                                                                                               | why                                                                                          |
       | an aggregate and a projector, both named "order"                                                                    | ANGZARR_REASON_DUPLICATE_COMPONENT, naming "order"                                           |
       | a policy "ShippingToOrder" that follows "shipping", which is neither here nor reached by a connection it was handed | ANGZARR_REASON_INPUT_AGGREGATE_ABSENT, naming "ShippingToOrder" and the aggregate "shipping" |
-      | an aggregate "order", for which no store was handed in                                                              | that "order" has no store                                                                    |
+      | an aggregate "order", for which no store was handed in                                                              | ANGZARR_REASON_AGGREGATE_NO_STORE, naming the aggregate "order"                              |
 
   @C-2107
   Scenario Outline: What is only away does not keep an application from starting

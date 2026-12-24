@@ -609,7 +609,9 @@ event handler's output, a client's builder) a root it cannot get wrong:
 ```text
   - a type marking a root field is sent with no root: the generated code
     derives it from the field, so its output always lands on the stream
-    its own field names;
+    its own field names. An empty field is refused before anything is sent,
+    ANGZARR_REASON_ROOT_FIELD_EMPTY: every empty key would name one and the
+    same stream;
   - a type marking none takes a typed root of its aggregate, one root
     type per aggregate, built from a UUID or from a natural key under
     that aggregate. Another aggregate's root, or raw bytes, does not
