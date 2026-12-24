@@ -1,6 +1,6 @@
 # Identity: type URLs, UUIDs, streams, events and commands
 
-**Status:** normative (decisions 9.1, 12.2 to 12.4, 13.4, 14.36, 14.42, 14.64, 14.69, 14.102, 14.106, 14.119, 14.123, 14.126, 14.127, 14.168). Covers type URLs, UUIDs, derived and minted identifiers, stream identity (`Cover`), events and their identity (`EventPage`, `Sequence`, `EventRef`, `EventMeta`), input identity (command and fact ids, correlation, provenance), deduplication and the security log. The messages are `types.proto`'s: the `uuid`, `derived_ids`, `minted_ids`, `cover`, `sequence`, `event_page`, `event_ref`, `command_identity`, `command_page`, `fact_page`, `security_logs` and `event_meta` regions, and `FactOrigin`. Editions are [edition-meta-events.md](edition-meta-events.md); the pipeline and concurrency are [pipeline.md](pipeline.md).
+**Status:** normative (decisions 9.1, 12.2 to 12.4, 13.4, 14.36, 14.42, 14.64, 14.69, 14.102, 14.106, 14.119, 14.123, 14.126, 14.127, 14.168). Covers type URLs, UUIDs, derived and minted identifiers, stream identity (`Cover`), events and their identity (`EventPage`, `Sequence`, `EventRef`, `EventMeta`), input identity (command and fact ids, correlation, provenance), deduplication, the security log and ending a stream. The messages are `types.proto`'s: the `uuid`, `derived_ids`, `minted_ids`, `cover`, `sequence`, `event_page`, `event_ref`, `command_identity`, `command_page`, `fact_page`, `security_logs` and `event_meta` regions, and `FactOrigin`. The pipeline and concurrency are [pipeline.md](pipeline.md).
 
 ## 1. Type URLs
 
@@ -87,11 +87,10 @@ manager) sends from React because of cause T has
   ANGZARR_COMMAND_NAMESPACE = e2c9f744-9fe1-4b4b-bfee-ae514dde293b
 ```
 
-where name is nine netstrings, concatenated:
+where name is eight netstrings, concatenated:
 
 ```text
-  ns(T.stream.aggregate) ns(T.stream.edition, "" when unset)
-  ns(T.stream.root as canonical lowercase text)
+  ns(T.stream.aggregate) ns(T.stream.root as canonical lowercase text)
   ns(T.sequence in decimal)
   ns(component)
   ns(target aggregate) ns(target root as canonical lowercase text)
@@ -100,39 +99,36 @@ where name is nine netstrings, concatenated:
 
 type is the fully-qualified name of the output's payload type (what its type
 URL ends in). place counts, from 0 and in the order answered, the outputs
-naming T of that type to that target. The target's edition is T's, which the
-name already holds. And ns(s) is a netstring: the byte length of the UTF-8 s
+naming T of that type to that target. And ns(s) is a netstring: the byte length of the UTF-8 s
 in decimal, ':', s itself, ','. component is the sending component's registered name.
 Netstrings make the split unambiguous whatever the strings hold (a
-component or edition may contain ':' or ','), and a set edition is never
-empty, so "0:," always means main.
+component's name may contain ':' or ',').
 
 Not the place in the whole answer: a corrected handler that put a message
 before the others would have one of them dropped and another recorded twice.
 Not a name the author gives: one more thing to write, and a careless one does
 the same damage.
 
-Worked example: the trigger {aggregate "list", main, root
+Worked example: the trigger {aggregate "list", root
 01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f, sequence 7}, component "reminders",
 and the first `reminders.v1.ScheduleReminder` to {aggregate "reminder", root
-0192a6b0-0000-7000-8000-000000000001} has the 154-byte name (one line, broken
+0192a6b0-0000-7000-8000-000000000001} has the 151-byte name (one line, broken
 here)
 
 ```text
-  4:list,0:,36:01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f,1:7,9:reminders,
+  4:list,36:01920c8e-7b3a-7cc2-9f4e-5a1b2c3d4e5f,1:7,9:reminders,
   8:reminder,36:0192a6b0-0000-7000-8000-000000000001,
   29:reminders.v1.ScheduleReminder,1:0,
 ```
 
-and the id 9c24a07f-cae6-57fb-abf2-1abd402cdccb. A second one of that type to
-that stream (place 1) gives 6b18e81d-3dad-5be7-b057-cf5ee893bf9d; a
+and the id 873812ef-90f2-55d2-af5f-5382ea3aaacc. A second one of that type to
+that stream (place 1) gives 909ab22a-dfdc-5e1d-afdd-6fd131212a5e; a
 `reminders.v1.CancelReminder` there, wherever it stands in the answer, gives
-10c211fb-036e-5f77-9c2b-ea5962a02f05; the same trigger in edition "what-if"
-(name 4:list,7:what-if,36:...) gives 4d7dcbe3-3c8e-5b3a-ba90-9494706d8181;
+1701e540-0851-5fc4-bc9f-b192fa035f3a;
 component "a,b:c" (name ...,1:7,5:a,b:c,8:reminder,...) gives
-a7949a81-9f7d-535a-b7aa-c4eb54526871.
+77efeb47-9c6d-5419-b81f-9d15dbaae45d.
 
-A process manager handed a purge's tombstone, or an EditionEnded, on
+A process manager handed a purge's tombstone, or a StreamEnded, on
 each of its roots
 (decision 14.174 Q-G; [process-managers.md](process-managers.md) §1)
 adds one netstring after the sequence, ns(the root as canonical lowercase
@@ -196,29 +192,29 @@ the same stream would have one id with React's, be answered DUPLICATE and
 never be recorded (decision 14.145). The refused
 command's id is itself derived (§3.2), so a re-run reproduces these ids
 too (§7.4), and the refusals of two commands of one trigger never share
-an output id. The name is six netstrings, a reaction's nine or ten, so
+an output id. The name is six netstrings, a reaction's eight or nine, so
 the two namespaces' names never coincide. The output's causation still
 names its cause, the trigger (§6.3).
 
 Worked example: the refused command
-9c24a07f-cae6-57fb-abf2-1abd402cdccb (§3.2's), component "reminders", and the
+873812ef-90f2-55d2-af5f-5382ea3aaacc (§3.2's), component "reminders", and the
 first `reminders.v1.CancelReminder` to the same root has the 138-byte name
 
 ```text
-  36:9c24a07f-cae6-57fb-abf2-1abd402cdccb,9:reminders,
+  36:873812ef-90f2-55d2-af5f-5382ea3aaacc,9:reminders,
   8:reminder,36:0192a6b0-0000-7000-8000-000000000001,
   27:reminders.v1.CancelReminder,1:0,
 ```
 
-and the id 11911b5e-72ea-5994-9a68-b29e4f7928fb; place 1 gives
-a19bfdda-8445-5aa0-933a-dcaf08a8db5d.
+and the id e4d8f882-2c8a-5f6a-9cd5-162fa0095f61; place 1 gives
+b22ac24f-8854-5665-85d1-2eaf10d34ee2.
 
 A process manager's coordinator wraps each trigger as a fact it records
 and never stores (decision 14.168; [process-managers.md](process-managers.md)
 §1). That fact's fact_id is still set, as every fact page's is, but it is
 never a deduplication key: for RecordTrigger it is §3.2's id with the
 book's first event as the trigger, ending at the process manager's name
-(five netstrings; decision 14.174), and for RecordRefusal the
+(four netstrings; decision 14.174), and for RecordRefusal the
 refused command's form above, ending there too (two netstrings). A
 name with fewer netstrings never equals an output's, so the wrapped
 fact never shares an id with what the process manager sends.
@@ -258,8 +254,7 @@ DLQ's int64 entry ids).
 
 ### 5.1 Stream identity: the Cover
 
-A Cover is stream identity, and nothing else: one stream is (aggregate,
-edition, root). Everything that varies per write or per page (id,
+A Cover is stream identity, and nothing else: one stream is (aggregate, root). Everything that varies per write or per page (id,
 correlation, provenance) lives on the page and the meta (CommandPage,
 FactPage, EventMeta), and how a client's command is handled (its expected
 sequence) lives in its client provenance's Handling; never on the
@@ -272,10 +267,6 @@ The stream's root is caller-chosen (any 16 bytes), derived by
 compute_root (UUIDv5; §3.1) or minted (UUIDv7). A process manager's
 instance stream is rooted at its triggering event's correlation_id
 ([process-managers.md](process-managers.md) §3).
-
-The edition is the name of the timeline the stream belongs to; unset is
-main. What an edition is and how it behaves:
-[edition-meta-events.md](edition-meta-events.md).
 
 ### 5.2 Events and sequences
 
@@ -290,13 +281,12 @@ EventMeta.recorded_at, and any business time (e.g. when an external fact
 originally occurred) belongs in the event payload.
 
 An event's body is an aggregate's event or the framework's meta-event
-(decision 14.106); the client library hands an aggregate's business code
+(§9; decision 14.106); the client library hands an aggregate's business code
 only the event arm, and an event handler's the meta-events on the list
 too, whichever arm carries them ([event-receivers.md](event-receivers.md)
 §2.2).
 
-An event's sequence is its position in its stream (aggregate, edition,
-root). It is always definite: assigned by the framework when the event is
+An event's sequence is its position in its stream (aggregate, root). It is always definite: assigned by the framework when the event is
 persisted, never deferred. Together with the stream it is the event's
 identity (EventRef).
 
@@ -601,7 +591,7 @@ it, and the resend is recorded once (decision 14.120; [command-handling.md](comm
 ## 8. Who did it: the security log
 
 Who did it is not data. No message in these protos records an actor,
-operator or principal: not events, not commands, not the edition or
+operator or principal: not events, not commands, not the
 dead-letter records. Every coordinator authenticates its caller (a client
 principal, or a framework component by its mTLS identity) and writes who
 called what, and when, with the command_id, to a separate security log
@@ -609,3 +599,79 @@ owned by the deployment. Events record why and under which rules
 (EventMeta); the security log records who. Keeping identity out of the
 event store keeps personal data out of immutable history, so erasing or
 rotating it never rewrites an event (decision 12.3).
+
+## 9. Ending a stream
+
+ENDING keeps every event of a stream and refuses what follows, so it works in
+the default build, which has no purge. A PURGE erases the stream and spends
+its root ([bus-interface.md](bus-interface.md) §7), its `StreamClosed` saying
+that the data was erased, which a reader must be able to tell from an end.
+
+### 9.1 The meta-event
+
+`StreamEnded` is the last event an ended stream takes (decision 14.177), but
+for a shred's. A meta-event is a real event, appended to a stream and stamped
+like any other, but the framework's. It is told apart by TYPE: an EventPage's
+body is `oneof { google.protobuf.Any event; MetaEvent meta_event }` (decision
+14.106), and `StreamEnded` is in the `meta_event` arm. A purge's `StreamClosed`
+is the framework's too, told by its type in the `event` arm.
+
+- An aggregate's fold never sees it. It is on the meta-event list
+  ([event-receivers.md](event-receivers.md) §2.2; decision 14.174): every event
+  handler following the stream is handed it, and so learns that the stream is
+  over.
+- No input carries it: a CommandPage has no meta arm, so a command whose
+  payload is a `StreamEnded` is an ordinary command of an unknown type.
+
+Every later input but a purge is refused FAILED_PRECONDITION
+`ANGZARR_REASON_STREAM_ENDED` (arg `stream`), checked when it is loaded, before
+business code. A client is answered it; an event handler's command is
+dead-lettered with it, its sender going on; an event handler's fact so answered
+is logged and skipped, a ruled exception to facts not being dropped
+([command-handling.md](command-handling.md) §3). Whether a stream has ended is
+asked of the store, never told from the pages loaded: a snapshot may cover the
+end, and a shred may be recorded after it.
+
+### 9.2 Who ends a stream
+
+- **An operator**, by EndStream (§9.3).
+- **The aggregate itself**, deciding `StreamEnded` as the last event of its
+  answer: no flag and no type option, the same event an operator's end writes.
+  The answer's events and the end land in one write, together or not at all. A
+  process manager may end its own root the same way.
+
+The coordinator reads an answer's `io.angzarr.v1.StreamEnded` by its
+fully-qualified name (Accepted.events are `Any`s, with no arm), and writes it in
+the page's meta_event arm. An answer with an event after a terminal meta-event
+(two of them included) is refused as malformed, INTERNAL
+`ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`: the component's fatal bug, nothing of
+the answer recorded or sent. `StreamEnded` is listed in no emits and is not
+refused `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamClosed` in an aggregate's
+answer is, since only a purge writes it.
+
+`StreamEnded` is empty, so the answer's last `Any` packs `StreamEnded {}`. The
+generated answer builder of an aggregate and of a process manager offers
+`end_stream()`, which appends it and takes no event after it. A process
+manager's, under a book, takes the end's cause too, as each of its events names
+one ([process-managers.md](process-managers.md) §2).
+
+A process manager that ends its root is answered for each later trigger of that
+correlation as any input to an ended stream: the trigger is dead-lettered as
+rejected_events with `ANGZARR_REASON_STREAM_ENDED`, and its failure setting then
+applies ([process-managers.md](process-managers.md) §3 and §6).
+
+### 9.3 EndStream
+
+`StreamAdminService.EndStream`, `POST /v1/admin/streams:end`, permission
+`end-stream` ([admin.md](admin.md) §1). It appends one `StreamEnded` at the
+stream's next sequence and answers its EventRef. A stream already ended is
+answered OK with the EventRef of the end it has, and nothing is written. It
+calls no handler itself: each is handed the event through its own delivery path.
+
+```text
+  INVALID_ARGUMENT     the cover names no aggregate or root;
+  FAILED_PRECONDITION  the root was purged (ANGZARR_REASON_STREAM_PURGED);
+  PERMISSION_DENIED    the host does not allow the caller to;
+  UNAVAILABLE          the append failed (ANGZARR_REASON_STORE_UNAVAILABLE):
+                       call again.
+```

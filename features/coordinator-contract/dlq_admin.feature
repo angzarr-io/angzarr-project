@@ -113,8 +113,8 @@ Feature: Dead letter administration - plain results, failures as keyed statuses
 
   @C-1154
   Scenario Outline: A caller not allowed an admin call is refused PERMISSION_DENIED
-    # Decision 14.162 (A3): denied as EndEdition is, every denied call
-    # alike (decision 14.143).
+    # Decision 14.162 (A3): every denied call alike
+    # (decision 14.143).
     Given the caller is not allowed to administer dead letters
     When the caller <action>
     Then the request is refused PERMISSION_DENIED

@@ -16,9 +16,9 @@ Feature: Concurrency - a repeated message, and one that others overtook
 
     A sender whose answer was lost can safely send again. The id is looked up
     before anything else about the stream is judged or its events are read, and
-    the content is not compared. A fork has ids of its own. What a repeat hears
-    of a projector it names: BUS-CALL-001. A wiped root has no events left to
-    know a repeat by (AGG-OVER-001).
+    the content is not compared. What a repeat hears of a projector it names:
+    BUS-CALL-001. A wiped root has no events left to know a repeat by
+    (AGG-OVER-001).
 
   @C-0728
   Scenario Outline: A repeated message is answered with the events it recorded, and nothing runs again
@@ -48,13 +48,6 @@ Feature: Concurrency - a repeated message, and one that others overtook
     When both have been answered
     Then order "order-1" holds one ItemAdded event of it, at sequence 3
     And both answers are accepted and hold that event, one with delivery APPLIED and the other DUPLICATE
-
-  @C-1601
-  Scenario: A command that the parent recorded is a new one to its fork
-    Given a client's AddItem command recorded the ItemAdded event at sequence 1 of order "order-1"
-    And order "order-1" is forked into edition "what-if" at sequence 3
-    When the client sends the same command, with the same id, to order "order-1" in edition "what-if"
-    Then the answer is accepted, with delivery APPLIED, holding an ItemAdded event at sequence 4 of the fork
 
   @C-1125
   Scenario Outline: A call cut short once its write has begun completes its step, and a resend finds it

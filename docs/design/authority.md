@@ -27,7 +27,7 @@ Only what is business:
 | Who | Decides | Where |
 |---|---|---|
 | An aggregate | accept or refuse an input, and the events it answers; a refusal of a type its command lists | handler-contract.md §3 and §6 |
-| An aggregate, a process manager | to end its own stream, by deciding `EditionEnded` as its answer's last event | edition-meta-events.md §4.1 |
+| An aggregate, a process manager | to end its own stream, by deciding `StreamEnded` as its answer's last event | identity-and-streams.md §9.2 |
 | An event handler (a policy, a process manager, a reactor) | its outputs: each one's payload and its destination root, on a command the sequence it expects there where it knows one, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; process-managers.md §2; reactors.md §4 |
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
@@ -46,13 +46,12 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 | The aggregate and root a message flows to | business code, explicitly (the root; the Cover's aggregate where the type has no declaration at hand) or implicitly (the message's type) | handler-contract.md §2.1 |
 | The handler, process and transport it reaches | the bus, from when it takes the message | handler-contract.md §2.1 |
 | An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; where its process has no declaration of the type (a purge request; a type of an aggregate another process holds) the Cover's aggregate, which the receiving coordinator accepts or refuses | policies.md §2; bus-interface.md §7.1 |
-| An output's edition | the coordinator: the trigger's, replacing the Cover's | policies.md §2 |
 | An output's root | business code; nothing fills one in (`ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`) | policies.md §2 and §6 |
 | A rooted type's stream | the declaration's (root) field; generated code derives the root, and the coordinator refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |
 | Command or fact | the destination type's declaration, picked by generated code, never business code | policies.md §2 |
 | Which types a handler may send | its declared sends, checked by the coordinator (`ANGZARR_REASON_UNDECLARED_OUTPUT`) | component-options.md §10; policies.md §2 |
 | An output routed or refused | the coordinator: an aggregate it cannot route (`ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`), a policy's output to its trigger's own stream (`ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`), which a reactor's may name (decision 14.184) | policies.md §2; reactors.md §4 |
-| A process manager's instance | the coordinator: its root the trigger's correlation, its edition the trigger's | process-managers.md §3 |
+| A process manager's instance | the coordinator: its root the trigger's correlation | process-managers.md §3 |
 
 Guidance, not enforced (decision 14.180): a policy should be
 single-target, with one policy per target type. A policy declares no
@@ -101,25 +100,16 @@ destination, and nothing checks how many aggregates its sends name
 
 | Concern | Who decides | Where |
 |---|---|---|
-| Recognition | the coordinator, by the type's full name | edition-meta-events.md §4.1; bus-interface.md §7.1 |
+| Recognition | the coordinator, by the type's full name | identity-and-streams.md §9.2; bus-interface.md §7.1 |
 | Delivery | the coordinator hands every meta-event on the list to every event handler; the generator's default arm answers nothing | event-receivers.md §2.2 |
-| A terminal meta-event in an answer | the coordinator writes `EditionEnded` in the meta_event arm, refuses one not last (`ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`), and refuses every later input | edition-meta-events.md §4.1 |
+| A terminal meta-event in an answer | the coordinator writes `StreamEnded` in the meta_event arm, refuses one not last (`ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`), and refuses every later input | identity-and-streams.md §9 |
 | A purge request at its target | the target's coordinator runs it itself, never dispatching it to business code | bus-interface.md §7.1 |
 
-## 8. Editions
-
-| Concern | Who decides | Where |
-|---|---|---|
-| Forks | an operator, per stream, at a stated sequence | edition-meta-events.md §1 and §5 |
-| An input to an unforked stream | the coordinator refuses it (`ANGZARR_REASON_EDITION_NOT_FORKED`) | edition-meta-events.md §2 |
-| An output's edition | the coordinator: the trigger's | policies.md §2 |
-| Ending an edition | an operator | edition-meta-events.md §4 and §5 |
-
-## 9. Purge and ending
+## 8. Purge and ending
 
 | Concern | Who decides | Where |
 |---|---|---|
 | A purge requested | the host's call, or an event handler's output carrying the purge meta-event | bus-interface.md §7 and §7.1 |
-| A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream and its unsent messages in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`), and while an edition forked from the stream exists | bus-interface.md §7 and §7.1 |
+| A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream and its unsent messages in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
 | A spent root's inputs | the coordinator refuses every one (`ANGZARR_REASON_STREAM_PURGED`) | bus-interface.md §7 |
-| Ending one stream | an operator (EndStream), or the aggregate deciding `EditionEnded`; the coordinator refuses every later input (`ANGZARR_REASON_EDITION_ENDED`) | edition-meta-events.md §4.1 and §5 |
+| Ending one stream | an operator (EndStream), or the aggregate deciding `StreamEnded`; the coordinator refuses every later input (`ANGZARR_REASON_STREAM_ENDED`) | identity-and-streams.md §9 |

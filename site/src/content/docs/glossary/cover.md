@@ -12,7 +12,6 @@ message Cover {
   string aggregate = 1;        // Aggregate name
   UUID root = 2;            // Aggregate root identifier
   string correlation_id = 3; // Cross-aggregate workflow ID
-  Edition edition = 4;      // Timeline/branch identifier
 }
 ```
 
@@ -23,7 +22,6 @@ message Cover {
 | `aggregate` | Aggregate (type) name | `"order"`, `"inventory"` |
 | `root` | Aggregate instance | UUID |
 | `correlation_id` | Workflow tracking | `"checkout-123"` |
-| `edition` | Timeline branching | Main (unset) or an edition's per-stream fork |
 
 ## Addressing Patterns
 

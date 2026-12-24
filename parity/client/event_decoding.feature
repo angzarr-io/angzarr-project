@@ -72,10 +72,10 @@ Feature: Event Decoding - Payload Deserialization
   Scenario: A meta-event page is never handed to business code as an event
     # Meta-events are told apart by type, the body's meta_event arm, never
     # by a type-URL convention (decision 14.106).
-    Given a stream whose pages are an EditionCreated in the meta_event arm, then an OrderCreated in the event arm
+    Given a stream whose pages are an OrderCreated in the event arm, then a StreamEnded in the meta_event arm
     When the client library hands the stream's events to business code
     Then business code is handed the OrderCreated only
-    And decoding the EditionCreated page as OrderCreated should return None/null
+    And decoding the StreamEnded page as OrderCreated should return None/null
 
   # ==========================================================================
   # Type URL Handling

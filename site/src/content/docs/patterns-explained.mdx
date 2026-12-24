@@ -102,7 +102,7 @@ Events are immutable facts. Once recorded, they cannot be changed. This is what 
 
 History is never deleted. It is:
 
-- **ended**: an edition is ended by an `EditionEnded` event on each of its streams, and its history stays readable;
+- **ended**: a stream is ended by a `StreamEnded` event, its last, and its history stays readable;
 - **superseded**: a compensating event records the correction (`FundsRefunded`, not a removed `FundsCharged`);
 - **shredded**: personal data is encrypted with a key per data subject, and destroying the key forgets that person's data in every stream at once. Crypto-shredding is angzarr's approach to erasure requests (GDPR); it is planned, and lands before any deployment stores personal data (see the [Roadmap](/roadmap)).
 

@@ -65,7 +65,7 @@ Understanding the differences is critical:
 | [EventBook](/glossary/event-book) | Collection of events for an aggregate root. |
 | [EventPage](/glossary/event-page) | Individual event with sequence and timestamp. |
 | [CommandBook](/glossary/command-book) | Collection of commands with concurrency metadata. |
-| [Cover](/glossary/cover) | Identity/routing: aggregate, root, correlation, edition. |
+| [Cover](/glossary/cover) | Identity/routing: aggregate, root, correlation. |
 | [Target](/glossary/target) | Subscription filter: aggregate + event types. |
 
 ## Concurrency & Consistency
@@ -73,7 +73,6 @@ Understanding the differences is critical:
 | Term | Description |
 |------|-------------|
 | [Correlation ID](/glossary/correlation-id) | Identifier for cross-aggregate workflows. |
-| [Edition](/glossary/edition) | Timeline branching for speculative execution. |
 
 ## Patterns & Architecture
 
@@ -117,7 +116,7 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 | State reconstruction | Replay / Rehydration | Replay | Derive state by applying events |
 | Performance optimization | Snapshot | Snapshot | Cached state checkpoint |
 | Schema evolution | Upcasting / Versioning | Upcasting | Transform old events at read time |
-| Event envelope | - | Cover | Angzarr-specific: aggregate, root, correlation, edition |
+| Event envelope | - | Cover | Angzarr-specific: aggregate, root, correlation |
 | Event collection | Event Stream | EventBook | Angzarr: all events for one aggregate root |
 | Individual event | Event | EventPage | Angzarr: event + metadata (sequence, timestamp) |
 
@@ -125,8 +124,7 @@ The table below maps terminology across Domain-Driven Design, CQRS/Event Sourcin
 
 | Angzarr Term | Closest Equivalent | Description |
 |--------------|-------------------|-------------|
-| **Cover** | - | Identity envelope: aggregate + root + correlation + edition |
-| **Edition** | - | Timeline branching for speculative execution |
+| **Cover** | - | Identity envelope: aggregate + root + correlation |
 | **Fact** | Event | Something that already happened outside the system, delivered like a command but never refused; its handler records it; its origin is kept on every event it produces |
 | **Coordinator** | - | Sidecar handling infrastructure (routing, storage, bus) |
 | **Target** | - | Subscription filter: aggregate + event types |
@@ -164,4 +162,3 @@ When reading Angzarr docs:
 - **"Aggregate"** → DDD's aggregate type, with its own streams; the unit of deployment and routing; NOT a bounded context
 - **"Policy"** → may be internal coordination (within BC) or ACL (crossing BC)—depends on organizational boundaries
 - **"Fact"** → something that already happened outside the system; never refused; its origin is kept on the events it produces
-- **"Edition"** → unique to Angzarr, enables speculative execution

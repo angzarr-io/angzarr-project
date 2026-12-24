@@ -18,7 +18,7 @@ Key properties:
 
 ## In Angzarr
 
-An angzarr aggregate is DDD's aggregate **type**: a named kind of thing (`order`, `inventory`, `player`) with its own streams, one per [root](/glossary/aggregate-root) (an aggregate instance). Its name is the first part of every stream's identity ([Cover](/glossary/cover): aggregate, edition, root), never contains `:`, and is its unit of deployment and routing: one command handler, one coordinator, its own DLQ topic. Components are named after it (`agg-{aggregate}`).
+An angzarr aggregate is DDD's aggregate **type**: a named kind of thing (`order`, `inventory`, `player`) with its own streams, one per [root](/glossary/aggregate-root) (an aggregate instance). Its name is the first part of every stream's identity ([Cover](/glossary/cover): aggregate, root), never contains `:`, and is its unit of deployment and routing: one command handler, one coordinator, its own DLQ topic. Components are named after it (`agg-{aggregate}`).
 
 Aggregates are the core building blocks:
 - Receive commands from clients or other components

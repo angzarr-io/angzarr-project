@@ -77,7 +77,6 @@ document.addEventListener('astro:after-swap', run);
 						{ label: 'Overview', slug: 'features' },
 						{ label: 'Small Footprint', slug: 'features/small-footprint' },
 						{ label: 'Facts', slug: 'features/facts' },
-						{ label: 'Editions', slug: 'features/editions' },
 						{ label: 'ML Training', slug: 'features/ml-training' },
 						{ label: 'Upcasting', slug: 'features/upcasting' },
 						{ label: 'Projections', slug: 'features/projections' },

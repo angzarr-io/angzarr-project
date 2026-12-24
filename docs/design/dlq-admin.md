@@ -31,8 +31,7 @@ ruled 2026-11-02). A failure is a gRPC status with a google.rpc.ErrorInfo key
   INVALID_ARGUMENT  ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID
                     a filter or page token that does not parse
   PERMISSION_DENIED a caller not allowed the call, on any method, as
-                    every denied call is answered (decision 14.143;
-                    EndEdition's, edition-meta-events.md §5); its
+                    every denied call is answered (decision 14.143); its
                     permissions are admin.md §1's
 ```
 
@@ -43,12 +42,12 @@ call as that panel's error. An HTTP gateway may map gRPC statuses to
 concern, and no proto message carries it.
 
 The HTTP paths (google.api.http) sit under `/v1/admin/`, as every admin
-service's do (EditionAdminService's `/v1/admin/editions`, the readiness
+service's do (the readiness
 admin's `/v1/admin/readiness`; [readiness-admin.md](readiness-admin.md)
 §1): `GET /v1/admin/dead-letters` lists, `GET` and `DELETE
 /v1/admin/dead-letters/{id}` get and delete, and `POST
 /v1/admin/dead-letters/{id}:replay` replays. Replay is an AIP-136 custom
-method, its verb after a colon, as EndEdition's `:end` is: it is no
+method, its verb after a colon, as EndStream's `:end` is: it is no
 resource of its own, so it is not a path segment.
 
 ## 2. Stored entries

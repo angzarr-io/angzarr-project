@@ -351,7 +351,7 @@ and the new one is dropped; another type, or another stream, is recorded beside
 it.
 
 **History is never lost.** Nothing in angzarr overwrites, deletes or
-re-sequences an event of the main timeline. The buggy-era events stay in
+re-sequences an event. The buggy-era events stay in
 their streams, and stay readable, with the `rules_version` that produced
 them.
 

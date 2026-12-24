@@ -80,11 +80,8 @@ generated from it, as options.proto's options are read).
   - Args are listed by name, in the order the key's prose lists them:
     snake_case, each a valid Fluent variable name.
   - A key that concerns one stream declares a `stream` arg: the stream's
-    text, its aggregate, `/`, its root as canonical lowercase UUID text,
-    then `@` and its edition when it is in one (the main timeline is
-    unset, and adds nothing), as
-    `order/0192f3a4-5b6c-7d8e-9f01-23456789ab07@what-if` (decision
-    14.65).
+    text, its aggregate, `/`, its root as canonical lowercase UUID text, as
+    `order/0192f3a4-5b6c-7d8e-9f01-23456789ab07` (decision 14.65).
   - A key whose answerers differ declares every name any of them gives
     (the key's section says which gives which), and an answer gives none
     it does not declare.
@@ -314,7 +311,7 @@ log line, never a status and never a dead letter's reason
 An event handler's output (io.angzarr.component.v1.Output) whose Cover
 lacks a root: the Cover or its root unset, or a root not 16 bytes. The
 root is business code's and nothing fills one in, for any destination
-(decision 14.36, as amended); the Cover's aggregate and edition are the
+(decision 14.36, as amended); the Cover's aggregate is the
 coordinator's, stamped (decision 14.179), so `aggregate` names the
 stamped one. Refused by the handler's coordinator, the trigger
 dead-lettered and alerted, nothing delivered. Bug, fatal (decision 14.37).
@@ -429,29 +426,17 @@ dead-lettered with it as its AngzarrDeadLetter.reason, and an alert raised
 
 ### 10.12 `ANGZARR_REASON_EDITION_NOT_FORKED`
 
-An input (a client's command or fact, or a policy's reaction) to a stream in
-an edition (`edition`) that is not forked there (`stream`, the input's stream
-in that edition; both args name the edition, so `stream` alone says which
-stream of which edition): the store knows no EditionCreated of the stream in
-the edition, whether the edition was never created or simply does not hold
-this stream. Checked when the input is loaded, before business code runs:
-nothing runs and nothing is persisted. Business, fatal (decision 14.37): a
-client forks the stream (ForkStream) and resends; an event handler's message
-is sent again until the stream is forked, and is dead-lettered with this key
-only at a time limit its host set (decision 14.195). There is no automatic
-fork (decision 14.107). (C-0633; decision 14.65.)
+Answered by nothing. The key goes with the next change of the wire.
 
 ### 10.13 `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`
 
 A policy's reaction, a command or a fact, addressed to its trigger's own
-stream (`stream`: the trigger's aggregate and root, and its edition, which
-every output is stamped with), of type `command_type`. A policy may
+stream (`stream`: the trigger's aggregate and root), of type `command_type`. A policy may
 address its own aggregate at another root, never the stream that triggered
 it, but for a refusal callback's compensation, a fact, never a command
 ([policies.md](policies.md) §4); the rule is a policy's alone, and a reactor's output may (decision
 14.184; [reactors.md](reactors.md) §4). Refused by the policy's coordinator
-(io.angzarr.component.v1.ReactResponse, the output stamped with the
-trigger's edition): nothing is delivered, and the trigger is dead-lettered
+(io.angzarr.component.v1.ReactResponse): nothing is delivered, and the trigger is dead-lettered
 with this key as its AngzarrDeadLetter.reason (retry_count 0), and
 alerted. Bug, fatal (decision 14.37): the same policy answers the same way
 again. (C-0992; decision 14.71.)
@@ -580,14 +565,11 @@ GetDeadLetter or ReplayDeadLetter given an id (`id`) with no entry. NOT_FOUND. N
 
 ListDeadLetters given a filter or page token (`field`, "filter" or "page_token") that does not parse. INVALID_ARGUMENT. Never a dead letter's reason.
 
-### 10.29 `ANGZARR_REASON_EDITION_ENDED`
+### 10.29 `ANGZARR_REASON_STREAM_ENDED`
 
-An input, but a purge ([edition-meta-events.md](edition-meta-events.md) §4),
-to a stream (`stream`, which names its edition too, as in §10.12) whose
-EditionEnded is written in its edition (`edition`, empty for main): its
-edition was ended, or the stream alone, main's included
-([edition-meta-events.md](edition-meta-events.md) §2 and §4.1; the owner's
-ruling Q4, 2026-12-09; decision 14.177), checked per stream when it is loaded,
+(`ANGZARR_REASON_EDITION_ENDED` until the next change of the wire.) An input,
+but a purge, to a stream (`stream`) that was ended
+([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
 before business code. FAILED_PRECONDITION. A client is answered it; an event
 handler's command is dead-lettered with it as its reason; an event handler's
 fact so answered is logged and skipped, neither retried nor dead-lettered: a
@@ -936,7 +918,7 @@ Decision 14.162.
 
 ResumeSuspension given a suspension not in place: for `component`
 (empty: every event handler), of the whole `aggregate` or of one
-`stream`, in its edition (empty: the whole aggregate; decision 14.180) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
+`stream` (empty: the whole aggregate; decision 14.180) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
 Never a dead letter's reason. Decision 14.163.
 
 ### 10.63 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
@@ -1008,7 +990,7 @@ letter's reason. Decision 14.167.
 
 Republish given a request field (`field`, its name) missing or
 malformed: no scope, no aggregate, no `from_sequence`, a stream's root
-unset or not 16 bytes, an edition set but empty, a `to_sequence` below
+unset or not 16 bytes, a `to_sequence` below
 `from_sequence`
 ([admin.md](admin.md) §5). INVALID_ARGUMENT. Never a dead letter's
 reason. Decision 14.167.
@@ -1093,10 +1075,10 @@ its coordinator answers. Decision 14.173.
 A component (`component`, an aggregate or a process manager) answered an
 input (`input_type`: a command, a fact, or a process manager's trigger)
 with an event after a terminal meta-event (`event_type`,
-`io.angzarr.v1.EditionEnded`; two terminal meta-events included): a
+`io.angzarr.v1.StreamEnded`; two terminal meta-events included): a
 terminal meta-event closes the write that appends it, so business code
 deciding one decides it last ([event-receivers.md](event-receivers.md)
-§2.2; [edition-meta-events.md](edition-meta-events.md) §4.1). Malformed:
+§2.2; [identity-and-streams.md](identity-and-streams.md) §9.2). Malformed:
 a bug. INTERNAL, fatal. The coordinator checks every answer, after the
 answer's rules version (§10.11), and nothing of the answer is recorded
 or sent: no event, and the stream does not end. It takes the component's
@@ -1117,7 +1099,7 @@ no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
 (§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; an event
 handler's command is dead-lettered with it as its reason; an event
 handler's fact so answered is logged and skipped, as for
-ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)
+ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 §3).
 
 ### 10.80 `ANGZARR_REASON_PURGE_NOT_ENABLED`
@@ -1157,8 +1139,7 @@ and the kept state is what fails. C-1439.
 
 ### 10.83 `ANGZARR_REASON_PURGE_EDITIONS_EXIST`
 
-Answered by nothing: a purge of a stream takes the streams forked from it
-([bus-interface.md](bus-interface.md) §7). The key goes with the next change of
+Answered by nothing. The key goes with the next change of
 the wire.
 
 ### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
@@ -1177,8 +1158,7 @@ it answered is what is refused. C-0965.
 ### 10.85 `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
 
 GetPurgeReach given a request field (`field`) that is missing or malformed: no
-stream, a stream with no aggregate or no root, a root not 16 bytes, an edition
-set empty ([admin.md](admin.md) §6). INVALID_ARGUMENT. Raised by the admin
+stream, a stream with no aggregate or no root, a root not 16 bytes ([admin.md](admin.md) §6). INVALID_ARGUMENT. Raised by the admin
 application, and by a runtime that serves the walk in process. C-1473.
 
 ## 11. The local-process transport's keys

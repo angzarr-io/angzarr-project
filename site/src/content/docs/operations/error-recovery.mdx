@@ -56,7 +56,6 @@ Every distinct condition has its own reason key, so no two conditions share a ke
 | A refusal handed to a hand-written policy whose router has no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER` (metadata `command_type`) | `INTERNAL` |
 | A dispatch to a kind the business process does not host | `ANGZARR_REASON_NO_COMPONENT_OF_KIND` | `UNIMPLEMENTED` |
 | A second component, built with or registered beside the one hosted | `ANGZARR_REASON_DUPLICATE_COMPONENT` (metadata `registered`, `refused`) | `INTERNAL` |
-| A command or fact in an edition, to a stream not forked there | `ANGZARR_REASON_EDITION_NOT_FORKED` (metadata `stream`, `edition`) | `FAILED_PRECONDITION` |
 | A payload that does not decode: a stored event or snapshot, a command, a fact or an outbox entry; never retried, and with no caller waiting dead-lettered at once (decision 14.160) | `ANGZARR_REASON_PAYLOAD_UNDECODABLE` (metadata `kind`, `type_url`, `message_type`, and the decoder's own text as `ext_err_txt`) | `DATA_LOSS` |
 
 ---
@@ -210,10 +209,10 @@ A target that refuses a policy's command (a business rejection: a business statu
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |
 | A policy's output addresses its trigger's own stream | `ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER`; the trigger dead-lettered, nothing delivered |
 | A policy's output to an aggregate its coordinator cannot route | `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`; the trigger dead-lettered, nothing delivered |
-| Its destination fails through its own bug, cannot be reached, or has not forked the stream in the edition (`ANGZARR_REASON_EDITION_NOT_FORKED`) | Sent again, with a delay that grows to at most two minutes, until the destination is mended, reached or forked; one alert says it waits, and the policy is `DEGRADED`. At a time limit the host set, it is dead-lettered (`rejected_command` or `rejected_fact`), alerted, and the policy goes on, `UNDELIVERED` (decision 14.195). Never `HandleRefusal` |
+| Its destination fails through its own bug or cannot be reached | Sent again, with a delay that grows to at most two minutes, until the destination is mended or reached; one alert says it waits, and the policy is `DEGRADED`. At a time limit the host set, it is dead-lettered (`rejected_command` or `rejected_fact`), alerted, and the policy goes on, `UNDELIVERED` (decision 14.195). Never `HandleRefusal` |
 | A policy's command or fact of an arm its destination does not declare | Refused `INTERNAL` by the destination (`ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, `ANGZARR_REASON_NO_FACT_HANDLER`); dead-lettered and alerted |
 
-An output carries only a Cover and a payload (`io.angzarr.component.v1.Output`), and of the Cover only the root is the policy's: the Cover's aggregate and edition, the output's identity, correlation and a fact's origin are the coordinator's, stamped over whatever the policy set, so a policy cannot set them wrongly.
+An output carries only a Cover and a payload (`io.angzarr.component.v1.Output`), and of the Cover only the root is the policy's: the Cover's aggregate, the output's identity, correlation and a fact's origin are the coordinator's, stamped over whatever the policy set, so a policy cannot set them wrongly.
 
 ## Process Manager Failures
 

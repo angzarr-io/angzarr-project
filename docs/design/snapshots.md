@@ -23,7 +23,7 @@ An aggregate's and a process manager's snapshots are a framework
 optimisation, never business data (a reactor's kept state is the one
 copy of it, §6). How often
 they are taken and how many are kept is framework/storage policy,
-configured per aggregate or process manager and following the edition's storage configuration;
+configured per aggregate or process manager;
 the default keeps the newest snapshot only. Business milestones are
 domain events, never retained snapshots.
 
@@ -56,9 +56,6 @@ The coordinator decides when to write one; the client library never does. A
 delivery that offers a snapshot carries only the pages after it: the
 coordinator drops the pages it covers, and the client library folds what it is
 given (decision 14.40).
-
-A fork uses only snapshots of its own, never its parent's, which may hold
-events after the fork point.
 
 ## 3. Validity
 

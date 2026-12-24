@@ -11,9 +11,9 @@ This document covers ⍼ Angzarr's core architectural concepts: event sourcing d
 
 | Component | Purpose |
 |-----------|---------|
-| **Cover** | Stream identity only: aggregate, root, and edition (unset for main) |
+| **Cover** | Stream identity only: aggregate and root |
 | **Snapshot** | Point-in-time state for replay optimization |
-| **EventPages** | Ordered sequence of events: each an aggregate's `event`, or a framework `meta_event` (an edition's fork), with its sequence and `EventMeta` (causation, correlation, `recorded_at`, rules version) |
+| **EventPages** | Ordered sequence of events: each an aggregate's `event`, or a framework `meta_event` (the end of a stream), with its sequence and `EventMeta` (causation, correlation, `recorded_at`, rules version) |
 
 ```protobuf file=proto/io/angzarr/v1/types.proto region=cover
 ```

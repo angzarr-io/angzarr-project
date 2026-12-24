@@ -14,9 +14,8 @@ Feature: Processed state, and a purge that erases its stream and spends its root
   The root is the stream's incarnation, and a purged root is SPENT: from
   the purge's write on, every input to it is refused, and a new life is a
   new root. Other streams' data that the stream's events caused is not
-  erased; it is the handlers' to clear. A purge of a stream takes the
-  streams forked from it. "Purge event" and "tombstone" below name the same
-  event.
+  erased; it is the handlers' to clear. "Purge event" and "tombstone" below
+  name the same event.
 
   @C-0880
   Scenario: A purged stream keeps one tombstone, naming its purge event, handed to each handler once
@@ -36,29 +35,6 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     When order "order-1" is purged
     Then order "order-1" still holds only a StreamClosed, at sequence 0
     And no handler of order "order-1" is handed anything
-
-  @C-1087
-  Scenario: An ended edition's stream may be purged
-    # Owner ruling R6, 2026-12-10 (decision 14.144): purging an ended
-    # edition's stream is allowed in the purge build variants; its
-    # EditionEnded is no bar to it.
-    Given order "order-1" holds events at sequences 0 to 1
-    And order "order-1" is forked into edition "what-if" with one event of its own
-    And edition "what-if" is ended
-    When the edition "what-if" of order "order-1" is purged
-    Then the purge succeeds, and the edition "what-if" of order "order-1" holds only a StreamClosed, at sequence 0
-    And order "order-1" in main still holds events at sequences 0 to 1
-
-  @C-0882
-  Scenario: An edition's purge spends the edition's stream and leaves main's
-    # Decision 14.174: the purge takes the edition's stream, its fork
-    # included; the root is spent in that edition only.
-    Given order "order-1" holds events at sequences 0 to 1
-    And order "order-1" is forked into edition "what-if" with one event of its own
-    When the edition "what-if" of order "order-1" is purged
-    Then the edition "what-if" of order "order-1" holds only a StreamClosed, at sequence 0
-    And a client's command to order "order-1" in edition "what-if" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
-    And order "order-1" in main still holds events at sequences 0 to 1
 
   @C-1331
   Scenario: A purged root is never purged again, so no root is told of it twice

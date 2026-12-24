@@ -1,6 +1,6 @@
 # The admin surface: the admin application and the internal admin API
 
-**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)), `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)) and `EditionAdminService` ([edition-meta-events.md](edition-meta-events.md) §5). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
+**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC and the end of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `StreamAdminService` (`stream_admin.proto`), beside `DlqAdminService` ([dlq-admin.md](dlq-admin.md)) and `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
 What an operator does to a running application, and how the call reaches
 the component that does it. The operations are the same in every runtime
@@ -34,9 +34,6 @@ doc's; this table names them and the permission each needs.
                           SuspendAggregate           suspend-aggregate
                           ResumeSuspension           resume-suspension
   StreamAdminService      Republish                  republish
-  EditionAdminService     ForkStream                 fork-stream
-                          ListEditions               read-editions
-                          EndEdition                 end-edition
                           EndStream                  end-stream
   grpc.health.v1.Health   Check, Watch               read-health
   AdminRegistryService    ListAdminRegistrations     read-registrations
@@ -49,7 +46,7 @@ doc's; this table names them and the permission each needs.
   provided by every runtime that runs an event handler; the stream admin
   by the runtime that owns an aggregate's events (a distributed
   aggregate's coordinator; angzarr-embedded for every aggregate it
-  registers); the edition admin as edition-meta-events.md §5 says.
+  registers).
 - **Permissions are open names** (the `AdminOp` ruling of 14.162, made
   normative here): the table's names are angzarr's, and an application
   adds its own for the admin services it adds. A method with no
@@ -331,7 +328,7 @@ operations, their semantics, permissions and keys unchanged:
 
 - **The answer.** SuspendStream and SuspendAggregate answer the
   suspension in place, core's `Suspension` (its component, empty for
-  every handler; its stream, a Cover in its edition, or, unset, its
+  every handler; its stream, a Cover, or, unset, its
   aggregate, suspended whole), the same whether it was put in place now or was already.
   They answer once no step of the scope is in flight (§6.1). Every
   method answers its plain result (decision 14.106).
@@ -363,9 +360,8 @@ receives them again as ordinary deliveries. Its permission is
 `republish`; its path `POST /v1/admin/streams:republish`.
 
 - **What.** Its scope is a oneof (decision 14.180): one stream, named by
-  its Cover (`stream`), in its edition, or every stream of an aggregate
-  in one edition (`filter`, an `AggregateFilter` of aggregate and
-  edition; unset edition: main), from `from_sequence` to before `to_sequence`
+  its Cover (`stream`), or every stream of an aggregate (`filter`, an
+  `AggregateFilter`), from `from_sequence` to before `to_sequence`
   (unset: each stream's head, read when that stream's republish starts).
   A stream at or past its end publishes nothing and is answered with
   `published` 0.
@@ -382,8 +378,7 @@ receives them again as ordinary deliveries. Its permission is
 - **Cancelling** ends the call after the event in hand; the answers
   already streamed say where each stream stopped.
 - **Failures.** A missing or malformed field (no scope, no aggregate, no
-  `from_sequence`, a stream's root unset or not 16 bytes, an edition set
-  but empty, a
+  `from_sequence`, a stream's root unset or not 16 bytes, a
   `to_sequence` below `from_sequence`): INVALID_ARGUMENT
   `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID` (`field`). An aggregate
   whose events the runtime does not own: FAILED_PRECONDITION
@@ -417,8 +412,7 @@ Its permission is `read-purge-reach`; its path
   on, and asking the operator to confirm, is the operator's tool's. Handlers
   merely behind on the stream are ListBehindStreams' answer
   ([readiness-admin.md](readiness-admin.md) §5).
-- **After it: what.** The request names the purged stream by its Cover, in its
-  edition (unset: main). The answer (`PurgeReach`) is the chain as found: the
+- **After it: what.** The request names the purged stream by its Cover. The answer (`PurgeReach`) is the chain as found: the
   purge event the stream's sequence-0 `StreamClosed` records (`purge_event`),
   and each thing found (`PurgeReached`): its cause, the component whose store
   answered it, and what it is, a stored event, a message pending in a message

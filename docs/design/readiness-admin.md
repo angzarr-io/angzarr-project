@@ -26,7 +26,7 @@ them in process in angzarr-embedded.
 ## 1. The service and its failures
 
 ReadinessAdminService is defined in the distributed transport's package,
-beside DlqAdminService and EditionAdminService (decision 14.64: admin
+beside DlqAdminService and StreamAdminService (decision 14.64: admin
 RPCs live in the transport package, and core holds the messages). Every
 runtime that reports readiness provides it, angzarr-embedded included, as
 every runtime that keeps dead letters provides the DLQ admin (decision
@@ -105,7 +105,7 @@ runtime hands its host "now" (bus-interface.md §2.3).
 ListHeldStreams answers every held stream of one event receiver, by pages
 (decision 14.209): a readiness holds their count and at most 100 of them. It
 pages as ListComponentReadiness does, with the same key for a token that does
-not parse. The order is the streams' own (aggregate, edition, root), not
+not parse. The order is the streams' own (aggregate, root), not
 parked first, because a stream may be parked between two pages; one held or
 released between two pages may be missed or answered. An aggregate holds none
 and is refused, FAILED_PRECONDITION
@@ -164,8 +164,7 @@ aggregate's streams with their heads (`EventQueryService.ListStreams`, each a
 `StreamHead`; [queries-and-subscriptions.md](queries-and-subscriptions.md) §1;
 in process, the store's same listing), compares each head with its own
 position, and streams a `BehindStream` for each stream behind: its cover, the
-receiver's position (unset where it holds none, owed from sequence 0, an
-edition's stream from its fork point; [event-receivers.md](event-receivers.md)
+receiver's position (unset where it holds none, owed from sequence 0; [event-receivers.md](event-receivers.md)
 §1), the stream's `next_sequence` and `behind`, the events between them. A
 receiver given a start time ([event-receivers.md](event-receivers.md) §1.1) is
 owed none recorded before it; the listing reads no event, so it counts them
@@ -195,7 +194,7 @@ a receiver, the receiver first reads the stream from its position, then
 handles the event ([cross-process-delivery.md](cross-process-delivery.md) §4;
 [bus-interface.md](bus-interface.md) §16.4). CatchUp is for a stream with no
 new event: one that got an event just before a crash, which no waiting mark
-says is owed, a purge or the end of an edition above all, since nothing comes
+says is owed, a purge or the end of a stream above all, since nothing comes
 after either ([bus-interface.md](bus-interface.md) §7); a receiver added over
 history; a projection held in memory, which its host asks for at each start
 (bus-interface.md §17; decision 14.201). It is not a second normal path, and
@@ -205,8 +204,7 @@ CatchUp names the receiver and a scope: one stream (`stream`, a cover
 of an aggregate it reads), or every stream behind (`behind`, of one
 source aggregate or of every one: what ListBehindStreams would answer
 when the call starts). Each stream is read from the receiver's
-position, from sequence 0 where it holds none (an edition's stream, from
-its fork point; from the start time, where one is given), to the head read at the
+position, from sequence 0 where it holds none (from the start time, where one is given), to the head read at the
 stream's start, and its events are handed in order, as an arriving
 event's catch-up hands them: the same call, the same positions, the
 same failure setting. One `StreamCatchUp` is streamed as each stream's

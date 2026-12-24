@@ -84,7 +84,7 @@ contract for it already exists: an aggregate's business logic implements `Comman
 Decided approach: **gRPC over a local socket.** It lets a handler in any language angzarr supports
 run under angzarr-embedded, with one mechanism for all of them. A remote handler is one more
 implementation of the handler interface. The kernel keeps
-everything it owns (storage, positions, sending, router dispatch, the edition lifecycle) and calls out
+everything it owns (storage, positions, sending, router dispatch) and calls out
 only for the decision itself. Nothing else crosses the boundary: no bus, no pipes between runtimes. That
 is what sank the earlier multiprocess local attempt.
 
@@ -183,8 +183,8 @@ plus a decision on whether this needs a named component.
 
 *A GDPR erasure request.*
 
-Event stores are append-only, and ending an edition doesn't cover this: erasure targets one person's
-data across every stream they appear in. History is never deleted: it is ended, superseded or shredded.
+Event stores are append-only, and ending or wiping a stream doesn't cover this: erasure targets one
+person's data across every stream they appear in. History is never deleted: it is ended, superseded or shredded.
 
 Decided technique, and the approach angzarr takes to GDPR erasure: **crypto-shredding.** Personal fields are encrypted with a key per data subject, and
 destroying the key forgets them everywhere at once, without rewriting any stream.
@@ -255,6 +255,31 @@ an id of its own: under the old id, a destination that had taken the original wo
 Nothing in the runtime waits for it: the letters, their list, delete and replay are there now.
 
 Settled by: the first screen built on the admin application, and a decision on how a payload becomes JSON there.
+
+## Editions: a what-if beside live data
+
+*An airline swaps one aircraft for another, only to see what the plan becomes.*
+
+Changed or invented data, run through the same logic as the real data, beside it. Trying other logic is not
+the purpose: that is a copy of the data in another deploy.
+
+The best form found: an **edition** is a name and one split time, and both are part of a stream's address, so
+every message carries them. A stream joins by itself, at the split time, when an edition's message reaches it
+and something is recorded: its fork event goes first, in the same write. The list of joined streams is then
+the list of what the change touched. A stream begun after the split time starts empty in the edition.
+
+Known costs: work under way at the split time, and alarms set before it, are missing; an edition does not
+follow what happens later; clocks blur the split time; one change may reach thousands of streams, which stay
+for ever; ending one while messages are under way must be repeated.
+
+To solve first:
+
+- **Reactors act for real.** An imagined swap would rebook real passengers. The author of a reactor, or of
+  a projector that publishes, must have to say what it does in an edition.
+- **Reading a stream that was not touched** must give it as of the split time, in queries, in entries that
+  angzarr keeps, and in a projector's own storage.
+
+Settled by: an application that needs it, and the swap written as one scenario over several stores.
 
 ## Already covered
 

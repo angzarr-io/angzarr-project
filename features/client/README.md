@@ -22,9 +22,7 @@ it reports, unknown types, typed refusals as gRPC statuses) is written in
 Scenarios about what a client itself provides:
 
 - consumer clients — `CommandHandlerClient`, `QueryClient`, `DomainClient`
-  (`aggregate_client`, `query_client`, `domain-client`); a what-if is an
-  ordinary command in an edition, so there is no speculative client
-  (docs/design/command-handling.md §8)
+  (`aggregate_client`, `query_client`, `domain-client`)
 - builders, connection, errors, retry, identity (`compute_root`), event
   decoding, the `testing` namespace, the component host and the public
   surface — in [`../../parity/client/`](../../parity/client/)

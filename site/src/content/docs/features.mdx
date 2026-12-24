@@ -42,21 +42,11 @@ In a traditional system, you'd be unwinding database transactions, hoping nothin
 
 ---
 
-## Branching Time
-
-"What if we had approved that claim?" "What would happen if we changed the fee structure?" "Train a model on ten thousand alternate game outcomes."
-
-Editions let you branch history. The main timeline continues undisturbed while you explore alternates—simulations, what-if analysis, ML training data. When you're done, end the branch; its history stays readable.
-
-[Temporal branching with editions →](/features/editions)
-
----
-
 ## Training the Machine
 
 Your event store is already a dataset. Each event carries the state before, the decision made, and the outcome that followed. For a reinforcement learning model, this is gold.
 
-Editions multiply the value: generate counterfactual scenarios, replay them through your aggregates, collect the results. PyTorch sees the same proto messages your production code handles. The training loop and the production loop speak the same language.
+PyTorch sees the same proto messages your production code handles. The training loop and the production loop speak the same language.
 
 [ML training patterns →](/features/ml-training)
 

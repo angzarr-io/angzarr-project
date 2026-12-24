@@ -2,7 +2,7 @@
 Feature: QueryBuilder - Fluent Query Construction
   The QueryBuilder provides a fluent API for constructing event queries.
   It supports various selection modes: ranges, temporal queries, and
-  correlation-based queries. Handles edition selection and pagination.
+  correlation-based queries. Handles pagination.
 
   The builder pattern enables both OO-style client usage and can be
   adapted for router-based implementations.
@@ -91,22 +91,6 @@ Feature: QueryBuilder - Fluent Query Construction
     And the built query should have correlation ID "0192f3a4-5b6c-7d8e-9f01-23456789ab04"
 
   # ==========================================================================
-  # Edition Selection
-  # ==========================================================================
-
-  @C-0394
-  Scenario: Build query for specific edition
-    When I build a query for aggregate "orders" root "order-007"
-      And I set edition to "test-branch"
-    Then the built query should have edition "test-branch"
-
-  @C-0395
-  Scenario: Build query without edition uses main timeline
-    When I build a query for aggregate "orders" root "order-008"
-    Then the built query should have no edition
-    And the query should target main timeline
-
-  # ==========================================================================
   # Fluent Chaining
   # ==========================================================================
 
@@ -115,7 +99,6 @@ Feature: QueryBuilder - Fluent Query Construction
     When I build a query using fluent chaining:
       """
       client.query("orders", root)
-        .edition("test-branch")
         .range(10)
         .build()
       """

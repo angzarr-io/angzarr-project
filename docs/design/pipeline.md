@@ -127,15 +127,12 @@ malformed, refused at step 1, before deduplication or business code:
 - a fact whose external provenance has an empty external_id, or whose
   fact_id is not its derivation
   ([identity-and-streams.md](identity-and-streams.md) §6.5);
-- a set UUID that is not 16 bytes, or a set empty Cover.edition.
+- a set UUID that is not 16 bytes.
 
 A malformed input from a caller is answered INVALID_ARGUMENT by every
-coordinator RPC, and an input in an edition to a stream with no fork there
-FAILED_PRECONDITION
-`ANGZARR_REASON_EDITION_NOT_FORKED`, checked at load, before business code
-([edition-meta-events.md](edition-meta-events.md) §2), and an input to a
-stream whose edition has ended FAILED_PRECONDITION
-`ANGZARR_REASON_EDITION_ENDED`. An input to a purged (spent) root, from the
+coordinator RPC, and an input to an ended stream FAILED_PRECONDITION
+`ANGZARR_REASON_STREAM_ENDED`, checked at load, before business code
+([identity-and-streams.md](identity-and-streams.md) §9). An input to a purged (spent) root, from the
 purge's write on, is refused at load, before business code and before its
 conflict mode is judged ([bus-interface.md](bus-interface.md) §7):
 FAILED_PRECONDITION `ANGZARR_REASON_STREAM_PURGED`, with an expected sequence
@@ -197,9 +194,9 @@ seen version N", the stream's next_sequence the client decided against) is
 judged by the command's conflict mode, its (command) option's `conflict`,
 copied into the aggregate's descriptor (decision 14.122;
 [component-options.md](component-options.md) §13). The WINDOW is the stream's
-events from the expected sequence to the head, but for angzarr's own (a shred's
-and a fork's): no author can declare what they commute with, so they conflict
-with nothing and are not shown. The coordinator never stamps an
+events from the expected sequence to the head, but for the
+event that says a sensitive value was shredded: no author can declare what it
+commutes with, so it conflicts with nothing and is not shown. The coordinator never stamps an
 expected sequence of its own: an event handler's
 (CommandPage.expected_sequence) is copied from the output its business code
 set it on ([policies.md](policies.md) §2), and judged by the same rules
@@ -300,7 +297,7 @@ Angzarr dead-letters no fact a caller sends and keeps no state about one it
 did not record (decision 14.120). A fact an event handler sent is sent again
 until it is answered, or until a time limit its host set
 ([command-handling.md](command-handling.md) §3; decision 14.195). One answered
-ANGZARR_REASON_EDITION_ENDED or ANGZARR_REASON_STREAM_PURGED is skipped; one
+ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED is skipped; one
 rejected as malformed is the handler's bug. The framework deduplicates on the
 fact_id, per addressed stream, before the handler runs, so a resent fact is
 recorded once.

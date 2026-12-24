@@ -52,14 +52,14 @@ export STORAGE_BACKEND="redis"
 Redis stores events in sorted sets keyed by aggregate:
 
 ```text
-events:{aggregate}:{edition}:{root}
+events:{aggregate}:{root}
   └── ZADD with sequence as score
       └── Member: serialized event
 
-positions:{handler}:{aggregate}:{edition}:{root}
+positions:{handler}:{aggregate}:{root}
   └── String: sequence number
 
-snapshots:{aggregate}:{edition}:{root}
+snapshots:{aggregate}:{root}
   └── Hash: { sequence, state }
 ```
 

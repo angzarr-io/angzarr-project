@@ -54,18 +54,6 @@ flowchart LR
 
 ---
 
-## Editions + Speculative Execution
-
-Two features combine to make this safe and repeatable:
-
-| Feature | Purpose |
-|---------|---------|
-| **[Editions](./editions)** | Isolate debugging sessions from production |
-
-Together they let you replay production scenarios locally, modify code, and re-run—as many times as needed—without side effects.
-
----
-
 ## The Workflow
 
 ### 1. Capture the Failure Context
@@ -122,19 +110,15 @@ Run the failing command against the fetched state—locally, with your debugger 
 
 ```python
 from angzarr_client import SpeculativeClient
-from angzarr_client.proto.angzarr import SpeculateAggregateRequest, Edition
+from angzarr_client.proto.angzarr import SpeculateAggregateRequest
 
 # Connect to LOCAL coordinator (your dev environment)
 client = SpeculativeClient.connect("localhost:1310")
-
-# Create a debug edition (isolates from everything)
-edition = Edition(name=f"debug-{issue_id}-{datetime.now().isoformat()}")
 
 # Replay the exact production events + failing command
 request = SpeculateAggregateRequest(
     command=failing_command,
     events=event_book.pages,  # Production events
-    edition=edition,
 )
 
 # SET YOUR BREAKPOINTS HERE
@@ -208,7 +192,6 @@ aggregate_events = query_client.get_event_book(aggregate_query)
 request = SpeculatePMRequest(
     pm_events=pm_events.pages,
     aggregate_events=aggregate_events.pages,
-    edition=debug_edition,
 )
 
 response = client.process_manager(request)
@@ -264,7 +247,7 @@ Event sourcing properties that enable this:
 | **Immutability** | Events never change—same input, same replay |
 | **Complete history** | Every state transition is recorded |
 | **Determinism** | Same events + same command = same result |
-| **Isolation** | Editions and speculation prevent side effects |
+| **Isolation** | Speculation prevents side effects |
 
 Your production event store becomes a **library of reproducible test cases**.
 
@@ -290,23 +273,6 @@ def on_command_rejected(error, command, context):
     )
 ```
 
-### Use Unique Edition Names
-
-Include issue IDs and timestamps to avoid collisions:
-
-```python title="illustrative - unique edition naming"
-edition = Edition(name=f"debug-{jira_ticket}-{developer}-{timestamp}")
-```
-
-### End Editions
-
-If you persist speculative results during debugging, end the edition afterward; its history stays readable, and nothing more can be written to it:
-
-```python title="illustrative - ending an edition"
-# After debugging session
-admin.end_edition(edition.name)
-```
-
 ### Script Common Debug Scenarios
 
 Create helper scripts for your team:
@@ -324,6 +290,5 @@ def debug_player_issue(aggregate_root: str, command: CommandBook):
 
 ## See Also
 
-- **[Editions](./editions)** — Temporal branching for isolation
 - **[Testing Strategy](/operations/testing)** — Unit-testing `@handles` methods directly
 - **[Error Handling](../sdks/error-handling)** — Capturing error context

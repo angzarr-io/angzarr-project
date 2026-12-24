@@ -924,7 +924,7 @@ destination's.
 sender whose message reaches it, the output's provenance recorded and not
 judged. Cost, accepted: a misaddressed or a hostile purge destroys as a
 rightful one does. What the target trusts is what it trusts for every
-command ([authority.md](authority.md) §9).
+command ([authority.md](authority.md) §8).
 
 **Where the target runs it, distributed.** It is carried as a command to
 the target aggregate's coordinator, which runs the purge in its own store;

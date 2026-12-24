@@ -57,7 +57,7 @@ export STORAGE_BACKEND="dynamo"
 
 ```
 Table: angzarr-events
-Partition Key: pk (String) = "{aggregate}#{edition}#{root}"
+Partition Key: pk (String) = "{aggregate}#{root}"
 Sort Key: sk (Number) = sequence
 
 Attributes:
@@ -71,7 +71,7 @@ Attributes:
 
 ```
 Table: angzarr-positions
-Partition Key: pk (String) = "{handler}#{aggregate}#{edition}#{root}"
+Partition Key: pk (String) = "{handler}#{aggregate}#{root}"
 
 Attributes:
   - sequence: Number
@@ -82,7 +82,7 @@ Attributes:
 
 ```
 Table: angzarr-snapshots
-Partition Key: pk (String) = "{aggregate}#{edition}#{root}"
+Partition Key: pk (String) = "{aggregate}#{root}"
 
 Attributes:
   - sequence: Number

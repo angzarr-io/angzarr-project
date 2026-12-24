@@ -47,36 +47,33 @@ Angzarr auto-migrates on startup. The schema includes:
 CREATE TABLE events (
     id UUID PRIMARY KEY,
     aggregate VARCHAR(255) NOT NULL,
-    edition VARCHAR(255) NOT NULL,
     root UUID NOT NULL,
     sequence BIGINT NOT NULL,
     event_type VARCHAR(255) NOT NULL,
     payload BYTEA NOT NULL,
     correlation_id VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    UNIQUE (aggregate, edition, root, sequence)
+    UNIQUE (aggregate, root, sequence)
 );
 
 -- Positions table (handler checkpoints)
 CREATE TABLE positions (
     handler VARCHAR(255) NOT NULL,
     aggregate VARCHAR(255) NOT NULL,
-    edition VARCHAR(255) NOT NULL,
     root UUID NOT NULL,
     sequence BIGINT NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (handler, aggregate, edition, root)
+    PRIMARY KEY (handler, aggregate, root)
 );
 
 -- Snapshots table (aggregate state cache)
 CREATE TABLE snapshots (
     aggregate VARCHAR(255) NOT NULL,
-    edition VARCHAR(255) NOT NULL,
     root UUID NOT NULL,
     sequence BIGINT NOT NULL,
     state BYTEA NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (aggregate, edition, root)
+    PRIMARY KEY (aggregate, root)
 );
 ```
 
@@ -84,7 +81,7 @@ CREATE TABLE snapshots (
 
 ## Optimistic Concurrency
 
-The unique constraint on `(aggregate, edition, root, sequence)` enforces optimistic concurrency:
+The unique constraint on `(aggregate, root, sequence)` enforces optimistic concurrency:
 
 ```sql
 -- Two concurrent writes to same aggregate with same sequence

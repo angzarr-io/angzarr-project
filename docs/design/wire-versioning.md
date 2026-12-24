@@ -46,7 +46,7 @@ version wrote a store.
   snapshot or a reactor's kept state (a `Snapshot`;
   [snapshots.md](snapshots.md) §6), with the messages they contain: `EventPage` (`EventMeta`,
   `CommandCause`, `FactCause`, `EventCause`, `FactOrigin`, `MetaEvent`,
-  `EditionCreated`, `UUID`) and `Snapshot`. (Dead letters and the outbox hold whole transient
+  `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters and the outbox hold whole transient
   messages of a package and are not in it: §4, "Transient rows".) `google.protobuf.Any` payloads are the
   aggregate's own, opaque here, and versioned by upcasting (upcasting.md).
   A new package is a **complete copy of the stored set** with the change
@@ -77,7 +77,7 @@ c4b87ed.
 
 | Message | v0 (4d7ef35) | v1 | Mapping |
 |---|---|---|---|
-| `Cover` | `root`=1, `domain`=2, `edition`=4 | `aggregate`=1, `root`=2, `edition`=3 | swap 1/2; `edition` 4 -> 3 |
+| `Cover` | `root`=1, `domain`=2, `edition`=4 | `aggregate`=1, `root`=2 | swap 1/2; 4 dropped |
 | `UUID` | `value`=1 | `value`=1 | same |
 | `FactOrigin` | `external_id`=1, `description`=2 | same | same |
 | `EventPage` | `payload`=3 (Any), `meta`=8, `sequence`=9 (varint) | `body`: `event`=1 (Any) / `meta_event`=4; `meta`=2; `sequence`=3 (`Sequence{sequence=1}`) | `payload` -> `body.event`; `meta` 8 -> 2; `sequence` 9 -> `Sequence{sequence}` at 3; `meta_event` never set |

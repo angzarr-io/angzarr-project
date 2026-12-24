@@ -163,28 +163,6 @@ print(f"Balance at {yesterday}: {state.bankroll}")
 
 ## Advanced Patterns
 
-### Edition / Branching
-
-**Use cases:**
-
-| Scenario | How |
-|----------|-----|
-| **What-if analysis** | Branch at sequence N, apply hypothetical commands |
-| **Historical branches** | Explore alternative histories |
-| **Policy coordination** | Reactions stay in their trigger's edition; every stream they reach must be forked first |
-| **Speculative execution** | Execute commands speculatively, then end the edition |
-
-**Per-stream forks** (decisions 14.32, 14.35 and 14.107): forking a stream starts the edition, and every stream the edition holds is forked explicitly with `ForkStream`, at the sequence the caller states; there is no automatic propagation, and an input (a client's or a policy's) to an unforked stream is refused `FAILED_PRECONDITION` `ANGZARR_REASON_EDITION_NOT_FORKED`. There is no global position, so there is no fork at one store-wide moment. `EndEdition` ends the edition by enumeration: it appends an `EditionEnded` to each forked stream and removes nothing. The rules are `docs/design/edition-meta-events.md`.
-
-```python
-# Create a what-if branch by forking the player's stream
-cover = Cover(aggregate="player", root=player_id, edition="bonus-scenario")
-admin.fork_stream(ForkStreamRequest(stream=cover, fork_sequence=head))
-
-# Commands on this cover write to the branch, not main timeline
-cmd = CommandBook(cover=cover, page=...)  # exactly one command per book
-```
-
 ### Snapshots
 
 Snapshots are the framework's optimisation, never business data: every handler answer carries its state, and the coordinator keeps it as a snapshot per the aggregate's storage policy (by default only the newest is kept). Which snapshot may be offered (the registered state type, a compatible rules version) and which may start a temporal query: `docs/design/snapshots.md`.

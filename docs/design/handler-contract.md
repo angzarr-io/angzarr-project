@@ -53,7 +53,7 @@ direction:
     stamps (a sequence, an id, EventMeta), so there is nothing for the
     coordinator to correct, save one: an output names its destination
     stream by a Cover (Output.cover, IngestedFact.cover), whose root is
-    business code's. The coordinator stamps the edition, and the aggregate
+    business code's. The coordinator stamps the aggregate
     the payload type's declaration names, replacing whatever is set; the
     Cover's aggregate is used where no declaration is at hand (decisions
     14.179 and 14.187; §2.1; policies.md §2).
@@ -219,9 +219,9 @@ is recorded ([command-handling.md](command-handling.md) §3; decision 14.195).
     with one EventMeta for the write: the input's id and provenance as its
     causation (CommandCause or FactCause), correlation_id from the input's
     page, recorded_at, and rules_version from this answer. An event of
-    type io.angzarr.v1.EditionEnded, the terminal meta-event that ends
+    type io.angzarr.v1.StreamEnded, the terminal meta-event that ends
     the stream, goes in the page's meta_event arm, and must be the
-    answer's last (edition-meta-events.md §4.1; decision 14.177).
+    answer's last (identity-and-streams.md §9.2; decision 14.177).
   - State. The accepted state is filled by the client library on every
     answer of an aggregate that declares its state, never by business
     code, and on none of one that declares none (decision 14.170). The

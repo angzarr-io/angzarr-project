@@ -1,0 +1,82 @@
+Feature: Ended streams and wiped roots
+  A stream that is over takes nothing new, and its sender is told why. How a
+  stream is ended: docs/design/identity-and-streams.md section 9. How a root
+  is wiped: processed_state.feature.
+
+  Background:
+    Given a "player" aggregate "p-1" with 5 events
+    And a "table" aggregate "t-1" with 3 events
+
+  @AGG-OVER-001
+  Rule: A stream that was ended keeps its events and takes no new command or fact; a root that was wiped has lost its events and never starts again; the sender is told which it was
+
+    What is over must not begin again by accident; a new life is a new root.
+    Without ending, angzarr and the handlers could not tell that a stream is
+    finished. An ended stream still records that sensitive values in it were
+    shredded. A message recorded before the end is a repeat: AGG-REPEAT-001. A
+    handler's message to a stream that is over: BUS-ORDER-003.
+
+  @C-1316
+  Scenario Outline: A wiped root refuses every message, and says that it was wiped
+    Given "player" "p-1" applied a client's command "c-1", at sequence 4, and was then wiped
+    When a client sends <message> to "player" "p-1"
+    Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
+    And business logic is not asked
+    And "player" "p-1" still holds only what the wipe left, at sequence 0
+
+    Examples:
+      | message                                                |
+      | the command "c-1" again                                |
+      | a new command that states sequence 5                   |
+      | a new command that states no sequence                  |
+      | a new command that states sequence 0, as to a new root |
+      | a fact                                                 |
+
+  @C-1066
+  Scenario Outline: An ended stream refuses every new message, and says that it was ended
+    Given "table" "t-1" was ended<then>
+    When a client sends <message> to "table" "t-1"
+    Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_ENDED, naming the stream
+    And business logic is not asked, and nothing is written
+
+    Examples:
+      | then                                            | message                                    |
+      |                                                 | a command                                  |
+      |                                                 | a fact                                     |
+      |                                                 | a command that states an outdated sequence |
+      | , and then a sensitive value in it was shredded | a command                                  |
+
+  @C-1333
+  Scenario: A person ends one stream, and others go on
+    Given the application is built without purge
+    When a person ends "player" "p-1"
+    Then "player" "p-1" holds every event it held, and then its end
+    And a command to it is refused with reason ANGZARR_REASON_STREAM_ENDED
+    And a command to "table" "t-1" is accepted
+
+  @C-1334
+  Scenario Outline: An aggregate ends its own stream with the last event of an answer
+    Given the "player" business logic answers a player's retiring with <answer>
+    When a client's command makes "player" "p-1" retire
+    Then <outcome>
+    And the next command to "player" "p-1" <next>
+
+    Examples:
+      | answer                                                         | outcome                                                                                                         | next                                               |
+      | PlayerRetired and then the end                                 | the command is accepted, and "player" "p-1" holds PlayerRetired and then the end as its last events             | is refused with reason ANGZARR_REASON_STREAM_ENDED |
+      | PlayerRetired and then the end, a snapshot being due with them | the command is accepted, and "player" "p-1" holds PlayerRetired and then the end as its last events             | is refused with reason ANGZARR_REASON_STREAM_ENDED |
+      | the end and then PlayerRetired                                 | the command fails INTERNAL with reason ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST, and "player" "p-1" holds neither | is accepted                                        |
+
+  @C-1064
+  Scenario Outline: A person who ends a stream is told whether it is ended, and it holds one end at most
+    Given <state>
+    When a person ends <stream>
+    Then the call <answer>
+    And <left>
+
+    Examples:
+      | state                                             | stream                      | answer                                                             | left                                                                          |
+      | the store fails the first write to "player" "p-1" | "player" "p-1"              | fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE     | it is not ended; asked again, the call succeeds, and the stream holds one end |
+      | "player" "p-1" is ended already                   | "player" "p-1"              | succeeds, naming the end it has                                    | the stream holds one end                                                      |
+      | "player" "p-1" was wiped                          | "player" "p-1"              | fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED | nothing is written                                                            |
+      | "player" "p-1" takes commands                     | a stream that names no root | fails INVALID_ARGUMENT                                             | no stream is ended                                                            |

@@ -12058,3 +12058,26 @@ OPEN; amends 14.199 and 14.202.
   unchanged.
 - Consequences in the spec: `policies.md` §3, `process-managers.md` §5. Wire:
   the above. No scenario named what is deleted.
+
+**14.212 Editions and forks are removed: a stream is an aggregate and a
+root.** The owner's ruling, 2026-12-23. Overtakes 14.32, 14.36 (its fork
+sequence), 14.107, 14.129, 14.142, 14.144 and 14.152; amends 14.65, 14.174,
+14.177, 14.179 and 14.180 where they name an edition.
+- "remove editions", chosen against streams that join an edition by themselves
+  at a split time, and against naming them by hand.
+- Whoever wants a what-if, or to try other logic, copies the data into another
+  deploy.
+- Cost, accepted: no what-if beside live data, and no common moment at which to
+  copy several stores.
+- They may come back: `FUTURE.md` keeps the best form found.
+- What stays: ending one stream (`EndStream`, or the aggregate deciding its
+  end), a purge of a root, and reading a stream as of a time. The end's event
+  is named `StreamEnded` and its key `ANGZARR_REASON_STREAM_ENDED`; the names
+  are the writer's.
+- Consequences in the spec: `edition-meta-events.md` goes, the end of a stream
+  moves to `identity-and-streams.md` §9, and a derived id's name (§3.2) has one
+  netstring fewer, so every derived id changes. Wire, not yet made:
+  `Cover.edition` and every other edition field, `EditionCreated`,
+  `EditionAdminService` but for `EndStream`, which goes to
+  `StreamAdminService`, and the keys `ANGZARR_REASON_EDITION_NOT_FORKED` and
+  `ANGZARR_REASON_PURGE_EDITIONS_EXIST`.

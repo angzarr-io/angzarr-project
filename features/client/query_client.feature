@@ -3,7 +3,7 @@ Feature: Querying aggregate event histories
   Clients need read access to an aggregate's recorded history so they can
   reconstruct state, catch up read models, and investigate what happened.
   The query surface supports asking for everything, a range, a point in time,
-  a separate edition of history, or all activity tied to a correlation.
+  or all activity tied to a correlation.
 
   Without this access, clients cannot reconstruct aggregate state,
   catch up projectors, or debug what happened in the system.
@@ -80,25 +80,6 @@ Feature: Querying aggregate event histories
     Given an aggregate "orders" with root "order-007" has events at known timestamps
     When I query events for "orders" root "order-007" as of time "2024-01-15T10:30:00Z"
     Then I receive events up to that timestamp
-
-  # ==========================================================================
-  # Edition Queries
-  # ==========================================================================
-
-  @C-0239
-  Scenario: A query in a named edition returns only that edition's history
-    Given an aggregate "orders" with root "order-008" in edition "test-branch"
-    When I query events for "orders" root "order-008" in edition "test-branch"
-    Then I receive events from that edition only
-
-  @C-0240
-  Scenario: An edition's history is isolated from the main timeline
-    Given an aggregate "orders" with root "order-009" has 3 events in main
-    And an aggregate "orders" with root "order-009" has 2 events in edition "branch"
-    When I query events for "orders" root "order-009"
-    Then I receive 3 events
-    When I query events for "orders" root "order-009" in edition "branch"
-    Then I receive 2 events
 
   # ==========================================================================
   # Correlation ID Queries

@@ -53,7 +53,6 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | a RecordShipmentDispatch fact that does not say where it came from, through Record              | INVALID_ARGUMENT, naming the provenance field                                                                          |
       | a command with no content                                                                       | INVALID_ARGUMENT, naming the payload field                                                                             |
       | an AddItem command whose content does not decode                                                | DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE, kind "command" and its type                                  |
-      | an AddItem command whose edition is set and empty                                               | INVALID_ARGUMENT, naming the edition field                                                                             |
       | a command for the aggregate "nonexistent"                                                       | INVALID_ARGUMENT, naming the aggregate                                                                                 |
       | an AddItem command through HandleSync, naming no handler                                        | INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_NO_PROJECTORS                                                         |
       | an AddItem command through HandleSync, naming "OrderSummary" and "StockLevels"                  | INVALID_ARGUMENT with reason ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED, aggregate "order" and projector "StockLevels" |
@@ -110,16 +109,17 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     And once that has passed, the client sends the same again, and it is accepted, its events recorded once, from sequence 3
 
     Examples:
-      | trouble                                                                          | message                       | error                                                                                     |
-      | the business process of "order" cannot be reached                                | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                |
-      | the business process of "order" cannot be reached                                | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                |
-      | business logic fails, saying that it may pass, with its own code LEDGER_OFFLINE  | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "LEDGER_OFFLINE" |
-      | business logic crashes on the message, though its process lives                  | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" |
-      | business logic hangs, past the time the host allows it                           | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                |
-      | the upcaster of "order" cannot be reached                                        | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming "order"               |
-      | "order" has as many calls waiting as it has room for                             | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_BUSY, naming "order"            |
-      | "order" has stopped                                                              | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED, naming "order"         |
-      | the store cannot be written                                                      | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE                                  |
+      | trouble                                                                         | message                       | error                                                                                                      |
+      | the business process of "order" cannot be reached                               | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
+      | the business process of "order" cannot be reached                               | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
+      | business logic fails, saying that it may pass, with its own code LEDGER_OFFLINE | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "LEDGER_OFFLINE"                  |
+      | business logic crashes on the message, though its process lives                 | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" |
+      | business logic hangs, past the time the host allows it                          | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
+      | an earlier call for "order-1" still hangs in the application's own process      | an AddItem command            | with no second call to business logic, UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE          |
+      | the upcaster of "order" cannot be reached                                       | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming "order"                                |
+      | "order" has as many calls waiting as it has room for                            | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_BUSY, naming "order"                             |
+      | "order" has stopped                                                             | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED, naming "order"                          |
+      | the store cannot be written                                                     | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE                                                   |
 
   @C-1124
   Scenario Outline: A call cut short before its write begins records nothing
@@ -148,8 +148,8 @@ Feature: Commands and facts - what is recorded, and what the sender is told
 
     A person can follow what happened, and find what a faulty release
     recorded. The cause is a command, a fact, or for a process manager's own
-    events an event. A fork, an end or a shred names the request for it; no
-    business logic decided it.
+    events an event. A person's end of a stream, or a shred, names the request
+    for it; no business logic decided it.
 
   @C-0973
   Scenario Outline: Every event of an answer names its cause and carries its correlation
