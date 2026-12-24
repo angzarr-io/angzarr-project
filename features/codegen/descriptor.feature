@@ -17,6 +17,13 @@ Feature: The generated component descriptor
   14.42; coordinator-contract component_discovery.feature, C-0687). C-0535
   and C-0565 moved here from handler-contract.
 
+  @GEN-DECLARE-001
+  Rule: A component's description is generated from its whole declaration in the message definitions, and carries the version its build gives it; no part of it is written by hand
+
+    The coordinator checks every answer against it, so one written apart would
+    drift from the code. The version says which business logic decided, so a
+    build must give another one whenever the logic differs.
+
   @descriptor
   @C-0535
   Scenario: The generated descriptor carries the build version and the state type's name
@@ -48,6 +55,17 @@ Feature: The generated component descriptor
     Then its aggregate arm carries aggregate "order" and no state
 
   @descriptor
+  @C-1257
+  Scenario: An aggregate anchored on a marker takes its state from another package
+    # The marker anchors the aggregate and its inputs; the state it names
+    # may be versioned in a package of its own whenever its fold changes,
+    # without versioning the inputs (decision 14.170).
+    Given an aggregate component "Wallet" owning aggregate "wallet" in package "wallet.v1" whose state is "wallet.state.v1.WalletState"
+    And the command "wallet.v1.HoldFunds" of "Wallet" is declared in package "wallet.v1"
+    When the component's descriptor is generated
+    Then its aggregate arm carries aggregate "wallet" and state type_name "wallet.state.v1.WalletState"
+
+  @descriptor
   @C-1033
   Scenario: A policy's descriptor names its derived input aggregate and what it sends
     # Sends is declared (decision 14.126); a policy declares no output aggregate
@@ -76,16 +94,18 @@ Feature: The generated component descriptor
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
       | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_aggregates only               |
+      | a reactor         | shipment-booker      | whose (event) entries name "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
 
   @descriptor
   @C-1035
   Scenario: An aggregate's descriptor names each command's emits, conflict mode and refusals, and each event's commuting events
     # The coordinator judges a stale command and checks every answer from
-    # these (decisions 14.122, 14.124, 14.146).
+    # these (decisions 14.122, 14.124, 14.146). One event of a commuting
+    # pair declares it for both.
     Given an aggregate component "OrderState" owning aggregate "order"
     And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded", naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
     And a command "order.CloseOrder" for "OrderState" emitting "order.OrderClosedOut", naming no conflict mode
-    And the event "order.ItemAdded", folded by "OrderState", declaring it commutes with "order.OrderNoteAdded"
+    And the event "order.ItemAdded", folded by "OrderState", declaring it commutes with "order.OrderNoteAdded", which declares nothing of the kind
     When the component's descriptor is generated
     Then its aggregate arm lists command "order.AddItem" with emits "order.ItemAdded", conflict mode COMMUTATIVE and refuses "order.OrderClosed"
     And command "order.CloseOrder" with emits "order.OrderClosedOut", conflict mode STRICT and no refuses
@@ -99,7 +119,7 @@ Feature: The generated component descriptor
     # facts emit, each listed once, commuting or not; an empty emits is
     # carried as empty, meaning none.
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.ItemAdded" and "order.PaymentRecorded"
-    And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded" and "order.OrderAudited", which nothing folds
+    And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded" and "order.OrderAudited"
     And a command "order.NoteSeen" for "OrderState" emitting nothing
     And a fact "order.RecordPayment" for "OrderState" emitting "order.PaymentRecorded"
     When the component's descriptor is generated

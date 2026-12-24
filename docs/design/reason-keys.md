@@ -1374,10 +1374,8 @@ events (§13; decision 14.122). C-1049.
 
 ### 13.14 `ANGZARR_REASON_COMMUTING_ONE_SIDED`
 
-An event (`event_type`) declared to commute with another (`other_type`)
-that does not name it back: commuting is symmetric, so both declare the
-pair; `declaration` is the option to add to the other (§13; the owner's
-ruling Q8). C-1070.
+Raised by nothing: one event of a commuting pair declares it for both
+(component-options.md §13).
 
 ### 13.16 `ANGZARR_REASON_GENERATED_NAME_TAKEN`
 
