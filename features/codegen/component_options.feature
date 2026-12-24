@@ -182,9 +182,9 @@ Feature: Component declarations - lint warnings and errors
   @C-1042
   Scenario Outline: A generated event handler has one refusal callback over exactly the answers its commands can bring back
     # Codegen narrows the callback from the sends (decision 14.126), so
-    # matching is exhaustive with no hand-written bug branch. A reactor
-    # may also be told that its target has moved; a policy never states
-    # the sequence that could (decision 14.196).
+    # matching is exhaustive with no hand-written bug branch. Either
+    # kind may state the sequence it expects, so either may be told that its
+    # target has moved (decision 14.196).
     Given an aggregate component "InventoryState" owning aggregate "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
@@ -199,7 +199,7 @@ Feature: Component declarations - lint warnings and errors
 
     Examples:
       | kind    | choice                                                                    |
-      | policy  | "inventory.OutOfStock" and "inventory.SkuUnknown"                         |
+            | policy  | "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved" |
       | reactor | "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved" |
 
   @C-1043
@@ -242,9 +242,9 @@ Feature: Component declarations - lint warnings and errors
 
   @C-0861
   Scenario Outline: A sent command that cannot refuse adds no refusal to what the callback takes
-    # An empty refuses means the command cannot refuse (decision 14.95). A
-    # reactor's target may still have moved past the sequence it stated; a
-    # policy states none, so nothing can come back to it (decision 14.196).
+    # An empty refuses means the command cannot refuse (decision 14.95). Its
+    # target may still have moved past the sequence that the handler stated
+    # (decision 14.196).
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
     And an aggregate component "OrderState" owning aggregate "order" that takes no fact
@@ -255,7 +255,7 @@ Feature: Component declarations - lint warnings and errors
 
     Examples:
       | kind    | callback                                                                 |
-      | policy  | no refusal callback                                                      |
+            | policy  | one required refusal callback, its choice exactly "the target has moved" |
       | reactor | one required refusal callback, its choice exactly "the target has moved" |
 
   @C-1046

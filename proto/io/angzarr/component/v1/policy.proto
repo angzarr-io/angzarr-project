@@ -83,8 +83,8 @@ message Output {
   // guessed. Unset: the command is decided at the head. Set to 0: the
   // stream is expected to be empty. The coordinator copies it to
   // CommandPage.expected_sequence. Beside a fact it is malformed output,
-  // the handler's bug. For a reactor: a policy states
-  // none. docs/design/policies.md §2
+  // the handler's bug. A policy and a reactor alike, and each should set it
+  // where it knows it. docs/design/policies.md §2
   // (decision 14.196).
   io.angzarr.v1.Sequence expected_sequence = 6;
 }

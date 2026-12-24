@@ -195,7 +195,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | A business rejection (typed) | `HandleRefusal`; its outputs are sent like `React`'s, retried, deduplicated at their destinations by their derived ids |
 | A refusal handed to a hand-written policy with no refusal callback | `ANGZARR_REASON_NO_REFUSAL_HANDLER`; dead-lettered and alerted as any failed refusal callback |
 | The refusal callback fails, or its answer fails a check | A policy bug, dead-lettered and alerted. The letter is the event (`rejected_events`), and a redrive runs the whole step again (decision 14.204) |
-| A reactor's command that stated the sequence it expected, and the target has moved | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
+| A policy's or a reactor's command that stated the sequence it expected, and the target has moved | `HandleRefusal`, told what was expected and what was found; never sent again with the same number (decision 14.196) |
 | A lost race at the race re-run cap, or a retryable failure | Sent again a few times, then dead-lettered |
 | Any other terminal failure that is the policy's own (a status of the caller's class) | Its trigger is dead-lettered and alerted: the policy's bug |
 | A policy's output names no root, whatever its target | The answer is refused `INTERNAL`, `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT` (with `aggregate` and `command_type`); the trigger dead-lettered and alerted, nothing delivered |

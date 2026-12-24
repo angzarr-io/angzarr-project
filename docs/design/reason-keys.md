@@ -201,9 +201,8 @@ type `command_type` it sent, a refusal or that the target has moved
 (PolicyService.HandleRefusal, for a policy), with no refusal callback for it:
 a handler written by hand, outside Rust (a generated one has its one callback
 for every refusal that can come back, decisions 14.76, 14.89 and 14.196, and a
-Rust one fails to compile without it; `docs/design/component-options.md` §12),
-or a policy that stated an expected sequence, which it never may
-([policies.md](policies.md) §2), and is told that its target moved. Re-scoped
+Rust one fails to compile without it; `docs/design/component-options.md`
+§12). Re-scoped
 by decision 14.78 (decision 46, Q6) from the source aggregate's router, which
 no longer dispatches refusals (the one refusal path). Bug, fatal (decision
 14.37): dead-lettered as a failed refusal callback is (policies.md §4; decision

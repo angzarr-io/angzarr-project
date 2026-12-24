@@ -28,7 +28,7 @@ Only what is business:
 |---|---|---|
 | An aggregate | accept or refuse an input, and the events it answers; a refusal of a type its command lists | handler-contract.md §3 and §6 |
 | An aggregate | to end its own stream, by deciding `StreamEnded` as its answer's last event | identity-and-streams.md §9.2 |
-| An event handler (a policy, a reactor) | its outputs: each one's payload and its destination root, on a reactor's command the sequence it expects there where it knows one, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; reactors.md §4 |
+| An event handler (a policy, a reactor) | its outputs: each one's payload and its destination root, on a command the sequence it expects there where it knows one, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; reactors.md §4 |
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
 | A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its kept state's next value, which it returns with each answer | reactors.md §3; reactors.md §6 (its kept state and private caches) |
