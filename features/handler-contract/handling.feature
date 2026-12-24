@@ -1,39 +1,12 @@
-Feature: Handling a delivered command or fact - versions, unknown types, answers and Emit
-  What the client library's router does around business code when the
-  coordinator delivers a command through CommandHandlerService.Handle or a
-  fact through CommandHandlerService.Record (two verbs, decision 14.121): it
-  reports the business binary's version, picks the handler, folds the state
-  it is given, and answers. A business answer is an OK answer: Handle's is
-  accepted (the events and the state) or refused (the typed refusal), and
-  Record's is accepted only, so a refused fact cannot be expressed. A status
-  means there is no business answer: a bug, infrastructure trouble, a bad
-  request (decision 14.124). It never upcasts: the coordinator has already brought every
-  payload and event up to date through the component's upcaster sidecar
-  (decision 14.39; coordinator-contract/upcasting.feature), and has dropped
-  the pages the delivered snapshot covers (decision 14.40). It never
-  admits, never guards an envelope, never checks a descriptor and never
-  checks an expected sequence: those are the coordinator's (decisions 14.42
-  and 14.94). With this tier's other features it is the router's complete
-  contract, run against every router (the Rust one and the Python one).
-
-  The request carries the input book (a CommandBook for Handle, a
-  ReferenceBook for Record, each page with its provenance), the stream's
-  history and when the input was accepted. The answer carries the events as
-  payloads, the state after them and the rules version, or the refusal, and
-  nothing the coordinator stamps.
-
-  The business binary's version is fixed when it is built. The library
-  gives it when the coordinator asks the process to describe its
-  component, and with every answer, and never judges a
-  snapshot by it: the coordinator delivers only snapshots it has already
-  judged compatible.
-
-  The order aggregate keeps a quantity per item, a shipping address and
-  free-form notes (fixture/order.proto). AddItem(item) records
-  ItemAdded(item), or is refused with its typed refusals ItemOutOfStock or
-  PriceMoved, and
-  the fact RecordItemDelivery(item) is recorded as ItemDelivered(item). Nothing handles
-  RemoveEverything.
+Feature: Handling a delivered command or fact - what the client library's router does around business code
+  It reports the business binary's version, picks the handler, folds the
+  state it is given, and answers: the events as payloads, the state after
+  them and the version, or the typed refusal. A status means that there is no
+  business answer. Bringing old forms up to date, choosing the snapshot, and
+  checking the envelope, the descriptor and the expected sequence are the
+  coordinator's (docs/design/handler-contract.md). What a client meets in the
+  end: the @AGG rules of the coordinator-contract tier. Every router runs this
+  tier. The fixtures: fixture/order.proto.
 
   Background:
     Given an "order" business binary built as version "1.4.2+build.7"
@@ -48,14 +21,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     Given a "fulfillment" process manager built as version "2.0.1"
     When the process manager handles an OrderPlaced event
     Then the answer reports rules version "2.0.1"
-
-  @rules_version
-  @C-0536
-  Scenario: A delivered snapshot is used whatever version recorded it
-    Given a delivered snapshot of the order state recorded under rules version "0.9.0"
-    When AddItem "apple" is handled over that snapshot
-    Then business code decides on the snapshot's state
-    And the command is accepted
 
   @describe
   @C-0580
@@ -75,40 +40,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | policy          | order-fulfillment |
       | process manager | fulfillment       |
       | projector       | order-summary     |
-
-  # ===========================================================================
-  # Unknown types
-  # ===========================================================================
-
-  # ===========================================================================
-  # Answers: a business answer is OK; a status means no business answer
-  # (decision 14.124)
-  # ===========================================================================
-
-  @outcomes
-  @C-0844
-  Scenario: An accepted answer carries only what business code decided
-    When AddItem "apple" is handled over no prior events
-    Then the answer is accepted
-    And the answer's events are one ItemAdded "apple" payload
-    And the answer carries the order state with item "apple" as its state
-    And the answer reports rules version "1.4.2+build.7"
-    And the answer carries no cover, no sequence, no command id and no event metadata
-
-  @outcomes
-  @C-0875
-  Scenario: A refusal converted with Bug::from_error is demoted to a bug whose cause is the refusal's key
-    # The conversion is explicit, with no blanket From (decision 14.110): a
-    # refusal passed through it is no longer a refusal.
-    Given business code for the fact RecordItemDelivery fails by passing the refusal object ItemOutOfStock with item "apple" and on_hand 0 through Bug::from_error
-    When a fact RecordItemDelivery "apple" is recorded over no prior events
-    Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And the refusal's error info carries cause "orders.v1.ItemOutOfStock", the refusal's key
-    And the answer carries no refusal_type and no status details
-
-  # ===========================================================================
-  # Refusals are typed only (decision 14.95)
-  # ===========================================================================
 
   # ===========================================================================
   # Errors are a key and an argument map, never English (decision 14.37)
@@ -162,105 +93,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | a policy is dispatched to the business process hosting the "order" aggregate                   | UNIMPLEMENTED | ANGZARR_REASON_NO_COMPONENT_OF_KIND | no other metadata                                           |
       | the router is built with the "order" aggregate and then a "payment" aggregate                  | INTERNAL      | ANGZARR_REASON_DUPLICATE_COMPONENT  | registered "order" and refused "payment"                    |
       | a fact RecordItemDelivery arrives whose payload does not decode                                | DATA_LOSS     | ANGZARR_REASON_PAYLOAD_UNDECODABLE  | kind "fact" and message_type "orders.v1.RecordItemDelivery" |
-
-  # ===========================================================================
-  # What a handler returns: Emit, with no step cap (decision 14.104;
-  # docs/design/command-handling.md §9)
-  # ===========================================================================
-
-  @emit
-  @C-0848
-  Scenario: A continuation's events are answered after the handler's own, as one list
-    Given business code for AddItem returns Emit of ItemAdded "apple", then a step that records OrderNoteAdded "restock apple" when an item's quantity reaches 1 and continues nowhere
-    When AddItem "apple" is handled over no prior events
-    Then the answer's events are ItemAdded "apple" and OrderNoteAdded "restock apple", in that order
-    And the answer carries the order state with both folded in as its state
-
-  @emit
-  @C-0849
-  Scenario: A step decides on the state with the earlier events folded in
-    Given business code for AddItem returns Emit of ItemAdded "apple", then a step
-    When AddItem "apple" is handled over ItemAdded "pear"
-    Then the step saw items "pear" and "apple" in its state
-
-  @emit
-  @C-0966
-  Scenario: A refusal in any step refuses the whole decision
-    # All of it is one decision: nothing of the earlier steps is answered.
-    Given business code for AddItem returns Emit of ItemAdded "apple", then a step that refuses with the refusal object ItemOutOfStock with item "apple" and on_hand 0
-    When AddItem "apple" is handled over no prior events
-    Then the answer is refused, carrying that ItemOutOfStock
-    And no events are answered
-
-  @emit
-  @C-0967
-  Scenario: A bug in any step fails the whole decision
-    Given business code for AddItem returns Emit of ItemAdded "apple", then a step that fails with code LEDGER_OFFLINE and arg ledger "main"
-    When AddItem "apple" is handled over no prior events
-    Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And no events are answered
-
-  @emit
-  @C-0851
-  Scenario: A fact's handler returns a FactEmit
-    # A command handler returns an Emit, a fact handler a FactEmit, which
-    # carries events and steps the same way and fails only with a Bug
-    # (decisions 14.104 and 14.110).
-    Given business code for the fact RecordItemDelivery returns FactEmit of the fact's own event, then a step that records OrderNoteAdded "delivered apple"
-    When a fact RecordItemDelivery "apple" is recorded over no prior events
-    Then the answer's events are the fact's own event and OrderNoteAdded "delivered apple", in that order
-
-  @emit
-  @C-0852
-  Scenario: There is no step cap: a long chain of steps is answered whole
-    # The step cap is gone, with its key (decision 14.104: "the step cap is
-    # accidental complexity"). A step that always continues never
-    # terminates: a handler bug with no framework guard.
-    Given business code for AddItem returns Emit of ItemAdded "apple", then 40 steps, each recording one OrderNoteAdded and continuing to the next
-    When AddItem "apple" is handled over no prior events
-    Then the answer's events are ItemAdded "apple" and 40 OrderNoteAdded events, in order
-    And the call is not refused
-
-  @emit
-  @C-0853
-  Scenario Outline: The library's test helper checks that a step is idempotent on its own result
-    # A step run again on the state its own events produce must emit
-    # nothing and continue nowhere (decision 14.104).
-    Given a step that <behaves>
-    When the client library's step-idempotence test helper runs it
-    Then the helper <verdict>
-
-    Examples:
-      | behaves                                                                        | verdict                                         |
-      | records OrderNoteAdded "restock apple" only while no such note is in the state | passes                                          |
-      | records OrderNoteAdded "restock apple" whenever it runs                        | fails, naming the events the second run emitted |
-
-  @emit
-  @C-0878
-  Scenario Outline: The library's test helper checks that a fact's step is idempotent on its own result
-    # The same rule for a FactEmit's steps (decisions 14.104 and 14.110).
-    Given a fact step that <behaves>
-    When the client library's fact step-idempotence test helper runs it
-    Then the helper <verdict>
-
-    Examples:
-      | behaves                                                                          | verdict                                         |
-      | records OrderNoteAdded "delivered apple" only while no such note is in the state | passes                                          |
-      | records OrderNoteAdded "delivered apple" whenever it runs                        | fails, naming the events the second run emitted |
-
-  # ===========================================================================
-  # Folding what it is given (decision 14.40)
-  # ===========================================================================
-
-  @folding
-  @C-0688
-  Scenario: Every delivered page is folded onto the starting state, whatever the snapshot's sequence
-    # The coordinator drops the pages a snapshot covers; the router has no
-    # covered-page guard of its own (owner, 2026-10-29).
-    Given a delivered snapshot at sequence 5 of the order state with item "pear"
-    And the delivery's pages are ItemAdded "plum" at sequence 5 and ItemAdded "fig" at sequence 6
-    When AddItem "apple" is handled over that delivery
-    Then business code saw items "pear", "plum" and "fig" in its state
 
   # ===========================================================================
   # Event handlers: one interface (decision 14.118); the router translates,

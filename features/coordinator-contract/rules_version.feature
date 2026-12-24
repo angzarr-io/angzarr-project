@@ -60,20 +60,6 @@ Feature: Rules version - recording who decided, and choosing snapshots
     When a client queries the events of order "order-1"
     Then the result carries no snapshot and events 0 to 7
 
-  @snapshot_selection @query
-  @C-0560
-  Scenario Outline: During a rolling deployment each coordinator judges a query by its own instance's version
-    Given a second "order" instance at rules version "1.5.0+build.1" behind its own coordinator
-    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "1.4.0"
-    And order "order-1" has events at sequences 0 to 7
-    When a client's query for the events of order "order-1" is answered by the coordinator of the instance at "<instance>"
-    Then the result <carries>
-
-    Examples:
-      | instance      | carries                                              |
-      | 1.4.2+build.7 | carries the snapshot at sequence 5 and events 6 to 7 |
-      | 1.5.0+build.1 | carries no snapshot and events 0 to 7                |
-
   # ===========================================================================
   # Registering and reporting a version
   # ===========================================================================

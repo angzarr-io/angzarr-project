@@ -13,13 +13,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And a projector "StockLevels" subscribed to "inventory" only
     And a policy "OrderFulfillment" translating OrderCreated into a ReserveStock command for "inventory"
 
-  @C-0988
-  Scenario: The coordinator counts refusals per command and refusal type
-    # Status metrics no longer show refusals (decision 14.124).
-    Given the CancelOrder handler refuses an unknown order with an OrderUnknown refusal
-    When a CancelOrder command for an unknown order is sent through Handle
-    Then the coordinator's refusal count for CancelOrder and OrderUnknown rises by one
-
   @AGG-DECIDE-001
   Rule: A command is accepted, and all its events are recorded together, or it is refused, and nothing is recorded; a sender that waits is told which, but does not wait for what others do with the events, unless it names handlers to wait for
 

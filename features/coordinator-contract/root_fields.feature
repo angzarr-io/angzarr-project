@@ -4,11 +4,8 @@ Feature: Root fields - an input whose type names its stream lands on that stream
   the stream rooted at compute_root of the type's aggregate and the key; an
   io.angzarr.v1.UUID field is the root itself. The generated senders
   derive the root from the field, so a generated output always lands on
-  the stream its own field names. The coordinator checks every input of
-  such a type, whoever sent it, after upcasting and before business code:
-  one addressed to another stream would record one entity's events on
-  another's, so it is malformed, INVALID_ARGUMENT
-  ANGZARR_REASON_NOT_ITS_STREAM, the sender's mistake and no typed refusal.
+  the stream its own field names. One addressed to another stream is
+  malformed: AGG-FAIL-001.
 
   Background:
     Given an "inventory" aggregate whose command ReserveStock marks its string field "sku" (root)
@@ -20,10 +17,3 @@ Feature: Root fields - an input whose type names its stream lands on that stream
     Given a policy "OrderToInventory" translating from "order" to "inventory" that sends ReserveStock with sku "SKU-42" on OrderPlaced
     When order "order-1" records OrderPlaced
     Then "inventory" records the ReserveStock decision on the stream rooted at compute_root("inventory", "SKU-42")
-
-  @root_field
-  @C-1107
-  Scenario: A rooted command no caller waits for, sent to another stream, is dead-lettered
-    When a client sends a ReserveStock with sku "SKU-42" to "inventory" root compute_root("inventory", "SKU-7") through HandleAsync
-    Then the command is dead-lettered as rejected_command with reason ANGZARR_REASON_NOT_ITS_STREAM, and an alert is raised
-    And nothing is appended

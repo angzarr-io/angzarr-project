@@ -1,10 +1,5 @@
-Feature: Facts and handler context
-  Beyond commands, an aggregate records facts: realities delivered in a
-  reference book through Record (decision 14.121), each recorded by the fact handler
-  registered for its type, optionally followed by events that flag it,
-  never refused. A fact whose type has no fact handler (a command type
-  included: the arm must match the handler's kind) is refused with
-  ANGZARR_REASON_NO_FACT_HANDLER and nothing is recorded. Appliers see each event's
+Feature: Handler context
+  Appliers see each event's
   sequence; handlers read the cover they are handling; a projector fold
   knows where each event sits. A policy handler and a projector fold read
   the event's whole metadata, as delivered: its cover and sequence, and

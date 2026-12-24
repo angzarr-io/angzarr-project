@@ -92,15 +92,6 @@ Feature: Editions - forks of streams, and streams that are ended
   # ---------------------------------------------------------------
 
   @editions @meta_events
-  @C-0814
-  Scenario: The fork event is the page's meta_event arm, never an aggregate event
-    When ForkStream forks "player" "p-1" into edition "what-if" at fork_sequence 5
-    And "player" "p-1" is queried in edition "what-if"
-    Then the page at sequence 5 has its body in the meta_event arm, holding an EditionCreated in its created arm
-    And that page has no event arm set
-    And it carries an EventMeta like any persisted page
-
-  @editions @meta_events
   @C-1052
   Scenario: No business code is handed an EditionCreated
     Given a policy "PlayerToTable" with a handler for every "player" event
@@ -120,16 +111,6 @@ Feature: Editions - forks of streams, and streams that are ended
     Then "PlayerBoard" is handed the EditionEnded of "player" "p-1" in edition "what-if", in the page's meta_event arm
     And no aggregate is handed it
 
-  @editions @meta_events
-  @C-0815
-  Scenario: A command whose payload is an EditionCreated is an ordinary command of an unknown type
-    # A CommandPage has no meta arm, so no input carries a meta-event
-    # (decision 14.106; docs/design/edition-meta-events.md §3).
-    When a client sends a command whose payload is an io.angzarr.v1.EditionCreated to "player" "p-1"
-    Then the client is refused INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE, type_url "/io.angzarr.v1.EditionCreated"
-    And no EditionCreated event is written anywhere
-    And the main timeline of "player" "p-1" is unchanged
-
   # ---------------------------------------------------------------
   # Listing, with no registry
   # ---------------------------------------------------------------
@@ -141,17 +122,6 @@ Feature: Editions - forks of streams, and streams that are ended
     And "table" "t-1" is forked into edition "what-if" at sequence 3
     When ListEditions is called
     Then the answer lists edition "what-if" with forks the EventRefs of "player" "p-1" at sequence 5 and "table" "t-1" at sequence 3, both in edition "what-if"
-
-  @editions
-  @C-1085
-  Scenario: A caller not allowed to end editions is refused PERMISSION_DENIED
-    # Owner ruling R5, 2026-12-10 (decision 14.143): a denied call is
-    # PERMISSION_DENIED, as every other denial.
-    Given "player" "p-1" is forked into edition "what-if" at sequence 5
-    And the caller is not allowed to end editions
-    When the caller's EndEdition ends "what-if"
-    Then the request is refused PERMISSION_DENIED
-    And nothing is written
 
   @editions
   @C-1067

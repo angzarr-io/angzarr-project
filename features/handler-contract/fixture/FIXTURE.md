@@ -1,6 +1,6 @@
 # The router's conformance fixtures
 
-The handler-contract tier is every router's complete contract (decision
+The handler-contract tier is run by every router (decision
 14.42): the Rust router (angzarr-router, the reference) and the Python
 router (client-python) both run every feature in `..` against these
 fixtures, from this directory, in CI; `compensation.feature` is the client
@@ -14,7 +14,7 @@ angzarr-router's own `conformance/`, which this replaces.
   (component `counter-projector`), over one `Increased` event, declared to
   options.proto (decisions 14.78, 14.87, 14.91 and 14.95). It compiles
   against `proto/`: `protoc -I proto -I features/handler-contract/fixture
-  -o /dev/null counter.proto order.proto compensation.proto`. Used by `counter_dispatch.feature`, `context.feature`,
+  -o /dev/null counter.proto order.proto compensation.proto`. Used by `context.feature`,
   `policy_dispatch.feature` and `projector_dispatch.feature`.
 - [`order.proto`](order.proto): the order vocabulary of `handling.feature`.
   `OrderState` keeps a quantity per item, a shipping address and notes.

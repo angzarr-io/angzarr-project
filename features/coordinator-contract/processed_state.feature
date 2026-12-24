@@ -19,9 +19,9 @@ Feature: Processed state, and a purge that erases its stream and spends its root
   The root is the stream's incarnation, and a purged root is SPENT: from
   the purge's write on, every input to it is refused, and a new life is a
   new root. Other streams' data that the stream's events caused is not
-  erased; it is the handlers' to clear. A stream an edition was forked from
-  is not purged while that fork exists (decision 14.192). "Purge event" and
-  "tombstone" below name the same event.
+  erased; it is the handlers' to clear. A purge of a stream takes the
+  streams forked from it. "Purge event" and "tombstone" below name the same
+  event.
 
   @C-0771
   Scenario: A projector up to date with a stream is handed its purge event, and nothing else is kept of the stream
@@ -373,34 +373,6 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     When customer "cust-1" records "ErasureApproved"
     Then customer "cust-1" is purged, its purge event naming its "ErasureApproved" as its cause
     And nothing is dead-lettered
-
-  # ---------------------------------------------------------------
-  # A purge of a stream editions were forked from (decision 14.192)
-  # ---------------------------------------------------------------
-
-  @C-1469
-  Scenario Outline: A stream editions were forked from is not purged while a fork of it exists
-    # Decision 14.192: an edition reads its parent's events below its fork,
-    # so the purge would erase history the edition still shows.
-    Given order "order-1" holds events at sequences 0 to 5
-    And order "order-1" is forked into edition "what-if" at sequence 2 and into edition "audit" at sequence 4
-    And edition "audit" <state>
-    When order "order-1" in main is purged
-    Then the purge is refused FAILED_PRECONDITION with reason ANGZARR_REASON_PURGE_EDITIONS_EXIST, naming edition "what-if" at sequence 2 and edition "audit" at sequence 4
-    And order "order-1" still holds its events at sequences 0 to 5
-    And no handler is handed a purge event
-
-    Examples:
-      | state         |
-      | is still open |
-      | has ended     |
-
-  @C-1470
-  Scenario: Once every edition's stream forked from it is purged, the stream may be purged
-    Given order "order-1" is forked into edition "what-if" only
-    And the edition "what-if" of order "order-1" was purged
-    When order "order-1" in main is purged
-    Then order "order-1" in main holds only a StreamClosed
 
   # C-1330 (a refusal recorded after a purge) is retired: a message the
   # purged stream's events caused is erased or already answered for, and a
