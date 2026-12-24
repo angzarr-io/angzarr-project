@@ -196,23 +196,25 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     streams have no order between them, and a fork is a stream of its own: an
     order named with no edition is the main history's. A
     person's replay may ask for another order. Each call carries one event, in a
-    book that could hold several.
+    book that could hold several. An old event split in parts is still one: all
+    its parts come in one call, and a handler's position counts it once.
 
   @catch_up
   @C-0958
   Scenario Outline: A handler behind on a stream is given what it missed and then the event that arrived, one in each call
-    Given a <kind> "OrderWatcher" of aggregate "order" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderWatcher"
-    Then "OrderWatcher" is handed the events at sequences <first> to 5 of it, each exactly once and in a call of its own, in sequence order
+    Given a <kind> "OrderWatcher" of aggregate "order" has processed <processed> of <stream>
+    When the event at sequence 5 of that stream arrives for "OrderWatcher"
+    Then "OrderWatcher" is handed that stream's events at sequences <first> to 5, each exactly once and in a call of its own, in sequence order, and nothing of any other stream
     And nothing in a call tells an event that was stored from the one that arrived
     And "OrderWatcher" reports no condition
 
     Examples:
-      | kind            | processed                         | first |
-      | projector       | nothing                           | 0     |
-      | policy          | the events at sequences 0 and 1   | 2     |
-      | process manager | the events at sequences 0 and 1   | 2     |
-      | reactor         | nothing                           | 0     |
+      | kind            | stream                                                                                  | processed                       | first |
+      | projector       | order "0192a6b0-0000-7000-8000-000000000090"                                            | nothing                         | 0     |
+      | policy          | order "0192a6b0-0000-7000-8000-000000000090"                                            | the events at sequences 0 and 1 | 2     |
+      | process manager | order "0192a6b0-0000-7000-8000-000000000090"                                            | the events at sequences 0 and 1 | 2     |
+      | reactor         | order "0192a6b0-0000-7000-8000-000000000090"                                            | nothing                         | 0     |
+      | reactor         | the fork "what-if", made at sequence 3, of order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 4     |
 
   @catch_up
   @C-0961
