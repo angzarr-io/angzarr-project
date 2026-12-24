@@ -20,7 +20,7 @@ Feature: State - what business logic decides on
     The business logic need only know current forms. A decision that passed
     over an event in silence would rest on a wrong state, and nobody would
     know. One of an unknown type is a failure that may pass, since a newer
-    copy may have recorded it; one whose content does not decode is a bug. An
+    copy may have recorded it; one whose content does not decode is a permanent failure. An
     event the release knows and does not use is the author's choice and stops
     nothing; nor does angzarr's own shred event, which no aggregate
     need declare. One behind a usable snapshot is not read. A
@@ -66,12 +66,12 @@ Feature: State - what business logic decides on
 
   @upcasting
   @C-1003
-  Scenario Outline: An upcaster gives exactly one event for each old one; more or fewer is its bug
+  Scenario Outline: An upcaster gives exactly one event for each old one; more or fewer is its error
     Given the "order" upcaster takes OrderPlacedV1 and OrderNotedV1
     And order "order-1" has a stored OrderPlacedV1 event at sequence 0, and an OrderNotedV1 at sequence 1
     And for these two the upcaster gives <answer>
     When a client sends an AddItem command to order "order-1"
-    Then the call fails INTERNAL as the upcaster's bug, an alert is raised, business logic is not asked, and nothing is recorded
+    Then the call fails INTERNAL as the upcaster's error, an alert is raised, business logic is not asked, and nothing is recorded
 
     Examples:
       | answer                                                                         |

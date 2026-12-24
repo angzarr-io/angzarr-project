@@ -32,13 +32,13 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | handler                                                       | failure                                                        | names     | cause                                  |
       | projector "OrderSummary" of aggregate "order"                 | every one of the few tries failed UNAVAILABLE                  | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | projector "OrderSummary" of aggregate "order"                 | the event could not be decoded                                 | the event | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
-      | policy "OrderToInventory" from "order" to "inventory"         | it answered with a message it does not declare, which is a bug | the event | ANGZARR_REASON_UNDECLARED_OUTPUT       |
+      | policy "OrderToInventory" from "order" to "inventory"         | it answered with a message it does not declare, which is a permanent failure | the event | ANGZARR_REASON_UNDECLARED_OUTPUT       |
       | process manager "Fulfillment" following "order" and "payment" | it failed on the refusal of a command it sent directly         | the event | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
     Examples: A message it sent was not taken
       | handler                                                                      | failure                                                 | names                                        | cause                                  |
       | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command stayed away for the few tries | the command and its target "inventory"       | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
-      | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command failed on it with a bug       | the command and its target "inventory"       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | policy "OrderToInventory" from "order" to "inventory", sending directly      | the target of its command failed on it for good       | the command and its target "inventory"       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | policy "OrderToInventory" from "order" to "inventory", with a message outbox | the target of its fact stayed away for the few tries    | the fact and its target "inventory"          | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
       | policy "OrderToInventory" from "order" to "inventory", with a message outbox | it failed on the refusal of its command                 | the refused command                          | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | policy "OrderToInventory" from "order" to "inventory", with a message outbox | its saved command could not be decoded                  | the saved command and its target "inventory" | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |

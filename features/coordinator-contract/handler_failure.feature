@@ -1,6 +1,6 @@
 Feature: Handler failure - an event handler's failure leaves a letter
   Only the runtime answers INVALID_ARGUMENT and ABORTED: a component's own
-  is its bug. See docs/design/bus-interface.md §6, policies.md §4 and §5,
+  is its error. See docs/design/bus-interface.md §6, policies.md §4 and §5,
   and command-handling.md §3.
 
   # C-1157 (a handler set to skip moves past the event it failed on) is
@@ -9,7 +9,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
   @handler_failure
   @C-1456
-  Scenario: A write the store refuses for its size is the component's bug, not retried
+  Scenario: A write the store refuses for its size is the component's error, not retried
     # Decision 14.189: the same bytes are refused every time, so a retry
     # would only delay the letter.
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose step writes more than the store takes
@@ -20,8 +20,8 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
   @handler_failure @runtime_statuses
   @C-1170
-  Scenario Outline: An event handler's own INVALID_ARGUMENT or ABORTED is its fatal bug, never retried
-    # Remapped to INTERNAL, it is a fatal bug: an ABORTED of a projector's
+  Scenario Outline: An event handler's own INVALID_ARGUMENT or ABORTED is a permanent failure, never retried
+    # Remapped to INTERNAL, it is a permanent failure: an ABORTED of a projector's
     # own is not a re-read the runtime would make again.
     Given a projector "OrderSummary" of aggregate "order", whose business code answers <status> with its own key VIEW_REJECTED
     When an OrderCreated event for "order-1" is delivered to the projector
@@ -94,14 +94,14 @@ Feature: Handler failure - an event handler's failure leaves a letter
     And its connection to the coordinator was not dropped
 
   @BUS-STUCK-002
-  Rule: A bug leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries; nothing then tries it again by itself, unless its platform has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
+  Rule: A permanent failure leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries; nothing then tries it again by itself, unless its platform has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
 
-    A short outage ends within the few tries. Repeating a bug repeats its
+    A short outage ends within the few tries. Repeating a permanent failure repeats its
     harm, for nothing. Waiting longer would need saved work and a schedule;
     the stream's next event mends the rest. The same holds for the handler's
     own failure and for that of the target of a message it sent. An
     exception that nobody caught is a crash. A failure that nothing explains
-    is a bug. If the logic ends the whole process, nothing is saved: C-1479.
+    is a permanent failure. If the logic ends the whole process, nothing is saved: C-1479.
     A target stream that is over gives an answer, not a failure:
     BUS-ORDER-003.
 
@@ -168,9 +168,9 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
   @handler_failure
   @C-1526
-  Scenario Outline: A message whose target has a bug leaves a letter at once
+  Scenario Outline: A message whose target fails permanently leaves a letter at once
     Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a <message> and <another>
-    And "inventory" <bug>
+    And "inventory" <error>
     When order "order-1" records OrderPlaced
     Then the <message> is not sent again, one dead letter of "OrderToInventory" holds it as <kept as>, and an alert is raised once
     And the letter names aggregate "inventory", and the position of "OrderToInventory" does not pass the event
@@ -178,7 +178,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     Then the <message> is applied <times>, <what became of the other>, and "OrderToInventory" is handed OrderConfirmed
 
     Examples:
-      | message                     | another                                           | bug                                                                                                 | kept as                         | cleared                                                                 | times | what became of the other                                             |
+      | message                     | another                                           | error                                                                                               | kept as                         | cleared                                                                 | times | what became of the other                                             |
       | ReserveStock command        | no other                                          | fails every ReserveStock command INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR        | rejected_command                | replayed                                                                | once  | with no other to send                                                |
       | RecordStockHoldRequest fact | no other                                          | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | rejected_fact, with its fact_id | replayed                                                                | once  | with no other to send                                                |
       | ReserveStock command        | no other                                          | answers every ReserveStock command with an event its emits does not list                            | rejected_command                | skipped                                                                 | never | with no other to send                                                |
@@ -187,21 +187,21 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
   @handler_failure
   @C-1168
-  Scenario Outline: Through a message outbox, a message that meets a bug holds only what follows it to the same target
+  Scenario Outline: Through a message outbox, a message that meets a permanent failure holds only what follows it to the same target
     Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent through a message outbox, that answers OrderPlaced and OrderConfirmed with a ReserveStock command for "inventory" "inv-7" and OrderShipped with one for "inventory" "inv-8"
-    And "inventory" answers the command OrderPlaced caused <bug>
+    And "inventory" answers the command OrderPlaced caused <error>
     When order "order-1" records OrderPlaced, OrderConfirmed and OrderShipped
     Then one dead letter is kept for that command, and an alert is raised
     And "OrderToInventory" is handed all three events, and "inventory" "inv-8" handles its command
     And "inventory" "inv-7" is not sent the command OrderConfirmed caused until that command is <cleared>, and then is, with no further event
 
     Examples:
-      | bug                                           | cleared  |
+      | error                                         | cleared  |
       | INVALID_ARGUMENT, as malformed                | skipped  |
-      | INTERNAL, a bug of its own that is then fixed | replayed |
+      | INTERNAL, an error of its own that is then fixed | replayed |
 
   @BUS-STUCK-005
-  Rule: If its platform sets an age, the letter of a failure that can pass is put back by itself once its last failure is that old, again and again until its event is handled or its message taken; the letter of a bug never is
+  Rule: If its platform sets an age, the letter of a failure that can pass is put back by itself once its last failure is that old, again and again until its event is handled or its message taken; the letter of a permanent failure never is
 
     A quiet stream then mends without an operator; an alarm whose target was
     away is not left to one. The letter takes the ordinary way back, as when
@@ -210,7 +210,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
   @handler_failure
   @C-1547
-  Scenario Outline: A letter is put back by itself once it is as old as its platform allows, unless a bug left it
+  Scenario Outline: A letter is put back by itself once it is as old as its platform allows, unless a permanent failure left it
     Given a projector "OrderSummary" of aggregate "order", its platform having failures that can pass put back after an hour
     And "OrderSummary" <failure> on the OrderPlaced event of order "order-1", which left a letter, and can handle it now
     When an hour has passed since that failure, and order "order-1" records nothing more

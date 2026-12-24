@@ -11,7 +11,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   @AGG-DECIDE-002
   Rule: A fact has already happened, so the business logic may not refuse it, even where it would refuse a command asking for the same
 
-    Refusing what has happened would make the record wrong; doing so is a bug
+    Refusing what has happened would make the record wrong; doing so is an error
     (AGG-DECIDE-003). The aggregate may record that it did not expect the
     fact. The errors of AGG-FAIL-001, AGG-STATE-001 and AGG-OVER-001 meet a
     fact too.
@@ -30,11 +30,11 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | a PaymentCaptured event and then a PaymentUnexpected event, which flags the fact |
 
   @AGG-FAIL-001
-  Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a bug in the aggregate also raises an alert
+  Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a permanent failure of the aggregate also raises an alert
 
     The client still holds its message, so no letter is kept, but for a fact
     that needs a sensitive value of a shredded subject (Sealing). Logic that
-    crashes or hangs has met a failure that may pass, not a bug. A bug will
+    crashes or hangs has met a failure that may pass, not a permanent one. That will
     meet every client, and a person must hear of it even if none of them says
     so. A write that broke off may have been recorded all the same: only the
     same id makes it safe to send again (C-1125). Every failure is logged
@@ -80,9 +80,9 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | an AddItem command, as a fact                       | ANGZARR_REASON_NO_FACT_HANDLER, naming its type                                                                             |
 
   @C-0965
-  Scenario Outline: A bug in the aggregate is told to the client and to a person
+  Scenario Outline: A permanent failure of the aggregate is told to the client and to a person
     # Only angzarr answers INVALID_ARGUMENT and ABORTED: the one would blame
-    # the client for a bug, the other tell it to decide again.
+    # the client for a permanent failure, the other tell it to decide again.
     Given business logic, given <message>, <fails>
     When a client sends <message>
     Then the call fails INTERNAL with reason <reason>, which tells it not to send the same again

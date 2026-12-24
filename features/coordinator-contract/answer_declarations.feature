@@ -1,7 +1,7 @@
 Feature: Answer declarations - every answer is checked against what its component declares
   The coordinator checks every answer against the component's registered
   descriptor, always, before anything is recorded or sent. An answer outside
-  it is the component's bug. An event handler's event then waits
+  it is the component's error. An event handler's event then waits
   (BUS-STUCK-002).
 
   Background:
@@ -10,14 +10,14 @@ Feature: Answer declarations - every answer is checked against what its componen
     And its fact RecordPayment lists PaymentRecorded in its emits
 
   @AGG-DECIDE-003
-  Rule: An aggregate records and refuses only what it has declared; any other answer is its bug, and nothing is recorded
+  Rule: An aggregate records and refuses only what it has declared; any other answer is its error, and nothing is recorded
 
     A wrong event would stay for ever, while its sender can send again once
-    the bug is mended.
+    the error is mended.
 
   @answer_declarations
   @C-1089
-  Scenario Outline: An answer outside what the aggregate declared is a bug
+  Scenario Outline: An answer outside what the aggregate declared is a permanent failure
     # The version is judged first, so that a report names the true cause, a
     # copy the coordinator did not register.
     Given its command CancelOrder lists OrderCancelled in its emits and OrderUnknown in its refuses, AddItem lists no refusal, and NoteSeen lists no event

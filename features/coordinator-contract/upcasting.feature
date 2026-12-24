@@ -64,8 +64,8 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   @upcasting @upcast_keying
   @C-0821
-  Scenario: An answer for a sequence that was not asked for is the upcaster's bug
-    # docs/design/upcasting.md §5 and §6: a bug with no key of its own. More
+  Scenario: An answer for a sequence that was not asked for is the upcaster's error
+    # docs/design/upcasting.md §5 and §6: a permanent failure with no key of its own. More
     # or fewer events than were asked for: C-1003.
     Given order "order-1" also has a stored OrderNotedV1 event at sequence 1
     And the "order" upcaster sidecar upcasts OrderNotedV1 to OrderNoted
@@ -156,8 +156,8 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   @upcasting @upcaster_descriptor
   @C-1117
-  Scenario Outline: A sidecar answer of a type its rules do not produce is a rule bug
-    # docs/design/upcasting.md §5 and §8: the upcaster's bug, with no key
+  Scenario Outline: A sidecar answer of a type its rules do not produce is a permanent failure
+    # docs/design/upcasting.md §5 and §8: the upcaster's error, with no key
     # of its own, as a mis-keyed answer is (C-0821).
     Given the "order" upcaster sidecar answers the OrderPlacedV1 of order "order-1" with <answer>
     When a client sends AddItem "apple" to order "order-1" and waits for the answer

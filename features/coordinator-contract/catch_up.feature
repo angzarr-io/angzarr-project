@@ -261,7 +261,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | code            | kind           |
       | LEDGER_OFFLINE  | which may pass |
-      | LEDGER_MISMATCH | a bug          |
+      | LEDGER_MISMATCH | a permanent failure          |
 
   @BUS-RUN-001
   Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: it goes on with the streams saved as unfinished, and any other waits for its next event or an operator

@@ -17,7 +17,7 @@ Feature: Dead letter queue routing
   - retry_count (the retries after the first attempt), occurred_at, and
     the producing component's name and kind (source_component,
     source_component_kind: COMPONENT_KIND_AGGREGATE, _POLICY,
-    _PROCESS_MANAGER or _PROJECTOR; never _UPCASTER, whose rule bug is its
+    _PROCESS_MANAGER or _PROJECTOR; never _UPCASTER, whose failure is its
     component's, decision 14.155).
 
   Whether a failure was transient is read from the reason key's declared
@@ -26,16 +26,16 @@ Feature: Dead letter queue routing
   metadata).
 
   Sources of dead letters, all of them work no caller waits for:
-  - an event handler's own bugs, at once;
+  - an event handler's own errors, at once;
   - a payload that does not decode, at once and never retried
     (ANGZARR_REASON_PAYLOAD_UNDECODABLE; decisions 14.160 and 14.197), a
     message outbox's entry as the undecodable arm;
-  - a command or a fact an event handler sent whose target has a bug, or a
+  - a command or a fact an event handler sent whose target fails permanently, or a
     command to a stream that is over, wiped or ended, at once
     (BUS-STUCK-002, BUS-ORDER-003).
 
   A client's command or fact is never dead-lettered: AGG-FAIL-001. An event
-  handler's fact its destination rejects as malformed is the handler's bug
+  handler's fact its destination rejects as malformed is the handler's error
   (HANDLER-SEND-002).
 
   @C-0673

@@ -78,12 +78,12 @@ Feature: What a handler sends, and what angzarr adds to it
     And nothing is dead-lettered for the chain's depth
 
   @HANDLER-SEND-002
-  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's bug, and leaves a letter at once
+  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's error, and leaves a letter at once
 
     Sending it again changes nothing. It is not a refusal, which is an
     answer to a message that was understood. The whole answer is checked
     before any of it is sent; when only the target finds the fault, what
-    other targets took already stands. What follows a bug is the bus's
+    other targets took already stands. What follows a permanent failure is the bus's
     (BUS-STUCK-002).
 
   @policy_addressing
