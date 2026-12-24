@@ -55,13 +55,14 @@ Feature: Handler failure - an event handler's own failure waits
       | ABORTED          |
 
   @BUS-STUCK-001
-  Rule: While a handler is stuck on an event, it is given no later event of that stream, until the event is handled or a person has the handler skip it; all its other streams go on
+  Rule: While a handler is stuck on an event, it is given no later event of that stream, until the event is handled, a person has the handler skip it, or the stream is wiped; all its other streams go on
 
     Order matters more than progress, and no failure may stop a whole handler. A
     bug leaves a dead letter, a record of the failed event for a person.
     Replaying it handles the event; deleting it has the handler skip the event.
     An event that is still tried again has no letter, and a person can have the
-    handler skip it too. The event itself is never deleted.
+    handler skip it too. The event itself is never deleted, but by a wipe: the
+    handler is then given the wipe, and nothing older (C-0772, C-1347).
 
   @handler_failure
   @C-1158

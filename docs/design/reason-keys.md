@@ -514,28 +514,28 @@ the rules version.
 ### 10.18 `ANGZARR_REASON_SYNC_PROJECTION_FAILED`
 
 HandleSync only ([command-handling.md](command-handling.md) §10): the
-decision committed, and a projector the call named (`projector`, its
-registered name) then failed to project its events (`cause`, the
-projector's failure, its key and args;
+decision committed, and a handler of any kind that the call named
+(`projector`, its registered name) then failed to handle its events (`cause`,
+the handler's failure, its key and args;
 `ANGZARR_REASON_HANDLER_UNAVAILABLE` where it had not answered in the time the
 coordinator waits), or could not be handed them, its
-stream parked or suspended or the projector halted (`cause` the parking
+stream parked or suspended (`cause` the parking
 letter's key, or empty for a suspension). The decision stays committed. Bug,
 retryable (decision 14.37): a command sent again under the same id is not run
-again, and waits for the projectors again (C-0811). Never a dead letter's reason: a caller waits, and
-nothing is undone. There is no partial answer (decision 14.105,
-deleting ProjectorFailure).
+again, and waits for a handler still to handle its events (C-0811). Never a dead letter's reason: a caller waits, and
+nothing is undone. It stands beside the results of the other handlers
+(BUS-CALL-002).
 
 ### 10.19 `ANGZARR_REASON_SYNC_NO_PROJECTORS`
 
-HandleSync with no projector named (HandleSyncRequest.projectors empty): a
-caller that waits for no projector calls Handle. Business, fatal (decision
+HandleSync with no handler named (HandleSyncRequest.projectors empty): a
+caller that waits for no handler calls Handle. Business, fatal (decision
 14.37): nothing runs. (Decision 14.107.)
 
 ### 10.20 `ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED`
 
-HandleSync naming a projector (`projector`) that is not subscribed to the
-command's aggregate (`aggregate`), a name no projector is registered under
+HandleSync naming a handler (`projector`) that is not subscribed to the
+command's aggregate (`aggregate`), a name no handler is registered under
 included. Business, fatal (decision 14.37): nothing runs. (Decision
 14.107.)
 

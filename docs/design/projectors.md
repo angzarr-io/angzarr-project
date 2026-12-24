@@ -134,8 +134,9 @@ among them) reports DEGRADED, naming the stream. A halted projector reports
 HALTED besides ([bus-interface.md](bus-interface.md) §2.3; decisions 14.159,
 14.161 and 14.163).
 
-A projector a caller waits for (HandleSync, RecordSync) that fails fails that
-call (BUS-CALL-002) with ANGZARR_REASON_SYNC_PROJECTION_FAILED, which is never
+A projector a caller waits for (HandleSync, RecordSync) that fails is
+reported to it beside the other handlers' results (BUS-CALL-002), as
+ANGZARR_REASON_SYNC_PROJECTION_FAILED, which is never
 a dead letter's reason (decision 14.105;
 [command-handling.md](command-handling.md) §1).
 

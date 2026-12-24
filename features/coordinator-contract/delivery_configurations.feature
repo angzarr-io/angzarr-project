@@ -20,7 +20,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   # C-1267 C-1268 C-1269 C-1270 C-1271 C-1272 C-1273 (every reaction run
   # inside the caller's call) are retired: there is one way of running, each
   # component on tasks of its own (decision 14.198), so no answer waits for a
-  # reaction but the projections HandleSync names.
+  # reaction but those of the handlers HandleSync names.
 
   @BUS-FEED-002
   Rule: Order, repeats, gaps and waiting follow the same rules whichever transport brings the events
