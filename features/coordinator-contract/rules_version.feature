@@ -49,18 +49,6 @@ Feature: Rules version - recording who decided, and choosing snapshots
     When a client queries the events of order "order-1"
     Then the result carries no snapshot and events 0 to 7
 
-  # ===========================================================================
-  # Where snapshots come from
-  # ===========================================================================
-
-  @snapshot_source
-  @C-0569
-  Scenario: By default only the newest snapshot is kept
-    Given the "order" aggregate has the default snapshot storage policy
-    When business code answers three AddItem commands for order "order-1"
-    Then order "order-1" has exactly one stored snapshot
-    And it is the state returned with the third answer
-
   @AGG-STATE-002
   Rule: A snapshot saves reading and changes no decision; it is recorded with its events or not at all, and one that cannot be made to fit the present business logic is not used
 

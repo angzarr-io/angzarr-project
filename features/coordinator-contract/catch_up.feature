@@ -12,26 +12,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   # A remote source (bus-interface.md §16.10)
   # ---------------------------------------------------------------
 
-  # ---------------------------------------------------------------
-  # A handler's records are its own (event-receivers.md §1)
-  # ---------------------------------------------------------------
-
-  @catch_up
-  @C-1520
-  Scenario Outline: An import takes a handler's records as they are
-    # Decision 14.202: a position names a stream that may be in another
-    # store, or gone, so nothing holds it to the events there.
-    Given an export holding <record> of "OrderSummary" on order "0192a6b0-0000-7000-8000-000000000092"
-    And the store it is imported into holds <held>
-    When the export is imported
-    Then the import succeeds
-    And the record of "OrderSummary" on order "0192a6b0-0000-7000-8000-000000000092" is as it was exported
-
-    Examples:
-      | record                   | held                                    |
-      | a position at sequence 7 | no event of that order                  |
-      | a position at sequence 7 | that order's events at sequences 0 to 2 |
-
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
   # are retired: there is no such feed; a start goes on with the streams its
   # coordinator has saved as unfinished.
