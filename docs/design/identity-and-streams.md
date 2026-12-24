@@ -79,8 +79,8 @@ aggregate and that field ([component-options.md](component-options.md)
 
 ### 3.2 Reaction ids
 
-(See §6.) The command or fact an event handler (a policy or a process
-manager) sends from React because of cause T has
+(See §6.) The command or fact an event handler (a policy or a
+reactor) sends from React because of cause T has
 
 ```text
   id = UUIDv5(ANGZARR_COMMAND_NAMESPACE, name)

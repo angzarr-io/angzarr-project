@@ -12142,8 +12142,9 @@ aggregates is an aggregate.** The owner's rulings, 2026-12-24.
 - Cost, accepted: one more event and one more policy for each step that causes
   something.
 - Cost: angzarr looks up no more which flows a deleted, ended or shredded stream
-  took part in. The policy that is told must be able to work out the root; where
-  it cannot, an aggregate keeps the link (`integration-aggregates.md` §3).
+  took part in. The policy that is told must be able to work out the root, so give
+  the aggregate a root that comes from the source stream
+  (`integration-aggregates.md` §2 and §3).
 - Consequences in the spec: `process_manager.proto`, the process manager's
   declaration, descriptor and component kind, `Accepted.outputs`,
   `Accepted.causes`, `EventCause`, `RefusedCommand.instance` and
@@ -12151,7 +12152,7 @@ aggregates is an aggregate.** The owner's rulings, 2026-12-24.
   `UNDO_TARGETS_COMMAND`, `STARTING_TYPE_NOT_HANDLED`,
   `INPUT_FOR_PROCESS_MANAGER` and `COMMUTING_ON_PROCESS_MANAGER`. The rules
   HANDLER-FOLLOW-001, HANDLER-DELETE-001 and GEN-FOLLOW-001 say it; the
-  scenarios are C-1727 to C-1730. `integration-aggregates.md` is new, and the
+  scenarios are C-1727 to C-1730. HANDLER-END-001 speaks of flows no more. `integration-aggregates.md` is new, and the
   buy-in example is one.
 
 **14.217 Handlers send directly; the message outbox is parked.** The owner's
@@ -12186,3 +12187,15 @@ owner's rulings, 2026-12-24. Designed, and built later.
   reaches this one.
 - Consequences in the spec: `integration-aggregates.md` §6. No message, reason
   or scenario until it is built.
+
+**14.219 A policy may send to the stream it answers, and state the sequence it
+expects there.** The owner's rulings, 2026-12-24.
+- In his words, on the rule of 14.71: "so we probably drop the rule". A policy
+  may send to any stream, the one it answers included. Reverses 14.71.
+- So 14.196's expected sequence is a policy's as much as a reactor's: it may
+  state it, and should where it knows it.
+- A policy that sends a command has its refusal callback, since it may be told
+  that the target has moved.
+- Consequences in the spec: `policies.md` §2, §3 and §7,
+  `component-options.md` §12, `Output.expected_sequence`; scenarios C-0861,
+  C-1042 and C-1489.

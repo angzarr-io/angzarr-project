@@ -96,8 +96,7 @@ as one event.
   [event-receivers.md](event-receivers.md) §4.1).
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
-  events it names, as a projector's. Its sends are as a process
-  manager's: commands and facts, each output's aggregate stamped by the
+  events it names, as a projector's. Its sends are as a policy's: commands and facts, each output's aggregate stamped by the
   coordinator from its type's declaration. idempotent is copied from ReactorDecl.idempotent:
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it

@@ -142,7 +142,7 @@ An angzarr aggregate is DDD's aggregate type, **not** a bounded context: a bound
 | **Cross-context calls** | Avoid synchronous | Avoid synchronous | Supported but discouraged; indicates boundary debt |
 | **Aggregate size** | "Just big enough" | Small, enforce one invariant | Decision-containing; can be larger if cohesive |
 | **Domain events** | Stay in context | May cross contexts | Never leave the system raw: a projector's (or other event reader's) business code maps them to the system's own versioned integration events, each carrying state plus a version, over whatever transport it chooses (CloudEvents is one). Inside angzarr, aggregates talk through policies |
-| **Correlation** | N/A | Correlation ID | Correlation ID; an integration aggregate may use it as its root |
+| **Correlation** | N/A | Correlation ID | Correlation ID; an integration aggregate may use it as its root, though an id from the source stream is better |
 
 ### Translation Guide
 

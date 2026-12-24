@@ -90,20 +90,20 @@ aggregate, replacing whatever the policy set, and addresses and stamps every out
 So a type its destination turns from a command into a fact keeps its id,
 and a re-run across the change is answered DUPLICATE.
 
-**The expected sequence** (decision 14.196). A policy states none: what it
-sends is decided at the head of the destination's stream (C-0861). A reactor
-MAY say, beside a command to the very stream whose event it was handed, how
-much of that stream it has seen: that event's sequence plus one, "I decided
-having seen version N". Of any other stream it has seen nothing, and sets
-none. A sequence of 0 expects the stream to be empty. A reactor never computes or guesses a
-number: one ahead of the head is refused now and matches later, when the
-stream arrives there. The destination judges it by the command's own conflict
-mode, as a client's ([pipeline.md](pipeline.md) §5), and one its coordinator
-refuses comes back through the refusal callback (§3). Of two commands from one
-answer to one stream, number the FIRST and leave the number off the rest, which
-follow it in order: if the first records an event, the same number on the
-second is already behind. A fact carries none: beside one it is malformed
-output, the handler's bug.
+**The expected sequence** (decision 14.196). A policy or a reactor MAY say,
+beside a command, how much of the destination's stream it has seen: "I decided
+having seen version N". It SHOULD where it knows. It knows when it commands the
+very stream whose event it was handed: that event's sequence plus one. Of any
+other stream it has seen nothing, and sets none. Unset, the command is decided
+at the head. A sequence of 0 expects the stream to be empty. A handler never
+computes or guesses a number: one ahead of the head is refused now and matches
+later, when the stream arrives there. The destination judges it by the
+command's own conflict mode, as a client's ([pipeline.md](pipeline.md) §5), and
+one its coordinator refuses comes back through the refusal callback (§3;
+C-1489). Of two commands from one answer to one stream, number the FIRST and
+leave the number off the rest, which follow it in order: if the first records
+an event, the same number on the second is already behind. A fact carries none:
+beside one it is malformed output, the handler's bug.
 
 ```text
   - A fact is never refused by business code. A command or fact that is
@@ -158,10 +158,9 @@ answers it with outputs (decision 14.140).
       refused(command, refusal, ctx)
         -> outputs, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
-    and the refusal as a choice of exactly those commands' refusals
-    (codegen narrows it from the sends; decision 14.126), so matching is
-    exhaustive. A reactor's choice holds "the target has moved" too
-    (below). It answers HandleRefusalResponse: zero
+    and the answer as a choice of exactly those commands' refusals and
+    "the target has moved" (below; codegen narrows it from the sends;
+    decision 14.126), so matching is exhaustive. It answers HandleRefusalResponse: zero
     or more outputs, each a Cover naming its root and a payload in the
     arm its type declares, to any aggregate whose commands or facts
     its sends lists. The response's state is a reactor's; a policy leaves
@@ -170,8 +169,6 @@ answers it with outputs (decision 14.140).
     14.196) is the one status that comes here: the command expected a
     sequence, and the destination's coordinator refused that sequence, in
     whatever conflict mode (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH).
-    It comes to a reactor only, since a policy states no
-    sequence (§2).
     That is a target past the number, or past it by more than the window
     cap, or behind it, or one that recorded since what does not commute
     with a COMMUTATIVE command's events. Nothing of the command was
@@ -189,11 +186,9 @@ answers it with outputs (decision 14.140).
     of the source aggregate, addressed to the trigger's root, so the
     source's fact must be in the policy's sends. Nothing is sent to the
     source unless the callback answers it.
-  - A policy generated from its declaration has that one callback, required
-    when a command it sends can refuse
+  - A policy generated from its declaration has that one callback, required when it sends a command
     ([component-options.md](component-options.md) §12). A policy written by
-    hand whose router has no callback, or one that stated a sequence against
-    §2 and is told its target moved, answers
+    hand whose router has no callback answers
     ANGZARR_REASON_NO_REFUSAL_HANDLER, its own bug, and the request it was
     handed is dead-lettered as a failed callback's is (§4) and alerted at the
     policy.
@@ -281,12 +276,18 @@ standing, all accepted and documented:
   message's letter came before the write. The command is sent
   again, and a target that has changed meanwhile may now accept it: the
   command and its compensation both stand;
-- the same for a reactor whose command stated the sequence it expected, where
-  the target has moved since: the command is answered "the target has moved"
-  this time, and what the reactor answers to that stands beside the first
+- the same for a command that stated the sequence it expected, where the
+  target has moved since: the command is answered "the target has moved"
+  this time, and what the handler answers to that stands beside the first
   compensation. Both answers derive their ids from the one command, so if they
   are of one type to one stream the second is dropped as a DUPLICATE of the
   first. An expected sequence, in any conflict mode, does not close this case.
+
+So an aggregate that decided on a refusal must have an answer to a late
+acceptance: it records an event for it, and a policy undoes what was accepted
+([integration-aggregates.md](integration-aggregates.md) §3). Whoever sends a
+compensation, the target's own rules can help: they may refuse the command once
+the compensation is recorded.
 
 One target that is away holds back the source stream: its later events are not
 handed until the message is answered or an operator acts. Other streams go on.
@@ -363,14 +364,15 @@ target then changes, the other copy can arrive and be accepted: the
 command and whatever the handler did instead both stand. It needs a
 delayed copy and a change at the target in between.
 
-A reactor that commands the stream whose event it was handed should set the
+A handler that commands the stream whose event it was handed should set the
 expected sequence (§2). For a command whose conflict mode is STRICT that keeps
 the late copy itself from being accepted. It does not for a COMMUTATIVE or
 AGGREGATE_HANDLES command, whose mode may accept an older sequence, nor where
 the target's answer depends on anything but its own events, such as the clock
 or an outside system; and it does not close what a crash can leave standing
-(§5). Otherwise, and in every policy, make the two outcomes safe together: let the target's rules
-refuse the command once the compensation is recorded.
+(§5). Otherwise make the two outcomes safe together: let the target's rules
+refuse the command once the compensation is recorded, or have the late
+acceptance recorded and undone (§5).
 
 A fact expects no sequence and is never refused by business code, so no
 compensation can stand beside it, and a copy of a recorded fact is dropped
@@ -378,3 +380,7 @@ by its id. What remains is order. If an operator has the
 event skipped while a fact of it is unanswered, a delayed copy can still be
 recorded, after later messages. An aggregate that records facts must not
 assume they arrive in the order they happened.
+
+A fact is known by its id only if it led to an event, since the id is on the
+events. One that led to none may be judged again, on a newer state, whenever it
+is sent again.

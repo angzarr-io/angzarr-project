@@ -45,10 +45,14 @@ A projector may follow several, but it only writes for reading.
 - **Out.** One policy for each aggregate that it asks something of. The policy
   turns an event of the integration aggregate into a command or a fact
   ([policies.md](policies.md) §2).
-- **The root.** Every message names the stream it is for. So each event that
-  the policies read must carry what the root is made from: the buy-in's id
-  travels in the events of the table and the wallet. Where all of the work has
-  one correlation, the root can be the correlation, which every event carries
+- **The root.** Every message names the stream it is for. Choose a root that
+  every policy feeding the aggregate can work out from its own source stream:
+  the order's own id, where all of the work belongs to one order. A delete, an
+  end and a shred of that stream then find it too (§3). An id that the events
+  carry, as the buy-in's here, serves for the events that carry it. The
+  correlation id serves too, with two costs: a delete carries the correlation
+  of its own request, and work whose messages do not all carry the same
+  correlation is split in two
   ([identity-and-streams.md](identity-and-streams.md) §6.2).
 - **What events must hold.** A policy keeps no state. So an event of the
   integration aggregate carries all that the messages made from it need.
@@ -72,18 +76,29 @@ more policy than if the aggregate sent for itself.
   to the policy that feeds it. The policy may answer with a fact. What the
   integration aggregate has recorded stays (C-1728).
 
-**A limit.** A policy handed a delete, an end or a shred has the stream's own
-root and the event, and no more. The correlation of a delete is that of the
-request to delete, not that of the work. So the policy can tell the
-integration aggregate only if it can work out its root from those: because the
-two streams have the same root, say. Where it cannot, keep the link in an
-aggregate: one that has the root of the source stream, and records which
-integration streams that stream took part in. The policy sends that aggregate
-a fact, and a policy on it tells each of them.
+**Its root must be one that the policy can work out.** A policy handed a
+delete, an end or a shred has the source stream's own root and the event, and
+no more. The correlation of a delete is that of the request to delete, not that
+of the work. angzarr does not look up which integration aggregates a stream
+took part in. So give the aggregate a root that comes from the source stream
+(§2) if it must hear of these.
 
 A stream of the integration aggregate can itself end or be deleted. A fact
 that arrives later is logged and skipped, and a command is kept as a dead
 letter ([command-handling.md](command-handling.md) §3).
+
+**A command that was refused can still be accepted.** After a crash, or a
+letter, the policy sends its commands again, and a target that has changed
+since may now accept one that it refused before ([policies.md](policies.md)
+§5). The integration aggregate may by then have given up. So it must have an
+answer to a late acceptance: it records an event for it, and a policy undoes
+it. The same holds for any news that comes once its work is over.
+
+**A fact that led to no event may be judged again.** The id of a fact is known
+from the events that it led to. A fact that led to none leaves nothing to know
+it by. If it is sent again, the aggregate judges it on the state it has then,
+which may be newer. This holds for every fact, whoever sent it. If that
+matters, record an event for it.
 
 ## 4. Example: the buy-in
 
@@ -101,6 +116,13 @@ scenarios are `features/example/blackjack-framework/buying_in.feature`.
 If the wallet refuses `HoldFunds`, the refusal comes back to
 `policy-buy-in-wallet`. It sends the buy-in `RecordFundsRefused`. The buy-in
 records `BuyInFailed`, and `policy-buy-in-table` releases the seat.
+
+Money or a seat that comes once the buy-in is over is recorded as
+`BuyInLateFundsHeld` or `BuyInLateSeat`, and a policy gives it back at once.
+
+The buy-in's root is an id that the events of the table and the wallet carry. So
+it hears nothing of the delete of a table or a wallet, and the example has no
+need to.
 
 ## 5. When not to use one
 
@@ -137,7 +159,7 @@ of the request to delete (§3).
 
 Limits, accepted:
 
-- A fact that led to no event leaves nothing to know it by. If a crash comes
-  before the position is saved, the aggregate judges it again.
+- A fact that led to no event may be judged again, as any such fact (§3): here,
+  when a crash comes before the position is saved.
 - The aggregate depends on the other's event type itself, so a change of that
   type reaches it. A policy in between keeps such a change out.

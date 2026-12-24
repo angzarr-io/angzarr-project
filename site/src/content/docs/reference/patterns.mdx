@@ -173,7 +173,7 @@ Snapshots are the framework's optimisation, never business data: every handler a
 | **State** | Stateless | Its own events, as any aggregate |
 | **Input** | Events of one aggregate | Facts and commands, from policies and clients |
 | **Output** | Commands and facts for the aggregates its `sends` lists | Events; policies that follow them send |
-| **Identity** | None | A root that every event of the work carries, or the correlation_id |
+| **Identity** | None | A root that each policy feeding it can work out from its source stream |
 | **Deadlines** | No | Through the scheduler, which sends it a fact |
 
 **Rule of thumb:** Start with policies. Use an integration aggregate when the next step depends on what happened in several aggregates.

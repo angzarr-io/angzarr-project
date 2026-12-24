@@ -110,8 +110,8 @@ underneath is selected per use, by the host's configuration.
   so a renewal refilling a restarted watcher is what keeps them.
 - **A coordinator and the gRPC components it drives across a network**
   (business processes: an aggregate's, driven by its pipeline,
-  [pipeline.md](pipeline.md); a projector's, a policy's or a process
-  manager's, driven by the event receiver's coordinator,
+  [pipeline.md](pipeline.md); a projector's, a policy's or a
+  reactor's, driven by the event receiver's coordinator,
   [event-receivers.md](event-receivers.md)): `heartbeat`, named a use by
   decision 14.167 and not yet specified as one. Until a decision of its own, a
   coordinator re-describes its business process whenever its channel comes

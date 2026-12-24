@@ -219,7 +219,7 @@ Scale by adding coordinator instances. The event store becomes the bottleneck at
 
 ## Integration Aggregates and Correlation IDs
 
-When work spans several aggregates, an [integration aggregate](/components/integration-aggregate) records how far it has come. Its root may be the **correlation ID** of that work.
+When work spans several aggregates, an [integration aggregate](/components/integration-aggregate) records how far it has come. Its root is best an id that each policy feeding it can work out from its own source stream. The **correlation ID** of the work serves too, as here.
 
 ```mermaid
 flowchart LR
@@ -239,7 +239,7 @@ flowchart LR
     i1 -->|policy| f1
 ```
 
-The correlation ID (`abc-123`) is on every event of the work. Policies feed the aggregate with facts, it records each step as its own event, and policies that follow it send the next commands and facts.
+Here the correlation ID (`abc-123`) is on every event of the work. Work whose messages do not all carry it splits in two, and a delete carries the correlation of its own request. Policies feed the aggregate with facts, it records each step as its own event, and policies that follow it send the next commands and facts.
 
 ### Commands vs Facts
 

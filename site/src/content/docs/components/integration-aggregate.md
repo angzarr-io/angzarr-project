@@ -37,7 +37,7 @@ flowchart LR
 
 - **In:** one policy for each aggregate that it joins. The policy turns an event into a fact. A fact has already happened, so it cannot be refused.
 - **Out:** one policy for each aggregate that it asks something of. The policy turns an event of the integration aggregate into a command or a fact.
-- **The root:** each event that the policies read carries what the root is made from. Here that is the buy-in's id. Where all of the work has one [correlation](/glossary/correlation-id), the root can be the correlation.
+- **The root:** choose one that every policy feeding the aggregate can work out from its own source stream, such as the order's own id. An id that the events carry serves too, as the buy-in's here. The [correlation](/glossary/correlation-id) can serve, but a delete carries the correlation of its own request, and work whose messages do not all carry the same correlation splits in two.
 - **One at a time:** an aggregate takes one message at a time in each stream. Two facts that arrive together are decided one after the other.
 - **No order between sources:** events of two aggregates arrive in any order. The first fact, whichever it is, meets an empty state.
 
@@ -64,11 +64,15 @@ A target that refuses a command records nothing. The refusal comes back to the p
 
 If the wallet refuses `HoldFunds`, `policy-buy-in-wallet` sends the buy-in `RecordFundsRefused`. The buy-in records `BuyInFailed`, and `policy-buy-in-table` releases the seat. An undo is sent as a fact, so it cannot be refused.
 
+A command that was refused can be accepted later: after a crash it is sent again, and the target may have changed. So the aggregate needs an answer to a late acceptance. It records an event for it, and a policy undoes it. A buy-in that is over and is told of a seat records `BuyInLateSeat`, and `policy-buy-in-table` releases the seat.
+
+A fact that led to no event may be judged again on a newer state if it is sent again, because its id is kept only on the events it led to.
+
 ---
 
 ## Deletes, ends and shreds
 
-A policy that follows a stream is told when that stream is deleted or ended, and when a subject in it is shredded. It may answer with a fact for the integration aggregate. It has only the root of that stream and the event, so it must be able to work out the root of the integration aggregate from them. What the integration aggregate has recorded stays.
+A policy that follows a stream is told when that stream is deleted or ended, and when a subject in it is shredded. It may answer with a fact for the integration aggregate. It has only the root of that stream and the event, so it can tell the integration aggregate only if it can work out that aggregate's root from them. What the integration aggregate has recorded stays.
 
 ---
 

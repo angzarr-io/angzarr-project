@@ -8,8 +8,8 @@ itself: the coordinator's `Handle` takes it directly, and
 `HandleSync` takes it inside a `HandleSyncRequest` beside the projectors to
 wait for. A fact travels in its own book, a `ReferenceBook`, through `Record`
 or `RecordSync` (decisions 14.119 and 14.121). Every command travels in a
-CommandBook, whoever sent it: a client's, a policy's, and a process
-manager's. The page's provenance says which.
+CommandBook, whoever sent it: a client's, a policy's, and a
+reactor's. The page's provenance says which.
 
 ## Structure
 

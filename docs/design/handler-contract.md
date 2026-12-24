@@ -30,9 +30,7 @@ how many a book may hold, one event or one or more (per_call, decision
 14.174; [component-options.md](component-options.md) §16), and the
 generator emits its handler to match. A policy's and a projector's
 business code is handed the book as its request; a reactor's after a
-verdict per event of it ([reactors.md](reactors.md)); a process
-manager's wrapped in one recorded fact, its book one instance's events
-([integration-aggregates.md](integration-aggregates.md)).
+verdict per event of it ([reactors.md](reactors.md)).
 An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
 an outside feed's records reach angzarr through it as facts.
 
