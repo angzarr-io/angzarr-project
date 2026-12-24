@@ -1,6 +1,6 @@
 # Health: liveness, readiness and the runtime's conditions
 
-**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; no BEHIND, decision 14.166; a start that goes on with the streams left waiting, decision 14.199; the test write and the oversized write, decision 14.200). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
+**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; no BEHIND, decision 14.166; a start that goes on with the streams left waiting, decision 14.199; the oversized write, decision 14.200). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
 
 What a runtime (an angzarr-embedded application, a distributed
 coordinator, a child) tells whoever probes it: whether to restart it,
@@ -35,10 +35,11 @@ each under a name of its own.
   cascading failures", Kubernetes,
   [Liveness, Readiness, and Startup Probes](https://kubernetes.io/docs/concepts/configuration/liveness-readiness-startup-probes/)).
 - **Readiness, `angzarr-readiness`.** NOT_SERVING only while the runtime can
-  serve nothing: it has not started or is stopping, none of its stores can be
-  used, or the business logic of none of its components can be reached. One
-  store or component of several in trouble fails only the calls that need it,
-  retryably, and does not stop unrelated work: SERVING. The accepted cost: a
+  serve nothing: it has not started or is stopping, or the business logic of
+  none of its components can be reached. A store never changes it: while one
+  is full, away or damaged, the calls that need it fail, and whoever sent them
+  is told whether trying again helps (STORE-FAIL-001 and -002). Draining would
+  free no disk, and nobody but this runtime could answer. The accepted cost: a
   load balancer keeps sending calls that are answered "try again". A runtime
   that is NOT_SERVING is drained, sent no new call, and not restarted ("If the
   readiness probe returns a failed state, the EndpointSlice controller removes
@@ -46,8 +47,7 @@ each under a name of its own.
   Pod"; "you don't want to kill the application, but you don't want to send it
   requests either", Kubernetes, [Configure Liveness, Readiness and Startup
   Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/)).
-  A liveness failure is a readiness failure only where no other store can be
-  used.
+  A liveness failure alone leaves readiness as it is.
 - **The overall status, `""`.** NOT_SERVING whenever liveness or
   readiness is, SERVING when both are. gRPC defines `""` as "the key for
   server's overall health status" and lets it be unhealthy "because it
@@ -99,20 +99,21 @@ considered as probe failures"). A health library that registers `""` SERVING at
 its creation (tonic-health's `health_reporter`) is set explicitly before the
 server serves. Readiness becomes SERVING once the runtime is started
 (angzarr-embedded's `AppBuilder::start`; a coordinator, once bound to the bus)
-and something can be served (§1): at least one store can be used, and the logic
-of at least one component reached. A component that is missing does not stop the
-start, and neither does a store whose server is away: the runtime starts,
-NOT_SERVING while it has no other, and keeps connecting. The accepted cost: a
-wrong address looks like a slow server. Readiness waits on no catch-up, no
-resume and no unsent message: a start lists no stream. It goes on with the
-streams an orderly stop left, and warns where there was none (BUS-RUN-001 and
--004), and with the deletes saved and not yet sent, both once it serves, so its cost is what was left and does not grow with the store.
+and the logic of at least one component is reached (§1). A component that is
+missing does not stop the start, and neither does a store whose server is away
+or whose disk is full: the runtime starts, is ready, and keeps trying. The
+accepted cost: a wrong address looks like a slow server. A store that proves
+unfit when it comes back stops the runtime (STORE-OPEN-002). Readiness waits on
+no catch-up, no resume and no unsent message: a start lists no stream. It goes
+on with the streams an orderly stop left, and warns where there was none
+(BUS-RUN-001 and -004), and with the deletes saved and not yet sent, both once
+it serves, so its cost is what was left and does not grow with the store.
 
 **The deployer's rules.**
 
 - A Kubernetes `livenessProbe` MUST name `angzarr-liveness` in its gRPC
-  `service`. Left on `""`, it restarts the pod on every drain: a full
-  disk, a sidecar down, a shutdown.
+  `service`. Left on `""`, it restarts the pod on every drain, a shutdown
+  among them.
 - A `readinessProbe` names `angzarr-readiness`, or leaves `""`, which
   follows it.
 - A gRPC client's health checking (gRFC A17) or a load balancer may stay
@@ -168,18 +169,18 @@ watches it ([readiness-admin.md](readiness-admin.md) §4).
 |---|---|---|---|
 | `STARTING` | registered, not yet started | no | yes |
 | `STOPPING` | shutdown has begun | no | yes |
-| `UNWRITABLE` | a write failed in the unwritable class (§5), and neither a real write nor the test write has landed since; per store (§4) | no | if no other store can be used |
-| `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since; per store | no | if no other store can be used |
-| `STORE_DAMAGED` | damage was found in the store while running (§5); alerted; per store | no | if no other store can be used |
-| `STORE_LOCKED` | another process holds a store's write lock past the wedge bound; per store (§4) | no | if no other store can be used |
-| `STORE_LOST` | the store's connection is lost for good or must be reopened (§5); per store | yes | if no other store can be used |
-| `WRITER_WEDGED` | a write of this process holds a store's write lock past the wedge bound; per store (§4) | yes | if no other store can be used |
+| `UNWRITABLE` | a write failed in the unwritable class (§5), and no write has landed since; per store (§4) | no | no |
+| `STORE_UNREADABLE` | a read failed in the unwritable class, and none has succeeded since; per store | no | no |
+| `STORE_DAMAGED` | damage was found in the store while running (§5); alerted; per store | no | no |
+| `STORE_LOCKED` | another process holds a store's write lock past the wedge bound; per store (§4) | no | no |
+| `STORE_LOST` | the store's connection is lost for good or must be reopened (§5); per store | yes | no |
+| `WRITER_WEDGED` | a write of this process holds a store's write lock past the wedge bound; per store (§4) | yes | no |
 | `UNREGISTERED` | a component's descriptor is not held ([component-registration.md](component-registration.md) §5 to §8), or its business logic cannot be reached; per component | no | if the logic of no component can be reached |
 | `UPCASTER_UNAVAILABLE` | a configured upcaster sidecar is unreachable or its descriptor not held ([upcasting.md](upcasting.md) §5 and §8) | no | no |
 
 A condition is what the host and an operator read; what a probe reads follows
-from the last two columns. A store that a server holds and that is away is
-unusable as a full one is.
+from the last two columns. A store on a server that is away is UNWRITABLE as a
+full one is.
 
 (Each is `RUNTIME_CONDITION_` and its name.) `STORE_DAMAGED` is alerted
 when it is set and clears only when the store is repaired or restored
@@ -194,45 +195,29 @@ An upcaster that is away drains nothing: only what needs it fails, retryably.
 that fails in the unwritable class (§5): the medium refused it, full,
 an I/O error, read-only, or cannot be opened. Lock contention (the
 transient class: busy, locked, no pooled connection within its wait)
-never sets it: contention passes, and counting it would flap readiness
+never sets it: contention passes, and counting it would raise alerts
 under load. A restart frees no disk, so UNWRITABLE never takes liveness
 down.
 
-**A test write finds that it is over** (decision 14.200). A write that fails
+**The waiting work finds that it is over** (STORE-FAIL-001). A write that fails
 is answered to its caller, UNAVAILABLE `ANGZARR_REASON_STORE_UNAVAILABLE`
 ("a write may or may not have landed"), and is neither kept nor retried by
 the runtime: the caller sends it again under the same id, and one that had
-landed is answered DUPLICATE. Nor does the condition wait for a caller: a
-runtime drained for it is sent none. While it holds, the runtime makes a
-test write of its own:
+landed is answered DUPLICATE. What the runtime tries again is the work of its
+own that waits, such as an event whose handling could not be saved:
 
-- **It must reach the medium.** It changes a value already in the store and
-  changes it back, in one transaction. Rewriting a value with itself is no
-  test, since a store may see that nothing changed and never touch the
-  disk.
-- **It leaves nothing.** No row, table or file is added, no heartbeat is
-  kept, and the store's contents are the same before and after, whether it
-  lands or fails.
-- **It tests the store that is there**, and never creates one: a store whose
-  file is gone is not found writable.
 - **When.** On the backoff of bus-interface.md §2.2 (1 s at first,
   multiplied by 1.6, at most 120 s, a fifth taken off at random; the host's
-  to override, waited out on the host's timer). It clears UNWRITABLE when it
-  lands, and the runtime goes on. The delays keep growing across a
-  condition that clears and comes back, and start again from the first only
-  when a real write commits: so a disk with room for the test and none for
-  the work is not tried every second.
+  to override, waited out on the host's timer), with an alert at each try that
+  fails. The delays start again from the first only when a write lands.
+- **What ends it.** The first write that lands, the waiting work's or a
+  caller's. The runtime writes nothing for the sake of finding out.
 
-A real write that commits meanwhile clears the condition as well. Each failed
-transaction is rolled back explicitly before anything else is asked of the
-store (SQLite: after SQLITE_FULL or SQLITE_IOERR the transaction "may or may
-not" have been rolled back, and the application should respond "by explicitly
-issuing a ROLLBACK",
+Each failed transaction is rolled back explicitly before anything else is asked
+of the store (SQLite: after SQLITE_FULL or SQLITE_IOERR the transaction "may or
+may not" have been rolled back, and the application should respond "by
+explicitly issuing a ROLLBACK",
 [lang_transaction](https://www.sqlite.org/lang_transaction.html)).
-
-Not the failed write itself, kept and tried again, because its caller was
-already answered and will send it again: the runtime would be holding a
-second copy of a decision that is no longer its own to make.
 
 **While it holds, the bus takes nothing new that needs that store.** Every
 serve whose handlers keep their records there stops taking deliveries
@@ -268,7 +253,7 @@ aggregated across the stores: the condition holds while it holds for any store,
 appears once in `RuntimeReadiness.conditions`, and has one `RuntimeFailure` per
 store it holds for, naming that store (`RuntimeFailure.store`). Each store's
 clears by itself as above; the condition clears when it holds for no store. So
-readiness names the wedged or locked store, and a store opened after the start
+the runtime's conditions name the wedged or locked store, and a store opened after the start
 is watched as one opened at it.
 
 ## 5. The store's failures, by recovery
@@ -332,8 +317,8 @@ documentation.
   stops no other write. Every store tells it apart from its other failures;
   the key names the component, the stream and the store's own cause.
 - **Damaged, a bug's class.** Never retried in hope: an operator repairs or
-  restores the store. Found at open, the open refuses it and the runtime never
-  reports ready. Found while running, a call that met it is answered DATA_LOSS
+  restores the store. Found at open, the open refuses it and the runtime
+  does not start. Found while running, a call that met it is answered DATA_LOSS
   `ANGZARR_REASON_STORE_DAMAGED`; a delivery that met it ends there, never
   dead-lettered for it (the damage is the store's, not the handler's); and the
   runtime sets STORE_DAMAGED and alerts. Never liveness: a restart mends no
@@ -347,10 +332,16 @@ documentation.
   resends to the restarted runtime; a delivery is left unsettled, as a crash
   leaves it (bus-interface.md §2.1); and the runtime sets STORE_LOST, taking
   liveness down.
-- **Refused at open, invalid.** The configuration or the machine is the
-  operator's to fix, and the runtime never reports ready. They are no
-  call's answer, so they have no reason key (reason-keys.md §2: a failure
-  of the machine around the host keeps its implementation's code).
+- **Refused at open.** The configuration or the machine is the operator's to
+  fix, and the runtime does not start. What the host is told says what to do:
+  `ANGZARR_REASON_STORE_UPDATE_NEEDED` for an update that the platform keeps for
+  a step of its own, `ANGZARR_REASON_STORE_CONTENT_UNPLACED` and
+  `ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE` for a store that this release
+  cannot take over (reason-keys.md §10.87 to §10.89). A backup that cannot be
+  made keeps its implementation's code (reason-keys.md §2).
+- **Changed while running.** Another release has brought the store to its own
+  format: nothing is written, the runtime stops, and its host is told that it
+  must be restarted, `ANGZARR_REASON_STORE_FORMAT_CHANGED` (STORE-FORMAT-001).
 
 ## 6. A dead bus serve rejoins
 

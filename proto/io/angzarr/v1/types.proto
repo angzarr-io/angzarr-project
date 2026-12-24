@@ -921,12 +921,10 @@ message HeldStream {
 }
 
 // One condition of a runtime's own readiness, the process's rather than a
-// component's (decision 14.164; docs/design/health.md §3): an
-// angzarr-embedded application, a distributed coordinator, a child. Any
-// condition that holds makes the runtime's readiness, grpc.health service
-// "angzarr-readiness", NOT_SERVING; the two marked liveness make its
-// liveness, "angzarr-liveness", NOT_SERVING too. The overall status, "",
-// is NOT_SERVING whenever either is.
+// component's (docs/design/health.md §3): an angzarr-embedded application, a
+// distributed coordinator, a child. A condition of a store never makes the
+// runtime not ready; RUNTIME_CONDITION_STORE_LOST and
+// RUNTIME_CONDITION_WRITER_WEDGED, which a restart mends, make its liveness, grpc.health service "angzarr-liveness", NOT_SERVING.
 enum RuntimeCondition {
   RUNTIME_CONDITION_UNSPECIFIED = 0;
   // Bound, and not yet started. A start carries on with the streams its
@@ -935,10 +933,11 @@ enum RuntimeCondition {
   RUNTIME_CONDITION_STARTING = 1;
   // Its shutdown has begun.
   RUNTIME_CONDITION_STOPPING = 2;
-  // A write failed for the store's medium (full, an I/O error, read-only,
-  // cannot be opened), and neither a write nor the small test write made while
-  // it holds has committed since (docs/design/health.md §4; decision 14.200).
-  // Never set by lock contention. While it holds the bus hands out nothing.
+  // A write failed because the store cannot be written: it is full, away,
+  // read-only, or its medium failed (docs/design/health.md §4). Waiting work
+  // is tried again with growing pauses, and the first write that lands ends
+  // it. Never set by lock contention. While it holds, handlers that keep
+  // their records there are given nothing new.
   RUNTIME_CONDITION_UNWRITABLE = 3;
   // A read failed for the store's medium, and no read has succeeded since.
   RUNTIME_CONDITION_STORE_UNREADABLE = 4;
@@ -979,12 +978,11 @@ message RuntimeFailure {
 }
 
 // A runtime's own readiness, beside its components' ComponentReadiness
-// (decision 14.164; docs/design/health.md §3). Its grpc.health service
-// "angzarr-readiness" is SERVING exactly when `conditions` is empty. Never
-// stored.
+// (docs/design/health.md §3). What its grpc.health services answer follows
+// from the conditions (docs/design/health.md §1). Never stored.
 message RuntimeReadiness {
   // The conditions that hold, each at most once, in any order; empty is
-  // ready. Never RUNTIME_CONDITION_UNSPECIFIED.
+  // none. Never RUNTIME_CONDITION_UNSPECIFIED.
   repeated RuntimeCondition conditions = 1;
   // For each condition a failure set, that failure; none for STARTING or
   // STOPPING. A condition judged per store has one per store it holds for.
