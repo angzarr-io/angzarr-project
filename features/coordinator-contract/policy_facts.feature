@@ -25,10 +25,11 @@ Feature: When an event counts as handled, for the messages a policy answers
   @BUS-ORDER-003
   Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or saved for delivery
 
-    Otherwise a later event's message could arrive before an earlier one's.
-    A stream that was deleted or ended can never accept, so its answer is
-    final: a command to it leaves a letter that holds nothing up. "Saved"
-    means in an outbox.
+    Otherwise a later event's message could arrive before an earlier one's. A
+    stream that was deleted or ended can never accept, so its answer is final:
+    a command to it leaves a letter that holds nothing up, and a fact is
+    logged and passed over. "Saved" means in an outbox, or, for a handler's
+    delete, without one.
 
   @policy_facts @order
   @C-1494

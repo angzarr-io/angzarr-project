@@ -137,3 +137,13 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
       | needs                                                                           |
       | which holds a sensitive value                                                   |
       | which holds none, but which it answers with a command holding a sensitive value |
+
+  @readiness
+  @C-1549
+  Scenario: While the coordinator that recorded an event is away, a handler that has to read there waits
+    # Proposed.
+    Given a projector "OrderSummary" of aggregate "order" fed by a broker, which has yet to handle two events of order "order-1"
+    And the coordinator that holds "order" is away
+    When the broker brings the second of them
+    Then "OrderSummary" is handed nothing of order "order-1", an alert is raised and no letter is written
+    And once that coordinator is back, it projects both events, in that order

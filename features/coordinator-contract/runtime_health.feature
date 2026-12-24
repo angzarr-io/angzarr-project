@@ -230,11 +230,12 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then "OrderSummary" is handed the event of order "order-1" and the event of order "order-2", and nothing is warned
 
   @BUS-RUN-005
-  Rule: If its host wants it, an event is recorded together with a note that each handler still has to look at its stream, so that a crash too leaves nothing behind
+  Rule: If its host wants it, an event or a stream's deletion is recorded together with a note that each handler still has to look at the stream, so that a crash too leaves nothing behind
 
-    It is off unless the host turns it on, in process as over a
-    connection or towards a broker, for it adds to every write. A handler
-    that a broker feeds needs no such note: C-1532.
+    It is off unless the host turns it on, in process as over a connection or
+    towards a broker, for it adds to every write. A handler that a broker
+    feeds needs no such note: C-1532. A deleted stream has no next event that
+    would bring its handlers back.
 
   @runtime_health
   @C-1541
@@ -279,3 +280,12 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | where                                         |
       | in the runtime's own process                  |
       | in another process, fed by the runtime itself |
+
+  @runtime_health
+  @C-1548
+  Scenario: A crash just after a stream was deleted leaves no handler untold when each event is noted as it is recorded
+    # Proposed.
+    Given a projector "OrderSummary" of aggregate "order", and the host has unfinished streams noted at every write
+    And order "order-1" was deleted, and the runtime crashed before telling "OrderSummary"
+    When the runtime starts again
+    Then "OrderSummary" is told, once, that order "order-1" was deleted

@@ -249,3 +249,10 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When the end of order "order-1" is asked for, naming "OrderSummary" and "ShipmentBooker"
     Then it is done, and the answer holds a result for "OrderSummary" and an error for "ShipmentBooker"
     And once "ShipmentBooker" is back and has handled what it was not given, the same request again is answered that both had already handled it
+
+  @C-1550
+  Scenario: A caller is told that the stream was deleted before a named handler had the call's events
+    # Proposed.
+    Given a CreateOrder command for order "order-1" was sent through HandleSync naming "OrderSummary", and its events are recorded
+    When order "order-1" is deleted before "OrderSummary" is handed them
+    Then the answer is accepted, and for "OrderSummary" it says that the stream was deleted

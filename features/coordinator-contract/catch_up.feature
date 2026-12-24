@@ -99,10 +99,10 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Rule: A handler is given the events it lists, of the aggregates it names, and passes over all others; a stream new to it begins when that stream next has an event, or when an operator asks for it, at its first event, or at the first one recorded at or after the start time its host sets
 
     A handler added late still gets the history, and one that must not see old
-    events need not filter for itself. An aggregate named here is a kind, not
-    one instance. How many a handler may follow is the handlers' rule. An
-    event of a type that the handler does not list is passed over, and holds
-    nothing up.
+    events need not filter for itself. The start time is a fixed date, the
+    same at every start. An aggregate named here is a kind, not one instance.
+    How many a handler may follow is the handlers' rule. An event of a type
+    that the handler does not list is passed over, and holds nothing up.
 
   @catch_up
   @C-0994
@@ -245,7 +245,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     An operator can see what failed and why, and has one letter for each
     failed event, however often its stream brings it back. The first cause
     and the latest are kept. Nothing groups or holds back an alert:
-    monitoring does that. Deleting a letter changes nothing else. That it is
+    monitoring does that.  That it is
     counted and flagged is shown by C-1158 to C-1160.
 
   @catch_up @event_receiver
@@ -264,12 +264,12 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | LEDGER_MISMATCH | a bug          |
 
   @BUS-RUN-001
-  Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: it goes on with the streams that its last orderly stop saved, and any other waits for its next event or an operator
+  Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: it goes on with the streams saved as unfinished, and any other waits for its next event or an operator
 
     A search would load everything at the moment everything restarts. What a
-    broker still holds is already on its way, and is delivered. What an
-    outbox still holds is sent (C-1496). That a start goes on with what a
-    stop saved is shown by C-1504.
+    broker still holds is already on its way, and is delivered. What an outbox
+    still holds is sent (C-1496). That a start goes on with what was saved is
+    shown by C-1504 and C-1541.
 
   @catch_up
   @C-1478
