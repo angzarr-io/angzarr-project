@@ -54,11 +54,10 @@ On command arrival:
 
 That said, sync modes have legitimate uses: user-facing flows where read-after-write consistency matters, or integration points where downstream systems expect synchronous semantics. Use them surgically, not as a default.
 
-Trade consistency for throughput with three modes, one RPC each:
+Trade consistency for throughput with two modes, one RPC each:
 
 | Mode | Behavior | Use Case |
 |------|----------|----------|
-| **Async** (`HandleAsync`) | Validated and enqueued; returns before the decision | High throughput, eventual consistency |
 | **Decision** (`Handle`) | Returns the decision and the persisted events | Accept or reject synchronously |
 | **Simple** (`HandleSync`) | Also waits for the projectors the call names | Read-after-write for the local aggregate |
 

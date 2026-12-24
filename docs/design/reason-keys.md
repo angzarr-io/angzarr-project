@@ -344,8 +344,7 @@ The race re-run cap, whose rules are `docs/design/command-handling.md` §4: ever
 
 What happens at the cap follows the delivery mode (decision 14.120): a waiting
 caller (Handle, HandleSync, Record, RecordSync) is answered this key and its
-input is not dead-lettered, since the caller holds it; a HandleAsync command
-is dead-lettered and alerted with this key as its AngzarrDeadLetter.reason; a
+input is not dead-lettered, since the caller holds it; a
 command or fact an event handler sent is sent again after a delay, for as long
 as its host lets it, and dead-lettered with this key only at a time limit its
 host set (decision 14.195). The key is for write races only: a retryable bug
@@ -373,16 +372,15 @@ its process is not running, the connection or the transport failed, or the
 call timed out before an answer (`cause`, the transport's failure, a
 third-party library's text as `cause.ext_err_txt`). Nothing ran and nothing
 was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
-backoff and jitter. Where the retries end (a HandleAsync command's cap, an
-event handler's time limit, [command-handling.md](command-handling.md) §3) the
-input is dead-lettered with this key and its args, as last answered, as its
-AngzarrDeadLetter.reason (transient, by its status), never
-ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only (decision
-14.48, amended), and alerted. A business process that is reached and answers a
-retryable bug of its own answers ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-(C-0678), never this. The timeout here is the coordinator's own, on business
-code: a caller's own deadline that passes first is
-ANGZARR_REASON_DEADLINE_PASSED (§10.39). (Decision 14.49.)
+backoff and jitter. Where the retries end (an event handler's time limit,
+[command-handling.md](command-handling.md) §3) the input is dead-lettered with
+this key and its args, as last answered, as its AngzarrDeadLetter.reason
+(transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
+for write races only (decision 14.48, amended), and alerted. A business
+process that is reached and answers a retryable bug of its own answers
+ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout here
+is the coordinator's own, on business code: a caller's own deadline that
+passes first is ANGZARR_REASON_DEADLINE_PASSED (§10.39). (Decision 14.49.)
 
 ### 10.9 `ANGZARR_REASON_STORE_UNAVAILABLE`
 
@@ -424,9 +422,9 @@ A handler's answer (io.angzarr.component.v1.HandleResponse) whose
 rules_version (`reported`, an empty one included) is not the version the
 component registered (`registered`: its ComponentDescriptor.rules_version).
 Bug, fatal (decision 14.37): refused and nothing persisted; a caller of
-Handle or HandleSync is answered it, an asynchronous or reaction delivery
-dead-lettered with it as its AngzarrDeadLetter.reason and alerted
-(`docs/design/command-handling.md`; C-0558, C-0559, C-0748). (Decision
+Handle or HandleSync is answered it, a reaction delivery
+dead-lettered with it as its AngzarrDeadLetter.reason, and an alert raised
+(`docs/design/command-handling.md`; C-1089, C-0559). (Decision
 14.56.)
 
 ### 10.12 `ANGZARR_REASON_EDITION_NOT_FORKED`
@@ -555,25 +553,18 @@ A book holding part 0 of a split event (`stream`, `sequence`), which says it has
 
 A command whose expected sequence (`expected`) is not the stream's head
 (`actual`) under its conflict mode (decision 14.122): a STRICT command behind
-or ahead, any command ahead, or a window longer than the configured cap; and
-an event handler's command whose expected sequence its conflict mode refuses,
-whichever the mode (decision 14.196). ABORTED: no business answer; the caller
-re-reads and decides again. Never re-run by the coordinator (decision 14.120).
-A HandleAsync command is dead-lettered with it as its reason
-([pipeline.md](pipeline.md) §5); an event handler's is neither sent again nor
-dead-lettered, and comes back to the handler's refusal callback as TargetMoved
+or ahead, any command ahead, and a COMMUTATIVE one that conflicts with a change
+since ([pipeline.md](pipeline.md) §5), whoever sent it. ABORTED: no business
+answer; the caller re-reads and decides again. Never re-run by the coordinator
+(decision 14.120). An event handler's is neither sent again nor dead-lettered,
+and comes back to the handler's refusal callback as TargetMoved
 ([policies.md](policies.md) §3).
 
 ### 10.25 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
 
-A stale COMMUTATIVE command (decision 14.122): the coordinator called Handle
-once, at the head, and some pair of a window event's type and an event type of
-the answer is not declared commuting (the events' (commutes_with) options). A
-client's: an event handler's is answered
-`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (§10.24). `window_event_types` are
-the window's event types, `command_event_types` the answer's. ABORTED: a
-genuine conflict, not a transient race; nothing is recorded, and the caller
-re-reads and decides again. Never re-run by the coordinator.
+Answered by nothing: a COMMUTATIVE command that conflicts is answered
+`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (§10.24; AGG-SEQ-001). The key goes
+with the next change of the wire.
 
 ### 10.26 `ANGZARR_REASON_DEAD_LETTER_STORE_UNAVAILABLE`
 
@@ -1168,12 +1159,9 @@ and the kept state is what fails. C-1439.
 
 ### 10.83 `ANGZARR_REASON_PURGE_EDITIONS_EXIST`
 
-A purge of a stream (`stream`) that editions were forked from
-([bus-interface.md](bus-interface.md) §7; decision 14.192). `editions` names
-each one and the sequence it forks at, as text. FAILED_PRECONDITION: nothing
-is erased, and the operator purges each named edition's stream first. A purge
-an event handler sent is answered it too, as its sender's error
-([bus-interface.md](bus-interface.md) §7.1). C-1469.
+Answered by nothing: a purge of a stream takes the streams forked from it
+([bus-interface.md](bus-interface.md) §7). The key goes with the next change of
+the wire.
 
 ### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
 
@@ -1182,12 +1170,11 @@ component (`component`) answered; `cause` is the store's own code
 ([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
 write is refused every time, so it is never retried and nothing of it lands.
 An event handler's follows its failure setting, its letter carrying this key;
-an aggregate's is answered to its caller, or dead-lettered with it where no
-caller waits for a client's command; a message an event handler sent is
+an aggregate's is answered to its caller; a message an event handler sent is
 sent again, as after any bug of the destination's
 ([command-handling.md](command-handling.md) §3; decision 14.207). Not
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component answered: what
-it answered is what is refused. C-1472.
+it answered is what is refused. C-0965.
 
 ### 10.85 `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
 

@@ -52,11 +52,10 @@ failure setting, and every later step of the stream that has one due fails
 the same, until the storage policy or the state changes. So a step costs one commit, and a slower writer, losing
 the race at its append, never replaces a newer snapshot with an older one.
 
-Neither side asks: there is no request flag. The coordinator decides when to
-write one; the client library never does. A delivery that offers a
-snapshot carries only the pages after it: the coordinator drops the pages
-it covers, and the client library folds what it is given (decision
-14.40).
+The coordinator decides when to write one; the client library never does. A
+delivery that offers a snapshot carries only the pages after it: the
+coordinator drops the pages it covers, and the client library folds what it is
+given (decision 14.40).
 
 ## 3. Validity
 

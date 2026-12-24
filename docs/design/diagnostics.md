@@ -1,6 +1,6 @@
 # Diagnostics: reason keys, arguments and typed refusals
 
-**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114; C-0669). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152, 14.158, 14.159, 14.160 and 14.163 from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
+**Status:** normative (decisions 14.37, 14.42, 14.44; as amended by decisions 14.95, 14.104 and 14.114). §7 gathers decisions 14.41, 14.105, 14.120, 14.121, 14.124, 14.147, 14.148, 14.151, 14.152, 14.158, 14.159, 14.160 and 14.163 from the documents it links. Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers how every error travels: a key and typed args, never rendered English, on a gRPC status and in a message; typed business refusals on the wire; handler aborts and bugs; the framework's reason keys; how a wrapped cause is held in a message and flattened for a status; and, per component kind, which failures are retried and which are dead-lettered (§7). The message is `types.proto`'s `diagnostic` region (`Diagnostic`); the keys are each layer's `reasons.proto`.
 
 ## 1. A key and typed args
 
@@ -76,7 +76,7 @@ error has no cause. In a language with only exceptions (Python), the
 client library exports a named unclassified exception for that
 (angzarr_client.UnclassifiedError): raising it is a bug with no cause,
 and any other exception is a panic, cause
-`ANGZARR_REASON_HANDLER_PANICKED` (decision 14.42; C-0669).
+`ANGZARR_REASON_HANDLER_PANICKED` (decision 14.42; C-0965).
 
 ## 4. The framework's reason keys
 
@@ -159,7 +159,7 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Kind | Its business answers | A failure | Retried | Dead-lettered |
 |---|---|---|---|---|
 | Aggregate, a command a caller waits for (Handle, HandleSync) | accepted, or refused with a typed refusal | a status, answered to the caller | lost races only, by the coordinator, to the race re-run cap; then ABORTED to the caller | never: the caller holds the command |
-| Aggregate, a command no caller waits for (HandleAsync, an event handler's output) | accepted, or refused; a HandleAsync refusal is dead-lettered with its refusal, an event handler's goes to that handler's refusal callback | a status | a retryable bug to its cap; a lost race to the race re-run cap | rejected_command: a HandleAsync command, at once for a fatal status, a failed expected sequence or a conflict, and at its cap for a retryable bug or a lost race. An event handler's is sent again until it is answered, and dead-lettered only at a time limit its host set, or for a stream that is over: the handler reports it UNDELIVERED and goes on. For a failure of the sender's own (a status of the caller's class, an unknown command type, not its stream) its trigger is, under its failure setting |
+| Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | rejected_command: for a bug of the aggregate's, a time limit its host set, or a stream that is over; the handler reports it UNDELIVERED and goes on. For a failure of the sender's own (a status of the caller's class, an unknown command type, not its stream) its trigger is, under its failure setting |
 | Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, until it is recorded | a client's never; an event handler's as rejected_fact, only at a time limit its host set, and the handler goes on |
 | Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, for as long as its host lets it | rejected_events (React, and HandleRefusal for a command sent directly) or rejected_refusal (HandleRefusal, through a message outbox), at once for a fatal bug, at the host's time limit for the others; what waits follows on_handler_failure (PARK by default, or HALT) |
 | Process manager | its own events and outputs; never refuses | every failure is the PM's bug | a retryable bug, or an instance stream not forked, for as long as its host lets it | rejected_events, nothing appended; for its refusal callback (RecordRefusal), rejected_events for a command sent directly, rejected_refusal through a message outbox; what waits follows on_handler_failure |
@@ -173,8 +173,7 @@ The rows, in full:
   aggregate answers, and where a refusal goes),
   [command-handling.md](command-handling.md) §3 and §4 (the classes, the
   race re-run cap) and [dead-letters.md](dead-letters.md) §4 (the reason
-  each failure records). A HandleAsync command whose expected sequence
-  does not hold, or in conflict, is dead-lettered with that key.
+  each failure records).
 - **A fact**: [command-handling.md](command-handling.md) §3 (sent until it is
   answered; decisions 14.120 and 14.195) and
   [handler-contract.md](handler-contract.md) §3 (Record answers accepted only;
@@ -255,7 +254,7 @@ A status means "no business answer": handled generically, and a retry
 may apply. An OK body means "the business answered": a refusal is final,
 never retried (decision 14.124). So the one signal that a retry is
 pointless travels where no retry loop reads it, and every loop
-(asynchronous commands, event handlers' outputs, projectors) needs only
+(event handlers' outputs, projectors) needs only
 the status to know what to do. AIP-193's status model fits resource
 APIs, not deciding on current state, and the split is Wlaschin's: domain
 errors apart from infrastructure errors.

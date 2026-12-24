@@ -4,7 +4,7 @@ title: CommandBook
 # CommandBook
 
 Exactly one command, addressed to one stream. A CommandBook is the request
-itself: the coordinator's `Handle` and `HandleAsync` take it directly, and
+itself: the coordinator's `Handle` takes it directly, and
 `HandleSync` takes it inside a `HandleSyncRequest` beside the projectors to
 wait for. A fact travels in its own book, a `ReferenceBook`, through `Record`
 or `RecordSync` (decisions 14.119 and 14.121). Every command travels in a

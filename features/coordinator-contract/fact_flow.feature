@@ -32,8 +32,9 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   @AGG-FAIL-001
   Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a bug in the aggregate also raises an alert
 
-    The client still holds its message, so no letter is kept. A bug will meet
-    every client, and a person must hear of it even if none of them says so.
+    The client still holds its message, so no letter is kept, but for a fact
+    that needs a value of a shredded person (Sealing). A bug will meet every
+    client, and a person must hear of it even if none of them says so.
     Every failure is logged (AGG-RECORD-002). Damage to the store is alerted
     whoever finds it (C-1192). A handler's message: BUS-STUCK-002 and -003.
 

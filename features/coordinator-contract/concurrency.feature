@@ -38,6 +38,14 @@ Feature: Concurrency - a repeated message, and one that others overtook
       | a policy's AddItem command                                         | the stream has moved on to sequence 7       | stating no sequence              |
       | a reactor's AddItem command, STRICT                                | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
       | a carrier's RecordShipmentDispatch fact, external_id "ship-S1"     | the stream has moved on to sequence 7       | naming the same external_id      |
+      | a client's AddItem command for "apple"                             | nothing else happened                       | naming "pear" in place of "apple" |
+
+  @C-1601
+  Scenario: A command that the parent recorded is a new one to its fork
+    Given a client's AddItem command recorded the ItemAdded event at sequence 1 of order "order-1"
+    And order "order-1" is forked into edition "what-if" at sequence 3
+    When the client sends the same command, with the same id, to order "order-1" in edition "what-if"
+    Then the answer is accepted, with delivery APPLIED, holding an ItemAdded event at sequence 4 of the fork
 
   @C-1125
   Scenario Outline: A call cut short once its write has begun completes its step, and a resend finds it

@@ -850,26 +850,10 @@ nowhere, and no refusal callback is called.
 recorded as the replay's outcome, and its sender's refusal callback is not
 called ([dlq-admin.md](dlq-admin.md) §4).
 
-**Main, while editions forked from it exist, is not purged** (decision
-14.192). The purge of a stream that any edition's stream was forked from is
-refused FAILED_PRECONDITION, loudly, naming each such edition and the sequence
-it forks at, and erases nothing: below its fork point an edition's stream IS
-its parent's timeline ([edition-meta-events.md](edition-meta-events.md) §1),
-so the purge would erase history the edition still reads. Where the editions'
-streams are kept in the stream's own store the check is part of the purge's
-write, so a fork made at the same moment is either named or itself refused.
-Where an edition's stream may be kept in another store
-([edition-meta-events.md](edition-meta-events.md) §9) one write cannot cover
-both: the purge asks that store before it writes, and a fork made there
-between the answer and the write is neither named nor refused. A race known
-and accepted, not closed: such an edition is left holding a fork of a purged
-stream, its history below the fork gone, and the operator purges it too. An
-ended edition still exists, its events kept, and counts; one whose stream was
-itself purged holds no fork of it, and does not. So the operator purges each
-named edition's stream first. A purge an event handler sent (§7.1) is refused
-the same, and is its sender's error. The refusal's key is
-`ANGZARR_REASON_PURGE_EDITIONS_EXIST` (`stream`, `editions`;
-[reason-keys.md](reason-keys.md) §10.83).
+**A purge takes the streams forked from the one it purges**, and those forked
+from them, in the same request: below its fork point a fork's stream IS its
+parent's timeline ([edition-meta-events.md](edition-meta-events.md) §1), so it
+would otherwise still show what was erased.
 
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused

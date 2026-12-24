@@ -16,10 +16,11 @@ docs/design/cloudevents.md.
 
 ## 1. Entry points and framework identity
 
-Clients and framework components alike use Handle, HandleAsync and
-HandleSync for commands and Record and RecordSync for facts (decision
-14.121). Each accepts either provenance, a client's or external one and a
-produced one; there is no framework-only input RPC.
+Clients and framework components alike use Handle and HandleSync for
+commands and Record and RecordSync for facts (decision 14.121); HandleAsync is
+not implemented here (AGG-ASYNC-001). Each accepts either provenance, a
+client's or external one and a produced one; there is no framework-only input
+RPC.
 
 Who may claim produced provenance is the deployment's to enforce, not the
 coordinator's (decision 14.119). The risk a deployment must close: a
@@ -91,8 +92,7 @@ ProjectorCoordinatorService orchestrates projection processing.
   ANGZARR_REASON_SYNC_PROJECTION_FAILED, this status's key its cause
   (BUS-CALL-002).
 - HandleAsync: asynchronous processing: accept the events for projection
-  and return without waiting (fire and forget). Named for the mode, as on
-  the command coordinator (HandleAsync / HandleSync).
+  and return without waiting (fire and forget).
 
 A projector subscription is served at its credit, its runs' positions
 recorded only after the affirmative answer (docs/design/projectors.md §4).

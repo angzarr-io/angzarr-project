@@ -155,47 +155,6 @@ flowchart TB
 
 #### Client Contract Examples
 
-```gherkin title="client/features/aggregate_client.feature"
-# docs:start:aggregate_client_contract
-Feature: AggregateClient - Command Execution
-  The AggregateClient sends commands to aggregates for processing.
-  Commands are validated, processed, and result in events being persisted.
-  Supports async (fire-and-forget), sync, and speculative modes.
-
-  Without command execution, the system cannot accept user actions or
-  change aggregate state.
-# docs:end:aggregate_client_contract
-
-  # docs:start:client_command
-  Scenario: Execute command on new aggregate
-    Given a new root of aggregate "orders"
-    When I execute a "CreateOrder" command with data "customer-123"
-    Then the command should succeed
-    And the response should contain 1 event
-    And the event should have type "OrderCreated"
-
-  Scenario: Execute command on existing aggregate
-    Given an aggregate "orders" with root "order-001" at sequence 3
-    When I execute a "AddItem" command at sequence 3
-    Then the command should succeed
-    And the response should contain events starting at sequence 3
-  # docs:end:client_command
-
-  # docs:start:client_concurrency
-  Scenario: Command at wrong sequence fails with precondition error
-    Given an aggregate "orders" with root "order-002" at sequence 5
-    When I execute a command at sequence 3
-    Then the command should fail with precondition error
-    And the error should indicate sequence mismatch
-
-  Scenario: Concurrent writes are detected
-    Given an aggregate "orders" with root "order-003" at sequence 0
-    When two commands are sent concurrently at sequence 0
-    Then one should succeed
-    And one should fail with precondition error
-  # docs:end:client_concurrency
-```
-
 ```gherkin title="client/features/command_builder.feature"
 # docs:start:command_builder_contract
 Feature: CommandBuilder - Fluent Command Construction

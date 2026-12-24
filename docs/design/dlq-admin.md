@@ -144,12 +144,10 @@ as it was dead-lettered, Handling included. A replayed stale command is
 answered the expected-sequence mismatch again, which is correct; there is
 no mode that clears its expected sequence: resubmit it instead.
 
-Command entries. Published to the command bus and processed as an ASYNC
-command (the coordinator's HandleAsync): the call returns once the
-command is enqueued, not when it is decided; the recorded replay's
-outcome is PENDING until then. There is no hardcoded or per-replay sync
-mode. A replayed command that fails again is retried or dead-lettered
-like any asynchronous command, and its letter, raised again under the key
+Command entries. Sent to their target again as their sender's coordinator sent
+them; the recorded replay's outcome is PENDING until the command is decided. A
+replayed command that fails again is tried again or dead-lettered like any
+command an event handler sent, and its letter, raised again under the key
 already kept, leaves the entry as it was and ends the replay FAILED, the
 failure its why (§2); one refused ends the replay FAILED, the refusal its
 why. A replay's why has the arms the letter's why has (a reason, a refusal,
