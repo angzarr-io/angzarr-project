@@ -431,7 +431,9 @@ the bus as an operator would do it; none is set at first `[proposed]`.
 ### 6.1 Suspension: the operator's commands
 
 Decision 14.163. Three admin operations every runtime that runs an
-event handler provides. Their semantics, permissions and keys are
+event handler provides. angzarr itself also suspends one whole handler that too
+many failures have stopped (BUS-STUCK-006); an operator lifts it by the same
+resume. Their semantics, permissions and keys are
 normative here; the RPCs that carry them are `SuspensionAdminService`'s
 (`SuspendStream`, `SuspendAggregate`, `ResumeSuspension`; decision
 14.167, [admin.md](admin.md) §4), called through the admin application
@@ -444,7 +446,7 @@ INVALID_ARGUMENT `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`.
 ```text
   SuspendStream(component?, stream)      permission suspend-stream
   SuspendAggregate(component?, aggregate) permission suspend-aggregate
-  ResumeSuspension(component?, aggregate | stream)
+  ResumeSuspension(component?, aggregate | stream | neither)
                                           permission resume-suspension
 ```
 
@@ -478,7 +480,8 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 
 
 **ResumeSuspension** lifts exactly the suspension it names (the same component
-or every handler, and the stream or the whole aggregate), and nothing else: a
+or every handler, and the stream or the whole aggregate; a component with
+neither names angzarr's suspension of that whole handler), and nothing else: a
 stream another suspension covers stays suspended. The coordinator then looks
 which streams of the scope are behind, and brings each up to date in order, one
 with a letter too `[proposed]`. One not in place: NOT_FOUND

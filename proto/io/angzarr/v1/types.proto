@@ -846,10 +846,10 @@ enum ReadinessCondition {
   // while more are parked than its park bound. Read from the marks, never
   // kept apart from them (decision 14.176). Never without DEGRADED.
   READINESS_CONDITION_HALTED = 4;
-  // An operator suspended it, at one stream or a whole aggregate it reads,
-  // until an explicit resume of that suspension. Everything of the scope not
-  // yet handled waits, events already queued or read ahead included, and no
-  // letter is kept. Never lifted by a replay or a delete; independent of
+  // It is suspended, by an operator at one stream or a whole aggregate it
+  // reads, or whole by angzarr, until an explicit resume of that suspension.
+  // Everything of the scope not yet handled waits, events already queued or
+  // read ahead included, and no letter is kept. Never lifted by a replay or a delete; independent of
   // HALTED, and reported beside it.
   READINESS_CONDITION_SUSPENDED = 5;
   // The connection the handler's events come over, to its source's
@@ -991,9 +991,9 @@ message RuntimeReadiness {
   repeated RuntimeFailure failures = 2;
 }
 
-// An operator's suspension of event handlers at one stream or a whole
-// aggregate (decision 14.163; docs/design/bus-interface.md §6.1), as
-// SuspensionAdminService answers it (decision 14.167). Kept as the
+// A suspension of event handlers: an operator's, at one stream or a whole
+// aggregate, or angzarr's own, of one whole handler that too many failures
+// have stopped (docs/design/bus-interface.md §6.1), as SuspensionAdminService answers it (decision 14.167). Kept as the
 // runtime's operational state, never an aggregate's event (decision
 // 14.165).
 message Suspension {
@@ -1002,10 +1002,11 @@ message Suspension {
   // The event handler suspended, by its registered name; empty: every
   // event handler that reads the aggregate suspended.
   string component = 1;
-  // The aggregate suspended whole; set only when `stream` is unset.
+  // The aggregate suspended whole; set only when `stream` is unset. With
+  // neither, the whole handler is suspended, which only angzarr does.
   string aggregate = 2;
   // The stream suspended, in its edition (unset: main) (decision 14.180);
-  // unset: the whole `aggregate`.
+  // unset: the whole `aggregate`, or the whole handler.
   Cover stream = 4;
 }
 // endregion

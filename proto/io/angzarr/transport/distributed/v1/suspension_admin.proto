@@ -1,6 +1,6 @@
 // Suspension admin service: an operator suspends an event handler at one
-// stream or a whole aggregate it reads, and resumes the suspension
-// (decision 14.163; the RPCs, decision 14.167; the messages core's, the
+// stream or a whole aggregate it reads, and resumes that suspension, or
+// angzarr's own of a whole handler (decision 14.163; the RPCs, decision 14.167; the messages core's, the
 // RPCs the transport's, decision 14.64). Semantics, permissions and keys:
 // docs/design/bus-interface.md §6.1; the RPCs: docs/design/admin.md §4.
 
@@ -47,12 +47,13 @@ message SuspendAggregateRequest {
 message ResumeSuspensionRequest {
   reserved 3;
   reserved "root";
-  // As SuspendStreamRequest.component.
+  // As SuspendStreamRequest.component; required for a whole handler.
   optional string component = 1;
   // The suspended aggregate, whole: read only when `stream` is unset.
   string aggregate = 2;
   // The suspended stream, in its edition (unset: main); unset: the
-  // suspension of the whole `aggregate`.
+  // suspension of the whole `aggregate`. With neither: the suspension of the
+  // whole handler, which only angzarr puts in place.
   io.angzarr.v1.Cover stream = 4;
 }
 
