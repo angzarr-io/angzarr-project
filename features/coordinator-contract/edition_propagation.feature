@@ -1,108 +1,8 @@
-# Coordinator-contract feature: edition propagation across cross-aggregate
-# emissions. When a policy reacts to an event in edition X, its
-# coordinator stamps edition X onto every output it addresses (a policy's
-# commands and facts, and its refusal callback's), over whatever edition
-# the output's Cover names (decision 14.179). A
-# process manager's events land in its input's edition, like any aggregate's;
-# a handler answers payloads only, so it cannot name a cover either.
-#
-# The edition is stamped, never a fork: every stream an edition holds is
-# forked explicitly with ForkStream, and an input in X to a stream not
-# forked in X is refused ANGZARR_REASON_EDITION_NOT_FORKED (decision
-# 14.107; edition_forks.feature). So each destination below is forked in
-# the edition first.
-#
-# A process manager receives events only (decision 14.118) and records
-# each through the aggregate pipeline on its instance's stream in the
-# event's edition (decision 14.168), so its events land in its triggering
-# event's edition, like any aggregate's.
-#
-# Coverage in core: Rust unit tests in
-# src/orchestration/saga/local/tests.rs (C-0138..C-0142) and
-# src/orchestration/process_manager/local/tests.rs (C-0144, before decision
-# 14.31).
-Feature: Edition propagation across cross-aggregate emissions
-  As a policy / process-manager author
-  I want the framework to guarantee that emitted commands, facts and events
-  inherit the source / trigger cover's edition
-  So that timeline consistency holds across cross-aggregate boundaries
-  without requiring me to manually stamp every outgoing cover
-
-  # ---------------------------------------------------------------
-  # Policy: source event → outgoing commands / facts
-  # ---------------------------------------------------------------
-
-  @C-0138
-  Scenario: Policy propagates source edition to outgoing commands
-    Given a policy "OrderFulfillment" translating from "order" to "inventory"
-    And the policy handles OrderCreated by emitting a ReserveStock command
-    And the source event has edition "speculative"
-    And the destination "inventory" stream is forked in edition "speculative"
-    When an OrderCreated event is dispatched to the policy
-    Then the delivered command's cover has edition "speculative"
-
-  @C-0139
-  Scenario: Policy propagates source edition to outgoing facts
-    # A policy's answer is commands and facts its destination declares
-    # (decision 14.69); a policy emits no event.
-    Given a policy "OrderAudit" translating from "order" to "audit"
-    And the audit aggregate declares fact RecordOrderObservation
-    And the policy handles OrderCreated by emitting an RecordOrderObservation fact
-    And the source event has edition "speculative"
-    And the destination "audit" stream is forked in edition "speculative"
-    When an OrderCreated event is dispatched to the policy
-    Then the delivered fact's cover has edition "speculative"
-
-  # C-0140 (a policy's command naming another edition than its trigger's
-  # refused) is retired: an edition an Output's Cover names is not refused
-  # but replaced, its coordinator stamping the trigger's (C-1364; decision
-  # 14.179; docs/design/policies.md §2).
-
-  @C-0141
-  Scenario: Policy propagates main-timeline (empty) edition unchanged
-    Given a policy "OrderFulfillment" translating from "order" to "inventory"
-    And the source event has no edition set
-    When an OrderCreated event is dispatched to the policy
-    Then the delivered command's cover has no edition set
-
-  # C-0142 (an edition's divergences propagated) is retired: editions are
-  # per-stream forks with no divergence records (decision 14.32; the fork
-  # scenarios are in edition_forks.feature).
-
-  # ---------------------------------------------------------------
-  # Process Manager: input → its own events
-  # ---------------------------------------------------------------
-
-  @C-0144
-  Scenario: A PM's events land in its triggering event's edition
-    Given a process manager "Fulfillment" owning aggregate "fulfillment"
-    And the PM records an OrderTracked event on an OrderPlaced event
-    And the PM's stream is forked in edition "speculative"
-    And the OrderPlaced event's cover has edition "speculative"
-    When the OrderPlaced event is handed to the PM
-    Then the OrderTracked event is persisted on the PM's stream in edition "speculative"
-    And the PM's stream on the main timeline is unchanged
-
-  # C-0590 (a PM's events book naming another edition refused) is retired:
-  # a handler answers payloads only (HandleResponse.events), so it cannot
-  # name a cover; the coordinator wraps every event under the input's cover
-  # (decision 14.78; docs/design/handler-contract.md §2 and §7).
-
-  @C-0608
-  Scenario: A policy's refusal callback outputs carry their trigger's edition
-    # HandleRefusal's outputs are stamped as React's (decision 14.140):
-    # the trigger's edition included.
-    Given a policy "OrderToInventory" translating from "order" to "inventory"
-    And the policy answers a refusal of ReserveStock with an order fact RecordReservationRefusal for the trigger's root
-    And the source event has edition "speculative"
-    And the destination "inventory" stream is forked in edition "speculative"
-    And the inventory aggregate refuses ReserveStock with a typed refusal
-    When an OrderCreated event is dispatched to the policy
-    Then the RecordReservationRefusal fact is delivered to the trigger's stream with edition "speculative"
-
-  # ---------------------------------------------------------------
-  # Main timeline: unset, and spelled no other way
-  # ---------------------------------------------------------------
+Feature: A fork's events and messages stay in the fork
+  A fork is a stream's copy in an edition (edition_forks.feature). What a
+  handler sends or records because of an event is stamped with that event's
+  edition, and never forks a stream by itself. See
+  docs/design/edition-meta-events.md.
 
   @C-0409
   Scenario Outline: The main timeline is spelled one way: unset
@@ -125,3 +25,55 @@ Feature: Edition propagation across cross-aggregate emissions
     When EndEdition is requested with an empty name
     Then the request is refused INVALID_ARGUMENT because main is unnamed and cannot be ended
     And the aggregate still has 2 events
+
+  @HANDLER-FORK-001
+  Rule: Every handler is given a fork's events, marked as the fork's; the messages it sends and what is kept for them stay in that fork, and an outside effect is its author's to withhold
+
+    "What if" must not touch what is. angzarr cannot see an outside effect,
+    so it cannot hold one back.
+
+  @editions
+  @C-0138
+  Scenario Outline: What comes of an event stays on the event's own timeline
+    Given order "order-1", and each stream the answer reaches, is forked into edition "speculative"
+    And <handler> answers an OrderCreated event with <answer>
+    When order "order-1" records OrderCreated <timeline>
+    Then the handler is handed it, its cover naming <edition>
+    And <result> <timeline>
+    And nothing is sent, recorded or kept because of it <elsewhere>
+
+    Examples:
+      | handler                                                                         | answer                                      | timeline                 | edition               | result                                                                                                            | elsewhere                |
+      | the policy "OrderToInventory"                                                   | a ReserveStock command                      | in edition "speculative" | edition "speculative" | "inventory" "inv-7" handles ReserveStock                                                                          | on the main timeline     |
+      | the policy "OrderToInventory"                                                   | a RecordOrderObservation fact               | in edition "speculative" | edition "speculative" | "inventory" "inv-7" records the fact                                                                              | on the main timeline     |
+      | the policy "OrderToInventory", its ReserveStock command refused by "inventory", | a RecordStockDecline fact, to that refusal, | in edition "speculative" | edition "speculative" | order "order-1" records the fact                                                                                  | on the main timeline     |
+      | the process manager "Fulfillment"                                               | an OrderTracked event of its own            | in edition "speculative" | edition "speculative" | its flow holds OrderTracked after the one EditionCreated that ForkStream wrote                                    | on the main timeline     |
+      | the reactor "ShipmentBooker"                                                    | a BookShipment command and its entry        | in edition "speculative" | edition "speculative" | its effect is run, "shipping" "ship-1" handles BookShipment, and its entry for order "order-1" is replaced        | on the main timeline     |
+      | the projector "OrderSummary"                                                    | its entry                                   | in edition "speculative" | edition "speculative" | its entry for order "order-1" is replaced                                                                         | on the main timeline     |
+      | the policy "OrderToInventory"                                                   | a ReserveStock command                      | on the main timeline     | no edition            | "inventory" "inv-7" handles ReserveStock                                                                          | in edition "speculative" |
+
+  @editions
+  @C-1706
+  Scenario Outline: A handler of a fork is given what the fork recorded, and not its parent's events again
+    # Given again, a policy or a reactor would act on each of them twice.
+    Given order "order-1" holds events at sequences 0 to 2, each of which <handler> has handled
+    And order "order-1" is forked into edition "what-if" at sequence 3
+    When order "order-1" records OrderAmended in edition "what-if"
+    Then the handler is handed <events>
+
+    Examples:
+      | handler                                                | events                                                                                                                                        |
+      | the policy "OrderToInventory"                          | that OrderAmended event alone                                                                                                                 |
+      | the process manager "Fulfillment"                      | that OrderAmended event alone                                                                                                                 |
+      | the reactor "ShipmentBooker"                           | that OrderAmended event alone, with no entry                                                                                                  |
+      | the projector "OrderSummary", which keeps an entry,    | the events at sequences 0 to 2 to make its entry for the edition, and then that OrderAmended event, its main timeline's entry unchanged        |
+
+  @editions @meta_events
+  @C-1052
+  Scenario: No business code is handed an EditionCreated
+    Given a policy "PlayerToTable" with a handler for every "player" event
+    And a projector with a handler for every "player" event
+    When ForkStream forks "player" "p-1" into edition "what-if"
+    And "player" "p-1" is loaded in edition "what-if" for a command
+    Then the EditionCreated is handed to no policy, process manager, reactor, aggregate or projector
+    And the router is never given it

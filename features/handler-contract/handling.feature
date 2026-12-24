@@ -49,13 +49,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     Then the answer reports rules version "1.4.2+build.7"
 
   @rules_version
-  @C-0962
-  Scenario: A process manager's answer reports its build version
-    Given a "fulfillment" process manager built as version "2.0.1"
-    When the process manager handles an OrderPlaced event
-    Then the answer reports rules version "2.0.1"
-
-  @rules_version
   @C-0536
   Scenario: A delivered snapshot is used whatever version recorded it
     Given a delivered snapshot of the order state recorded under rules version "0.9.0"
@@ -374,89 +367,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     And the delivery's pages are ItemAdded "plum" at sequence 5 and ItemAdded "fig" at sequence 6
     When AddItem "apple" is handled over that delivery
     Then business code saw items "pear", "plum" and "fig" in its state
-
-  # ===========================================================================
-  # Event handlers: one interface (decision 14.118); the router translates,
-  # the coordinator checks (decision 14.42)
-  # ===========================================================================
-
-  @policy
-  @C-0968
-  Scenario: A policy is handed one event, and each output names it as its cause
-    Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
-    And its business code answers an OrderPlaced event with two ReserveStock commands
-    When React is handed a book of order "order-1" holding only OrderPlaced at sequence 3
-    Then the answer holds two ReserveStock outputs in the command arm
-    And each names sequence 3 as its cause
-
-  @policy
-  @C-0969
-  Scenario: A policy's outputs are a Cover naming a root, a payload and their cause, answered as business code returned them
-    # The coordinator addresses, stamps and checks every output, a missing
-    # root included (coordinator-contract policy_addressing.feature).
-    Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
-    And its business code answers an OrderPlaced event with a ReserveStock command that names no root
-    When React is handed a book holding only that OrderPlaced event
-    Then the answer's one output carries that ReserveStock in the command arm, with no root, naming that event as its cause
-    And the output carries no aggregate, no edition, no command id and no correlation
-    And the call does not fail
-
-  @policy
-  @C-0970
-  Scenario: A policy's facts come back beside its commands, in the order business code returned them
-    # A policy emits what its destination declares (decision 14.69): the
-    # arm is the destination's declaration, picked by generated code
-    # (decision 14.91); the coordinator checks and stamps both.
-    Given an "order-fulfillment" policy translating "order" events into "inventory" inputs
-    And its business code answers an OrderPlaced event with a ReserveStock command and then a RecordStockHoldRequest fact
-    When React is handed a book holding only that OrderPlaced event
-    Then the answer's outputs are the ReserveStock in the command arm and then the RecordStockHoldRequest in the fact arm, unchanged
-
-  @policy @policy_refusal
-  @C-0971
-  Scenario: A policy's refusal callback answers the refusal with outputs, as React answers events
-    # The one refusal path (decision 46 #5) and the one callback (decision
-    # 14.126): HandleRefusal is handed the trigger, the command as sent and
-    # the typed refusal, and answers as React does (decision 14.140).
-    Given an "order-fulfillment" policy whose sends lists the "order" fact RecordStockUnavailable, and whose refusal callback answers a ReserveStock refused StockShort with that fact for the trigger's root
-    When HandleRefusal is handed the refusal StockShort with item "apple" and on_hand 0 of a ReserveStock it sent
-    Then the callback is called with that ReserveStock and that StockShort
-    And the answer's outputs are the RecordStockUnavailable in the fact arm, with the trigger's root and the trigger as its cause
-    And the answer sets no cover, no provenance and no identity
-
-  @policy @policy_refusal
-  @C-1509
-  Scenario: A handler whose stated expected sequence no longer holds is told that the target moved
-    # Decision 14.196: the one refusal callback, for the one other way a
-    # sent command can end without being done.
-    Given a "stock-desk" reactor of "inventory" events whose refusal callback handles a ReserveStock whose target moved
-    When HandleRefusal is handed a ReserveStock it sent to the stream of its trigger with expected sequence 4, its target moved, actual 6
-    Then the callback is called with that ReserveStock, expected 4 and actual 6, and no refusal
-    And the answer's outputs are whatever the callback returned
-
-  @policy @policy_refusal
-  @C-0854
-  Scenario: A refusal the callback does not handle is answered as a bug, never a fact
-    # The callback's type is narrowed to the refusals of the commands the
-    # policy sends (decision 14.126); a hand-written one that answers a Bug
-    # for an arm has answered a bug.
-    Given an "order-fulfillment" policy whose refusal callback answers a Bug for every refusal but StockShort
-    When HandleRefusal is handed a refusal of another type of a ReserveStock it sent
-    Then the call fails with status INTERNAL and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And no output is answered
-
-  @process_manager
-  @C-0972
-  Scenario: A process manager records an event it reacts to with its own state, and answers its events and its outputs
-    # A process manager is handed each event it handles as a fact to
-    # record (decision 14.168): its answer is an accepted one, never a
-    # refusal, and its outputs name the event as their cause like a
-    # policy's.
-    Given a "fulfillment" process manager whose business code answers an OrderPlaced event with a FulfillmentStarted event and a ReserveStock command
-    When the process manager records OrderPlaced of order "order-1" at sequence 3, over its state with no prior events
-    Then the answer is accepted, and its events are one FulfillmentStarted payload
-    And the answer's state has FulfillmentStarted folded in
-    And the answer's one output is a ReserveStock in the command arm naming sequence 3 as its cause
 
   # ===========================================================================
   # When the input was accepted (decision 14.37)

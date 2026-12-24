@@ -53,13 +53,6 @@ Feature: Rules version - recording who decided, and choosing snapshots
     Then the first ItemAdded event records rules version "1.4.2+build.7"
     And the second ItemAdded event records rules version "1.5.0+build.9"
 
-  @rules_version
-  @C-0521
-  Scenario: A process manager's own events record the version it reported
-    Given a process manager "Fulfillment" registered with rules version "2.0.1"
-    When the process manager handles an OrderPlaced event with a FulfillmentStarted event, reporting rules version "2.0.1"
-    Then the FulfillmentStarted event records rules version "2.0.1"
-
   # ===========================================================================
   # Choosing a snapshot: the default rule
   # ===========================================================================
@@ -267,14 +260,6 @@ Feature: Rules version - recording who decided, and choosing snapshots
     Then no events are persisted and no snapshot is stored
     And the caller is answered INTERNAL with reason ANGZARR_REASON_STATE_TYPE_MISMATCH, stream the stream of order "order-1", component "order", registered "orders.v1.OrderState" and state_type "orders.v1.LegacyOrderState"
 
-  @rules_version
-  @C-0559
-  Scenario: A process manager answer reporting another version is refused
-    Given a process manager "Fulfillment" registered with rules version "2.0.1"
-    When the process manager answers an OrderPlaced event with a FulfillmentStarted event, reporting rules version "2.0.2"
-    Then no FulfillmentStarted event is persisted
-    And the OrderPlaced event is dead-lettered as rejected_events and an alert is raised
-
   # ===========================================================================
   # Where snapshots come from
   # ===========================================================================
@@ -305,4 +290,3 @@ Feature: Rules version - recording who decided, and choosing snapshots
     When an AddItem command is handled for order "order-1"
     Then the command fails as one whose events cannot be stored does
     And order "order-1" holds no event of it, and its stored snapshot is as it was
-

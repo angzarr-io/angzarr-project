@@ -1,240 +1,124 @@
-Feature: Process manager delivery - an event handler with its own stream, deciding as an aggregate does
-  A process manager's coordinator receives EVENTS ONLY, from one or more
-  source aggregates, as every event receiver's does, and never takes a
-  command or a fact from anyone (decision 14.118). Each event it receives
-  is recorded on the instance's stream as an always-accepted FACT, through
-  the aggregate pipeline: the instance's state is loaded from its snapshot
-  and the events after it, the process manager decides on it, and its own
-  events and its position on the event's stream land in one write
-  (decision 14.168). An instance takes one turn at a time, whichever
-  sources its events come from (decision 14.194). It acts or does nothing; it never refuses what
-  already happened, so the rules that can refuse stay in the aggregates its
-  commands reach. Its stream keeps only the events it decided, each naming
-  the event it reacted to as its cause. Its instance is the one the
-  triggering event's correlation names. Which events may start an instance
-  is its declaration, ProcessManagerDecl.starting_types, copied into its
-  descriptor (decision 14.132). Its outputs are taken before its own
-  events are recorded, so nobody reads a decision whose commands were
-  lost; or, where its host composes a message outbox, they are written in
-  the one write with its events and sent after (decision 14.194). Each
-  output's provenance is produced, and it may state an expected sequence
-  (decision 14.196). A refusal of a command it sent comes back to it
-  (policy_refusal.feature). What every receiver's coordinator does, the
-  process manager's included, is event_receiver.feature. The correlation
-  ids below are UUIDs, as in every scenario (decision 14.18).
+Feature: What a policy, a reactor and a process manager follow, and what a process manager remembers
+  A process manager gathers the events of several aggregates into flows. A
+  flow is one run of it: a stream of its own, named by the correlation id
+  its events carry. See docs/design/process-managers.md. The correlation
+  ids below are UUIDs, as in every scenario.
 
   Background:
     Given a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced of "order" and PaymentCaptured of "payment"
-    And its starting_types lists OrderPlaced
 
-  @process_manager
-  @C-0997
-  Scenario: Events of several aggregates reach the one instance of their correlation, with its state
-    Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000010" in state "awaiting payment"
-    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000010"
-    Then "Fulfillment" is handed that PaymentCaptured event with its state "awaiting payment"
-    And its answer's events are appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000010"
+  @HANDLER-FOLLOW-001
+  Rule: A policy and a reactor each follow the events of exactly one aggregate; only a process manager reacts to several, and a projector may follow several, with no order promised between them
+
+    Each aggregate is a domain of its own, and reacting across domains is
+    what a process manager is for. A projector decides nothing and sends
+    nothing. Where any of them runs makes no difference. A policy or a
+    reactor that names two aggregates is refused when its code is generated.
+
+  @process_manager @remote_source
+  @C-1452
+  Scenario Outline: A handler of two aggregates is given the events of both, though another process holds one of them
+    Given aggregate "order" is held by a coordinator in another process
+    And <handler> follows aggregates "order" and "payment"
+    When order "order-1" records OrderPlaced and payment "pay-1" records PaymentCaptured
+    Then <handler> is handed the OrderPlaced event and the PaymentCaptured event, once each
+
+    Examples:
+      | handler                           |
+      | the process manager "Fulfillment" |
+      | the projector "OrderBoard"        |
+
+  @HANDLER-FLOW-001
+  Rule: A process manager remembers a flow by recording events of its own; it is given every event with what it has recorded so far for that flow, even if that is nothing, and cannot refuse it
+
+    Its memory is a record like any other, and what has happened cannot be
+    refused. Events of different aggregates come in no fixed order, so the
+    one that comes first may not be the one its author expected; passing it
+    over would lose it.
+
+  @process_manager @pm_output
+  @C-1077
+  Scenario: A flow's stream holds what the process manager decided, each event naming the one it answers, and nothing else
+    Given "Fulfillment" is registered with rules version "2.0.1" and also handles OrderAmended of "order"
+    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command, and OrderAmended with a FulfillmentAmended event
+    And a projector "FulfillmentBoard" of aggregate "fulfillment"
+    When order "order-1" records OrderPlaced at sequence 3 and OrderAmended at sequence 4 under correlation "0192a6b0-0000-7000-8000-00000000001b"
+    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001b" holds FulfillmentStarted and FulfillmentAmended and no other event
+    And the cause of FulfillmentStarted is the event of order "order-1" at sequence 3, and that of FulfillmentAmended the one at sequence 4
+    And the provenance of each is produced, naming "Fulfillment" and a depth one more than its cause's, and each records rules version "2.0.1"
+    And "FulfillmentBoard" is handed both, as the events of any aggregate
+
+  @process_manager @pm_never_refuses
+  @C-1237
+  Scenario Outline: On a flow it had completed, a process manager still acts, or does nothing
+    Given "Fulfillment" has completed its flow for correlation "0192a6b0-0000-7000-8000-000000000046"
+    And "Fulfillment" answers PaymentCaptured on a completed flow with <answer>
+    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000046"
+    Then <outcome>
+    And nothing is refused or dead-lettered, and the position of "Fulfillment" on payment "pay-1" passes the PaymentCaptured event
+
+    Examples:
+      | answer                                                                | outcome                                                                                                                                                                                    |
+      | a LatePaymentNoted event and a RefundPayment fact for payment "pay-1" | stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000046" records LatePaymentNoted, and payment "pay-1" records the RefundPayment fact, its provenance produced by "Fulfillment" |
+      | nothing                                                               | nothing is recorded in stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000046" and nothing is sent                                                                              |
 
   @process_manager @pm_start
   @C-0998
-  Scenario: A starting event for a correlation with no instance starts one, with an empty state
-    Given "Fulfillment" has no instance for correlation "0192a6b0-0000-7000-8000-000000000011"
-    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000011"
-    Then "Fulfillment" is handed that OrderPlaced event with an empty state
-    And its answer's events are appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000011"
+  Scenario Outline: An event that finds no flow is given with an empty state, whichever aggregate it is of
+    Given "Fulfillment" has no flow for correlation "0192a6b0-0000-7000-8000-000000000011", and answers <event> with <answer>
+    When <event> is recorded under correlation "0192a6b0-0000-7000-8000-000000000011"
+    Then "Fulfillment" is handed it with an empty state
+    And stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000011" <flow>
+    And nothing is dead-lettered, and the position of "Fulfillment" passes the event
 
-  @process_manager @pm_start
-  @C-1061
-  Scenario: A non-starting event for a correlation with no instance is skipped, logged and counted
-    # Skipped, never dead-lettered (the owner's ruling Q2, 2026-12-09), as
-    # Axon ignores and NServiceBus discards a message for no saga.
-    Given "Fulfillment" has no instance for correlation "0192a6b0-0000-7000-8000-000000000014"
-    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000014"
-    Then "Fulfillment" is not handed it
-    And the coordinator logs it at debug with reason ANGZARR_REASON_PM_NO_INSTANCE
-    And its count of skipped events for "Fulfillment" and PaymentCaptured goes up by one
-    And nothing is appended to stream "fulfillment" and nothing is dead-lettered
-    And "Fulfillment"'s position moves past the event
+    Examples:
+      | event                              | answer                        | flow                                                     |
+      | order "order-1"'s OrderPlaced      | a FulfillmentStarted event    | holds FulfillmentStarted, its first event                |
+      | payment "pay-1"'s PaymentCaptured  | a PaymentHeldForOrder event   | holds PaymentHeldForOrder, its first event               |
+      | payment "pay-1"'s PaymentCaptured  | nothing                       | holds nothing, and the next event finds no flow either   |
 
-  @process_manager
-  @C-0578
-  Scenario: Two process managers handling one event each get their own delivery and state
-    Given a process manager "Billing" owning aggregate "billing", handling OrderPlaced of "order"
-    And "Fulfillment" is in state "awaiting stock" and "Billing" in state "awaiting payment" for correlation "0192a6b0-0000-7000-8000-000000000012"
-    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000012"
-    Then "Fulfillment" is handed it with its state "awaiting stock" and "Billing" with its state "awaiting payment"
-    And each answer's events are appended to that process manager's own stream
-
-  @process_manager @pm_output
-  @C-0999
-  Scenario: A process manager sends its commands itself, each with produced provenance
-    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
-    When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-000000000013"
-    Then "inventory" "inv-7" handles ReserveStock
-    And the ReserveStock command's provenance is produced, naming the OrderPlaced event of order "order-1" at sequence 3 and the component "Fulfillment"
-    And it carries the correlation "0192a6b0-0000-7000-8000-000000000013", and no expected sequence, since "Fulfillment" stated none
+  @editions @process_manager
+  @C-1110
+  Scenario: A flow that has nothing in the event's fork is given the event there with an empty state
+    # What the flow knows on the main timeline is not seen in the fork.
+    Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady of "player", with a flow for correlation "0192a6b0-0000-7000-8000-000000000031" on the main timeline in state "awaiting player"
+    And "player" "p-1" is forked into edition "what-if", and that flow is not
+    When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000031"
+    Then "BuyIn" is handed it with an empty state, and nothing waits for a fork of the flow
+    And what "BuyIn" records for it is the first event of the flow in edition "what-if"
+    And the flow on the main timeline is unchanged
 
   @process_manager @pm_output
   @C-1498
   Scenario: Sent directly, a process manager's outputs are taken before its own events exist
-    # Decision 14.194: no reader may see that the process manager decided
-    # something whose commands were lost.
+    # No reader may see that the process manager decided something whose
+    # commands were lost.
     Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7", its outputs sent directly
     And "inventory" "inv-7" cannot be reached
     When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000018"
     Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds nothing, and "Fulfillment" reports degraded
     And once "inventory" "inv-7" can be reached, it handles ReserveStock once, and stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds FulfillmentStarted once
 
-  @process_manager @pm_output
-  @C-1499
-  Scenario: Run again after a crash, a process manager that answers differently leaves its first command standing
-    # Decision 14.194, the cost accepted: a target already took the first
-    # answer under the id both answers share. A host that will not accept
-    # it composes a message outbox (C-1496).
-    Given "Fulfillment"'s outputs are sent directly
-    And "Fulfillment" answered OrderPlaced with a ReserveStock command of 2 for "inventory" "inv-7", which handled it, and the coordinator crashed before "Fulfillment"'s own events were recorded
-    When "Fulfillment" is handed the OrderPlaced event again, and now answers with a ReserveStock command of 3 for "inventory" "inv-7"
-    Then "inventory" "inv-7" answers the command DUPLICATE, its reservation still of 2
-    And "Fulfillment"'s own events of the second answer are recorded
+  @HANDLER-FLOW-002
+  Rule: The events of one flow, whichever aggregates they come from, are given to its process manager one at a time
 
-  @process_manager @pm_output
-  @C-1077
-  Scenario: Each of a process manager's own events records the event it reacted to as its cause, and the stream holds nothing else
-    # A process manager decides on each event it receives on its own
-    # (decision 14.168), so each of its events is caused by the event it
-    # reacted to, never by a command or a fact (the owner's ruling,
-    # 2026-12-10). The fact its coordinator recorded is never stored: the
-    # stream keeps the process manager's decisions only.
-    Given "Fulfillment" also handles OrderAmended of "order"
-    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and OrderAmended with a FulfillmentAmended event
-    When order "order-1" records OrderPlaced at sequence 3 and OrderAmended at sequence 4 under correlation "0192a6b0-0000-7000-8000-00000000001b", and both arrive for "Fulfillment" together
-    Then the FulfillmentStarted event's cause is the OrderPlaced event of order "order-1" at sequence 3
-    And the FulfillmentAmended event's cause is the OrderAmended event of order "order-1" at sequence 4
-    And each cause's provenance is produced, naming the component "Fulfillment" and a depth one more than its event's
-    And stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001b" holds FulfillmentStarted and FulfillmentAmended and no other event
+    Two decisions at once would each miss the other. While an event waits
+    for a target that is away, another of the flow may still be decided.
 
-  @process_manager @pm_output
-  @C-1079
-  Scenario Outline: A process manager's output whose cause is not the event it reacted to is the process manager's bug
-    # An output names its cause (decision 14.141); a process manager
-    # decides on one event at a time (decision 14.168), so the one cause
-    # it can name is that event. Any other is malformed output: the
-    # handler's bug, and the trigger waits.
-    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7" whose cause is <cause>
-    When order "order-1" records OrderPlaced at sequence 3 under correlation "0192a6b0-0000-7000-8000-00000000001c"
-    Then "Fulfillment"'s answer is refused INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, naming component "Fulfillment", stream order "order-1" and sequence "<sequence>"
-    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001c" and nothing is sent
-    And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And "Fulfillment"'s position on order "order-1" does not pass the OrderPlaced event
-
-    Examples:
-      | cause         | sequence |
-      | unset         |          |
-      | sequence 7    | 7        |
-
-  @process_manager @pm_output
-  @C-1002
-  Scenario: An output whose type the process manager does not list in its sends is a bug
-    Given "Fulfillment"'s sends lists ReserveStock only
-    And "Fulfillment" answers OrderPlaced with a CreateShipment command for "shipping"
-    When order "order-1" records OrderPlaced
-    Then "Fulfillment"'s answer fails INTERNAL with reason ANGZARR_REASON_UNDECLARED_OUTPUT, naming component "Fulfillment" and output_type CreateShipment
-    And nothing is appended to stream "fulfillment" and nothing is sent
-    And the OrderPlaced event is dead-lettered with that reason as rejected_events, and an alert is raised
-
-  @process_manager @pm_failure
-  @C-0599
-  Scenario: A process manager that fails is dead-lettered with the events it could not handle
-    Given "Fulfillment"'s handler fails INTERNAL
-    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000017"
-    Then the OrderPlaced event is dead-lettered as rejected_events, its reason the handler failure's key, its source_component_kind COMPONENT_KIND_PROCESS_MANAGER, and an alert is raised
-    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000017"
-
-  @process_manager @pm_output
-  @C-0603
-  Scenario: A process manager's own events reach other handlers like any aggregate's
-    Given "Fulfillment" answers OrderPlaced with a ShipmentRequested event
-    And a projector "FulfillmentBoard" of aggregate "fulfillment"
-    When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-00000000001a"
-    Then "FulfillmentBoard" is handed the ShipmentRequested event of stream "fulfillment" root "0192a6b0-0000-7000-8000-00000000001a"
-
-  @process_manager @pm_state
-  @C-1232
-  Scenario: A process manager decides on its state loaded from its snapshot and the events after it
-    # A process manager's state is an aggregate's: loaded by the one
-    # snapshot mechanism (decision 14.166), through the aggregate pipeline
-    # (decision 14.168), never rebuilt from its first event on every call.
-    Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000040" whose stream holds 40 events, with a valid snapshot after its 38th
-    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000040"
-    Then "Fulfillment" decides on the snapshot's state with the 2 events after it folded in
-    And it is not handed the 38 events the snapshot covers
-
-  @process_manager @pm_noop
-  @C-1233
-  Scenario: A process manager that does nothing for an event records nothing and moves past it
-    # It acts or does nothing; it never refuses (decision 14.168). Doing
-    # nothing is an answer, and its position records it, so the event is
-    # never decided again.
-    Given "Fulfillment" also handles OrderNoted of "order", and answers it with no event and no output
-    And "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000041"
-    When order "order-1" records OrderNoted under correlation "0192a6b0-0000-7000-8000-000000000041"
-    Then nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000041" and nothing is sent
-    And nothing is dead-lettered and no alert is raised
-    And "Fulfillment"'s position on order "order-1" passes the OrderNoted event
-    When the bus delivers that OrderNoted event again
-    Then "Fulfillment" is not handed it
-
-  @process_manager @pm_failure
-  @C-1234
-  Scenario: A process manager's failure is dead-lettered, and only the failed stream waits
-    # Its handler acts or does nothing and never refuses, so a failure is
-    # its bug, dead-lettered as any event handler's (decisions 14.163 and
-    # 14.168): the event it received is the letter, never the fact its
-    # coordinator wrapped.
-    Given "Fulfillment"'s handler fails INTERNAL on the OrderPlaced event of order "order-1"
-    And order "order-1" records OrderPlaced and then OrderConfirmed under correlation "0192a6b0-0000-7000-8000-000000000042"
-    And order "order-2" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000043"
-    When the events of order "order-1" and order "order-2" arrive for "Fulfillment"
-    Then the OrderPlaced event of order "order-1" is dead-lettered as rejected_events, its source_component "Fulfillment", a process manager, and an alert is raised
-    And nothing is appended to stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000042"
-    And the stream order "order-1" is parked for "Fulfillment", the OrderConfirmed event is not handed to it, and it is handed the OrderPlaced event of order "order-2"
+  @process_manager
+  @C-0997
+  Scenario: Events of several aggregates reach the one flow of their correlation, with what each process manager recorded in it
+    Given "Fulfillment" began a flow at an OrderPlaced event under correlation "0192a6b0-0000-7000-8000-000000000010", whose stream holds 40 events, with a valid snapshot after its 38th
+    And a process manager "Billing" owning aggregate "billing", handling PaymentCaptured of "payment", has a flow of its own under that correlation in state "awaiting payment"
+    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000010"
+    Then "Fulfillment" is handed it once, with the snapshot's state and the 2 events after it folded in, and none of the 38 events the snapshot covers
+    And "Billing" is handed it once, with its state "awaiting payment"
+    And the events each answers are appended to its own stream of root "0192a6b0-0000-7000-8000-000000000010", and to no other
 
   @process_manager @pm_concurrency
   @C-1236
-  Scenario: Two events of one instance from two sources at once are decided one after the other
-    # An instance takes one turn at a time (decision 14.194), so neither
-    # event is decided on a state that misses the other. What a turn has
-    # already sent may still stand beside a decision made after it: C-1514.
-    Given "Fulfillment" has an instance for correlation "0192a6b0-0000-7000-8000-000000000045" in state "awaiting stock and payment"
+  Scenario: Two events of one flow from two sources at once are decided one after the other
+    Given "Fulfillment" has a flow for correlation "0192a6b0-0000-7000-8000-000000000045" in state "awaiting stock and payment"
     When order "order-1" records StockAllocated and payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000045", and both arrive for "Fulfillment" at once
     Then "Fulfillment" decides one of them on state "awaiting stock and payment", and is handed the other only then, on the state the first left
     And stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000045" holds the events of both decisions, once each
-
-  @process_manager @pm_concurrency
-  @C-1514
-  Scenario: While one of a turn's commands waits, another event decided meanwhile can leave the first turn's sent command standing
-    # Decision 14.194, a cost accepted of sending directly, with no crash:
-    # nothing of a turn is recorded until all it sent is taken, and an
-    # instance does not stop for one destination. A host that will not
-    # accept it composes a message outbox.
-    Given "Fulfillment", its outputs sent directly, has an instance for correlation "0192a6b0-0000-7000-8000-000000000046" in state "awaiting stock and payment"
-    And it answers payment "pay-1"'s PaymentCaptured with a ShipOrder for "shipping" "ship-1" and then a CountSale for "sales" "s-1", which cannot be reached
-    And "shipping" "ship-1" handled ShipOrder, and the PaymentCaptured event waits
-    When order "order-1" records OrderCancelled under the same correlation, and "Fulfillment" records OrderAbandoned for it
-    And "sales" "s-1" can be reached again
-    Then "Fulfillment" is handed the PaymentCaptured event again, on the state OrderAbandoned left, and decides anew
-    And the ShipOrder "shipping" "ship-1" handled stands, whatever "Fulfillment" now answers
-
-  @process_manager @pm_never_refuses
-  @C-1237
-  Scenario: A process manager never refuses an event it receives
-    # The fact delineation (decision 14.168): what it receives already
-    # happened. Its answer has no refused arm, so a process manager that
-    # finds an event unwelcome records that it does, or does nothing; the
-    # rule that could refuse belongs to an aggregate.
-    Given "Fulfillment" has a completed instance for correlation "0192a6b0-0000-7000-8000-000000000046"
-    And "Fulfillment" answers PaymentCaptured on a completed instance with a LatePaymentNoted event and a RefundPayment fact for "payment" "pay-1"
-    When payment "pay-1" records PaymentCaptured under correlation "0192a6b0-0000-7000-8000-000000000046"
-    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000046" records LatePaymentNoted
-    And payment "pay-1" records the RefundPayment fact, its provenance produced by "Fulfillment"
-    And nothing is refused and nothing is dead-lettered

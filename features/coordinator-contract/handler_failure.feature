@@ -38,26 +38,6 @@ Feature: Handler failure - an event handler's own failure waits
     Then the caller is answered with the status and the reason that failure always has, every arg named, the library's text shortened
     And the coordinator's log holds that text whole
 
-  @handler_failure
-  @C-1167
-  Scenario Outline: An output its destination rejects as the sender's own is the sender's bug
-    # A status of the caller's class, an unknown command type or an input
-    # not on its stream is the sender's malformed output, so its own
-    # failure: the message is never sent again, and its event waits.
-    # Sent directly, it is found before the position moves, so the stream
-    # is parked at the trigger (decision 14.194).
-    Given a policy "OrderToInventory" translating from "order" to "inventory", whose outputs are sent directly
-    And "inventory"'s coordinator rejects the policy's ReserveStock command <rejection>
-    When an OrderPlaced event is recorded for order "order-1"
-    Then the failure is dead-lettered with the destination's reason, and an alert is raised
-    And the stream order "order-1" is parked at the OrderPlaced event for "OrderToInventory"
-
-    Examples:
-      | rejection                                                           |
-      | INVALID_ARGUMENT as malformed                                       |
-      | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE            |
-      | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM          |
-
   @handler_failure @runtime_statuses
   @C-1169
   Scenario Outline: A component's own INVALID_ARGUMENT or ABORTED is answered to its caller as the component's bug

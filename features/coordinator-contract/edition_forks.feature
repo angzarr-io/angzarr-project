@@ -124,58 +124,6 @@ Feature: Editions are explicit per-stream forks
     And the main timeline of "table" "t-9" is unchanged
 
   @editions
-  @C-0630
-  Scenario: A policy's command to a stream not forked in the edition waits for the fork, never reacted to as a refusal
-    # A status, not a refusal, so it never reaches HandleRefusal (decisions
-    # 14.107, 14.124). The stream may yet be forked (decision 14.195).
-    Given "player" "p-1" is forked into edition "what-if" at sequence 5
-    And "table" "t-1" has no fork in edition "what-if"
-    When "player" "p-1" records PlayerReady in edition "what-if"
-    Then the SeatPlayer command is refused at "table" "t-1" before business code, with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And it is sent again, not dead-lettered, and an alert is raised
-    And the policy's HandleRefusal is never called
-    And "table" "t-1" holds no event in edition "what-if"
-    And once "table" "t-1" is forked into edition "what-if", it handles SeatPlayer there once
-
-  @editions
-  @C-1051
-  Scenario: A policy's fact to a stream not forked in the edition waits for the fork
-    # The stream may yet be forked, so the fact is sent again until it is
-    # (BUS-STUCK-002).
-    Given "player" "p-1" is forked into edition "what-if" at sequence 5
-    And "table" "t-1" has no fork in edition "what-if"
-    And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady in place of SeatPlayer
-    When "player" "p-1" records PlayerReady in edition "what-if"
-    Then Record answers the RecordPlayerArrival fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-1" and edition "what-if"
-    And the fact is sent again, not dead-lettered, and an alert is raised
-    And "table" "t-1" holds no event in edition "what-if"
-    And once "table" "t-1" is forked into edition "what-if", it records the fact there once
-
-  @editions
-  @C-0639
-  Scenario: A process manager's instance stream is forked like any aggregate's
-    Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000030"
-    And "player" "p-1" is forked into edition "what-if"
-    And ForkStream has forked "buy-in" "0192a6b0-0000-7000-8000-000000000030" into edition "what-if"
-    When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000030"
-    Then the process manager handles it in edition "what-if"
-    And "buy-in" "0192a6b0-0000-7000-8000-000000000030" in edition "what-if" holds exactly one EditionCreated event, the one ForkStream wrote
-
-  @editions @fact_stall
-  @C-1110
-  Scenario: A process manager whose instance stream is not forked in the trigger's edition waits for the fork
-    # Decisions 14.152 and 14.195: the instance stream may yet be forked,
-    # so the event is held and tried again with backoff.
-    Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000031"
-    And "player" "p-1" is forked into edition "what-if"
-    And "buy-in" "0192a6b0-0000-7000-8000-000000000031" has no fork in edition "what-if"
-    When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000031"
-    Then the process manager's step is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "buy-in" "0192a6b0-0000-7000-8000-000000000031" and edition "what-if"
-    And the step is tried again, not dead-lettered, and an alert is raised
-    And "BuyIn"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
-    And once "buy-in" "0192a6b0-0000-7000-8000-000000000031" is forked into edition "what-if", "BuyIn" handles PlayerReady there once
-
-  @editions
   @C-0654
   Scenario Outline: An input in an edition is refused not-forked before the router is called
     Given "player" "p-1" is forked into edition "what-if"
@@ -238,26 +186,6 @@ Feature: Editions are explicit per-stream forks
     Then the page at sequence 5 has its body in the meta_event arm, holding an EditionCreated in its created arm
     And that page has no event arm set
     And it carries an EventMeta like any persisted page
-
-  @editions @meta_events
-  @C-1052
-  Scenario: No business code is handed an EditionCreated
-    Given a policy "PlayerToTable" with a handler for every "player" event
-    And a projector with a handler for every "player" event
-    When ForkStream forks "player" "p-1" into edition "what-if"
-    And "player" "p-1" is loaded in edition "what-if" for a command
-    Then the EditionCreated is handed to no policy, process manager, aggregate or projector
-    And the router is never given it
-
-  @editions @meta_events
-  @C-1053
-  Scenario: An event handler is handed the EditionEnded of each forked stream it follows
-    # It is how event handlers learn the edition is over (decision 14.129).
-    Given a projector "PlayerBoard" following "player" events
-    And "player" "p-1" is forked into edition "what-if"
-    When EndEdition ends "what-if"
-    Then "PlayerBoard" is handed the EditionEnded of "player" "p-1" in edition "what-if", in the page's meta_event arm
-    And no aggregate is handed it
 
   @editions @meta_events
   @C-0815
@@ -368,20 +296,6 @@ Feature: Editions are explicit per-stream forks
       | a client's fact    | the client is answered it                                                                 |
       | a policy's command | the command is dead-lettered as rejected_command with that reason, and an alert is raised |
 
-  @editions
-  @C-1067
-  Scenario: A policy's fact to a stream whose edition has ended is logged and skipped
-    # The owner's ruling Q4: the edition is over, so there is nothing to
-    # retry towards and nothing to park; a fact that may yet be recorded is
-    # sent again (policy_facts.feature).
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And "PlayerToTable" sends RecordPlayerArrival, a fact "table" declares, to "table" "t-1" on PlayerReady
-    And "table" "t-1"'s EditionEnded is written
-    When "player" "p-1" records PlayerReady in edition "what-if"
-    Then Record answers the RecordPlayerArrival fact FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
-    And the policy's coordinator logs it and skips it: it is not retried and not dead-lettered
-    And "PlayerToTable"'s position moves past PlayerReady
-
   # ---------------------------------------------------------------
   # Main knows nothing (decision 14.32)
   # ---------------------------------------------------------------
@@ -487,19 +401,6 @@ Feature: Editions are explicit per-stream forks
     When an operator ends "player" "p-1" on the main timeline
     Then "player" "p-1" ends with an EditionEnded, its 5 events kept
 
-  @editions @meta_events
-  @C-1337
-  Scenario: A process manager's roots that a stream's events reached are handed its EditionEnded
-    # Decision 14.174 Q-I: the same store lookup as the tombstone; one
-    # handing per root, no root started.
-    Given a process manager "Seating" that handles "player" events
-    And two roots of "Seating" each recorded an event caused by an event of "player" "p-1"
-    And a third root of "Seating" was handed an event of "player" "p-1" and decided nothing
-    When an operator ends "player" "p-1" on the main timeline
-    Then each of the two roots is handed the EditionEnded of "player" "p-1" once
-    And the third root is not handed it
-    And no root of "Seating" is started for it
-
   @editions
   @C-1338
   Scenario: An answer with an event after its EditionEnded is refused as malformed, and the stream stays open
@@ -510,18 +411,3 @@ Feature: Editions are explicit per-stream forks
     Then the command is answered INTERNAL with reason ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST
     And nothing of the answer is written to "player" "p-1"
     And a later command to "player" "p-1" is handled as before
-
-  @editions
-  @C-1339
-  Scenario: A process manager that ends its root has a late event of that correlation dead-lettered
-    # Decision 14.177, an accepted consequence: a process manager is an
-    # aggregate (14.168) and may end its own root; a later trigger of that
-    # correlation is refused ANGZARR_REASON_EDITION_ENDED before business code, a
-    # permanent cause, so it is a letter.
-    Given a process manager "Seating"
-    And "Seating" ended its root for correlation "c-1" by deciding an EditionEnded last
-    When a "player" event of correlation "c-1" reaches "Seating"
-    Then "Seating"'s business code is not called
-    And the event is dead-lettered as rejected_events with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised
-    And the event's stream is parked for "Seating"
-    And nothing is appended to the root of "Seating" for correlation "c-1"

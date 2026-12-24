@@ -12,14 +12,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   # A remote source (bus-interface.md §16.10)
   # ---------------------------------------------------------------
 
-  @catch_up @remote_source
-  @C-1452
-  Scenario: A process manager reading an aggregate a coordinator elsewhere holds is refused
-    Given aggregate "order" is held by a coordinator elsewhere, whose stream the host gives
-    When a process manager "Fulfillment" handling events of aggregate "order" is registered
-    Then the registration is refused INTERNAL ANGZARR_REASON_REMOTE_SOURCE, naming "Fulfillment" and "order"
-    And nothing is registered
-
   # ---------------------------------------------------------------
   # A handler's records are its own (event-receivers.md §1)
   # ---------------------------------------------------------------

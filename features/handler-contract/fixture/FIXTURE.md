@@ -3,8 +3,7 @@
 The handler-contract tier is every router's complete contract (decision
 14.42): the Rust router (angzarr-router, the reference) and the Python
 router (client-python) both run every feature in `..` against these
-fixtures, from this directory, in CI; `compensation.feature` is the client
-libraries' process-manager tooling instead (14.74). The fixtures came from
+fixtures, from this directory, in CI. The fixtures came from
 angzarr-router's own `conformance/`, which this replaces.
 
 - [`counter.proto`](counter.proto): the CounterAggregate (component
@@ -14,7 +13,7 @@ angzarr-router's own `conformance/`, which this replaces.
   (component `counter-projector`), over one `Increased` event, declared to
   options.proto (decisions 14.78, 14.87, 14.91 and 14.95). It compiles
   against `proto/`: `protoc -I proto -I features/handler-contract/fixture
-  -o /dev/null counter.proto order.proto compensation.proto`. Used by `counter_dispatch.feature`, `context.feature`,
+  -o /dev/null counter.proto order.proto`. Used by `counter_dispatch.feature`, `context.feature`,
   `policy_dispatch.feature` and `projector_dispatch.feature`.
 - [`order.proto`](order.proto): the order vocabulary of `handling.feature`.
   `OrderState` keeps a quantity per item, a shipping address and notes.
@@ -25,16 +24,6 @@ angzarr-router's own `conformance/`, which this replaces.
   reacts to `OrderPlaced` with `ReserveStock` (and the fact
   `RecordStockHoldRequest`) for `inventory`, and translates the inventory's
   refusal `StockShort` into the order fact `RecordStockUnavailable`.
-- [`compensation.proto`](compensation.proto): the shipment process
-  manager of `compensation.feature` (14.74, 14.118; the owner's ruling
-  Q6): its state (the journal, folded), its own recording events and
-  ShipmentFailed, the other aggregates' events it handles, the commands it
-  sends with their refusals, and its undos as their destinations declare
-  them: ReleaseStock and RefundPayment facts, RestockItems a command (a
-  step whose undo sends it is refused at registration, 14.83), each
-  command and fact declaring its emits, folded by the inventory and
-  payment aggregates declared beside them (14.146). Bound by the client libraries' compensation tooling
-  (angzarr-embedded's markup, client-python), not by a router.
 - [`txtpb/`](txtpb/): orthogonal requests the step definitions fill in:
   `HandleRequest`s (`io.angzarr.component.v1`, its `command` book) for the
   commands, and an `EventPage` (its `event` arm) for a prior Increased.

@@ -1,58 +1,13 @@
-Feature: Policy facts - a policy emits what its destination declares
-  A policy translates its source's events into what its destination takes
-  (decision 14.69): a command for a type the destination declares a
-  command, which it may refuse (policy_refusal.feature), and a fact for a
-  type it declares a fact (its own option, (io.angzarr.v1.fact);
-  decision 14.91), which it records and never refuses. One reaction may
-  hold both arms (Output's oneof body: command or fact), in the order
-  business code returned them; which arm a type takes is the destination's
-  declaration, read by generated code, never business code's choice.
-
-  The policy's coordinator checks a fact as it checks a command
-  (policy_addressing.feature) and stamps it the same identity, in a
-  reference book through Record (decisions 14.119 and 14.121): its fact_id
-  is the reaction id of its trigger, the policy's name and its index in the
-  reaction's output, commands and facts counted in one index space; its
-  provenance is produced (the trigger, the policy, the causation depth) and
-  its correlation the trigger's. A fact cannot be refused. One that cannot
-  be recorded is answered a status, and is sent again, with growing delays,
-  until it is recorded, unless the destination has a bug (BUS-STUCK-002). A
-  fact answered
-  ANGZARR_REASON_EDITION_ENDED is logged and skipped (the owner's ruling
-  Q4, 2026-12-09; edition_forks.feature).
-  A fact Record rejects as malformed is not a failure to retry but the
-  policy's bad output: its trigger waits, and the fact itself is
-  never dead-lettered. A fact its destination cannot
-  decode is the policy's bad output too. A policy may address its own aggregate, at
-  another root, never its trigger's own stream (decision 14.71).
-  The correlation ids below are UUIDs, as in every scenario (decision
-  14.18).
+Feature: When an event counts as handled, for the messages a policy answers
+  What a policy sends and what is checked of it is policy_addressing.feature.
+  A fact cannot be refused; one its target cannot take now is sent again
+  (BUS-STUCK-002). The correlation ids below are UUIDs, as in every
+  scenario.
 
   Background:
     Given an "order" aggregate "order-1" on the main timeline
     And an "inventory" aggregate "inv-7" on the main timeline
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
-
-  @policy_facts
-  @C-0775
-  Scenario: A policy's fact for a type its destination declares is recorded with its reaction's identity
-    Given a policy "OrderToInventory" translating from "order" to "inventory" that sends the fact RecordStockHoldRequest to "inventory" "inv-7" on OrderPlaced
-    When an OrderPlaced event with correlation "0192a6b0-0000-7000-8000-000000000060" is recorded for order "order-1"
-    Then "inventory" "inv-7" records the RecordStockHoldRequest fact
-    And the fact's fact_id is the reaction id of that OrderPlaced event, the policy "OrderToInventory" and index 0
-    And the events it records carry the fact cause with that fact_id and the produced provenance naming that OrderPlaced event and "OrderToInventory"
-    And the events it records carry correlation_id "0192a6b0-0000-7000-8000-000000000060"
-    And nothing is dead-lettered and no alert is raised
-
-  @policy_facts
-  @C-0776
-  Scenario: A reaction's commands and facts share one index space
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a ReserveStock command and then a RecordStockHoldRequest fact for "inventory" "inv-7"
-    When an OrderPlaced event is recorded for order "order-1"
-    Then "inventory" "inv-7" handles ReserveStock
-    And "inventory" "inv-7" records the RecordStockHoldRequest fact
-    And the ReserveStock command's command_id is the reaction id of that OrderPlaced event, the policy "OrderToInventory" and index 0
-    And the fact's fact_id is the reaction id of that OrderPlaced event, the policy "OrderToInventory" and index 1
 
   @policy_facts @fact_stall
   @C-1097
@@ -66,99 +21,6 @@ Feature: Policy facts - a policy emits what its destination declares
     Then "inventory" "inv-7" records the RecordStockHoldRequest fact, delivery APPLIED
     And the events it records carry the fact cause with the fact_id and the produced provenance the fact was sent with
     And replaying the dead letter again is answered DUPLICATE, and nothing more is recorded
-
-  @policy_facts
-  @C-1068
-  Scenario: A policy's fact that Record rejects as malformed is the policy's bug
-    # The owner's ruling Q9, reframed: the policy produced bad output, so
-    # its trigger waits; the fact is never dead-lettered.
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
-    And "inventory"'s coordinator rejects the RecordStockHoldRequest fact INVALID_ARGUMENT as malformed
-    When an OrderPlaced event is recorded for order "order-1"
-    Then the policy's step fails as a bug in the policy, and the fact is not sent again
-    And the OrderPlaced trigger is dead-lettered as rejected_events with the destination's reason, and an alert is raised
-    And no dead letter holds the RecordStockHoldRequest fact
-    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event
-
-  @policy_facts
-  @C-1145
-  Scenario: A policy's fact its destination cannot decode is the policy's bug, never sent again
-    # Decision 14.160: the same bytes would fail again. A fact that does not
-    # decode is the fact's own badness, as a malformed one is (C-1068): the
-    # policy produced bad output, the fact is never dead-lettered, and the
-    # trigger waits as for any failure (decision 14.197).
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, whose business code answers an OrderPlaced event with a RecordStockHoldRequest fact for "inventory" "inv-7"
-    And "inventory"'s router cannot decode the RecordStockHoldRequest fact's payload
-    When an OrderPlaced event is recorded for order "order-1"
-    Then "inventory"'s coordinator answers the fact DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact", once
-    And the policy's step fails as a bug in the policy, and the fact is not sent again
-    And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And no dead letter holds the RecordStockHoldRequest fact
-    And order "order-1" is parked for "OrderToInventory"
-
-  @policy_facts
-  @C-0978
-  Scenario Outline: An output whose kind its destination does not take is refused there as a bug
-    # Commands travel through Handle and facts through Record (decision
-    # 14.121); the destination's router refuses a type its handlers do not
-    # take in that verb.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" that sends <type> as a <arm> to "inventory" "inv-7" on OrderPlaced
-    When an OrderPlaced event is recorded for order "order-1"
-    Then "inventory"'s router answers the <type> <arm> INTERNAL with reason <reason>
-    And nothing is appended to stream "inventory" root "inv-7"
-
-    Examples:
-      | type                   | arm     | reason                              |
-      | ReserveStock           | fact    | ANGZARR_REASON_NO_FACT_HANDLER      |
-      | RecordStockHoldRequest | command | ANGZARR_REASON_UNKNOWN_COMMAND_TYPE |
-
-  @policy_facts
-  @C-1080
-  Scenario Outline: A policy's output whose cause is not a page of its book is the policy's bug
-    # An Output names the handed event that caused it (decision 14.141).
-    # A cause that is missing, or names a page the handed book does not
-    # hold, is malformed output: the policy's bug, and the trigger
-    # waits.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with a ReserveStock command for "inventory" "inv-7" whose cause is <cause>
-    When an OrderPlaced event is recorded for order "order-1" at sequence 2
-    Then the policy's answer is refused INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, naming component "OrderToInventory", stream order "order-1" and sequence "<sequence>"
-    And nothing is sent to "inventory" "inv-7"
-    And the OrderPlaced trigger is dead-lettered as rejected_events with that reason, and an alert is raised
-    And the policy "OrderToInventory"'s position on order "order-1" does not pass the OrderPlaced event
-
-    Examples:
-      | cause      | sequence |
-      | unset      |          |
-      | sequence 5 | 5        |
-
-  @policy_facts
-  @C-0780
-  Scenario: A policy may address its own aggregate, at another root
-    # Owner's ruling (decision 14.69): a same-aggregate policy is allowed.
-    Given a policy "OrderToOrder" translating from "order" to "order" that sends AddItem to "order" "order-2" on OrderPlaced
-    When an OrderPlaced event is recorded for order "order-1"
-    Then "order" "order-2" handles AddItem
-    And nothing is dead-lettered and no alert is raised
-
-  @policy_facts
-  @C-0784
-  Scenario Outline: A policy's output addressed to its trigger's own stream is a policy bug
-    # Owner's ruling (decision 14.71): a same-aggregate policy is allowed, as
-    # long as it never addresses its trigger's exact stream (its aggregate,
-    # its root, and its edition, which every output is stamped with). Its
-    # own aggregate at another root stays allowed (C-0780).
-    Given "order" "order-1" is forked into edition "what-if"
-    And a policy "OrderToOrder" translating from "order" to "order" that sends AddItem as a <arm> to "order" "order-1" on OrderPlaced
-    When an OrderPlaced event is recorded for order "order-1" <timeline>
-    Then the policy's answer is refused INTERNAL with reason ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER, naming the trigger's stream and command_type AddItem
-    And nothing is delivered and nothing is appended to stream "order" root "order-1"
-    And the OrderPlaced trigger is dead-lettered with reason ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER as rejected_events, retry_count 0, and an alert is raised
-
-    Examples:
-      | arm     | timeline             |
-      | command | on the main timeline |
-      | fact    | on the main timeline |
-      | command | in edition "what-if" |
 
   @BUS-ORDER-003
   Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or saved for delivery

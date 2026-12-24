@@ -15,13 +15,6 @@ Feature: Root fields - an input whose type names its stream lands on that stream
     And its fact RecordStockCount marks its io.angzarr.v1.UUID field "bin" (root)
 
   @root_field
-  @C-1104
-  Scenario: A policy's output of a rooted type lands on the stream its field names
-    Given a policy "OrderToInventory" translating from "order" to "inventory" that sends ReserveStock with sku "SKU-42" on OrderPlaced
-    When order "order-1" records OrderPlaced
-    Then "inventory" records the ReserveStock decision on the stream rooted at compute_root("inventory", "SKU-42")
-
-  @root_field
   @C-1105
   Scenario Outline: An input addressed to a stream other than the one its root field names is malformed
     When a client sends <input> to "inventory" root <root> through <rpc>

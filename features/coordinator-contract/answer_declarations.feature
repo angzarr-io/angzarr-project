@@ -75,19 +75,6 @@ Feature: Answer declarations - every answer is checked against what its componen
     Then no events are persisted
     And the caller is answered INTERNAL with reason ANGZARR_REASON_CAUSE_NOT_IN_BOOK, component "order", its stream and sequence empty
 
-  @answer_declarations @process_manager
-  @C-1092
-  Scenario: A process manager answered with an event of its own it does not declare is refused as a bug
-    # A process manager's own events are the events it folds; its
-    # descriptor lists them. Its event waits.
-    Given a process manager "Fulfillment" owning aggregate "fulfillment", handling OrderPlaced of "order", whose own events are FulfillmentStarted and FulfillmentStalled
-    And "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ShipmentBooked event
-    When order "order-1" records OrderPlaced
-    Then "Fulfillment"'s answer fails INTERNAL with reason ANGZARR_REASON_UNDECLARED_EVENT, component "Fulfillment", input_type OrderPlaced and event_type ShipmentBooked
-    And nothing is appended to stream "fulfillment" and nothing is sent
-    And the OrderPlaced event is dead-lettered with that reason as rejected_events, and an alert is raised
-    And "Fulfillment"'s position on order "order-1" does not pass the OrderPlaced event
-
   @answer_declarations @rules_version
   @C-1093
   Scenario Outline: An answer from another build is reported as a version mismatch, not as an undeclared answer

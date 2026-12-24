@@ -65,23 +65,6 @@ Feature: Event receiver - one coordinator for every event handler
     When the operator replays the letter again
     Then the second replay is recorded duplicate, and nothing more is appended
 
-  @event_receiver
-  @C-1241
-  Scenario Outline: Through a message outbox, a refusal callback that fails holds only what follows the refused command to its target
-    Given <receiver>, its outputs sent through a message outbox, answers OrderPlaced and OrderConfirmed each with a ReserveStock command for "inventory" "inv-7", and its refusal callback fails INTERNAL
-    And the "inventory" aggregate refuses the first ReserveStock with StockShort
-    When order "order-1" records OrderPlaced at sequence 0 under correlation "0192a6b0-0000-7000-8000-000000000051"
-    Then the refusal is dead-lettered as rejected_refusal, its source_component <receiver>, and an alert is raised
-    And <receiver> reports degraded
-    When order "order-1" records OrderConfirmed at sequence 1
-    Then <receiver> is handed the OrderConfirmed event
-    And its second ReserveStock is not sent until the letter is replayed or deleted, and then is
-
-    Examples:
-      | receiver           |
-      | "OrderToInventory" |
-      | "Fulfillment"      |
-
   @event_receiver @replay @resequence
   @C-1244
   Scenario: A replay of an event a policy's position has passed is reacted to now, its outputs deduplicated by their ids

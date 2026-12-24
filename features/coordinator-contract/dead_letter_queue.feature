@@ -45,8 +45,7 @@ Feature: Dead letter queue routing
 
   A client's fact is never dead-lettered: its caller holds it (decision
   14.120; fact_flow.feature). An event handler's fact its destination rejects as
-  malformed is the handler's bug, and its trigger waits
-  (policy_facts.feature; handler_failure.feature).
+  malformed is the handler's bug (HANDLER-SEND-002).
 
   @C-0996
   Scenario Outline: An asynchronous command whose expected sequence is not the head is dead-lettered with the mismatch key
