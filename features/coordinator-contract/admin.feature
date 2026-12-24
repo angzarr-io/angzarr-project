@@ -1,4 +1,4 @@
-Feature: Admin - the admin application forwards an operator's call; embedded's host calls the admin in process
+Feature: Admin - the admin application forwards an operator's call; embedded's platform calls the admin in process
   An operator inspects and mends a running application through each
   component's admin surface: its dead letters, its readiness, the streams
   it is behind on and their catch-up, suspensions and republishing
@@ -9,7 +9,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
   server reflection, and it authenticates and authorizes each operator
   before it forwards the call, so a component's admin address need be
   reachable from the admin application alone. angzarr-embedded has no
-  admin application: its host calls the same operations in process, and
+  admin application: its platform calls the same operations in process, and
   they reach every handler the application runs. See docs/design/admin.md.
 
   @admin_app
@@ -92,12 +92,12 @@ Feature: Admin - the admin application forwards an operator's call; embedded's h
 
   @admin_embedded
   @C-1229
-  Scenario: The host replays a handler's dead letter through the internal admin API
+  Scenario: The platform replays a handler's dead letter through the internal admin API
     # Its letters must be replayable in process, or the stream they park is
     # held for good.
     Given an embedded application with a projector "OrderSummary"
     And "OrderSummary" failed on an event of order "0192a6b0-0000-7000-8000-000000000099", which was dead-lettered and its stream parked
-    When the host replays the letter in process, after mending the cause
+    When the platform replays the letter in process, after mending the cause
     Then the event is handed to "OrderSummary" as any event is, and the replay is recorded applied
     And "OrderSummary" reports no condition, with 0 unreplayed letters
 

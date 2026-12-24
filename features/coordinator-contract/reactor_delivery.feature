@@ -180,7 +180,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | a refusal of a command it sent   |
 
   @HANDLER-ENTRY-002
-  Rule: The host chooses whether what a handler keeps is saved, or is in memory and may be lost at any time; if it is lost, a projector's is made again from its stream, and a reactor goes on from its position without it
+  Rule: The platform chooses whether what a handler keeps is saved, or is in memory and may be lost at any time; if it is lost, a projector's is made again from its stream, and a reactor goes on from its position without it
 
     Early work needs no storage, and the choice changes no logic. A
     handler's position in a stream is always saved, so a reactor repeats no old
@@ -190,7 +190,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
   @entry
   @C-1411
   Scenario Outline: An entry kept durably is there after a restart
-    Given the host keeps the entries of <handler> durably
+    Given the platform keeps the entries of <handler> durably
     And <handler> handled the order to sequence 3, its entry naming carrier "Swift", and has since restarted
     When the order records "OrderAmended" at sequence 4
     Then <handler> is handed that event alone, with the entry naming carrier "Swift"
@@ -203,7 +203,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
   @entry
   @C-1700
   Scenario Outline: An entry kept in memory and lost is made again from the stream for a projector, and is gone for a reactor
-    Given the host keeps the entries of <handler> in memory only
+    Given the platform keeps the entries of <handler> in memory only
     And <handler> handled the order to sequence 3, but for the event at sequence 1, which a person had it skip
     And <lost>
     When the order records "OrderAmended" at sequence 4
@@ -220,7 +220,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
   @entry
   @C-1711
   Scenario: A failure while an entry is made again fails what needed the entry, and the next need begins again
-    Given the host keeps the entries of the projector "OrderSummary" in memory only
+    Given the platform keeps the entries of the projector "OrderSummary" in memory only
     And "OrderSummary" handled the order to sequence 3, its process has since restarted, and it now fails INTERNAL on the event at sequence 2
     When a reader looks up the order with "OrderSummary"
     Then the reader is answered that it cannot be loaded, an alert is raised, and nothing is dead-lettered

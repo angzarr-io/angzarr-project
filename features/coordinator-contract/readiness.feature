@@ -92,7 +92,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
   @BUS-RUN-003
   Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, whatever the cause
 
-    No host has to write the loop. A refused credential is tried again too,
+    No platform has to write the loop. A refused credential is tried again too,
     for a login service can fail and mend like anything else (proposed).
 
   @readiness @remote_source
@@ -100,7 +100,7 @@ Feature: Readiness - what an event handler reports: its letters, what is suspend
   Scenario Outline: A dropped connection is made again, and is reported until it is
     Given <handler>, connected
     When the connection drops, and <trouble>
-    Then its runtime tries again with a growing delay, its host doing nothing, an alert raised at every try that fails once the few quick ones are spent
+    Then its runtime tries again with a growing delay, its platform doing nothing, an alert raised at every try that fails once the few quick ones are spent
     And it reports disconnected, and no letter is written
     When the cause is gone
     Then the handler is connected, reports no condition, and is handed the next event recorded for an order

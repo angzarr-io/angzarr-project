@@ -96,7 +96,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
   @BUS-FEED-001
-  Rule: A handler is given the events it lists, of the aggregates it names, and passes over all others; a stream new to it begins when that stream next has an event, or when an operator asks for it, at its first event, or at the first one recorded at or after the start time its host sets
+  Rule: A handler is given the events it lists, of the aggregates it names, and passes over all others; a stream new to it begins when that stream next has an event, or when an operator asks for it, at its first event, or at the first one recorded at or after the start time its platform sets
 
     A handler added late still gets the history, and one that must not see old
     events need not filter for itself. The start time is a fixed date, the

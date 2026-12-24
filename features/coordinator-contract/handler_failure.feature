@@ -94,7 +94,7 @@ Feature: Handler failure - an event handler's failure leaves a letter
     And its connection to the coordinator was not dropped
 
   @BUS-STUCK-002
-  Rule: A bug leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries; nothing then tries it again by itself, unless its host has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
+  Rule: A bug leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries; nothing then tries it again by itself, unless its platform has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
 
     A short outage ends within the few tries. Repeating a bug repeats its
     harm, for nothing. Waiting longer would need saved work and a schedule;
@@ -201,17 +201,17 @@ Feature: Handler failure - an event handler's failure leaves a letter
       | INTERNAL, a bug of its own that is then fixed | replayed |
 
   @BUS-STUCK-005
-  Rule: If its host sets an age, the letter of a failure that can pass is put back by itself once its last failure is that old, again and again until its event is handled or its message taken; the letter of a bug never is
+  Rule: If its platform sets an age, the letter of a failure that can pass is put back by itself once its last failure is that old, again and again until its event is handled or its message taken; the letter of a bug never is
 
     A quiet stream then mends without an operator; an alarm whose target was
     away is not left to one. The letter takes the ordinary way back, as when
-    an operator replays it. It is off unless the host sets an age, for after a
+    an operator replays it. It is off unless the platform sets an age, for after a
     long outage many letters come back together.
 
   @handler_failure
   @C-1547
-  Scenario Outline: A letter is put back by itself once it is as old as its host allows, unless a bug left it
-    Given a projector "OrderSummary" of aggregate "order", its host having failures that can pass put back after an hour
+  Scenario Outline: A letter is put back by itself once it is as old as its platform allows, unless a bug left it
+    Given a projector "OrderSummary" of aggregate "order", its platform having failures that can pass put back after an hour
     And "OrderSummary" <failure> on the OrderPlaced event of order "order-1", which left a letter, and can handle it now
     When an hour has passed since that failure, and order "order-1" records nothing more
     Then <outcome>

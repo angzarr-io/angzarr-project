@@ -177,7 +177,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And the watch has sent no condition first, then unwritable
 
   @BUS-RUN-002
-  Rule: When its host stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, unless a broker brings its events again, for the next start to go on with
+  Rule: When its platform stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, unless a broker brings its events again, for the next start to go on with
 
     A stop must end on time, however many streams are left, and must not
     leave work that nobody knows of. Work cut off is an interruption, not a
@@ -187,10 +187,10 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @C-1504
   Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
     Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of fifty thousand others waiting their turn
-    When its host asks it to stop <time>
+    When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds, what it saves included
-    And the host is told, for each order left, from which event, with a warning, and no letter is written and no alert is raised
+    And the platform is told, for each order left, from which event, with a warning, and no letter is written and no alert is raised
     When the runtime starts again
     Then "OrderSummary" is handed the events that were left, those cut off among them, each order's in sequence, with no later event needed
     And it is not handed again an event it had handled
@@ -230,9 +230,9 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then "OrderSummary" is handed the event of order "order-1" and the event of order "order-2", and nothing is warned
 
   @BUS-RUN-005
-  Rule: If its host wants it, an event or a stream's deletion is recorded together with a note that each handler still has to look at the stream, so that a crash too leaves nothing behind
+  Rule: If its platform wants it, an event or a stream's deletion is recorded together with a note that each handler still has to look at the stream, so that a crash too leaves nothing behind
 
-    It is off unless the host turns it on, in process as over a connection or
+    It is off unless the platform turns it on, in process as over a connection or
     towards a broker, for it adds to every write. A handler that a broker
     feeds needs no such note: C-1532. A deleted stream has no next event that
     would bring its handlers back.
@@ -240,7 +240,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1541
   Scenario Outline: A crash leaves nothing behind when each event is noted as it is recorded
-    Given <listener>, and the host has unfinished streams noted at every write
+    Given <listener>, and the platform has unfinished streams noted at every write
     And order "order-1" recorded OrderPlaced, and the runtime crashed before passing it on
     When the runtime starts again
     Then <outcome>, once, with no later event needed
@@ -255,7 +255,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1542
   Scenario: A handler in another process is given what it missed when each event is noted as it is recorded
-    Given a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime that holds "order", and the host has unfinished streams noted at every write
+    Given a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime that holds "order", and the platform has unfinished streams noted at every write
     And order "order-1" recorded OrderPlaced and OrderConfirmed while "OrderArchive" was away
     When "OrderArchive" connects again
     Then it projects OrderPlaced and OrderConfirmed, in that order, with no later event needed
@@ -263,7 +263,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1543
   Scenario: An event that has its letter is not tried again because of a crash
-    Given a projector "OrderSummary" of aggregate "order", and the host has unfinished streams noted at every write
+    Given a projector "OrderSummary" of aggregate "order", and the platform has unfinished streams noted at every write
     And "OrderSummary" failed on the OrderPlaced event of order "order-1", its letter kept, and the runtime crashed
     When the runtime starts again
     Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
@@ -271,7 +271,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1545
   Scenario Outline: An event recorded while the handler works is not left behind by a crash
-    Given a projector "OrderSummary" of aggregate "order", <where>, and the host has unfinished streams noted at every write
+    Given a projector "OrderSummary" of aggregate "order", <where>, and the platform has unfinished streams noted at every write
     And "OrderSummary" was handling the OrderPlaced event of order "order-1" when that order recorded OrderConfirmed
     When "OrderSummary" has handled OrderPlaced, and the runtime that holds "order" crashes before OrderConfirmed is handed on, and starts again
     Then "OrderSummary" projects OrderConfirmed, once, with no later event needed
@@ -285,7 +285,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @C-1548
   Scenario: A crash just after a stream was deleted leaves no handler untold when each event is noted as it is recorded
     # Proposed.
-    Given a projector "OrderSummary" of aggregate "order", and the host has unfinished streams noted at every write
+    Given a projector "OrderSummary" of aggregate "order", and the platform has unfinished streams noted at every write
     And order "order-1" was deleted, and the runtime crashed before telling "OrderSummary"
     When the runtime starts again
     Then "OrderSummary" is told, once, that order "order-1" was deleted
