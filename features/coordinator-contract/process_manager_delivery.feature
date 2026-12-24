@@ -34,7 +34,7 @@ Feature: What a policy, a reactor and a process manager follow, and what a proce
     Its memory is a record like any other, and what has happened cannot be
     refused. Events of different aggregates come in no fixed order, so the
     one that comes first may not be the one its author expected; passing it
-    over would lose it.
+    over would lose it. A flow that is over takes none (HANDLER-END-001).
 
   @process_manager @pm_output
   @C-1077

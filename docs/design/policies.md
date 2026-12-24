@@ -266,20 +266,16 @@ answers it with outputs (decision 14.140).
     own failures: its reaction's fatal error, a retryable one still failing
     at the time limit its host set, its malformed output, an answer a check of §2
     refuses, a trigger that does not decode, and its refusal callback's
-    failure. It has two values (decision 14.197). PARK, the default,
-    dead-letters, alerts and parks the trigger's stream in the policy's
+    failure: the coordinator dead-letters, alerts and parks the trigger's stream in the policy's
     position store, its later events waiting while the policy's other
     streams flow, until the letter is replayed or deleted, when the stream
-    is caught up from its position; HALT dead-letters, alerts and stops
-    the whole policy until every letter holding it is cleared; PARK halts it
-    while more streams are parked than the park bound (100 by default;
-    decision 14.176; [bus-interface.md](bus-interface.md) §6;
+    is caught up from its position ([bus-interface.md](bus-interface.md) §6;
     [event-receivers.md](event-receivers.md) §5). Nothing moves past an
     event by itself: it waits until it is handled or a person moves past
     it.
   - A HandleRefusal that fails (an error status), or whose answer fails
     a check of §2, is a policy bug, alerted; the trigger follows the
-    failure setting, at the position it finds (§5): under PARK the
+    failure setting, at the position it finds (§5): the
     trigger's stream (RefusedCommand.trigger's cover) is parked there,
     whatever the letter's key (decision 14.168).
   - What is dead-lettered then is what is unfinished (decision 14.204).
@@ -323,9 +319,9 @@ with it:
 ```
 
 **What a crash, or a message still waiting, costs, sent directly.** A crash
-between a delivery and the write runs the policy again for the event, and so
-does every retry of a message not taken, for as long as it waits: nothing is
-written meanwhile. Its messages carry the same ids (derived from the event,
+between a delivery and the write runs the policy again for the event. A message
+that is only waiting is sent again as it is, and the policy is not asked
+(BUS-ORDER-002), unless what it decided on has changed. Its messages carry the same ids (derived from the event,
 the policy and the index), so what was already delivered is answered
 DUPLICATE. Three things can be left standing, all accepted and documented, and
 all removed by a message outbox:
@@ -335,7 +331,7 @@ all removed by a message outbox:
   what the second answer adds stands beside it. A policy's React and
   HandleRefusal should answer the same for the same input;
 - a command was refused, its compensation delivered, and the crash came before
-  the write, or another message of the event still waits. The command is sent
+  the write. The command is sent
   again, and a target that has changed meanwhile may now accept it: the
   command and its compensation both stand;
 - the same, where the command stated the sequence it expected and the target

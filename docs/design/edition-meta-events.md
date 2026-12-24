@@ -60,12 +60,6 @@ edition created should be an error").
   (HANDLER-FORK-001). An
   event handler that works in an edition needs every stream it reaches forked
   first.
-- A process manager's step for a trigger in X whose instance stream is not
-  forked in X is refused the same, before business code runs, and held: tried
-  again with backoff until the stream is forked, or until a time limit its
-  host set, when the trigger is dead-lettered with this key under the process
-  manager's failure setting (decisions 14.152 and 14.195;
-  [process-managers.md](process-managers.md) §3).
 - The same rule refuses an input in an edition that was never created:
   no stream of it holds an `EditionCreated`.
 
@@ -175,13 +169,9 @@ meta-events included): the component's fatal-bug path, as
 `ANGZARR_REASON_UNDECLARED_EVENT`'s (reason-keys.md §10.78), nothing of
 the answer recorded or sent.
 
-A process manager that ends its root is answered for each later trigger
-of that correlation as any input to an ended stream: refused
-`ANGZARR_REASON_EDITION_ENDED` before business code, the trigger
-dead-lettered as rejected_events with that reason, and its failure
-setting (on_handler_failure) then applies, PARK by default
-(process-managers.md §3 and §6; decision 14.177, a
-consequence).
+A process manager that ends its root is handed no later trigger of that
+correlation: each is logged under `ANGZARR_REASON_EDITION_ENDED` and passed
+over (C-1339).
 
 How business code builds the terminal meta-event (the owner's ruling,
 decision 14.177): `EditionEnded` is empty, so the

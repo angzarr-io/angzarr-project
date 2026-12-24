@@ -902,13 +902,8 @@ cause, the component and its index, counted with the answer's other outputs
 trigger's edition and correlation, so an erasure request's id follows the
 chain (decision 14.174 Q-H). A purge that reaches an already purged root
 writes nothing (§7). The code that processes it compiles only with the `purge`
-feature: in the plain build its processing is disabled, and the TARGET refuses
-it FAILED_PRECONDITION `ANGZARR_REASON_PURGE_NOT_ENABLED`, removing nothing:
-the sender's error, never retried. The sender's coordinator takes that answer
-as a destination rejecting an output as the sender's own (policies.md §4): the
-trigger is dead-lettered at the sender and alerted, and the sender's failure
-setting applies at its position (on_handler_failure), so the letter can be
-replayed once the application is built with purge.
+feature: in the plain build the sender's coordinator does not send it, logs it
+under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
 
 How it travels and is run (the owner's ruling, decision 14.174):
 
@@ -925,8 +920,7 @@ How it travels and is run (the owner's ruling, decision 14.174):
   by its full type name and handles it itself, never dispatching it to
   business code: the same rule as an aggregate's EditionEnded (decision
   14.177; edition-meta-events.md §4.1). It deduplicates on the
-  command_id as any input; finds a spent root done, writing nothing; in
-  the plain build refuses `ANGZARR_REASON_PURGE_NOT_ENABLED`, as above;
+  command_id as any input; finds a spent root done, writing nothing;
   otherwise runs the purge (§7), one write whose StreamClosed holds the input's
   meta (its CommandCause, whose produced provenance names the trigger).
   That write answers the request, so a purge of the sender's own trigger's

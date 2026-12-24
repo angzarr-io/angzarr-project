@@ -116,22 +116,23 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1166
   Scenario Outline: A message its target cannot take now is sent again until it is answered
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs <composition>, that answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
+    Given <handler> of "order", its outputs <composition>, answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
     And <target>
     When order "order-1" records OrderPlaced
     Then the <message> is sent again under the same id, after delays that grow to at most two minutes, an alert raised at every try that fails once the few quick ones are spent, and nothing is dead-lettered
-    And "OrderToInventory" reports degraded and not undelivered, and neither its business code nor its refusal callback is asked meanwhile
-    And its position <position> the OrderPlaced event meanwhile, and when order "order-2" records OrderShipped, "shipping" handles the command that answers it
-    And once <mended>, "inventory" "inv-7" records it once, "OrderToInventory"'s position is past the OrderPlaced event, and it reports no condition
+    And the handler reports degraded and not undelivered, and its business code is asked nothing meanwhile, neither for a verdict nor through its refusal callback
+    And the handler's position <position> the OrderPlaced event meanwhile, and when order "order-2" records OrderShipped, "shipping" handles the command that answers it
+    And once <mended>, "inventory" "inv-7" records it once, the handler's position is past the OrderPlaced event, and it reports no condition
 
     Examples:
-      | message                     | composition                   | position        | target                                                                                   | mended             |
-      | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                         | it is reached      |
-      | RecordStockHoldRequest fact | sent through a message outbox | is already past | "inventory"'s business process cannot be reached                                         | it is reached      |
-      | ReserveStock command        | sent directly                 | does not pass   | the "inventory" component's inbox stays full                                             | it has room        |
-      | ReserveStock command        | sent directly                 | does not pass   | the "inventory" component stays stopped                                                  | it is started      |
-      | ReserveStock command        | sent directly                 | does not pass   | every write of the ReserveStock command loses its race until the race re-run cap         | a write lands      |
-      | ReserveStock command        | sent directly                 | does not pass   | order "order-1" records in edition "what-if", in which "inventory" "inv-7" is not forked | it is forked there |
+      | handler                                              | message                     | composition                   | position        | target                                                                                   | mended             |
+      | the policy "OrderToInventory"                        | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                         | it is reached      |
+      | the reactor "ShipmentBooker"                         | ReserveStock command        | sent directly                 | does not pass   | "inventory"'s business process cannot be reached                                         | it is reached      |
+      | the policy "OrderToInventory"                        | RecordStockHoldRequest fact | sent through a message outbox | is already past | "inventory"'s business process cannot be reached                                         | it is reached      |
+      | the policy "OrderToInventory"                        | ReserveStock command        | sent directly                 | does not pass   | the "inventory" component's inbox stays full                                             | it has room        |
+      | the policy "OrderToInventory"                        | ReserveStock command        | sent directly                 | does not pass   | the "inventory" component stays stopped                                                  | it is started      |
+      | the policy "OrderToInventory"                        | ReserveStock command        | sent directly                 | does not pass   | every write of the ReserveStock command loses its race until the race re-run cap         | a write lands      |
+      | the policy "OrderToInventory"                        | ReserveStock command        | sent directly                 | does not pass   | order "order-1" records in edition "what-if", in which "inventory" "inv-7" is not forked | it is forked there |
 
   @handler_failure
   @C-1165

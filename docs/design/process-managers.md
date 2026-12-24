@@ -98,8 +98,10 @@ earlier one told. No root is started for it. A root that was handed the stream's
 events but decided nothing holds no trace of them (inputs are never
 stored) and is not told: it holds nothing derived from the stream. Each
 delivery is a call and a write of its own, in the lookup's
-order; the PM's position moves past the tombstone in the write of the
-last, or with no call when the lookup finds none. A delivery handed
+order; one that fails keeps no other root from being handed it, and the
+tombstone is dead-lettered only when every root was handed it (C-1710). The
+PM's position moves past the tombstone in the write of the last, or with no
+call when the lookup finds none. A delivery handed
 again after its root's write is answered DUPLICATE by the root's stream
 holding an event caused by the tombstone; one that decided nothing is
 decided again, as any zero-event decision. Each delivery's outputs take
@@ -114,14 +116,16 @@ as every output does (§2).
 
 **An EditionEnded** reaches a PM by the same store lookup (decision
 14.174 Q-I): the roots holding an event caused by an event of the ended
-stream, in its edition, main included (edition-meta-events.md §4.1),
+stream, in its edition, main included (edition-meta-events.md §4.1), an event
+a fork of the root reads from its parent counted (C-1337),
 each handed the EditionEnded once, no root started,
 with the same DUPLICATE, position and output-id rules as the tombstone's.
 
 **A root that has ended** (§3) takes nothing more. One the lookup finds is
 logged and skipped, not dead-lettered and parking nothing, the other
 roots handed theirs (decision 14.191): the process manager ended it, so
-there is no one left to tell. The same holds of an EditionEnded.
+there is no one left to tell. The same holds of an EditionEnded, and of a root
+that was purged.
 
 **A meta-event the lookup could not see.** When a PM writes an event
 whose cause is an event of a purged (spent) or an ended stream (for a
@@ -268,8 +272,8 @@ handed to the event handlers of the PM's stream as any EditionEnded.
 Every later trigger of that correlation is then refused
 FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED before business code,
 and nothing is appended or sent: the trigger is logged and passed over
-(C-1339). The PM has said that it is done with that correlation, so nothing is
-dead-lettered and nothing waits.
+(C-1339), and so for a root that was purged. The PM is done with that
+correlation, so nothing is dead-lettered and nothing waits.
 
 ## 4. Starting an instance
 
@@ -338,19 +342,15 @@ through a message outbox, the RefusedCommand it wrapped as rejected_refusal, a
 replay recording it again, the instance's stream loaded afresh (decision
 14.151).
 
-What follows is its failure setting's, the one every event handler has
-(on_handler_failure; decision 14.163; [event-receivers.md](event-receivers.md)
-§3 and §5; decision 14.197): PARK, the default, parks the trigger's stream in
+What follows is every event handler's ([event-receivers.md](event-receivers.md)
+§3 and §5): the letter parks the trigger's stream in
 its position store, its other streams flowing, and the stream's later events
 wait until the letter is replayed or deleted, when the stream is caught up
-from its position; HALT stops the whole PM until every letter holding it is
-cleared; PARK halts it while more streams are parked than the park bound
-(decision 14.176). A refusal's failure parks the stream of the event that
-caused the refused command, at the position it finds. The setting governs only
-the PM's own failures. A command or fact it sent that its destination has not
+from its position. A refusal's failure parks the stream of the event that
+caused the refused command, at the position it finds. A command or fact it sent that its destination has not
 taken, for a cause that may pass, is the destination's failure: it is sent
 again for as long as the host lets it, and at a time limit it is dead-lettered
-and the PM reports UNDELIVERED for the letter, whatever its setting
+and the PM reports UNDELIVERED for the letter
 ([policies.md](policies.md) §4 and §5;
 [command-handling.md](command-handling.md) §3).
 

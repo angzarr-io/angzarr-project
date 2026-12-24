@@ -12,7 +12,8 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
     It has copies of its own to erase, and the events that it missed no
     longer exist. A flow's events are a record too. A wipe waits for no
     handler; who has heard of it is learned from a call that waits for them
-    (BUS-CALL-001).
+    (BUS-CALL-001). What angzarr keeps in another store than the
+    stream's goes when the handler is told.
 
   @meta_events
   @C-1317
@@ -131,23 +132,46 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
 
   @editions @meta_events
   @C-1337
-  Scenario: Every flow that recorded an event because of an ended stream is told of the end
+  Scenario Outline: Every flow that holds an event because of an ended stream is told of the end
     Given a process manager "Seating" that handles "player" events
-    And two flows of "Seating" each recorded an event caused by an event of "player" "p-1"
+    And two flows of "Seating" each recorded on the main timeline an event caused by an event of "player" "p-1"
+    And <since>
     And a third flow of "Seating" was handed an event of "player" "p-1" and decided nothing
-    When an operator ends "player" "p-1" on the main timeline
-    Then each of the two flows is handed the EditionEnded of "player" "p-1" once
+    When an operator ends "player" "p-1" <where>
+    Then each of the two flows is handed the EditionEnded of "player" "p-1" once, <where>
     And the third flow is not handed it
     And no flow of "Seating" is begun for it
 
+    Examples:
+      | since                                                                                                     | where                |
+      | nothing is forked                                                                                         | on the main timeline |
+      | "player" "p-1" and the two flows were then forked into edition "what-if", where no flow recorded anything | in edition "what-if" |
+
+  @editions @meta_events
+  @C-1710
+  Scenario: A flow that fails on the end of a stream keeps no other flow from being told
+    Given three flows of the process manager "Seating" each recorded an event caused by an event of "player" "p-1"
+    And the business code of "Seating" fails INTERNAL on the end for the second of them alone
+    When "player" "p-1" is ended by a call that waits for "Seating"
+    Then the first and the third flow each record once what "Seating" decides on the EditionEnded
+    And the caller is given the results of those two and the error of the second
+    And the EditionEnded is dead-lettered for "Seating", and an alert is raised
+    And once a person has "Seating" skip it, its position on "player" "p-1" passes it, and no flow is handed it again
+
   @editions
   @C-1339
-  Scenario: A late event for a flow that has ended is logged and passed over
+  Scenario Outline: A late event for a flow that is over is logged and passed over
     Given a process manager "Seating"
-    And "Seating" ended its flow for correlation "c-1" by deciding an EditionEnded last
+    And <over>
     When "player" "p-1" records an event of correlation "c-1" and then one of correlation "c-2"
-    Then "Seating"'s business code is not called for the first, which is logged with reason ANGZARR_REASON_EDITION_ENDED, and nothing is appended to the flow for correlation "c-1"
+    Then "Seating"'s business code is not called for the first, which is logged with reason <reason>, and nothing is appended to the flow for correlation "c-1"
+    And no message of "Seating" is sent for the first
     And nothing is dead-lettered, and "Seating" is handed the second
+
+    Examples:
+      | over                                                                                   | reason                       |
+      | "Seating" ended its flow for correlation "c-1" by deciding an EditionEnded last        | ANGZARR_REASON_EDITION_ENDED |
+      | an operator wiped the flow of "Seating" for correlation "c-1"                          | ANGZARR_REASON_STREAM_PURGED |
 
   @HANDLER-SHRED-001
   Rule: When a person's data is shredded, every handler of a stream that held it is given an event that says so, like any other event; what angzarr keeps for a handler loses only its encrypted values

@@ -44,6 +44,18 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | "Heron" | "ShipmentBooker" made it with "Swift", which shipping recorded, and crashed before its position moved; it was moved outside since | "Swift"  |
 
   @reactor_delivery
+  @C-1709
+  Scenario: Of several messages that an effect owed, those that a crash left unsent are recorded by the answer that it is done
+    # A message is known by its place in the answer, so the same messages
+    # in the same order are recognised.
+    Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "ShipmentBooked", its outputs sent directly
+    And "inventory" "inv-7" handled "ReserveStock", and "ShipmentBooker" crashed before "ShipmentBooked" was sent
+    When the order's "OrderPlaced" is delivered to "ShipmentBooker" again, and it answers SKIP, carrying the same two messages in the same order
+    Then no carrier booking is made
+    And "inventory" "inv-7" holds what it recorded for "ReserveStock" once, and shipping holds "ShipmentBooked" once
+    And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
+
+  @reactor_delivery
   @C-1291
   Scenario Outline: Without a usable verdict the effect is not run
     Given "ShipmentBooker" keeps an entry for each order
@@ -151,7 +163,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     # A refusal's answer and a replay's move no position, so only the entry
     # itself can tell that another answer landed first.
     Given "ShipmentBooker" keeps an entry for each order: the carriers it has booked for it
-    And "ShipmentBooker" was handed <input> with its entry for the order naming carrier "Swift"
+    And "ShipmentBooker", its outputs sent through a message outbox, was handed <input> with its entry for the order naming carrier "Swift"
     And that entry was replaced by one naming carrier "Heron" before it answered
     When "ShipmentBooker" answers with an entry of its own
     Then nothing of that answer is stored or sent

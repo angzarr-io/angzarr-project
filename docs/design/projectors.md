@@ -63,8 +63,8 @@ BUS-CALL-001).
 
 **An alias** is one saved record: a name, and the projector it stands for. It
 counts for lookups and for callers that wait. A person moves it, with one
-management call that first says on how many streams the new projector is behind
-the one the alias stands for. Aliases are for projectors only: a handler that
+management call, having first asked on how many streams the new projector is
+behind. Aliases are for projectors only: a handler that
 sends, under a new name, would send everything again under new ids.
 
 ## 6. Failures

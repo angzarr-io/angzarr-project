@@ -98,6 +98,8 @@ Feature: Projectors - what they keep, what they publish, and how they are read
       | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" is suspended on it                                           | it cannot be loaded, "OrderSummary" being suspended on it, and not that it does not exist      |
       | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" is stuck on its event at sequence 2                          | it cannot be loaded, "OrderSummary" being stuck on it, and not that it does not exist          |
       | 0192a6b0-0000-7000-8000-000000000079 | the event store cannot be reached                                           | it cannot be loaded, the event store being away, and not that it does not exist                |
+      | 0192a6b0-0000-7000-8000-000000000070 | it was wiped, and "OrderSummary" was told                                   | it was wiped, and not that it does not exist                                                   |
+      | 0192a6b0-0000-7000-8000-000000000070 | all its events are older than the start time the host gave "OrderSummary"   | "OrderSummary" follows nothing of it, its events being older than its start time               |
 
   @HANDLER-NAME-001
   Rule: A corrected projector is filled under a new name beside the old one; a person, told first whether it has caught up, moves the alias, and all readers move together while everything runs
@@ -124,9 +126,9 @@ Feature: Projectors - what they keep, what they publish, and how they are read
   @alias
   @C-1705
   Scenario Outline: Before moving an alias, a person is told how far the new projector is behind, and decides
-    Given the alias "orders" stands for "OrderSummary", which has handled every event of three orders
+    Given the alias "orders" stands for "OrderSummary", and three orders hold events
     And "OrderSummary2" <progress>
-    When a person asks how far "OrderSummary2" is behind the projector that "orders" stands for
+    When a person asks how far "OrderSummary2" is behind
     Then the person is told that it is behind on <behind>
     And "orders" stands for "OrderSummary" until the person moves it, which is refused in neither case
 

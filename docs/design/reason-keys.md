@@ -1124,14 +1124,10 @@ ANGZARR_REASON_EDITION_ENDED ([command-handling.md](command-handling.md)
 
 A purge meta-event (`io.angzarr.v1.StreamClosed`) a component
 (`component`, a policy, a process manager or a reactor) sent to a stream
-(`stream`), received in a build without the `purge` feature, whose
+(`stream`), in a build without the `purge` feature, whose
 purge processing is disabled ([bus-interface.md](bus-interface.md)
-§7.1; decision 14.174): the target removes nothing. FAILED_PRECONDITION, the sender's
-error, never retried: the build is what must change, not the call. The sender's coordinator takes it as a destination rejecting an
-output as the sender's own ([policies.md](policies.md) §5): the entry is
-dead-lettered at the sender and alerted, and the sender's failure
-setting applies at its position (on_handler_failure), so the letter can
-be replayed once the application is built with purge.
+§7.1; decision 14.174). The sender's coordinator does not send it, and logs
+it under this key; nothing waits and nothing is dead-lettered (C-1349).
 
 ### 10.81 `ANGZARR_REASON_REACTOR_STATE_UNSET`
 

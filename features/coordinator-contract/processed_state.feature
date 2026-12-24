@@ -101,17 +101,12 @@ Feature: Processed state, and a purge that erases its stream and spends its root
   # ---------------------------------------------------------------
 
   @C-1349
-  Scenario: In the build without purge, a purge meta-event a handler sends removes nothing and is dead-lettered at the sender
-    # Decision 14.174: purge is a meta-event whose processing is disabled
-    # in the build without purge; the target refuses it as its sender's
-    # error, never retried (decision 14.191), and the sender
-    # keeps it as a letter to replay once the application is built with
-    # purge.
+  Scenario: In the build without purge, a wipe that a handler sends is logged and not sent
     Given the application is built without purge
-    And a policy "CustomerErasure", its outputs sent directly, that answers an order's "ErasureRequested" by sending customer "cust-1" the purge meta-event
+    And a policy "CustomerErasure", which declares that it sends wipes, answers an order's "ErasureRequested" by sending customer "cust-1" the purge meta-event
     When order "order-1" records "ErasureRequested"
-    Then customer "cust-1" refuses the purge meta-event with reason ANGZARR_REASON_PURGE_NOT_ENABLED, and keeps every event
-    And "CustomerErasure" dead-letters it, an alert is raised, and its position does not pass the "ErasureRequested" event
+    Then customer "cust-1" is sent nothing and keeps every event, and the log says that this build does not process purges
+    And nothing is dead-lettered, and the position of "CustomerErasure" passes the "ErasureRequested" event
 
   @C-1442
   Scenario Outline: A purge erases what the stream's events caused and is not yet sent

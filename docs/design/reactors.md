@@ -91,15 +91,17 @@ redelivery is handed the state as it was before the trigger. Sent directly,
 what the interrupted step delivered is answered DUPLICATE when the verdict or
 the effect answers it again; answers that differ the second time are §4's.
 
-**Sent directly, the same follows from a message not taken**, with no crash:
-the effect has run, nothing is written, and at every retry the verdict is
-asked again. If it truthfully says SKIP and answers less than the applied
-effect owed, the rest, outputs and state, is lost and nothing reports it. So a
-reactor sending directly must answer from its verdict everything the applied
-effect owed (§3), or its host composes a message outbox
-([bus-interface.md](bus-interface.md) §5). One declared idempotent runs its
-outside effect again at every retry, up to every 120 seconds, for as long as
-the message waits.
+So a reactor that finds its effect done must answer everything the effect owed,
+the same messages in the same order: what it leaves out, outputs and state, is
+lost and nothing reports it. An outbox does not lift that duty, since it saves
+the messages only after the effect. A message its destination has not taken is
+sent again without asking the reactor, for a verdict or an effect
+(BUS-ORDER-002, C-1166).
+
+**An effect that is only slow** may run twice with no crash: a call that
+outlasts the host's time limit is given up, and the retry may ask for a verdict
+before the first effect shows outside. Give the effect a shorter limit of its
+own, and pass the key.
 
 **The key.** `ReactorTrigger.keys` holds the trigger's one stable key: UUIDv5
 of the reaction-id name of the event
@@ -398,13 +400,10 @@ verdicted first.
 A reactor's failures are an event handler's (event-receivers.md §3;
 [bus-interface.md](bus-interface.md) §6): its Verdict's, its React's, its
 HandleRefusal's and its answer's checks, classed by status, retried under its
-retry policy, for as long as the host lets it, and then handled by
-on_handler_failure: PARK, the default, parks the trigger's stream; HALT stops
-the reactor. A trigger that does not decode is such a failure too (decision
+retry policy, for as long as the host lets it, and then dead-lettered, the
+trigger's stream parked. A trigger that does not decode is such a failure too (decision
 14.197). A message its destination has not taken is sent again, as a policy's
-(policies.md §4 and §5); that waits holding the event, sent directly, so the
-effect is verdicted again before each new attempt, and what its verdict does
-not answer again is lost (§2).
+(policies.md §4 and §5), and the reactor is not asked meanwhile.
 
 **Its letters can be replayed** (decision 14.190), a refusal's included,
 by [event-receivers.md](event-receivers.md) §4. The verdict is asked first, as
