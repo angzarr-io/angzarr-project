@@ -1,93 +1,24 @@
-Feature: Wire versioning - a package per break, a stamp per store
-  Every wire break is a new proto package; each old package is kept frozen
-  and compiled in (14.113, docs/design/wire-versioning.md). A store records
-  the package version that wrote each row and the newest it has seen: a
-  reader decodes a row as the package it names and maps it to the current
-  shape; every write is current. A store written before the stamp existed
-  is told by the shape of its rows, once. A store of a version this build
-  does not know is refused, untouched.
-
-  Background:
-    Given a store the build opens
+Feature: Wire versioning - a package per break, and a store that another release wrote
+  Every wire break is a new proto package; each released package is kept
+  frozen and compiled in (14.113, docs/design/wire-versioning.md). A store
+  notes the package that wrote each row and the newest it has seen, so a later
+  release can read it. How a store is opened that this release did not write,
+  and what follows when another release changes it meanwhile.
 
   @wire-versioning
   @C-0883
   Scenario: A new store is stamped with the build's package
+    Given a store the build opens for the first time
     When the store is opened
     Then the store's stamp is oldest "io.angzarr.v1" and newest "io.angzarr.v1"
 
   @wire-versioning
   @C-0884
   Scenario: A stamped store's version reads back without migrating it
-    Given the store was written by "io.angzarr.v1"
+    Given a store written by "io.angzarr.v1"
     When the stamp is read at its path before any open
     Then the stamp is oldest "io.angzarr.v1" and newest "io.angzarr.v1"
     And the store is as it was
-
-  @wire-versioning
-  @C-0885
-  Scenario: An unstamped legacy store is detected by the shape of its rows
-    Given an unstamped store whose pages and snapshot are in the "io.angzarr.v0" shape
-    When the store is opened
-    Then the store's stamp is oldest "io.angzarr.v0" and newest "io.angzarr.v0"
-    And every row is marked "io.angzarr.v0"
-    And a backup of the store as it was exists beside it
-
-  @wire-versioning
-  @C-0886
-  Scenario: A legacy store reads in the current shape
-    Given an unstamped store whose pages and snapshot are in the "io.angzarr.v0" shape
-    When the store is opened
-    Then each page reads as a current page with the same sequence, event, cause, correlation, recorded time and rules version
-    And a page produced by a fact reads with a fact cause carrying the fact's origin
-    And the snapshot reads as a current snapshot with the same sequence, state and rules version
-
-  @wire-versioning
-  @C-0887
-  Scenario: A legacy store written to holds both versions and writes the current one
-    Given an unstamped store whose pages and snapshot are in the "io.angzarr.v0" shape
-    When the store is opened and an event is appended
-    Then the appended row is marked "io.angzarr.v1"
-    And the store's stamp is oldest "io.angzarr.v0" and newest "io.angzarr.v1"
-    And the legacy rows are byte for byte as they were
-
-  @wire-versioning
-  @C-0888
-  Scenario: Detection runs once
-    Given an unstamped store whose pages and snapshot are in the "io.angzarr.v0" shape
-    And the store was opened once
-    When the store is opened again
-    Then no row is classified again
-
-  @wire-versioning
-  @C-0889
-  Scenario Outline: A store that fits no known shape is refused, untouched
-    Given an unstamped store with <fault>
-    When the store is opened
-    Then the open is refused "angzarr-ports-store-wire-unrecognised"
-    And the store is as it was, with no stamp
-
-    Examples:
-      | fault                                                         |
-      | a page that is neither the v0 nor the v1 shape                |
-      | a page whose sequence is not its row's sequence               |
-      | a v0 page after a v1 page in one stream                       |
-
-  @wire-versioning
-  @C-0890
-  Scenario: A store of a newer wire version is refused, untouched
-    Given the store was written by a build whose newest package is "io.angzarr.v2"
-    When the store is opened by a build whose newest package is "io.angzarr.v1"
-    Then the open is refused "angzarr-ports-store-wire-newer-than-build"
-    And the store is as it was
-
-  @wire-versioning
-  @C-0891
-  Scenario: A legacy store with pending transient rows is refused until they are cleared
-    Given an unstamped store in the "io.angzarr.v0" shape with 2 outbox entries and 1 dead letter
-    When the store is opened
-    Then the open is refused "angzarr-ports-store-wire-legacy-transient"
-    And the refusal counts 2 outbox entries and 1 dead letter
 
   @wire-versioning
   @C-0892
@@ -103,3 +34,113 @@ Feature: Wire versioning - a package per break, a stamp per store
     When a branch renumbers a field of "io.angzarr.v1" in place
     Then the proto breaking gate fails against the baseline, with no exception
     And a branch that instead creates "io.angzarr.v2" and freezes "io.angzarr.v1" passes
+
+  @STORE-OPEN-001
+  Rule: A store written by an earlier release, and noting its format, is brought up to date when it is opened, unless the platform keeps that for a step of its own, as angzarr's own program does on a shared database; everything in it can then be read, and its recorded events are not rewritten
+
+    From the first release on. Before it, a store from before a breaking change
+    is refused (C-1194), and no code is written to read what an unreleased build
+    wrote. An earlier release may still have the store open, and an operator
+    must stop it first where many share one. This is about the form angzarr
+    itself writes; the application's own old types are AGG-STATE-001's.
+
+  @wire-versioning
+  @C-0886
+  Scenario: Everything in a store of an earlier release can be read
+    Given a store written by an earlier release, noting its format, that holds order "order-1", the position of the projector "OrderSummary" on it, and a letter of "OrderSummary"
+    When this release opens it
+    Then each event of order "order-1" reads in the present format, with the sequence, content, cause, correlation, time and version it was recorded with
+    And "OrderSummary" is handed no event that it had handled, and its letter is listed as before
+
+  @wire-versioning
+  @C-0887
+  Scenario: Events recorded by an earlier release are not rewritten
+    Given a store written by an earlier release, noting its format, that holds events of order "order-1"
+    When this release opens it, and a command records another event on order "order-1"
+    Then the events of the earlier release are stored byte for byte as they were
+    And the new event is stored in the present format
+
+  @wire-versioning
+  @C-1807
+  Scenario Outline: A platform may keep the update for a step of its own
+    Given a store written by an earlier release, noting its format
+    When <program> is started on it
+    Then <outcome>
+
+    Examples:
+      | program                                                                            | outcome                                                                                                                                |
+      | a program that embeds angzarr, its platform saying nothing about updates,          | the store is brought up to date, and the application runs                                                                              |
+      | a program that embeds angzarr, its platform keeping updates for a step of its own, | it does not start and says that an update is needed, the store is as it was, and after that step the application runs                  |
+      | angzarr's own program, the store being a shared database,                          | it does not start and says that an update is needed, the store is as it was, and after an operator ran the update the application runs |
+
+  @STORE-OPEN-002
+  Rule: A store that is damaged, newer than this release, or not in a form it knows is refused when it is opened and left as it was, and the application does not start, or stops if the store was away and proves so when it comes back; one that is only away or full keeps no application from starting
+
+    A guess would write over what it misread. What is away or full comes back,
+    and the application then goes on by itself. Opening does not search for
+    damage.
+
+  @wire-versioning
+  @C-1194
+  Scenario Outline: A store that cannot be used safely is refused, and left as it was
+    Given a store <fault>
+    When an application is started on it
+    Then it does not start, and its platform is told <why>
+    And the store is as it was
+
+    Examples:
+      | fault                                                                            | why                                                                             |
+      | that is found damaged as it is opened                                            | that the store is damaged                                                       |
+      | written by a newer release                                                       | angzarr-ports-store-wire-newer-than-build                                       |
+      | that notes no format                                                             | angzarr-ports-store-wire-unrecognised, and that an earlier release can note one |
+      | whose tables something other than angzarr has changed                            | angzarr-ports-store-wire-unrecognised                                           |
+      | of an earlier release, holding something that this release has no place for      | what that is                                                                    |
+      | of an earlier release, its platform wanting a backup first, which cannot be made | that the backup cannot be made                                                  |
+      | written before the first release, and before a breaking change                   | that it has to be moved by an export and an import, or begun afresh             |
+
+  @wire-versioning
+  @C-1808
+  Scenario Outline: A store that is only away or full keeps no application from starting
+    Given a store <trouble>
+    When an application is started on it
+    Then the application starts and is ready, and an alert is raised
+    And a command that records an event is answered UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
+    And once that has passed, the command is accepted when it is sent again, the application not having been restarted
+
+    Examples:
+      | trouble              |
+      | whose server is away |
+      | whose disk is full   |
+
+  @wire-versioning
+  @C-1809
+  Scenario Outline: A store that was away and proves unfit when it comes back stops the application
+    Given a store whose server <away>
+    When that server is back, and its store <fault>
+    Then the application stops, and its platform is told <why>
+    And the store is as it was
+
+    Examples:
+      | away                                  | fault                 | why                                       |
+      | was away when the application started | is of a newer release | angzarr-ports-store-wire-newer-than-build |
+      | was away when the application started | is found damaged      | that the store is damaged                 |
+      | went away while the application ran   | is of a newer release | angzarr-ports-store-wire-newer-than-build |
+
+  @STORE-FORMAT-001
+  Rule: A program writes to a store only while the store's format is the one that it found at opening; if another release has changed it, nothing is written, and the program stops and says that it must be restarted
+
+    An earlier release may still have the store open when a newer one updates
+    it, and would write its own form into it.
+
+  @wire-versioning
+  @C-1810
+  Scenario Outline: A program whose store another release has updated writes nothing more, and stops
+    Given an application running on a store, and a newer release that has since brought that store up to date
+    When <write>
+    Then nothing of it is saved
+    And the application stops, and its platform is told that it must be restarted
+
+    Examples:
+      | write                                                          |
+      | a client sends the application a command that records an event |
+      | a projector of the application has handled an event            |

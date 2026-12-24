@@ -117,18 +117,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then no dead letter is kept for that event
     And once the runtime has restarted, the event is handed again, with no later event needed
 
-  @C-1194
-  Scenario Outline: A store that refuses its open fails the start
-    Given a store that <refusal>
-    When a runtime is started on it
-    Then the start fails and the runtime never reports ready
-
-    Examples:
-      | refusal                                               |
-      | has migrations pending that the open does not run     |
-      | needs a backup before its open that cannot be created |
-      | is damaged                                            |
-
   @C-1195
   Scenario: A stuck handler never drains the runtime
     # One handler in trouble must not stop every command (decision 14.164).
