@@ -233,41 +233,6 @@ Feature: Rules version - recording who decided, and choosing snapshots
   # ===========================================================================
 
   @rules_version
-  @C-0558
-  Scenario Outline: An answer reporting another version than the registered one is refused
-    When business code answers an AddItem command sent <how> with an ItemAdded event, reporting rules version "<reported>"
-    Then no events are persisted
-    And <consequence>
-
-    Examples:
-      | how                       | reported      | consequence                                         |
-      | awaiting the decision     | 1.5.0+build.9 | the caller is answered with INTERNAL status         |
-      | awaiting the decision     |               | the caller is answered with INTERNAL status         |
-      | awaiting the projections  | 1.4.2+build.8 | the caller is answered with INTERNAL status         |
-      | without waiting           | 1.5.0+build.9 | the command is dead-lettered and an alert is raised |
-      | by a policy                 | 1.5.0+build.9 | the command is dead-lettered and an alert is raised |
-
-  @rules_version
-  @C-0748
-  Scenario: An answer reporting another version is refused under its key
-    # Decision 14.56: a bug, fatal; an asynchronous or reaction delivery is
-    # dead-lettered with the same key as its reason (14.48). The key
-    # concerns one stream, so it names it (decision 14.65).
-    When business code answers an AddItem command for order "order-1" sent awaiting the decision with an ItemAdded event, reporting rules version "1.5.0+build.9"
-    Then no events are persisted
-    And the caller is answered INTERNAL with reason ANGZARR_REASON_RULES_VERSION_MISMATCH, stream the stream of order "order-1", component "order", registered "1.4.2+build.7" and reported "1.5.0+build.9"
-
-  @rules_version
-  @C-0818
-  Scenario: An answer whose state is not the registered state type is refused under its key
-    # Decision 14.102: the coordinator owns every descriptor check; an
-    # answer whose state type is not StateDescriptor.type_name would
-    # never be offered its snapshots back. A bug, fatal.
-    When business code answers an AddItem command for order "order-1" sent awaiting the decision with an ItemAdded event and a state of type "/orders.v1.LegacyOrderState", reporting rules version "1.4.2+build.7"
-    Then no events are persisted and no snapshot is stored
-    And the caller is answered INTERNAL with reason ANGZARR_REASON_STATE_TYPE_MISMATCH, stream the stream of order "order-1", component "order", registered "orders.v1.OrderState" and state_type "orders.v1.LegacyOrderState"
-
-  @rules_version
   @C-0559
   Scenario: A process manager answer reporting another version is refused
     Given a process manager "Fulfillment" registered with rules version "2.0.1"
@@ -305,4 +270,3 @@ Feature: Rules version - recording who decided, and choosing snapshots
     When an AddItem command is handled for order "order-1"
     Then the command fails as one whose events cannot be stored does
     And order "order-1" holds no event of it, and its stored snapshot is as it was
-

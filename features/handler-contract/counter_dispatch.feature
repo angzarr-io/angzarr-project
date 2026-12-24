@@ -11,36 +11,12 @@ Feature: Counter aggregate dispatch
   every delivery well formed.
 
   @counter
-  @C-0693
-  Scenario Outline: Increasing a new counter records that many events
-    Given a new counter
-    When the operator increases the counter by <amount>
-    Then <amount> increases are recorded
-    And the answer's events are Increased payloads alone, with no sequence, cover or metadata
-
-    Examples:
-      | amount |
-      | 1      |
-      | 2      |
-      | 5      |
-
-  @counter
   @C-0694
   Scenario: A prior increase folds in before the next command
     Given a counter that has already recorded 1 increase
     When the operator increases the counter by 2
     Then 2 increases are recorded
     And the handler saw prior history, at next sequence 1
-
-  @counter
-  @C-0695
-  Scenario: Increasing by zero is refused with its typed refusal and records nothing
-    # IncreaseBy names its one refusal, ValueNotPositive
-    # (fixture/counter.proto); a refusal is an OK answer (decision 14.124).
-    Given a new counter
-    When the operator increases the counter by 0
-    Then the answer is refused, carrying the ValueNotPositive with n 0
-    And no events are recorded
 
   @counter
   @C-0696

@@ -36,13 +36,6 @@ Feature: Root fields - an input whose type names its stream lands on that stream
       | a RecordStockCount with bin "0192a6b0-0000-7000-8000-000000000070" | "0192a6b0-0000-7000-8000-000000000071" | Record | RecordStockCount | "0192a6b0-0000-7000-8000-000000000070" |
 
   @root_field
-  @C-1106
-  Scenario: An input addressed to the stream its root field names is handled as any input
-    When a client sends a ReserveStock with sku "SKU-42" to "inventory" root compute_root("inventory", "SKU-42") through Handle
-    Then business code is invoked with it
-    And the decision is recorded on that stream
-
-  @root_field
   @C-1107
   Scenario: A rooted command no caller waits for, sent to another stream, is dead-lettered
     When a client sends a ReserveStock with sku "SKU-42" to "inventory" root compute_root("inventory", "SKU-7") through HandleAsync

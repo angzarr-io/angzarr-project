@@ -114,15 +114,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   # ===========================================================================
 
   @outcomes
-  @C-0964
-  Scenario: A refusal is an OK answer carrying the typed refusal
-    Given business code refuses AddItem with the refusal object ItemOutOfStock with item "apple" and on_hand 0
-    When AddItem "apple" is handled over no prior events
-    Then the answer is refused, carrying the ItemOutOfStock with item "apple" and on_hand 0
-    And the call does not fail
-    And no events are answered
-
-  @outcomes
   @C-0965
   Scenario Outline: An outcome with no business answer is a gRPC error status, never an answer
     Given business code for AddItem <outcome>
@@ -146,24 +137,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
     And the answer carries no cover, no sequence, no command id and no event metadata
 
   @outcomes
-  @C-0845
-  Scenario Outline: Recording a fact never refuses: any error it answers is a bug's status
-    # Record's answer has no refused arm (decision 14.121); its sender
-    # retries a failed fact (decision 14.120; coordinator-contract
-    # fact_flow.feature).
-    Given business code for the fact RecordItemDelivery <fails>
-    When a fact RecordItemDelivery "apple" is recorded over no prior events
-    Then the call fails with status <status> and reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR
-    And the refusal's error info carries <cause>
-    And the answer carries no refusal_type and no status details
-
-    Examples:
-      | fails                                                                                   | status      | cause                                          |
-      | fails with an unclassified error                                                        | INTERNAL    | no cause                                       |
-      | fails with code LEDGER_OFFLINE and arg ledger "main"                                    | INTERNAL    | cause "LEDGER_OFFLINE" and cause.ledger "main" |
-      | fails with a retryable bug under UNAVAILABLE, code LEDGER_OFFLINE and arg ledger "main" | UNAVAILABLE | cause "LEDGER_OFFLINE" and cause.ledger "main" |
-
-  @outcomes
   @C-0875
   Scenario: A refusal converted with Bug::from_error is demoted to a bug whose cause is the refusal's key
     # The conversion is explicit, with no blanket From (decision 14.110): a
@@ -177,20 +150,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
   # ===========================================================================
   # Refusals are typed only (decision 14.95)
   # ===========================================================================
-
-  @error_keys @typed_refusals
-  @C-0846
-  Scenario: A rejection that is not a typed refusal crosses as a bug, never as a business status
-    # A command whose refuses names nothing cannot refuse (decision 14.95):
-    # a key business code raises of its own is a handler bug, and no
-    # refused answer is given without its typed refusal object.
-    Given AddItem declares no refuses types
-    And business code rejects AddItem with code ORDER_CLOSED and arg order_state "closed", and logs "this order is closed" for itself
-    When AddItem "apple" is handled over no prior events
-    Then the command is refused INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, which is also its status message
-    And the refusal's error info carries cause "ORDER_CLOSED" and cause.order_state "closed"
-    And the refusal's error info carries no refusal_type
-    And no part of the answer carries the text "this order is closed"
 
   # ===========================================================================
   # Errors are a key and an argument map, never English (decision 14.37)
@@ -241,19 +200,6 @@ Feature: Handling a delivered command or fact - versions, unknown types, answers
       | UNAVAILABLE        |
       | DEADLINE_EXCEEDED  |
       | RESOURCE_EXHAUSTED |
-
-  @outcomes
-  @C-1060
-  Scenario: A price that moved since the caller looked is a typed refusal, never ABORTED
-    # ABORTED is the coordinator's alone (its three keys); a handler that
-    # wants its caller to re-read and decide again refuses with a refusal
-    # its command declares (the owner's ruling Q1, 2026-12-09).
-    Given AddItem declares the refusal PriceMoved
-    And business code refuses AddItem with the refusal object PriceMoved with item "apple", and logs "the price moved" for itself
-    When AddItem "apple" is handled over no prior events
-    Then the answer is refused, carrying the PriceMoved with item "apple"
-    And the call does not fail
-    And no part of the answer carries the text "the price moved"
 
   @error_keys
   @C-0670

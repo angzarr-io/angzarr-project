@@ -25,20 +25,6 @@ Feature: Recording facts
   Background:
     Given the order aggregate declares RecordShipmentDispatch and RecordPaymentCapture facts, each with the (fact) option
 
-  @C-0185
-  Scenario: A fact receives the next sequence number
-    Given an "order" aggregate with 3 existing events
-    When a RecordShipmentDispatch fact is recorded
-    Then the fact is persisted with sequence number 3
-    And subsequent events continue from sequence 4
-
-  @C-0186
-  Scenario: A fact is recorded even when a command with the same intent would be refused
-    Given an order "order-2" that has been cancelled
-    When a RecordPaymentCapture fact is recorded on the "order" aggregate "order-2"
-    Then the fact is persisted at the order's next sequence
-    And the answer is accepted
-
   @C-0973
   Scenario: An external fact's events carry its origin as their cause
     When a RecordShipmentDispatch fact with external_id "ship-S1" and description "carrier webhook" is recorded on "order" root "order-1"
@@ -112,3 +98,24 @@ Feature: Recording facts
     When the same fact is recorded twice
     Then only one event is stored in the aggregate
     And the second is answered with delivery DUPLICATE and the stored events
+
+  @AGG-DECIDE-002
+  Rule: A fact has already happened, so the business logic may not refuse it, even where it would refuse a command asking for the same
+
+    Refusing what has happened would make the record wrong; doing so is a bug
+    (AGG-DECIDE-003). The aggregate may record that it did not expect the
+    fact. The errors of AGG-FAIL-001, AGG-STATE-001 and AGG-OVER-001 meet a
+    fact too.
+
+  @C-0186
+  Scenario Outline: A fact is recorded even when a command asking for the same would be refused
+    Given order "order-2" was cancelled, its OrderCancelled event at sequence 3 its last
+    And a CapturePayment command for order "order-2" is refused
+    When a RecordPaymentCapture fact is recorded on order "order-2", and its business logic answers <events>
+    Then the answer is accepted, with delivery APPLIED, holding <events>
+    And order "order-2" holds <events> from sequence 4 on, and nothing after
+
+    Examples:
+      | events                                                                        |
+      | a PaymentCaptured event                                                       |
+      | a PaymentCaptured event and then a PaymentUnexpected event, which flags the fact |

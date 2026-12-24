@@ -26,20 +26,6 @@ Feature: Executing commands against aggregates
   # ==========================================================================
 
   # docs:start:client_command
-  @C-0191
-  Scenario: Executing a command on a brand-new aggregate
-    Given a new root in aggregate "orders"
-    When I send a "CreateOrder" command with data "customer-123"
-    Then the command is accepted
-    And a single "OrderCreated" event is recorded
-
-  @C-0192
-  Scenario: Executing a command on an existing aggregate
-    Given an aggregate "orders" with root "order-001" at sequence 3
-    When I send an "AddItem" command at sequence 3
-    Then the command is accepted
-    And the new events continue the history from sequence 3
-
   @C-0193
   Scenario: Commands carry a correlation ID through to their events
     Given a new root in aggregate "orders"
@@ -76,25 +62,9 @@ Feature: Executing commands against aggregates
     And I retry the command at that sequence
     Then the command is accepted
 
-  @C-1026
-  Scenario: A refused command is an answer, not an error
-    # Decision 14.124: the business answered, so the call succeeds.
-    Given an aggregate "orders" with root "order-008" that is closed
-    When I send an "AddItem" command
-    Then the call succeeds with the command refused, carrying the typed refusal OrderClosed
-    And no event is recorded
-  # docs:end:client_concurrency
-
   # ==========================================================================
   # Delivery modes
   # ==========================================================================
-
-  @C-0197
-  Scenario: A command sent with handle_async returns before it is decided
-    Given a new root in aggregate "orders"
-    When I send a command with handle_async
-    Then the call returns without the command's events
-    And the response returns before any projectors have caught up
 
   @C-0198
   Scenario: A command sent with handle_sync waits for the projectors it names
@@ -128,20 +98,6 @@ Feature: Executing commands against aggregates
   # ==========================================================================
   # Multi-Event Commands
   # ==========================================================================
-
-  @C-0203
-  Scenario: A single command can produce multiple events
-    Given an aggregate "orders" with root "order-006" at sequence 0
-    When I send a command that produces 3 events
-    Then 3 events are recorded
-    And the events occupy consecutive sequences starting at 0
-
-  @C-0204
-  Scenario: A multi-event command lands atomically
-    Given an aggregate "orders" with root "order-007" at sequence 0
-    When I send a command that produces 3 events
-    And I read back the events for "orders" root "order-007"
-    Then either all 3 events are present or none of them are
 
   # ==========================================================================
   # Connection Handling

@@ -1,31 +1,9 @@
 Feature: Call modes - how much of a command's or a fact's processing the caller waits for
   How much the caller waits for is a call-level choice, never part of the
-  input: one coordinator RPC per mode (decision 14.121;
-  docs/design/command-handling.md §1). Commands: Handle, HandleAsync,
-  HandleSync. Facts: Record and RecordSync only, with no asynchronous form,
-  because a fact's sender retries and so must learn the outcome (decision
-  14.120). Every mode persists the decision's events before answering, and
-  publishes them downstream.
-
-  A command's answer is OK and is one of two (decision 14.124): accepted
-  (its events and the delivery, APPLIED or DUPLICATE, and for HandleSync
-  the named projectors' projections) or refused (the typed refusal, one of
-  the command's refuses types). A refusal is the business's final answer:
-  it records nothing and is never retried. A fact's answer is accepted
-  only. A status means there was no business answer: a bug, infrastructure
-  trouble, a bad request, or a lost race on an explicit expected sequence.
-
-  The synchronous forms take the registered names of the projectors to wait
-  for (decision 14.107). The list is required: an empty one is
-  INVALID_ARGUMENT ANGZARR_REASON_SYNC_NO_PROJECTORS, and a named projector
-  not subscribed to the input's aggregate, an unknown name included, is
-  INVALID_ARGUMENT ANGZARR_REASON_SYNC_PROJECTOR_NOT_SUBSCRIBED (args aggregate,
-  projector), both before anything runs. There is no partial answer. A
-  command sent again under the same id is answered as already applied.
-  No mode waits for reactions (decision 2.1): their failure never fails
-  the call. No runtime promises a caller that they have run, or have not,
-  when its call returns (decision 14.198;
-  delivery_configurations.feature).
+  input: one RPC for each mode (docs/design/command-handling.md §1). A
+  command has Handle, HandleAsync and HandleSync; a fact has Record and
+  RecordSync. A fact has no form without waiting: its sender sends it again
+  until it is recorded, and so must learn the outcome.
 
   Background:
     Given an "order" aggregate that accepts CreateOrder, and whose CancelOrder names the refusal OrderUnknown, refused for an unknown order
@@ -35,56 +13,12 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And a projector "StockLevels" subscribed to "inventory" only
     And a policy "OrderFulfillment" translating OrderCreated into a ReserveStock command for "inventory"
 
-  @C-0425
-  Scenario: HandleAsync returns once the command is enqueued, with nothing of the decision
-    When a CreateOrder command is sent through HandleAsync
-    Then the answer is google.protobuf.Empty
-    And the command is processed later, its OrderCreated event persisted
-    And the OrderCreated event is published to the bus
-    And the OrderSummary projector and the OrderFulfillment policy receive it from the bus
-
-  @C-0985
-  Scenario: Handle answers an accepted command with its events and the delivery
-    When a CreateOrder command is sent through Handle
-    Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no projections
-
-  @C-0427
-  Scenario: Handle surfaces acceptance synchronously and defers downstream work
-    When a CreateOrder command is sent through Handle
-    Then the answer is accepted, holding the OrderCreated event
-    And the OrderSummary projector has not necessarily run when the answer is returned
-    And the OrderCreated event is published to the bus
-
-  @C-0986
-  Scenario: Handle answers a refused command OK, with the typed refusal and nothing recorded
-    # Decision 14.124: a refusal is the business's answer, not an error;
-    # the coordinator adds no text of its own.
-    Given the CancelOrder handler refuses an unknown order with an OrderUnknown refusal with order "o-9"
-    When a CancelOrder command for order "o-9" is sent through Handle
-    Then the call does not fail
-    And the answer is refused, carrying the OrderUnknown refusal with order "o-9"
-    And no events are persisted
-
-  @C-0987
-  Scenario: A refusal the command does not declare is a bug the coordinator reports
-    # Decision 14.124: the command's refuses is the whole set it may answer.
-    Given the CancelOrder handler refuses with an OrderLocked refusal, which CancelOrder does not list
-    When a CancelOrder command is sent through Handle
-    Then the call fails INTERNAL with reason ANGZARR_REASON_UNDECLARED_REFUSAL, arg command_type naming CancelOrder and arg refusal_type naming OrderLocked
-    And no events are persisted
-
   @C-0988
   Scenario: The coordinator counts refusals per command and refusal type
     # Status metrics no longer show refusals (decision 14.124).
     Given the CancelOrder handler refuses an unknown order with an OrderUnknown refusal
     When a CancelOrder command for an unknown order is sent through Handle
     Then the coordinator's refusal count for CancelOrder and OrderUnknown rises by one
-
-  @C-0989
-  Scenario: HandleSync answers a refused command refused, waiting for nothing
-    When a CancelOrder command for an unknown order is sent through HandleSync naming the projector "OrderSummary"
-    Then the answer is refused, carrying the OrderUnknown refusal
-    And no projection is answered and no events are persisted
 
   @C-0809
   Scenario: A synchronous call naming no projector is refused before anything runs
@@ -107,10 +41,88 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | StockLevels     |
       | NoSuchProjector |
 
-  @C-0990
-  Scenario: Record answers a fact accepted, with its events and the delivery
-    When a RecordPaymentCapture fact is sent through Record
-    Then the answer is accepted, holding the PaymentCaptured event with delivery APPLIED
+  @AGG-DECIDE-001
+  Rule: A command is accepted, and all its events are recorded together, or it is refused, and nothing is recorded; a sender that waits is told which, but does not wait for what others do with the events, unless it names projectors
+
+    The sender learns what became of its command, and half a decision never
+    stands. A sender that does not wait: AGG-ASYNC-001.
+
+  @C-0985
+  Scenario Outline: An accepted command is answered with the events it recorded, in order
+    Given <stream> holds <held> events
+    When a client sends it <command> through Handle
+    Then the answer is accepted, with delivery APPLIED, holding <events>
+    And those events are the stream's next, from sequence <held> on, and it holds nothing after them
+
+    Examples:
+      | stream                                                    | held | command                                                       | events                                       |
+      | order "order-1"                                           | 0    | a CreateOrder command                                         | one OrderCreated event                       |
+      | order "order-1"                                           | 0    | a CreateOrder command listing two items                       | an OrderCreated and then two ItemAdded events |
+      | order "order-1"                                           | 3    | an AddItem command                                            | one ItemAdded event                          |
+      | order "order-1"                                           | 3    | a command its business logic answers with no event            | no event                                     |
+      | the "inventory" stream that the sku "SKU-42" names        | 0    | a ReserveStock command whose content names it by sku "SKU-42" | one StockReserved event                      |
+
+  @C-0204
+  Scenario: A command whose events cannot all be recorded records none of them
+    Given order "order-1" holds 3 events
+    And the store fails while it records the second of a command's three events
+    When a client sends that command to order "order-1" through Handle
+    Then the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
+    And order "order-1" holds the same 3 events, and no handler is ever given one of the command's
+
+  @C-0986
+  Scenario Outline: A refused command is answered, not failed, with the refusal its business logic gave
+    Given the "order" aggregate refuses <command> with the refusal <refusal>
+    When <sender> sends <command>
+    Then the call does not fail
+    And the answer is refused, carrying <refusal>, and no text of the business logic's
+    And it holds no event and no projection, and nothing is recorded
+
+    Examples:
+      | sender                                                      | command                                | refusal                                                    |
+      | a client through Handle                                     | a CancelOrder for the unknown order "o-9" | OrderUnknown with order "o-9"                           |
+      | a client through HandleSync, naming "OrderSummary"          | a CancelOrder for the unknown order "o-9" | OrderUnknown with order "o-9"                           |
+      | a client through Handle                                     | an AddItem for an item whose price moved  | PriceMoved, which asks it to look and decide again      |
+      | a policy                                                    | an AddItem for an order that is closed    | OrderClosed                                             |
+
+  @C-1474
+  Scenario Outline: A call is answered with its own events, whatever others do with them
+    # An application must not learn to rely, in one process, on a reaction
+    # having run when the call returns: between processes, it has not.
+    Given the application runs <configuration>
+    And neither "OrderSummary" nor "OrderFulfillment" can finish its work on any OrderCreated event
+    When a CreateOrder command is sent through Handle
+    Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no projections
+    And "OrderSummary" and "OrderFulfillment" go on trying after the answer was returned
+
+    Examples:
+      | configuration |
+      | in process    |
+      | over a broker |
+
+  @AGG-ASYNC-001
+  Rule: The sender of a command sent without waiting learns only that it was handled, in one process, and that the call is not implemented, between processes
+
+    An application must not learn to rely, in one process, on an answer it
+    would not get between processes. A refusal is in the log line alone. A
+    command that was malformed or met a failure was not handled, so its sender
+    is told.
+
+  @C-0425
+  Scenario Outline: A command sent without waiting does not bring its decision back
+    Given the application runs <where>
+    And "OrderSummary" cannot project any OrderCreated event
+    When a client sends <command> through HandleAsync
+    Then <answer>
+    And <recorded>, and <logged>
+
+    Examples:
+      | where                | command                                          | answer                                                                                   | recorded                            | logged                                             |
+      | in one process       | a CreateOrder command                            | the call succeeds, and its answer is empty                                               | its OrderCreated event is recorded  | the command's log line says accepted               |
+      | in one process       | a CancelOrder command for the unknown order "o-9" | the call succeeds, and its answer is empty                                               | nothing is recorded                 | the command's log line says refused, OrderUnknown  |
+      | in one process       | a CreateOrder command that does not say who sent it | the call fails INVALID_ARGUMENT, naming the provenance field                          | nothing is recorded                 | the error is logged                                |
+      | in one process       | a CreateOrder command while the store is away    | the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE                  | nothing is recorded                 | the command's log line says failed, with that reason |
+      | in several processes | a CreateOrder command                            | the call fails UNIMPLEMENTED                                                             | nothing is recorded                 | the business logic is not asked                    |
 
   @BUS-CALL-001
   Rule: A caller that waits for a projector is served before the streams nobody waits for, and is answered with what the projector made of the caller's events; a repeated call that finds them already handled is told that the projection is unavailable

@@ -301,16 +301,6 @@ Feature: Concurrency - the per-stream append, race re-runs, the expected sequenc
     And an ItemAdded event is persisted at sequence 3
 
   @reaction
-  @C-1022
-  Scenario: A command an event handler sent with no expected sequence is guarded only by the destination's own decision
-    Given AddItem's (command) declaration names the refusal OrderClosed in its refuses
-    And a policy's AddItem command, with produced provenance and no expected sequence
-    And business code refuses it with an OrderClosed refusal
-    When the coordinator processes the command
-    Then the answer is OK and refused, carrying the OrderClosed refusal
-    And no events are persisted
-
-  @reaction
   @C-0460
   Scenario: A redelivered command an event handler sent is applied once
     Given a policy's AddItem command

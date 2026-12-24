@@ -17,13 +17,6 @@ Feature: Facts and handler context
   angzarr-router's own conformance features (decision 14.42).
 
   @context
-  @C-0703
-  Scenario: A fact handler records the fact and flags it against the folded state
-    Given a ledger aggregate
-    When an Increased fact is recorded over 3 prior Increased events
-    Then the Increased fact is recorded, flagged by the count 4
-
-  @context
   @C-0704
   Scenario: A fact of an undeclared type is refused
     Given a ledger aggregate
