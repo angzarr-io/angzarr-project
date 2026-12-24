@@ -37,12 +37,14 @@ Feature: What a policy, a reactor and a projector follow, and what joins several
   Scenario Outline: The first fact to arrive for a stream with no events is given to the business logic with an empty state, whichever aggregate it tells of
     # Events of different aggregates come in no fixed order, so the first may
     # not be the one that the author expected.
-    Given an aggregate "fulfillment", whose stream "0192a6b0-0000-7000-8000-000000000011" has no events
+    Given an aggregate "fulfillment", whose stream "0192a6b0-0000-7000-8000-000000000011" has no events, and which answers <fact> with <answer>
     When <policy> sends that stream <fact> first
     Then the "fulfillment" business logic is given the fact with an empty state
-    And the event that it answers is the first event of the stream, and nothing is dead-lettered
+    And that stream holds <stream>
+    And nothing is dead-lettered, and the position of <policy> passes the event that it answered
 
     Examples:
-      | policy                            | fact                         |
-      | the policy "OrderToFulfillment"   | a RecordOrderPlaced fact     |
-      | the policy "PaymentToFulfillment" | a RecordPaymentCaptured fact |
+      | policy                            | fact                         | answer                      | stream                                                      |
+      | the policy "OrderToFulfillment"   | a RecordOrderPlaced fact     | a FulfillmentStarted event  | FulfillmentStarted, its first event                         |
+      | the policy "PaymentToFulfillment" | a RecordPaymentCaptured fact | a PaymentHeldForOrder event | PaymentHeldForOrder, its first event                        |
+      | the policy "PaymentToFulfillment" | a RecordPaymentCaptured fact | nothing                     | nothing, and the next fact is given with an empty state too |

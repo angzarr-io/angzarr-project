@@ -92,7 +92,7 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
       | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had                    |
 
   @HANDLER-END-001
-  Rule: When a stream is ended, each of its handlers is told after its last event, and so is every flow that it touched
+  Rule: When a stream is ended, each of its handlers is told after its last event
 
     A handler cannot know otherwise that nothing more will come. Nothing is
     erased.
