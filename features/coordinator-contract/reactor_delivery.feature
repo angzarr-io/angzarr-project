@@ -24,7 +24,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
     Then "ShipmentBooker" was asked for its verdict on it, with the trigger's key, and answered DELIVER
     And one carrier booking is made
-    And shipping records "ShipmentBooked" once, under the reaction id of the trigger, "ShipmentBooker", that stream, its type and place 0
+    And shipping records "ShipmentBooked" once, under the reaction id of the trigger, "ShipmentBooker", that stream, its type and rank 0
 
   @reactor_delivery
   @C-1290
@@ -180,10 +180,10 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | a refusal of a command it sent   |
 
   @HANDLER-ENTRY-002
-  Rule: The host chooses whether what a handler keeps is saved, or is in memory and may be lost at any time; if it is lost, a projector's is made again from its stream, and a reactor goes on from its place without it
+  Rule: The host chooses whether what a handler keeps is saved, or is in memory and may be lost at any time; if it is lost, a projector's is made again from its stream, and a reactor goes on from its position without it
 
     Early work needs no storage, and the choice changes no logic. A
-    handler's place in a stream is always saved, so a reactor repeats no old
+    handler's position in a stream is always saved, so a reactor repeats no old
     event. An entry in memory is lost at a restart, and may be dropped to
     make room, so a reactor that must remember needs one that is saved.
 
@@ -219,11 +219,13 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @entry
   @C-1711
-  Scenario: A failure while an entry is made again leaves a letter, and the stream's next event begins again
+  Scenario: A failure while an entry is made again fails what needed the entry, and the next need begins again
     Given the host keeps the entries of the projector "OrderSummary" in memory only
     And "OrderSummary" handled the order to sequence 3, its process has since restarted, and it now fails INTERNAL on the event at sequence 2
+    When a reader looks up the order with "OrderSummary"
+    Then the reader is answered that it cannot be loaded, an alert is raised, and nothing is dead-lettered
     When the order records "OrderAmended" at sequence 4
-    Then one dead letter holds the event at sequence 2, and an alert is raised
+    Then one dead letter holds "OrderAmended", its cause naming the event at sequence 2, and an alert is raised
     And "OrderSummary" is not handed "OrderAmended", and its position on the order stays past sequence 3
     When its business code is fixed, and the order records "OrderShipped" at sequence 5
     Then "OrderSummary" is handed the events at sequences 0 to 3 again, and then "OrderAmended" and "OrderShipped"

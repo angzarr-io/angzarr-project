@@ -74,7 +74,7 @@ aggregate, replacing whatever the policy set, and addresses and stamps every out
     there is a destination it cannot route (§6's check, below);
   - root: the Cover's, business code's;
   - id: command_id or fact_id derived from the cause, the policy, the
-    destination stream, the message's type, and its place among the
+    destination stream, the message's type, and its rank among the
     answer's messages of that type to that stream (C-1364)
     ([identity-and-streams.md](identity-and-streams.md) §3.2);
   - correlation_id: the trigger's;
@@ -308,7 +308,7 @@ all removed by a message outbox:
 - a policy that answers DIFFERENTLY the second time does not take back the
   first answer: what was sent stands, and what the second answer adds stands
   beside it, but a message of the same type to the same stream, at the same
-  place, is taken for the first and dropped, whatever it holds. A policy's React and
+  rank, is taken for the first and dropped, whatever it holds. A policy's React and
   HandleRefusal should answer the same for the same input;
 - a command was refused, its compensation delivered, and the crash or another
   message's letter came before the write. The command is sent

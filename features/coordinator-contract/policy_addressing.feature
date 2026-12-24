@@ -44,7 +44,7 @@ Feature: What a handler sends, and what angzarr adds to it
     Given a policy "OrderToInventory" whose business code answers OrderPlaced with two ReserveStock commands for root "inv-7" and then a RecordStockHoldRequest fact for root "inv-8", the cover of each naming <cover>
     When order "order-1" records OrderPlaced at sequence 3 with correlation "0192a6b0-0000-7000-8000-000000000049"
     Then the commands are sent to aggregate "inventory" root "inv-7" and the fact to aggregate "inventory" root "inv-8", and nothing to any other aggregate
-    And the id of each is the reaction id of the OrderPlaced event, "OrderToInventory", the stream it goes to, its type, and its place among the messages of that type to that stream: 0 and 1 for the commands, 0 for the fact
+    And the id of each is the reaction id of the OrderPlaced event, "OrderToInventory", the stream it goes to, its type, and its rank among the messages of that type to that stream: 0 and 1 for the commands, 0 for the fact
     And each carries that correlation, and produced provenance naming order "order-1" at sequence 3 as its cause and "OrderToInventory"
     And neither command carries an expected sequence, "OrderToInventory" having stated none
 
@@ -158,3 +158,18 @@ Feature: What a handler sends, and what angzarr adds to it
     When order "order-1" records "ErasureRequested"
     Then customer "cust-1" is sent nothing and keeps every event, and the log says that this build does not delete
     And nothing is dead-lettered, and the position of "CustomerErasure" passes the "ErasureRequested" event
+
+  @purge_meta_event
+  @C-1713
+  Scenario Outline: A handler is not told what became of the delete it sent
+    Given a policy "CustomerClosure" answered a customer's "ContractExpired" with a delete of order "order-1", and <state>
+    When the delete reaches order "order-1"
+    Then <outcome>
+    And the business code of "CustomerClosure" is not called about it, and its position is past "ContractExpired"
+
+    Examples:
+      | state                                                 | outcome                                                                            |
+      | there is no such order                                | nothing is dead-lettered                                                           |
+      | the order was deleted before                          | nothing is dead-lettered                                                           |
+      | the process that holds the order cannot delete        | one dead letter holds the delete, an alert is raised, and the order keeps its events |
+

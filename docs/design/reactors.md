@@ -205,7 +205,7 @@ the same where the effect's record is one the verdict reads back (a row of a
 database the effect wrote); they differ where the outside system's answer has
 changed since (a booking reassigned, a balance moved). The coordinator sends
 them under their usual reaction ids all the same, so whatever was already
-recorded dedupes: a message of a type to a stream, at a place among those
+recorded dedupes: a message of a type to a stream, at a rank among those
 already recorded, is answered DUPLICATE and the recorded one stands, whatever the SKIP carried
 ([identity-and-streams.md](identity-and-streams.md) §7.5), and any other
 is a new input, decided as any. Nothing may

@@ -30,11 +30,10 @@ entry's type.
   transient one is lost at a restart, or dropped for want of room, and is made
   again by handing the stream from where it began, in the stream's own turn,
   passing over an event an operator had it skip. The position stays until this
-  passes it. A failure on the way is like any other (BUS-STUCK-002): it leaves
-  a letter for the event it failed on, nothing of the load is kept, and the
-  stream's next event, a lookup or a replay begins the load again, before any
-  later event is handed. That letter is flagged as processed when a load has
-  passed its event (C-1711). A durable entry that no longer decodes or upcasts
+  passes it. If it fails on the way, nothing of the load is kept. A
+  lookup that asked for it gets the error, with an alert. An event that needed
+  it has failed (BUS-STUCK-002): its letter's cause names the event the load
+  failed on. The next event, replay or lookup begins the load again (C-1711). A durable entry that no longer decodes or upcasts
   to the declared type is made again too.
 - **Storage of its own**, a database say, for a model that lists, searches or
   joins streams. angzarr keeps no entry then, and hands none. The projector

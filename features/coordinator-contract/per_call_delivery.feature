@@ -46,7 +46,7 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
   @C-0772
   Scenario Outline: A delete waits for no handler, and one that could not be told is told when it next runs the stream
     Given order "order-1" holds events at sequences 0 to 4
-    And a projector "OrderSummary" of aggregate "order", its place kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
+    And a projector "OrderSummary" of aggregate "order", its position kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
     When order "order-1" is deleted
     Then its events are gone at once, and it holds only a StreamClosed
     And when <it runs again>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 2 to 4
@@ -90,8 +90,8 @@ Feature: What a handler is told when a stream is deleted, ended or shredded
 
     Examples:
       | answers                      | outcome                                                                                                                                              |
-      | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the place it had, under that correlation, which the delete carries too |
-      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the place it had                    |
+      | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too |
+      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had                    |
 
   @HANDLER-END-001
   Rule: When a stream is ended, each of its handlers is told after its last event, and so is every flow that it touched
