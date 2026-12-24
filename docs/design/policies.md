@@ -39,7 +39,7 @@ position passes it only when each output has been answered (§5).
 that must tell its destination of one (a delete, say) answers
 it with a command or a fact, like any event, under its correlation: for a
 delete, its request's (decision 14.174 Q-H). If it declares that it sends
-deletes it may also answer an event with a `StreamClosed`, for any stream,
+deletes it may also answer an event with a `DeleteStreamRequest`, for any stream,
 the one it answers included ([bus-interface.md](bus-interface.md) §7.1;
 HANDLER-DELETE-002). The delete goes last: when every other
 message of the answer has been answered, it is saved in the step's one write,

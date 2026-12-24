@@ -128,9 +128,9 @@ that stream (place 1) gives 909ab22a-dfdc-5e1d-afdd-6fd131212a5e; a
 component "a,b:c" (name ...,1:7,5:a,b:c,8:reminder,...) gives
 77efeb47-9c6d-5419-b81f-9d15dbaae45d.
 
-A purge meta-event an event handler sends
+A delete that an event handler sends
 ([bus-interface.md](bus-interface.md) §7.1) takes the same reaction id, with
-the purge event's type: the id its
+`io.angzarr.v1.DeleteStreamRequest` as the type: the id its
 destination deduplicates on, as any input's, though a purged root
 already writes nothing again.
 
@@ -141,11 +141,9 @@ The name holds no incarnation: the root is the stream's incarnation
 ([bus-interface.md](bus-interface.md) §7). A purged root is spent and
 never written again, so no later event shares an EventRef with a purged
 one, and no output id derived from a purged event is derived again. The
-`StreamClosed` a purge leaves at sequence 0 is handed to every handler as
-the purge event, at the EventRef `StreamClosed.purge_event` records
-([bus-interface.md](bus-interface.md) §7), so its outputs' ids derive from
-that EventRef, never
-from sequence 0, whose event was another's.
+`StreamDeleted` a purge leaves is an event of its own, at the next sequence the
+stream had ([bus-interface.md](bus-interface.md) §7), so its outputs' ids
+derive from its EventRef as any event's do.
 
 ### 3.3 Fact ids and correlations
 
@@ -463,13 +461,12 @@ given stream after a given sequence (the produced
 provenance of a CommandCause or a FactCause), and the dead letters whose
 produced provenance does. It serves the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
 purge removes the index's entries for the purged stream's own events and keeps
-the entry of the `StreamClosed` it leaves, whose meta keeps the purge's
+the entry of the `StreamDeleted` it leaves, whose meta keeps the purge's
 causation; entries in other streams naming the purged stream's events are
 those streams' and stay. So a purge's reach is read after it from the
-tombstone: the events and entries caused by the EventRef its `purge_event`
-records, followed recursively, a downstream `StreamClosed` among them, a purge
-meta-event an event handler sent ([bus-interface.md](bus-interface.md) §7.1),
-naming the upstream purge as its cause. Pointers run from downstream to
+`StreamDeleted`: the events and entries it caused, followed recursively, a
+downstream `StreamDeleted` among them, of a delete that an event handler sent
+([bus-interface.md](bus-interface.md) §7.1), naming the upstream purge as its cause. Pointers run from downstream to
 upstream, as causation does; no recipient list is stored. How it is indexed is
 the backend's. On a hit the coordinator does not run business code: it answers
 with those events, in sequence order, and delivery DUPLICATE (DeliveryOutcome;
@@ -562,7 +559,7 @@ rotating it never rewrites an event (decision 12.3).
 
 ENDING keeps every event of a stream and refuses what follows, so it works in
 the default build, which has no purge. A PURGE erases the stream and spends
-its root ([bus-interface.md](bus-interface.md) §7), its `StreamClosed` saying
+its root ([bus-interface.md](bus-interface.md) §7), its `StreamDeleted` saying
 that the data was erased, which a reader must be able to tell from an end.
 
 ### 9.1 The meta-event
@@ -571,7 +568,7 @@ that the data was erased, which a reader must be able to tell from an end.
 for a shred's. A meta-event is a real event, appended to a stream and stamped
 like any other, but the framework's. It is told apart by TYPE: an EventPage's
 body is `oneof { google.protobuf.Any event; MetaEvent meta_event }` (decision
-14.106), and `StreamEnded` is in the `meta_event` arm. A purge's `StreamClosed`
+14.106), and `StreamEnded` is in the `meta_event` arm. A purge's `StreamDeleted`
 is the framework's too, told by its type in the `event` arm.
 
 - An aggregate's fold never sees it. It is on the meta-event list
@@ -603,7 +600,7 @@ the page's meta_event arm. An answer with an event after a terminal meta-event
 (two of them included) is refused as malformed, INTERNAL
 `ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`: the component's fatal bug, nothing of
 the answer recorded or sent. `StreamEnded` is listed in no emits and is not
-refused `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamClosed` in an aggregate's
+refused `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamDeleted` in an aggregate's
 answer is, since only a purge writes it.
 
 `StreamEnded` is empty, so the answer's last `Any` packs `StreamEnded {}`. The

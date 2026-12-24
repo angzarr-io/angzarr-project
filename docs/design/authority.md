@@ -45,7 +45,7 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 |---|---|---|
 | The aggregate and root a message flows to | business code, explicitly (the root; the Cover's aggregate where the type has no declaration at hand) or implicitly (the message's type) | handler-contract.md §2.1 |
 | The handler, process and transport it reaches | the bus, from when it takes the message | handler-contract.md §2.1 |
-| An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; where its process has no declaration of the type (a purge request; a type of an aggregate another process holds) the Cover's aggregate, which the receiving coordinator accepts or refuses | policies.md §2; bus-interface.md §7.1 |
+| An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; where its process has no declaration of the type (a delete request; a type of an aggregate another process holds) the Cover's aggregate, which the receiving coordinator accepts or refuses | policies.md §2; bus-interface.md §7.1 |
 | An output's root | business code; nothing fills one in (`ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`) | policies.md §2 and §6 |
 | A rooted type's stream | the declaration's (root) field; generated code derives the root, and the coordinator refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |
 | Command or fact | the destination type's declaration, picked by generated code, never business code | policies.md §2 |
@@ -100,13 +100,13 @@ destination, and nothing checks how many aggregates its sends name
 | Recognition | the coordinator, by the type's full name | identity-and-streams.md §9.2; bus-interface.md §7.1 |
 | Delivery | the coordinator hands every meta-event on the list to every event handler; the generator's default arm answers nothing | event-receivers.md §2.2 |
 | A terminal meta-event in an answer | the coordinator writes `StreamEnded` in the meta_event arm, refuses one not last (`ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`), and refuses every later input | identity-and-streams.md §9 |
-| A purge request at its target | the target's coordinator runs it itself, never dispatching it to business code | bus-interface.md §7.1 |
+| A delete (`DeleteStreamRequest`) at its target | the target's coordinator runs it itself, never dispatching it to business code | bus-interface.md §7.1 |
 
 ## 8. Purge and ending
 
 | Concern | Who decides | Where |
 |---|---|---|
-| A purge requested | the host's call, or an event handler's output carrying the purge meta-event | bus-interface.md §7 and §7.1 |
+| A purge requested | the host's call, or an event handler's output carrying a `DeleteStreamRequest` | bus-interface.md §7 and §7.1 |
 | A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream and its unsent messages in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
 | A spent root's inputs | the coordinator refuses every one (`ANGZARR_REASON_STREAM_PURGED`) | bus-interface.md §7 |
 | Ending one stream | an operator (EndStream), or the aggregate deciding `StreamEnded`; the coordinator refuses every later input (`ANGZARR_REASON_STREAM_ENDED`) | identity-and-streams.md §9 |

@@ -104,7 +104,7 @@ message Sequence {
 message EventPage {
   // What the event is (decision 14.106): an aggregate's event, or the
   // framework's meta-event. An aggregate's business code is handed only
-  // the event arm; an event handler is handed an EditionEnded too
+  // the event arm; an event handler is handed a StreamEnded too
   // (docs/design/event-receivers.md §2.2).
   oneof body {
     // An aggregate's event. Its type URL names the event type and version
@@ -174,7 +174,7 @@ message FactOrigin {
 message MetaEvent {
   oneof kind {
     EditionCreated created = 1;
-    EditionEnded ended = 2;
+    StreamEnded ended = 2;
   }
 }
 
@@ -188,16 +188,13 @@ message EditionCreated {
   optional string parent = 1;
 }
 
-// The last event of an ended stream in its edition, main included: appended
-// to every fork by EditionAdminService.EndEdition (decision 14.129), or to
-// one stream when that stream is ended (decision 14.177;
-// docs/design/edition-meta-events.md §4.1): how event handlers learn the
-// stream is over. Every event is kept; later inputs are refused
-// ANGZARR_REASON_STREAM_ENDED, or ANGZARR_REASON_EDITION_ENDED where the whole
-// edition ended. On the meta-event list: every event
-// handler of the stream is handed it (decision 14.174;
-// docs/design/event-receivers.md §2.2). The edition is the page's cover's.
-message EditionEnded {}
+// The last event of a stream that was ended: how its handlers learn that no
+// more will come. Its events stay, and it takes no new command or fact
+// (ANGZARR_REASON_STREAM_ENDED). An aggregate's answer or a person ends
+// one stream; ending an edition ends each stream forked into it, and
+// later inputs there are refused ANGZARR_REASON_EDITION_ENDED. Empty: its
+// sequence, cause and correlation stand beside it, as beside every event.
+message StreamEnded {}
 // endregion
 
 // region delete_stream
@@ -216,34 +213,15 @@ message DeleteStreamRequest {
 }
 // endregion
 
-// region tombstone
-// A purge's event (decision 14.68, as amended by 14.174;
-// docs/design/bus-interface.md §7): an ordinary event in the EventPage's
-// event arm, with the meta of the purge's write, its place the stream's
-// next sequence. On the meta-event list, and terminal: every event
-// handler of the stream is handed it (docs/design/event-receivers.md
-// §2.2). One write erases
-// the stream and the unsent messages its events caused, waiting for nothing
-// (decision 14.191), and leaves one StreamClosed at sequence 0, the
-// stream's only record, handed as the purge event it records; the root is
-// spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED). A message of the spec's, so a store holding one is carried across
-// a proto generation like any other row (decision 14.130).
-message StreamClosed {
-  // Why the events were deleted: "purged" for a purge.
-  string reason = 1;
-    // Set on the StreamClosed a purge leaves at sequence 0 alone, unset on
-  // the purge event as handed and on a purge request: the EventRef the
-  // purge event has (its stream and its place in it). What the purge caused names that EventRef
-  // as its cause, so the by-cause query of what a purge reached starts
-  // from it (decision 14.174; docs/design/admin.md §1). The purge's own
-  // cause is not repeated here: the residual keeps the purge event's
-  // EventMeta, whose causation holds it, a client's for a purge an
-  // operator asked for. A purge meta-event an event handler sent names its
-  // triggering event there (an upstream purge event, in a cascade), as
-  // produced provenance (decision 14.174; docs/design/bus-interface.md
-  // §7.1).
-  EventRef purge_event = 2;
-}
+// region stream_deleted
+// The event each handler of a deleted stream is told, and the mark that stays
+// in the stream's place, in the EventPage's event arm. The delete removed
+// every event before it, and the root takes no input again
+// (ANGZARR_REASON_STREAM_PURGED). Only a delete records one. Empty: its
+// sequence (the one that the stream's next event would have had), cause and
+// correlation stand beside it, as beside every event.
+// docs/design/bus-interface.md §7.
+message StreamDeleted {}
 // endregion
 
 // region diagnostic

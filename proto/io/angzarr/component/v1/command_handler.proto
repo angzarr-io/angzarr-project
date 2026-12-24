@@ -76,7 +76,7 @@ message RecordResponse {
 message Accepted {
   // The events, payloads only, in order: empty, one or many. How they are
   // wrapped: docs/design/handler-contract.md §7. The last may be the
-  // terminal meta-event io.angzarr.v1.EditionEnded, business code's
+  // terminal meta-event io.angzarr.v1.StreamEnded, business code's
   // decision to end its own stream; an event after it is
   // ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST (decision 14.177;
   // docs/design/edition-meta-events.md §4.1).

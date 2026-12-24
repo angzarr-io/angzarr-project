@@ -125,7 +125,7 @@ way to leave it out. This section is the list's one statement: every other
 page names it, never restates it.
 
 ```text
-  io.angzarr.v1.StreamClosed   TERMINAL. What a delete leaves: the
+  io.angzarr.v1.StreamDeleted  TERMINAL. What a delete leaves: the
                                stream's events below it are deleted
                                (bus-interface.md §7). Every handler holds
                                or acts on what the stream said, so every
@@ -141,15 +141,15 @@ coordinator refuses as malformed an answer with an event after it
 (ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST; decision 14.177). Both above
 are terminal. What follows the write is each one's own: after a
 `StreamEnded` every input to the stream is refused before business code
-(ANGZARR_REASON_STREAM_ENDED); a `StreamClosed` is all that is left of its stream, erased in the
-delete's one write: it is stored at sequence 0, handed as the delete at the
-EventRef it records, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
+(ANGZARR_REASON_STREAM_ENDED); a `StreamDeleted` is all that is left of its
+stream, erased in the delete's one write: it stands at the sequence that the
+stream's next event would have had, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
 bus-interface.md §7). A `StreamEnded` is the same event whoever
 wrote it: an operator's end of the stream, or an aggregate's own answer, which ends its stream by deciding it
-as the answer's last event. A `StreamClosed` is written by a delete alone.
+as the answer's last event. A `StreamDeleted` is written by a delete alone.
 
 The list is by type, whichever arm of the EventPage carries it
-(StreamClosed the event arm, StreamEnded the meta_event arm).
+(StreamDeleted the event arm, StreamEnded the meta_event arm).
 
 What a meta-event means is business code's. A projector drops what it
 holds of a deleted stream; a policy that must tell

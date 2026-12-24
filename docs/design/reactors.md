@@ -172,7 +172,7 @@ declaration's:
 ## 4. Outputs
 
 What React, HandleRefusal and a SKIP verdict answer are `Output`s, as a
-policy's ([policies.md](policies.md) §2), a delete's `StreamClosed` among them ([bus-interface.md](bus-interface.md) §7.1;
+policy's ([policies.md](policies.md) §2), a `DeleteStreamRequest` among them ([bus-interface.md](bus-interface.md) §7.1;
 decision 14.174), each a Cover naming its root and a payload in the arm its
 type declares; the trigger is the cause of each. The coordinator addresses and stamps them as a policy's
 (decision 14.179): over the Cover's, the aggregate its type's

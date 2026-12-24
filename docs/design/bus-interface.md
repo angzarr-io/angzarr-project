@@ -509,28 +509,27 @@ and asking them to confirm is their tool's.
   command ids;
 - every delete its events caused that a handler has saved and not yet sent, a
   suspended handler's included;
-- every handler's part for the stream that is kept in the same store: its
-  position, and a reactor's kept state with its counter (decisions 14.181 and
-  14.201);
-- the dead letters about its events (`rejected_events`), and those addressed TO it (a
-  `rejected_command` or `rejected_fact` whose stream it is). They hold what
-  the purge erases, or could only be refused.
+- every handler's part for the stream that is kept in the same store, a
+  reactor's kept state with its counter (decisions 14.181 and 14.201), but not
+  its position and its suspensions, which stay;
+- the dead letters about its events, those of messages that its events caused
+  for other streams, and those addressed to it (STORE-DELETE-001).
 
-It leaves one `io.angzarr.v1.StreamClosed` at sequence 0, the stream's
-only record. That is all or nothing: a purge that fails has erased
+It leaves one `io.angzarr.v1.StreamDeleted`, the stream's the stream's only record. That is all or
+nothing: a purge that fails has erased nothing. is all or nothing: a purge that fails has erased
 nothing. The cost, accepted: a message a handler decided to send, a
 reactor's report that it cleaned up among them, is not sent if the purge
 comes first.
 
-**The purge event.** The purge has a place in the stream: the next sequence
-it had. `StreamClosed.purge_event` records that EventRef, and the
-StreamClosed holds the purge write's EventMeta (its causation, correlation
-and recorded_at). Everywhere else the purge event is that EventRef, never
-sequence 0: it is what handlers are handed, what their outputs name as
-their cause and derive their ids from, and what a refusal of one of those
-outputs has for its trigger. It is terminal and on the meta-event list
-([event-receivers.md](event-receivers.md) §2.2), and is published and
-handed as any event.
+**The purge event.** The StreamDeleted stands at the next sequence that the
+stream had, with the purge write's EventMeta (its causation, correlation and
+recorded_at). It is an ordinary event at its own EventRef: that is what
+handlers are handed, what their outputs name as their cause and derive their
+ids from, and what a refusal of one of those outputs has for its trigger. It is
+empty, since everything about it stands beside it. It is terminal and on the
+meta-event list ([event-receivers.md](event-receivers.md) §2.2), and is
+published and handed as any event. Whoever reads the stream is told by it that
+the stream was deleted, and at which sequence.
 
 **Every handler of the stream is handed the purge event**, and nothing else
 of it. A handler is owed it until its position is past the purge event,
@@ -541,20 +540,15 @@ miss (§16.4, item 5).
 - **How it is found.** By the paths that catch any stream up from the handler's
   position (event-receivers.md §2, step 5): an arriving event (the purge is
   one), the unfinished list at a start, a suspension's resume, a replay, and a
-  catch-up an operator asks. A read that finds no event at or past the position
-  reads sequence 0, and the StreamClosed there is handed as the purge event, at
-  the EventRef it records.
-- **What a crash near a purge leaves.** A crash after the purge's write and
-  before a handler was given the purge event leaves that handler behind with no
-  letter, and a purged stream has no next event to bring it back. The handler
-  then keeps what it holds of the stream, an erased person's rows in a
-  projector's own database among them, until an operator asks for a catch-up
-  ([readiness-admin.md](readiness-admin.md) §6). A `StreamEnded` is left the
-  same way. So operators ask for one after a crash near a purge or the end of
-  a stream; the diagnostic of behind streams names what is owed. The
-  accepted cost of looking for nothing at a start (decision 14.199).
+  catch-up an operator asks. A read from a position before it finds the
+  StreamDeleted alone.
+- **After a crash.** A deleted stream has no next event to bring its handlers
+  back, so the purge's write notes on the unfinished list that each of them
+  still has to look at the stream (BUS-RUN-005; C-1548). A platform that turns
+  that note off is warned at a start after a crash, and its operator asks for a
+  catch-up ([readiness-admin.md](readiness-admin.md) §6).
 - **A suspended handler** is handed it at its resume. The purge has erased
-  its pending messages and its position on the stream all the same.
+  its unsent deletes and its kept state on the stream all the same.
 - **A handler that had failed on the stream** is handed it like any other: the
   letters about its events are erased, and it goes on from the purge event.
 - **The stream's head stays one past its purge event**, so the diagnostic
@@ -566,15 +560,11 @@ miss (§16.4, item 5).
   handed: the handler is handed the purge event if it is still owed it, and
   nothing otherwise. Nothing is dead-lettered.
 
-**A step in flight when the purge lands.** Its write is conditional on the
-position it read, and a reactor's on the kept state as well
-(event-receivers.md §4; [reactors.md](reactors.md) §6). The purge erased both,
-so the write lands nothing; the handler reads again and is handed the purge
-event. What it sent before that stands, as anything sent earlier
+**A step in flight when the purge lands.** Its write is refused, since the
+stream it answers was deleted, and saves nothing; the handler is handed the
+purge event. What it sent before that stands, as anything sent earlier
 does. An effect a reactor already ran outside is not undone; the purge event
-is its occasion to clean up. A handler on its first step of the stream had no
-position to lose, so its write can land after the purge: what it left is
-erased when the purge event reaches it, by the next rule.
+is its occasion to clean up.
 
 **What a handler still keeps when the purge event reaches it** is erased then,
 before it is handed the event: an unsent delete the stream's events caused, a reactor's kept state, and its letters about the stream. That is the whole of
@@ -594,13 +584,6 @@ over.
 **A message already sent** when the purge lands is its destination's. Its
 answer finds nothing pending and is dropped: a refusal of it is recorded
 nowhere, and no refusal callback is called.
-
-**A letter addressed to another stream** (a `rejected_command` or
-`rejected_fact` the stream's events caused) is that stream's
-([dead-letters.md](dead-letters.md) §1), and is kept. A
-`rejected_command` replayed after the purge and refused has the refusal
-given to the operator as the replay's outcome, and its sender's
-refusal callback is not called ([dlq-admin.md](dlq-admin.md) §4).
 
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused
@@ -635,8 +618,8 @@ does, as it does any message it sends. A projector sends nothing. "Delete" here
 is what §7 calls a purge.
 
 - **The carrier** is an ordinary Output: the `command` arm holds an `Any` of
-  `io.angzarr.v1.StreamClosed` (reason "purged"). No aggregate declares that
-  type, so the Cover names the target's aggregate as well as its root. Its
+  `io.angzarr.v1.DeleteStreamRequest`, which the handler lists in its sends. No
+  aggregate declares that type, so the Cover names the target's aggregate as well as its root. Its
   command_id is the reaction id
   ([identity-and-streams.md](identity-and-streams.md) §3.2), its cause the
   trigger, its correlation the trigger's. Command, not fact, because the sender
@@ -646,7 +629,7 @@ is what §7 calls a purge.
   the stream it answers would take the rest of the answer with it.
 - **The target's coordinator** knows it by its full type name and deletes the
   stream (§7) itself, never asking business code. It deduplicates on the
-  command_id, and finds a spent root done, writing nothing. The StreamClosed it
+  command_id, and finds a spent root done, writing nothing. The StreamDeleted it
   leaves holds the input's meta, and so names its cause. The host's own call
   deletes in the same way.
 - **In a build that cannot delete** the sender's coordinator holds it back, logs
@@ -778,7 +761,7 @@ The coordinator implements the same trait:
   angzarr-embedded's kernel), sent directly (§5) through `Handle` or
   `Record`; HandleRefusal on a refusal
   (policies.md §3-5).
-- **Purged streams** are their tombstone events as in §7, read from the
+- **Purged streams** are their StreamDeleted as in §7, read from the
   store like any event; dead letters go to its `DeadLetterStore`.
 
 One copy of the output rules: `check_outputs` and the stamping are

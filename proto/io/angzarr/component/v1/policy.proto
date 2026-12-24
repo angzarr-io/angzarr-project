@@ -61,9 +61,9 @@ message Output {
   // root). Its edition and aggregate are the coordinator's: it stamps the
   // trigger's edition, and the aggregate the payload type's declaration
   // names whenever its process has one, replacing whatever is set here.
-  // Where it has none (a purge request, a StreamClosed in the command arm,
-  // docs/design/bus-interface.md §7.1; a type of an aggregate another
-  // process holds) this aggregate is used, and the coordinator that
+  // Where it has none (a delete, an io.angzarr.v1.DeleteStreamRequest in the
+  // command arm, docs/design/bus-interface.md §7.1; a type of an aggregate
+  // another process holds) this aggregate is used, and the coordinator that
   // receives the output accepts or refuses it (decision 14.187).
   io.angzarr.v1.Cover cover = 5;
   oneof body {

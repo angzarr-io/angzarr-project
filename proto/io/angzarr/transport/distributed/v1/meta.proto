@@ -35,7 +35,7 @@ service EditionAdminService {
   rpc ListEditions(ListEditionsRequest) returns (ListEditionsResponse) {
     option (google.api.http) = {get: "/v1/admin/editions"};
   }
-  // End an edition: append an EditionEnded to each of its forked streams
+  // End an edition: append a StreamEnded to each of its forked streams
   // not yet ended; nothing is removed (decision 14.129). Idempotent per
   // stream; OK only when every stream has ended, else UNAVAILABLE and the
   // caller calls again. A caller not allowed to end editions is refused
@@ -47,9 +47,9 @@ service EditionAdminService {
       body: "*"
     };
   }
-  // End one stream in its edition, main included: append one EditionEnded
+  // End one stream in its edition, main included: append one StreamEnded
   // at its next sequence, every event kept (decision 14.177). Answers the
-  // EditionEnded's EventRef, the existing one when the stream had already
+  // StreamEnded's EventRef, the existing one when the stream had already
   // ended, and the result of each handler the request names. Behaviour and status codes: docs/design/edition-meta-events.md
   // §4.1 and §5.
   rpc EndStream(EndStreamRequest) returns (EndStreamResponse) {
@@ -59,8 +59,8 @@ service EditionAdminService {
     };
   }
   // Delete one stream, ended or not: its events are removed in one write that
-  // waits for nothing. Asked again, it answers that the stream was deleted
-  // before. A build that cannot delete refuses it
+  // waits for nothing. Asked again, it answers that the stream is
+  // deleted. A build that cannot delete refuses it
   // ANGZARR_REASON_PURGE_NOT_ENABLED, and removes nothing. Whether the caller
   // may delete is the platform's to decide before the call gets here.
   rpc DeleteStream(io.angzarr.v1.DeleteStreamRequest) returns (DeleteStreamResponse) {

@@ -59,13 +59,12 @@ doc's; this table names them.
   ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
   operator learns what a purge reached: no propagation log and no recipient
   list is kept, since causation already holds it. After a purge its reach is a
-  cause-linked chain (decision 14.174): the query starts from the EventRef the
-  purged stream's sequence-0 `StreamClosed` records (`purge_event`) and is
-  followed recursively, each thing found asked in turn. A downstream
-  `StreamClosed` it meets is a stream that was purged too, sent the purge
-  meta-event by an event handler ([bus-interface.md](bus-interface.md) §7.1),
-  its meta's causation naming the upstream purge, and the walk goes on from
-  the purge event it records. Pointers run from downstream to upstream, as
+  cause-linked chain (decision 14.174): the query starts from the purged
+  stream's `StreamDeleted` and is followed recursively, each thing found asked
+  in turn. A downstream `StreamDeleted` it meets is a stream that was purged
+  too, by a delete that an event handler sent
+  ([bus-interface.md](bus-interface.md) §7.1), its meta's causation naming the
+  upstream purge, and the walk goes on from it. Pointers run from downstream to upstream, as
   causation does. Accepted cost: answering needs the causation index in every
   store along the chain, and the walk stops at a store that is gone or
   offline. It is served by the admin application,
@@ -385,17 +384,16 @@ many components' stores. Its path is `POST /v1/admin/purges:reach`.
   behind on the stream, with a letter or without, are ListBehindStreams' answer
   ([readiness-admin.md](readiness-admin.md) §5).
 - **After it: what.** The request names the purged stream by its Cover. The answer (`PurgeReach`) is the chain as found: the
-  purge event the stream's sequence-0 `StreamClosed` records (`purge_event`),
+  purge event, the stream's `StreamDeleted` (`purge_event`),
   and each thing found (`PurgeReached`): its cause, the component whose store
   answered it, and what it is, a stored event, or a kept dead letter by its id in that component's store.
   The order is the order found, each after its cause.
 - **How.** From the purge event, each store is asked by its causation
   index what it holds caused by the event in hand
   ([identity-and-streams.md](identity-and-streams.md) §7), and every
-  event found is asked in turn. A downstream `StreamClosed` found is a
-  stream purged too: it is reported as the EventRef its purge event has
-  (`purge_event`), never as sequence 0, and the walk goes on from that
-  EventRef, which is what its own effects name as their cause.
+  event found is asked in turn. A downstream `StreamDeleted` found is a
+  stream purged too, and the walk goes on from it: it is what its own effects
+  name as their cause.
   Which call the admin application makes of another process's store is
   OPEN until the distributed runtime resumes (decisions 14.182 and
   14.191): no admin service of a component answers by causation yet. Until
