@@ -90,13 +90,14 @@ Feature: Handler failure - an event handler's failure leaves a letter
     And its connection to the coordinator was not dropped
 
   @BUS-STUCK-002
-  Rule: A permanent failure leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries; nothing then tries it again by itself, unless its platform has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
+  Rule: A permanent failure leaves a letter at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such letters put back by age, but the stream's next event, or an operator, has the failed event given first
 
     A short outage ends within the few tries. Repeating a permanent failure repeats its
     harm, for nothing. Waiting longer would need saved work and a schedule;
     the stream's next event mends the rest. The same holds for the handler's
     own failure and for that of the target of a message it sent. An
-    exception that nobody caught is a crash. A failure that nothing explains
+    exception that nobody caught is a crash. A call that hangs in the
+    application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
     is a permanent failure. If the logic ends the whole process, no letter
     can be saved, and the next start brings the event again: C-1715.
     A target stream that is over gives an answer, not a failure:
@@ -230,7 +231,8 @@ Feature: Handler failure - an event handler's failure leaves a letter
 
     One bad release would otherwise leave a letter for every stream, or
     repeat a wrong act without end. After an outage nobody is needed. The
-    suspension is like an operator's (BUS-STUCK-004). A stream counts until
+    suspension is like an operator's (BUS-STUCK-004). It does not matter
+    whether the handler or the target of its message failed. A stream counts until
     its failed event is handled, and one that was deleted no longer counts.
 
   @handler_failure
@@ -248,6 +250,15 @@ Feature: Handler failure - an event handler's failure leaves a letter
       | its platform setting none    | fails INTERNAL  | 128  |
       | its platform setting none    | crashes         | 128  |
       | its platform setting three   | fails INTERNAL  | 3    |
+
+  @handler_failure
+  @C-1723
+  Scenario: A target that fails for good on what a handler sends counts like the handler's own failure
+    Given a policy "OrderToInventory" from "order" to "inventory" and "shipping", its platform setting three
+    And "inventory" fails INTERNAL on every ReserveStock command
+    When three orders each record OrderPlaced, which "OrderToInventory" answers with a ReserveStock command
+    Then "OrderToInventory" is suspended on "order", and an alert of its own says so
+    And when a further order records OrderShipped, which it would answer with a command for "shipping", it is handed nothing
 
   @handler_failure
   @C-1717
