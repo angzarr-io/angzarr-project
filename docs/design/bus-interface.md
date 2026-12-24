@@ -141,7 +141,8 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   BUS-FEED-003 is the rule. The bus takes an event off its transport as it
   comes, never letting a busy handler slow the transport: per handler it keeps
   one entry per stream with work, the highest sequence it has heard of, and
-  reads the rest from the store.
+  reads the rest from the store. That is the handler's unfinished list. It is
+  held in memory.
 - **Serving** has one end: the caller's `stop` (or an error the bus cannot
   go on after: a subscription that cannot be opened, a transport that
   fails), and nothing else, in particular no "idle" moment. §2.1 states what
@@ -219,11 +220,11 @@ handling up to it. A transport that needs a caught-up moment of its own
 4. *Return the totals.*
 
 **An orderly stop, a crash and a start** are BUS-RUN-001, -002 and -004. The
-names of the streams that an orderly stop leaves are saved by each handler's
-coordinator in one write, on its unfinished list, behind an interface of its own
-whose first implementation is a table in the event store. A handler fed by a
-broker needs none. Ordinary work writes nothing for a start, unless the host has
-the list kept at every write (§8).
+unfinished list (§2) is one part behind one interface: it is saved in one write
+when an orderly stop is signalled, or, where the host wants, written through
+(§8). A start takes it back into memory. Its first storage is a table in the
+event store. A handler fed by a broker needs none saved. Ordinary work writes
+nothing for a start, unless the list is written through.
 
 A stop fired before the serve begins delivers nothing: every transport returns
 at once (a pull transport opens no feed). **Dropping the future is a crash, not
@@ -245,7 +246,7 @@ the runtime's readiness stays SERVING: the broker coming
 back mends it, not a drain. Each failure is reported to the host's `report`,
 logged and counted (`angzarr.serve_failed`), never discarded, and once the few
 quick tries are spent each one raises an alert (C-1523). The rejoined serve
-goes on with the streams noted in memory and looks for nothing else.
+goes on with the unfinished list in memory and looks for nothing else.
 
 **No new delivery while the store is unwritable.** While the runtime's
 `RUNTIME_CONDITION_UNWRITABLE` holds ([health.md](health.md) §4), every serve
@@ -274,7 +275,8 @@ the broker. No turn begins, no letter is written, and a transport is told
 "again later". The connection is tried again until it succeeds, with an alert
 at each failed try after a few quick ones, on one curve: 1 s at first,
 multiplied by 1.6, at most 120 s, a fifth of each taken off at random, the
-host's to override. The noted streams wait in memory and go on when it is back.
+host's to override. The streams on the unfinished list wait and go on when it
+is back.
 
 **A predecessor the authoritative store lacks is a loss**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
@@ -801,10 +803,10 @@ of the store's streams. It keeps a position per stream, the last event it has
 sent, and publishes each stream in order. While the broker is away no turn
 begins (§2.2). An orderly stop saves the streams it had not passed on, on an
 unfinished list of its own. After a crash, such an event is published with its
-stream's next one, or at an operator's request, unless the list is kept at every
-write.
+stream's next one, or at an operator's request, unless the list is written
+through.
 
-**The unfinished list kept at every write** (BUS-RUN-005) `[proposed]`. The
+**The unfinished list written through** (BUS-RUN-005) `[proposed]`. The
 host may turn it on for any bus: in process, over gRPC, or towards a broker. It
 is off unless it does.
 
@@ -1051,10 +1053,10 @@ ephemeral subscription's are §17's. The checks:
   it hands nothing;
 - an orderly stop finishes what is queued within its time, saves the names of
   what is left in one write, and names it to the host; a new bus over the same
-  state removes the mark of an orderly stop before it works, goes on with
+  state takes the saved list and its mark away before it works, goes on with
   exactly those streams, and warns when there is no mark;
 - nothing is written in ordinary work but positions and letters, and the
-  unfinished list where the host has it kept at every write;
+  unfinished list where the host has it written through;
 - every meta-event on the list (event-receivers.md §2.2) is handed to
   every handler of its stream, a projector and a policy alike, whether or
   not its code names it, then what follows, each position moving past each
