@@ -31,11 +31,10 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | record                   | held                                    |
       | a position at sequence 7 | no event of that order                  |
       | a position at sequence 7 | that order's events at sequences 0 to 2 |
-      | a waiting mark           | no event of that order                  |
 
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
   # are retired: there is no such feed; a start goes on with the streams its
-  # handlers had marked (decision 14.199).
+  # last stop saved.
 
   # ---------------------------------------------------------------
   # The diagnostic and the triggered catch-up (ReadinessAdminService)
@@ -80,8 +79,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" fails on the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090"
     When the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
     Then the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090" is dead-lettered
-    And the answer reports order "0192a6b0-0000-7000-8000-000000000090" held at position 2
-    And "OrderSummary" reports degraded, the stream held
+    And the answer reports order "0192a6b0-0000-7000-8000-000000000090" failed at position 2
 
   @catch_up @catch_up_admin
   @C-1219
@@ -91,14 +89,14 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" is handed nothing
 
     Examples:
-      | asks                                                                                          | status              | reason                                     |
-      | asks which streams "Shipping" is behind on                                                    | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND         |
-      | asks for the aggregate "order" to be caught up on every stream it is behind on                | FAILED_PRECONDITION | ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER |
-      | asks which streams "OrderSummary" is behind on in aggregate "payment"                         | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD       |
-      | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes         | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
+      | asks                                                                                  | status              | reason                                     |
+      | asks which streams "Shipping" is behind on                                            | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND         |
+      | asks for the aggregate "order" to be caught up on every stream it is behind on        | FAILED_PRECONDITION | ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER |
+      | asks which streams "OrderSummary" is behind on in aggregate "payment"                 | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD       |
+      | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
   @BUS-FEED-001
-  Rule: A handler is given the events of the aggregates it names and of no others; a stream new to it begins when that stream next has an event, or when a person asks for it, at its first event, or at the first one recorded at or after the start time its host sets
+  Rule: A handler is given the events it lists, of the aggregates it names, and passes over all others; a stream new to it begins when that stream next has an event, or when an operator asks for it, at its first event, or at the first one recorded at or after the start time its host sets
 
     A handler added late still gets the history, and one that must not see old
     events need not filter for itself. An aggregate named here is a kind, not
@@ -130,9 +128,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderSummary" is handed the events at sequences 3 to <last> of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
 
     Examples:
-      | asked                                                                                                    | last |
-      | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"      | 5    |
-      | the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"    | 4    |
+      | asked                                                                                                | last |
+      | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"   | 5    |
+      | the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090" | 4    |
 
   @catch_up @start_time
   @C-1450
@@ -143,21 +141,27 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
 
   @BUS-FEED-003
-  Rule: A broker is told an event is done only once the event is handled or its stream is saved as waiting; otherwise it is asked to bring the event again
+  Rule: A broker is told an event is done only once the event is handled, a letter is saved for its stream, or the handler is suspended there; otherwise it is asked to bring the event again
 
-    After "done" the broker forgets the event, so the bus must have it safe. A
-    broker's own retries are not used for a stuck handler: brokers count
-    attempts and give up. One exception: a copy too damaged to say which stream
-    it is of is done, with an alert. Bringing it again would not mend it.
+    After "done" the broker forgets the event, so the bus must have it safe:
+    what is behind is found again by the handler's place. A failed event is
+    not left with the broker, which would bring it again and again, past the
+    few tries. One exception: a copy too damaged to say which stream it is
+    of is done, with an alert. Bringing it again would not mend it.
 
   @delivery_configurations
   @C-1476
-  Scenario: A transport is told that an event is taken once its handler's trouble is saved
+  Scenario Outline: A broker is told that events are done though their handler is not given them now
     Given events reach "OrderSummary" over a broker
-    And "OrderSummary" answers UNAVAILABLE on an order's OrderCreated event
-    When the order's events are delivered
-    Then the broker is told each of them is done, and delivers none of them again for the failure
-    And once "OrderSummary" can project them, it is handed each of them from the store, in sequence order
+    And "OrderSummary" <state>
+    When the order's OrderCreated and OrderConfirmed events are delivered
+    Then the broker is told each of them is done, and delivers neither again
+    And once <mended>, "OrderSummary" is handed both from the store, in sequence order
+
+    Examples:
+      | state                                                                           | mended                                         |
+      | answers UNAVAILABLE on an order's OrderCreated event, until its letter is saved | it can project them and the letter is replayed |
+      | is suspended on the order                                                       | the operator resumes it                        |
 
   @catch_up @waiting_mark
   @C-1510
@@ -180,7 +184,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" is handling the event at sequence 4 of order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
     When the broker delivers the event at sequence 5 of it
     Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
-    And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting
+    And it is told so once "OrderSummary" has handled the event at sequence 5, or a letter is saved for the order
 
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
@@ -236,68 +240,44 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | a process manager "Fulfillment" handling events of aggregate "order" | the bus delivers the same event a second time              |
 
   @BUS-STUCK-003
-  Rule: When a stream gets stuck, the cause is saved and a person is alerted, again at every try that fails; a restart forgets neither the event nor why it waits
+  Rule: A letter alerts an operator, and keeps the event and the cause through a restart; the same event failing again counts on the same letter; once the handler has passed the event, the letter is flagged as processed, until an operator deletes it
 
-    An operator can see what waits and for what, and the event is handled even if
-    its stream never gets another. A bug makes a stream stuck at once, and is
-    not tried again. A failure that can pass does after a few quick tries, each
-    one logged; slower tries follow. Nothing groups or holds back an alert:
-    monitoring does that.
+    An operator can see what failed and why, and has one letter for each
+    failed event, however often its stream brings it back. The first cause
+    and the latest are kept. Nothing groups or holds back an alert:
+    monitoring does that. Deleting a letter changes nothing else. That it is
+    counted and flagged is shown by C-1158 to C-1160.
 
-  @catch_up @waiting_mark
+  @catch_up @event_receiver
   @C-1477
-  Scenario Outline: A restart goes on with a stuck stream, though it gets no other event
-    Given events reach "OrderSummary" <by>
-    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
-    And it was stuck at the event at sequence 3, "OrderSummary" failing for a cause that may pass, with its own code LEDGER_OFFLINE, and the coordinator then crashed
-    When the coordinator restarts
-    Then "OrderSummary" reports the order held, with the code of that failure and its cause LEDGER_OFFLINE
-    When the cause has passed
-    Then "OrderSummary" is handed the events at sequences 3 and 4 of it, in sequence order, with no later event committed, and reports no held stream
+  Scenario Outline: A restart keeps a letter, and tries nothing by itself
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
+    And it failed on the event at sequence 3 with its own code <code>, <kind>, and a letter was saved
+    When the coordinator crashes and restarts
+    Then "OrderSummary" is handed nothing of that order, and the letter still names the event and its cause <code>
+    When "OrderSummary" can project it, and the event at sequence 5 of that order arrives
+    Then "OrderSummary" is handed the events at sequences 3 to 5 of it, in sequence order, and the letter is flagged as processed
 
     Examples:
-      | by                                                         |
-      | in process                                                 |
-      | over a broker, which was told that the event is done with  |
-
-  @catch_up @waiting_mark
-  @C-1480
-  Scenario: A crash part-way through what was waiting loses none of it
-    Given "OrderSummary" was stopped by a failure at sequence 1 of order "0192a6b0-0000-7000-8000-000000000090", and the cause has passed
-    And the coordinator restarted, "OrderSummary" handled the events at sequences 1 and 2, and the coordinator crashed
-    When the coordinator restarts again
-    Then "OrderSummary" is handed the events at sequences 3 and 4 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
-
-  @event_receiver @park
-  @C-1243
-  Scenario: A stream that waits for an operator still waits after a restart
-    Given "OrderSummary" failed INTERNAL with its own code LEDGER_MISMATCH on the event at sequence 3 of order "0192a6b0-0000-7000-8000-000000000090", and its letter is kept
-    When the coordinator restarts, and the event at sequence 5 of it arrives for "OrderSummary"
-    Then "OrderSummary" is handed nothing of it until the letter is replayed or deleted
-    And it reports the order held and parked, with the code of that failure and its cause LEDGER_MISMATCH
-
-  @C-1506
-  Scenario: Events a broker cannot be sent alert at every failed try, and are sent in order when it is back, through a stop
-    Given a runtime that publishes its events to a broker, which is away
-    When an order records three events
-    Then an alert is raised at every try to send them that fails, once the order is stuck
-    When the runtime is stopped and started, and the broker comes back
-    Then the broker is sent the order's three events, once each, in sequence order
+      | code            | kind           |
+      | LEDGER_OFFLINE  | which may pass |
+      | LEDGER_MISMATCH | a bug          |
 
   @BUS-RUN-001
-  Rule: When a handler starts or connects, nothing searches for events it missed: it goes on with the streams saved as waiting, and any other waits for its next event or a person
+  Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: it goes on with the streams that its last orderly stop saved, and any other waits for its next event or an operator
 
     A search would load everything at the moment everything restarts. What a
-    broker still holds is already on its way, and is delivered. What an outbox
-    still holds is sent (C-1496).
+    broker still holds is already on its way, and is delivered. What an
+    outbox still holds is sent (C-1496). That a start goes on with what a
+    stop saved is shown by C-1504.
 
-  @catch_up @waiting_mark
+  @catch_up
   @C-1478
-  Scenario: A start looks at no stream but those saved as waiting
-    Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
-    And it handled every event of order "0192a6b0-0000-7000-8000-0000000000b6" at its first attempt, so nothing but its position is saved there
-    And it was stopped by a failure on order "0192a6b0-0000-7000-8000-0000000000b5", whose cause has passed
-    When the coordinator restarts
+  Scenario: A start looks at no stream but those its last stop saved
+    Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", which the coordinator never knew of
+    And it failed on order "0192a6b0-0000-7000-8000-0000000000b6" and left a letter, and its cause has passed
+    And an orderly stop cut off its work on order "0192a6b0-0000-7000-8000-0000000000b5"
+    When the coordinator starts again
     Then "OrderSummary" is handed the events of order "0192a6b0-0000-7000-8000-0000000000b5" it had not handled, and nothing of the other two
     And the start listed no stream
 
@@ -330,9 +310,9 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderArchive" is handed the events of order "0192a6b0-0000-7000-8000-000000000090" from sequence 3 on, each once, in sequence order
 
     Examples:
-      | later                                                                                    |
-      | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5              |
-      | an operator asks for "OrderArchive" to be caught up on that order                         |
+      | later                                                                        |
+      | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5 |
+      | an operator asks for "OrderArchive" to be caught up on that order            |
 
   @catch_up
   @C-1532
@@ -341,3 +321,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while "OrderSummary" was away and held by the broker
     When "OrderSummary" connects again
     Then it is handed the events at sequences 3 and 4 of it, each once, in sequence order, with no later event committed
+
+  @C-1506
+  Scenario: Events that a broker cannot be sent leave no letter, and are sent in order when it is back, through an orderly stop
+    Given a runtime that publishes its events to a broker, which is away
+    When an order records three events
+    Then an alert is raised at every try to connect that fails, once the few quick ones are spent, and no letter is written
+    When the runtime is stopped in order and started, and the broker comes back
+    Then the broker is sent the order's three events, once each, in sequence order

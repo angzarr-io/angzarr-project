@@ -35,8 +35,8 @@ Feature: When an event counts as handled, for the messages a policy answers
   Scenario Outline: One handler's messages reach a destination in the order of the events that caused them
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers each event with a fact for "inventory" "inv-7", its outputs <composition>
     And "inventory" "inv-7" cannot be reached when order "order-1" records OrderPlaced and then OrderConfirmed
-    When "inventory" "inv-7" can be reached again
-    Then "inventory" "inv-7" records the fact OrderPlaced caused, and then the fact OrderConfirmed caused, once each
+    When "inventory" "inv-7" can be reached again, and order "order-1" records OrderShipped
+    Then "inventory" "inv-7" records the facts that OrderPlaced, OrderConfirmed and OrderShipped caused, in that order, once each
 
     Examples:
       | composition                   |
@@ -67,7 +67,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     And "inventory" "inv-7" refuses ReserveStock, and "order" "order-1" cannot be reached for the fact
     When order "order-1" records OrderPlaced
     Then "OrderToInventory"'s position does not pass the OrderPlaced event
-    And once "order" "order-1" can be reached, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
+    And once "order" "order-1" can be reached and the letter is replayed, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
 
   @policy_facts @taken
   @C-1495

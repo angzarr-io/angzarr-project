@@ -177,19 +177,20 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And the watch has sent no condition first, then unwritable
 
   @BUS-RUN-002
-  Rule: When its host stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, for the next start to go on with
+  Rule: When its host stops it, the bus works for the time given, cuts off what still runs, and saves and names every stream left, unless a broker brings its events again, for the next start to go on with
 
-    A stop must end on time, however many streams it has to save, and must
-    not leave work that nobody knows of. Work cut off is an interruption,
-    not a failure: it raises no alert and is done again at the next start.
+    A stop must end on time, however many streams are left, and must not
+    leave work that nobody knows of. Work cut off is an interruption, not a
+    failure: it leaves no letter and is done again at the next start. Only
+    an orderly stop saves: nothing is written for this in ordinary work.
 
   @C-1504
   Scenario Outline: A stop ends on time, says what is left, and the next start goes on with it
-    Given a runtime whose projector "OrderSummary" is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of fifty thousand others waiting their turn
+    Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it never finishes, and has events of fifty thousand others waiting their turn
     When its host asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds, what it saves included
-    And the host is told, for each order left, from which event it waits and why, and no alert is raised
+    And the host is told, for each order left, from which event, with a warning, and no letter is written and no alert is raised
     When the runtime starts again
     Then "OrderSummary" is handed the events that were left, those cut off among them, each order's in sequence, with no later event needed
     And it is not handed again an event it had handled
@@ -198,3 +199,24 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | time               | finished                                   |
       | within ten seconds | has handled both events of order "order-1" |
       | at once            | has handled none of these events           |
+
+  @BUS-RUN-004
+  Rule: A handler that starts again without a record of an orderly stop warns that streams may have been left behind, and an operator can ask which
+
+    Nothing is saved in ordinary work, so what a crash cuts off is lost to the
+    next start. The warning says so, instead of silence. A handler fed by a
+    broker loses nothing, and does not warn.
+
+  @C-1539
+  Scenario Outline: A start says whether the stop before it was orderly
+    Given a runtime whose projector "OrderSummary" is fed in process, and <before>
+    When the runtime starts
+    Then <warning>
+
+    Examples:
+      | before                                                   | warning                                                                                                             |
+      | crashed with an event of order "order-1" not yet handled | a warning names "OrderSummary", and the operator who asks which streams it is behind on is answered order "order-1" |
+      | was stopped in order, started, and crashed at once       | a warning names "OrderSummary"                                                                                      |
+      | was stopped in order while its store was away            | a warning names "OrderSummary"                                                                                      |
+      | was stopped in order with nothing left                   | nothing is warned                                                                                                   |
+      | never ran before                                         | nothing is warned                                                                                                   |

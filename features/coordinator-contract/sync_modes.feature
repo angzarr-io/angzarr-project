@@ -29,12 +29,12 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And those events are the stream's next, from sequence <held> on, and it holds nothing after them
 
     Examples:
-      | stream                                                    | held | command                                                       | events                                       |
-      | order "order-1"                                           | 0    | a CreateOrder command                                         | one OrderCreated event                       |
-      | order "order-1"                                           | 0    | a CreateOrder command listing two items                       | an OrderCreated and then two ItemAdded events |
-      | order "order-1"                                           | 3    | an AddItem command                                            | one ItemAdded event                          |
-      | order "order-1"                                           | 3    | a command its business logic answers with no event            | no event                                     |
-      | the "inventory" stream that the sku "SKU-42" names        | 0    | a ReserveStock command whose content names it by sku "SKU-42" | one StockReserved event                      |
+      | stream                                             | held | command                                                       | events                                        |
+      | order "order-1"                                    | 0    | a CreateOrder command                                         | one OrderCreated event                        |
+      | order "order-1"                                    | 0    | a CreateOrder command listing two items                       | an OrderCreated and then two ItemAdded events |
+      | order "order-1"                                    | 3    | an AddItem command                                            | one ItemAdded event                           |
+      | order "order-1"                                    | 3    | a command its business logic answers with no event            | no event                                      |
+      | the "inventory" stream that the sku "SKU-42" names | 0    | a ReserveStock command whose content names it by sku "SKU-42" | one StockReserved event                       |
 
   @C-0204
   Scenario: A command whose events cannot all be recorded records none of them
@@ -53,11 +53,11 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And it holds no event and no projection, and nothing is recorded
 
     Examples:
-      | sender                                                      | command                                | refusal                                                    |
-      | a client through Handle                                     | a CancelOrder for the unknown order "o-9" | OrderUnknown with order "o-9"                           |
-      | a client through HandleSync, naming "OrderSummary"          | a CancelOrder for the unknown order "o-9" | OrderUnknown with order "o-9"                           |
-      | a client through Handle                                     | an AddItem for an item whose price moved  | PriceMoved, which asks it to look and decide again      |
-      | a policy                                                    | an AddItem for an order that is closed    | OrderClosed                                             |
+      | sender                                             | command                                   | refusal                                            |
+      | a client through Handle                            | a CancelOrder for the unknown order "o-9" | OrderUnknown with order "o-9"                      |
+      | a client through HandleSync, naming "OrderSummary" | a CancelOrder for the unknown order "o-9" | OrderUnknown with order "o-9"                      |
+      | a client through Handle                            | an AddItem for an item whose price moved  | PriceMoved, which asks it to look and decide again |
+      | a policy                                           | an AddItem for an order that is closed    | OrderClosed                                        |
 
   @C-1474
   Scenario Outline: A call is answered with its own events, whatever others do with them
@@ -91,13 +91,13 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And <recorded>, and <logged>
 
     Examples:
-      | where                | command                                          | answer                                                                                   | recorded                            | logged                                             |
-      | in one process       | a CreateOrder command                            | the call succeeds, and its answer is empty                                               | its OrderCreated event is recorded  | the command's log line says accepted               |
-      | in one process       | a CancelOrder command for the unknown order "o-9" | the call succeeds, and its answer is empty                                               | nothing is recorded                 | the command's log line says refused, OrderUnknown  |
-      | in one process       | a CreateOrder command that expects sequence 4    | the call succeeds, and its answer is empty                                               | nothing is recorded                 | the command's log line says sequence error         |
-      | in one process       | a CreateOrder command that does not say who sent it | the call fails INVALID_ARGUMENT, naming the provenance field                          | nothing is recorded                 | the error is logged                                |
-      | in one process       | a CreateOrder command while the store is away    | the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE                  | nothing is recorded                 | the command's log line says failed, with that reason |
-      | in several processes | a CreateOrder command                            | the call fails UNIMPLEMENTED                                                             | nothing is recorded                 | the business logic is not asked                    |
+      | where                | command                                             | answer                                                                  | recorded                           | logged                                               |
+      | in one process       | a CreateOrder command                               | the call succeeds, and its answer is empty                              | its OrderCreated event is recorded | the command's log line says accepted                 |
+      | in one process       | a CancelOrder command for the unknown order "o-9"   | the call succeeds, and its answer is empty                              | nothing is recorded                | the command's log line says refused, OrderUnknown    |
+      | in one process       | a CreateOrder command that expects sequence 4       | the call succeeds, and its answer is empty                              | nothing is recorded                | the command's log line says sequence error           |
+      | in one process       | a CreateOrder command that does not say who sent it | the call fails INVALID_ARGUMENT, naming the provenance field            | nothing is recorded                | the error is logged                                  |
+      | in one process       | a CreateOrder command while the store is away       | the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE | nothing is recorded                | the command's log line says failed, with that reason |
+      | in several processes | a CreateOrder command                               | the call fails UNIMPLEMENTED                                            | nothing is recorded                | the business logic is not asked                      |
 
   @BUS-CALL-001
   Rule: A caller that waits for handlers, of any kind, is served before the streams nobody waits for, and is answered with what each made of the events recorded on that stream because of its call; a message to another stream is not waited for; a repeated call that finds the events already handled is told so, without the result
@@ -125,11 +125,16 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | over a broker, in a process of its own |
 
   @C-1457
-  Scenario: A named projector behind on the stream is caught up before the call's events
-    Given "OrderSummary" has not yet projected the first two events of order "order-1"
+  Scenario Outline: A named projector behind on the stream is caught up before the call's events
+    Given "OrderSummary" has not yet projected the first two events of order "order-1", <why>
     When a command that records a third and a fourth is sent through HandleSync naming the projector "OrderSummary"
     Then "OrderSummary" projects the first two events, then the third and the fourth, each once
     And the answer is accepted, its projections holding the "OrderSummary" Projection covering the fourth
+
+    Examples:
+      | why                                                                      |
+      | which it was never given                                                 |
+      | having failed on the first, its letter kept, for a cause that has passed |
 
   @C-0808
   Scenario Outline: A synchronous call answers one projection for each projector it names, and waits for nothing else
@@ -191,13 +196,13 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And the answer waits neither for "billing" nor for what comes of its event
 
   @BUS-CALL-002
-  Rule: If a handler that a caller waits for fails, is stuck or takes too long, the caller is given that handler's error beside the results of the others, and what was recorded stands
+  Rule: If a handler that a caller waits for fails, is suspended or takes too long, the caller is given that handler's error beside the results of the others, and what was recorded stands
 
-    Waiting would block the caller on a repair, and a recorded event is never
-    taken back. The other handlers still run and answer. The one that failed is
-    tried again, or waits for an operator, as without a caller. The caller waits
-    one time for the whole call, which also ends a wait that would go on for
-    ever. It sends the command again under the same id, or reads.
+    Waiting would block the caller on a repair, and a recorded event is
+    never taken back. The other handlers still run and answer. The one that
+    failed leaves a letter, as without a caller. The caller waits one time
+    for the whole call, which also ends a wait that would go on for ever. It
+    sends the command again under the same id, or reads.
 
   @error_keys
   @C-0677
@@ -209,10 +214,10 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And the OrderCreated event stays persisted, and <afterwards>
 
     Examples:
-      | trouble                                                              | cause                                  | afterwards                                                                 |
-      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | once "OrderSummary" can, it projects the event, with no later event needed |
-      | is still at work when the time the coordinator waits has passed      | ANGZARR_REASON_HANDLER_UNAVAILABLE     | once "OrderSummary" can, it projects the event, with no later event needed |
-      | fails INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR    | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | one dead letter holds the event for "OrderSummary"                         |
+      | trouble                                                              | cause                                  | afterwards                                         |
+      | fails UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | one dead letter holds the event for "OrderSummary" |
+      | is still at work when the time the coordinator waits has passed      | ANGZARR_REASON_HANDLER_UNAVAILABLE     | "OrderSummary" projects the event once it is done  |
+      | fails INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR    | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | one dead letter holds the event for "OrderSummary" |
 
   @error_keys
   @C-1458
@@ -225,11 +230,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And "<handler>" is handed none of the command's events
 
     Examples:
-      | handler        | state                                                                       |
-      | OrderSummary   | order "order-1" is parked for "OrderSummary"                                |
-      | OrderSummary   | "OrderSummary" is stuck on order "order-1" by a failure that has not passed |
-      | OrderSummary   | "OrderSummary" is suspended on order "order-1"                              |
-      | ShipmentBooker | order "order-1" is parked for "ShipmentBooker"                              |
+      | handler        | state                                            |
+      | OrderSummary   | "OrderSummary" is suspended on order "order-1"   |
+      | ShipmentBooker | the business process of "ShipmentBooker" is away |
 
   @error_keys
   @C-1536

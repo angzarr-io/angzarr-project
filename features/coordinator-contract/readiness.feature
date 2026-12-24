@@ -184,7 +184,7 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
     Given <handler>, connected
     When the connection drops, and cannot be made for a while
     Then its runtime tries again with a growing delay, its host doing nothing, an alert raised at every try that fails once the few quick ones are spent
-    And it reports disconnected, and the handler is not degraded and holds no stream
+    And it reports disconnected, and no letter is written
     When the connection can be made again
     Then the handler is connected, reports no condition, and is handed the next event recorded for an order
 
@@ -200,3 +200,17 @@ Feature: Readiness - the conditions an event handler reports: degraded, undelive
     When its connection is refused for its credential
     Then the host is told and an alert is raised, once, and its runtime does not try again
     And "OrderArchive" reports disconnected until it is started with a credential that is accepted
+
+  @readiness
+  @C-1540
+  Scenario Outline: While what every event needs is away, no event has failed
+    Given a projector "OrderSummary" of aggregate "order", and <away>
+    When three orders each record an event
+    Then "OrderSummary" is handed none of them, no letter is written, and an alert is raised at each try to connect that fails, once the few quick ones are spent
+    And once it is back, "OrderSummary" projects all three, with no later event needed
+
+    Examples:
+      | away                                                          |
+      | its business process cannot be reached                        |
+      | the store that keeps what it has handled is away              |
+      | the key store is away, and each event holds a sensitive value |

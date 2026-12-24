@@ -2,18 +2,11 @@ Feature: Event receiver - one coordinator for every event handler
   A projector, a policy and a process manager are handed events by one
   coordinator design, the same for every kind (decision 14.168,
   docs/design/event-receivers.md). For each stream it keeps the receiver's
-  position and, when the stream is parked, the letters that parked it, in
-  the receiver's position store. From them alone it decides, before
-  anything is handed, whether an event is handed at all:
+  position in the receiver's position store. From it alone it decides, before
+  anything is handed, whether an event is handed at all: one below the
+  position is never handed again, by a replay either.
 
-  - a letter whose replay has landed is never replayed again: a second
-    replay is a no-op with a recorded outcome;
-  - an event below the position is never handed again.
-
-  Sent directly, a stream waits for a refusal callback's failure as for any
-  other.
-
-  See also handler_failure.feature (what waits) and
+  See also handler_failure.feature (what a failure leaves) and
   dlq_admin.feature (replay).
 
   Background:
@@ -24,15 +17,11 @@ Feature: Event receiver - one coordinator for every event handler
 
   @event_receiver @already_handled @replay
   @C-1239
-  Scenario Outline: A second replay of a letter whose replay landed delivers nothing and is recorded
-    # A replayed letter is handled once its replay succeeds (decision
-    # 14.168): the coordinator records it, and never forwards the letter
-    # again. The operator's second request is kept as a record, not
-    # refused.
+  Scenario Outline: A replay of a letter that is already processed gives nothing
     Given <receiver> failed on <failure>, which was dead-lettered as <payload>
-    And the letter was replayed and the replay is recorded applied
+    And the letter was replayed, and is flagged as processed
     When the operator replays the letter again
-    Then the second replay is recorded duplicate
+    Then the operator is told that it is already processed
     And nothing is handed to <receiver>, and nothing is written or sent
 
     Examples:
@@ -43,7 +32,7 @@ Feature: Event receiver - one coordinator for every event handler
       | "Fulfillment"      | the refusal with StockShort of its ReserveStock, sent through a message outbox       | rejected_refusal |
 
   @BUS-ORDER-002
-  Rule: A handler is given an event again only if its handling was not saved as finished, or to rebuild a projector's missing entry; a message that does not reach its target is sent again without asking the handler, unless what it decided on has changed
+  Rule: A handler is given an event again only if its handling was not saved as finished, or to rebuild a projector's missing entry; a message that does not reach its target is sent again a few times without asking the handler, unless what it decided on has changed
 
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash may repeat. A replay that an operator asks for is not

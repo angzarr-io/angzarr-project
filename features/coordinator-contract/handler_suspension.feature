@@ -45,7 +45,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
   @C-1180
   Scenario Outline: A suspension is not lifted by clearing letters
     # A suspension is commanded, and only its explicit resume revokes it.
-    Given a projector "OrderSummary" of aggregate "order" whose stream order "order-1" is parked at its OrderPlaced event, its letter unreplayed
+    Given a projector "OrderSummary" of aggregate "order" whose stream order "order-1" failed at its OrderPlaced event, its letter kept
     And order "order-1" recorded OrderConfirmed after OrderPlaced
     And an operator suspended "OrderSummary" at order "order-1"
     When <action>
@@ -55,18 +55,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     Examples:
       | action                 | outcome                                                                   |
       | the letter is replayed | the operator is told that it is suspended, and the letter stays as it was |
-      | the letter is deleted  | the letter is deleted and the stream is no longer parked                  |
-
-  @handler_suspension
-  @C-1181
-  Scenario: A resume lifts the suspension, and not the wait for an operator
-    # They are two reasons to wait, and each is ended by its own act.
-    Given a projector "OrderSummary" of aggregate "order" whose stream order "order-1" is parked at its OrderPlaced event
-    And order "order-1" recorded OrderConfirmed after OrderPlaced
-    And an operator suspended "OrderSummary" at order "order-1", and its business code was then fixed
-    When an operator resumes the suspension of "OrderSummary" at order "order-1"
-    Then "OrderSummary" is not suspended, and is handed nothing of order "order-1"
-    And once the letter is replayed, "OrderSummary" projects OrderPlaced and then OrderConfirmed of order "order-1"
+      | the letter is deleted  | the letter is gone                                                        |
 
   @handler_suspension
   @C-1182
@@ -116,9 +105,8 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     When an operator suspends "OrderSummary" at <scope>, order "order-1" records OrderShipped, and the runtime is restarted
     Then "OrderSummary" is handed none of the three events while the suspension holds
     And after an operator resumes that suspension, "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, with no later event needed
-    And the resume reads no stream on which nothing waited
 
     Examples:
-      | where they stand                                                                | scope             |
-      | both waiting their turn                                                         | aggregate "order" |
-      | "OrderSummary" failing on OrderPlaced for a cause that passes before the resume | order "order-1"   |
+      | where they stand                                                                                 | scope             |
+      | both waiting their turn                                                                          | aggregate "order" |
+      | "OrderSummary" failed on OrderPlaced, its letter kept, for a cause that passes before the resume | order "order-1"   |

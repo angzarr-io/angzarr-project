@@ -64,7 +64,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     Given a projector "OrderArchive" of aggregate "order", attached <attachment>
     And "OrderArchive" fails INTERNAL on an OrderCreated event of one order
     When that order and another each record an OrderCreated event and a later one
-    Then the first order waits at the failed event for "OrderArchive", its dead letter kept
+    Then no later event of the first order is handed to "OrderArchive", and its dead letter is kept
     And "OrderArchive" is handed both events of the other order, once each, in sequence order
 
     Examples:
