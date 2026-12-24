@@ -56,7 +56,7 @@ sequenceDiagram
     participant PM as HandFlowPM
     participant H as Hand
 
-    T-->>PM: HandStarted (a starting event)
+    T-->>PM: HandStarted
     PM->>PM: records DealRequested
     PM->>H: DealCards
     H-->>PM: CardsDealt
@@ -145,11 +145,11 @@ A PM instance's stream is the PM's aggregate, the triggering event's edition, an
 - Track progress through the state machine
 - Send each next step's command or fact
 
-A PM's stream, its root and its start rule: `docs/design/process-managers.md` §3 and §4.
+A PM's stream, its root and how it starts: `docs/design/process-managers.md` §3 and §4.
 
-### Which events start an instance
+### How an instance starts
 
-A PM declares which event types are **starting** events, by name (`ProcessManagerDecl.starting_types`). An event for a correlation with no instance starts one only if its type is a starting event; it is then handed over with an empty state. An event of another type for a correlation with no instance is not handed over: the coordinator skips it, logs it at debug under `ANGZARR_REASON_PM_NO_INSTANCE`, counts it, and moves the PM's position past it. It is never dead-lettered. Declare as starting every event that can arrive first: events from different aggregates arrive in no guaranteed order.
+An event for a correlation with no instance, of whatever type, is handed over with an empty state: events from different aggregates arrive in no guaranteed order. What the PM records begins the instance.
 
 ---
 
@@ -157,7 +157,7 @@ A PM declares which event types are **starting** events, by name (`ProcessManage
 
 | | What it is |
 |-|-----------|
-| **Input: events** | One source stream's events of the types it names, from any aggregate, handed as a book |
+| **Input: events** | One source stream's events of the types it names, from any aggregate, handed one at a time |
 | **Output: its own events** | What the PM decided, appended to its own stream, each naming the handed event that caused it |
 | **Output: commands and facts** | The next steps, to any aggregate its `sends` lists |
 
@@ -196,7 +196,7 @@ A PM tracks the replies to the steps it starts by handling the events its destin
 
 A destination that **refuses** a PM's command records nothing, and answers a **typed refusal** of its own aggregate (e.g. the wallet's `InsufficientFunds { available, requested }`; every refusal is typed, decision 14.95). The refusal comes back to the PM's refusal callback, recorded by its coordinator as the fact `RecordRefusal`, with the event that caused the command, the command as sent, the refusal and the instance's state. It answers as it does for an event: its own events, its state and its outputs. A command that stated the sequence it expected, and found another, comes back the same way, as "the target has moved" (decision 14.196). It never writes a fact to its own stream.
 
-There is no compensation or notification channel. Compensation is the PM's decision: a rollback starts from an event meaning the work cannot finish, or from a refusal of a command it sent, and it sends each undo as a fact, which is never refused. A PM's command that its destination does not answer, or fails through its own bug, is sent again until it is answered, or dead-lettered at a time limit the host set; one its destination rejects as malformed, or of a type it does not take, is the PM's own bug, and its trigger follows the PM's failure setting (decision 14.195).
+There is no compensation or notification channel. Undoing a step is the PM's own decision, sent as any output; as a fact it is never refused. A PM's command that its destination does not answer, or fails through its own bug, is sent again until it is answered, or dead-lettered at a time limit the host set; one its destination rejects as malformed, or of a type it does not take, is the PM's own bug, and its trigger follows the PM's failure setting (decision 14.195).
 
 ---
 

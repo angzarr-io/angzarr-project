@@ -164,9 +164,9 @@ sub 0; the parts of a split are subs 0, 1, ..., and only part (n, 0)
 carries `sub_count`, the number of parts. An unsplit event has sub 0 and no
 `sub_count`, so it costs nothing on the wire.
 
-- **The sub is identity.** It is in `EventRef`, and so in every derived id
-  (identity-and-streams.md §3): two parts' outputs never collide, and
-  neither is deduplicated away as the other's.
+- **All parts are handed in one call**, and what is answered to them names
+  the stored event, not a part, as its cause. Its messages are told apart by
+  their index in the answer (C-1005).
 - **One book.** All parts of a split travel in the SAME `EventBook`,
   consecutive and in sub order. Bus delivery is not strictly ordered; the
   book's page list is what guarantees it. A book holding (n, 0) but not all
@@ -182,7 +182,8 @@ carries `sub_count`, the number of parts. An unsplit event has sub 0 and no
 - Precedent: none found for a sub-sequence; Axon 5's `split(...)` gives the
   halves new identities; Young calls split and merge dangerous because of
   identifiers.
-- Scenarios: C-1003 to C-1007 (`upcasting.feature`).
+- Scenarios: C-1003 and C-1004 (`upcasting.feature`), C-1005
+  (`policy_addressing.feature`).
 
 ## 8. The descriptor and routing
 

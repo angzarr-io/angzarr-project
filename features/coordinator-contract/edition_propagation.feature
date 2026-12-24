@@ -35,7 +35,7 @@ Feature: A fork's events and messages stay in the fork
   @editions
   @C-0138
   Scenario Outline: What comes of an event stays on the event's own timeline
-    Given order "order-1", and each stream the answer reaches, is forked into edition "speculative"
+    Given order "order-1" is forked into edition "speculative", and so is each stream its answer reaches unless a row says otherwise
     And <handler> answers an OrderCreated event with <answer>
     When order "order-1" records OrderCreated <timeline>
     Then the handler is handed it, its cover naming <edition>
@@ -46,6 +46,7 @@ Feature: A fork's events and messages stay in the fork
       | handler                                                                         | answer                                      | timeline                 | edition               | result                                                                                                            | elsewhere                |
       | the policy "OrderToInventory"                                                   | a ReserveStock command                      | in edition "speculative" | edition "speculative" | "inventory" "inv-7" handles ReserveStock                                                                          | on the main timeline     |
       | the policy "OrderToInventory"                                                   | a RecordOrderObservation fact               | in edition "speculative" | edition "speculative" | "inventory" "inv-7" records the fact                                                                              | on the main timeline     |
+      | the policy "OrderToInventory"                                                   | a RecordOrderObservation fact               | in edition "speculative" | edition "speculative" | "inventory" "inv-8", not forked there, is sent the fact again, with an alert and no dead letter, until it is forked, and then records it once | on the main timeline     |
       | the policy "OrderToInventory", its ReserveStock command refused by "inventory", | a RecordStockDecline fact, to that refusal, | in edition "speculative" | edition "speculative" | order "order-1" records the fact                                                                                  | on the main timeline     |
       | the process manager "Fulfillment"                                               | an OrderTracked event of its own            | in edition "speculative" | edition "speculative" | its flow holds OrderTracked after the one EditionCreated that ForkStream wrote                                    | on the main timeline     |
       | the reactor "ShipmentBooker"                                                    | a BookShipment command and its entry        | in edition "speculative" | edition "speculative" | its effect is run, "shipping" "ship-1" handles BookShipment, and its entry for order "order-1" is replaced        | on the main timeline     |

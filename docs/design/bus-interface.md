@@ -501,14 +501,6 @@ whose park mark names a letter is dropped, not handed, and an event below the
 position is already handled and dropped, before anything is handed: the bus
 never asks a handler whether it has seen an event.
 
-A projector that keeps its own position (decision 14.172; projectors.md §7)
-has no position in the store: the bus asks it for its positions
-(`ProjectorService.Positions`, in batches) wherever it would read one, keeps
-no copy between serves, and writes none after it answers. Its record holds its
-waiting and park marks alone; a position written under its name before it
-declared keeps_position is deleted at its first start that declares it
-(projectors.md §7).
-
 ## 4. Delivery
 
 - **At least once.** The position is written after the handler answers.
@@ -647,7 +639,7 @@ a handler never waits for itself.
     write (an output its destination rejects, a target's bug, a refusal
     callback's failure) leaves the source stream going on: its entry stays,
     and only what follows it to the same target stream waits, until the
-    letter is replayed or deleted (C-1168, C-1241).
+    letter is replayed or deleted (C-1168, C-1108).
 - **What angzarr leaves to operations.** An alert, a letter, a held or
   halted handler is an error for the systems and people that watch the
   runtime (command-handling.md §3). angzarr's own part ends when the
@@ -1689,10 +1681,9 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   takes it as word of an event: it reads the stream from its position to
   there, that read fails, and that one stream is held by the read's status
   (§16.7). The connection and every other stream go on.
-- **No process manager.** A process manager's subscription of a remote
-  source is refused at registration, ANGZARR_REASON_REMOTE_SOURCE, as is
-  any handler's whose host gives it no stream from the coordinator that
-  holds its source ([reason-keys.md](reason-keys.md) §9.5).
+- **A handler whose host gives it no stream** from the coordinator that
+  holds its source is refused at registration, ANGZARR_REASON_REMOTE_SOURCE
+  ([reason-keys.md](reason-keys.md) §9.5).
 - Not a feed of its own for remote handlers, because the two would drift:
   each guarantee above would have to be built and proved twice.
 
@@ -1821,16 +1812,6 @@ A transport whose broker holds the cursor (Kafka offsets, a JetStream
 durable) reads it only when the tracker `resumes`; an ephemeral
 subscription's `Opening::resume` is false, so it starts at the beginning
 whatever the broker holds.
-
-**A projector's own** (decision 14.172; projectors.md §7). A projector
-declaring `keeps_position` is its own tracker: `load` asks it
-(`ProjectorService.Positions`), its positions are its `ListPositions`, and
-`record` writes nothing, the projector having committed its position
-with its view; not atomic with outputs, so projectors only. The hub
-carries a stream's walk within a serve from the answer it was given and
-asks again at the next serve: the walk is the serve's memory, never
-written, and a projector that clears itself does so at a deployment, so
-a restart, whose serve asks.
 
 **Conformance.** `contract::positions` (`positions_contract!`) holds any
 tracker to: a stream starts at 0 and holds what is recorded; positions are per

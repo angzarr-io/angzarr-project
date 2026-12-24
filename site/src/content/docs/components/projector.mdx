@@ -69,29 +69,7 @@ One class per projector: state lives on the instance, handlers call into instanc
 
 ## Multi-Aggregate Projectors
 
-:::caution
-**Multi-aggregate projectors should be rare.** They are not substitutes for process managers or business logic: the capability exists for system capabilities such as the timekeeping module, global logging and the like (decision 14.96).
-:::
-
-A multi-aggregate projector receives each stream's run of events independently, in any order across streams: there is no cross-stream order (decision 14.96).
-
-Projectors **can** subscribe to events from multiple aggregates, but **should not** unless absolutely required:
-
-```python title="illustrative"
-# Avoid this pattern when possible
-class OutputProjector(Projector):
-    aggregates = ["player", "table", "hand"]
-
-    @projects(PlayerRegistered)
-    def on_player_registered(self, event): ...
-
-    @projects(HandStarted)
-    def on_hand_started(self, event): ...
-```
-
-**If you need multi-aggregate subscription, check your aggregate boundaries first.** Needing to join events across aggregates often indicates the aggregates are incorrectly partitioned. Consider whether those events belong in the same aggregate.
-
-When multi-aggregate is truly necessary (a system capability, such as the timekeeping module or global logging), it's technically safe because projectors only observe—but prefer single-aggregate projectors where possible for simpler reasoning and deployment.
+A projector may follow several aggregates. It receives each stream's events independently, in any order across streams, and keeps one entry for each stream. A model that joins aggregates belongs in the projector's own storage.
 
 ---
 
@@ -108,30 +86,11 @@ Synchronous projections enable CQRS patterns where commands must return updated 
 
 ## Position Tracking
 
-Projectors track their position in the event stream to enable:
-- **Catch-up**: When an event of a stream arrives, read the stream from the last processed event first; nothing is caught up at a restart
-- **Replay**: Rebuild read models from scratch
-
-The framework manages position tracking automatically.
-
----
-
-## Framework Projectors
-
-Angzarr provides built-in projectors for common operational needs:
-
-| Projector | Purpose | Output |
-|-----------|---------|--------|
-| **[LogService](/components/framework-projectors#logservice)** | Debug logging | Console |
-| **[EventService](/components/framework-projectors#eventservice)** | Event storage | Database |
-| **[OutboundService](/components/framework-projectors#outboundservice)** | Real-time streaming | gRPC |
-
-See **[Framework Projectors](/components/framework-projectors)** for details.
+angzarr keeps a projector's position in each stream. When an event of a stream arrives, the stream is read from there first; nothing is caught up at a restart. A lost or unreadable entry is made again from the stream (`docs/design/projectors.md` §4).
 
 ---
 
 ## Next Steps
 
-- **[Framework Projectors](/components/framework-projectors)** — Built-in operational projectors
 - **[Process Managers](/components/process-manager)** — Stateful multi-aggregate coordination
 - **[Testing](/operations/testing)** — Testing projectors with Gherkin

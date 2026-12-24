@@ -90,14 +90,19 @@ Feature: What a policy, a reactor and a process manager follow, and what a proce
 
   @process_manager @pm_output
   @C-1498
-  Scenario: Sent directly, a process manager's outputs are taken before its own events exist
+  Scenario Outline: Until a process manager's step is whole, none of its own events is recorded
     # No reader may see that the process manager decided something whose
     # commands were lost.
-    Given "Fulfillment" answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7", its outputs sent directly
-    And "inventory" "inv-7" cannot be reached
+    Given "Fulfillment", its outputs sent directly, answers OrderPlaced with a FulfillmentStarted event and a ReserveStock command for "inventory" "inv-7"
+    And <trouble>
     When order "order-1" records OrderPlaced under correlation "0192a6b0-0000-7000-8000-000000000018"
-    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds nothing, and "Fulfillment" reports degraded
-    And once "inventory" "inv-7" can be reached, it handles ReserveStock once, and stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds FulfillmentStarted once
+    Then stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds nothing, "Fulfillment" reports degraded, and <letter>
+    And once <mended>, "inventory" "inv-7" handles ReserveStock once, and stream "fulfillment" root "0192a6b0-0000-7000-8000-000000000018" holds FulfillmentStarted once
+
+    Examples:
+      | trouble                                          | letter                                                                                                              | mended                                                  |
+      | "inventory" "inv-7" cannot be reached            | nothing is dead-lettered                                                                                            | "inventory" "inv-7" can be reached                      |
+      | that business code has a bug, and fails INTERNAL  | the OrderPlaced event is dead-lettered as rejected_events, its source_component "Fulfillment", a process manager    | that code is mended and the letter is replayed          |
 
   @HANDLER-FLOW-002
   Rule: The events of one flow, whichever aggregates they come from, are given to its process manager one at a time

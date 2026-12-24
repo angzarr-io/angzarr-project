@@ -273,8 +273,7 @@ registered (decision 14.65).
 An event handler here (`component`) reading the events of `aggregate`,
 which a coordinator elsewhere handles, that its host gives no stream
 from that coordinator ([bus-interface.md](bus-interface.md) §16.10): no
-event of it would ever arrive, so the component would never run. A
-process manager is refused with it whatever its host gives. Refused at
+event of it would ever arrive, so the component would never run. Refused at
 registration, and nothing is registered (decisions 14.65 and 14.186).
 
 ### 9.6 `ANGZARR_REASON_UNDO_TARGETS_COMMAND`
@@ -285,7 +284,7 @@ may refuse, where an undo is a fact its destination records, never
 refused (decisions 14.74 and 14.83). Which event undoes which step is
 known only in code, so the client library's process-manager tooling checks
 it when the step is registered, at start, and nothing is registered
-(C-0792; decision 14.157).
+(decision 14.157).
 
 ## 10. Core keys raised by the coordinator
 
@@ -426,7 +425,7 @@ component registered (`registered`: its ComponentDescriptor.rules_version).
 Bug, fatal (decision 14.37): refused and nothing persisted; a caller of
 Handle or HandleSync is answered it, an asynchronous or reaction delivery
 dead-lettered with it as its AngzarrDeadLetter.reason and alerted
-(`docs/design/command-handling.md`; C-0558, C-0559, C-0748). (Decision
+(`docs/design/command-handling.md`; C-0558, C-0748, C-0992). (Decision
 14.56.)
 
 ### 10.12 `ANGZARR_REASON_EDITION_NOT_FORKED`
@@ -456,7 +455,7 @@ it, but for a refusal callback's compensation, a fact, never a command
 trigger's edition): nothing is delivered, and the trigger is dead-lettered
 with this key as its AngzarrDeadLetter.reason (retry_count 0), and
 alerted. Bug, fatal (decision 14.37): the same policy answers the same way
-again. (C-0784; decision 14.71.)
+again. (C-0992; decision 14.71.)
 
 ### 10.14 `ANGZARR_REASON_NO_INPUT_AGGREGATE`
 
@@ -1150,7 +1149,7 @@ nothing is sent or stored, the state it was handed stands, and the trigger is
 dead-lettered and follows the reactor's failure setting. An empty state
 message is not unset: it is how a reactor clears its state. Not
 ANGZARR_REASON_STATE_TYPE_MISMATCH (§10.17), because there is no state whose
-type could differ. C-1440.
+type could differ. C-1410.
 
 ### 10.82 `ANGZARR_REASON_REACTOR_STATE_UNREADABLE`
 

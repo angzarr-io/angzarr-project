@@ -83,8 +83,8 @@ message PriceMoved {
   string item = 1;
 }
 
-// The order-fulfillment policy's command for "inventory" (C-0968 to
-// C-0971), and the "inventory" fact it may emit beside it (C-0970).
+// The order-fulfillment policy's command for "inventory", and the
+// "inventory" fact it may emit beside it (C-0993).
 message ReserveStock {
   string item = 1;
 }
@@ -93,14 +93,14 @@ message RecordStockHoldRequest {
 }
 
 // The "inventory" refusal of a ReserveStock, as the policy's HandleRefusal
-// receives it (RefusedCommand.refusal; C-0971).
+// receives it (RefusedCommand.refusal; C-0979).
 message StockShort {
   string item = 1;
   uint32 on_hand = 2;
 }
 
 // The "order" fact the one refusal callback returns for a refused
-// ReserveStock (C-0971).
+// ReserveStock (C-0979).
 message RecordStockUnavailable {
   string item = 1;
 }

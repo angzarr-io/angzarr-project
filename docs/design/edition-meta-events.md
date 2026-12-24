@@ -56,7 +56,9 @@ edition created should be an error").
   again with backoff, the stream being forkable yet, until it is forked or a
   time limit the handler's host set is reached, when it is dead-lettered with
   this key (decision 14.195; [command-handling.md](command-handling.md) §3).
-  It is a status, not a typed refusal, so it never reaches HandleRefusal. An
+  It is a status, not a typed refusal, so it never reaches HandleRefusal. The one
+  exception is a process manager's own stream, which begins there unforked
+  (HANDLER-FORK-001). An
   event handler that works in an edition needs every stream it reaches forked
   first.
 - A process manager's step for a trigger in X whose instance stream is not

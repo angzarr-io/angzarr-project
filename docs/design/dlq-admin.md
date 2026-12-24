@@ -272,9 +272,7 @@ or none matched; either is a success, and the response's arm says which
 what it holds, as a replay that lands does (§4): a parked stream moves past
 the event without it (decision 14.163).
 
-A crash can cut a delete or a replay short between two writes (a projector
-that keeps its own position records the event in its own database, and the
-coordinator the letter's end in its store; [projectors.md](projectors.md) §7).
+A crash can cut a delete or a replay short between two writes.
 It is finished by the next management operation that touches the letter (its
 stream's letters listed, or one replayed or deleted), and by nothing else:
 until then the component stays DEGRADED, which is true. Reading readiness

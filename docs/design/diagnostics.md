@@ -230,10 +230,6 @@ answered or reported instead, each by decision:
   ANGZARR_REASON_EDITION_ENDED) is logged and skipped, neither retried
   nor dead-lettered: the edition is over
   ([command-handling.md](command-handling.md) §3);
-- a process manager's non-starting event for a correlation with no
-  instance is skipped, logged and counted under
-  ANGZARR_REASON_PM_NO_INSTANCE
-  ([process-managers.md](process-managers.md) §4);
 - a synchronous projector that fails after the decision commits fails
   its caller's call, UNAVAILABLE ANGZARR_REASON_SYNC_PROJECTION_FAILED,
   and the caller retries; the key is never a dead letter's reason

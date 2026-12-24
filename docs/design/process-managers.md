@@ -30,6 +30,9 @@ Framework 5's workflows and event-sourced entities, and Wolverine with
 Marten's process managers on aggregate handlers: in each, a wrapped input
 is never rejected.
 
+The rules are HANDLER-FOLLOW-001, HANDLER-FLOW-001 and HANDLER-FLOW-002
+(`process_manager_delivery.feature`). An instance is what they call a flow.
+
 Use one only when a policy and queries are not enough:
 
 - the workflow's state is not derivable from aggregates (the PM owns
@@ -45,35 +48,24 @@ The events a PM handles are those of its source aggregates whose types it
 names (its sources are derived from them,
 ProcessManagerDescriptor.input_aggregates), and every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2; decision 14.174). Its
-coordinator receives them as every receiver's does, one stream's book at a
-time, upcast, and runs each event through its delivery path
+coordinator receives them as every receiver's does, one stream's events in
+order, upcast, and runs each event through its delivery path
 ([event-receivers.md](event-receivers.md) §2): a parked stream's event waits,
 an event below the PM's position on its stream is already handled, and one
 above it catches the stream up first.
 
-What it records per call is its declaration's (ProcessManagerDecl.per_call;
-decision 14.174; [event-receivers.md](event-receivers.md) §2.1): one
-event, the default, or a book of one or more. A process manager's book is
-one source stream's consecutive events for ONE instance: an instance is
-keyed by its trigger's correlation, and one write holds one instance's
-stream, so a change of correlation ends a book. Its leading events for a
-correlation with no instance, of a type that starts none, are skipped
-before the book is formed (§4). Below, the TRIGGER is the book: one
-event, or the book's events.
-
-For each book left, the coordinator records one fact on the instance's
-stream (§3), mechanically:
+For each event, the TRIGGER below, the coordinator records one fact on the
+instance's stream (§3), mechanically:
 
 ```text
   ReferenceBook
     cover      the instance's stream: the PM's aggregate, the trigger's
                edition, the trigger's correlation as root
     page       FactPage
-      payload  RecordTrigger { trigger }: the source stream's book, each
-               event whole, every part of it when an upcast split it
-               (upcasting.md §7)
-      produced the book's first event's EventRef, the PM's registered
-               name, that event's depth + 1
+      payload  RecordTrigger { trigger }: the event, whole, every part of
+               it when an upcast split it (upcasting.md §7)
+      produced the event's EventRef, the PM's registered name, its
+               depth + 1
       fact_id  derived, never recorded (identity-and-streams.md §3.3)
       correlation_id the trigger's
 ```
@@ -106,7 +98,7 @@ gone. The lookup needs no bound: a purged root is spent and purged once
 earlier one told. No root is started for it. A root that was handed the stream's
 events but decided nothing holds no trace of them (inputs are never
 stored) and is not told: it holds nothing derived from the stream. Each
-delivery is a book of its own, one write per root, in the lookup's
+delivery is a call and a write of its own, in the lookup's
 order; the PM's position moves past the tombstone in the write of the
 last, or with no call when the lookup finds none. A delivery handed
 again after its root's write is answered DUPLICATE by the root's stream
@@ -124,7 +116,7 @@ as every output does (§2).
 **An EditionEnded** reaches a PM by the same store lookup (decision
 14.174 Q-I): the roots holding an event caused by an event of the ended
 stream, in its edition, main included (edition-meta-events.md §4.1),
-each handed the EditionEnded once, as a book of its own, no root started,
+each handed the EditionEnded once, no root started,
 with the same DUPLICATE, position and output-id rules as the tombstone's.
 
 **A root that has ended** (§3) takes nothing more. One the lookup finds is
@@ -162,21 +154,17 @@ for its deduplication:
                    (pipeline.md §4; snapshots.md). Then the PM's position
                    on the trigger's stream, read after the load: the
                    trigger below it is DUPLICATE, and nothing below runs.
-                   The start rule (§4) is judged here.
-  4. check         an instance stream not forked in the trigger's edition
-                   (§3).
-  5. business code CommandHandlerService.Record(RecordRequest), then the
+                   An instance with no event is an empty
+                   state (§4).
+  4. business code CommandHandlerService.Record(RecordRequest), then the
                    write at the head step 3 loaded.
 ```
 
 Record answers accepted only (RecordResponse.accepted, an Accepted): the
-PM's own events, each with its cause in Accepted.causes (an event of the
-book, by its sequence; one per event, in order), its state with them
-folded in (filled by the client library), and its outputs, the commands
-and facts it sends, each an Output (a Cover naming its root, a payload in its kind's arm,
-and its cause, an event of the book). Under one event the client library
-fills every cause with that event; under a book business code names
-them. An Accepted with no event and
+PM's own events, its state with them folded in (filled by the client
+library), and its outputs, the commands and facts it sends, each an Output (a
+Cover naming its root and a payload in its kind's arm). The trigger is the
+cause of all of them. An Accepted with no event and
 no output is the PM doing nothing: its position still moves past the
 trigger.
 
@@ -191,7 +179,7 @@ outbox, each is a row of the write itself. The write is ONE write
   - its snapshot, by its storage policy (snapshots.md §2);
   - its outputs, where a message outbox takes them, as its entries, and
     the letter of any given up at the host's time limit;
-  - its position on the trigger's stream, past the book's last event;
+  - its position on the trigger's stream, past the trigger;
   - for a replay, the replay's record (event-receivers.md §4); a replay
     whose event is below the position is resequenced: decided on the
     instance's current state, the position left as it is
@@ -246,11 +234,7 @@ What the coordinator checks of the answer, each the PM's bug (§6): an output
 whose type the PM's sends does not list, INTERNAL
 ANGZARR_REASON_UNDECLARED_OUTPUT; an event that is not one of its own (the
 events it folds, its descriptor's events), INTERNAL
-ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146); an output or an event whose
-cause is unset or is not a page (sequence and part) of the book the PM was
-handed, or an answer whose causes are not one per event, INTERNAL
-ANGZARR_REASON_CAUSE_NOT_IN_BOOK (args component, stream and sequence;
-decisions 14.141 and 14.174); an event after a terminal meta-event, INTERNAL
+ANGZARR_REASON_UNDECLARED_EVENT (decision 14.146); an event after a terminal meta-event, INTERNAL
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST (decision 14.177); an output's Cover
 lacking a root, its destination or target, as a policy's (policies.md §2). Any
 failed check refuses the whole answer: nothing is appended, nothing is sent.
@@ -261,12 +245,9 @@ Its events are ordinary stored events, published like an aggregate's.
 The fact is never stored: the stream holds only the events the PM decided.
 Each event's cause is an event of the trigger, never an input (the
 owner's ruling, 2026-12-10): the coordinator stamps EventMeta.causation's
-event arm, EventCause, with produced provenance (the EventRef of the
-event its Accepted.causes entry names, the PM's name, that event's depth
-+ 1), the correlation and the edition being the trigger's
-([identity-and-streams.md](identity-and-streams.md) §5.4). Under one
-event every event of one write shares its cause; under a book each names
-its own. An event recorded for a refusal (§5) is caused by the event that
+event arm, EventCause, with produced provenance (the trigger's EventRef, the
+PM's name, the trigger's depth + 1), the correlation and the edition being the trigger's
+([identity-and-streams.md](identity-and-streams.md) §5.4). An event recorded for a refusal (§5) is caused by the event that
 caused the refused command.
 
 ## 3. Stream
@@ -277,16 +258,11 @@ triggering event's, and the root is the triggering event's correlation_id,
 unchanged: a correlation_id is always a 16-byte UUID and so a valid root
 as it stands. Its events carry that correlation.
 
-In a named edition the instance's stream must be forked there, as any stream
-an event handler reaches ([edition-meta-events.md](edition-meta-events.md)
-§2): the PM's step for a trigger in an edition its stream has no
-EditionCreated in is refused FAILED_PRECONDITION
-ANGZARR_REASON_EDITION_NOT_FORKED before business code runs, and nothing is
-appended or sent. The stream may yet be forked, so the cause may pass
-(decision 14.195): the trigger waits and the step is tried again after a
-delay, for as long as the host lets it, an alert raised once; at a time limit
-the host set, the trigger is dead-lettered as rejected_events with that
-reason, and the PM's failure setting applies (§6).
+In a named edition the instance is what its stream holds there: what a fork of
+it holds, or nothing. An instance with nothing in the trigger's edition is
+handed the trigger with an empty state, and what it records begins the instance
+in that edition (C-1110). It does not see what the instance knows on the main
+timeline, and nothing waits for a fork.
 
 A PM may END its own root, as an aggregate ends its stream: its answer's
 last event is the terminal meta-event `EditionEnded`
@@ -295,34 +271,18 @@ last event is the terminal meta-event `EditionEnded`
 handed to the event handlers of the PM's stream as any EditionEnded.
 Every later trigger of that correlation is then refused
 FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED before business code,
-and nothing is appended or sent. The root will not reopen, so the cause
-is permanent: the trigger is dead-lettered at once as rejected_events
-with that reason, and the PM's failure setting applies (§6), PARK by
-default parking the trigger's source stream. A consequence of
-the ruling: a PM that ends a root has said no event of that correlation
-should follow, so one that does is a letter for an operator.
+and nothing is appended or sent: the trigger is logged and passed over
+(C-1339). The PM has said that it is done with that correlation, so nothing is
+dead-lettered and nothing waits.
 
 ## 4. Starting an instance
 
 A PM instance exists once its stream holds an event (in the trigger's
-edition, as read there). An event for a correlation with no instance
-starts one only if the PM declares its type as STARTING
-(ProcessManagerDecl.starting_types, event type names;
-[component-options.md](component-options.md) §9; advertised to the
-coordinator as ProcessManagerDescriptor.starting_types). It is then
-recorded with an empty state. An event of another type for a correlation
-with no instance is not recorded: the coordinator skips it, before a
-book is formed (a book starts at an event that starts an instance or
-finds one), logs it at
-debug under ANGZARR_REASON_PM_NO_INSTANCE, counts it per (PM, event type)
-and moves the PM's position past it. It is never dead-lettered (the
-owner's ruling Q2, 2026-12-09; Axon ignores, NServiceBus discards).
-The coordinator decides at pipeline step 3, before business code, by
-the type the upcaster sidecar delivered, matching the fully-qualified name
-its type URL ends in. An event for an instance that exists is recorded
-whatever its type. A PM should declare as starting every event that can
-arrive first: events from different aggregates arrive in no guaranteed
-order.
+edition, as read there). An event for a correlation with no instance, of
+whatever type, is handed to the PM with an empty state (C-0998): events of
+different aggregates arrive in no guaranteed order, so any of them may come
+first. What the PM records begins the instance; if it records nothing, there
+is none, and its position passes the event.
 
 ## 5. Refusals
 
@@ -361,22 +321,15 @@ its occasion to act.
 
 There is no compensation or notification channel (the owner's ruling Q6,
 2026-12-09). A PM's step completes when the step's destination records the
-event that says so, which the PM handles and records as its own event. A
-rollback starts from a trigger (an event meaning the work cannot finish) or
-from a refusal of a command it sent, and its client library's compensation
-tooling builds the answer: the PM's failed event, then one undo per completed
-step, newest first, each a FACT output to the step's destination, in the one
-step, so an undo is never refused and compensation cannot loop (decision
-14.83). A step that completes after the rollback is recorded and undone at
-once by the same tooling.
+event that says so, which the PM handles. Undoing a step is the PM's own
+decision, sent as any output; as a fact it cannot be refused.
 
 ## 6. Failures
 
 A PM whose handler fails is an event handler that fails, its status classed as
 a projector's is ([projectors.md](projectors.md) §6;
-[command-handling.md](command-handling.md) §3): a retryable status, an
-instance stream not forked in the trigger's edition (§3) and a write lost at
-the race re-run cap may pass: the event is held and the step tried again, for
+[command-handling.md](command-handling.md) §3): a retryable status and a
+write lost at the race re-run cap may pass: the event is held and the step tried again, for
 as long as the host lets it; then, or at once for a fatal bug, a trigger that
 does not decode or an answer a check of §2 refuses, the trigger's book is
 dead-lettered as rejected_events, its reason the failure's key, and alerted,

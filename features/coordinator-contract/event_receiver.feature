@@ -174,8 +174,8 @@ Feature: Event receiver - one coordinator for every event handler
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash may repeat. A replay that a person asks for is not
     covered here. That a message is sent again is shown by C-1166; that the
-    handler is asked again, once what it decided on has changed, by C-1513 and
-    C-1514. An entry is what is kept of a projector for one stream; its
+    handler is asked again, once what it decided on has changed, by
+    C-1489. An entry is what is kept of a projector for one stream; its
     rebuilding belongs to the projectors' scenarios.
 
   @event_receiver @already_handled

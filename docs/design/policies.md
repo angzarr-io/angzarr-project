@@ -3,8 +3,9 @@
 **Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191, 14.194, 14.195, 14.196, 14.197). The services are `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it) and `io.angzarr.transport.distributed.v1.PolicyCoordinatorService`.
 
 Policies: stateless translation from source events to the commands and
-facts their destination declares. What follows is every runtime's
-(decision 14.64).
+facts their destination declares. The rules are HANDLER-SEND-001 and -002
+(`policy_addressing.feature`) and HANDLER-REFUSED-001
+(`policy_refusal.feature`). What follows is every runtime's (decision 14.64).
 
 A policy translates events of its source aggregate into commands and facts
 for aggregates. Its source is derived from the events it
@@ -26,28 +27,21 @@ A process manager takes events only (decision 14.118): no policy sends to
 one; a PM subscribes to the events it needs, and sends its own outputs
 ([process-managers.md](process-managers.md)).
 
-## 1. A book per call
+## 1. An event per call
 
-The policy's coordinator hands React one source stream's EventBook, upcast, in
-stream order: consecutive events of that stream whose types the policy names
-(decision 14.118), and every meta-event on the list
-([event-receivers.md](event-receivers.md) §2.2; decision 14.174), one event or
-one or more as it declares (PolicyDecl.per_call, one event by default;
-decision 14.174; [event-receivers.md](event-receivers.md) §2.1). Each output
-names the event that caused it, by its sequence (and part) in that book, so
-the grouping changes nothing of an output's identity or of the refusal path. A
-position on a stream passes an event only when the bus has taken every output
-of it (§5) ([projectors.md](projectors.md); [upcasting.md](upcasting.md) §7
-for a split event).
+The policy's coordinator hands React one event of its source stream, upcast,
+of a type the policy names or on the meta-event list
+([event-receivers.md](event-receivers.md) §2.2), with every part of it when an
+upcast split it (C-1005). That event is the cause of every output. The
+position passes it only when the bus has taken every output (§5).
 
 **Meta-events.** A policy is handed every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
 that must tell its destination of one (a purge's tombstone, say) answers
-it with a command or a fact, each naming the meta-event as its cause,
-like any output, and carrying its correlation: for the tombstone, the
-purge's (decision 14.174 Q-H). It may also answer an event by sending
-its destination's stream the purge meta-event, by the ordinary output
-path ([bus-interface.md](bus-interface.md) §7.1; decision 14.174). One whose code names no
+it with a command or a fact, like any event, under its correlation: for the
+tombstone, the purge's (decision 14.174 Q-H). If it declares that it sends
+wipes it may also answer an event by sending another stream the purge
+meta-event ([bus-interface.md](bus-interface.md) §7.1; HANDLER-SEND-002). One whose code names no
 arm for it has the generator's, which answers nothing.
 
 ## 2. What a policy sends
@@ -61,7 +55,7 @@ records it and never refuses. The kind (Output's command or fact arm) is
 the declaration's, which the policy's generated code reads; business code
 never picks it.
 
-An Output carries a Cover, a payload, its cause and, beside a command, an
+An Output carries a Cover, a payload and, beside a command, an
 optional expected sequence, and nothing else. Of
 its Cover, the root alone is business code's; the coordinator stamps the
 edition and the aggregate, replacing whatever the policy set, and
@@ -80,8 +74,8 @@ addresses and stamps every output alike (decision 14.179;
   - edition: the trigger's, whatever the Cover's;
   - root: the Cover's, business code's;
   - id: command_id or fact_id derived from (cause, policy, index), the
-    index counting the outputs naming the same cause, commands and facts
-    together, in the order returned
+    index counting the answer's outputs, commands and facts together, in
+    the order returned
     ([identity-and-streams.md](identity-and-streams.md) §3.2);
   - correlation_id: the trigger's;
   - provenance: produced, naming the cause's EventRef, the policy's
@@ -99,9 +93,7 @@ and a re-run across the change is answered DUPLICATE.
 a command, how much of the destination's stream it has seen: that stream's
 next_sequence, "I decided having seen version N". It knows one when it reacts
 to an event of the very stream it commands, as a reactor or a process manager
-may: the sequence of the last event of the book it was handed, plus one (the
-book's end, not the output's cause; a split event counts once, so one past it
-is the next sequence). Of any other stream it has seen nothing, and sets none.
+may: that event's sequence plus one (a split event counts once). Of any other stream it has seen nothing, and sets none.
 A policy may not command its trigger's own stream
 (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71), so today there is
 no stream a policy may use this for; the rules below are every handler's all
@@ -137,9 +129,8 @@ fact carries none: beside one it is malformed output, the handler's bug.
     the policy's, so its trigger follows the failure setting (§4).
   - What the coordinator checks of an answer, each a bug of the policy:
     an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
-    args component and output_type); a cause that is unset or names a page the
-    handed book does not hold (ANGZARR_REASON_CAUSE_NOT_IN_BOOK, args
-    component, stream and sequence; decision 14.141); an output whose Cover lacks a root, the
+    args component and output_type), one with no payload among them; an
+    output whose Cover lacks a root, the
     Cover or its root unset or a root not 16 bytes
     (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); an output to the trigger's
     own stream, the same aggregate and root in the trigger's edition
@@ -178,9 +169,8 @@ answers it with outputs (decision 14.140).
     (codegen narrows it from the sends; decision 14.126), so matching is
     exhaustive. A reactor's and a process manager's choice holds "the
     target has moved" too (below). It answers HandleRefusalResponse: zero
-    or more outputs, each a Cover naming its root, a payload in the
-    arm its type declares, and its cause (the triggering event, by its
-    sequence in the handed book), to any aggregate whose commands or facts
+    or more outputs, each a Cover naming its root and a payload in the
+    arm its type declares, to any aggregate whose commands or facts
     its sends lists. The response's state is a reactor's; a policy leaves
     it unset.
   - "The target has moved" (TargetMoved, expected and actual; decision
@@ -292,8 +282,7 @@ answers it with outputs (decision 14.140).
     a check of §2, is a policy bug, alerted; the trigger follows the
     failure setting, at the position it finds (§5): under PARK the
     trigger's stream (RefusedCommand.trigger's cover) is parked there,
-    whatever the letter's key (decision 14.168). Its answer's causes are
-    checked against the trigger's book.
+    whatever the letter's key (decision 14.168).
   - What is dead-lettered then is what is unfinished (decision 14.204).
     Sent directly, that is the whole step: the letter is the trigger's book
     (rejected_events), and a replay runs the step again, React first (§5).
@@ -364,7 +353,7 @@ refusal callback's failure) finds the position past the trigger. Either way
 the failure is dead-lettered and alerted. Sent directly, the trigger's stream
 waits. Through a message outbox the entry stays, and only what follows it to
 the same target stream waits, until the letter is replayed or deleted
-(C-1168, C-1241).
+(C-1168, C-1108).
 
 **A refusal callback that fails, sent directly** (decision 14.204), fails the
 event's step, none of which is written: its other messages, a process
@@ -401,15 +390,15 @@ the letter is deleted, which clears the entry.
 
 ## 6. React and HandleRefusal
 
-A policy's business logic has two calls: React to one source stream's
-book of events, and HandleRefusal to one refusal of a command it sent. The
+A policy's business logic has two calls: React to one event, and
+HandleRefusal to one refusal of a command it sent. The
 component layer's rule holds for both: a request carries the books,
 read-only; a response carries only what business code decides
 ([handler-contract.md](handler-contract.md) §2).
 
 **React.** React answers the commands and facts for its destinations, in
-the order business code returned them, each naming its cause. An empty
-answer: the policy does nothing for these events. The Cover's root is
+the order business code returned them. An empty
+answer: the policy does nothing for the event. The Cover's root is
 required for every output: the coordinator fills none in. Generated code
 fills it from the output's (root) field, or from the typed root business code
 gave ([component-options.md](component-options.md) §15), and an output
@@ -428,9 +417,7 @@ status is a policy bug, dead-lettered and alerted (§4).
 HandleRefusal is handed a book of the source stream holding the event that
 caused the command, the refused command exactly as it was sent, and the
 refusal, packed, from the destination's answer, or the target's expected
-and actual sequences. Each output's cause is
-that event, by its sequence in the handed book; the coordinator builds
-the rest (§4). An output the destination's router does not take (a fact
+and actual sequences. The coordinator builds the rest (§4). An output the destination's router does not take (a fact
 with no payload, a type it has no handler for) is the policy's bad
 output, so its bug: not sent again, never dead-lettered, and the trigger
 follows the failure setting (§2 and §4;

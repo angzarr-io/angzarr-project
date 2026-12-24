@@ -66,13 +66,13 @@ Feature: What a handler sends, and what angzarr adds to it
       | knowledge                                                                            | aggregate                              | outcome                                                                                                                                                                                                      |
       | of which its process has no declaration                                              | "billing", which declares IssueInvoice | "billing" "bill-1" handles IssueInvoice                                                                                                                                                                      |
       | of which its process has no declaration                                              | "audit", which does not                | "audit"'s coordinator refuses it as a command it does not take, and "OrderToBilling"'s position does not pass the OrderPlaced event                                                                          |
-      | of which its process has no declaration                                              | unset                                  | nothing is sent, and the OrderPlaced event is dead-lettered as rejected_events with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming command_type IssueInvoice, and an alert is raised       |
-      | declared a command of "billing", an aggregate no coordinator known to this one holds | "billing"                              | nothing is sent, and the OrderPlaced event is dead-lettered as rejected_events with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming aggregate "billing" and command_type IssueInvoice, and an alert is raised |
+      | of which its process has no declaration                                              | unset                                  | nothing is sent, and the OrderPlaced event is dead-lettered as rejected_events with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming command_type IssueInvoice, its retry_count 0, and an alert is raised       |
+      | declared a command of "billing", an aggregate no coordinator known to this one holds | "billing"                              | nothing is sent, and the OrderPlaced event is dead-lettered as rejected_events with INTERNAL ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE, naming aggregate "billing" and command_type IssueInvoice, its retry_count 0, and an alert is raised |
 
   @policy_addressing
   @C-0993
   Scenario: Each message is one step deeper than its cause, and no chain is stopped by its depth
-    Given a policy "OrderToOrder" whose business code answers every ItemAdded event with an AddItem command for another order, a new one each time
+    Given a policy "OrderToOrder" whose business code answers each of the first nine ItemAdded events with an AddItem command for another order, a new one each time
     When a client's AddItem command for "order" "order-1" is handled
     Then the provenance of the first reaction names causation depth 1, and that of the ninth, sent like the first, depth 9
     And the coordinator's causation-depth measure records 9 for "order"

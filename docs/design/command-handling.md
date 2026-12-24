@@ -196,8 +196,8 @@ itself, and never sent again: the same bytes would fail the same way. The
 handler that sent it produced bad output: its step fails as the handler's bug,
 and its trigger is dead-lettered as rejected_events with the destination's
 reason and alerted, and held under the handler's failure setting
-(on_handler_failure; the owner's ruling Q9, reframed; decision 14.197; C-0978,
-C-1068, C-1076, C-1145).
+(on_handler_failure; the owner's ruling Q9, reframed; decision 14.197; C-0992,
+C-1167).
 
 Whose failure an output's is decides what its sender does. The sender's
 own failures, which follow its failure setting: a status of the caller's

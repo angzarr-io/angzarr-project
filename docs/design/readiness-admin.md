@@ -232,17 +232,6 @@ Progress and failures are reported here, never through readiness.
               stream is caught up.
 ```
 
-**From the start** (`from_start`; decision 14.172, for owner review): a
-rebuild of a projector that keeps its own position
-([projectors.md](projectors.md) §7). The projector is first told to
-clear the scope (`ProjectorService.Clear`: the named stream, or `all`
-for `behind`), and only once it answers is each stream handed from
-sequence 0, or from the start time where one is given. Asked of any other receiver: INVALID_ARGUMENT
-`ANGZARR_REASON_CATCH_UP_REQUEST_INVALID` (`field` "from_start"),
-nothing handed, since angzarr never moves a position back. A Clear that
-fails: UNAVAILABLE `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`,
-nothing handed.
-
 **A failure partway** is the receiver's failure setting's, as for any event
 ([bus-interface.md](bus-interface.md) §6): one worth retrying holds the stream
 (HELD) and is tried again after its delay, no longer by this call; a fatal

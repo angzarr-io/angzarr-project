@@ -6,8 +6,9 @@ A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
 little business logic as it can and is as near a translator as it can
 be, but for one thing: it interacts with outside systems and their side
-effects, so it is impure, by intent. Everything below follows from that
-split: the effect is the reactor's, every decision on what it found is
+effects, so it is impure, by intent. The rules are HANDLER-ACT-001, HANDLER-ENTRY-001 and HANDLER-ENTRY-002
+(`reactor_delivery.feature`). An entry is what they call its kept state.
+Everything below follows from that split: the effect is the reactor's, every decision on what it found is
 an aggregate's.
 
 A reactor is an event handler that may do I/O. It is woken by angzarr
@@ -46,8 +47,7 @@ A reactor is declared on an empty marker message, as a policy is
 ```text
   option (io.angzarr.v1.component) = {
     component_name: "reactor-order-shipping"
-    reactor: { sends: "examples.v1.ShipmentBooked" idempotent: true
-               per_call: CALL_SHAPE_EVENT } };
+    reactor: { sends: "examples.v1.ShipmentBooked" idempotent: true } };
 ```
 
 Its sources are derived from the events it names, as every event
@@ -58,14 +58,12 @@ handler's ([component-options.md](component-options.md) §4). It declares:
               coordinator stamps each output's aggregate from its type's
               declaration (§4)
   idempotent  every effect it runs tolerates running again (§3)
-  per_call    what a call hands it, one event (the default) or a book
-              (component-options.md §16; decision 14.174)
   state       its kept state message, if it keeps one: handed with each
               call and returned with each answer, one per source stream
               (§6; decision 14.181)
 ```
 
-Its descriptor (ReactorDescriptor) copies all four, the state as a
+Its descriptor (ReactorDescriptor) copies all three, the state as a
 StateDescriptor, with its input_aggregates
 ([component-descriptors.md](component-descriptors.md) §3).
 
@@ -77,22 +75,18 @@ one delivery path, the failure setting, the retry policy, and the bus that
 takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
 (event-receivers.md §6.4) differs from a policy's in two things:
 
-- **One effect per call, on what the call hands it.** As every event
-  handler, a reactor is handed a book per call, one event or one or more
-  as it declares (per_call; [event-receivers.md](event-receivers.md)
-  §2.1; decision 14.174), as a `ReactorTrigger`: the book, each event
-  whole (every part of it when an upcast split it), and each event's key.
-  The TRIGGER below is that book; under one event, that event. A
-  reactor that declares a state is handed its state for the book's
-  stream with it (§6).
-- **A verdict before every effect** (§3), one per event of the book.
+- **One effect per call.** As every event handler, a reactor is handed one
+  event, the TRIGGER below, as a `ReactorTrigger`: the event whole (every
+  part of it when an upcast split it) and its key. A reactor that declares a
+  state is handed its state for the stream with it (§6).
+- **A verdict before every effect** (§3).
 
 Delivery is at least once. The coordinator writes nothing before the effect:
 no "started" mark, no claim. The bus takes the outputs after the effect, and
 then comes the step's one write (event-receivers.md §2, step 7): the position
-past the trigger's last event, the kept state, and the outputs themselves
+past the trigger, the kept state, and the outputs themselves
 where a message outbox saves them. A crash between the effect and that write
-hands the trigger's events again, perhaps grouped otherwise, and the verdict
+hands the trigger again, and the verdict
 is asked again. A reactor's kept state is in that write too (§6), so the
 redelivery is handed the state as it was before the trigger. Sent directly,
 what the interrupted step delivered is answered DUPLICATE when the verdict or
@@ -108,12 +102,11 @@ effect owed (§3), or its host composes a message outbox
 outside effect again at every retry, up to every 120 seconds, for as long as
 the message waits.
 
-**The keys.** `ReactorTrigger.keys` holds one stable key per event of the
-book, in its order: UUIDv5 of the reaction-id name of that event
+**The key.** `ReactorTrigger.keys` holds the trigger's one stable key: UUIDv5
+of the reaction-id name of the event
 ([identity-and-streams.md](identity-and-streams.md) §3.2) with no index
-netstring, so the same for every delivery of the event, however it is grouped,
-and never equal to an output's id (a name with one netstring fewer). The
-effect may pass an event's key to the outside system as its idempotency key;
+netstring, so the same for every delivery of the event, and never equal to an
+output's id (a name with one netstring fewer). The effect may pass the key to the outside system as its idempotency key;
 the verdict may look it up there.
 
 **Meta-events.** Every meta-event on the list
@@ -126,29 +119,17 @@ for it has the generator's, which runs nothing and answers nothing.
 ## 3. The verdict
 
 Before EVERY effect (React, HandleRefusal) the coordinator takes a
-verdict on the trigger, handing it the trigger and its keys exactly as
+verdict on the trigger, handing it the trigger and its key exactly as
 the effect would be handed them (`VerdictRequest`), and the verdict
-answers one value per event of the book (`VerdictResponse.verdicts`; one
-for a refusal). A value has two forms:
+answers one of two values:
 
 ```text
-  DELIVER   run the effect for the event: React (or HandleRefusal) is
-            called with it, and its outputs sent
-  SKIP      the effect for the event is already applied: it is not run;
-            the event is handled, the outputs VerdictResponse carries
-            for it are sent with their usual keys (§4), and the state it
+  DELIVER   run the effect: React (or HandleRefusal) is called with the
+            trigger, and its outputs sent
+  SKIP      the effect is already applied: it is not run; the event is
+            handled, the outputs VerdictResponse carries are sent with their usual keys (§4), and the state it
             carries, if any, replaces the kept one (§6)
 ```
-
-**A book's verdicts.** Any SKIPs come first, then any DELIVERs: a book's
-effect is applied in stream order, so the events already applied are a
-leading run. The coordinator sends the outputs carried for the skipped
-events, hands React the delivered events as its book, with the state the
-verdict returned where it returned one, and writes both
-answers' outputs with the position past the book in the one write. So a
-crash part-way through a book's effect resumes where the outside system
-says it stopped. All SKIP runs no effect; all DELIVER runs it on the
-whole book.
 
 The verdict is no business decision: it says whether the effect is
 applied, nothing of whether what it found is to be accepted, which is the
@@ -161,13 +142,12 @@ the outside system), SKIP for at most once. Nothing is guessed silently:
 - A verdict that FAILS (the outside system is unreachable, an error status) is
   the step's failure, retried or handled under the reactor's failure setting,
   as any (event-receivers.md §3).
-- Outputs travel in VerdictResponse only for skipped events, each caused
-  by one. Verdicts not one per event, one left unset
-  (`REACTOR_VERDICT_UNSPECIFIED`), a DELIVER before a SKIP, or an output
-  caused by an event not skipped, is the reactor's bug: INTERNAL
+- Outputs travel in VerdictResponse only with a SKIP. A verdict left unset
+  (`REACTOR_VERDICT_UNSPECIFIED`), or a DELIVER with outputs, is the reactor's
+  bug: INTERNAL
   ANGZARR_REASON_REACTOR_VERDICT_INVALID, no effect run, the trigger
   dead-lettered under the failure setting.
-- A state returned with nothing SKIPped is the same bug: a state is what
+- A state returned with a DELIVER is the same bug: a state is what
   a SKIP found, and React returns its own.
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
 
@@ -185,8 +165,8 @@ one verdict step and one path after it. Which answers the step is the
 declaration's:
 
 - **Declared idempotent** (ReactorDecl.idempotent). The coordinator
-  answers the verdict itself, in place of ReactorService.Verdict: DELIVER
-  for every event, at once, with no call, no round trip and no latency. The reactor
+  answers the verdict itself, in place of ReactorService.Verdict: DELIVER,
+  at once, with no call, no round trip and no latency. The reactor
   implements no verdict capability: no Verdict method, trait or
   interface. Every delivery runs the effect, a redelivery included.
 - **Not declared idempotent** (the default). The coordinator calls
@@ -197,10 +177,8 @@ declaration's:
 
 What React, HandleRefusal and a SKIP verdict answer are `Output`s, as a
 policy's ([policies.md](policies.md) §2), the purge meta-event among them ([bus-interface.md](bus-interface.md) §7.1;
-decision 14.174), each a Cover naming its root, a payload in the
-arm its type declares, and its cause (an event of the trigger, by its
-sequence in the handed book; filled by the client library under one
-event). The coordinator addresses and stamps them as a policy's
+decision 14.174), each a Cover naming its root and a payload in the arm its
+type declares; the trigger is the cause of each. The coordinator addresses and stamps them as a policy's
 (decision 14.179): over the Cover's, the aggregate its type's
 declaration names (its Cover's, where this process has no declaration of
 the type, a meta-event's among them; decision 14.187) and the cause's
@@ -234,8 +212,7 @@ assume a SKIP resends the original outputs byte for byte.
 
 The coordinator checks every answer as a policy's (policies.md §2), each
 failed check the reactor's bug under its failure setting: an output its
-sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a cause not in
-the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK), a Cover lacking a
+sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a
 root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
 
 **The trigger's own stream is a destination like any other** (decision
@@ -332,16 +309,19 @@ state of angzarr's.
   the store's: it is on no message, and the reactor never sees it. No effect
   is undone by it (one live copy, below). A write so refused is answered by
   the store under a code of its own, never as a position that moved.
+- **Transient or durable, as the host chooses.** Durable is what follows.
+  Transient, the state is in memory: after a restart the reactor goes on from
+  its position with none (C-1700). A reactor that must remember is durable.
 - **Written with the position.** The coordinator writes the returned state in
   the step's one write ([event-receivers.md](event-receivers.md) §2, step 7),
-  with the reactor's position past the book and, where a message outbox saves
+  with the reactor's position past the trigger and, where a message outbox saves
   its outputs, their entries; there HandleRefusal's state goes in the write
   that saves its outputs and clears the refused command's entry
   ([policies.md](policies.md) §5). So a crash leaves the state, the position
   and the outputs as one step left them, and a trigger handed again is handed
   the last state stored. That may be later than the trigger's first delivery:
   a refusal's answer or a replay's replaces the state and moves no position. A
-  book whose every event the verdict SKIPs runs no effect, and its write moves
+  SKIP runs no effect, and its write moves
   the position with the state the verdict returned, or, returning none, with
   the kept one unchanged (§3).
 - **Stored as a Snapshot, apart from the aggregates' and process managers'
@@ -412,9 +392,7 @@ the coordinator hands a reactor only triggers its position has not
 passed (event-receivers.md §4), so a restart, a rebuild of its state or
 a catch-up of another component hands it nothing it has handled. Only a
 new or redelivered trigger runs an effect, and a redelivered one is
-verdicted first. A catch-up from the start (`CatchUpRequest.from_start`)
-is refused for a reactor, as for every receiver but a projector that
-keeps its own position ([readiness-admin.md](readiness-admin.md) §6).
+verdicted first.
 
 ## 7. Failures
 

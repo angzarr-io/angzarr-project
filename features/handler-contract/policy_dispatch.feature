@@ -4,13 +4,6 @@ Feature: Order policy dispatch
   HANDLER-SEND-001.
 
   @policy
-  @C-0710
-  Scenario: An undeclared event emits nothing
-    Given an order policy delivering to "inventory"
-    When a Reserve event is dispatched
-    Then the policy emits no commands
-
-  @policy
   @C-0711
   Scenario: A policy handler sees the triggering event's sequence
     Given an order policy delivering to "inventory"

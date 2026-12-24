@@ -109,10 +109,11 @@ Feature: Projectors - what they keep, what they publish, and how they are read
   @alias
   @C-1704
   Scenario Outline: Every reader of an alias moves from the old projector to the new one at once
-    Given "OrderSummary" and the corrected "OrderSummary2" each keep an entry for the order, made of its events at sequences 0 to 4
+    Given "OrderSummary" keeps an entry for the order
+    And the corrected "OrderSummary2", first started when the order already held those events, was then caught up on it by a person
     And the alias "orders" stands for "OrderSummary", and <reader> was answered what "OrderSummary" made of them
     When a person moves the alias "orders" to "OrderSummary2"
-    Then <reader> is answered what "OrderSummary2" made of the order
+    Then <reader> is answered what "OrderSummary2" made of the order's events at sequences 0 to 4
     And no process was restarted, and "OrderSummary" still keeps its entry and is handed the order's next event
 
     Examples:

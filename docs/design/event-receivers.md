@@ -48,15 +48,6 @@ own events or editions disagree: not when it is written, not when the store is
 opened, and not at an import. One that names a stream the store does not hold
 is kept as it is.
 
-A projector that keeps its own position (ProjectorDecl.keeps_position;
-[projectors.md](projectors.md) §7; decision 14.172) has no position in the
-store: its record holds its marks alone, and its position is what it answers
-when asked (ProjectorService.Positions). The coordinator keeps no copy of it.
-A position written under its name before it declared keeps_position is deleted
-at its first start that declares it, its marks, letters and replay records
-kept, so a projector switched back reads no stale position: each stream is
-handed from its start.
-
 ### 1.1 The start time
 
 A host may give a receiver's coordinator a START TIME (BUS-FEED-001): one
@@ -73,9 +64,7 @@ coordinator's, the same for every kind, local or remote
   position; the start time neither moves it nor passes an event of it.
 - **What is recorded.** Nothing, for the events before it: the stream
   still has no position, and the first step that lands on it writes one,
-  past what it was handed. A projector that keeps its own position is
-  first advanced to the first event handed
-  ([projectors.md](projectors.md) §7), so its own check finds no gap.
+  past what it was handed.
 - **A fixed, saved instant.** The host saves it and gives the same one at
   every launch. A host that gives "now" at each launch drops whatever was
   recorded while it was down on every stream it has no position on, and
@@ -141,10 +130,7 @@ it is what lets a transport be answered "done" for a stream that is not
 moving: the bus has taken the event and is responsible for it
 (bus-interface.md §2).
 
-A projector that keeps its own position has its mark here, in its
-coordinator's record; its commit and the mark's removal are two writes, and a
-crash between them leaves a mark whose stream the next start reads once and
-finds ended. A receiver whose positions are in memory has its marks there too,
+A receiver whose positions are in memory has its marks there too,
 and is rebuilt (bus-interface.md §17). A remote receiver's are in its own
 store. Where that store cannot be written the mark cannot be saved: the
 attempt is made again at each try, and a transport is told "again later"
@@ -164,10 +150,7 @@ a replay), in order:
                 receiver, holds it: not handed, left where it waits
                 (bus-interface.md §6 and §6.1). A replay passes a halt and
                 is held by a suspension as PENDING.
-  2. read       the receiver's record for the event's stream; for a
-                projector that keeps its own position, the park mark
-                from the record and the position from the projector,
-                asked (projectors.md §7).
+  2. read       the receiver's record for the event's stream.
   3. parked     the park mark is not empty: the event is DROPPED (§5). A
                 replay, and the events it catches up first (step 5), pass
                 this step.
@@ -190,10 +173,7 @@ a replay), in order:
                 (§1.2), and as the kind has them its events, its snapshot
                 or a reactor's kept state, the outputs a message outbox
                 saves, its letters, its park mark and a replay's record.
-                All of it lands, or none of it. A
-                projector that keeps its own position holds that part
-                itself: a letter kept for a run it is moved past is kept
-                first (projectors.md §7).
+                All of it lands, or none of it.
 ```
 
 A held event stays where its stream is: the stream's waiting mark is written
@@ -205,10 +185,7 @@ never handed; its sequence counts as handled (bus-interface.md §4). Every
 meta-event on the list is handed (§2.2).
 
 Steps 2 to 4 read the store, never the receiver: a receiver is never
-handed an event to decide whether it has seen it. The one exception is a
-projector that keeps its own position, whose position step 2 asks it
-for; it is still not handed an event to decide, and it ignores what it
-holds besides (projectors.md §7).
+handed an event to decide whether it has seen it.
 
 ### 2.1 What a call hands: a book
 
@@ -221,8 +198,7 @@ names or on the meta-event list (§2.2).
 Beside the event types it names, every event handler (a policy, a projector, a
 process manager, a reactor) is handed every event whose type is on the
 META-EVENT LIST below, at its sequence, through this one path, as any event
-(decision 14.174, the owner's ruling of 2026-12-18): a call of its own under
-one event per call, an event of the book under a book, an ordinary trigger
+(decision 14.174, the owner's ruling of 2026-12-18): a call of its own, and an ordinary trigger
 under a reactor's verdict. Its position moves past it when its step lands. The
 list is part of every handler's subscription by default; the spec offers no
 way to leave it out. This section is the list's one statement: every other
@@ -289,8 +265,7 @@ same store lookup, on the roots its stream's events caused (decision
 The contract: every runtime hands every meta-event on the list to every
 handler of its stream (the bus's conformance suite, bus-interface.md
 §13; `per_call_delivery.feature` C-1317 for a policy, a projector and a
-reactor; `processed_state.feature` C-1312 for a process manager's
-roots).
+reactor, C-1312 for a process manager's roots).
 
 ## 3. A failure
 
@@ -314,8 +289,8 @@ refuses for its size is the component's own failure, fatal
 
 The coordinator never forwards an event its receiver has already handled.
 This is the coordinator's rule, once, for every kind; no receiver
-deduplicates what it is handed, but a projector that keeps its own
-position, which ignores what it holds as well (projectors.md §7). How "already handled" is known depends on
+deduplicates what it is handed, but a projector with storage of its own
+([projectors.md](projectors.md) §4). How "already handled" is known depends on
 how the delivery came:
 
 ```text
@@ -343,13 +318,7 @@ parked at the failed event) is handed at its sequence, as the event would have
 been. A replay's record is written in the replayed step's own write (step 7),
 so a replay lands once even if two are asked for at once: the second loses the
 write's condition and, run again, finds the first's record. A replay never
-moves a position back. A projector that keeps its own position records the
-replayed event in its own write, apart from the replay's record: a crash
-between them is settled by the next management operation on the letter
-([projectors.md](projectors.md) §7). A letter of a parked stream whose event
-is at or below its answered position has its PENDING replay recorded APPLIED,
-or, with none, its delete finished; either way it is released, nothing handed
-(projectors.md §7).
+moves a position back.
 
 ### 4.1 Resequencing: a replay below the position
 
@@ -388,9 +357,6 @@ leaves the letter as it was:
              (§4.2);
   payload    the event decodes and upcasts under the receiver's current
              upcaster (ANGZARR_REASON_PAYLOAD_UNDECODABLE);
-  state      a process manager's start rule on the instance as it is now
-             (process-managers.md §4): a non-starting event for no
-             instance is ANGZARR_REASON_PM_NO_INSTANCE.
 ```
 
 **The reattempt is the pipeline's own path for input that was decided
@@ -565,15 +531,14 @@ the load ([pipeline.md](pipeline.md) §4).
 
 ### 6.4 A reactor
 
-The verdict on the book (§2.1), one per event of it, then ReactorService.React
-with the events it DELIVERs as its book, with their keys, and the outputs the
-verdict carried for the events it SKIPs. A reactor that declares a state is
+The verdict on the event, then on DELIVER ReactorService.React with it and its
+key, or on SKIP the outputs the verdict carried. A reactor that declares a state is
 handed its kept state for the stream with every call, the verdict's included,
 and React returns its new state, as a verdict that SKIPs may, written in the
 step's write with the position and the outputs, on condition that the state is
 still the version the step was handed ([reactors.md](reactors.md) §6; decision
-14.181). The verdict is one step: the coordinator answers it DELIVER itself,
-for every event, in place of ReactorService.Verdict, for a reactor declared
+14.181). The verdict is one step: the coordinator answers it DELIVER itself
+in place of ReactorService.Verdict, for a reactor declared
 idempotent, and calls Verdict for any other. The outputs are checked,
 addressed and stamped as a policy's, but may name the trigger's own stream
 (decision 14.184), and given to the bus before the write that moves the

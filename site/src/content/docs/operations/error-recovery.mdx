@@ -214,7 +214,7 @@ A target that refuses a policy's command (a business rejection: a business statu
 | Its destination fails through its own bug, cannot be reached, or has not forked the stream in the edition (`ANGZARR_REASON_EDITION_NOT_FORKED`) | Sent again, with a delay that grows to at most two minutes, until the destination is mended, reached or forked; one alert says it waits, and the policy is `DEGRADED`. At a time limit the host set, it is dead-lettered (`rejected_command` or `rejected_fact`), alerted, and the policy goes on, `UNDELIVERED` (decision 14.195). Never `HandleRefusal` |
 | A policy's command or fact of an arm its destination does not declare | Refused `INTERNAL` by the destination (`ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, `ANGZARR_REASON_NO_FACT_HANDLER`); dead-lettered and alerted |
 
-An output carries only a Cover, a payload and its cause (`io.angzarr.component.v1.Output`), and of the Cover only the root is the policy's: the Cover's aggregate and edition, the output's identity, correlation and a fact's origin are the coordinator's, stamped over whatever the policy set, so a policy cannot set them wrongly.
+An output carries only a Cover and a payload (`io.angzarr.component.v1.Output`), and of the Cover only the root is the policy's: the Cover's aggregate and edition, the output's identity, correlation and a fact's origin are the coordinator's, stamped over whatever the policy set, so a policy cannot set them wrongly.
 
 ## Process Manager Failures
 
@@ -222,8 +222,7 @@ A process manager takes events only, so its failures are an event handler's. A r
 
 | What happened | What the coordinator does |
 |---------------|---------------------------|
-| A non-starting event for a correlation with no instance | Skips it: logs it at debug under `ANGZARR_REASON_PM_NO_INSTANCE`, counts it, and moves the PM's position past it; never dead-lettered |
-| An output whose type the PM's `sends` does not list | `INTERNAL` `ANGZARR_REASON_UNDECLARED_OUTPUT`: nothing appended, nothing sent; the book dead-lettered and alerted |
+| An output whose type the PM's `sends` does not list | `INTERNAL` `ANGZARR_REASON_UNDECLARED_OUTPUT`: nothing appended, nothing sent; the trigger dead-lettered and alerted |
 | An event that is not one of the PM's own | `INTERNAL` `ANGZARR_REASON_UNDECLARED_EVENT`, handled the same way |
 | A command it sent is refused (typed), or its target has moved past the sequence it stated | `RecordRefusal`, its refusal callback; its answer (events, state, outputs) is handled as a reaction's |
 | A crash part-way through a turn | The turn runs again on the state it started from; what had been delivered is answered `DUPLICATE`. If it now answers differently, what the first run sent stands. A host that will not accept that composes a message outbox (`docs/design/policies.md` §5) |

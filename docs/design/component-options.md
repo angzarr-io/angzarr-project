@@ -213,13 +213,10 @@ A projector's one handler serves all its sources, dispatching each event by its 
 source aggregate with it (decision 14.50). Each stream arrives independently,
 in any order across streams: there is no cross-stream order.
 
-There are no compensation declarations: a process manager pairs each
-step with its undo in code (decision 14.74). A refusal of an event
+There are no compensation declarations (decision 14.74). A refusal of an event
 handler's command is a rejection plus a fact: the target refuses and
 records nothing, and the event handler's one refusal callback answers it
-with outputs, as it answers events: a compensation back to the source is a
-fact among them (decision 2.2, as amended by 14.31, 14.78, 14.126 and
-14.140; §12).
+with outputs, as it answers events (decisions 2.2 and 14.140; §12).
 
 ## 6. Commands
 
