@@ -56,15 +56,20 @@ coordinator's, the same for every kind, local or remote
   with positions and reads no event, so it still lists such a stream
   ([readiness-admin.md](readiness-admin.md) §5).
 
-### 1.2 The stop record
+### 1.2 The unfinished list
 
-Ordinary work saves nothing about a stream that is not finished. An orderly
-stop saves, for each receiver, the names of the streams it leaves, in one
-write; the next start reads and removes that record in one write, and goes on
-with those streams from their positions, by the one delivery path. An empty
-record says that nothing was left. A receiver fed by a broker needs none. A
-start that finds no record, though the receiver has a position, warns
-(BUS-RUN-001; C-1504, C-1539). It looks at no other stream.
+For each receiver, the saved names of the streams it still has to look at; it
+holds no event. An orderly stop writes it in one write, which also marks it
+complete, though it may be empty. A start takes that mark away before any work
+and goes on with the streams on the list from their positions, by the one
+delivery path. It looks at no other stream. A name leaves the list in the write
+that brings the receiver up to date there, or that saves a letter. A receiver
+fed by a broker needs no list. A start that finds no mark, though the receiver
+has a position, warns (BUS-RUN-001; C-1504, C-1539).
+
+A host may have the list kept at every write, and it is off unless the host
+says so: the write that records an event then also puts its stream's name on
+the list of each receiver that wants it, so a crash leaves none behind.
 
 ## 2. One delivery path
 
@@ -221,8 +226,8 @@ how the delivery came:
   event's letter     the bus, and gives nothing if the position has passed
                      the event.
   a replay of a      as the message: once it is taken, or the refusal is
-  message's letter   handled, its entry in the outbox is cleared, and a
-                     second replay finds nothing to do.
+  message's letter   handled, its entry in the message outbox is cleared,
+                     and a second replay finds nothing to do.
 ```
 
 A replay is therefore in order, and passing an event over is final.

@@ -93,7 +93,7 @@ the effect answers it again; answers that differ the second time are §4's.
 
 So a reactor that finds its effect done must answer everything the effect owed,
 every message not yet delivered among them: what it leaves out, outputs and
-state, is lost and nothing reports it. An outbox does not lift that duty, since it saves
+state, is lost and nothing reports it. A message outbox does not lift that duty, since it saves
 the messages only after the effect. A message its destination has not taken is
 sent again a few times without asking the reactor, for a verdict or an effect
 (BUS-ORDER-002, C-1166). After the letter the event comes back whole, its
