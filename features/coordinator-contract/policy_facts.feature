@@ -72,13 +72,19 @@ Feature: When an event counts as handled, for the messages a policy answers
 
   @policy_facts @taken
   @C-1495
-  Scenario: A crash between sending and recording sends nothing twice
+  Scenario Outline: A handler asked again after a crash has nothing recorded twice, though a corrected one may answer otherwise
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with two RecordStockHoldRequest facts, for "inventory" "inv-7" and "inv-8", its outputs sent directly
     And "inventory" "inv-7" recorded the first, and the policy's coordinator crashed before sending the second
-    When the policy is handed the OrderPlaced event again
-    Then "inventory" "inv-7" answers the first fact DUPLICATE and records nothing more
-    And "inventory" "inv-8" records the second
+    When the policy, started again, is handed the OrderPlaced event again and answers it with <answer>
+    Then <records>
     And the policy's position passes the OrderPlaced event
+
+    Examples:
+      | answer                                                                | records                                                                                             |
+      | the same two facts                                                    | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
+      | the same two facts, now the one for "inv-8" first                     | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
+      | two facts of that type, the one for "inv-7" now with another quantity | "inventory" "inv-7" keeps the first quantity and records nothing more, and "inv-8" records its fact |
+      | two facts of that type, now for "inv-9" and "inv-8"                   | "inventory" "inv-9" and "inv-8" record theirs, and what "inv-7" recorded stands                     |
 
   @policy_facts @taken
   @C-1496

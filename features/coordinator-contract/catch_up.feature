@@ -149,8 +149,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     After "done" the broker forgets the event, so the bus must have it safe. A
     broker's own retries are not used for a stuck handler: brokers count
-    attempts and give up. A copy too damaged to say which stream it is of is
-    done, with an alert: bringing it again would not mend it.
+    attempts and give up. One exception: a copy too damaged to say which stream
+    it is of is done, with an alert. Bringing it again would not mend it.
 
   @delivery_configurations
   @C-1476
