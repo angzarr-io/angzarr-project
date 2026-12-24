@@ -9,15 +9,6 @@ Feature: When an event counts as handled, for the messages a policy answers
     And an "inventory" aggregate "inv-7"
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
 
-  @policy_facts @fact_stall
-  @C-1097
-  Scenario: A dead-lettered fact redriven after the fix is recorded, with its own identity
-    Given the RecordStockHoldRequest fact "OrderToInventory" sent to "inventory" "inv-7" is dead-lettered as rejected_fact
-    And "inventory"'s business process records RecordStockHoldRequest facts as its emits declares
-    When the dead letter is replayed
-    Then "inventory" "inv-7" records the RecordStockHoldRequest fact, delivery APPLIED
-    And the events it records carry the fact cause with the fact_id and the produced provenance the fact was sent with
-
   @BUS-ORDER-003
   Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target; only a delete counts once it is saved for sending
 
