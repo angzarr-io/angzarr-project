@@ -1,70 +1,75 @@
 # The scheduler: alarms and time facts
 
-**Status:** normative (decision 14.90; the fact named in the imperative, `RecordAlarm`, the owner's ruling of 2026-12-16). Moved from `proto/io/angzarr/scheduler/v1/scheduler.proto`'s comments (decision 14.109). The messages are `io/angzarr/scheduler/v1/scheduler.proto`'s (`ArmAlarm`, `CancelAlarm`, `RecordAlarm`): the time facts of the scheduler, and nothing else.
+**Status:** normative. The rules are SCHED-SET-001 to SCHED-CLOCK-002; the scenarios `features/coordinator-contract/scheduler.feature`; the messages `io/angzarr/scheduler/v1/scheduler.proto`'s.
 
-## 1. The owner's direction
+## 1. What it is for
 
-The owner's direction, 2026-11-02: "It'll need to be external, firing
-facts (datetime reached) into the aggregates that asked for them, in
-accordance with their alarms", and "we'll want proto for those time
-facts".
+An alarm is a wish to be told once a time is reached. The one told is the
+alarm's TARGET, a stream of any aggregate that takes alarms; an alarm's name is
+unique within its target. What a passed time means is the target's to decide.
+
+The scheduler is a package of ordinary components that an application adds if
+it wants alarms. An alarm names an instant, never "after a duration", and the
+fact that is delivered is `RecordAlarm`, never a payload that the asker hands
+over.
 
 ## 2. The scheduler is an aggregate
 
-The scheduler is its own component, an AGGREGATE (ctxloom-rs-port D12: built in
-ctxloom first, lifted into angzarr-embedded later). It keeps ONE stream per
-target stream (D5 Q5): the target stream's alarms and nothing else, rooted
-compute_root("scheduler", <the target stream's text>)
+It keeps ONE stream for each target stream: the alarms of that target and
+nothing else, rooted compute_root("scheduler", <the target stream's text>)
 ([identity-and-streams.md](identity-and-streams.md) §3.1; the stream text
-of a reason key's `stream` arg, [reason-keys.md](reason-keys.md) §4). The
-target
-re-checks every alarm it is told of against its own arming (D5 Q5).
+of a reason key's `stream` arg, [reason-keys.md](reason-keys.md) §4). So an
+alarm in trouble holds up no other target.
 
-This supersedes FUTURE.md's "Timers and deadlines" sketch where they
-differ: no "after a duration" form (an aggregate asks for an instant), and the
-fact delivered is RecordAlarm, not a payload the aggregate hands over.
+```text
+  asked      ArmAlarm (target, alarm_id, at), CancelAlarm (target, alarm_id)
+  told       RecordAlarmDue (alarm_id, armed_at_sequence): the clock's fact
+  records    AlarmArmed (target, alarm_id, at), AlarmCancelled (alarm_id),
+             AlarmFired (alarm_id, at)
+  tells      RecordAlarm (alarm_id, at): the fact to the target
+```
 
 ## 3. Why its own package
 
-These are an aggregate's payloads (layer L0 of decision 46), the scheduler's:
-not core (io.angzarr.v1 holds the coordinator's records and imports
-nothing angzarr), not a component service and its messages
-(io.angzarr.component.v1), not a transport. Like any aggregate's
-package it imports only core (for Cover). The scheduler's own state,
-events and (component) declaration are its implementation's, not this
-contract's.
+These are an aggregate's payloads: not core, not a component service and its
+messages, not a transport. Like any aggregate's package it imports only core.
 
-## 4. Arming and cancelling
+## 4. Setting and cancelling
 
-An aggregate asks for an alarm on its own stream with ArmAlarm: send `target`
-RecordAlarm once `at` is reached. It is addressed to the scheduler's
-stream for `target`. Arming an alarm_id that is armed already moves it to
-the new `at`; the old instant is never reached. An `at` already past is
-reached at once.
+`ArmAlarm` sets an alarm: its target is sent `RecordAlarm` once `at` is reached.
+Set again before it fires, an alarm moves to the new time and the old one counts
+no more (SCHED-SET-002). A time that has passed fires as soon as the scheduler
+next looks (SCHED-SET-003). Set again after it fired, it fires again, also for
+the same time (SCHED-SET-004).
 
-An aggregate withdraws an alarm it armed with CancelAlarm: it is never
-reached. Cancelling an alarm that is not armed (never armed, reached, or
-cancelled already) records nothing.
+`CancelAlarm` withdraws an alarm. One that is not set (never set, fired, or
+cancelled already) is accepted and records nothing. A cancel that names no alarm
+is its sender's error (SCHED-CANCEL-004).
 
-## 5. RecordAlarm: the time fact
+## 5. Firing
 
-RecordAlarm says `at` is reached for the alarm the target armed as
-`alarm_id`. It is delivered to the target stream as a FACT, so it is never
-refused; the target re-checks it against its own arming and records
-nothing when the alarm was re-armed to another instant or cancelled
-meanwhile (a reached alarm and a cancel can cross).
+The clock, which takes the time from its platform alone, tells the scheduler
+that an alarm is due: `RecordAlarmDue`, naming the alarm and the sequence of the
+`AlarmArmed` that came due. The clock may say it twice, or after the alarm was
+moved: a due that names any but the alarm's latest setting, or one that has
+fired or been cancelled, is passed over. Otherwise the scheduler records
+`AlarmFired`, and a policy that follows it sends the target `RecordAlarm`.
+
+`RecordAlarm` is a fact that any aggregate may take; one that does lists it in
+its declaration's `takes` ([component-options.md](component-options.md) §7). It
+is never refused. A cancel or a new time can cross it, so the target compares it
+with its own state, by the time it names, and records nothing for an alarm that
+it no longer waits for. A target whose aggregate does not take alarms raises an
+alert, and the alarm is passed over (SCHED-FIRE-006).
 
 ## 6. RecordAlarm's identity
 
-Its id is deterministic, so a delivery repeated across restarts is
-deduplicated by the target
-([identity-and-streams.md](identity-and-streams.md) §7): its
-fact_origin.external_id is
+Its id is that of any fact a policy sends, derived from the event that caused
+it, the `AlarmFired` ([identity-and-streams.md](identity-and-streams.md) §3.2).
+However often the policy or the clock repeats itself, the target is given one
+and the same fact (SCHED-FIRE-002).
 
-```text
-  "alarm:" <the target stream's text> "/" alarm_id "@" at
-```
-
-with `at` as RFC 3339 in UTC with nanoseconds and a trailing `Z`, and its
-command_id the usual fact derivation from it. The same alarm re-armed to
-another instant is another fact.
+Not an id made of the alarm's name and time: an alarm that fired and is set
+again for the same time would then be taken for a repeat of the first, and its
+target would never be told. Each firing is an event of its own, so it has an id
+of its own.

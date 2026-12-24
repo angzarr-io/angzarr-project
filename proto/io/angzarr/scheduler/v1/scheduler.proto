@@ -2,6 +2,7 @@ syntax = "proto3";
 package io.angzarr.scheduler.v1;
 
 import "google/protobuf/timestamp.proto";
+import "io/angzarr/v1/options.proto";
 import "io/angzarr/v1/types.proto";
 
 option csharp_namespace = "Angzarr.Scheduler";
@@ -10,35 +11,68 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.scheduler";
 option ruby_package = "Angzarr::Scheduler";
 
-// Decision 14.90: the time facts of the
-// scheduler, and nothing else. The scheduler is an aggregate, one stream per
-// target stream; an aggregate's payloads, so its own package, importing only
-// core: docs/design/scheduler.md.
+// The scheduler's messages: what it is asked, what it records, and what it
+// tells. The scheduler is an aggregate, one stream per target stream; an
+// aggregate's payloads, so its own package, importing only core:
+// docs/design/scheduler.md.
 
-// An aggregate asks for an alarm on its own stream: send `target` RecordAlarm
-// once `at` is reached. Addressed to the scheduler's stream for `target`.
-// Re-arming: docs/design/scheduler.md §4.
+// Asks for an alarm: `target` is sent RecordAlarm once `at` is reached.
+// Addressed to the scheduler's stream for `target`. Setting an alarm again
+// before it fires moves it: docs/design/scheduler.md §4.
 message ArmAlarm {
-  // The stream to tell: the asking aggregate's own (aggregate, root, edition).
+  // The stream to tell.
   io.angzarr.v1.Cover target = 1;
-  // The asking aggregate's name for the alarm, unique within its stream:
-  // what it re-checks RecordAlarm against. Required, non-empty.
+  // The alarm's name, unique within its target: what the target knows it by
+  // when it is told. Required, non-empty.
   string alarm_id = 2;
   // The instant asked for, UTC.
   google.protobuf.Timestamp at = 3;
 }
 
-// An aggregate withdraws an alarm it armed: it is never reached
-// (docs/design/scheduler.md §4).
+// Withdraws an alarm, so that its target is not told of it. One that is not
+// set changes nothing (docs/design/scheduler.md §4).
 message CancelAlarm {
+  // The stream that would be told, as ArmAlarm.target.
+  io.angzarr.v1.Cover target = 1;
+  // As set. Empty is its sender's error, and cancels nothing.
+  string alarm_id = 2;
+}
+
+// The scheduler's event: an alarm was set, or set again.
+message AlarmArmed {
+  io.angzarr.v1.Cover target = 1;
+  string alarm_id = 2;
+  google.protobuf.Timestamp at = 3;
+}
+
+// The scheduler's event: an alarm was withdrawn before it fired.
+message AlarmCancelled {
   string alarm_id = 1;
 }
 
-// The time fact: `at` is reached for the alarm the target armed as
-// `alarm_id`. Delivered to the target stream as a FACT; its deterministic
-// id (fact_origin.external_id) and the target's re-check:
-// docs/design/scheduler.md §5 and §6.
+// The scheduler's event: an alarm's time was reached. What tells the target,
+// and why setting the alarm again fires again: each firing is an event of its
+// own.
+message AlarmFired {
+  string alarm_id = 1;
+  google.protobuf.Timestamp at = 2; // The time it was set for
+}
+
+// The clock's fact to the scheduler: an alarm came due. The clock may say so
+// twice, or after the alarm was moved.
+message RecordAlarmDue {
+  string alarm_id = 1;
+  // The AlarmArmed that came due, by its place in the scheduler's stream: any
+  // but the alarm's latest is passed over.
+  io.angzarr.v1.Sequence armed_at_sequence = 2;
+}
+
+// The time fact: `at` is reached for the target's alarm `alarm_id`. A fact
+// that any aggregate may take. A cancel or a new time can cross it, so the
+// target compares it with its own state: docs/design/scheduler.md §5 and §6.
 message RecordAlarm {
-  string alarm_id = 1; // As armed
-  google.protobuf.Timestamp at = 2; // The instant armed, not the clock's reading when it fired
+  option (io.angzarr.v1.fact) = {};
+
+  string alarm_id = 1; // As set
+  google.protobuf.Timestamp at = 2; // The time it was set for, not the one at which it fired
 }
