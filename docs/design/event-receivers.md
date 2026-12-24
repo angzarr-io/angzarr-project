@@ -89,8 +89,8 @@ a replay), in order:
                 from the position up to it (from the start time, where the
                 stream has no position, §1.1) are read from the store and go
                 through steps 6 and 7 first, in order (decision 14.166). So
-                an event the receiver failed on comes first. A purged stream
-                holds none of them: its purge event is handed in their
+                an event the receiver failed on comes first. A deleted stream
+                holds none of them: its delete is handed in their
                 place (bus-interface.md §7).
   6. step       the kind's step (§6), tried a few times where its failure
                 may pass. Its last act is giving its outputs to the bus,
@@ -126,7 +126,7 @@ way to leave it out. This section is the list's one statement: every other
 page names it, never restates it.
 
 ```text
-  io.angzarr.v1.StreamClosed   TERMINAL. A purge's tombstone: the
+  io.angzarr.v1.StreamClosed   TERMINAL. What a delete leaves: the
                                stream's events below it are deleted
                                (bus-interface.md §7). Every handler holds
                                or acts on what the stream said, so every
@@ -139,38 +139,44 @@ page names it, never restates it.
 A TERMINAL meta-event closes the write that appends it: nothing follows
 it in that write, so an answer that decides one decides it last, and the
 coordinator refuses as malformed an answer with an event after it
-(ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST; decision 14.177). Both on the
-list are terminal. What follows the write is each one's own: after a
+(ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST; decision 14.177). Both above
+are terminal. What follows the write is each one's own: after a
 `StreamEnded` every input to the stream is refused before business code
 (ANGZARR_REASON_STREAM_ENDED); a `StreamClosed` is all that is left of its stream, erased in the
-purge's one write: it is stored at sequence 0, handed as the purge event at
-the EventRef it records, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
+delete's one write: it is stored at sequence 0, handed as the delete at the
+EventRef it records, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
 bus-interface.md §7). A `StreamEnded` is the same event whoever
 wrote it: an operator's end of the stream, or an aggregate's
 or a process manager's own answer, which ends its stream by deciding it
-as the answer's last event. A `StreamClosed` is written by a purge alone.
+as the answer's last event. A `StreamClosed` is written by a delete alone.
 
 The list is by type, whichever arm of the EventPage carries it
 (StreamClosed the event arm, StreamEnded the meta_event arm).
 
+**The shred event** (HANDLER-SHRED-001) joins the list with its message, not
+yet defined. It is not terminal: it is handed in its turn, after a
+`StreamEnded` too. Where the events a handler follows hold a sensitive field
+and its code names no arm for a shred, the generated arm fails UNIMPLEMENTED,
+a bug (C-1712).
+
 What a meta-event means is business code's. A projector drops what it
-holds of a purged stream; a policy or a process manager that must tell
+holds of a deleted stream; a policy or a process manager that must tell
 another aggregate sends it a command or a fact in answer, as to any
-event. For each meta-event on the list that a handler's code names no
+event. For a delete or an end that a handler's code names no
 arm for, the generator emits an arm that answers nothing, so the step
 lands with no output and the position moves past: the generator's
 default, which business code overrides by naming one, never a filter of
 the coordinator's. A meta-event carries the meta of the write that
 appended it. A policy, a projector and a reactor are handed a meta-event
-once, however far behind on the stream they were: of a purged stream it is
-the one event left to hand. A process manager is handed the tombstone once on each of its roots
-whose recorded events were caused by an event of the purged stream,
+once, however far behind on the stream they were: of a deleted stream it is
+the one event left to hand. A process manager is handed the delete once on each of its roots
+whose recorded events were caused by an event of the deleted stream,
 found by a lookup in its own store
 ([process-managers.md](process-managers.md) §1; decision 14.174 Q-G).
-The tombstone's correlation is the purge's, by the rule every input's
+The delete's correlation is its request's, by the rule every input's
 follows ([identity-and-streams.md](identity-and-streams.md) §6.2): the
-caller's when supplied (an erasure request's id, say), otherwise the
-purge's command_id; every output a policy or a reactor sends because of
+caller's when supplied, otherwise the request's
+command_id; every output a policy or a reactor sends because of
 it carries that correlation, as any output takes its trigger's
 (decision 14.174 Q-H). A StreamEnded reaches a process manager by the
 same store lookup, on the roots its stream's events caused (decision

@@ -78,7 +78,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And nothing is dead-lettered for the chain's depth
 
   @HANDLER-SEND-002
-  Rule: A message, a wipe included, that its handler did not declare, or that its target cannot read or does not know, is the handler's bug, and leaves a letter at once
+  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's bug, and leaves a letter at once
 
     Sending it again changes nothing. It is not a refusal, which is an
     answer to a message that was understood. The whole answer is checked
@@ -101,6 +101,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | a policy "OrderToInventory"                                         | a ReleaseStock command, which its sends does not list                      | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and output_type ReleaseStock     |
       | a process manager "Fulfillment"                                     | a CreateShipment command, which its sends does not list                    | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "Fulfillment" and output_type CreateShipment        |
       | a reactor "ShipmentBooker", which finds the effect already done,    | an InvoiceIssued fact, which its sends does not list                       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker" and output_type InvoiceIssued      |
+      | a reactor "ShipmentBooker", which finds the effect already done,    | a delete of order "order-2", without declaring that it sends deletes       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker"                                    |
       | a policy "OrderToInventory"                                         | a fact with no payload                                                     | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type         |
       | a policy "OrderToInventory"                                         | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock      |
       | a policy "OrderToInventory"                                         | a RecordStockHoldRequest fact that states an expected sequence             | the letter naming the fault                                                                                    |
@@ -128,20 +129,23 @@ Feature: What a handler sends, and what angzarr adds to it
       | ReserveStock, a command there, sent as a fact | INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER                            |
       | RecordStockHoldRequest, a fact there, sent as a command | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE             |
 
+  @HANDLER-DELETE-002
+  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is saved and taken; a build that cannot delete does not send it, and logs that
+
+    A delete of the stream it answers would otherwise take the rest of that
+    answer with it. The build that cannot delete is C-1349.
+
   @purge_meta_event
   @C-1437
-  Scenario Outline: A wipe is sent only by a handler that declares it, and only when everything else of its answer is saved and taken
-    # The wipe of the stream it answers would otherwise cost the handler the
-    # rest of that answer.
-    Given the application is built with purge
-    And <handler> answers a customer's "ErasureRequested" with a wipe of <target> and then <also>
-    When customer "cust-1" records "ErasureRequested"
+  Scenario Outline: A handler's delete is sent when everything else of its answer is saved and taken
+    Given the application is a delete build
+    And <handler>, which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of <target> and then <also>
+    When customer "cust-1" records "ContractExpired"
     Then <outcome>
 
     Examples:
-      | handler                                                          | target             | also                                 | outcome                                                                                                                                                                             |
-      | a reactor "CustomerEraser", which declares that it sends wipes,  | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is purged, its purge event naming that "ErasureRequested" as its cause, and "CustomerEraser" is handed that purge event  |
-      | a policy "CustomerErasure", which declares that it sends wipes,  | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is purged, its purge event naming that "ErasureRequested" as its cause, and "CustomerErasure" is handed that purge event |
-      | a process manager "Erasure", which declares that it sends wipes, | that same customer | an ErasureStarted event of its own   | its flow records ErasureStarted, and then customer "cust-1" is purged, its purge event naming that "ErasureRequested" as its cause                                                  |
-      | a process manager "Erasure", which declares that it sends wipes, | order "order-1"    | an ErasureStarted event of its own   | its flow records ErasureStarted, though "Erasure" crashes before the wipe is sent, and once it is started again order "order-1" is purged, and no other stream is                   |
-      | a reactor "CustomerEraser", which does not declare it,           | order "order-1"    | a CloseAccount command for "billing" | no stream is purged, "billing" is sent nothing, and the "ErasureRequested" event is dead-lettered with INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT, and an alert is raised            |
+      | handler                       | target             | also                                 | outcome                                                                                                                                                                   |
+      | a reactor "CustomerCloser"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete  |
+      | a policy "CustomerClosure"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete |
+      | a process manager "Closure"   | that same customer | a ClosureStarted event of its own    | its flow records ClosureStarted, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause                                             |
+      | a process manager "Closure"   | order "order-1"    | a ClosureStarted event of its own    | its flow records ClosureStarted, though "Closure" crashes before the delete is sent, and once it is started again order "order-1" is deleted, and no other stream is      |

@@ -36,15 +36,15 @@ position passes it only when the bus has taken every output (§5).
 
 **Meta-events.** A policy is handed every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
-that must tell its destination of one (a purge's tombstone, say) answers
-it with a command or a fact, like any event, under its correlation: for the
-tombstone, the purge's (decision 14.174 Q-H). If it declares that it sends
-wipes it may also answer an event with the purge meta-event, for any stream,
+that must tell its destination of one (a delete, say) answers
+it with a command or a fact, like any event, under its correlation: for a
+delete, its request's (decision 14.174 Q-H). If it declares that it sends
+deletes it may also answer an event with a `StreamClosed`, for any stream,
 the one it answers included ([bus-interface.md](bus-interface.md) §7.1;
-HANDLER-SEND-002). The wipe is sent last: it is saved as an unsent message in
+HANDLER-DELETE-002). The delete is sent last: it is saved as an unsent message in
 the step's one write, with or without a message outbox, and sent when
 everything else of the answer is saved and taken (C-1437). A policy whose code
-names no arm for a meta-event has the generator's, which answers nothing.
+names no arm for a delete or an end has the generator's, which answers nothing.
 
 ## 2. What a policy sends
 
@@ -69,7 +69,7 @@ aggregate, replacing whatever the policy set, and addresses and stamps every out
     process has no declaration of the type, the Cover's aggregate is
     used, and the coordinator that receives the output accepts or
     refuses it (decision 14.187): a meta-event's type, which belongs to
-    no aggregate (the purge request, bus-interface.md §7.1), and a type
+    no aggregate (a delete's, bus-interface.md §7.1), and a type
     of an aggregate another process holds. A Cover naming no aggregate
     there is a destination it cannot route (§6's check, below);
   - root: the Cover's, business code's;
@@ -239,7 +239,7 @@ answers it with outputs (decision 14.140).
     many rounds as the race re-run cap, and then the event leaves a
     letter, like any failure; what landed is dropped by its id.
   - A command replayed from its dead letter after the trigger's stream was
-    purged, and refused, does not reach HandleRefusal: the
+    deleted, and refused, does not reach HandleRefusal: the
     refusal is the replay's outcome, for the operator
     ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
   - Only a refusal, and "the target has moved", reach HandleRefusal. Any
@@ -350,9 +350,9 @@ before all are answered; through a message outbox, the next message to that
 destination is not sent before the one ahead is answered, and other destinations flow. No
 order is promised between messages caused by different source streams.
 
-A purge of the trigger's stream erases every message its events caused that is
+A delete of the trigger's stream erases every message its events caused that is
 not yet sent (one waiting in a message outbox), a suspended policy's included,
-and waits for none; what the policy sends because of the purge event itself is
+and waits for none; what the policy sends because of the delete itself is
 sent as any ([bus-interface.md](bus-interface.md) §7; decision 14.191).
 
 A message outbox's entry whose stored bytes do not decode has no typed book to

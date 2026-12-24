@@ -1,26 +1,25 @@
-Feature: What a handler is told when a stream is wiped, ended or shredded
-  A wipe, an end and a shred are each recorded as a meta-event, which every
-  handler of the stream is handed whether or not its code names it. A
-  handler whose code names no arm for one answers nothing. A purge leaves
-  one StreamClosed of the stream, and hands it as the purge event at the
-  sequence the purge had. See docs/design/event-receivers.md section 2.2
+Feature: What a handler is told when a stream is deleted, ended or shredded
+  A delete, an end and a shred are each an event, which every handler of the
+  stream is handed whether or not its code names it. A handler whose code
+  names no arm for a delete or an end answers nothing. A delete leaves one
+  StreamClosed of the stream, handed as the event "deleted" at the sequence
+  the delete had. See docs/design/event-receivers.md section 2.2
   and docs/design/bus-interface.md section 7.
 
-  @HANDLER-WIPE-001
-  Rule: Every handler of a wiped stream is told, even if it was away, and is given nothing older; what angzarr kept for it there is gone, but what a flow recorded stays
+  @HANDLER-DELETE-001
+  Rule: Every handler of a deleted stream is told, even if it was away, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what a flow recorded stays
 
     It has copies of its own to erase, and the events that it missed no
-    longer exist. A flow's events are a record too. A wipe waits for no
-    handler; that all have heard is the purge's to find out, and whoever asks
-    for it names none. What angzarr keeps in another store than the stream's
-    goes when the handler is told.
+    longer exist. A flow's events are a record too. What angzarr keeps in
+    another store than the stream's goes when the handler is told; until
+    then the handler may still be given an older event.
 
   @meta_events
   @C-1317
-  Scenario Outline: Every handler of a wiped stream is handed its purge event once
+  Scenario Outline: Every handler of a deleted stream is told once
     Given <handler> follows "order" events and has processed order "order-1" to sequence 3
-    When order "order-1" is purged
-    Then the handler is handed the order's purge event at sequence 3, once, and <answer>
+    When order "order-1" is deleted
+    Then the handler is handed the order's delete at sequence 3, once, and <answer>
     And its position on the stream is past it, nothing else of the stream is in its record, and nothing is dead-lettered
     And a late copy of an event of the stream delivered to it afterwards is not handed to it
 
@@ -34,23 +33,23 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
 
   @meta_events @process_manager
   @C-1312
-  Scenario: A process manager is told of a wipe in every flow that recorded an event because of the stream
+  Scenario: A process manager is told of a delete in every flow that recorded an event because of the stream
     Given a process manager "Fulfillment" that handles "order" events
     And three flows of "Fulfillment" each recorded an event caused by an event of order "order-1", and the third has since ended itself
     And a fourth flow was handed an event of order "order-1" and decided nothing
-    When order "order-1" is purged
-    Then the first and the second flow are each handed the purge event of order "order-1" once, and record what "Fulfillment" decides on it after what they held
+    When order "order-1" is deleted
+    Then the first and the second flow are each handed the delete of order "order-1" once, and record what "Fulfillment" decides on it after what they held
     And the third and the fourth are not handed it, and record nothing
     And no flow is begun for it, no dead letter is written, and the position of "Fulfillment" on order "order-1" passes it
 
   @meta_events
   @C-0772
-  Scenario Outline: A purge waits for no handler, and one that could not be handed its purge event is handed it when it next runs the stream
+  Scenario Outline: A delete waits for no handler, and one that could not be told is told when it next runs the stream
     Given order "order-1" holds events at sequences 0 to 4
-    And a projector "OrderSummary" of aggregate "order" that has processed order "order-1" to sequence 2 and is <held>
-    When order "order-1" is purged
-    Then order "order-1" is erased at once, and holds only a StreamClosed
-    And when <it runs again>, "OrderSummary" is handed the purge event of order "order-1" at sequence 5, and none of the events at sequences 2 to 4
+    And a projector "OrderSummary" of aggregate "order", its place kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
+    When order "order-1" is deleted
+    Then its events are gone at once, and it holds only a StreamClosed
+    And when <it runs again>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 2 to 4
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
@@ -62,37 +61,37 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
 
   @meta_events
   @C-1464
-  Scenario: A step running when its stream is purged leaves nothing, and its handler is handed the purge event
+  Scenario: A step running when its stream is deleted leaves nothing, and its handler is told
     Given a policy "OrderFulfillment" is reacting to an event of order "order-1" it was handed
-    When order "order-1" is purged before "OrderFulfillment" answers, and it then answers with "ReserveStock"
+    When order "order-1" is deleted before "OrderFulfillment" answers, and it then answers with "ReserveStock"
     Then "ReserveStock" is never sent, and nothing of the answer is saved
-    And "OrderFulfillment" is handed the purge event of order "order-1"
+    And "OrderFulfillment" is handed the delete of order "order-1"
 
   @meta_events @entry
   @C-1466
-  Scenario Outline: What angzarr keeps for a handler of a wiped stream is gone at once, though the handler is suspended
+  Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
     Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry, an unsent message and a letter of a message to "shipping", and an entry for order "order-2"
     And the operator suspended "ShipmentBooker" on order "order-1"
-    When order "order-1" is purged <reached>
+    When order "order-1" is deleted <reached>
     Then none of the three for order "order-1" remains, no message of them is sent, and the entry for order "order-2" is as it was
-    And "ShipmentBooker" is handed the purge event, with no entry, only once it is resumed
+    And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed
 
     Examples:
       | where                                        | reached                                     |
       | in the process that holds the stream         | and nothing further arrives                 |
-      | by another process with a store of its own   | and its purge event reaches that process    |
+      | by another process with a store of its own   | and the news of it reaches that process     |
 
   @meta_events
   @C-1465
-  Scenario Outline: What a handler sends because of a wipe is sent and answered as any message
-    Given a policy "OrderFulfillment" translating from "order" to "inventory" that answers an order's purge with a "ReleaseReservation" command for inventory "sku-1"
-    When order "order-1" is purged under an erasure request's correlation, and inventory "sku-1" <answers>
+  Scenario Outline: What a handler sends because of a delete is sent and answered as any message
+    Given a policy "OrderFulfillment" translating from "order" to "inventory" that answers an order's delete with a "ReleaseReservation" command for inventory "sku-1"
+    When order "order-1" is deleted under a request's correlation, and inventory "sku-1" <answers>
     Then <outcome>
 
     Examples:
       | answers                      | outcome                                                                                                                                              |
-      | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the purge event of order "order-1" at the place it had, under that correlation, which the purge event carries too |
-      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the purge event of order "order-1" at the place it had                      |
+      | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the place it had, under that correlation, which the delete carries too |
+      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the place it had                    |
 
   @HANDLER-END-001
   Rule: When a stream is ended, each of its handlers is told after its last event, and so is every flow that it touched
@@ -151,15 +150,16 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
     Examples:
       | over                                                                                   | reason                       |
       | "Seating" ended its flow for correlation "c-1" by deciding a StreamEnded last          | ANGZARR_REASON_STREAM_ENDED  |
-      | an operator wiped the flow of "Seating" for correlation "c-1"                          | ANGZARR_REASON_STREAM_PURGED |
+      | an operator deleted the flow of "Seating" for correlation "c-1"                        | ANGZARR_REASON_STREAM_PURGED |
 
   @HANDLER-SHRED-001
-  Rule: When a person's data is shredded, every handler of a stream that held it is given an event that says so, like any other event; what angzarr keeps for a handler loses only its encrypted values
+  Rule: Every handler of a stream that recorded a shred is given that event like any other; what angzarr keeps for it loses only that subject's sensitive values, which read as erased; one whose events hold sensitive fields and whose author wrote nothing for a shred fails on it
 
     Destroying the key does not reach copies that a handler made in the
-    clear. A process manager is told in each flow that the stream touched,
-    as it is of an end. That the event is recorded, in which streams, and
-    what becomes of the key are Sealing's.
+    clear, and an author who forgot them must hear of it. A process manager
+    is told in each flow that the stream touched, as it is of an end. In
+    which streams the shred is recorded, and what becomes of the key, are
+    Sealing's.
 
   @meta_events @sealed
   @C-1707
@@ -167,13 +167,25 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
     Given order "order-1" holds events at sequences 0 to 2, one of them holding sensitive values of subject "subj-1", <standing>
     And <handler> <progress>
     When subject "subj-1" is shredded
-    Then <handler> is handed the sensitive-data purge event of order "order-1", which names subject "subj-1", <in turn>
+    Then <handler> is handed the shred event of order "order-1", which names subject "subj-1", <in turn>
     And <with>
     And what it answers is taken as its answer to any event, and nothing is dead-lettered
 
     Examples:
       | handler                           | standing                         | progress                                                                                              | in turn                                                                                       | with                                                                                                       |
-      | the projector "OrderSummary"      | and takes new events             | keeps an entry of it with the subject's encrypted name and the order's total                           | once, after the event at sequence 2                                                           | the entry handed over with it holds the total, and its name reads as erased                                |
-      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the subject's encrypted name and the carrier booked                          | once, after its StreamEnded                                                                   | the entry handed over with it holds the carrier, and its name reads as erased                              |
+      | the projector "OrderSummary"      | and takes new events             | keeps an entry of it with the subject's name, a sensitive value, and the order's total                           | once, after the event at sequence 2                                                           | the entry handed over with it holds the total, and its name reads as erased                                |
+      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the subject's name, a sensitive value, and the carrier booked                          | once, after its StreamEnded                                                                   | the entry handed over with it holds the carrier, and its name reads as erased                              |
       | the policy "OrderToInventory"     | and takes new events             | had handled only the event at sequence 0 and was not running, and is caught up by a person afterwards | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased         | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                |
       | the process manager "Fulfillment" | and takes new events             | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing | once in each of the two flows, and not in the third                                       | the events that each flow had recorded stay, any value for "subj-1" in them reading as erased              |
+
+  @meta_events @sealed
+  @C-1712
+  Scenario Outline: A handler whose author wrote nothing for a shred fails on it only if its events hold sensitive fields
+    Given a projector "OrderSummary" whose code names no arm for a shred, and which follows <events>
+    When order "order-1" records the shred event of subject "subj-1"
+    Then <outcome>
+
+    Examples:
+      | events                                                    | outcome                                                                                                                                            |
+      | the "order" event OrderPlaced, which has a sensitive field | the shred event is dead-lettered for "OrderSummary" with UNIMPLEMENTED, an alert is raised, and its position on order "order-1" does not pass it |
+      | only the "order" event OrderShipped, which has none       | "OrderSummary" answers nothing, its position on order "order-1" passes it, and nothing is dead-lettered                                             |

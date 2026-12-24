@@ -88,7 +88,7 @@ Feature: Projectors - what they keep, what they publish, and how they are read
       | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" is suspended on it                                           | it cannot be loaded, "OrderSummary" being suspended on it, and not that it does not exist      |
       | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" fails on its event at sequence 2                             | it cannot be loaded, "OrderSummary" failing on that event, and not that it does not exist      |
       | 0192a6b0-0000-7000-8000-000000000079 | the event store cannot be reached                                           | it cannot be loaded, the event store being away, and not that it does not exist                |
-      | 0192a6b0-0000-7000-8000-000000000070 | it was wiped, and "OrderSummary" was told                                   | it was wiped, and not that it does not exist                                                   |
+      | 0192a6b0-0000-7000-8000-000000000070 | it was deleted, and "OrderSummary" was told                                 | it was deleted, and not that it does not exist                                                 |
       | 0192a6b0-0000-7000-8000-000000000070 | all its events are older than the start time the host gave "OrderSummary"   | "OrderSummary" follows nothing of it, its events being older than its start time               |
 
   @HANDLER-NAME-001

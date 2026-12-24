@@ -85,59 +85,58 @@ own business process.
 
 **Meta-events.** Every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) reaches a PM through
-this path. The tombstone of a purged source stream is routed by a STORE
+this path. The delete of a source stream is routed by a STORE
 LOOKUP (decision 14.174 Q-G): the coordinator asks its own store for
 the PM's roots holding an event whose EventCause names an event of the
-purged stream (EventCause.produced.causation, an EventRef naming the
-causing stream and sequence), and hands the tombstone to each of those
+deleted stream (EventCause.produced.causation, an EventRef naming the
+causing stream and sequence), and hands the delete to each of those
 roots once, as a RecordTrigger through the recast of §1, as any
 trigger: every workflow holding state the stream caused learns it is
-gone. The lookup needs no bound: a purged root is spent and purged once
+gone. The lookup needs no bound: a deleted root is spent and deleted once
 ([bus-interface.md](bus-interface.md) §7), so no lookup finds roots an
 earlier one told. No root is started for it. A root that was handed the stream's
 events but decided nothing holds no trace of them (inputs are never
 stored) and is not told: it holds nothing derived from the stream. Each
 delivery is a call and a write of its own, in the lookup's
 order; one that fails keeps no other root from being handed it, and the
-tombstone is dead-lettered only when every root was handed it. Handed again, or
+delete is dead-lettered only when every root was handed it. Handed again, or
 skipped, it is so whole: the roots that have it keep it (C-1710). The
-PM's position moves past the tombstone in the write of the last, or with no
+PM's position moves past the delete in the write of the last, or with no
 call when the lookup finds none. A delivery handed
 again after its root's write is answered DUPLICATE by the root's stream
-holding an event caused by the tombstone; one that decided nothing is
+holding an event caused by the delete; one that decided nothing is
 decided again, as any zero-event decision. Each delivery's outputs take
-ids whose name holds the root beside the tombstone
-([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone,
-the StreamEnded and the sensitive-data purge event are the only events handed
+ids whose name holds the root beside the delete
+([identity-and-streams.md](identity-and-streams.md) §3.2): the delete,
+the StreamEnded and the shred event are the only events handed
 to more than one root,
 and an output's id
 otherwise names nothing of the root that sent it, so two roots'
 outputs for it would deduplicate as each other's. The root's own events
-keep its correlation (§3); its outputs take the trigger's, the purge's,
+keep its correlation (§3); its outputs take the trigger's, the delete's,
 as every output does (§2).
 
 **A StreamEnded** reaches a PM by the same store lookup (decision
 14.174 Q-I): the roots holding an event caused by an event of the ended
 stream (C-1337), each handed the StreamEnded once, no root started,
-with the same DUPLICATE, position and output-id rules as the tombstone's.
+with the same DUPLICATE, position and output-id rules as the delete's.
 
-**A sensitive-data purge event**, a shred's, reaches a PM by the same store
-lookup and rules (C-1707).
+**A shred event** reaches a PM by the same store lookup and rules (C-1707).
 
 **A root that has ended** (§3) takes nothing more. One the lookup finds is
 logged and skipped, not dead-lettered, the other
 roots handed theirs (decision 14.191): the process manager ended it, so
 there is no one left to tell. The same holds of a StreamEnded, and of a root
-that was purged.
+that was deleted.
 
 **A meta-event the lookup could not see.** When a PM writes an event
-whose cause is an event of a purged (spent) or an ended stream (for a
-purged stream, a step in flight when it was purged; for an ended one, also
+whose cause is an event of a deleted (spent) or an ended stream (for a
+deleted stream, a step in flight when it was deleted; for an ended one, also
 a refusal arriving after the lookup, its event caused by the event that
 caused the refused command, §5), the coordinator hands that root the
 stream's terminal meta-event in the same step, and both answers land in
-the step's one write, or neither does: a purged
-stream's `StreamClosed`, the one left at sequence 0, handed as the purge event
+the step's one write, or neither does: a deleted
+stream's `StreamClosed`, the one left at sequence 0, handed as the delete
 at the EventRef it records (`StreamClosed.purge_event`), or an ended
 stream's `StreamEnded`. It is answered DUPLICATE if the root already holds an
 event caused by that stream's terminal meta-event of that type, at
@@ -228,7 +227,7 @@ PM may set an expected sequence beside a command to its trigger's own stream,
 which it may command as a reactor may and a policy may not
 ([policies.md](policies.md) §2; decision 14.196).
 
-Its outputs may include the purge meta-event, for any stream, as a policy's
+Its outputs may include a delete (a `StreamClosed`), for any stream, as a policy's
 ([policies.md](policies.md) §1): saved in the step's one write with the PM's
 events, and sent after it
 ([bus-interface.md](bus-interface.md) §7.1; decisions 14.174 and 14.191).
@@ -268,7 +267,7 @@ outputs in the one write, and handed to the event handlers of the PM's stream as
 Every later trigger of that correlation is then refused
 FAILED_PRECONDITION ANGZARR_REASON_STREAM_ENDED before business code,
 and nothing is appended or sent: the trigger is logged and passed over
-(C-1339), and so for a root that was purged. The PM is done with that
+(C-1339), and so for a root that was deleted. The PM is done with that
 correlation, so nothing is dead-lettered and nothing waits.
 
 ## 4. Starting an instance
@@ -308,11 +307,11 @@ the trigger ([identity-and-streams.md](identity-and-streams.md) §3.3), so an
 undo never shares an id with an output of the same trigger. It never writes a
 fact to its own stream.
 
-A command replayed from its dead letter after a purge of the stream
+A command replayed from its dead letter after a delete of the stream
 whose event caused it, and refused, is not recorded on the instance, though
 the instance's own stream lives: the refusal is the replay's outcome, for
-the operator ([dlq-admin.md](dlq-admin.md) §4; decision 14.191). The purge
-handed an instance holding an event the stream caused its tombstone (§1),
+the operator ([dlq-admin.md](dlq-admin.md) §4; decision 14.191). The delete
+was handed to each instance holding an event the stream caused (§1),
 its occasion to act.
 
 There is no compensation or notification channel (the owner's ruling Q6,

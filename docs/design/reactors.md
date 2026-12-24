@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, one live copy the host's to ensure, and the replay of its letters, decision 14.190; a purge erasing its unsent outputs and kept state, decision 14.191. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); what a call hands it, one event or a book, decision 14.174; its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, one live copy the host's to ensure, and the replay of its letters, decision 14.190; a delete erasing its unsent outputs and kept state, decision 14.191. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -115,8 +115,8 @@ the verdict may look it up there.
 ([event-receivers.md](event-receivers.md) §2.2; decision 14.174) is an
 ordinary trigger: handed as any event, verdicted as any, its key derived
 from its sequence. An effect for one (a record deleted outside for a
-purge's tombstone) is the reactor's to run; one whose code names no arm
-for it has the generator's, which runs nothing and answers nothing.
+deleted stream) is the reactor's to run; one whose code names no arm for a
+delete or an end has the generator's, which runs nothing and answers nothing.
 
 ## 3. The verdict
 
@@ -177,7 +177,7 @@ declaration's:
 ## 4. Outputs
 
 What React, HandleRefusal and a SKIP verdict answer are `Output`s, as a
-policy's ([policies.md](policies.md) §2), the purge meta-event among them ([bus-interface.md](bus-interface.md) §7.1;
+policy's ([policies.md](policies.md) §2), a delete's `StreamClosed` among them ([bus-interface.md](bus-interface.md) §7.1;
 decision 14.174), each a Cover naming its root and a payload in the arm its
 type declares; the trigger is the cause of each. The coordinator addresses and stamps them as a policy's
 (decision 14.179): over the Cover's, the aggregate its type's
@@ -227,19 +227,15 @@ run time: the generator warns on a cycle of sends and subscriptions
 metric shows a runaway (decision 14.126). A reactor should not subscribe to
 the types it reports to the same stream.
 
-**The purge meta-event is no exception** (decision 14.184). It is sent last, as
-a policy's ([policies.md](policies.md) §1). A reactor may
-purge the stream that triggered it, with no check of its own, as when a stream
-asks to be erased and the reactor has cleaned up outside. The purge's own
-rules then hold ([bus-interface.md](bus-interface.md) §7). The purge event is
-a trigger of the reactor's as any (§2), but handed with no kept state, which
-the purge erased, and a state returned for it is not kept. The purge waits for
-nothing (decision 14.191), but the reactor's own request comes after the rest
-of its answer, so a report that it cleaned up, sent beside it, is not lost.
-The root is spent from the purge's write, so any other output to the
-stream arriving after it is refused, and a second purge writes nothing. The
-cost, accepted: a faulty reactor can destroy the stream that woke it, with its
-own kept state there.
+**A delete is no exception** (HANDLER-DELETE-002). It is sent last, as a
+policy's ([policies.md](policies.md) §1). A reactor may have the stream that
+triggered it deleted. The delete ([bus-interface.md](bus-interface.md) §7) is
+then a trigger of the reactor's as any (§2), but handed with no kept state,
+which is gone, and a state returned for it is not kept. The reactor's request
+comes after the rest of its answer, so a report sent beside it is not lost.
+Any other output to the stream arriving later is refused, and a second delete
+writes nothing. The cost, accepted: a faulty reactor can destroy the stream
+that woke it, with its own kept state there.
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
 fact where the destination must record what the effect found, a command
@@ -267,7 +263,7 @@ the lot, so a callback that fails there fails the event's step and its letter
 is the event's ([policies.md](policies.md) §5; decision 14.204); through a
 message outbox it is a step of its own. A reactor that sends no command is
 never called on it, and none is for a command replayed after its trigger's
-stream was purged ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
+stream was deleted ([dlq-admin.md](dlq-admin.md) §4; decision 14.191).
 
 ## 6. Kept state, and private caches
 
@@ -352,15 +348,15 @@ state of angzarr's.
   answered by a reactor that declares none is not checked, and is neither
   written nor cached (decision 14.170;
   [component-descriptors.md](component-descriptors.md) §4).
-- **A purge takes it.** A purge erases every reactor's kept state for the
-  stream; one kept in a store the purge's write does not reach is erased when
-  the purge event reaches the reactor's coordinator
+- **A delete takes it.** A delete erases every reactor's kept state for the
+  stream; one kept in a store its write does not reach is erased when the
+  delete reaches the reactor's coordinator
   ([bus-interface.md](bus-interface.md) §7).
-- **A reset or a purge deletes the state and its counter** (decision 14.201):
+- **A reset or a delete removes the state and its counter** (decision 14.201):
   nothing is left behind, and the count starts again. The cost, accepted: a
-  writer that read the state before the reset or the purge and writes long
+  writer that read the state before the reset or the delete and writes long
   after it can find the new count equal to the one it read, by chance, and
-  overwrite in silence; after a purge that can put back state made from erased
+  overwrite in silence; after a delete that can put back state made from erased
   events. It takes a step slow enough to outlive both the reset and as many
   new writes as the state had. Everywhere else a stale write is refused.
 
