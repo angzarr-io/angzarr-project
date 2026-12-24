@@ -74,7 +74,8 @@ streams, never a list of changes kept beside them.
   §15.6).
 - **What a crash leaves.** Events committed and not yet published are
   published with their stream's next event, or reach a handler at a catch-up
-  an operator asks for. Nothing is lost.
+  an operator asks for; or at the next start, where the host has the unfinished
+  list kept at every write ([bus-interface.md](bus-interface.md) §8).
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 

@@ -220,9 +220,10 @@ handling up to it. A transport that needs a caught-up moment of its own
 
 **An orderly stop, a crash and a start** are BUS-RUN-001, -002 and -004. The
 names of the streams that an orderly stop leaves are saved by each handler's
-coordinator in one write, the stop record, behind an interface of its own whose
-first implementation is a table in the handler's operational store. A handler
-fed by a broker needs none. Ordinary work writes nothing for a start.
+coordinator in one write, on its unfinished list, behind an interface of its own
+whose first implementation is a table in the event store. A handler fed by a
+broker needs none. Ordinary work writes nothing for a start, unless the host has
+the list kept at every write (§8).
 
 A stop fired before the serve begins delivers nothing: every transport returns
 at once (a pull transport opens no feed). **Dropping the future is a crash, not
@@ -503,13 +504,13 @@ with a letter too `[proposed]`. One not in place: NOT_FOUND
 `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `stream`, each
 empty where the suspension names none).
 
-**Operational state, never an aggregate's.** A suspension, like a letter and a
-stop record, is the runtime's operational state (decisions 14.164 and 14.165).
-The runtime keeps it durably in its operational store, beside its positions,
-never as events in any aggregate's stream: no aggregate decided it, no handler
-folds it, and an operator's act on a handler is no business fact. An export of
-the store carries suspensions with the positions and the letters, and an
-import restores them, so a store moved keeps what suspended it.
+**Operational state, never an aggregate's.** A suspension, like a letter and an
+unfinished list, is the runtime's operational state (decisions 14.164 and
+14.165). The runtime keeps it durably in its operational store, beside its
+positions, never as events in any aggregate's stream: no aggregate decided it,
+no handler folds it, and an operator's act on a handler is no business fact. An
+export of the store carries suspensions with the positions and the letters, and
+an import restores them, so a store moved keeps what suspended it.
 
 ## 7. Purged streams
 
@@ -560,7 +561,7 @@ miss (§16.4, item 5).
 
 - **How it is found.** By the paths that catch any stream up from the handler's
   position (event-receivers.md §2, step 5): an arriving event (the purge is
-  one), a stop record at a start, a suspension's resume, a replay, and a
+  one), the unfinished list at a start, a suspension's resume, a replay, and a
   catch-up an operator asks. A read that finds no event at or past the position
   reads sequence 0, and the StreamClosed there is handed as the purge event, at
   the EventRef it records.
@@ -798,10 +799,27 @@ saved in the step's write.
 **Publishing to a broker.** The publisher follows the same rules as a handler
 of the store's streams. It keeps a position per stream, the last event it has
 sent, and publishes each stream in order. While the broker is away no turn
-begins (§2.2). An orderly stop saves the streams it had not passed on, in a
-stop record of its own. A crash loses them, and nothing guards against that:
-such an event is published with its stream's next one, or at an operator's
-request.
+begins (§2.2). An orderly stop saves the streams it had not passed on, on an
+unfinished list of its own. After a crash, such an event is published with its
+stream's next one, or at an operator's request, unless the list is kept at every
+write.
+
+**The unfinished list kept at every write** (BUS-RUN-005) `[proposed]`. The
+host may turn it on for any bus: in process, over gRPC, or towards a broker. It
+is off unless it does.
+
+- **The name goes in the write that records the events**, one row for each
+  handler that wants them: the handler, the stream and the last sequence. It is
+  removed in the write that moves that handler's position past the sequence, or
+  that saves its letter. So two writes to one stream, two processes on one
+  store, and a server that finishes a write after its client died need nothing
+  of their own.
+- **Not before the write, in a storage of its own**, because each write would
+  then need its own entry, removed only once the write's outcome is known, by
+  one process at a time, and a commit that lands late would still slip through.
+- **Over gRPC** the row is removed when the handler's coordinator answers done,
+  as to a broker. `Subscribe` has no such answer yet.
+- **Every process that writes to the store** has it on, or none.
 
 **Moving a component between configurations keeps its place**: its
 positions, letters and suspensions are kept under its name in its
@@ -1033,9 +1051,10 @@ ephemeral subscription's are §17's. The checks:
   it hands nothing;
 - an orderly stop finishes what is queued within its time, saves the names of
   what is left in one write, and names it to the host; a new bus over the same
-  state removes the record before it works, goes on with exactly those
-  streams, and warns when there is no record;
-- nothing is written in ordinary work but positions and letters;
+  state removes the mark of an orderly stop before it works, goes on with
+  exactly those streams, and warns when there is no mark;
+- nothing is written in ordinary work but positions and letters, and the
+  unfinished list where the host has it kept at every write;
 - every meta-event on the list (event-receivers.md §2.2) is handed to
   every handler of its stream, a projector and a policy alike, whether or
   not its code names it, then what follows, each position moving past each
@@ -1269,10 +1288,10 @@ series of calls, each sequence read from the store or taken from a delivery
 that carried it, without duplicates.
 
 1. **An event is heard of** at sequence `k` of a stream, from a commit, a
-   transport, a stop record, a replay, or an operator's catch-up. Below the
-   position it is a repeat. Otherwise the stream has work to `k`: the bus keeps
-   one entry per stream, the highest sequence heard of, however many events
-   said so.
+   transport, the unfinished list, a replay, or an operator's catch-up. Below
+   the position it is a repeat. Otherwise the stream has work to `k`: the bus
+   keeps one entry per stream, the highest sequence heard of, however many
+   events said so.
 2. **One reader.** A stream already being handled is not started twice; what
    arrives meanwhile raises its entry.
 3. **The reader walks from the position**, reading a range at a time, and hands
@@ -1289,7 +1308,7 @@ that carried it, without duplicates.
    sequence 0 (from the start time where one is given, event-receivers.md §1
    and §1.1).
 8. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
-   unhandled event (BUS-RUN-001): it walks the streams its stop record names.
+   unhandled event (BUS-RUN-001): it walks the streams on its unfinished list.
    What a crash left behind waits for its stream's next event, or for an
    operator who asks what is behind and has it caught up
    ([readiness-admin.md](readiness-admin.md) §5 and §6). Not a saved list of

@@ -220,3 +220,41 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | was stopped in order while its store was away            | a warning names "OrderSummary"                                                                                      |
       | was stopped in order with nothing left                   | nothing is warned                                                                                                   |
       | never ran before                                         | nothing is warned                                                                                                   |
+
+  @BUS-RUN-005
+  Rule: If its host wants it, an event is recorded together with a note that each handler still has to look at its stream, so that a crash too leaves nothing behind
+
+    Proposed. It is off unless the host turns it on, in process as over a
+    connection or towards a broker, for it adds to every write. A handler
+    that a broker feeds needs no such note: C-1532.
+
+  @runtime_health
+  @C-1541
+  Scenario Outline: A crash leaves nothing behind when each event is noted as it is recorded
+    Given <listener>, and the host has unfinished streams noted at every write
+    And order "order-1" recorded OrderPlaced, and the runtime crashed before passing it on
+    When the runtime starts again
+    Then <outcome>, once, with no later event needed
+    And a warning says that the stop was not orderly, names order "order-1" as unfinished, and says that nothing else is left behind
+
+    Examples:
+      | listener                                                                                       | outcome                                    |
+      | a projector "OrderSummary" of aggregate "order", in the runtime's own process                  | "OrderSummary" projects OrderPlaced        |
+      | a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime itself | "OrderArchive" projects OrderPlaced        |
+      | a broker to which the runtime publishes its events                                             | the broker is sent OrderPlaced             |
+
+  @runtime_health
+  @C-1542
+  Scenario: A handler in another process is given what it missed when each event is noted as it is recorded
+    Given a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime that holds "order", and the host has unfinished streams noted at every write
+    And order "order-1" recorded OrderPlaced and OrderConfirmed while "OrderArchive" was away
+    When "OrderArchive" connects again
+    Then it projects OrderPlaced and OrderConfirmed, in that order, with no later event needed
+
+  @runtime_health
+  @C-1543
+  Scenario: An event that has its letter is not tried again because of a crash
+    Given a projector "OrderSummary" of aggregate "order", and the host has unfinished streams noted at every write
+    And "OrderSummary" failed on the OrderPlaced event of order "order-1", its letter kept, and the runtime crashed
+    When the runtime starts again
+    Then "OrderSummary" is handed nothing of order "order-1", and the letter is as it was
