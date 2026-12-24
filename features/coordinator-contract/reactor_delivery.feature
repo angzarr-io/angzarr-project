@@ -180,11 +180,12 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | a refusal of a command it sent   |
 
   @HANDLER-ENTRY-002
-  Rule: The host chooses whether what a handler keeps outlives a restart; if it does not, a projector's is made again from its stream, and a reactor goes on from its place without it
+  Rule: The host chooses whether what a handler keeps is saved, or is in memory and may be lost at any time; if it is lost, a projector's is made again from its stream, and a reactor goes on from its place without it
 
     Early work needs no storage, and the choice changes no logic. A
     handler's place in a stream is always saved, so a reactor repeats no old
-    event.
+    event. An entry in memory is lost at a restart, and may be dropped to
+    make room, so a reactor that must remember needs one that is saved.
 
   @entry
   @C-1411
@@ -201,18 +202,20 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @entry
   @C-1700
-  Scenario Outline: After a restart, a projector's entry kept in memory is made again from the stream, and a reactor's is gone
+  Scenario Outline: An entry kept in memory and lost is made again from the stream for a projector, and is gone for a reactor
     Given the host keeps the entries of <handler> in memory only
     And <handler> handled the order to sequence 3, but for the event at sequence 1, which a person had it skip
-    And its process has since restarted
+    And <lost>
     When the order records "OrderAmended" at sequence 4
     Then <handler> is handed <events>
     And its position on the order stays past sequence 3 until it passes sequence 4
 
     Examples:
-      | handler                      | events                                                                                                                                                                             |
-      | the projector "OrderSummary" | the events at sequences 0, 2 and 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last |
-      | the reactor "ShipmentBooker" | "OrderAmended" alone, with no entry                                                                                                                                                |
+      | handler                      | lost                                     | events                                                                                                                                                                                 |
+      | the projector "OrderSummary" | its process has since restarted          | the events at sequences 0, 2 and 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last |
+      | the projector "OrderSummary" | the entry was since dropped to make room | the events at sequences 0, 2 and 3 again, the first with no entry and each other with the entry it answered to the one before, and then "OrderAmended" with the entry it answered last |
+      | the reactor "ShipmentBooker" | its process has since restarted          | "OrderAmended" alone, with no entry                                                                                                                                                    |
+      | the reactor "ShipmentBooker" | the entry was since dropped to make room | "OrderAmended" alone, with no entry                                                                                                                                                    |
 
   @entry
   @C-1711

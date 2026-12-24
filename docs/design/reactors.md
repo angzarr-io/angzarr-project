@@ -310,8 +310,9 @@ state of angzarr's.
   is undone by it (one live copy, below). A write so refused is answered by
   the store under a code of its own, never as a position that moved.
 - **Transient or durable, as the host chooses.** Durable is what follows.
-  Transient, the state is in memory: after a restart the reactor goes on from
-  its position with none (C-1700). A reactor that must remember is durable.
+  Transient, the state is in memory and may be lost at any time, at a restart or
+  dropped for want of room: the reactor then goes on from its position with
+  none (C-1700). A reactor that must remember is durable.
 - **Written with the position.** The coordinator writes the returned state in
   the step's one write ([event-receivers.md](event-receivers.md) §2, step 7),
   with the reactor's position past the trigger and, where a message outbox saves

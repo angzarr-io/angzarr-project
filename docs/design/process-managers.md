@@ -107,8 +107,9 @@ again after its root's write is answered DUPLICATE by the root's stream
 holding an event caused by the tombstone; one that decided nothing is
 decided again, as any zero-event decision. Each delivery's outputs take
 ids whose name holds the root beside the tombstone
-([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone
-and the StreamEnded are the only events handed to more than one root,
+([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone,
+the StreamEnded and the sensitive-data purge event are the only events handed
+to more than one root,
 and an output's id
 otherwise names nothing of the root that sent it, so two roots'
 outputs for it would deduplicate as each other's. The root's own events
@@ -119,6 +120,9 @@ as every output does (§2).
 14.174 Q-I): the roots holding an event caused by an event of the ended
 stream (C-1337), each handed the StreamEnded once, no root started,
 with the same DUPLICATE, position and output-id rules as the tombstone's.
+
+**A sensitive-data purge event**, a shred's, reaches a PM by the same store
+lookup and rules (C-1707).
 
 **A root that has ended** (§3) takes nothing more. One the lookup finds is
 logged and skipped, not dead-lettered, the other

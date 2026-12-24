@@ -157,8 +157,9 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
   Rule: When a person's data is shredded, every handler of a stream that held it is given an event that says so, like any other event; what angzarr keeps for a handler loses only its encrypted values
 
     Destroying the key does not reach copies that a handler made in the
-    clear. That the event is recorded, in which streams, and what becomes
-    of the key are Sealing's.
+    clear. A process manager is told in each flow that the stream touched,
+    as it is of an end. That the event is recorded, in which streams, and
+    what becomes of the key are Sealing's.
 
   @meta_events @sealed
   @C-1707
