@@ -99,14 +99,3 @@ Feature: Edition propagation across cross-aggregate emissions
     And the inventory aggregate refuses ReserveStock with a typed refusal
     When an OrderCreated event is dispatched to the policy
     Then the RecordReservationRefusal fact is delivered to the trigger's stream with edition "speculative"
-
-  # ---------------------------------------------------------------
-  # Main timeline
-  # ---------------------------------------------------------------
-
-  @C-1058
-  Scenario: The main timeline cannot be ended
-    Given an "order" aggregate "order-1" with 2 events on the main timeline
-    When EndEdition is requested with an empty name
-    Then the request is refused INVALID_ARGUMENT because main is unnamed and cannot be ended
-    And the aggregate still has 2 events

@@ -1,24 +1,7 @@
-Feature: Editions are explicit per-stream forks
-  An edition is a set of per-stream forks and nothing else (decision
-  14.32). Every fork is made explicitly, by EditionAdminService.ForkStream,
-  at the fork_sequence the caller states: any at or below main's head for
-  that stream (main's next sequence), never above it (decision 14.36).
-  ForkStream appends one EditionCreated meta-event to (D, X, R) at that
-  sequence: its own EventPage.sequence is the fork point, and its page's
-  cover names the edition; EditionCreated itself holds nothing (decisions
-  14.86 and 14.107). (D, X, R) reads main's events below the fork point,
-  then X's own. There is no automatic propagation: a command or fact in X,
-  from a client or an event handler, to a stream with no EditionCreated in
-  X is answered FAILED_PRECONDITION ANGZARR_REASON_EDITION_NOT_FORKED
-  before business code runs (decision 14.107), a status. A meta-event is
-  its own arm of an EventPage's body, never an aggregate event (decision
-  14.106). There is no edition registry: an edition is listed while any
-  fork event of it exists. Editions END; they are never deleted (decision
-  14.129): EndEdition enumerates the edition's forked streams by their
-  EditionCreated events and appends one EditionEnded meta-event to each,
-  which is how event handlers learn the edition is over. Nothing is
-  removed and nothing is written to main. Main knows nothing of an edition
-  (docs/design/edition-meta-events.md).
+Feature: Editions - forks of streams, and streams that are ended
+  An edition is a set of forks, one for each stream, and nothing else. It is
+  listed while any fork event of it exists. A fork point is the sequence of
+  the fork's own first event. See docs/design/edition-meta-events.md.
 
   Background:
     Given a "player" aggregate "p-1" with 5 events on the main timeline
@@ -26,102 +9,8 @@ Feature: Editions are explicit per-stream forks
     And a "table" aggregate "t-1" with 3 events on the main timeline
 
   # ---------------------------------------------------------------
-  # Forking is explicit (decision 14.107)
-  # ---------------------------------------------------------------
-
-  @editions
-  @C-0628
-  Scenario: Forking a stream at main's next sequence appends the fork event there
-    When ForkStream forks "player" "p-1" into edition "what-if" at fork_sequence 5
-    Then "player" "p-1" in edition "what-if" holds an EditionCreated event at sequence 5, in its page's meta_event arm
-    And that page's cover names edition "what-if"
-    And ForkStream answers the fork event's EventRef: "player" "p-1" in edition "what-if", sequence 5
-    And the main timeline of "player" "p-1" is unchanged
-
-  @editions
-  @C-0629
-  Scenario: A forked stream reads main below its fork sequence, then its own events
-    Given "player" "p-1" is forked into edition "what-if" at sequence 5
-    And "player" "p-1" on the main timeline gains 2 more events
-    And "player" "p-1" in edition "what-if" gains 1 event of its own
-    When "player" "p-1" is loaded in edition "what-if"
-    Then the loaded history is main's events 0 to 4, then the fork event at 5, then the edition's own event at 6
-    And none of main's events at or after sequence 5 are in it
-
-  @editions
-  @C-1083
-  Scenario: A stream forked from an edition reads that edition's timeline below its fork point, then its own events
-    # Owner ruling R4 addendum, 2026-12-10 (decision 14.142): an edition's
-    # parent may be another edition; EditionCreated names it.
-    Given "player" "p-1" is forked into edition "what-if" at sequence 5
-    And "player" "p-1" in edition "what-if" gains 2 events of its own
-    When ForkStream forks "player" "p-1" from edition "what-if" into edition "deeper" at fork_sequence 7
-    And "player" "p-1" in edition "deeper" gains 1 event of its own
-    And "player" "p-1" is loaded in edition "deeper"
-    Then the loaded history is main's events 0 to 4, edition "what-if"'s fork event at 5 and its event at 6, then edition "deeper"'s fork event at 7 and its own event at 8
-    And the fork event at 7 names its parent, edition "what-if"
-
-  @editions
-  @C-1084
-  Scenario: Forking from an edition that does not hold the stream is refused
-    Given "player" "p-1" is not forked into edition "what-if"
-    When ForkStream forks "player" "p-1" from edition "what-if" into edition "deeper" at fork_sequence 0
-    Then the request is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, naming edition "what-if"
-    And nothing is written
-
-  @editions
-  @C-0631
-  Scenario: A stream is forked once: forking it again is refused
-    Given "player" "p-1" is forked into edition "what-if" at sequence 5
-    When ForkStream forks "player" "p-1" into edition "what-if" at fork_sequence 5
-    Then the request is refused ALREADY_EXISTS
-    And "player" "p-1" in edition "what-if" still holds exactly one EditionCreated event
-
-  @editions
-  @C-0812
-  Scenario Outline: ForkStream refuses a request that names no edition or no stream
-    When ForkStream is requested for <stream> at fork_sequence 0
-    Then the request is refused INVALID_ARGUMENT
-    And no EditionCreated event is written anywhere
-
-    Examples:
-      | stream                                          |
-      | "player" "p-1" with no edition (main)           |
-      | "player" "p-1" with an empty edition ""         |
-      | a cover with no aggregate, in edition "what-if" |
-      | a cover with no root, in edition "what-if"      |
-
-  # C-0632 (a propagation hop bound) is retired: there is no propagation
-  # (decision 14.107).
-
-  # ---------------------------------------------------------------
   # The not-forked rule (decision 14.107)
   # ---------------------------------------------------------------
-
-  @editions
-  @C-0633
-  Scenario Outline: A client's input to a stream not forked in the edition is refused
-    Given "player" "p-1" is forked into edition "what-if"
-    And "table" "t-9" with 4 events on the main timeline has no fork in edition "what-if"
-    When a client sends <input> to "table" "t-9" in edition "what-if"
-    Then the client is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "table" "t-9" and edition "what-if"
-    And the router is never called
-    And "table" "t-9" holds no event in edition "what-if"
-
-    Examples:
-      | input       |
-      | a command   |
-      | a fact      |
-
-  @editions
-  @C-0813
-  Scenario: Once the client forks the stream, its resent input is handled
-    Given "table" "t-9" with 4 events on the main timeline has no fork in edition "what-if"
-    And a client's SeatPlayer command to "table" "t-9" in edition "what-if" was refused ANGZARR_REASON_EDITION_NOT_FORKED
-    When ForkStream forks "table" "t-9" into edition "what-if" at fork_sequence 4
-    And the client resends the SeatPlayer command with the same command_id
-    Then the SeatPlayer command is handled in edition "what-if", its events at sequence 5 and after
-    And the main timeline of "table" "t-9" is unchanged
 
   @editions
   @C-0630
@@ -174,34 +63,6 @@ Feature: Editions are explicit per-stream forks
     And the step is tried again, not dead-lettered, and an alert is raised
     And "BuyIn"'s position on "player" "p-1" in edition "what-if" does not pass PlayerReady
     And once "buy-in" "0192a6b0-0000-7000-8000-000000000031" is forked into edition "what-if", "BuyIn" handles PlayerReady there once
-
-  @editions
-  @C-0654
-  Scenario Outline: An input in an edition is refused not-forked before the router is called
-    Given "player" "p-1" is forked into edition "what-if"
-    When <input>
-    Then it is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, naming the stream and the edition
-    And nothing is written
-    And the router is never called
-
-    Examples:
-      | input                                                                                     |
-      | a client sends a command to "table" "t-9" in edition "what-if", which has no fork there   |
-      | a client sends a fact to "table" "t-9" in edition "what-if", which has no fork there      |
-
-  @editions
-  @C-0635
-  Scenario Outline: An input naming an edition that does not exist is refused not-forked
-    # The same rule as an unforked stream: no stream of the edition holds
-    # an EditionCreated (decision 14.107). Queries stay NOT_FOUND (C-0817).
-    Given <history>
-    When a command is sent to "player" "p-1" in edition "what-if"
-    Then the command is refused FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, stream "player" "p-1" and edition "what-if"
-    And nothing is written in edition "what-if"
-
-    Examples:
-      | history                                                                      |
-      | no fork event of edition "what-if" exists anywhere                           |
 
   @editions
   @C-0634
@@ -281,29 +142,6 @@ Feature: Editions are explicit per-stream forks
     When ListEditions is called
     Then the answer lists edition "what-if" with forks the EventRefs of "player" "p-1" at sequence 5 and "table" "t-1" at sequence 3, both in edition "what-if"
 
-  # ---------------------------------------------------------------
-  # Ending by enumeration (decision 14.129)
-  # ---------------------------------------------------------------
-
-  @editions
-  @C-1054
-  Scenario: EndEdition appends an EditionEnded to every forked stream, and removes nothing
-    Given "player" "p-1" is forked into edition "what-if"
-    And "table" "t-9" was forked into edition "what-if" with ForkStream, and no policy flow leads to it from "player"
-    When EndEdition ends "what-if"
-    Then it finds "player" "p-1" and "table" "t-9" by their EditionCreated events in edition "what-if"
-    And each stream in edition "what-if" gains one page whose meta_event arm holds an EditionEnded in its ended arm
-    And no row of either stream is removed
-    And no policy is called for the ending
-
-  @editions
-  @C-1055
-  Scenario: Ending an edition that does not exist is refused NOT_FOUND
-    Given no fork event of edition "what-if" exists anywhere
-    When EndEdition ends "what-if"
-    Then the request is refused NOT_FOUND
-    And nothing is written
-
   @editions
   @C-1085
   Scenario: A caller not allowed to end editions is refused PERMISSION_DENIED
@@ -314,59 +152,6 @@ Feature: Editions are explicit per-stream forks
     When the caller's EndEdition ends "what-if"
     Then the request is refused PERMISSION_DENIED
     And nothing is written
-
-  @editions
-  @C-1063
-  Scenario: EndEdition retries a stream that fails within the call, and answers once every stream has ended
-    # Idempotent per stream, all or retry (the owner's ruling Q5,
-    # 2026-12-09); only edition "what-if"'s streams are touched.
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And "player" "p-1" is also forked into edition "other"
-    And the edition store fails the first append to "table" "t-1" in edition "what-if", then takes it
-    When EndEdition ends "what-if"
-    Then both streams in edition "what-if" hold one EditionEnded
-    And EndEdition answers OK
-    And "player" "p-1" in edition "other" gains nothing
-
-  @editions
-  @C-1064
-  Scenario: EndEdition that cannot end every stream answers UNAVAILABLE, keeping what it ended
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And the edition store keeps failing every append to "table" "t-1" in edition "what-if"
-    When EndEdition ends "what-if"
-    Then EndEdition answers UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
-    And "player" "p-1" in edition "what-if" holds one EditionEnded
-    And "table" "t-1" in edition "what-if" holds none
-
-  @editions
-  @C-1065
-  Scenario Outline: A call again ends only the streams not yet ended
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    And <ended> in edition "what-if" already hold their EditionEnded
-    When EndEdition ends "what-if"
-    Then EndEdition answers OK
-    And each of the two streams in edition "what-if" holds exactly one EditionEnded
-
-    Examples:
-      | ended                            |
-      | "player" "p-1"                   |
-      | "player" "p-1" and "table" "t-1" |
-
-  @editions
-  @C-1066
-  Scenario Outline: An input to a stream whose edition has ended is answered ANGZARR_REASON_EDITION_ENDED before business code
-    # Checked per stream (the owner's ruling Q4, 2026-12-09).
-    Given "table" "t-1" is forked into edition "what-if" and its EditionEnded is written
-    When <input> arrives at "table" "t-1" in edition "what-if"
-    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED, stream "table" "t-1" and edition "what-if"
-    And <after>
-    And business code is not invoked and nothing is written
-
-    Examples:
-      | input              | after                                                                                     |
-      | a client's command | the client is answered it                                                                 |
-      | a client's fact    | the client is answered it                                                                 |
-      | a policy's command | the command is dead-lettered as rejected_command with that reason, and an alert is raised |
 
   @editions
   @C-1067
@@ -383,109 +168,8 @@ Feature: Editions are explicit per-stream forks
     And "PlayerToTable"'s position moves past PlayerReady
 
   # ---------------------------------------------------------------
-  # Main knows nothing (decision 14.32)
+  # Ending, as event handlers meet it
   # ---------------------------------------------------------------
-
-  @editions
-  @C-1056
-  Scenario Outline: Forking, writing an edition and ending it leave main unchanged
-    Given a snapshot of main's <part> for "player" "p-1" and "table" "t-1"
-    When ForkStream forks "player" "p-1" and "table" "t-1" into edition "what-if"
-    And "player" "p-1" records PlayerReady in edition "what-if", and "table" "t-1" handles its SeatPlayer there
-    And EndEdition ends "what-if"
-    Then main's <part> are byte-for-byte unchanged
-
-    Examples:
-      | part                               |
-      | streams                            |
-      | unsent outputs of a message outbox |
-      | policy and projector positions     |
-      | projections                        |
-
-  @editions
-  @C-1057
-  Scenario: Edition lifecycle is never written to, or read from, main
-    When ForkStream forks "player" "p-1" into edition "what-if"
-    And ListEditions is called
-    And EndEdition ends "what-if"
-    Then no EditionCreated or EditionEnded event exists on any main stream
-    And no main stream gained any event
-    And ListEditions and the existence check read only the edition store
-    And main's coordinators, projectors and readers received nothing about edition "what-if"
-
-  # C-0638 (a fork at one store-wide position) is retired: there is no
-  # global position, and every fork is per stream (decision 14.35).
-
-  # ---------------------------------------------------------------
-  # The fork point is explicit, per stream (decision 14.36)
-  # ---------------------------------------------------------------
-
-  @editions @fork_point
-  @C-0661
-  Scenario: A fork stated below main's head lands at its stated sequence and reads main below it
-    When ForkStream forks "player" "p-1" into edition "what-if" at fork_sequence 3
-    Then "player" "p-1" in edition "what-if" holds an EditionCreated event at sequence 3
-    And "player" "p-1" loaded in edition "what-if" is main's events 0 to 2, then the fork event at 3
-    And none of main's events at or after sequence 3 are in it
-    And the main timeline of "player" "p-1" is unchanged
-
-  @editions @fork_point
-  @C-0662
-  Scenario: A fork stated above main's head is a conflict, and writes nothing
-    When ForkStream forks "player" "p-1" into edition "what-if" at fork_sequence 6
-    Then the request is refused ABORTED
-    And "player" "p-1" holds no event in edition "what-if"
-    And no EditionCreated event of edition "what-if" exists anywhere
-
-  # C-0663 (an arrival's fork at the main head the system layer read) is
-  # retired: nothing forks on arrival; every fork point is stated to
-  # ForkStream (decision 14.107).
-
-  # ---------------------------------------------------------------
-  # Ending one stream; main is an edition (decision 14.177)
-  # ---------------------------------------------------------------
-
-  @editions
-  @C-1333
-  Scenario: An operator's end of one main stream refuses later inputs and tells its handlers
-    # Decision 14.177: main is the unnamed edition; ending one stream keeps
-    # its events and appends an EditionEnded, on the meta-event list.
-    Given a projector "PlayerBoard" following "player" events
-    When an operator ends "player" "p-1" on the main timeline
-    Then "player" "p-1" still holds its 5 events, then an EditionEnded
-    And "PlayerBoard" is handed the EditionEnded of "player" "p-1"
-    And a client's command to "player" "p-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED, before business code
-
-  @editions
-  @C-1334
-  Scenario: An aggregate that decides the terminal EditionEnded lands its events and the end in one write
-    # Decision 14.177: business code ends its own stream by deciding the
-    # terminal meta-event EditionEnded as its answer's last event; the
-    # same event an operator's end writes.
-    Given the "player" aggregate's business code answers "PlayerRetired" then an EditionEnded when a player retires
-    When a client's command makes "player" "p-1" retire
-    Then "PlayerRetired" and the EditionEnded are written to "player" "p-1" together, or neither is
-    And the EditionEnded is the last event of "player" "p-1"
-    And the next command to "player" "p-1" is answered FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED
-
-  @editions
-  @C-1335
-  Scenario: Ending one stream of a named edition leaves the edition's other streams open
-    # Decision 14.177: ending one stream is that stream's alone; EndEdition
-    # ends them all.
-    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if"
-    When an operator ends "player" "p-1" in edition "what-if"
-    Then "player" "p-1" in edition "what-if" ends with an EditionEnded
-    And a client's command to "table" "t-1" in edition "what-if" is handled as before
-    And "player" "p-1" on the main timeline is untouched
-
-  @editions
-  @C-1336
-  Scenario: A stream is ended in the build that has no purge
-    # Decision 14.177: ending deletes nothing, so it needs no purge.
-    Given the application is built without purge
-    When an operator ends "player" "p-1" on the main timeline
-    Then "player" "p-1" ends with an EditionEnded, its 5 events kept
 
   @editions @meta_events
   @C-1337
@@ -501,17 +185,6 @@ Feature: Editions are explicit per-stream forks
     And no root of "Seating" is started for it
 
   @editions
-  @C-1338
-  Scenario: An answer with an event after its EditionEnded is refused as malformed, and the stream stays open
-    # Decision 14.177: a terminal meta-event closes the write that appends
-    # it, so it must be its answer's last; the order is the component's bug.
-    Given the "player" aggregate's business code answers an EditionEnded then "PlayerRetired" when a player retires
-    When a client's command makes "player" "p-1" retire
-    Then the command is answered INTERNAL with reason ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST
-    And nothing of the answer is written to "player" "p-1"
-    And a later command to "player" "p-1" is handled as before
-
-  @editions
   @C-1339
   Scenario: A process manager that ends its root has a late event of that correlation dead-lettered
     # Decision 14.177, an accepted consequence: a process manager is an
@@ -525,3 +198,193 @@ Feature: Editions are explicit per-stream forks
     And the event is dead-lettered as rejected_events with reason ANGZARR_REASON_EDITION_ENDED, and an alert is raised
     And the event's stream is parked for "Seating"
     And nothing is appended to the root of "Seating" for correlation "c-1"
+
+  @AGG-FORK-001
+  Rule: A stream is forked only when someone asks, reads its parent's events up to that point and then its own, and changes nothing in its parent
+
+    "What if" must not touch what is. The parent is the main history or
+    another fork. A fork that made itself would hide a mistake in an address,
+    so a message to a stream not forked in that edition is an error; a
+    handler's waits for the fork (BUS-STUCK-002). A fork holds the personal
+    data it inherits, so a shred reaches it too.
+
+  @editions
+  @C-0628
+  Scenario Outline: A fork begins at the point asked for, and takes commands from there
+    Given "player" "p-1" on the main timeline <parent>
+    When someone forks it into edition "what-if" at sequence <point>
+    Then they are told the fork's first event: "player" "p-1" in edition "what-if", at sequence <point>
+    And a command to "player" "p-1" in edition "what-if" is accepted, decided on main's events before <point>, its event recorded right after the fork's first
+
+    Examples:
+      | parent                                           | point |
+      | takes commands                                   | 5     |
+      | takes commands                                   | 3     |
+      | was ended, its end recorded at sequence 5        | 5     |
+      | was ended, its end recorded at sequence 5        | 6     |
+
+  @editions
+  @C-0812
+  Scenario Outline: A fork that cannot be made is refused, and nothing is written
+    Given "player" "p-1" is forked into edition "what-if" at sequence 5, and "player" "p-2" was wiped
+    When someone forks <stream> at sequence <point>
+    Then the request is refused <error>
+    And nothing is written in any edition, main included
+
+    Examples:
+      | stream                                                                                       | point | error                                                                             |
+      | "player" "p-1", which holds 5 events, into edition "other"                                   | 6     | ABORTED                                                                           |
+      | "player" "p-1" into edition "what-if" again                                                  | 5     | ALREADY_EXISTS                                                                    |
+      | "player" "p-1", naming no edition                                                            | 0     | INVALID_ARGUMENT                                                                  |
+      | "player" "p-1" into the edition ""                                                           | 0     | INVALID_ARGUMENT                                                                  |
+      | a stream with no aggregate, into edition "other"                                             | 0     | INVALID_ARGUMENT                                                                  |
+      | a stream with no root, into edition "other"                                                  | 0     | INVALID_ARGUMENT                                                                  |
+      | "player" "p-2" into edition "other"                                                          | 0     | FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED                      |
+      | "table" "t-1" from its parent edition "what-if", which does not hold it, into edition "other" | 0    | FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, naming "what-if" |
+
+  @editions
+  @C-0629
+  Scenario Outline: A fork is decided on its parent's events before the fork, then its own
+    Given "player" "p-1" is forked into edition "what-if" at sequence 5, and records two events there, at sequences 6 and 7
+    And it is forked from edition "what-if" into edition "deeper" at sequence 7, and records one event there, at sequence 8
+    And then its main timeline, and edition "what-if", each record 2 more events
+    When a command is sent to "player" "p-1" in edition <edition>
+    Then business logic decides on <events>, in that order, and no others
+
+    Examples:
+      | edition   | events                                                                      |
+      | "what-if" | main's 0 to 4, then the edition's own 6 to 9                                |
+      | "deeper"  | main's 0 to 4, then edition "what-if"'s 6, then the edition's own 8         |
+
+  @editions
+  @C-0633
+  Scenario Outline: A client's message to a stream not forked in its edition is an error, until it is forked
+    Given "player" "p-1" is forked into edition "what-if", and nothing is forked into edition "angzarr"
+    When a client sends <message> to "table" "t-1", which holds 3 events on the main timeline, in edition <edition>
+    Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_NOT_FORKED, naming the stream and the edition
+    And business logic is not asked, and nothing is written in any edition
+    And once "table" "t-1" is forked into edition <edition>, the same message, with the same id, is accepted there, and main gains nothing
+
+    Examples:
+      | message   | edition   |
+      | a command | "what-if" |
+      | a fact    | "what-if" |
+      | a command | "angzarr" |
+
+  @editions
+  @C-1056
+  Scenario Outline: Forking, writing an edition and ending it leave main unchanged
+    Given a snapshot of main's <part> for "player" "p-1" and "table" "t-1"
+    When ForkStream forks "player" "p-1" and "table" "t-1" into edition "what-if"
+    And "player" "p-1" records PlayerReady in edition "what-if", and "table" "t-1" handles its SeatPlayer there
+    And the editions are listed
+    And EndEdition ends "what-if"
+    Then main's <part> are byte-for-byte unchanged
+
+    Examples:
+      | part                               |
+      | streams                            |
+      | unsent outputs of a message outbox |
+      | policy and projector positions     |
+      | projections                        |
+
+  @AGG-OVER-001
+  Rule: A stream that was ended keeps its events and takes no new command or fact; a root that was wiped has lost its events and never starts again; the sender is told which it was
+
+    What is over must not begin again by accident; a new life is a new root.
+    Without ending, nothing could say that a fork is finished. An ended stream
+    still records that a person's data in it was shredded. A message recorded
+    before the end is a repeat: AGG-REPEAT-001. A handler's message to a stream
+    that is over: BUS-ORDER-003.
+
+  @C-1316
+  Scenario Outline: A wiped root refuses every message, and says that it was wiped
+    Given "player" "p-1" applied a client's command "c-1", at sequence 4, and was then wiped
+    When a client sends <message> to "player" "p-1"
+    Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
+    And business logic is not asked
+    And "player" "p-1" still holds only what the wipe left, at sequence 0
+
+    Examples:
+      | message                                                |
+      | the command "c-1" again                                |
+      | a new command that states sequence 5                   |
+      | a new command that states no sequence                  |
+      | a new command that states sequence 0, as to a new root |
+      | a fact                                                 |
+
+  @editions
+  @C-1066
+  Scenario Outline: An ended stream refuses every new message, and says that it was ended
+    Given "table" "t-1" is forked into edition "what-if", and <end>
+    When a client sends <message> to "table" "t-1" in <edition>
+    Then the call fails FAILED_PRECONDITION with reason ANGZARR_REASON_EDITION_ENDED, naming the stream and its edition
+    And business logic is not asked, and nothing is written
+
+    Examples:
+      | end                                                     | edition           | message                                 |
+      | edition "what-if" was ended                             | edition "what-if" | a command                               |
+      | edition "what-if" was ended                             | edition "what-if" | a fact                                  |
+      | edition "what-if" was ended                             | edition "what-if" | a command that states an outdated sequence |
+      | "table" "t-1" was ended on the main timeline            | the main timeline | a command                               |
+      | "table" "t-1" was ended on the main timeline            | the main timeline | a fact                                  |
+
+  @editions
+  @C-1333
+  Scenario Outline: A person ends one stream, and others go on
+    Given the application is built without purge
+    And "player" "p-1" and "table" "t-1" are forked into edition "what-if"
+    When a person ends "player" "p-1" in <where>
+    Then "player" "p-1" in <where> holds every event it held, and then its end
+    And a command to it there is refused with reason ANGZARR_REASON_EDITION_ENDED
+    And a command to "table" "t-1" in <where> is accepted
+    And a command to "player" "p-1" in <elsewhere> is accepted
+
+    Examples:
+      | where             | elsewhere         |
+      | the main timeline | edition "what-if" |
+      | edition "what-if" | the main timeline |
+
+  @editions
+  @C-1334
+  Scenario Outline: An aggregate ends its own stream with the last event of an answer
+    Given the "player" business logic answers a player's retiring with <answer>
+    When a client's command makes "player" "p-1" retire
+    Then <outcome>
+    And the next command to "player" "p-1" <next>
+
+    Examples:
+      | answer                            | outcome                                                                                                             | next                                                     |
+      | PlayerRetired and then the end    | the command is accepted, and "player" "p-1" holds PlayerRetired and then the end as its last events                 | is refused with reason ANGZARR_REASON_EDITION_ENDED      |
+      | the end and then PlayerRetired    | the command fails INTERNAL with reason ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST, and "player" "p-1" holds neither      | is accepted                                              |
+
+  @editions
+  @C-1054
+  Scenario Outline: Ending an edition ends every stream forked in it, and nothing else
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if", and <already>
+    And "player" "p-1" is forked into edition "other" too, and from edition "what-if" into edition "deeper"
+    And <store>
+    When a person ends edition "what-if"
+    Then the call succeeds, and each of the two streams in edition "what-if" holds every event it held, and then one end
+    And a command to "player" "p-1" is accepted on the main timeline, in edition "other" and in edition "deeper"
+
+    Examples:
+      | already                           | store                                                          |
+      | neither is ended                  | the store takes every write                                    |
+      | neither is ended                  | the store fails the first write to "table" "t-1", then takes it |
+      | "player" "p-1" is ended there     | the store takes every write                                    |
+      | both are ended there              | the store takes every write                                    |
+
+  @editions
+  @C-1064
+  Scenario Outline: A person is told when an edition is not ended, and what was ended stays so
+    Given "player" "p-1" and "table" "t-1" are forked into edition "what-if", and the store fails every write to "table" "t-1"
+    When a person ends <edition>
+    Then the call fails <error>
+    And <left>
+
+    Examples:
+      | edition                                                    | error                                                    | left                                                                                                                                     |
+      | edition "what-if"                                          | UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE | "player" "p-1" is ended there and "table" "t-1" is not; asked again once the store takes writes, the call succeeds, and each holds one end |
+      | edition "nowhere", into which nothing is forked            | NOT_FOUND                                                | no stream is ended                                                                                                                       |
+      | the main timeline, by an empty name                        | INVALID_ARGUMENT                                         | no stream is ended                                                                                                                       |

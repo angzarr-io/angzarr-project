@@ -158,15 +158,6 @@ Feature: Processed state, and a purge that erases its stream and spends its root
       | projector |
       | reactor   |
 
-  @C-1316
-  Scenario: A command resent after its stream's purge is refused, never applied again
-    # Decision 14.174: the purge spends the root; its command ids are erased
-    # with the rest, and a new life is a new root.
-    Given order "order-1" applied a command "c-1" and was purged
-    When the command "c-1" is sent to order "order-1" again, with no expected sequence
-    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
-    And order "order-1" holds no event of it
-
   @C-1331
   Scenario: A purged root is never purged again, so no root is told of it twice
     # Decision 14.174: a root is spent by its purge, so the process
@@ -190,24 +181,6 @@ Feature: Processed state, and a purge that erases its stream and spends its root
   # ---------------------------------------------------------------
   # A purged root is spent (decision 14.174)
   # ---------------------------------------------------------------
-
-  @C-1340
-  Scenario: An input carrying an expected sequence to a purged root is refused as purged, not as a sequence conflict
-    # Decision 14.174: the spent-root check runs before the expected
-    # sequence, which plays no part; the client learns the true reason and
-    # is not invited to retry as a conflict would.
-    Given order "order-1" was purged
-    When a client's command to order "order-1" carries an expected sequence
-    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
-    And order "order-1" still holds only a StreamClosed, at sequence 0
-
-  @C-1341
-  Scenario: A sequence-finding input to a purged root is refused: its only event is terminal
-    # Decision 14.174: a new life is a new root, never the spent one.
-    Given order "order-1" was purged
-    When a client's command to order "order-1" carries no expected sequence
-    Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
-    And order "order-1" still holds only a StreamClosed, at sequence 0
 
   @C-1344
   Scenario Outline: A late copy of a purged stream's event is never handed
@@ -428,15 +401,6 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     And the edition "what-if" of order "order-1" was purged
     When order "order-1" in main is purged
     Then order "order-1" in main holds only a StreamClosed
-
-  @C-1471
-  Scenario: An edition is not forked from a purged stream
-    # Decision 14.192, a default for owner review: its history is erased,
-    # and its root spent.
-    Given order "order-1" was purged
-    When ForkStream forks order "order-1" into edition "what-if" at sequence 0
-    Then the request is refused FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED
-    And no EditionCreated is written
 
   # C-1330 (a refusal recorded after a purge) is retired: a message the
   # purged stream's events caused is erased or already answered for, and a
