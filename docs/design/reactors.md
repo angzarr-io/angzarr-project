@@ -92,8 +92,8 @@ what the interrupted step delivered is answered DUPLICATE when the verdict or
 the effect answers it again; answers that differ the second time are §4's.
 
 So a reactor that finds its effect done must answer everything the effect owed,
-the same messages in the same order: what it leaves out, outputs and state, is
-lost and nothing reports it. An outbox does not lift that duty, since it saves
+every message not yet delivered among them: what it leaves out, outputs and
+state, is lost and nothing reports it. An outbox does not lift that duty, since it saves
 the messages only after the effect. A message its destination has not taken is
 sent again without asking the reactor, for a verdict or an effect
 (BUS-ORDER-002, C-1166).
@@ -186,10 +186,10 @@ the type, a meta-event's among them; decision 14.187) and the cause's
 edition; the cause's correlation, and produced provenance naming the
 cause and the reactor. The id
 is the reaction id: for React's outputs, and a SKIP verdict's on a
-trigger, (cause, reactor, index)
+trigger, from the cause
 ([identity-and-streams.md](identity-and-streams.md) §3.2); for
-HandleRefusal's, and a SKIP verdict's on a refusal, (refused command,
-reactor, index) (§3.3). So a resend, a
+HandleRefusal's, and a SKIP verdict's on a refusal, from the refused
+command (§3.3; [policies.md](policies.md) §2). So a resend, a
 redelivery's SKIP or a second DELIVER of an idempotent effect, sends the
 same ids, which their destinations answer DUPLICATE.
 
@@ -205,10 +205,10 @@ the same where the effect's record is one the verdict reads back (a row of a
 database the effect wrote); they differ where the outside system's answer has
 changed since (a booking reassigned, a balance moved). The coordinator sends
 them under their usual reaction ids all the same, so whatever was already
-recorded dedupes: an output at an index already recorded is answered DUPLICATE
-and the recorded one stands, whatever the SKIP carried
-([identity-and-streams.md](identity-and-streams.md) §7.5), and an output at an
-index nothing was recorded under is a new input, decided as any. Nothing may
+recorded dedupes: a message of a type to a stream, at a place among those
+already recorded, is answered DUPLICATE and the recorded one stands, whatever the SKIP carried
+([identity-and-streams.md](identity-and-streams.md) §7.5), and any other
+is a new input, decided as any. Nothing may
 assume a SKIP resends the original outputs byte for byte.
 
 The coordinator checks every answer as a policy's (policies.md §2), each

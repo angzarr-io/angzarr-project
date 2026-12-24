@@ -109,7 +109,7 @@ ids whose name holds the root beside the tombstone
 ([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone
 and the EditionEnded are the only events handed to more than one root,
 and an output's id
-otherwise names only its cause, the PM and its index, so two roots'
+otherwise names nothing of the root that sent it, so two roots'
 outputs for it would deduplicate as each other's. The root's own events
 keep its correlation (§3); its outputs take the trigger's, the purge's,
 as every output does (§2).
@@ -220,7 +220,7 @@ The coordinator stamps each output as a policy's ([policies.md](policies.md)
 §2; decision 14.179): over the Cover's, the destination aggregate named by its
 type's declaration (its Cover's, where this process has no declaration of the
 type, a meta-event's among them; decision 14.187) and the trigger's edition; a
-derived id (cause, the PM's name, index), the trigger's correlation, and
+derived id ([policies.md](policies.md) §2), the trigger's correlation, and
 produced provenance (the trigger, the PM's name, the trigger's depth + 1). A
 PM may set an expected sequence beside a command to its trigger's own stream,
 which it may command as a reactor may and a policy may not

@@ -41,12 +41,12 @@ Feature: What a handler sends, and what angzarr adds to it
   @policy_addressing
   @C-1364
   Scenario Outline: Of an answer, only each message's root and payload are the handler's; angzarr sets the rest
-    Given a policy "OrderToInventory" whose business code answers OrderPlaced with a ReserveStock command for root "inv-7" and then a RecordStockHoldRequest fact for root "inv-8", the cover of each naming <cover>
+    Given a policy "OrderToInventory" whose business code answers OrderPlaced with two ReserveStock commands for root "inv-7" and then a RecordStockHoldRequest fact for root "inv-8", the cover of each naming <cover>
     When order "order-1" records OrderPlaced on the main timeline at sequence 3 with correlation "0192a6b0-0000-7000-8000-000000000049"
-    Then the command is sent to aggregate "inventory" root "inv-7" and the fact to aggregate "inventory" root "inv-8", both on the main timeline, and nothing to any other aggregate or edition
-    And the command's command_id is the reaction id of (the OrderPlaced event, "OrderToInventory", 0), and the fact's fact_id that of index 1
+    Then the commands are sent to aggregate "inventory" root "inv-7" and the fact to aggregate "inventory" root "inv-8", all on the main timeline, and nothing to any other aggregate or edition
+    And the id of each is the reaction id of the OrderPlaced event, "OrderToInventory", the stream it goes to, its type, and its place among the messages of that type to that stream: 0 and 1 for the commands, 0 for the fact
     And each carries that correlation, and produced provenance naming order "order-1" at sequence 3 as its cause and "OrderToInventory"
-    And the command carries no expected sequence, "OrderToInventory" having stated none
+    And neither command carries an expected sequence, "OrderToInventory" having stated none
 
     Examples:
       | cover                                     |

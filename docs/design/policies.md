@@ -72,9 +72,9 @@ addresses and stamps every output alike (decision 14.179;
     there is a destination it cannot route (§6's check, below);
   - edition: the trigger's, whatever the Cover's;
   - root: the Cover's, business code's;
-  - id: command_id or fact_id derived from (cause, policy, index), the
-    index counting the answer's outputs, commands and facts together, in
-    the order returned
+  - id: command_id or fact_id derived from the cause, the policy, the
+    destination stream, the message's type, and its place among the
+    answer's messages of that type to that stream (C-1364)
     ([identity-and-streams.md](identity-and-streams.md) §3.2);
   - correlation_id: the trigger's;
   - provenance: produced, naming the cause's EventRef, the policy's
@@ -221,10 +221,9 @@ answers it with outputs (decision 14.140).
     coordinator stamps the aggregate its type's declaration names (§2) and
     the trigger's edition over the Cover's, the trigger's correlation, and
     produced provenance naming the triggering event and the policy. The id
-    alone differs: it is derived from the refused command's id, the policy
-    and the output's index (identity-and-streams.md §3.3), never from the
-    trigger, so an output never shares an id with React's output of the
-    same index.
+    alone differs: it is derived from the refused command's id in place of the
+    trigger (identity-and-streams.md §3.3), so an output never shares an id
+    with React's.
   - When the refusal is answered is the composition's (§5). Sent directly,
     the destination's answer is in the step that sent the command:
     HandleRefusal is called there and then, its outputs are given to the
@@ -321,14 +320,14 @@ with it:
 **What a crash, or a message still waiting, costs, sent directly.** A crash
 between a delivery and the write runs the policy again for the event. A message
 that is only waiting is sent again as it is, and the policy is not asked
-(BUS-ORDER-002), unless what it decided on has changed. Its messages carry the same ids (derived from the event,
-the policy and the index), so what was already delivered is answered
+(BUS-ORDER-002), unless what it decided on has changed. Its messages carry the same ids (§2), so what was already delivered is answered
 DUPLICATE. Three things can be left standing, all accepted and documented, and
 all removed by a message outbox:
 
 - a policy that answers DIFFERENTLY the second time does not take back the
-  first answer: at an index already used the first message stands, and
-  what the second answer adds stands beside it. A policy's React and
+  first answer: what was sent stands, and what the second answer adds stands
+  beside it, but a message of the same type to the same stream, at the same
+  place, is taken for the first and dropped, whatever it holds. A policy's React and
   HandleRefusal should answer the same for the same input;
 - a command was refused, its compensation delivered, and the crash came before
   the write. The command is sent
@@ -337,8 +336,8 @@ all removed by a message outbox:
 - the same, where the command stated the sequence it expected and the target
   has moved since: the command is answered "the target has moved" this time,
   and what the handler answers to that stands beside the first compensation.
-  Both answers derive their ids from the one command, so if they go to one
-  stream at the same index the second is dropped as a DUPLICATE of the first.
+  Both answers derive their ids from the one command, so if they are of one type to one
+  stream the second is dropped as a DUPLICATE of the first.
   An expected sequence, in any conflict mode, does not close this case.
 
 A failure of the policy's own is found, sent directly, before the write, the

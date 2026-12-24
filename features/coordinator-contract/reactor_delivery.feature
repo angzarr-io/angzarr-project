@@ -24,7 +24,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     When the order's "OrderPlaced" is delivered to "ShipmentBooker"
     Then "ShipmentBooker" was asked for its verdict on it, with the trigger's key, and answered DELIVER
     And one carrier booking is made
-    And shipping records "ShipmentBooked" once, under the reaction id of the trigger, "ShipmentBooker" and index 0
+    And shipping records "ShipmentBooked" once, under the reaction id of the trigger, "ShipmentBooker", that stream, its type and place 0
 
   @reactor_delivery
   @C-1290
@@ -45,15 +45,19 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
 
   @reactor_delivery
   @C-1709
-  Scenario: Of several messages that an effect owed, those that a crash left unsent are recorded by the answer that it is done
-    # A message is known by its place in the answer, so the same messages
-    # in the same order are recognised.
+  Scenario Outline: What an effect still owed after a crash is brought by the answer that it is done, and what had arrived is not repeated
     Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced", and answered "ReserveStock" for "inventory" "inv-7" and then "ShipmentBooked", its outputs sent directly
     And "inventory" "inv-7" handled "ReserveStock", and "ShipmentBooker" crashed before "ShipmentBooked" was sent
-    When the order's "OrderPlaced" is delivered to "ShipmentBooker" again, and it answers SKIP, carrying the same two messages in the same order
+    When the order's "OrderPlaced" is delivered to "ShipmentBooker" again, and it answers SKIP, carrying <messages>
     Then no carrier booking is made
     And "inventory" "inv-7" holds what it recorded for "ReserveStock" once, and shipping holds "ShipmentBooked" once
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
+
+    Examples:
+      | messages                                       |
+      | "ReserveStock" and then "ShipmentBooked"       |
+      | "ShipmentBooked" and then "ReserveStock"       |
+      | "ShipmentBooked" alone, all that it still finds |
 
   @reactor_delivery
   @C-1291

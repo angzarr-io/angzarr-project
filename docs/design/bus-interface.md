@@ -575,8 +575,7 @@ forms, the host's to compose, and everything else in the step is the same:
   streams have events a broker has not been sent. An event is already in
   its store, so it needs no copy.
 
-Either way the ids are derived from the trigger, the name and the index,
-commands and facts in one index space, so a re-run, a redelivery or a
+Either way the ids are derived ([policies.md](policies.md) §2), so a re-run, a redelivery or a
 re-sent entry lands nothing twice. A refusal answer's outputs
 (HandleRefusal, decision 14.140) are taken the same way, their ids derived
 from the refused command.
@@ -896,8 +895,7 @@ reactor or process manager can destroy the stream that woke it; and a purge
 storm when a handler misfires, with no storm guard (below).
 
 What is settled: the purge meta-event is checked, addressed, stamped and sent
-as any output ([policies.md](policies.md) §5), its id the reaction id of its
-cause, the component and its index, counted with the answer's other outputs
+as any output ([policies.md](policies.md) §5), its id a reaction id as any output's
 ([identity-and-streams.md](identity-and-streams.md) §3.2); it takes its
 trigger's edition and correlation, so an erasure request's id follows the
 chain (decision 14.174 Q-H). A purge that reaches an already purged root
