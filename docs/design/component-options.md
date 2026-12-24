@@ -76,7 +76,8 @@ holds exactly what that kind declares, so nothing can be set on a kind
 that may not have it, and there is no per-kind validity table.
 
 ```text
-  aggregate        its aggregate: the stream it OWNS (writes its events to)
+  aggregate        its aggregate: the stream it OWNS (writes its events to);
+                   its state; the facts of others that it takes (takes, §7)
   policy           what it sends, of any aggregate; what a call hands it
                    (per_call, §16)
   projector        whether it accepts a resequenced replay
@@ -145,6 +146,9 @@ Each kind's required field:
                                    events fold into the anchor and it is
                                    never snapshotted. One naming no message
                                    fails generation.
+  AggregateDecl.takes                 the facts of others that it takes: those
+                                   that any aggregate may take (§7), as the
+                                   scheduler's RecordAlarm. Optional.
   ReactorDecl.state                   its kept state message, as above:
                                    one per source stream, handed with
                                    each call and stored as a snapshot
@@ -271,6 +275,25 @@ do (§6): an empty emits means the fact records no events, and an answered
 event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT. A fact, like a command, is declared in its aggregate's own package, its
 anchor's (decisions 14.154 and 14.170).
 
+**A fact that any aggregate may take** names no component: FactOptions.component
+is empty, as in the scheduler's RecordAlarm. It belongs to whoever tells it, and
+is declared in that package. An aggregate that takes it lists it in its own
+declaration, and generates a handler for it as for a fact of its own:
+
+```text
+  option (io.angzarr.v1.component) = {
+    component_name: "table"
+    aggregate: {
+      aggregate: "table"
+      state: "examples.v1.TableState"
+      takes: "io.angzarr.scheduler.v1.RecordAlarm"
+    }
+  };
+```
+
+Its descriptor lists the fact with its own. A sender names the aggregate as well
+as the root, since the type names neither.
+
 Why its own option, not one message with a kind (a oneof of
 CommandOptions and FactOptions under one extension): the two share only
 `component` and `emits`, and a command alone has `refuses` and
@@ -324,7 +347,8 @@ error (HANDLER-SEND-002).
   };
 ```
 
-- Each entry must be a command or fact of an aggregate, or a delete. A policy's React
+- Each entry must be a command or fact of an aggregate, a fact that any aggregate
+  may take (§7), or `io.angzarr.v1.DeleteStreamRequest`, a delete. A policy's React
   and its refusal callback may each send any entry, a compensation fact
   of its source among them (decisions 14.140 and 14.180).
 - A generated reaction returns a list of a choice of exactly the sends

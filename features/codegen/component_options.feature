@@ -4,7 +4,7 @@ Feature: Component declarations - lint warnings and errors
   handler interfaces and dispatch tables (docs/design/component-options.md).
   A component is declared on its anchor message by
   (io.angzarr.v1.component): its one required component_name and a kind
-  oneof, aggregate { aggregate, state }, policy { sends }, reactor { sends }
+  oneof, aggregate { aggregate, state, takes }, policy { sends }, reactor { sends }
   or projector {} (decisions
   14.78, 14.87, 14.126, 14.170, 14.180). An event handler's sources (a
   policy's, a reactor's, a projector's) are never declared: they are derived

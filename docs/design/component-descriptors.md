@@ -63,8 +63,9 @@ as one event.
   (AggregateDecl.state); one declaring none has no StateDescriptor, and is
   never snapshotted (decision 14.170). Its commands (CommandDescriptor:
   each command's type name, emits, conflict mode, refuses and root
-  field), its facts (FactDescriptor: each fact's type name, emits and
-  root field) and every one of its
+  field), its facts and those of others that it takes (FactDescriptor: each
+  fact's type name, emits, root field and the numbers of the fields that make
+  its id) and every one of its
   events (EventDescriptor: each event's type name and the events it
   commutes with) are copied from their options
   ([component-options.md](component-options.md) §6, §7, §11 and §13). Its

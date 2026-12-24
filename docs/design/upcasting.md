@@ -168,13 +168,11 @@ rpc, coordinator calls it on startup and then routes appropriately").
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
   its component's name, its own build's rules_version, the aggregate it
   upcasts for, and its rules.
-  Each rule (UpcastRule) is a type it takes (from_type) and the types it
-  may make of it (to_types), of which it makes one for each event, by the
-  event's content if there are several `[proposed]`; every type by its
-  fully-qualified name (decision 14.101). What serves the upcaster (the
+  Each rule (UpcastRule) is a type it takes (from_type) and the one type it
+  makes of it (to_type), each by its fully-qualified name (decision 14.101). What serves the upcaster (the
   client library's host, or the angzarr-embedded kernel for a Rust
   upcaster) builds the descriptor from the rules registered with it, each
-  registered with the type it takes and the types it may produce; business
+  registered with the type it takes and the type it makes; business
   code never writes it.
 - **When.** The coordinator calls Describe on the sidecar when it first
   connects to it and again every time that channel comes back up, as it
@@ -199,8 +197,8 @@ rpc, coordinator calls it on startup and then routes appropriately").
   - a rule taking one of the component's current types:
     `ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE`;
   - two rules taking one type: `ANGZARR_REASON_UPCAST_RULE_DUPLICATE`;
-  - a chain that does not end in current types: a rule producing nothing,
-    a produced type that is neither current nor another rule's from_type,
+  - a chain that does not end in current types: a rule that makes no type,
+    a made type that is neither current nor another rule's from_type,
     or a chain that comes back to a type it has passed:
     `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`.
 

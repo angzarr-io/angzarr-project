@@ -47,6 +47,9 @@ message AggregateDecl {
   // Unset: its events fold into the anchor and it is never snapshotted
   // (decision 14.170). docs/design/component-options.md §1 and §3.
   string state = 2;
+  // The fully-qualified names of the facts of others that it takes: facts
+  // that any aggregate may take, whose own declaration names no component.
+  repeated string takes = 3;
 }
 
 // A policy's declaration. Its sources are derived from the events it names
@@ -56,7 +59,8 @@ message PolicyDecl {
   reserved 1;
   reserved "output_aggregate";
   // The fully-qualified names of the commands and facts it may send, of
-  // any aggregate (decision 14.126). docs/design/component-options.md §10.
+  // any aggregate, and io.angzarr.v1.DeleteStreamRequest if it has streams
+  // deleted. docs/design/component-options.md §10.
   repeated string sends = 2;
   // What a call hands it: one event or a book (decision 14.174).
   // docs/design/component-options.md §16.
@@ -88,7 +92,8 @@ message ProjectorDecl {
 // the events it names (docs/design/component-options.md §4).
 message ReactorDecl {
   // The fully-qualified names of the commands and facts it may send, to
-  // any aggregate (decision 14.126). docs/design/component-options.md §10.
+  // any aggregate, and io.angzarr.v1.DeleteStreamRequest if it has streams
+  // deleted. docs/design/component-options.md §10.
   repeated string sends = 1;
   // Whether every effect it runs tolerates running again (an idempotency
   // key passed to the outside system, say). Set, it implements no verdict
@@ -173,7 +178,8 @@ enum ConflictMode {
 // option: docs/design/component-options.md §7.
 message FactOptions {
   // The anchor message of the component that records this fact, as
-  // CommandOptions.component.
+  // CommandOptions.component. Empty: any aggregate may take the fact, and
+  // each one that does lists it in its AggregateDecl.takes.
   string component = 1;
   // Fully-qualified event type(s) this fact records, as
   // CommandOptions.emits: empty means it records no events.
@@ -213,8 +219,8 @@ extend google.protobuf.MessageOptions {
   // Repeated: one entry per consuming component.
   repeated EventConsumer event = 50103;
   // On an aggregate's event: the fully-qualified names of the events of the
-  // same aggregate it commutes with, for COMMUTATIVE commands (decision
-  // 14.122). Both events of a pair declare it.
+  // same aggregate it commutes with, for COMMUTATIVE commands. One event of
+  // a pair declares it for both.
   // docs/design/component-options.md §13.
   repeated string commutes_with = 50104;
 }

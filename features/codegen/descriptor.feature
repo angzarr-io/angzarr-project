@@ -3,7 +3,8 @@ Feature: The generated component descriptor
   time from its protos: its name and, in the arm of its kind (the
   descriptor's kind oneof, decision 14.78), what that kind has: an
   aggregate component's aggregate name, state, commands (each with its
-  emits, conflict mode and refusals), facts (each with its emits) and every
+  emits, conflict mode and refusals), facts (each with its emits and the fields that
+  make its id) and every
   one of its events (each with the events it commutes with); a policy's derived input aggregate and its sends;
   a projector's derived input aggregates; with the build's baked-in version as
   its rules version. The descriptor is always the generated one: no
