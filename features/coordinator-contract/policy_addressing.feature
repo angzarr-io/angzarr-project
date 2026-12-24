@@ -130,17 +130,18 @@ Feature: What a handler sends, and what angzarr adds to it
 
   @purge_meta_event
   @C-1437
-  Scenario Outline: A wipe is sent only by a handler that declares it, and never by a policy to the stream it answers
+  Scenario Outline: A wipe is sent only by a handler that declares it, and only when everything else of its answer is saved and taken
+    # The wipe of the stream it answers would otherwise cost the handler the
+    # rest of that answer.
     Given the application is built with purge
-    And <handler> answers a customer's "ErasureRequested" by sending the purge meta-event to <target>
+    And <handler> answers a customer's "ErasureRequested" with a wipe of <target> and then <also>
     When customer "cust-1" records "ErasureRequested"
     Then <outcome>
 
     Examples:
-      | handler                                                             | target             | outcome                                                                                                                                                                  |
-      | a reactor "CustomerEraser", which declares that it sends wipes,     | that same customer | customer "cust-1" is purged, its purge event naming its "ErasureRequested" as its cause, and "CustomerEraser" is handed that purge event                                 |
-      | a process manager "Erasure", which declares that it sends wipes,    | that same customer | customer "cust-1" is purged, its purge event naming its "ErasureRequested" as its cause, and nothing is dead-lettered                                                    |
-      | a process manager "Erasure", which declares that it sends wipes,    | order "order-1"    | order "order-1" is purged, its purge event naming that "ErasureRequested" as its cause, and no other stream is                                                           |
-      | a policy "CustomerErasure", which declares that it sends wipes,     | order "order-1"    | order "order-1" is purged, its purge event naming that "ErasureRequested" as its cause, and no other stream is                                                           |
-      | a reactor "CustomerEraser", which does not declare it,              | order "order-1"    | no stream is purged, and the "ErasureRequested" event is dead-lettered with INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT, and an alert is raised                            |
-      | a policy "CustomerErasure", which declares that it sends wipes,     | that same customer | no stream is purged, and the "ErasureRequested" event is dead-lettered with INTERNAL ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER, and an alert is raised                   |
+      | handler                                                          | target             | also                                 | outcome                                                                                                                                                                             |
+      | a reactor "CustomerEraser", which declares that it sends wipes,  | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is purged, its purge event naming that "ErasureRequested" as its cause, and "CustomerEraser" is handed that purge event  |
+      | a policy "CustomerErasure", which declares that it sends wipes,  | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is purged, its purge event naming that "ErasureRequested" as its cause, and "CustomerErasure" is handed that purge event |
+      | a process manager "Erasure", which declares that it sends wipes, | that same customer | an ErasureStarted event of its own   | its flow records ErasureStarted, and then customer "cust-1" is purged, its purge event naming that "ErasureRequested" as its cause                                                  |
+      | a process manager "Erasure", which declares that it sends wipes, | order "order-1"    | an ErasureStarted event of its own   | its flow records ErasureStarted, though "Erasure" crashes before the wipe is sent, and once it is started again order "order-1" is purged, and no other stream is                   |
+      | a reactor "CustomerEraser", which does not declare it,           | order "order-1"    | a CloseAccount command for "billing" | no stream is purged, "billing" is sent nothing, and the "ErasureRequested" event is dead-lettered with INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT, and an alert is raised            |

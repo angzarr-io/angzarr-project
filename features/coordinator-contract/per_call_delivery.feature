@@ -11,9 +11,9 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
 
     It has copies of its own to erase, and the events that it missed no
     longer exist. A flow's events are a record too. A wipe waits for no
-    handler; who has heard of it is learned from a call that waits for them
-    (BUS-CALL-001). What angzarr keeps in another store than the
-    stream's goes when the handler is told.
+    handler; that all have heard is the purge's to find out, and whoever asks
+    for it names none. What angzarr keeps in another store than the stream's
+    goes when the handler is told.
 
   @meta_events
   @C-1317

@@ -39,9 +39,12 @@ position passes it only when the bus has taken every output (§5).
 that must tell its destination of one (a purge's tombstone, say) answers
 it with a command or a fact, like any event, under its correlation: for the
 tombstone, the purge's (decision 14.174 Q-H). If it declares that it sends
-wipes it may also answer an event by sending another stream the purge
-meta-event ([bus-interface.md](bus-interface.md) §7.1; HANDLER-SEND-002). One whose code names no
-arm for it has the generator's, which answers nothing.
+wipes it may also answer an event with the purge meta-event, for any stream,
+the one it answers included ([bus-interface.md](bus-interface.md) §7.1;
+HANDLER-SEND-002). The wipe is sent last: it is saved as an unsent message in
+the step's one write, with or without a message outbox, and sent when
+everything else of the answer is saved and taken (C-1437). A policy whose code
+names no arm for a meta-event has the generator's, which answers nothing.
 
 ## 2. What a policy sends
 
@@ -212,8 +215,8 @@ answers it with outputs (decision 14.140).
 ```text
   - The coordinator checks, addresses and stamps HandleRefusal's outputs
     as React's (§2), except that a FACT to the trigger's own stream is
-    allowed: a compensation goes back there (§3). A command to it, the
-    purge meta-event included, stays refused
+    allowed: a compensation goes back there (§3). A command to it
+    stays refused
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71). The
     coordinator stamps the aggregate its type's declaration names (§2)
     over the Cover's, the trigger's correlation, and

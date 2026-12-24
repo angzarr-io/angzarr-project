@@ -228,8 +228,9 @@ PM may set an expected sequence beside a command to its trigger's own stream,
 which it may command as a reactor may and a policy may not
 ([policies.md](policies.md) §2; decision 14.196).
 
-Its outputs may include the purge meta-event, sent to another stream as a
-policy's may, or to its trigger's own as a reactor's may
+Its outputs may include the purge meta-event, for any stream, as a policy's
+([policies.md](policies.md) §1): saved in the step's one write with the PM's
+events, and sent after it
 ([bus-interface.md](bus-interface.md) §7.1; decisions 14.174 and 14.191).
 
 What the coordinator checks of the answer, each the PM's bug (§6): an output

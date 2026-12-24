@@ -245,16 +245,9 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And every event recorded stays persisted, and "OrderEcho" is handed the next one
 
   @C-1537
-  Scenario Outline: Whoever asks for a wipe, an end or a shred learns which handlers have heard, on every stream it wrote to
-    Given "OrderSummary" and "ShipmentBooker" have handled every event of the orders "order-1", "order-2" and "order-3"
-    And orders "order-2" and "order-3" hold sensitive values of the subject "Alice"
+  Scenario: Whoever asks for an end learns which handlers have heard
+    Given "OrderSummary" and "ShipmentBooker" have handled every event of order "order-1"
     And the business process of "ShipmentBooker" is away
-    When <request> is asked for, naming "OrderSummary" and "ShipmentBooker"
-    Then it is done, and for each of <streams> the answer holds a result for "OrderSummary" and an error for "ShipmentBooker"
-    And once "ShipmentBooker" is back and has handled what it was not given, the same request again is answered that both had already handled it, on each of them
-
-    Examples:
-      | request                        | streams                        |
-      | a wipe of order "order-1"      | order "order-1"                |
-      | the end of order "order-1"     | order "order-1"                |
-      | a shred of the subject "Alice" | orders "order-2" and "order-3" |
+    When the end of order "order-1" is asked for, naming "OrderSummary" and "ShipmentBooker"
+    Then it is done, and the answer holds a result for "OrderSummary" and an error for "ShipmentBooker"
+    And once "ShipmentBooker" is back and has handled what it was not given, the same request again is answered that both had already handled it

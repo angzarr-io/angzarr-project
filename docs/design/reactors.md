@@ -227,18 +227,16 @@ run time: the generator warns on a cycle of sends and subscriptions
 metric shows a runaway (decision 14.126). A reactor should not subscribe to
 the types it reports to the same stream.
 
-**The purge meta-event is no exception** (decision 14.184): a reactor may
+**The purge meta-event is no exception** (decision 14.184). It is sent last, as
+a policy's ([policies.md](policies.md) §1). A reactor may
 purge the stream that triggered it, with no check of its own, as when a stream
 asks to be erased and the reactor has cleaned up outside. The purge's own
 rules then hold ([bus-interface.md](bus-interface.md) §7). The purge event is
 a trigger of the reactor's as any (§2), but handed with no kept state, which
 the purge erased, and a state returned for it is not kept. The purge waits for
-nothing (decision 14.191): what the reactor had decided to send for the
-stream's events and had not yet sent is erased. So a report that it cleaned
-up, sent beside the purge request, may be lost; one sent in answer to the
-purge event is not. Sent directly, a message is answered before the step ends,
-so there is nothing unsent to erase; a step the purge overtakes writes
-nothing. The root is spent from the purge's write, so any other output to the
+nothing (decision 14.191), but the reactor's own request comes after the rest
+of its answer, so a report that it cleaned up, sent beside it, is not lost.
+The root is spent from the purge's write, so any other output to the
 stream arriving after it is refused, and a second purge writes nothing. The
 cost, accepted: a faulty reactor can destroy the stream that woke it, with its
 own kept state there.
