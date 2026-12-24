@@ -75,12 +75,11 @@ code, on the host's clock.
 its root, the payload and the record's id (`external_id`); the
 coordinator builds the rest, as for an external fact
 ([identity-and-streams.md](identity-and-streams.md) §3.3 and §6.4), the
-Cover's aggregate and edition stamped over whatever the ingester set
+Cover's aggregate stamped over whatever the ingester set
 (decision 14.179):
 
 ```text
   - aggregate: the one its type's declaration names;
-  - edition: main;
   - root: the Cover's, the ingester's;
   - external provenance: FactOrigin, external_id the record's id,
     description the ingester's name;

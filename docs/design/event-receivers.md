@@ -30,13 +30,7 @@ Beside the records it keeps each letter's REPLAY RECORDS (dlq-admin.md
 §2): a letter is handled once a replay of it is recorded APPLIED or
 DUPLICATE (§4).
 
-A stream is (aggregate, edition, root): a root in two editions is two records.
-An edition's stream starts, for every receiver, at its fork point: the pages
-below it are its parent's, handed under the parent's cover (decision 14.142;
-[queries-and-subscriptions.md](queries-and-subscriptions.md) §6) and never as
-the edition's. So a stream handed "from its start" or "from sequence 0", here
-or on any page, is an edition's from its fork point. The store is the
-receiver's own: a policy's, a process manager's and a reactor's positions are
+The store is the receiver's own: a policy's, a process manager's and a reactor's positions are
 written in the step's one write (step 7, §2), a projector's after its answer,
 in its coordinator's store (decision 14.97). An export carries the records and
 an import restores them, both marks included.
@@ -44,7 +38,7 @@ an import restores them, both marks included.
 **A record is checked against nothing** (decision 14.202). A position, a mark
 and a reactor's kept state refer to a stream; the stream may be in another
 store. So no store, in any configuration, refuses or changes one because its
-own events or editions disagree: not when it is written, not when the store is
+own events disagree: not when it is written, not when the store is
 opened, and not at an import. One that names a stream the store does not hold
 is kept as it is.
 
@@ -136,7 +130,7 @@ store. Where that store cannot be written the mark cannot be saved: the
 attempt is made again at each try, and a transport is told "again later"
 meanwhile. A crash then, with the event no longer on its transport, leaves it
 unhandled until its stream's next event or an operator's catch-up: the
-accepted cost (decision 14.199). A purge event and an `EditionEnded` are the
+accepted cost (decision 14.199). A purge event and a `StreamEnded` are the
 last events of their streams, so one a crash left with no mark waits for the
 operator's catch-up alone ([bus-interface.md](bus-interface.md) §7).
 
@@ -178,9 +172,7 @@ A held event stays where its stream is: the stream's waiting mark is written
 if it has none (§1.2), and an event arriving for a stream so marked is not
 queued beside it, the store holding it. A dropped event is logged at debug and
 nothing else: it is no failure, no letter and no condition, and it is not
-lost, since the store holds it (§5). An edition's fork (EditionCreated) is
-never handed; its sequence counts as handled (bus-interface.md §4). Every
-meta-event on the list is handed (§2.2).
+lost, since the store holds it (§5). Every meta-event on the list is handed (§2.2).
 
 Steps 2 to 4 read the store, never the receiver: a receiver is never
 handed an event to decide whether it has seen it.
@@ -208,9 +200,8 @@ page names it, never restates it.
                                (bus-interface.md §7). Every handler holds
                                or acts on what the stream said, so every
                                handler must learn it is gone.
-  io.angzarr.v1.EditionEnded   TERMINAL. The stream is over in its
-                               edition, main included (edition-meta-events.md
-                               §3, §4 and §4.1): how a handler following
+  io.angzarr.v1.StreamEnded    TERMINAL. The stream is over (rule
+                               AGG-OVER-001): how a handler following
                                the stream learns no more of it will come.
 ```
 
@@ -218,24 +209,18 @@ A TERMINAL meta-event closes the write that appends it: nothing follows
 it in that write, so an answer that decides one decides it last, and the
 coordinator refuses as malformed an answer with an event after it
 (ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST; decision 14.177). Both on the
-list are terminal. What follows the write is each one's own: after an
-`EditionEnded` every input to the stream is refused before business code
-(ANGZARR_REASON_EDITION_ENDED; edition-meta-events.md §2 and §4.1);
-a `StreamClosed` is all that is left of its stream, erased in the
+list are terminal. What follows the write is each one's own: after a
+`StreamEnded` every input to the stream is refused before business code
+(ANGZARR_REASON_STREAM_ENDED); a `StreamClosed` is all that is left of its stream, erased in the
 purge's one write: it is stored at sequence 0, handed as the purge event at
 the EventRef it records, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
-bus-interface.md §7). An `EditionEnded` is the same event whoever
-wrote it: EndEdition, an operator's end of one stream, or an aggregate's
+bus-interface.md §7). A `StreamEnded` is the same event whoever
+wrote it: an operator's end of the stream, or an aggregate's
 or a process manager's own answer, which ends its stream by deciding it
-as the answer's last event (edition-meta-events.md §4.1). A
-`StreamClosed` is written by a purge alone.
+as the answer's last event. A `StreamClosed` is written by a purge alone.
 
 The list is by type, whichever arm of the EventPage carries it
-(StreamClosed the event arm, EditionEnded the meta_event arm). Not on it:
-`io.angzarr.v1.EditionCreated`, an edition's fork point, which no
-business code is handed (edition-meta-events.md §3): the stream reads
-its parent's timeline up to it and its own after it, so nothing a
-handler holds changes there, and the stores act on it alone.
+(StreamClosed the event arm, StreamEnded the meta_event arm).
 
 What a meta-event means is business code's. A projector drops what it
 holds of a purged stream; a policy or a process manager that must tell
@@ -256,7 +241,7 @@ follows ([identity-and-streams.md](identity-and-streams.md) §6.2): the
 caller's when supplied (an erasure request's id, say), otherwise the
 purge's command_id; every output a policy or a reactor sends because of
 it carries that correlation, as any output takes its trigger's
-(decision 14.174 Q-H). An EditionEnded reaches a process manager by the
+(decision 14.174 Q-H). A StreamEnded reaches a process manager by the
 same store lookup, on the roots its stream's events caused (decision
 14.174 Q-I).
 

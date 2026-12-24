@@ -16,16 +16,11 @@ A projector may follow several aggregates. It receives each stream
 independently, in any order across streams: there is NO cross-stream order.
 Within one stream the events are in sequence order.
 
-## 3. Editions
+## 3. Publishing
 
-A projector keys its read model by edition (Cover.edition; the edition is
-part of stream identity, [edition-meta-events.md](edition-meta-events.md)
-§6), as by stream. Its entries are apart for each edition. Of a fork it is
-handed the fork's own events; its entry there is first made from the parent's
-events below the fork (HANDLER-FORK-001).
-
-An edition's CloudEvents publish to the configured sinks like main's (decision
-14.107); whether they should is the projector's to judge from the cover.
+One that publishes ([cloudevents.md](cloudevents.md)) keeps nothing. One that
+keeps an entry and answers CloudEvents has a bug: its answer is not of its
+entry's type.
 
 ## 4. The read model, and who keeps it
 
@@ -41,9 +36,6 @@ An edition's CloudEvents publish to the configured sinks like main's (decision
   joins streams. angzarr keeps no entry then, and hands none. The projector
   saves each event's sequence in the commit that writes its rows, so an event
   handed again changes nothing.
-- **Nothing**, for one that publishes ([cloudevents.md](cloudevents.md)). One
-  that keeps an entry and answers CloudEvents has a bug: its answer is not of
-  its entry's type.
 
 The coordinator records the position ONLY after the projector's affirmative
 answer (decision 14.97); it alone keeps it. An event whose rows were written

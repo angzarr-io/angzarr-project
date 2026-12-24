@@ -57,8 +57,7 @@ never picks it.
 An Output carries a Cover, a payload and, beside a command, an
 optional expected sequence, and nothing else. Of
 its Cover, the root alone is business code's; the coordinator stamps the
-edition and the aggregate, replacing whatever the policy set, and
-addresses and stamps every output alike (decision 14.179;
+aggregate, replacing whatever the policy set, and addresses and stamps every output alike (decision 14.179;
 [authority.md](authority.md) §2):
 
 ```text
@@ -70,7 +69,6 @@ addresses and stamps every output alike (decision 14.179;
     no aggregate (the purge request, bus-interface.md §7.1), and a type
     of an aggregate another process holds. A Cover naming no aggregate
     there is a destination it cannot route (§6's check, below);
-  - edition: the trigger's, whatever the Cover's;
   - root: the Cover's, business code's;
   - id: command_id or fact_id derived from the cause, the policy, the
     destination stream, the message's type, and its place among the
@@ -111,10 +109,10 @@ fact carries none: beside one it is malformed output, the handler's bug.
   - A fact is never refused by business code. A command or fact that is
     not answered, or that its destination could not take for a cause that
     may pass (the destination unreachable, or failing with its own bug; a
-    lost race; a stream not yet forked), is sent again under its own id
+    lost race), is sent again under its own id
     after a delay, for as long as its host lets it: there is no limit by
     default (decision 14.195; command-handling.md §3). One to a stream
-    that is over is not: a fact answered ANGZARR_REASON_EDITION_ENDED or
+    that is over is not: a fact answered ANGZARR_REASON_STREAM_ENDED or
     ANGZARR_REASON_STREAM_PURGED is logged and skipped, a command so
     answered is kept as a dead letter and alerted, and either way the
     policy moves on. One rejected as malformed, as one no handler takes,
@@ -132,7 +130,7 @@ fact carries none: beside one it is malformed output, the handler's bug.
     output whose Cover lacks a root, the
     Cover or its root unset or a root not 16 bytes
     (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT); an output to the trigger's
-    own stream, the same aggregate and root in the trigger's edition
+    own stream, the same aggregate and root
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71); a
     destination it cannot route
     (ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE), one that has no
@@ -218,8 +216,8 @@ answers it with outputs (decision 14.140).
     allowed: a compensation goes back there (§3). A command to it, the
     purge meta-event included, stays refused
     (ANGZARR_REASON_POLICY_TARGETS_ITS_TRIGGER; decision 14.71). The
-    coordinator stamps the aggregate its type's declaration names (§2) and
-    the trigger's edition over the Cover's, the trigger's correlation, and
+    coordinator stamps the aggregate its type's declaration names (§2)
+    over the Cover's, the trigger's correlation, and
     produced provenance naming the triggering event and the policy. The id
     alone differs: it is derived from the refused command's id in place of the
     trigger (identity-and-streams.md §3.3), so an output never shares an id

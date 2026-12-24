@@ -59,8 +59,8 @@ instance's stream (§3), mechanically:
 
 ```text
   ReferenceBook
-    cover      the instance's stream: the PM's aggregate, the trigger's
-               edition, the trigger's correlation as root
+    cover      the instance's stream: the PM's aggregate, the
+               trigger's correlation as root
     page       FactPage
       payload  RecordTrigger { trigger }: the event, whole
       produced the event's EventRef, the PM's registered name, its
@@ -107,24 +107,22 @@ holding an event caused by the tombstone; one that decided nothing is
 decided again, as any zero-event decision. Each delivery's outputs take
 ids whose name holds the root beside the tombstone
 ([identity-and-streams.md](identity-and-streams.md) §3.2): the tombstone
-and the EditionEnded are the only events handed to more than one root,
+and the StreamEnded are the only events handed to more than one root,
 and an output's id
 otherwise names nothing of the root that sent it, so two roots'
 outputs for it would deduplicate as each other's. The root's own events
 keep its correlation (§3); its outputs take the trigger's, the purge's,
 as every output does (§2).
 
-**An EditionEnded** reaches a PM by the same store lookup (decision
+**A StreamEnded** reaches a PM by the same store lookup (decision
 14.174 Q-I): the roots holding an event caused by an event of the ended
-stream, in its edition, main included (edition-meta-events.md §4.1), an event
-a fork of the root reads from its parent counted (C-1337),
-each handed the EditionEnded once, no root started,
+stream (C-1337), each handed the StreamEnded once, no root started,
 with the same DUPLICATE, position and output-id rules as the tombstone's.
 
 **A root that has ended** (§3) takes nothing more. One the lookup finds is
 logged and skipped, not dead-lettered and parking nothing, the other
 roots handed theirs (decision 14.191): the process manager ended it, so
-there is no one left to tell. The same holds of an EditionEnded, and of a root
+there is no one left to tell. The same holds of a StreamEnded, and of a root
 that was purged.
 
 **A meta-event the lookup could not see.** When a PM writes an event
@@ -136,7 +134,7 @@ stream's terminal meta-event in the same step, and both answers land in
 the step's one write, or neither does: a purged
 stream's `StreamClosed`, the one left at sequence 0, handed as the purge event
 at the EventRef it records (`StreamClosed.purge_event`), or an ended
-stream's `EditionEnded`. It is answered DUPLICATE if the root already holds an
+stream's `StreamEnded`. It is answered DUPLICATE if the root already holds an
 event caused by that stream's terminal meta-event of that type, at
 whatever sequence. No sequence is compared: the check keys on the
 stream being spent or ended, each of which happens once. So a root that
@@ -219,7 +217,7 @@ does not decide again.
 The coordinator stamps each output as a policy's ([policies.md](policies.md)
 §2; decision 14.179): over the Cover's, the destination aggregate named by its
 type's declaration (its Cover's, where this process has no declaration of the
-type, a meta-event's among them; decision 14.187) and the trigger's edition; a
+type, a meta-event's among them; decision 14.187); a
 derived id ([policies.md](policies.md) §2), the trigger's correlation, and
 produced provenance (the trigger, the PM's name, the trigger's depth + 1). A
 PM may set an expected sequence beside a command to its trigger's own stream,
@@ -246,39 +244,32 @@ The fact is never stored: the stream holds only the events the PM decided.
 Each event's cause is an event of the trigger, never an input (the
 owner's ruling, 2026-12-10): the coordinator stamps EventMeta.causation's
 event arm, EventCause, with produced provenance (the trigger's EventRef, the
-PM's name, the trigger's depth + 1), the correlation and the edition being the trigger's
+PM's name, the trigger's depth + 1), the correlation being the trigger's
 ([identity-and-streams.md](identity-and-streams.md) §5.4). An event recorded for a refusal (§5) is caused by the event that
 caused the refused command.
 
 ## 3. Stream
 
-A PM instance's stream is (the PM's aggregate, an edition, a root): aggregate
-is the one the PM owns (ProcessManagerDecl.aggregate), the edition is the
-triggering event's, and the root is the triggering event's correlation_id,
+A PM instance's stream is (the PM's aggregate, a root): aggregate
+is the one the PM owns (ProcessManagerDecl.aggregate), and
+the root is the triggering event's correlation_id,
 unchanged: a correlation_id is always a 16-byte UUID and so a valid root
 as it stands. Its events carry that correlation.
 
-In a named edition the instance is what its stream holds there: what a fork of
-it holds, or nothing. An instance with nothing in the trigger's edition is
-handed the trigger with an empty state, and what it records begins the instance
-in that edition (C-1110). It does not see what the instance knows on the main
-timeline, and nothing waits for a fork.
-
 A PM may END its own root, as an aggregate ends its stream: its answer's
-last event is the terminal meta-event `EditionEnded`
-([edition-meta-events.md](edition-meta-events.md) §4.1; decision
-14.177), written with its other events and outputs in the one write, and
-handed to the event handlers of the PM's stream as any EditionEnded.
+last event is the terminal meta-event `StreamEnded`
+(rule AGG-OVER-001; decision 14.177), written with its other events and
+outputs in the one write, and handed to the event handlers of the PM's stream as any StreamEnded.
 Every later trigger of that correlation is then refused
-FAILED_PRECONDITION ANGZARR_REASON_EDITION_ENDED before business code,
+FAILED_PRECONDITION ANGZARR_REASON_STREAM_ENDED before business code,
 and nothing is appended or sent: the trigger is logged and passed over
 (C-1339), and so for a root that was purged. The PM is done with that
 correlation, so nothing is dead-lettered and nothing waits.
 
 ## 4. Starting an instance
 
-A PM instance exists once its stream holds an event (in the trigger's
-edition, as read there). An event for a correlation with no instance, of
+A PM instance exists once its stream holds an event. An event for a
+correlation with no instance, of
 whatever type, is handed to the PM with an empty state (C-0998): events of
 different aggregates arrive in no guaranteed order, so any of them may come
 first. What the PM records begins the instance; if it records nothing, there

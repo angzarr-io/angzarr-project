@@ -77,17 +77,6 @@ Feature: What a policy, a reactor and a process manager follow, and what a proce
       | payment "pay-1"'s PaymentCaptured  | a PaymentHeldForOrder event   | holds PaymentHeldForOrder, its first event               |
       | payment "pay-1"'s PaymentCaptured  | nothing                       | holds nothing, and the next event finds no flow either   |
 
-  @editions @process_manager
-  @C-1110
-  Scenario: A flow that has nothing in the event's fork is given the event there with an empty state
-    # What the flow knows on the main timeline is not seen in the fork.
-    Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady of "player", with a flow for correlation "0192a6b0-0000-7000-8000-000000000031" on the main timeline in state "awaiting player"
-    And "player" "p-1" is forked into edition "what-if", and that flow is not
-    When "player" "p-1" records PlayerReady in edition "what-if" under correlation "0192a6b0-0000-7000-8000-000000000031"
-    Then "BuyIn" is handed it with an empty state, and nothing waits for a fork of the flow
-    And what "BuyIn" records for it is the first event of the flow in edition "what-if"
-    And the flow on the main timeline is unchanged
-
   @process_manager @pm_output
   @C-1498
   Scenario Outline: Until a process manager's step is whole, none of its own events is recorded

@@ -18,29 +18,19 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
   @meta_events
   @C-1317
   Scenario Outline: Every handler of a wiped stream is handed its purge event once
-    Given <handler> follows "order" events and has processed <stream> to sequence 3
+    Given <handler> follows "order" events and has processed order "order-1" to sequence 3
     When order "order-1" is purged
-    Then the handler is handed the purge event of <stream> at sequence 3, once, and <answer>
-    And its position on <stream> is past it, nothing else of the stream is in its record, and nothing is dead-lettered
-    And a late copy of an event of <stream> delivered to it afterwards is not handed to it
+    Then the handler is handed the order's purge event at sequence 3, once, and <answer>
+    And its position on the stream is past it, nothing else of the stream is in its record, and nothing is dead-lettered
+    And a late copy of an event of the stream delivered to it afterwards is not handed to it
 
     Examples:
-      | handler                                                             | stream                                                                        | answer                                                                                                   |
-      | a policy "OrderWatcher", whose code names no arm for it,            | order "order-1"                                                               | answers nothing                                                                                          |
-      | a projector "OrderSummary", whose code names no arm for it,         | order "order-1"                                                               | answers nothing                                                                                          |
-      | a reactor "OrderWatcher", whose code names no arm for it,           | order "order-1"                                                               | answers nothing                                                                                          |
-      | a reactor "OrderArchiver", which deletes an order's outside record, | order "order-1"                                                               | is asked for its verdict first, answers DELIVER, and deletes the order's outside record                  |
-      | a projector "OrderSummary", which deletes the order's row,          | the fork of order "order-1" in edition "what-if"                              | deletes the row of that edition                                                                          |
-      | a projector "OrderSummary", which deletes the order's row,          | the fork in edition "audit" of the fork of order "order-1" in edition "what-if" | deletes the row of that edition                                                                        |
-
-  @meta_events @editions
-  @C-1708
-  Scenario: A fork wiped alone is told of to its own handlers and those of the forks made from it
-    Given a projector "OrderSummary" keeps an entry for order "order-1" on the main timeline, in edition "what-if", in edition "audit" forked from "what-if", and in edition "trial" forked from the main timeline
-    When order "order-1" is purged in edition "what-if" alone
-    Then "OrderSummary" is handed the purge event of the order in "what-if" and that of it in "audit", once each, and no other
-    And its entries for the order in those two are gone, and the two others are as they were
-    And the order's next event on the main timeline is handed to it with its entry there
+      | handler                                                             | answer                                                                                  |
+      | a policy "OrderWatcher", whose code names no arm for it,            | answers nothing                                                                         |
+      | a projector "OrderSummary", whose code names no arm for it,         | answers nothing                                                                         |
+      | a reactor "OrderWatcher", whose code names no arm for it,           | answers nothing                                                                         |
+      | a projector "OrderSummary", which deletes the order's row,          | deletes the row                                                                         |
+      | a reactor "OrderArchiver", which deletes an order's outside record, | is asked for its verdict first, answers DELIVER, and deletes the order's outside record |
 
   @meta_events @process_manager
   @C-1312
@@ -106,59 +96,50 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
       | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the purge event of order "order-1" at the place it had                      |
 
   @HANDLER-END-001
-  Rule: When a stream or a fork is ended, each of its handlers is told after its last event, and so is every flow that it touched
+  Rule: When a stream is ended, each of its handlers is told after its last event, and so is every flow that it touched
 
     A handler cannot know otherwise that nothing more will come. Nothing is
     erased.
 
-  @editions @meta_events
+  @meta_events
   @C-1053
-  Scenario Outline: Every handler of an ended stream is handed its EditionEnded after its other events
-    Given order "order-1" recorded OrderPlaced, OrderAmended and OrderShipped <timeline>
-    And <kind> "OrderWatcher" following "order" events, whose code names no arm for EditionEnded, has handled the first of them
-    When <end>
-    Then "OrderWatcher" is handed OrderAmended and OrderShipped, and then the EditionEnded in the page's meta_event arm, and answers nothing to that
+  Scenario Outline: Every handler of an ended stream is handed its StreamEnded after its other events
+    Given order "order-1" recorded OrderPlaced, OrderAmended and OrderShipped
+    And <kind> "OrderWatcher" following "order" events, whose code names no arm for StreamEnded, has handled the first of them
+    When an operator ends order "order-1"
+    Then "OrderWatcher" is handed OrderAmended and OrderShipped, and then the StreamEnded, and answers nothing to that
     And "OrderWatcher" is past it, and nothing kept for "OrderWatcher" about the stream is cleared
-    And no aggregate is handed the EditionEnded
+    And no aggregate is handed the StreamEnded
 
     Examples:
-      | kind        | timeline              | end                                       |
-      | a policy    | on the main timeline  | an operator ends order "order-1" there    |
-      | a projector | on the main timeline  | an operator ends order "order-1" there    |
-      | a reactor   | on the main timeline  | an operator ends order "order-1" there    |
-      | a policy    | in edition "what-if"  | EndEdition ends "what-if"                 |
-      | a projector | in edition "what-if"  | EndEdition ends "what-if"                 |
-      | a reactor   | in edition "what-if"  | EndEdition ends "what-if"                 |
+      | kind        |
+      | a policy    |
+      | a projector |
+      | a reactor   |
 
-  @editions @meta_events
+  @meta_events
   @C-1337
-  Scenario Outline: Every flow that holds an event because of an ended stream is told of the end
+  Scenario: Every flow that holds an event because of an ended stream is told of the end
     Given a process manager "Seating" that handles "player" events
-    And two flows of "Seating" each recorded on the main timeline an event caused by an event of "player" "p-1"
-    And <since>
+    And two flows of "Seating" each recorded an event caused by an event of "player" "p-1"
     And a third flow of "Seating" was handed an event of "player" "p-1" and decided nothing
-    When an operator ends "player" "p-1" <where>
-    Then each of the two flows is handed the EditionEnded of "player" "p-1" once, <where>
+    When an operator ends "player" "p-1"
+    Then each of the two flows is handed the StreamEnded of "player" "p-1" once
     And the third flow is not handed it
     And no flow of "Seating" is begun for it
 
-    Examples:
-      | since                                                                                                     | where                |
-      | nothing is forked                                                                                         | on the main timeline |
-      | "player" "p-1" and the two flows were then forked into edition "what-if", where no flow recorded anything | in edition "what-if" |
-
-  @editions @meta_events
+  @meta_events
   @C-1710
   Scenario: A flow that fails on the end of a stream keeps no other flow from being told
     Given three flows of the process manager "Seating" each recorded an event caused by an event of "player" "p-1"
     And the business code of "Seating" fails INTERNAL on the end for the second of them alone
     When "player" "p-1" is ended by a call that waits for "Seating"
-    Then the first and the third flow each record once what "Seating" decides on the EditionEnded
+    Then the first and the third flow each record once what "Seating" decides on the StreamEnded
     And the caller is given the results of those two and the error of the second
-    And the EditionEnded is dead-lettered for "Seating", and an alert is raised
+    And the StreamEnded is dead-lettered for "Seating", and an alert is raised
     And once a person has "Seating" skip it, its position on "player" "p-1" passes it, and no flow is handed it again
 
-  @editions
+  @process_manager
   @C-1339
   Scenario Outline: A late event for a flow that is over is logged and passed over
     Given a process manager "Seating"
@@ -170,7 +151,7 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
 
     Examples:
       | over                                                                                   | reason                       |
-      | "Seating" ended its flow for correlation "c-1" by deciding an EditionEnded last        | ANGZARR_REASON_EDITION_ENDED |
+      | "Seating" ended its flow for correlation "c-1" by deciding a StreamEnded last          | ANGZARR_REASON_STREAM_ENDED  |
       | an operator wiped the flow of "Seating" for correlation "c-1"                          | ANGZARR_REASON_STREAM_PURGED |
 
   @HANDLER-SHRED-001
@@ -193,6 +174,6 @@ Feature: What a handler is told when a stream is wiped, ended or shredded
     Examples:
       | handler                           | standing                         | progress                                                                                              | in turn                                                                                       | with                                                                                                       |
       | the projector "OrderSummary"      | and takes new events             | keeps an entry of it with the subject's encrypted name and the order's total                           | once, after the event at sequence 2                                                           | the entry handed over with it holds the total, and its name reads as erased                                |
-      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the subject's encrypted name and the carrier booked                          | once, after its EditionEnded                                                                  | the entry handed over with it holds the carrier, and its name reads as erased                              |
+      | the reactor "ShipmentBooker"      | and has ended                    | keeps an entry of it with the subject's encrypted name and the carrier booked                          | once, after its StreamEnded                                                                   | the entry handed over with it holds the carrier, and its name reads as erased                              |
       | the policy "OrderToInventory"     | and takes new events             | had handled only the event at sequence 0 and was not running, and is caught up by a person afterwards | once, after the events at sequences 1 and 2, whose values for "subj-1" read as erased         | the "ForgetHolder" command it answers with is handled by "inventory" "inv-7" like any other                |
       | the process manager "Fulfillment" | and takes new events             | recorded events caused by it in two flows, and was handed an event of it in a third that decided nothing | once in each of the two flows, and not in the third                                       | the events that each flow had recorded stay, any value for "subj-1" in them reading as erased              |

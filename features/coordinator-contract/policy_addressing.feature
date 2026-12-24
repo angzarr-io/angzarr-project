@@ -5,8 +5,8 @@ Feature: What a handler sends, and what angzarr adds to it
   below are UUIDs, as in every scenario.
 
   Background:
-    Given an "order" aggregate "order-1" on the main timeline
-    And an "inventory" aggregate "inv-7" on the main timeline, which declares ReserveStock a command and RecordStockHoldRequest a fact
+    Given an "order" aggregate "order-1"
+    And an "inventory" aggregate "inv-7", which declares ReserveStock a command and RecordStockHoldRequest a fact
 
   @HANDLER-SEND-001
   Rule: A handler says what to send and to which root; angzarr does the rest of the addressing
@@ -42,17 +42,16 @@ Feature: What a handler sends, and what angzarr adds to it
   @C-1364
   Scenario Outline: Of an answer, only each message's root and payload are the handler's; angzarr sets the rest
     Given a policy "OrderToInventory" whose business code answers OrderPlaced with two ReserveStock commands for root "inv-7" and then a RecordStockHoldRequest fact for root "inv-8", the cover of each naming <cover>
-    When order "order-1" records OrderPlaced on the main timeline at sequence 3 with correlation "0192a6b0-0000-7000-8000-000000000049"
-    Then the commands are sent to aggregate "inventory" root "inv-7" and the fact to aggregate "inventory" root "inv-8", all on the main timeline, and nothing to any other aggregate or edition
+    When order "order-1" records OrderPlaced at sequence 3 with correlation "0192a6b0-0000-7000-8000-000000000049"
+    Then the commands are sent to aggregate "inventory" root "inv-7" and the fact to aggregate "inventory" root "inv-8", and nothing to any other aggregate
     And the id of each is the reaction id of the OrderPlaced event, "OrderToInventory", the stream it goes to, its type, and its place among the messages of that type to that stream: 0 and 1 for the commands, 0 for the fact
     And each carries that correlation, and produced provenance naming order "order-1" at sequence 3 as its cause and "OrderToInventory"
     And neither command carries an expected sequence, "OrderToInventory" having stated none
 
     Examples:
-      | cover                                     |
-      | neither an aggregate nor an edition       |
-      | aggregate "order" and no edition          |
-      | aggregate "inventory" and edition "trial" |
+      | cover             |
+      | no aggregate      |
+      | aggregate "order" |
 
   @policy_addressing
   @C-1453
@@ -92,10 +91,10 @@ Feature: What a handler sends, and what angzarr adds to it
   Scenario Outline: An answer with one message or event that is wrong is refused whole, before anything of it is sent
     Given the sends of <handler> lists the "inventory" command ReserveStock and fact RecordStockHoldRequest, and the "order" command and fact AddItem and RecordStockNote
     And its business code answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", and with <fault>
-    When order "order-1", and its fork in edition "what-if", each record OrderPlaced
-    Then nothing of either answer is sent or recorded, the ReserveStock commands included
-    And a dead letter for each stream holds its OrderPlaced event as rejected_events, <why>, its retry_count 0, and an alert is raised
-    And the handler's position on neither stream passes its OrderPlaced event
+    When order "order-1" records OrderPlaced
+    Then nothing of the answer is sent or recorded, the ReserveStock commands included
+    And a dead letter holds the OrderPlaced event as rejected_events, <why>, its retry_count 0, and an alert is raised
+    And the handler's position on order "order-1" does not pass the OrderPlaced event
 
     Examples:
       | handler                                                             | fault                                                                      | why                                                                                                            |

@@ -33,18 +33,11 @@ The framework fills these attributes when the projector leaves them
 empty, from the projected event:
 
 ```text
-  id                 {aggregate}:{root}:{sequence} on the main timeline
-                     (Cover.edition unset: no edition segment), and
-                     {aggregate}:{edition}:{root}:{sequence} on a named
-                     edition. The shapes cannot collide: aggregates, roots
-                     and sequences never contain ':', so a main id has
-                     exactly three segments and an edition id at least
-                     four. root is the root's canonical UUID text
-                     (lowercase, hyphenated). The id is a string, as the
-                     CloudEvents spec makes it; it is not a UUID.
-  source             angzarr/{aggregate} on the main timeline, and
-                     angzarr/{aggregate}/editions/{edition} on a named
-                     edition.
+  id                 {aggregate}:{root}:{sequence}, root the root's
+                     canonical UUID text (lowercase, hyphenated). The id
+                     is a string, as the CloudEvents spec makes it; it is
+                     not a UUID.
+  source             angzarr/{aggregate}.
   subject            the stream's root, as canonical UUID text (an
                      optional attribute, so in attributes, as ce_string).
   type               the projected event's fully-qualified message name
@@ -56,9 +49,3 @@ empty, from the projected event:
                      hyphenated; [identity-and-streams.md](identity-and-streams.md) §2).
   time               EventMeta.recorded_at (in attributes, ce_timestamp).
 ```
-
-## 4. Editions
-
-A named edition is part of the default id and source, so a CloudEvent's
-identity never collides across timelines; an edition's CloudEvents
-publish to the configured sinks like main's.

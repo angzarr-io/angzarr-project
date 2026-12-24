@@ -34,7 +34,6 @@ implement it.
 | `rules_version.feature` | What a snapshot is for, and which one is used (rule AGG-STATE-002); a query's snapshot by the same rule (C-0554 to C-0556); how many are kept (C-0569) |
 | `fact_flow.feature` | What a fact is (rule AGG-DECIDE-002), what a client is told of a failure (AGG-FAIL-001), and what is kept about each message (AGG-RECORD-001 and -002) |
 | `state_building.feature` | What business logic decides on, and an event that stops a decision (rule AGG-STATE-001); when an input was accepted (C-0675) |
-| `edition_propagation.feature` | A fork's events and messages stay in it (rule HANDLER-FORK-001) |
 | `edition_forks.feature` | Forks (rule AGG-FORK-001), and ended streams and wiped roots (AGG-OVER-001); a query of a stream not forked (C-0634), and of an unknown edition (C-0817); listing from fork events (C-0636) |
 | `temporal_query.feature` | `TemporalQuery` as_of_sequence / as_of_time; a snapshot may start the result only if the event at its sequence lies in the prefix (by `recorded_at` for as_of_time) |
 | `policy_addressing.feature` | What a handler sends and what angzarr adds (rule HANDLER-SEND-001), and a wrong message or wipe as the handler's bug (HANDLER-SEND-002) |
@@ -49,8 +48,7 @@ implement it.
 
 - **core** is the only implementer. Each scenario is a requirement on the
   coordinator; core binds them either through a coordinator cucumber runner
-  or through unit tests that cite the scenario ID (edition propagation is
-  covered that way today — see the header of `edition_propagation.feature`).
+  or through unit tests that cite the scenario ID.
 - **Client repos do not run this tier.** A client-side step definition can
   only simulate the coordinator, which tests nothing; client-rust's
   simulation worlds for `fact_flow`, `merge_strategy` (later `conflict_resolution`, now `concurrency`) and `state_building`

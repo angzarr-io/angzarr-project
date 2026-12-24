@@ -182,8 +182,8 @@ decision 14.174), each a Cover naming its root and a payload in the arm its
 type declares; the trigger is the cause of each. The coordinator addresses and stamps them as a policy's
 (decision 14.179): over the Cover's, the aggregate its type's
 declaration names (its Cover's, where this process has no declaration of
-the type, a meta-event's among them; decision 14.187) and the cause's
-edition; the cause's correlation, and produced provenance naming the
+the type, a meta-event's among them; decision 14.187);
+the cause's correlation, and produced provenance naming the
 cause and the reactor. The id
 is the reaction id: for React's outputs, and a SKIP verdict's on a
 trigger, from the cause
@@ -293,9 +293,8 @@ state of angzarr's.
   returned. Before its first answer on a stream it is handed none, and starts
   from its state message's default.
 - **One state per source stream**, keyed by the reactor's name and the
-  trigger's Cover, its edition included, beside its position on that
-  stream: its first trigger on an edition's stream is handed none,
-  whatever it keeps for the parent's. Concurrency across streams is unchanged: two streams' states
+  trigger's Cover, beside its position on that stream.
+  Concurrency across streams is unchanged: two streams' states
   are two keys, and one stream's state is never handed for another's
   trigger. Within a stream, a refusal is handled in its trigger's
   stream's turn, never at once with a delivery on that stream: each reads
