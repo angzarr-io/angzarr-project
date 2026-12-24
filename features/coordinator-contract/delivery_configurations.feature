@@ -55,23 +55,25 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     And "OrderFulfillment" is handed the OrderCreated event once, as the same request in every configuration
 
     Examples:
-      | configuration |
-      | in process    |
-      | over a broker |
+      | configuration                                                                              |
+      | in process                                                                                 |
+      | over a broker                                                                              |
+      | with its handlers in another process, following the bus of the process that owns the store |
 
   @delivery_configurations
   @C-1266
   Scenario Outline: A handler moved to another configuration keeps its place
-    Given "OrderSummary" has processed an order's events up to a position, running <from>
+    Given "OrderSummary" has processed the first of an order's three events, running <from>
     And the application now runs <to>
     When the order's next event is committed
     Then "OrderSummary" is handed each of the order's events from its position on, exactly once, in sequence order
     And it is handed no event below its position
 
     Examples:
-      | from          | to            |
-      | in process    | over a broker |
-      | over a broker | in process    |
+      | from          | to                                                                                         |
+      | in process    | over a broker                                                                              |
+      | over a broker | in process                                                                                 |
+      | in process    | with its handlers in another process, following the bus of the process that owns the store |
 
   @delivery_configurations
   @C-1475

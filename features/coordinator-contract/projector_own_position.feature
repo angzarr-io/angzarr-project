@@ -2,7 +2,7 @@ Feature: A projector that keeps its own position - its view and its position in 
   A projector MAY keep its own position (decision 14.172): declaring it,
   the projector stores each stream's last applied sequence in the same
   transaction as its view, and ignores anything at or below it, so its
-  view changes once per event though a run is handed to it more than
+  view changes once per event though one is handed to it more than
   once, with no two-phase commit between its database and angzarr's
   store. angzarr then keeps no position for it, and wherever it needs one
   (its start, a catch-up, a replay) it asks
@@ -24,31 +24,31 @@ Feature: A projector that keeps its own position - its view and its position in 
   Scenario: A projector that keeps its own position has no position kept for it
     # Decision 14.172: a copy kept by angzarr would disagree with the
     # projector's after any crash between the two commits.
-    When the coordinator delivers the run of sequences 0 to 4 to "OrderSummary" and it answers a projection
+    When the coordinator delivers the events at sequences 0 to 4 to "OrderSummary" and it answers each with a projection
     Then "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 4, committed with its view
     And the coordinator's record holds no position of "OrderSummary"
 
   @projector_own_position
   @C-1275
-  Scenario: A run whose view did not commit is handed again, and changes the view once
+  Scenario: An event whose view did not commit is handed again, and changes the view once
     # Decision 14.172: an error means the projector's position did not
-    # move, so the run is still owed.
+    # move, so the event is still owed.
     Given "OrderSummary" holds order "0192a6b0-0000-7000-8000-000000000070" at sequence 1
-    And "OrderSummary" failed before committing the run of sequences 2 to 4 it was handed
+    And "OrderSummary" failed before committing the event at sequence 2 it was handed
     When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000070" arrives for "OrderSummary"
-    Then the events at sequences 2 to 4 are handed to "OrderSummary" again, ahead of sequence 5
+    Then the event at sequence 2 is handed to "OrderSummary" again, and then those at sequences 3 to 5
     And the view of "OrderSummary" reflects each of sequences 2 to 5 once
 
   @projector_own_position
   @C-1276
-  Scenario: A run handed again after its view committed changes nothing
+  Scenario: An event handed again after its view committed changes nothing
     # Decision 14.172: what a start or a transport hands again is a hint;
     # the projector's own position deduplicates them.
-    Given "OrderSummary" committed the run of sequences 2 to 4 with its position
+    Given "OrderSummary" committed the event at sequence 4 with its position
     And the coordinator crashed before it learned of the answer
-    When the coordinator hands the run of sequences 2 to 4 to "OrderSummary" again
+    When the coordinator hands the event at sequence 4 to "OrderSummary" again
     Then "OrderSummary" answers it handled
-    And the view of "OrderSummary" reflects each of sequences 2 to 4 once
+    And the view of "OrderSummary" reflects sequence 4 once
 
   @projector_own_position
   @C-1277
@@ -121,7 +121,7 @@ Feature: A projector that keeps its own position - its view and its position in 
   Scenario: A projector that does not keep its own position is tracked by the coordinator
     # Decision 14.172: the opt-in changes nothing for any other projector.
     Given a projector "OrderAudit" of aggregate "order" that does not declare it keeps its own position
-    When the coordinator delivers the run of sequences 0 to 4 to "OrderAudit" and it answers a projection
+    When the coordinator delivers the events at sequences 0 to 4 to "OrderAudit" and it answers each with a projection
     Then the record of "OrderAudit" holds order "0192a6b0-0000-7000-8000-000000000070" at next_sequence 5
     And "OrderAudit" is never asked for its position
 

@@ -14,7 +14,7 @@ Feature: Projector delivery - what a projector's answer publishes
   @C-0841
   Scenario Outline: CloudEvents are published only for a projection of exactly the framework's CloudEventsResponse type
     Given "OrderSummary" answers a projection whose type URL is "<type_url>" holding one CloudEvent
-    When the coordinator delivers the run of sequences 0 to 4 to "OrderSummary"
+    When the coordinator delivers the event at sequence 4 to "OrderSummary"
     Then <published>
 
     Examples:
@@ -30,6 +30,6 @@ Feature: Projector delivery - what a projector's answer publishes
   Scenario: An edition's projected CloudEvents publish to the configured sinks like main's
     Given order "0192a6b0-0000-7000-8000-000000000070" is forked into edition "what-if" and records an event there
     And "OrderSummary" answers a CloudEventsResponse for it, leaving id and source empty
-    When the coordinator delivers that edition's run to "OrderSummary"
+    When the coordinator delivers that edition's event to "OrderSummary"
     Then the CloudEvent is published to the configured sinks
     And its id and source carry the edition "what-if", so its id differs from any main-timeline event's

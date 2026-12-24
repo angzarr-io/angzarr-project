@@ -153,28 +153,33 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @C-1476
   Scenario: A transport is told that an event is taken once its handler's trouble is saved
     Given events reach "OrderSummary" over a broker
-    And "OrderSummary" cannot yet project an order's OrderCreated event
+    And "OrderSummary" answers UNAVAILABLE on an order's OrderCreated event
     When the order's events are delivered
     Then the broker is told each of them is done, and delivers none of them again for the failure
     And once "OrderSummary" can project them, it is handed each of them from the store, in sequence order
 
   @catch_up @waiting_mark
   @C-1510
-  Scenario: An event whose handler cannot even be recorded as waiting is brought again by whatever carried it
+  Scenario Outline: An event whose outcome cannot be saved is brought again by whatever carried it
     Given events reach "OrderSummary" over a broker
-    And "OrderSummary" fails on the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" for a cause that may pass, and the store that keeps what it has handled cannot be written
+    And "OrderSummary" <outcome> the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090", and the store that keeps what it has handled cannot be written
     When the broker delivers that event
     Then the broker is asked to deliver it again later, and is never told that it is done with
-    And once the store can be written and the cause has passed, "OrderSummary" handles the event, with no later event of the order needed
+    And once the store can be written, the event counts as handled, with no later event of the order needed
+
+    Examples:
+      | outcome                                 |
+      | handles                                 |
+      | fails, for a cause that then passes, on |
 
   @catch_up @waiting_mark
   @C-1511
   Scenario: An event that arrives while its stream is being handled is not done with until that handling ends
     Given events reach "OrderSummary" over a broker
-    And order "0192a6b0-0000-7000-8000-000000000090" was waiting at a failure whose cause has passed, and "OrderSummary" is handling the last event of it that waited
+    And "OrderSummary" is handling the event at sequence 4 of order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
     When the broker delivers the event at sequence 5 of it
     Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
-    And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting again
+    And it is told so once "OrderSummary" has handled the event at sequence 5, or the order is recorded as waiting
 
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
@@ -219,17 +224,17 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then each call holds an event of one stream, each stream's in sequence order
     And no order is promised between the two streams
 
-  @catch_up @catch_up_admin
+  @catch_up
   @C-1218
   Scenario Outline: Two causes to look at one stream at once hand each event once, in order
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 1
-    When the event at sequence 5 of it arrives for "OrderSummary" while <other cause>
-    Then "OrderSummary" is handed the events at sequences 1 to 5 of it, each exactly once, in sequence order
+    Given <handler> has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 1
+    When the event at sequence 5 of it arrives for <handler> while <other cause>
+    Then <handler> is handed the events at sequences 1 to 5 of it, each exactly once, in sequence order
 
     Examples:
-      | other cause                                                  |
-      | the operator asks for "OrderSummary" to be caught up on it   |
-      | the bus delivers the same event a second time                |
+      | handler                                                              | other cause                                                |
+      | "OrderSummary"                                                       | the operator asks for "OrderSummary" to be caught up on it |
+      | a process manager "Fulfillment" handling events of aggregate "order" | the bus delivers the same event a second time              |
 
   @BUS-STUCK-003
   Rule: When a stream gets stuck, the cause is saved and a person is alerted, again at every try that fails; a restart forgets neither the event nor why it waits
@@ -245,7 +250,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Scenario Outline: A restart goes on with a stuck stream, though it gets no other event
     Given events reach "OrderSummary" <by>
     And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3
-    And its attempt at the event at sequence 3 failed for a cause that may pass, and the coordinator then crashed
+    And it was stuck at the event at sequence 3 for a cause that may pass, and the coordinator then crashed
     When the coordinator restarts
     Then "OrderSummary" reports the order held, with the code of that failure
     When the cause has passed
@@ -319,7 +324,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
     And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while the stream was lost
     When the stream is restored
-    Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive"
+    Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive", and the connection listed no stream
     When <later>
     Then "OrderArchive" is handed the events of order "0192a6b0-0000-7000-8000-000000000090" from sequence 3 on, each once, in sequence order
 

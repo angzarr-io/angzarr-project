@@ -196,15 +196,17 @@ Feature: Event receiver - one coordinator for every event handler
   @C-1238
   Scenario Outline: An event a receiver has already handled is never handed to it again, whatever its kind
     Given <receiver> has handled the OrderPlaced event at sequence 0 of order "order-1"
-    When the bus delivers that OrderPlaced event to <receiver> again
+    When that OrderPlaced event is delivered to <receiver> again, <how>
     Then <receiver> is not handed it
     And nothing is written, sent or dead-lettered for it, and the position of <receiver> is unchanged
 
     Examples:
-      | receiver           |
-      | "OrderSummary"     |
-      | "OrderToInventory" |
-      | "Fulfillment"      |
+      | receiver                     | how           |
+      | "OrderSummary"               | in process    |
+      | "OrderSummary"               | over a broker |
+      | "OrderToInventory"           | in process    |
+      | "Fulfillment"                | in process    |
+      | the reactor "ShipmentBooker" | in process    |
 
   @event_receiver @already_handled
   @C-0838
