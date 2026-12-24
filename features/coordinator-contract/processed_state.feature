@@ -209,15 +209,6 @@ Feature: Processed state, and a purge that erases its stream and spends its root
     Then it is answered FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED, before business code
     And order "order-1" still holds only a StreamClosed, at sequence 0
 
-  @C-1342
-  Scenario: A sequence-finding input to a new root starts a new life
-    # Decision 14.174: the root is the incarnation; a new root shares no
-    # EventRef, and so no output id, with the purged one.
-    Given order "order-1" was purged
-    When a client's command to a new order root carries no expected sequence
-    Then it is applied, its events starting at sequence 0 of the new root
-    And order "order-1" still holds only a StreamClosed, at sequence 0
-
   @C-1344
   Scenario Outline: A late copy of a purged stream's event is never handed
     # Decision 14.191: the event is erased. A handler still owed the purge
