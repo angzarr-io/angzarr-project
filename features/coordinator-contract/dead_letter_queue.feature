@@ -138,10 +138,10 @@ Feature: Dead letter queue routing
 
   @C-1140
   Scenario: A message outbox's entry whose bytes do not decode is dead-lettered with its origin, and held
-    # Decision 14.160: the entry has no typed book, so no cover; its origin,
-    # the triggering event it was written past, locates the letter. It is
-    # never sent and never retried, and nothing to its target passes it.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outputs go through a message outbox, which holds a command it produced for the OrderPlaced event at sequence 3 of order "order-1"
+    # Decision 14.160: the entry has no typed book to send. Its origin, the
+    # triggering event it was written past, locates the letter, and its
+    # target is known without its bytes. It is never sent and never retried.
+    Given a policy "OrderToInventory" translating from "order" to "inventory" whose outputs go through a message outbox, which holds a command for "inventory" "inv-7" it produced for the OrderPlaced event at sequence 3 of order "order-1"
     And the outbox entry's bytes do not decode
     When the outbox's messages are sent
     Then nothing is sent to "inventory"
@@ -150,5 +150,5 @@ Feature: Dead letter queue routing
     And the dead letter's why is the reason arm, code ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "command"
     And the dead letter's retry_count is 0
     And the dead letter's source_component is "OrderToInventory" with source_component_kind COMPONENT_KIND_POLICY
-    And the outbox keeps the entry, and sends nothing later to its target stream until the letter is deleted
+    And a later command of "OrderToInventory" for "inventory" "inv-7" is not sent until the letter is deleted, and then is
     And an alert is raised

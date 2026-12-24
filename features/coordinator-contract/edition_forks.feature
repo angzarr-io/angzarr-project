@@ -165,8 +165,7 @@ Feature: Editions are explicit per-stream forks
   @C-1110
   Scenario: A process manager whose instance stream is not forked in the trigger's edition waits for the fork
     # Decisions 14.152 and 14.195: the instance stream may yet be forked,
-    # so the event is held and tried again with backoff, and dead-lettered
-    # only at a time limit the process manager's host set.
+    # so the event is held and tried again with backoff.
     Given a process manager "BuyIn" owning aggregate "buy-in", handling PlayerReady, with an instance for correlation "0192a6b0-0000-7000-8000-000000000031"
     And "player" "p-1" is forked into edition "what-if"
     And "buy-in" "0192a6b0-0000-7000-8000-000000000031" has no fork in edition "what-if"

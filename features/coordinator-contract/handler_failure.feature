@@ -172,12 +172,12 @@ Feature: Handler failure - an event handler's own failure waits
   @handler_failure
   @C-1166
   Scenario Outline: A message its target cannot take now is sent again until it is answered
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs <composition>, that answers OrderPlaced with a <message> for "inventory" "inv-7"
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs <composition>, that answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
     And <target>
     When order "order-1" records OrderPlaced
     Then the <message> is sent again under the same id, after delays that grow to at most two minutes, an alert raised at every try that fails once the few quick ones are spent, and nothing is dead-lettered
     And "OrderToInventory" reports degraded and not undelivered, and neither its business code nor its refusal callback is asked meanwhile
-    And its position <position> the OrderPlaced event meanwhile, and another order's events are handed to it
+    And its position <position> the OrderPlaced event meanwhile, and when order "order-2" records OrderShipped, "shipping" handles the command that answers it
     And once <mended>, "inventory" "inv-7" records it once, "OrderToInventory"'s position is past the OrderPlaced event, and it reports no condition
 
     Examples:
@@ -210,7 +210,7 @@ Feature: Handler failure - an event handler's own failure waits
     Given a policy "OrderToInventory" translating from "order" to "inventory", its outputs sent directly, that answers OrderPlaced with a <message>
     And "inventory" <bug>
     When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then the <message> is not sent again, one dead letter holds it as <kept as>, and an alert is raised once
+    Then the <message> is not sent again, one dead letter in "angzarr.dlq.inventory" holds it as <kept as>, and an alert is raised once
     And "OrderToInventory" is not handed OrderConfirmed, and holds order "order-1", waiting for aggregate "inventory"
     When "inventory"'s business code is fixed and the letter is <cleared>
     Then the <message> is applied <times>, and "OrderToInventory" is handed OrderConfirmed

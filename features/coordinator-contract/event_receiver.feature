@@ -68,14 +68,14 @@ Feature: Event receiver - one coordinator for every event handler
   @event_receiver
   @C-1241
   Scenario Outline: Through a message outbox, a refusal callback that fails holds only what follows the refused command to its target
-    Given <receiver>'s outputs go through a message outbox, and its refusal callback fails INTERNAL
-    And the "inventory" aggregate refuses ReserveStock with StockShort
+    Given <receiver>, its outputs sent through a message outbox, answers OrderPlaced and OrderConfirmed each with a ReserveStock command for "inventory" "inv-7", and its refusal callback fails INTERNAL
+    And the "inventory" aggregate refuses the first ReserveStock with StockShort
     When order "order-1" records OrderPlaced at sequence 0 under correlation "0192a6b0-0000-7000-8000-000000000051"
     Then the refusal is dead-lettered as rejected_refusal, its source_component <receiver>, and an alert is raised
     And <receiver> reports degraded
     When order "order-1" records OrderConfirmed at sequence 1
     Then <receiver> is handed the OrderConfirmed event
-    And a message it answers for the same "inventory" root is not sent until the letter is replayed or deleted
+    And its second ReserveStock is not sent until the letter is replayed or deleted, and then is
 
     Examples:
       | receiver           |

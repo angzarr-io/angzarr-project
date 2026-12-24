@@ -108,7 +108,8 @@ bare.
                           name. The spec models no outbox entry id. The
                           entry stays in the outbox until the letter is
                           deleted, never sent and never retried, and
-                          holds what follows it to its target stream; the
+                          holds what follows it to its target stream,
+                          which the outbox knows without the bytes; the
                           producer's position is untouched.
                           Its source_component is the producing handler.
 ```
