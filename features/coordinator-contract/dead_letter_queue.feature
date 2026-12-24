@@ -15,9 +15,7 @@ Feature: Dead letter queue routing
     waited for, packed: its type is the Any's type URL, its args its
     fields), reason (every other failure: a Diagnostic, a key and its args,
     never rendered text; decision 14.37), or transport (a transport's own
-    why, packed, its key implied by its type: today the distributed
-    transport's PayloadRetrievalFailed, key
-    DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE);
+    why, packed, its key implied by its type; no transport has one today);
   - retry_count (the retries after the first attempt), occurred_at, and
     the producing component's name and kind (source_component,
     source_component_kind: COMPONENT_KIND_AGGREGATE, _POLICY,
@@ -27,7 +25,7 @@ Feature: Dead letter queue routing
   Whether a failure was transient is read from the reason key's declared
   status, never stored. The distributed transport's DeadLetterEnvelope
   wraps the entry with the captured stack trace only (decision 14.107: no
-  metadata, and a claim check's retrieval failure is the transport arm).
+  metadata).
 
   Sources of dead letters, all of them work no caller waits for:
   - asynchronous commands that failed the expected-sequence check

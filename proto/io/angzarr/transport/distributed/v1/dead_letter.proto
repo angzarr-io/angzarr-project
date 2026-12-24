@@ -29,10 +29,9 @@ message DeadLetterEnvelope {
   repeated sererr.v1.CapturedError stack_trace = 2;
 }
 
-// Why a claim-checked payload (bus.proto) could not be retrieved: the
-// dead letter's why, packed in AngzarrDeadLetter's transport arm, its key
-// implied as DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE (decision 14.107,
-// ruled 2026-11-02).
+// Why a claim-checked payload (bus.proto) could not be retrieved. No dead
+// letter carries it: a payload that cannot be retrieved is tried again until
+// it is (docs/design/distributed-transport.md §4).
 message PayloadRetrievalFailed {
   PayloadReference reference = 1; // The payload that could not be retrieved
   io.angzarr.v1.Diagnostic failure = 2; // The retrieval's failure: its code and args, never its text (decision 14.37)

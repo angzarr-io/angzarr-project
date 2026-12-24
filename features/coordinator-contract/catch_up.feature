@@ -217,12 +217,11 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @projector_delivery
   @C-0840
-  Scenario: A projector over two aggregates is given each stream on its own, with no order between them
+  Scenario: A projector over two aggregates is given each stream on its own
     Given a projector "AuditLog" of aggregates "order" and "payment"
     And order "0192a6b0-0000-7000-8000-000000000070" and payment "0192a6b0-0000-7000-8000-000000000071" each record events
     When the coordinator delivers to "AuditLog"
-    Then each call holds an event of one stream, each stream's in sequence order
-    And no order is promised between the two streams
+    Then "AuditLog" is handed every event of both, one in each call, each stream's in sequence order
 
   @catch_up
   @C-1218

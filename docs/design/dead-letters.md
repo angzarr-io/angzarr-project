@@ -63,8 +63,7 @@ theirs to finish.
 
 A transport may wrap the entry with what only it knows: the distributed
 transport's DeadLetterEnvelope adds the captured stack trace (decision
-14.64; its metadata is dropped, and a claim-checked payload's retrieval
-failure is the entry's own transport why, §3; decision 14.107). The
+14.64; its metadata is dropped; decision 14.107). The
 entry itself is whole without it: the angzarr-embedded kernel stores it
 bare.
 
@@ -131,11 +130,9 @@ why (decisions 14.78, 14.101 and 14.107).
 - **transport**: a transport's own why: a message of the transport's
   package, packed, its key implied by its type, as a refusal's is
   (decision 14.107). Core cannot name a transport's types, so it
-  holds them as an Any. Today the one such type is the distributed
-  transport's PayloadRetrievalFailed
-  (transport/distributed/v1/dead_letter.proto), key
-  `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`. The angzarr-embedded kernel
-  never sets it.
+  holds them as an Any. No transport has one today: a payload that cannot be
+  retrieved is a failure that may pass, and is never given up
+  ([distributed-transport.md](distributed-transport.md) §4).
 
 ## 4. The reason, by failure
 

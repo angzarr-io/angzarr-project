@@ -1305,10 +1305,9 @@ reason: a query server queues nothing. (Decision 14.51.)
 A claim-checked payload (PayloadReference, at `uri`) the coordinator could
 not retrieve from its payload store (`cause`, the store's failure, a
 third-party library's text as `cause.ext_err_txt`). Bug, retryable
-(decision 14.37): retried under the retry cap with backoff and jitter; at
-the cap dead-lettered with a PayloadRetrievalFailed as its why
-(AngzarrDeadLetter's transport arm, dead_letter.proto), whose type implies
-this key, and alerted. (Decisions 14.51 and 14.107.)
+(decision 14.37): retried with backoff and jitter until it is retrieved,
+alerted at every try that fails once the few quick ones are spent
+(BUS-STUCK-002). (Decision 14.51.)
 
 ### 12.4 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 

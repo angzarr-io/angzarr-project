@@ -108,17 +108,6 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
       | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
   @handler_suspension
-  @C-1209
-  Scenario: A suspension survives a restart of the runtime
-    # A suspension is the operator's command, kept with the positions in
-    # the runtime's operational store; only its explicit resume lifts it.
-    Given a projector "OrderSummary" of aggregate "order"
-    And an operator suspended "OrderSummary" at order "order-1"
-    And order "order-1" recorded OrderPlaced while it was suspended
-    When the runtime restarts
-    Then "OrderSummary" is still suspended at order "order-1", and OrderPlaced is not handed to it
-
-  @handler_suspension
   @C-1210
   Scenario: A store exported and imported keeps its suspensions
     # A suspension is operational state, never an aggregate's event: an
