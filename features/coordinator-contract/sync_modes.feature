@@ -106,9 +106,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     not pay for other streams' backlog. A message that a handler sends back to
     the same stream is waited for, and so are the named handlers of what it
     records there. One to another stream is answered as decided: whether it
-    arrives is not told. A request that writes to several streams, such as a
-    shred, is answered for each of them. What a handler made at
-    an earlier event is not kept.
+    arrives is not told. What a handler made at an earlier event is not kept.
 
   @C-1522
   Scenario Outline: A synchronous call does not wait behind other streams

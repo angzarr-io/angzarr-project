@@ -319,8 +319,8 @@ A handler with nothing to do answers an empty result: it has heard.
 The wait does not leave the stream (C-1535). A message to another stream is
 answered as decided; whether it arrives, or is refused there, the caller is
 not told. A message back to the same stream is waited for: its events or its
-refusal, and the named handlers of those events. A request that writes to
-several streams (a shred) is answered for each of them (C-1537).
+refusal, and the named handlers of those events. Whoever asks
+for an end may name handlers in the same way (C-1537).
 
 The events reach a named handler through the one delivery path
 ([event-receivers.md](event-receivers.md) §2; decision 14.188), never

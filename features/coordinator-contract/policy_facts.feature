@@ -26,7 +26,7 @@ Feature: When an event counts as handled, for the messages a policy answers
   Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or saved for delivery
 
     Otherwise a later event's message could arrive before an earlier one's.
-    A stream that was wiped or ended can never accept, so its answer is
+    A stream that was deleted or ended can never accept, so its answer is
     final: a command to it leaves a letter that holds nothing up. "Saved"
     means in an outbox.
 
@@ -54,11 +54,11 @@ Feature: When an event counts as handled, for the messages a policy answers
     And "OrderToInventory" is handed the OrderConfirmed event
 
     Examples:
-      | ended | message              | outcome                                                                                       |
-      | ended | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_ENDED, and an alert is raised  |
-      | ended | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
-      | wiped | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
-      | wiped | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | ended   | message              | outcome                                                                                       |
+      | ended   | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_ENDED, and an alert is raised  |
+      | ended   | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
+      | deleted | ReserveStock command | the command is dead-lettered with reason ANGZARR_REASON_STREAM_PURGED, and an alert is raised |
+      | deleted | OrderShipped fact    | the fact is logged and skipped, and nothing is dead-lettered                                  |
 
   @policy_refusal
   @C-1488

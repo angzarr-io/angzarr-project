@@ -18,7 +18,7 @@ manual intervention. Per-aggregate topics: angzarr.dlq.{aggregate}.
 A command or fact an event handler sent, well-formed, that its destination has
 not taken after a few tries, or at once for the destination's bug, is kept as
 rejected_command or rejected_fact ([command-handling.md](command-handling.md)
-§3). A command to a stream that was wiped or ended is kept as rejected_command
+§3). A command to a stream that was deleted or ended is kept as rejected_command
 at once; a fact to one is logged and skipped. A client's fact is never
 dead-lettered: it is answered a status, the client retries, and the coordinator
 logs the failure (decision 14.120; [pipeline.md](pipeline.md) §7.2). An event

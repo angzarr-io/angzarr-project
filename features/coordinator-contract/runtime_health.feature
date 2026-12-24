@@ -232,7 +232,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @BUS-RUN-005
   Rule: If its host wants it, an event is recorded together with a note that each handler still has to look at its stream, so that a crash too leaves nothing behind
 
-    Proposed. It is off unless the host turns it on, in process as over a
+    It is off unless the host turns it on, in process as over a
     connection or towards a broker, for it adds to every write. A handler
     that a broker feeds needs no such note: C-1532.
 

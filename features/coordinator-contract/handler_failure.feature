@@ -34,15 +34,15 @@ Feature: Handler failure - an event handler's failure leaves a letter
       | ABORTED          |
 
   @BUS-STUCK-001
-  Rule: When a handler fails on an event, it is given no later event of that stream until that one is handled, an operator has the handler skip it, or the stream is wiped; all its other streams go on
+  Rule: When a handler fails on an event, it is given no later event of that stream until that one is handled, an operator has the handler skip it, or the stream is deleted; all its other streams go on
 
     Order matters more than progress, and no failure may stop a whole
     handler. The handler's place stays before the failed event, so whatever
     makes the bus look at the stream again, a new event, a replay, a
     catch-up, brings that event first. A skip is final. Sent directly, the
     event's undelivered messages are skipped with it. The event itself is
-    never deleted, but by a wipe: the handler is then given the wipe, and
-    nothing older (C-0772, C-1347).
+    never deleted, but with its whole stream: the handler is then given the
+    delete, and nothing more of that stream (C-0772, C-1347).
 
   @handler_failure
   @C-1158

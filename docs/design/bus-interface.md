@@ -282,7 +282,8 @@ on the unfinished list wait and go on when it is back.
 
 **A key store that is away**, or that the host never supplied, stops only an
 event that holds a sensitive value, or whose answer does, with what follows it
-in its stream: an alert, no letter, and it goes on by itself.
+in its stream: an alert, no letter, and it goes on by itself. So does the
+coordinator that keeps the event's value.
 
 **A predecessor the authoritative store lacks is a loss**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
@@ -651,90 +652,42 @@ ever.
 - **the scope is the stream's own data.** Other streams' business data
   is not erased: a process manager's root events, a destination's events
   or a projection that the stream's events caused are cleared by the
-  meta-event handlers' business code, or by crypto-shredding, specified
-  apart.
+  meta-event handlers' business code. Personal data is erased by a shred,
+  which reaches every store.
 - **the same in every runtime**: angzarr-embedded and the distributed
   system differ in which handlers share the stream's store, and so in what
   the one write reaches, never in what is erased.
 
-### 7.1 A purge an event handler requests: cascading erasure
+### 7.1 A handler has a stream deleted
 
-A policy, a process manager or a reactor may answer an event by sending
-the purge META-EVENT, `io.angzarr.v1.StreamClosed`, to another stream, a
-reactor or a process manager to its trigger's own as well (decisions
-14.184 and 14.191)
-(the owner's rulings, decision 14.174: "purge is a meta-event and its
-processing is disabled in the non purge builds"). No new output kind:
-it goes by the output path every command takes. Its causation names the
-triggering event as any output's does, so the downstream purge event,
-which the `StreamClosed` it leaves stands for, carries the upstream event (a
-purge event, in a cascade) as their cause, and what a purge reached is
-read down the chain ([admin.md](admin.md) §1; served by the admin
-application, §6, decision 14.182). A projector sends
-nothing; the ingester is on hold (decision 14.173). Accepted costs, the
-owner's choice: business code can trigger the destruction of history,
-with no declaration gating it and no check of who may (below); a faulty
-reactor or process manager can destroy the stream that woke it; and a purge
-storm when a handler misfires, with no storm guard (below).
+A policy, a process manager or a reactor may answer an event by having a stream
+deleted, the one it answers included (HANDLER-DELETE-002). It declares that it
+does, as it does any message it sends. A projector sends nothing. "Delete" here
+is what §7 calls a purge.
 
-What is settled: the purge meta-event is checked, addressed, stamped and sent
-as any output ([policies.md](policies.md) §5), its id a reaction id as any output's
-([identity-and-streams.md](identity-and-streams.md) §3.2); it takes its
-trigger's correlation, so an erasure request's id follows the
-chain (decision 14.174 Q-H). A purge that reaches an already purged root
-writes nothing (§7). The code that processes it compiles only with the `purge`
-feature: in the plain build the sender's coordinator does not send it, logs it
-under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
+- **The carrier** is an ordinary Output: the `command` arm holds an `Any` of
+  `io.angzarr.v1.StreamClosed` (reason "purged"). No aggregate declares that
+  type, so the Cover names the target's aggregate as well as its root. Its
+  command_id is the reaction id
+  ([identity-and-streams.md](identity-and-streams.md) §3.2), its cause the
+  trigger, its correlation the trigger's. Command, not fact, because the sender
+  must hear a refusal.
+- **It goes last**: saved as an unsent message in the step's one write, and sent
+  when everything else of the answer is taken `[proposed]`. Otherwise deleting
+  the stream it answers would take the rest of the answer with it.
+- **The target's coordinator** knows it by its full type name and deletes the
+  stream (§7) itself, never asking business code. It deduplicates on the
+  command_id, and finds a spent root done, writing nothing. The StreamClosed it
+  leaves holds the input's meta, and so names its cause. The host's own call
+  deletes in the same way.
+- **In a build that cannot delete** the sender's coordinator holds it back, logs
+  it under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
+- **Costs, accepted.** Business code can destroy history. The target deletes for
+  any sender whose message reaches it, recorded and not judged (decision
+  14.191). Nothing limits how many a handler that misfires sends: it shows in
+  the causation depth metric, and an operator suspends the handler (§6.1).
 
-How it travels and is run (the owner's ruling, decision 14.174):
-
-- **The carrier.** A handler's purge request is an ordinary Output whose
-  payload, in the existing `command` arm, is an `Any` of
-  `io.angzarr.v1.StreamClosed` (reason "purged"), addressed by the output's
-  Cover: StreamClosed's type is declared by no aggregate, so the Cover's
-  aggregate, the component's, names the target's aggregate, and its root the
-  target's root; its cause the trigger; sent as any command, its command_id
-  the reaction id. Command, not fact, because the sender must hear a refusal.
-- **The target.** Its coordinator recognises the framework meta-event by its
-  full type name and handles it itself, never dispatching it to business code:
-  the same rule as an aggregate's StreamEnded (decision 14.177). It
-  deduplicates on the command_id as any input; finds a spent root done,
-  writing nothing; otherwise runs the purge (§7), one write whose StreamClosed
-  holds the input's meta (its CommandCause, whose produced provenance names
-  the trigger). That write answers the request, so a purge of the sender's own
-  trigger's stream leaves no request behind it. The host's own call
-  (angzarr-embedded's `App::purge`) runs the same purge, a client's cause in
-  its meta.
-
-**No declaration gates it** (the owner's ruling, decision 14.174). The purge
-meta-event goes by the ordinary output path with no extra gate: no component
-option names the aggregates a component may purge, and no key refuses an
-undeclared purge. Not a declaration, because it is complexity the owner has
-rejected repeatedly. StreamClosed is listed in no `sends` and is not refused
-`ANGZARR_REASON_UNDECLARED_OUTPUT` (the owner's ruling), as a `StreamEnded` is
-listed in no emits: it is the spec's meta-event, not a type of the
-destination's.
-
-**No check of who may** (decision 14.191): the target purges for any
-sender whose message reaches it, the output's provenance recorded and not
-judged. Cost, accepted: a misaddressed or a hostile purge destroys as a
-rightful one does. What the target trusts is what it trusts for every
-command ([authority.md](authority.md) §8).
-
-**Where the target runs it, distributed.** It is carried as a command to
-the target aggregate's coordinator, which runs the purge in its own store;
-every other component erases its part when the purge event reaches it
-(§7).
-
-**No storm guard** (decision 14.174): the owner chose the purge output
-with a purge storm when a handler misfires stated as its cost, and no
-guard is added. Nothing limits how many purges a handler
-sends: a runaway shows as the causation depth metric, never capped
-(decision 14.126; identity-and-streams.md §6.3), and the generator warns
-on a cycle in the component graph (component-options.md §10). The
-remedies are the existing ones: the operator suspends the misfiring
-handler (SuspensionAdminService, §6.1). Not a limiter of its own, because it
-would be one more mechanism for what that already remedies.
+A shred is not asked for this way: a reactor makes the management call.
 
 ## 8. One bus: how it runs, and what a host attaches to it
 
@@ -1052,7 +1005,7 @@ ephemeral subscription's are §17's. The checks:
   letter, its other streams going on; the stream's next event has the failed
   one handed first, then the rest in order;
 - a handler's bug leaves a letter at once; nothing passes the event but its
-  handling, a skip or a wipe;
+  handling, a skip or the deletion of its stream;
 - the same event failing again counts on the same letter; the letter is
   flagged once the position has passed the event, by whatever way, and only an
   operator deletes it;
