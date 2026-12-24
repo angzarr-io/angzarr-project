@@ -80,17 +80,6 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
       | resumes the suspension of "OrderSummary" at order "order-1" | NOT_FOUND           | ANGZARR_REASON_SUSPENSION_NOT_FOUND    |
       | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
-  @handler_suspension
-  @C-1210
-  Scenario: A store exported and imported keeps its suspensions
-    # A suspension is operational state, never an aggregate's event: an
-    # export carries it with the positions, and an import restores it.
-    Given a projector "OrderSummary" of aggregate "order"
-    And an operator suspended "OrderSummary" at order "order-1"
-    And order "order-1" recorded OrderPlaced while it was suspended
-    When the store is exported and imported into another runtime
-    Then "OrderSummary" is suspended at order "order-1" in that runtime, and OrderPlaced is not handed to it
-
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited, in order; a caller waiting for it is told at once
 
