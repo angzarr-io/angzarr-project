@@ -75,7 +75,7 @@ enum AngzarrReason {
   // ANGZARR_REASON_UNHANDLED_HANDLER_ERROR's cause.
   // docs/design/reason-keys.md §8.2.
   ANGZARR_REASON_HANDLER_PANICKED = 2 [(reason) = {
-    grpc_status: INTERNAL
+    grpc_status: UNAVAILABLE
   }];
   // Raised by the router.
   // A stored event could not be folded into the state.
