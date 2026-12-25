@@ -264,6 +264,30 @@ Feature: Component declarations - lint warnings and errors
     Then lint reports an error with reason ANGZARR_REASON_DUPLICATE_COMPONENT naming the component_name "order"
     And lint exits with a non-zero status
 
+  @C-2270
+  Scenario Outline: An aggregate's name that is empty or ill-formed fails generation
+    # ASCII letters, digits, "-" and "_", starting with a letter.
+    Given an aggregate anchored on "order.OrderState" owning the aggregate <name>
+    When the protos are linted
+    Then lint reports an error naming "order.OrderState" and its aggregate's name
+    And lint exits with a non-zero status
+
+    Examples:
+      | name         |
+      | ""           |
+      | "1-order"    |
+      | "order.line" |
+      | "order line" |
+
+  @C-2271
+  Scenario: A command's field marked as a part of an id fails generation
+    # Only a fact is known by its fields; a command's caller gives its id.
+    Given an aggregate component "OrderState" owning aggregate "order" with command "order.AddItem"
+    And the field "sku" of "order.AddItem" is marked as a part of an id
+    When the protos are linted
+    Then lint reports an error naming "order.AddItem" and its field "sku"
+    And lint exits with a non-zero status
+
   @C-0865
   Scenario: A message carrying both (command) and (fact) fails generation
     # A message is a command or a fact, never both (decision 14.91).

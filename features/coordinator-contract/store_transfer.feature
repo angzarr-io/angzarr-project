@@ -36,6 +36,13 @@ Feature: Moving a store by export and import
       | order "order-2" records OrderPlaced                                | the event of order "order-2"           |
       | the projector "OrderSummary" is saved as having handled that event | the position of "OrderSummary" past it |
 
+  @C-2267
+  Scenario: An export does not hold the tables that a projector keeps for itself, and says so
+    Given a projector "OrderSummary" that keeps its rows in tables of its own, and has handled every event of order "order-1"
+    When the application's store is exported
+    Then the export holds the position of "OrderSummary" on order "order-1", and none of its rows
+    And whoever asked for the export is told that it holds no projector's own tables
+
   @C-1815
   Scenario Outline: A store with an unsent delete is not exported
     Given a policy "CustomerClosure" answered an event with a delete of customer "cust-1", which <state>

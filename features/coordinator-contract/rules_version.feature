@@ -49,6 +49,22 @@ Feature: Rules version - recording who decided, and choosing snapshots
       | an AddItem command         |
       | a RecordItemDelivery fact  |
 
+  @snapshot_source
+  @C-2258
+  Scenario Outline: A snapshot is due after a hundred events, unless the platform names another number
+    Given the platform <setting>
+    And order "order-1" has gained <gained> events since its last snapshot
+    When an AddItem command records one event on it
+    Then order "order-1" <outcome>
+
+    Examples:
+      | setting                                           | gained | outcome                               |
+      | names no number                                   | 98     | keeps the snapshot that it has        |
+      | names no number                                   | 99     | has a new snapshot, at its last event |
+      | has a snapshot taken after 10 events              | 9      | has a new snapshot, at its last event |
+      | has one taken after 10 events for "order" alone   | 9      | has a new snapshot, at its last event |
+      | has one taken after 10 events for "payment" alone | 9      | keeps the snapshot that it has        |
+
   @snapshot_selection
   @C-0568
   Scenario Outline: A decision from a snapshot is the one the whole stream gives, and less is read

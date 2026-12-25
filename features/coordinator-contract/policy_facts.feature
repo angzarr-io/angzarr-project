@@ -35,6 +35,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     And order "order-1" records OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
     When "OrderToInventory" is handed the events of order "order-1"
     Then <outcome>
+    And "OrderToInventory" is not told that "inv-7" is over: nothing comes back to it as a refusal
     And "OrderToInventory" is handed the OrderConfirmed event
 
     Examples:

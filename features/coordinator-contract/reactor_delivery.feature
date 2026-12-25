@@ -78,6 +78,20 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE | the trigger is dead-lettered after a few tries, and alerted, and once the carrier can be reached and the dead letter is put back the booking is made once |
 
   @reactor_delivery
+  @C-2262
+  Scenario Outline: A reactor is asked before it acts on a refusal too
+    Given "ShipmentBooker" booked a carrier for the order's "OrderPlaced" and answered "ReserveStock", and answers a refusal by cancelling the booking
+    And "inventory" refuses "ReserveStock" with StockShort, and <before>
+    When the refusal is to be handed to "ShipmentBooker"
+    Then it is first asked for its verdict on that refusal, and answers <verdict>
+    And <effect>
+
+    Examples:
+      | before                                                                | verdict | effect                                                               |
+      | the booking still stands                                              | DELIVER | "ShipmentBooker" is handed the refusal, and cancels the booking once |
+      | "ShipmentBooker" cancelled the booking and crashed before it answered | SKIP    | it is not handed the refusal, and cancels nothing                    |
+
+  @reactor_delivery
   @C-1294
   Scenario: A reactor declared idempotent is never asked for a verdict, and its effect runs on every delivery
     Given a reactor "ReceiptMailer" declared idempotent, that sends a receipt for each "OrderPlaced" with the trigger's key and records "ReceiptSent" on aggregate "order"
@@ -203,6 +217,15 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | lost                                     |
       | its process has since restarted          |
       | the entry was since dropped to make room |
+
+  @entry
+  @C-2263
+  Scenario: An entry is made again from the first event since the handler's start time
+    Given the platform keeps the entries of the projector "OrderSummary" in memory only, with a start time after the event at sequence 1 of the order was recorded
+    And "OrderSummary" handled the order's events at sequences 2 and 3, and its process has since restarted
+    When the order records "OrderAmended" at sequence 4
+    Then "OrderSummary" is handed the events at sequences 2 and 3 again, the first with no entry, and then "OrderAmended"
+    And it is handed neither of the events at sequences 0 and 1
 
   @entry
   @C-1711

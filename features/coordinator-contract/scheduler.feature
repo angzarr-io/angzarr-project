@@ -40,6 +40,14 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
       | 10:05    |
       | 10:30    |
 
+  @scheduler
+  @C-2265
+  Scenario: An alarm set again for the same time stays as it is
+    Given the alarm "pay" of order "order-1" is set for 10:15
+    When it is set again for 10:15
+    Then the scheduler records nothing for that
+    And once 10:15 is reached, order "order-1" is given one RecordAlarm fact for "pay"
+
   @SCHED-SET-003
   Rule: When an alarm is set for a time that has passed, it fires as soon as the scheduler next looks
 
@@ -209,6 +217,20 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
     Then order "order-1" is given nothing
     When the platform says that it is 10:15
     Then order "order-1" is given its RecordAlarm fact
+
+  @scheduler
+  @C-2266
+  Scenario Outline: A time that jumps is noticed within the scheduler's longest pause
+    Given the alarm "pay" of order "order-1" is set for 10:15, and the scheduler waits for it
+    And the platform <setting>
+    When <jump>
+    Then order "order-1" is given its RecordAlarm fact within <pause>
+
+    Examples:
+      | setting                             | jump                                               | pause      |
+      | names no longest pause              | the platform's time is changed from 10:00 to 10:20 | a minute   |
+      | names a longest pause of 10 seconds | the platform's time is changed from 10:00 to 10:20 | 10 seconds |
+      | names no longest pause              | the computer sleeps from 10:05 to 11:00, and wakes | a minute   |
 
   @SCHED-CLOCK-002
   Rule: Starting the scheduler, and finding what is due, reads no event stream

@@ -159,6 +159,18 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | does not answer before its deadline, in a process of its own |
 
   @handler_failure
+  @C-2256
+  Scenario Outline: A few tries are three, unless the platform says otherwise
+    Given an application whose platform <setting>, with a projector "OrderSummary" of aggregate "order" that answers UNAVAILABLE to every event
+    When order "order-1" records OrderPlaced
+    Then "OrderSummary" is handed the event <times>, and then one dead letter holds it
+
+    Examples:
+      | setting                  | times       |
+      | names no number of tries | three times |
+      | sets the tries to five   | five times  |
+
+  @handler_failure
   @C-1715
   Scenario: An event whose logic ends the whole process is met again at every start, until a corrected release
     Given a projector "OrderSummary" of aggregate "order", in the application's own process, whose logic ends that process at the OrderPlaced event of order "order-1"

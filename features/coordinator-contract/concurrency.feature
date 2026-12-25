@@ -192,6 +192,14 @@ Feature: Concurrency - a repeated message, and one that others overtook
       | a reactor | 2      | an OrderNoteAdded |
 
   @expected_sequence
+  @C-2259
+  Scenario: Several COMMUTATIVE commands that were decided on one view are all recorded
+    Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with itself
+    And three clients have each read order "order-1" as it is, its next event to be at sequence 3
+    When each of the three sends it an AddItem command that states sequence 3
+    Then all three are accepted, their ItemAdded events recorded at sequences 3, 4 and 5
+
+  @expected_sequence
   @C-1017
   Scenario Outline: An outdated COMMUTATIVE command that conflicts with one change since is a sequence error
     Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with OrderNoteAdded and nothing else

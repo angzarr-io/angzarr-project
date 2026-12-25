@@ -108,6 +108,20 @@ Feature: What a handler sends, and what angzarr adds to it
       | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that names "OrderSummary" to be waited for     | the dead letter naming the fault                                                                           |
       | a policy "OrderToInventory"                                       | a RecordStockHoldRequest fact that states an expected sequence             | the dead letter naming the fault                                                                           |
 
+  @policy_addressing @scheduler
+  @C-2264
+  Scenario Outline: An alarm that cannot be set is its sender's error
+    Given an application that contains the scheduler, and a policy "PaymentDeadline" from "order" that answers OrderPlaced with an ArmAlarm <fault>
+    When order "order-1" records OrderPlaced
+    Then a dead letter holds that event for "PaymentDeadline", and an alert is raised
+    And no alarm is set
+
+    Examples:
+      | fault                        |
+      | that has no instant          |
+      | that has no name             |
+      | whose target names no stream |
+
   @policy_facts
   @C-1167
   Scenario Outline: A message its target rejects as the sender's own fault is not sent again

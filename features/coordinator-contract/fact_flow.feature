@@ -208,3 +208,14 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | an AddItem command            | and business logic fails with an error             | command | failed         | no sequence               | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR                 |
       | a RecordShipmentDispatch fact | while the business process cannot be reached       | fact    | failed         | no sequence               | ANGZARR_REASON_HANDLER_UNAVAILABLE                     |
       | a RecordOrderRefund fact      | whose type "order" does not take                   | fact    | failed         | no sequence               | ANGZARR_REASON_NO_FACT_HANDLER                         |
+
+  @C-2260
+  Scenario Outline: A malformed message is logged with its error and what could be read of it
+    When a client sends an AddItem command <malformed>
+    Then the client is answered INVALID_ARGUMENT
+    And exactly one log line gives that error, and <what could be read>
+
+    Examples:
+      | malformed                          | what could be read                        |
+      | for order "order-1", without an id | that it is a command, and order "order-1" |
+      | that names no stream               | that it is a command, and its id          |

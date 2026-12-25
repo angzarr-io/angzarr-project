@@ -33,6 +33,16 @@ Feature: Stopping - an application serves the calls it accepted, and takes no ne
     And business code is invoked for the first AddItem command only
     And the "order" component stops once its inbox is empty
 
+  @C-2272
+  Scenario: A stop ends the subscriptions, and stops the scheduler's clock
+    Given a client that is subscribed to aggregate "order"
+    And the application contains the scheduler, and the alarm "pay" of order "order-1" is due in five seconds
+    When the platform stops the application within ten seconds
+    Then the client's subscription ends, and the client is told that the application is stopping
+    And the alarm does not fire during the stop
+    When the application is started again
+    Then the alarm fires once
+
   @C-2112
   Scenario: A call that outlasts the time for a stop is cut off, and can be sent again
     Given a client's AddItem command for "order" "order-1", which business logic is still deciding

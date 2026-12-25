@@ -51,6 +51,14 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
     Then the result carries an OrderPlaced event at sequence 0, and no OrderPlacedV1
     And the stored event is still an OrderPlacedV1
 
+  @C-2273
+  Scenario: The platform loads a stream as any reader does
+    Given an "order" aggregate whose upcaster turns OrderPlacedV1 into OrderPlaced
+    And order "order-1" has a stored OrderPlacedV1 event at sequence 0, and an OrderConfirmed event at sequence 1
+    When the platform loads order "order-1" from the application that it runs
+    Then it is given an OrderPlaced event at sequence 0 and the OrderConfirmed event at sequence 1
+    And nothing is recorded, and no handler is called
+
   @C-0402
   Scenario: as_of_sequence starts from a snapshot at or before the point
     Given the aggregate has a snapshot at sequence 4

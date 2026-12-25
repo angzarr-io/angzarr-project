@@ -54,6 +54,16 @@ Feature: Projectors - what they keep, what they publish, and how they are read
     Then nothing is published, and its entry for the order is as it was
     And the event at sequence 4 is dead-lettered with INTERNAL ANGZARR_REASON_STATE_TYPE_MISMATCH, and an alert is raised
 
+  @projector_delivery
+  @cloudevents
+  @C-2261
+  Scenario: After a crash the last event can be published twice, under the same id
+    Given "OrderSummary" answered the event at sequence 4 with a CloudEventsResponse holding one CloudEvent
+    And the CloudEvent was published, and the coordinator crashed before that was saved
+    When the coordinator starts again
+    Then "OrderSummary" is handed the event at sequence 4 again, and its CloudEvent is published again
+    And both carry the same id
+
   @HANDLER-READ-002
   Rule: A reader who looks up one stream gets what the projector keeps for it, even if that is behind; only a stream not kept at all is loaded first, and "does not exist" is said only after the event store was asked
 

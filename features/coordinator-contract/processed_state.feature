@@ -105,12 +105,12 @@ Feature: Deleting a stream - what goes, what stays, and which build can
 
   @C-1812
   Scenario Outline: What a delete removed cannot be found any more, but in a copy made before
-    Given a store kept in a file, in which order "order-1" recorded an OrderPlaced event for "Ada Lovelace", and an export of that store
+    Given a store kept in a file, in which order "order-1" recorded an OrderPlaced event for "Ada Lovelace", an export of that store, and a backup copy of its file
     And <others>
     When order "order-1" is deleted
     Then whoever begins to read order "order-1" after that is given no event of it
     And "Ada Lovelace" is in none of the bytes that the store keeps on the disk, <when>
-    And the export still holds the OrderPlaced event
+    And the export and the backup copy still hold the OrderPlaced event
 
     Examples:
       | others                                                 | when                                                          |

@@ -152,11 +152,12 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Then the answer is accepted, holding the OrderCreated event, and for "OrderWatcher" <result>
 
     Examples:
-      | kind            | does                                                                                             | result                                                                                                             |
-      | policy          | sends ReserveStock to "inventory", whose business process is away                                | the ReserveStock command, as decided                                                                               |
-      | policy          | sends nothing                                                                                    | an empty result                                                                                                    |
-      | reactor         | books a shipment and sends the order a ShipmentBooked fact                                       | that it acted, and the fact with the event it recorded                                                             |
-      | reactor         | finds the shipment already booked                                                                | that it was already done, and no message                                                                           |
+      | kind      | does                                                              | result                                                 |
+      | policy    | sends ReserveStock to "inventory", whose business process is away | the ReserveStock command, as decided                   |
+      | policy    | sends nothing                                                     | an empty result                                        |
+      | reactor   | books a shipment and sends the order a ShipmentBooked fact        | that it acted, and the fact with the event it recorded |
+      | reactor   | finds the shipment already booked                                 | that it was already done, and no message               |
+      | projector | writes the order's row in a database of its own                   | that it is done, and nothing else                      |
 
   @C-1535
   Scenario: The wait follows what comes back to the same stream, and no other
@@ -221,6 +222,15 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When the end of order "order-1" is asked for, naming "OrderSummary" and "ShipmentBooker"
     Then it is done, and the answer holds a result for "OrderSummary" and an error for "ShipmentBooker"
     And once "ShipmentBooker" is back and has handled what it was not given, the same request again is answered that both had already handled it
+
+  @C-2257
+  Scenario: Whoever deletes a stream learns which handlers have heard
+    Given the application is a delete build
+    And "OrderSummary" and "ShipmentBooker" have handled every event of order "order-1"
+    And the business process of "ShipmentBooker" is away
+    When order "order-1" is deleted by a call that names "OrderSummary" and "ShipmentBooker"
+    Then it is done, and the answer holds a result for "OrderSummary" and an error for "ShipmentBooker"
+    And once "ShipmentBooker" is back, it is handed the delete, with no further call
 
   @C-1550
   Scenario: A caller is told that the stream was deleted before a named handler had the call's events

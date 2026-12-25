@@ -34,6 +34,18 @@ Feature: When the store fails
     Then the caller is answered UNAVAILABLE ANGZARR_REASON_STORE_UNAVAILABLE
     And no alert is raised, and the application reports no condition and is ready
 
+  @C-2268
+  Scenario Outline: A write that hangs is reported, and a restart is asked for only if it helps
+    Given a started application, a write of which has hung because <cause>
+    When it has hung for longer than the application allows
+    Then an alert is raised that names the store and says that <cause>
+    And <restart>
+
+    Examples:
+      | cause                                      | restart                 |
+      | another process holds the store            | no restart is asked for |
+      | another write of this application holds it | a restart is asked for  |
+
   @C-1190
   Scenario: While the store cannot be written, its handlers are given nothing new
     Given a projector "OrderSummary" of aggregate "order", which handled an event of order "order-1" that could not be saved as handled, the store's disk being full
@@ -48,6 +60,13 @@ Feature: When the store fails
     When the disk has room again, and nobody calls the application
     Then "OrderSummary" handles that event, and the application reports no condition
     And the command has written nothing until its client sends it again
+
+  @C-2269
+  Scenario: The first write that succeeds sets all the waiting work going, whoever makes it
+    Given an application whose store's disk was full, and an event of order "order-1" waiting for the projector "OrderSummary", its next try a minute away
+    And the disk has room again
+    When a client sends order "order-2" a command, and its event is recorded
+    Then "OrderSummary" is handed the waiting event at once, before that minute is over
 
   @C-1503
   Scenario: The pauses between the tries grow while the store still cannot be written
