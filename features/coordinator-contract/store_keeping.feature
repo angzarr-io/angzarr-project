@@ -20,7 +20,7 @@ Feature: What the store keeps, and what a reader sees of it
       | answered                                                                                            | failure                             | there                                          |
       | a client was told that its AddItem command was accepted, its event at sequence 3 of order "order-1" | the application's process is killed | order "order-1" holds that event at sequence 3 |
       | a client was told that its AddItem command was accepted, its event at sequence 3 of order "order-1" | the machine loses power             | order "order-1" holds that event at sequence 3 |
-      | an operator was told that the projector "OrderSummary" is suspended on order "order-1"              | the machine loses power             | "OrderSummary" is suspended on order "order-1" |
+      | an alert said that angzarr has suspended the projector "OrderSummary"                               | the machine loses power             | "OrderSummary" is still suspended              |
 
   @C-1801
   Scenario Outline: A recorded event stays as it was recorded

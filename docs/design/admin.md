@@ -300,6 +300,9 @@ operations, their semantics and keys unchanged:
       POST /v1/admin/suspensions:resume
 ```
 
+- **Built now: the resume alone.** SuspendStream and SuspendAggregate are not
+  built now. angzarr suspends a whole handler by itself (BUS-STUCK-006), and
+  ResumeSuspension ends that.
 - **The answer.** SuspendStream and SuspendAggregate answer the
   suspension in place, core's `Suspension` (its component, empty for
   every handler; its stream, a Cover, or, unset, its

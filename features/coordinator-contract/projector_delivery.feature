@@ -93,13 +93,13 @@ Feature: Projectors - what they keep, what they publish, and how they are read
     Then the reader is answered that <answer>
 
     Examples:
-      | order                                | circumstance                                                                | answer                                                                                         |
-      | 0192a6b0-0000-7000-8000-000000000079 | the event store holds no event of it                                        | it does not exist                                                                              |
-      | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" is suspended on it                                           | it cannot be loaded, "OrderSummary" being suspended on it, and not that it does not exist      |
-      | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" fails on its event at sequence 2                             | it cannot be loaded, "OrderSummary" failing on that event, and not that it does not exist      |
-      | 0192a6b0-0000-7000-8000-000000000079 | the event store cannot be reached                                           | it cannot be loaded, the event store being away, and not that it does not exist                |
-      | 0192a6b0-0000-7000-8000-000000000070 | it was deleted, and "OrderSummary" was told                                 | it was deleted, and not that it does not exist                                                 |
-      | 0192a6b0-0000-7000-8000-000000000070 | all its events are older than the start time the platform gave "OrderSummary"   | "OrderSummary" follows nothing of it, its events being older than its start time               |
+      | order                                | circumstance                                                                  | answer                                                                                    |
+      | 0192a6b0-0000-7000-8000-000000000079 | the event store holds no event of it                                          | it does not exist                                                                         |
+      | 0192a6b0-0000-7000-8000-000000000070 | angzarr has suspended "OrderSummary"                                          | it cannot be loaded, "OrderSummary" being suspended, and not that it does not exist       |
+      | 0192a6b0-0000-7000-8000-000000000070 | "OrderSummary" fails on its event at sequence 2                               | it cannot be loaded, "OrderSummary" failing on that event, and not that it does not exist |
+      | 0192a6b0-0000-7000-8000-000000000079 | the event store cannot be reached                                             | it cannot be loaded, the event store being away, and not that it does not exist           |
+      | 0192a6b0-0000-7000-8000-000000000070 | it was deleted, and "OrderSummary" was told                                   | it was deleted, and not that it does not exist                                            |
+      | 0192a6b0-0000-7000-8000-000000000070 | all its events are older than the start time the platform gave "OrderSummary" | "OrderSummary" follows nothing of it, its events being older than its start time          |
 
   @HANDLER-NAME-001
   Rule: A corrected projector is filled under a new name beside the old one; a person, told first whether it has caught up, moves the alias, and all readers move together while everything runs

@@ -16,9 +16,12 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   # are retired: there is no such feed; a start goes on with the streams its
   # coordinator has saved as unfinished.
 
-  # ---------------------------------------------------------------
-  # The diagnostic and the triggered catch-up (ReadinessAdminService)
-  # ---------------------------------------------------------------
+  @MANAGE-SEE-003
+  Rule: An operator can ask which handlers are behind, on which streams and by how many of the stream's events, and how many streams they never began; angzarr looks for what a handler missed only then, or when an event of that stream reaches it
+
+    The look compares every stream of an aggregate with the handler's
+    positions, so it runs only when asked. It reads no event. That a start
+    does not look: C-1478.
 
   @catch_up @catch_up_admin
   @C-1214
@@ -31,6 +34,35 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And the answer holds order "0192a6b0-0000-7000-8000-0000000000b2" with no position, head 7, 7 events behind
     And the answer holds nothing of order "0192a6b0-0000-7000-8000-000000000090"
     And no event was read to answer it
+
+  @catch_up @catch_up_admin
+  @C-2275
+  Scenario: A stream that a handler never began is told apart, whatever it holds for that handler
+    # Its events are not read, so none of them is held against the start time.
+    Given "OrderSummary" has a start time, and has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
+    And order "0192a6b0-0000-7000-8000-0000000000b1" recorded its last event before that time, and order "0192a6b0-0000-7000-8000-0000000000b2" after it, and "OrderSummary" began neither
+    When the operator asks which streams "OrderSummary" is behind on
+    Then the answer holds these two orders, each with no position, so the operator can count the streams never begun
+    And no event was read to answer it
+
+  @catch_up @catch_up_admin
+  @C-1219
+  Scenario Outline: An operator who asks what is behind of something unknown is told so
+    When the operator <asks>
+    Then the call fails <status> with reason <reason>
+    And "OrderSummary" is handed nothing
+
+    Examples:
+      | asks                                                                  | status              | reason                               |
+      | asks which streams "Shipping" is behind on                            | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND   |
+      | asks which streams "OrderSummary" is behind on in aggregate "payment" | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD |
+
+  @MANAGE-BACKFILL-001
+  Rule: An operator can have a handler given everything it is behind on, for one stream or for all; a failure on one stream does not stop the others, and the operator is told how each one ended
+
+    A stream that gets no further event stays behind until someone asks. A
+    handler that sends or acts does so for every old event since its start
+    time, so an operator first asks what is behind: MANAGE-SEE-003.
 
   @catch_up @catch_up_admin
   @C-1215
@@ -62,17 +94,32 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And the answer reports order "0192a6b0-0000-7000-8000-000000000090" failed at position 2
 
   @catch_up @catch_up_admin
-  @C-1219
-  Scenario Outline: A diagnostic or catch-up the coordinator cannot answer is refused under its key
+  @C-2276
+  Scenario: A stream that fails does not stop the others
+    Given order "0192a6b0-0000-7000-8000-0000000000b4" holds events at sequences 0 and 1
+    And "OrderSummary" has processed nothing, and fails on the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090"
+    When the operator asks for "OrderSummary" to be caught up on every stream it is behind on
+    Then the answer reports order "0192a6b0-0000-7000-8000-000000000090" failed at position 2, and order "0192a6b0-0000-7000-8000-0000000000b4" caught up from no position to 2
+    And one dead letter holds the event that failed
+
+  @catch_up @catch_up_admin
+  @C-2277
+  Scenario: A handler that is suspended is left as it is
+    Given angzarr has suspended "OrderSummary", which is behind on order "0192a6b0-0000-7000-8000-000000000090"
+    When the operator asks for "OrderSummary" to be caught up on every stream it is behind on
+    Then the answer reports that order suspended
+    And "OrderSummary" is handed nothing, and is still suspended
+
+  @catch_up @catch_up_admin
+  @C-2274
+  Scenario Outline: A catch-up that cannot be done is refused, and says why
     When the operator <asks>
     Then the call fails <status> with reason <reason>
     And "OrderSummary" is handed nothing
 
     Examples:
       | asks                                                                                  | status              | reason                                     |
-      | asks which streams "Shipping" is behind on                                            | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND         |
       | asks for the aggregate "order" to be caught up on every stream it is behind on        | FAILED_PRECONDITION | ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER |
-      | asks which streams "OrderSummary" is behind on in aggregate "payment"                 | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD       |
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
   @BUS-FEED-001

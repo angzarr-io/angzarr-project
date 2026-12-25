@@ -12,21 +12,21 @@ Feature: Readiness administration - list, get and watch each component's readine
 
   Background:
     Given a runtime running the aggregate "order" and the projector "OrderSummary" of aggregate "order"
-    And an operator suspended "OrderSummary" at order "0192a6b0-0000-7000-8000-000000000098"
+    And angzarr has suspended "OrderSummary", all of it
 
   @readiness
   @C-1149
   Scenario: Listing answers the readiness of every component the runtime runs
     When the operator lists the components' readiness
     Then the answer holds exactly the readiness of "order" and of "OrderSummary", by component name
-    And "OrderSummary" is answered suspended at that order, and "order" with no condition
+    And "OrderSummary" is answered suspended, and "order" with no condition
     And the answer's next page token is empty
 
   @readiness
   @C-1150
   Scenario: Getting one component answers its readiness itself
     When the operator gets the readiness of "OrderSummary"
-    Then the answer is the readiness of "OrderSummary": suspended at that order, and no other condition
+    Then the answer is the readiness of "OrderSummary": suspended, and no other condition
 
   @readiness
   @C-1529

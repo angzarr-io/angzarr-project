@@ -98,7 +98,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     A stream that gets no further event stays behind until
     someone asks. That one event's dead letter brings back the event and what
     follows it: C-1159. What is told of one that fails again: C-1155; while
-    its handler is suspended: C-1180.
+    its handler is suspended: C-1905.
 
   @C-1900
   Scenario Outline: Many dead letters are put back by one act, and the operator is told of each

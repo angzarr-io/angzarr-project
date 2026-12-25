@@ -210,8 +210,8 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And "<handler>" is handed none of the command's events
 
     Examples:
-      | handler      | state                                          |
-      | OrderSummary | "OrderSummary" is suspended on order "order-1" |
+      | handler      | state                                |
+      | OrderSummary | angzarr has suspended "OrderSummary" |
 
     @parked
     Examples:

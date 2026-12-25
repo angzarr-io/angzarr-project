@@ -208,9 +208,8 @@ Progress and failures are reported here, never through readiness.
   FAILED      an event failed: its dead letter is written, or counted once more,
               and the position stays before it. The next stream is caught
               up.
-  SUSPENDED   an operator suspended the receiver at the stream
-              (bus-interface.md §6.1): nothing was handed. The next
-              stream is caught up.
+  SUSPENDED   the receiver is suspended there (bus-interface.md §6.1):
+              nothing was handed. The next stream is caught up.
 ```
 
 **A failure partway** is an event's failure as anywhere

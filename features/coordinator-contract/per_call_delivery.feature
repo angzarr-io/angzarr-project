@@ -52,9 +52,9 @@ Feature: What a handler is told when a stream is deleted or ended
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
-      | held            | it runs again                             |
-      | not running     | "OrderSummary" is started again           |
-      | suspended on it | the operator resumes "OrderSummary" on it |
+      | held                 | it runs again                      |
+      | not running          | "OrderSummary" is started again    |
+      | suspended by angzarr | an operator resumes "OrderSummary" |
 
     @parked
     Examples:
@@ -73,7 +73,7 @@ Feature: What a handler is told when a stream is deleted or ended
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
     Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry, an unsent delete and a dead letter, and an entry for order "order-2"
-    And the operator suspended "ShipmentBooker" on order "order-1"
+    And angzarr has suspended "ShipmentBooker"
     When order "order-1" is deleted <reached>
     Then none of the three for order "order-1" remains, nothing of them is sent, and the entry for order "order-2" is as it was
     And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed

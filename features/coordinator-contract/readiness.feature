@@ -38,6 +38,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | policy "OrderToInventory" from "order" to "inventory" | the target of its command failed on it for good                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @readiness
+  @parked
   @C-1184
   Scenario: A handler suspended on one stream reports that stream and no other
     Given a projector "OrderSummary" of aggregate "order"
@@ -75,10 +76,10 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
   @readiness
   @C-1501
   Scenario Outline: However often an operator looks, everything stays as it was
-    Given a projector "OrderSummary" of aggregate "order" that has a dead letter for an event of one order, is suspended at a second, and is behind on a third without a dead letter
+    Given a projector "OrderSummary" of aggregate "order" that angzarr has suspended, with a dead letter for each order that it failed on, and that is behind on one more order without a dead letter
     When an operator asks many times <look>
     Then every answer is the same
-    And "OrderSummary" is handed no event, its dead letter is unchanged, the suspension stands, and it is still behind on the third order
+    And "OrderSummary" is handed no event, its dead letters are unchanged, the suspension stands, and it is still behind on that one more order
 
     Examples:
       | look                                      |

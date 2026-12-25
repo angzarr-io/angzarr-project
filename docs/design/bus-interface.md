@@ -431,24 +431,22 @@ the bus as an operator would do it; none is set at first `[proposed]`.
 Decision 14.163. Three admin operations every runtime that runs an
 event handler provides. angzarr itself also suspends one whole handler that too
 many failures have stopped (BUS-STUCK-006); an operator lifts it by the same
-resume. Their semantics, permissions and keys are
+resume. Their semantics and keys are
 normative here; the RPCs that carry them are `SuspensionAdminService`'s
 (`SuspendStream`, `SuspendAggregate`, `ResumeSuspension`; decision
 14.167, [admin.md](admin.md) §4), called through the admin application
 in a distributed deployment and in process by angzarr-embedded's host.
-A caller not allowed one is answered PERMISSION_DENIED, the status alone
-(decision 14.162, A3); a component the runtime does not run, NOT_FOUND
+angzarr does not check who asks ([admin.md](admin.md) §2.6). A component the runtime does not run, NOT_FOUND
 `ANGZARR_REASON_COMPONENT_NOT_FOUND`; a malformed request,
 INVALID_ARGUMENT `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`.
 
 ```text
-  SuspendStream(component?, stream)      permission suspend-stream
-  SuspendAggregate(component?, aggregate) permission suspend-aggregate
-  ResumeSuspension(component?, aggregate | stream | neither)
-                                          permission resume-suspension
+  SuspendStream(component, stream)
+  SuspendAggregate(component, aggregate)
+  ResumeSuspension(component, aggregate | stream | neither)
 ```
 
-**SuspendStream and SuspendAggregate** put a suspension in place: one
+**SuspendStream and SuspendAggregate** are not built now. They put a suspension in place: one
 stream, named by its Cover, or a whole aggregate, a filter (every stream of
 the domain), for one event handler, named, or, with no
 component, for every event handler that reads it (in a distributed

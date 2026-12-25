@@ -1,4 +1,8 @@
-Feature: Handler suspension - an operator suspends a stream or an aggregate
+Feature: Handler suspension - what holds a handler back until an operator resumes it
+  Suspending by hand is not built now, so the scenarios that need it carry the
+  tag for parked work. angzarr's own suspension of a whole handler
+  (BUS-STUCK-006), and its resume, are built.
+
   SuspendStream and SuspendAggregate suspend one event handler, or every
   handler reading the scope, at one stream, or a whole aggregate, lifted only
   by its explicit ResumeSuspension. A step already in flight finishes,
@@ -8,6 +12,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
   docs/design/bus-interface.md §6.1.
 
   @handler_suspension
+  @parked
   @C-1176
   Scenario: A suspension of one aggregate root stops that stream only
     # An operator can freeze one stream under investigation and leave the
@@ -20,6 +25,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And no dead letter is written and no alert is raised
 
   @handler_suspension
+  @parked
   @C-1177
   Scenario: A suspension of an aggregate stops every stream of that domain
     # The whole domain waits for the handler; its other sources flow.
@@ -30,6 +36,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And "AuditLog" projects the PaymentReceived event of payment "pay-1"
 
   @handler_suspension
+  @parked
   @C-1179
   Scenario: A step in flight when a suspension lands finishes, whole
     # A cancelled step would only run again at the resume, and its business
@@ -42,6 +49,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And the OrderConfirmed event is not handed to "OrderToInventory" while the suspension holds
 
   @handler_suspension
+  @parked
   @C-1180
   Scenario: A dead letter put back during a suspension is not tried, and the operator is told so
     # A suspension is commanded, and only its explicit resume revokes it.
@@ -52,6 +60,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And "OrderSummary" is handed nothing, and is still suspended at order "order-1"
 
   @handler_suspension
+  @parked
   @C-1182
   Scenario: A suspension for every handler covers each handler reading the scope
     # One command freezes a domain for all its readers, without listing them.
@@ -62,6 +71,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     And both report suspended, naming aggregate "order"
 
   @handler_suspension
+  @parked
   @C-1183
   Scenario Outline: A suspension command that has nothing to act on is refused, by key
     # The operator is told what was wrong, never a silent success.
@@ -114,6 +124,7 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
     That a caller is told is shown by C-1458.
 
   @handler_suspension
+  @parked
   @C-1178
   Scenario Outline: Events from before and during a suspension wait, and run in order after its resume
     Given a projector "OrderSummary" of aggregate "order"
