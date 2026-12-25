@@ -2,9 +2,8 @@
 // the components a runtime runs, core's ComponentReadiness (decision
 // 14.162), and gets the runtime's own, core's RuntimeReadiness
 // (decision 14.164; the messages are core's, the RPCs the transport's,
-// decision 14.64). It also answers which streams of a receiver's sources
-// are behind its positions, and catches a receiver up on request
-// (decision 14.166). Failures and their keys, and paging:
+// decision 14.64). It also catches a receiver up on request (decision
+// 14.166). Failures and their keys, and paging:
 // docs/design/readiness-admin.md.
 
 syntax = "proto3";
@@ -51,45 +50,17 @@ message GetComponentReadinessRequest {
 // The runtime's own readiness; it takes nothing (docs/design/readiness-admin.md §4).
 message GetRuntimeReadinessRequest {}
 
-// ----- ListBehindStreams ------------------------------------------------
-
-// The event receiver (a projector, a policy, a reactor) whose
-// sources to compare with its positions, by its registered name
-// (docs/design/readiness-admin.md §5).
-message ListBehindStreamsRequest {
-  string component = 1;
-  // Only this source aggregate, one the receiver reads; unset: every
-  // aggregate it reads.
-  optional string aggregate = 2;
-}
-
-// One stream of a receiver's sources whose head is past the receiver's
-// position in it. A stream the receiver is level with is never answered. A
-// deleted stream is behind for a receiver that was not told of the delete.
-message BehindStream {
-  io.angzarr.v1.Cover cover = 1;
-  // The receiver's position in the stream: the next sequence it is to be
-  // handed. Unset: it holds no position there, and is owed the stream from
-  // sequence 0 (docs/design/event-receivers.md §1).
-  io.angzarr.v1.Sequence position = 2;
-  // One past the stream's last event; of a deleted one, past the mark that the
-  // delete left.
-  io.angzarr.v1.Sequence next_sequence = 3;
-  // How many events it is behind: next_sequence less position (less 0 when
-  // position is unset).
-  uint64 behind = 4;
-}
-
 // ----- CatchUp ----------------------------------------------------------
 
 // What to catch the receiver (by its registered name) up on
-// (docs/design/readiness-admin.md §6).
+// (docs/design/readiness-admin.md §5).
 message CatchUpRequest {
   string component = 1;
   oneof scope {
     // One stream of an aggregate the receiver reads.
     io.angzarr.v1.Cover stream = 2;
-    // Every stream ListBehindStreams answers for the receiver.
+    // Every stream the receiver is behind on: its head, or the mark that its
+    // delete left, is past the receiver's position.
     CatchUpBehind behind = 3;
   }
 }
@@ -151,18 +122,10 @@ service ReadinessAdminService {
     option (google.api.http) = {get: "/v1/admin/runtime-readiness"};
   }
 
-  // A diagnostic, run only when asked: the coordinator compares its receiver's
-  // positions with the heads of its source streams, and with the marks that
-  // deletes leave, and answers each stream whose head is past the position
-  // (docs/design/readiness-admin.md §5).
-  rpc ListBehindStreams(ListBehindStreamsRequest) returns (stream BehindStream) {
-    option (google.api.http) = {get: "/v1/admin/readiness/{component}/behind"};
-  }
-
   // Catches the receiver up, only when asked: one stream, or every stream
   // behind, each read from the receiver's position and handed in order as
-  // an arriving event's catch-up hands it; one answer per stream as it ends
-  // (docs/design/readiness-admin.md §6).
+  // an arriving event's catch-up hands it; one answer per stream as it ends.
+  // angzarr sets no time limit on it (docs/design/readiness-admin.md §5).
   rpc CatchUp(CatchUpRequest) returns (stream StreamCatchUp) {
     option (google.api.http) = {
       post: "/v1/admin/readiness/{component}:catch-up"

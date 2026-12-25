@@ -158,17 +158,17 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // An upcaster given for `aggregate`, which no component of the host handles.
+  // An upcaster given for a component (`component`) that the host does not run.
   // docs/design/reason-keys.md §9.3.
   ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = 14 [(reason) = {
-    args: ["aggregate"]
+    args: ["component"]
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // The upcaster registered for `aggregate` upcasts another aggregate's payloads
-  // (`upcaster`). docs/design/reason-keys.md §9.4.
+  // The upcaster registered for a component (`component`) upcasts another
+  // component's payloads (`upcaster`, the component it names). docs/design/reason-keys.md §9.4.
   ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = 15 [(reason) = {
-    args: ["aggregate", "upcaster"]
+    args: ["component", "upcaster"]
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
@@ -222,11 +222,11 @@ enum AngzarrReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // The upcaster `aggregate`'s coordinator upcasts through could not
+  // The upcaster that the coordinator of `component` upcasts through could not
   // be reached, or answered a retryable status. docs/design/reason-keys.md
   // §10.10.
   ANGZARR_REASON_UPCASTER_UNAVAILABLE = 23 [(reason) = {
-    args: ["aggregate", "cause"]
+    args: ["component", "cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
@@ -729,7 +729,7 @@ enum AngzarrReason {
     grpc_status: DATA_LOSS
   }];
   // Raised by the readiness admin.
-  // ListBehindStreams or CatchUp given a component
+  // CatchUp given a component
   // (`component`, of `component_kind`) that receives no events: an aggregate
   // holds no positions. docs/design/reason-keys.md §10.66.
   ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = 86 [(reason) = {
@@ -737,14 +737,14 @@ enum AngzarrReason {
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the readiness admin.
-  // ListBehindStreams or CatchUp given an aggregate (`aggregate`) the
+  // CatchUp given an aggregate (`aggregate`) the
   // receiver (`component`) does not read. docs/design/reason-keys.md §10.67.
   ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = 87 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the readiness admin.
-  // ListBehindStreams or CatchUp given a request field (`field`) that is
+  // CatchUp given a request field (`field`) that is
   // missing or malformed: no component, no scope, a stream with no
   // aggregate or a root not 16 bytes. docs/design/reason-keys.md §10.68.
   ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = 88 [(reason) = {
@@ -817,11 +817,11 @@ enum AngzarrReason {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
-  // Raised by a reactor's coordinator.
-  // A reactor (`component`) that declares a kept state (`registered`)
-  // answered React or HandleRefusal for a trigger of `stream` with no
-  // state. Its bug: the whole answer is refused, the state it was handed
-  // stands, and its trigger follows its failure setting.
+  // Raised by a reactor's or a projector's coordinator.
+  // A reactor or a projector (`component`) that declares what it keeps
+  // (`registered`) answered React, HandleRefusal or Project for an event of
+  // `stream` with no state. Its bug: the whole answer is refused, and the state
+  // it was handed stands.
   // docs/design/reason-keys.md §10.81; docs/design/reactors.md §6
   // (decision 14.181).
   ANGZARR_REASON_REACTOR_STATE_UNSET = 96 [(reason) = {
@@ -880,8 +880,8 @@ enum AngzarrReason {
   }];
   // Raised by the store, as a refusal to open.
   // A store written before the first release, and before a breaking change:
-  // this release cannot read it, so it has to be moved by an export and an
-  // import, or begun afresh. docs/design/reason-keys.md §10.89.
+  // this release cannot read it, nor an export of it, so only a new store can be
+  // begun. docs/design/reason-keys.md §10.89.
   ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE = 103 [(reason) = {
     grpc_status: FAILED_PRECONDITION
   }];
@@ -892,19 +892,11 @@ enum AngzarrReason {
   ANGZARR_REASON_STORE_FORMAT_CHANGED = 104 [(reason) = {
     grpc_status: UNAVAILABLE
   }];
-  // Raised by an export.
-  // The store cannot be exported now. `check` names what forbids it:
-  // "unsent-delete", a delete that is still unsent and that both stores would
-  // send. No export is left behind. docs/design/reason-keys.md §10.91.
-  ANGZARR_REASON_EXPORT_REFUSED = 105 [(reason) = {
-    args: ["check"]
-    grpc_status: FAILED_PRECONDITION
-  }];
   // Raised by an import.
   // The import could not give the whole store. `check` names why:
   // "store-not-empty", "export-incomplete" or "export-format-unknown". The store
   // holds what it held before. docs/design/reason-keys.md §10.92.
-  ANGZARR_REASON_IMPORT_REFUSED = 106 [(reason) = {
+  ANGZARR_REASON_IMPORT_REFUSED = 105 [(reason) = {
     args: ["check"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -913,7 +905,7 @@ enum AngzarrReason {
   // A command or a fact (`message`) whose field marked (root) (`field`) is
   // empty: every empty key would name one and the same stream. Nothing is sent.
   // docs/design/reason-keys.md §13.23.
-  ANGZARR_REASON_ROOT_FIELD_EMPTY = 107 [(reason) = {
+  ANGZARR_REASON_ROOT_FIELD_EMPTY = 106 [(reason) = {
     args: ["message", "field"]
     grpc_status: INVALID_ARGUMENT
   }];
@@ -922,7 +914,7 @@ enum AngzarrReason {
   // A policy or a reactor (`component`, a `component_kind`) whose events come
   // from two aggregates (`first`, `second`): what joins several is an aggregate
   // of its own. docs/design/reason-keys.md §13.24.
-  ANGZARR_REASON_TWO_INPUT_AGGREGATES = 108 [(reason) = {
+  ANGZARR_REASON_TWO_INPUT_AGGREGATES = 107 [(reason) = {
     args: ["component", "component_kind", "first", "second"]
     grpc_status: INTERNAL
   }];

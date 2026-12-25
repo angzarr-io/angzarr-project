@@ -251,16 +251,16 @@ A host with no component registered (C-0504).
 
 ### 9.3 `ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE`
 
-An upcaster given for `aggregate`, which no component of the host handles:
+An upcaster given for a component (`component`) that the host does not run:
 there is nothing for it to upcast. Refused at registration, and nothing is
 registered (decision 14.65). A runtime's configuration listing an upcaster
-for an aggregate not registered there is refused so too, at start
+for a component not registered there is refused so too, at start
 (decision 14.157).
 
 ### 9.4 `ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE`
 
-The upcaster registered for `aggregate` upcasts another aggregate's payloads
-(`upcaster`, the aggregate it names). Refused at registration, and nothing is
+The upcaster registered for a component (`component`) upcasts another component's
+payloads (`upcaster`, the component it names). Refused at registration, and nothing is
 registered (decision 14.65).
 
 ### 9.5 `ANGZARR_REASON_REMOTE_SOURCE`
@@ -308,7 +308,8 @@ What happens at the cap follows the delivery mode (decision 14.120): a waiting
 caller (Handle, HandleSync, Record, RecordSync) is answered this key and its
 input is not dead-lettered, since the caller holds it; a
 command or fact an event handler sent is sent again a few times, and then
-dead-lettered with this key. The key is for write races only: a retryable bug
+dead-lettered with this key. The key is for a target's own re-runs only: a sender told that its command's
+target has moved has no limit ([policies.md](policies.md) §4), and a retryable bug
 dead-lettered at its cap records its own key, as last answered. The race
 re-run cap is at least 1 (decision 14.84).
 
@@ -364,7 +365,7 @@ or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
-The upcaster sidecar `aggregate`'s coordinator upcasts through (decision
+The upcaster sidecar that the coordinator of `component` upcasts through (decision
 14.39) is configured but could not be reached, or answered under a
 retryable status (`cause`): the coordinator delivers nothing it would have
 to upcast and reports its readiness NOT_SERVING
@@ -498,7 +499,7 @@ ReplayDeadLetters naming nothing to put back (`field` "which"). INVALID_ARGUMENT
 
 ### 10.29 `ANGZARR_REASON_STREAM_ENDED`
 
-(For a stream whose edition has ended: `ANGZARR_REASON_EDITION_ENDED`.) An
+An
 input, but a delete, to a stream (`stream`) that was ended
 ([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
 before business code. FAILED_PRECONDITION. A client is answered it; an event
@@ -699,8 +700,8 @@ A component (`component`, of `component_kind`) that the runtime's
 configuration lists to run in process, and the application did not
 register. The configuration and the registry are held to each other at
 start, both ways (§10.49): no component runs that the configuration does
-not name, and none it names is missing. An upcaster it lists for an
-aggregate not registered here is ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE
+not name, and none it names is missing. An upcaster it lists for a
+component not registered here is ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE
 (§9.3). Decision 14.157.
 
 ### 10.49 `ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`
@@ -791,7 +792,7 @@ Decision 14.162.
 
 ### 10.60 `ANGZARR_REASON_COMPONENT_NOT_FOUND`
 
-GetComponentReadiness, ListBehindStreams or CatchUp given a component (`component`, the name asked
+GetComponentReadiness or CatchUp given a component (`component`, the name asked
 for) the runtime does not run ([readiness-admin.md](readiness-admin.md) §2). NOT_FOUND. Core's, since every runtime that reports readiness serves the
 readiness admin. Never a dead letter's reason. Decision 14.162.
 
@@ -843,26 +844,24 @@ reason. Decision 14.164.
 
 ### 10.66 `ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER`
 
-ListBehindStreams or CatchUp given a component (`component`,
-of
+CatchUp given a component (`component`, of
 `component_kind`) that receives no events, an aggregate: it holds no
-positions to compare or catch up, and no stream ([readiness-admin.md](readiness-admin.md)
-§2, §5 and §6). FAILED_PRECONDITION. Never a dead letter's reason. Decision
+positions, so there is nothing to catch up ([readiness-admin.md](readiness-admin.md)
+§5). FAILED_PRECONDITION. Never a dead letter's reason. Decision
 14.166.
 
 ### 10.67 `ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD`
 
-ListBehindStreams or CatchUp given an aggregate (`aggregate`, the
+CatchUp given an aggregate (`aggregate`, the
 filter or the named stream's) that the receiver (`component`) does not
-read ([readiness-admin.md](readiness-admin.md) §5 and §6).
+read ([readiness-admin.md](readiness-admin.md) §5).
 FAILED_PRECONDITION. Never a dead letter's reason. Decision 14.166.
 
 ### 10.68 `ANGZARR_REASON_CATCH_UP_REQUEST_INVALID`
 
-ListBehindStreams or CatchUp given a request field (`field`, its name)
+CatchUp given a request field (`field`, its name)
 missing or malformed: no component, no scope, a stream with no aggregate
-or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5 and
-§6). INVALID_ARGUMENT. Never a dead letter's reason. Decision 14.166.
+or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5). INVALID_ARGUMENT. Never a dead letter's reason. Decision 14.166.
 
 ### 10.69 `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`
 
@@ -942,10 +941,11 @@ in every build.
 
 ### 10.81 `ANGZARR_REASON_REACTOR_STATE_UNSET`
 
-A reactor (`component`) that declares a kept state (`registered`, its
-StateDescriptor.type_name) answered React or HandleRefusal for a trigger of
-`stream` with its state unset ([reactors.md](reactors.md) §6; decision
-14.181). INTERNAL, fatal: the reactor's bug. The whole answer is refused:
+A reactor or a projector (`component`) that declares what it keeps
+(`registered`, its StateDescriptor.type_name) answered React, HandleRefusal or
+Project for an event of `stream` with its state unset
+([reactors.md](reactors.md) §6; [projectors.md](projectors.md) §1; decision
+14.181). INTERNAL, fatal: the component's bug. The whole answer is refused:
 nothing is sent or stored, the state it was handed stands, and the trigger is
 dead-lettered. An empty state
 message is not unset: it is how a reactor clears its state. Not
@@ -1001,8 +1001,8 @@ C-1807.
 ### 10.89 `ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE`
 
 A store written before the first release, and before a breaking change. No code
-is written to read what an unreleased build wrote, so the store has to be moved
-by an export and an import, or begun afresh. It is refused when it is opened
+is written to read what an unreleased build wrote, its exports included, so only
+a new store can be begun. It is refused when it is opened
 and left as it was, and the runtime does not start. C-1194.
 
 ### 10.90 `ANGZARR_REASON_STORE_FORMAT_CHANGED`
@@ -1012,13 +1012,6 @@ Nothing is written, and the runtime stops and tells its host that it has to be
 restarted, with a release that knows the new format; so it does when the store was
 away meanwhile (C-1809). UNAVAILABLE for whoever waits: the message is sent again, and a
 restarted program takes it, or refuses to open the store. C-1810.
-
-### 10.91 `ANGZARR_REASON_EXPORT_REFUSED`
-
-A store that cannot be exported now, no export being left behind and the store
-as it was. `check` names what forbids it: `unsent-delete`, a delete that a
-handler answered with and that is not yet sent, since both stores would send
-it. FAILED_PRECONDITION: it is tried again once the delete is sent. C-1815.
 
 ### 10.92 `ANGZARR_REASON_IMPORT_REFUSED`
 

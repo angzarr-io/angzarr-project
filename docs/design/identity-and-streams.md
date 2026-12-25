@@ -240,6 +240,11 @@ sequence) lives in its client provenance's Handling; never on the
 Cover. Parent/child relationships between aggregates are carried
 in domain event payloads, not in the Cover.
 
+Editions, a what-if beside the real history, are planned. Until they are built
+none is known, so a command, a fact, a read or a subscription whose Cover names
+one is refused INVALID_ARGUMENT, naming the `edition` field, and nothing is
+recorded (C-2291). The field stays.
+
 The aggregate never contains ':' (the root-derivation separator, §3.1).
 
 The stream's root is caller-chosen (any 16 bytes), derived by

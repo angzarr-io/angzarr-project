@@ -113,8 +113,8 @@ the verdict may look it up there.
 ([event-receivers.md](event-receivers.md) §2.2; decision 14.174) is an
 ordinary trigger: handed as any event, verdicted as any, its key derived
 from its sequence. An effect for one (a record deleted outside for a
-deleted stream) is the reactor's to run; one whose code names no arm for a
-delete or an end has the generator's, which runs nothing and answers nothing.
+deleted stream) is the reactor's to run; one whose author wrote nothing for a
+delete or an end fails on it as unimplemented (GEN-ANSWER-003).
 
 ## 3. The verdict
 
@@ -294,10 +294,9 @@ state of angzarr's.
   the store's: it is on no message, and the reactor never sees it. No effect
   is undone by it (one live copy, below). A write so refused is answered by
   the store under a code of its own, never as a position that moved.
-- **Transient or durable, as the host chooses.** Durable is what follows.
-  Transient, the state is in memory and may be lost at any time, at a restart or
-  dropped for want of room: the reactor then goes on from its position with
-  none (C-1700). A reactor that must remember is durable.
+- **Always saved** (HANDLER-ENTRY-002; C-1411). It says what the reactor has done
+  outside, and nothing could make it again, so the host has no choice here. Only
+  a projector's entries may be kept in memory.
 - **Written with the position.** The coordinator writes the returned state in
   the step's one write ([event-receivers.md](event-receivers.md) §2, step 7),
   with the reactor's position past the trigger; the state that

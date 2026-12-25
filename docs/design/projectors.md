@@ -10,7 +10,9 @@ them outside. Client logic does not care about sync: the coordinator decides.
 Project is handed one event of one stream, upcast, and the projector's entry for
 that stream if it keeps one (`ProjectRequest.state`; §4). It answers its new
 entry (`ProjectResponse.state`), or what it publishes (`publish`), never both, or
-neither where it keeps a model of its own.
+neither where it keeps a model of its own. One that declares an entry and answers
+none has a bug: INTERNAL `ANGZARR_REASON_REACTOR_STATE_UNSET`, its key shared with
+reactors, and its answer is refused.
 
 ## 2. Per-stream projection: no cross-stream order
 
@@ -37,7 +39,9 @@ keeps an entry and publishes has a bug: its whole answer is refused,
   failed on. The next event, replay or lookup begins the load again (C-1711). A durable entry that no longer decodes or upcasts
   to the declared type is made again too.
 - **Storage of its own**, a database say, for a model that lists, searches or
-  joins streams. angzarr keeps no entry then, and hands none. The projector
+  joins streams. It may stand in the event store's own database or file, always as
+  tables of its own; an export leaves them out (C-2267). angzarr keeps no entry
+  then, and hands none. The projector
   saves each event's sequence in the commit that writes its rows, so an event
   handed again changes nothing.
 
@@ -62,8 +66,9 @@ done (BUS-CALL-001).
 **An alias** is one saved record: a name, and the projector it stands for. It
 counts for lookups and for callers that wait. A person moves it, with one
 management call (`AliasService.MoveAlias`, which answers what the alias stood for
-before, and makes an alias that is not there yet), having first asked on how many streams the new projector is
-behind. Aliases are for projectors only: a handler that
+before, and makes an alias that is not there yet), having first had the new
+projector caught up and been told how each stream ended
+([readiness-admin.md](readiness-admin.md) §5). Aliases are for projectors only: a handler that
 sends, under a new name, would send everything again under new ids.
 
 ## 6. Failures

@@ -1,6 +1,6 @@
 # Readiness administration
 
-**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5 and §6, the behind streams and the triggered catch-up, are decision 14.166 (the owner's rulings, 2026-12-16); who calls the service, and how, is decision 14.167 ([admin.md](admin.md)). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
+**Status:** normative (decision 14.162, the owner's ruling, 2026-12-14; amends decision 14.159); §4, the runtime's own readiness, is decision 14.164 (the owner's ruling, 2026-12-15); §5, the triggered catch-up, is decision 14.166 (the owner's rulings, 2026-12-16); who calls the service, and how, is decision 14.167 ([admin.md](admin.md)). The service is `io.angzarr.transport.distributed.v1.ReadinessAdminService`; its requests and responses are `transport/distributed/v1/readiness_admin.proto`'s, and the readiness it answers is core's `ComponentReadiness` (`io/angzarr/v1/types.proto`; [bus-interface.md](bus-interface.md) §2.3).
 
 The readiness admin answers how each component stands, beside grpc.health.v1:
 whether it is suspended, and where, and whether it is disconnected ([bus-interface.md](bus-interface.md) §2.3; rule
@@ -13,10 +13,9 @@ service lists how all components stand, and gets one, so an
 operations console reads the same answer in every runtime. It also gets
 the runtime's own readiness, `RuntimeReadiness`, the conditions of the
 process and its stores ([health.md](health.md) §3; decision 14.164), beside its
-components'. And, only when asked, it answers which streams of an event
-receiver's sources are behind its positions (§5), and catches a receiver up (§6)
-(decision 14.166): how a component stands never says that it is behind, so these
-are how a stream no new event will catch up is found and mended. Looking changes
+components'. And, only when asked, it catches an event receiver up (§5)
+(decision 14.166). Nothing says that a component is behind: a stream that no new
+event will catch up is caught up by asking for it. Looking changes
 nothing and starts nothing, however often it is done (rule MANAGE-SEE-002). Like
 every method here, they are the component's own admin RPCs, part of its admin
 surface ([admin.md](admin.md) §1): an operator calls them through the admin
@@ -46,24 +45,21 @@ gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
 ```text
   NOT_FOUND          ANGZARR_REASON_COMPONENT_NOT_FOUND
                      a component the runtime does not run
-                     (GetComponentReadiness)
+                     (GetComponentReadiness, CatchUp)
   INVALID_ARGUMENT   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
                      a page token that does not parse
                      (ListComponentReadiness)
-  NOT_FOUND          ANGZARR_REASON_COMPONENT_NOT_FOUND
-                     (ListBehindStreams, CatchUp), as above
   FAILED_PRECONDITION ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER
                      a component that receives no events: an
-                     aggregate (ListBehindStreams, CatchUp)
+                     aggregate (CatchUp)
   FAILED_PRECONDITION ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD
                      an aggregate the receiver does not read
-                     (ListBehindStreams, CatchUp)
+                     (CatchUp)
   INVALID_ARGUMENT   ANGZARR_REASON_CATCH_UP_REQUEST_INVALID
-                     a field missing or malformed (ListBehindStreams,
-                     CatchUp)
+                     a field missing or malformed (CatchUp)
   UNAVAILABLE        ANGZARR_REASON_STORE_UNAVAILABLE
                      the read service or the store did not answer
-                     (ListBehindStreams, CatchUp)
+                     (CatchUp)
 ```
 
 (io/angzarr/v1/reasons.proto; [reason-keys.md](reason-keys.md) §10.9, §10.60,
@@ -95,7 +91,8 @@ runtime hands its host "now" (bus-interface.md §2.3).
 
 There is no list of streams here: which events a handler failed on is the
 DLQ's to say, by pages ([dead-letters.md](dead-letters.md) §6), and which streams it
-is behind on, with a dead letter or without, is asked (§5).
+is behind on, no call says. The accepted cost: nobody sees that a quiet stream is
+behind but by having it caught up (§5).
 
 ## 3. No watching
 
@@ -114,44 +111,7 @@ grpc.health service `angzarr-readiness`: [health.md](health.md) §3 says which
 conditions take it down. How a component stands never appears in it: a dead letter, a
 suspension or a lost connection never drains the runtime.
 
-## 5. Behind streams: a diagnostic, when asked
-
-ListBehindStreams answers, for one event receiver (a projector, a policy, a
-reactor, by its registered name), each stream of its sources
-whose head is past the receiver's position in it, and how far (decision 14.166).
-The coordinator that keeps the receiver's positions (angzarr-embedded for every
-receiver of its application) lists each source aggregate's streams with their
-heads (`EventQueryService.ListStreams`, each a `StreamHead`;
-[queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and the marks
-that deletes leave, which that listing leaves out, compares each head with its own position, and streams a
-`BehindStream` for each stream behind: its cover, the receiver's position (unset
-where it holds none, owed from sequence 0;
-[event-receivers.md](event-receivers.md) §1), the stream's `next_sequence` and
-`behind`, the events between them. A receiver given a start time
-([event-receivers.md](event-receivers.md) §1.1) is owed none recorded before it;
-the listing reads no event, so it counts them all. A stream the receiver is
-level with is not answered. Reading any of this changes nothing: no look starts
-a catch-up (rule MANAGE-SEE-002). A purged stream is behind for a receiver not
-yet past its purge event, which is all it is owed. `behind` counts places in the
-stream, those of erased events included ([bus-interface.md](bus-interface.md)
-§7). `aggregate`, when set, names one source aggregate to compare; unset, every
-one the receiver reads.
-
-- **With a dead letter or without.** A stream whose failed event left a dead letter is
-  behind like any other. This is the only look that finds one that has none,
-  such as after a crash, of which a start warns (BUS-RUN-004).
-- **Only when asked.** It never runs at a start, a serve or a rejoin,
-  and never for readiness or a probe: a probe stays constant-cost and
-  never consults the read service.
-- **Per stream, never per event.** The listing is answered without
-  reading events, so the diagnostic's cost grows with the number of
-  streams, never with their events.
-- **A moment's answer.** Each head is the one listed; events arriving
-  meanwhile may make a stream level, or another behind, before the
-  answer ends.
-- Its HTTP path is `GET /v1/admin/readiness/{component}/behind`.
-
-## 6. Catch-up, when asked
+## 5. Catch-up, when asked
 
 The catch-up is per stream, on an event: when an event of a stream arrives for
 a receiver, the receiver first reads the stream from its position, then
@@ -166,7 +126,14 @@ it runs only when asked, never on its own.
 
 CatchUp names the receiver and a scope: one stream (`stream`, a cover of an
 aggregate it reads), or every stream behind (`behind`, of one source aggregate
-or of every one: what ListBehindStreams would answer when the call starts). Each
+or of every one). For that the coordinator that keeps the receiver's positions
+compares them, when the call starts, with the heads of each source aggregate's
+streams (`EventQueryService.ListStreams`;
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and with the
+marks that deletes leave, which that listing leaves out. Its cost grows with the
+number of streams, never with their events. It never runs by itself: not at a
+start, a serve, a rejoin or a resume. A receiver with a start time is handed
+nothing of a stream whose events are all older. Each
 stream is read from the receiver's position, from sequence 0 where it holds none
 (from the start time, where one is given), to the head read at the stream's
 start, and its events are handed in order, as an arriving event's catch-up hands
@@ -201,6 +168,8 @@ dead letter: the call fails UNAVAILABLE and what is done stays done `[proposed]`
 **While events arrive.** A stream may be caught up while events of it
 arrive for the receiver: each event is handed once, in sequence order,
 whichever of the two reached it first, and none is handed twice.
+
+**No time limit.** angzarr sets none on a catch-up, however much there is to do.
 
 **Cancelling.** A caller that cancels the call ends it after the event
 in hand: every event handed so far keeps its position, and the rest

@@ -111,7 +111,7 @@ on. The coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
 ([health.md](health.md) §3) and alerts, and stays ready; a caller and a query that
 meet such a payload are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
-aggregate, cause; decision 14.51); queued and reaction deliveries stay
+component, cause; decision 14.51); queued and reaction deliveries stay
 queued. A
 rule that fails (an error status from Upcast, or an answer whose
 keys are not exactly the requested pages' sequences, or no_sequence for a

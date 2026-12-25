@@ -35,17 +35,16 @@ version wrote a store.
   removed, a name changed) in the **stored set**.
 - **Before 1.0, one renumber per review is the exception (decision
   14.130).** `v1` is renumbered in place, once, at the end of a review, as
-  a single break crossed by a JSONL export before the upgrade and an import
-  after it (JSON carries names, which survive renumbering). No decoder
-  reads a row written under an earlier `v1` numbering: a store not
-  exported first is refused,
-  `ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE` (C-1194). The
+  a single break. Nothing crosses it: no decoder reads a store or an export
+  written under an earlier `v1` numbering. Such a store is refused and left as it
+  was, `ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE` (C-1194), such an export
+  `ANGZARR_REASON_IMPORT_REFUSED` (C-1816), and only a new store helps. The
   baseline moves with a new dated draft (§5).
 - **The stored set** is every message a store persists as a page, a
   snapshot or a reactor's kept state (a `Snapshot`;
   [snapshots.md](snapshots.md) §6), with the messages they contain: `EventPage` (`EventMeta`,
   `CommandCause`, `FactCause`, `RequestCause`, `FactOrigin`, `MetaEvent`,
-  `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters and the outbox hold whole transient
+  `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters hold whole transient
   messages of a package and are not in it.) `google.protobuf.Any` payloads are the
   aggregate's own, opaque here, and versioned by upcasting (upcasting.md).
   A new package is a **complete copy of the stored set** with the change

@@ -65,7 +65,9 @@ message Cover {
   // Edition: the NAME of the timeline the stream belongs to. Unset is the
   // main timeline; a set edition must be non-empty (a set empty string is
   // refused INVALID_ARGUMENT). Editions, a what-if beside the real history,
-  // are planned; nothing creates one now.
+  // are planned; until they are built, a command, a fact, a read or a
+  // subscription that sets one is refused INVALID_ARGUMENT, the edition being
+  // unknown, and nothing is recorded.
   optional string edition = 3;
 }
 // endregion
@@ -361,7 +363,8 @@ message HandlerResult {
 message HandlerAnswer {
   // A projector's or a reactor's entry, if it keeps one.
   google.protobuf.Any state = 1;
-  // The messages it sent, a delete among them, as it decided them, in order.
+  // The messages it sent, a delete among them, as it decided them. They have
+  // no order among them.
   repeated SentMessage sent = 2;
   // A reactor that found its act done, and did nothing outside.
   bool already_done = 3;
@@ -375,6 +378,9 @@ message SentMessage {
   // stream of the call is waited for, one to another stream is not. Empty if
   // it is not known yet, or the target recorded nothing.
   repeated EventPage recorded = 3;
+  // The refusal that the target answered in place of events, if that is known.
+  // Unset if it was not refused.
+  google.protobuf.Any refused = 4;
 }
 
 message AlreadyHandled {}
@@ -508,14 +514,11 @@ message AngzarrDeadLetter {
   int64 id = 1; // The store's number for it
   string handler = 2; // The registered name of the handler that failed
   ComponentKind handler_kind = 3;
-  oneof payload {
-    EventBook rejected_events = 4; // The event itself, with its stream
-    DeleteStreamRequest rejected_delete = 5; // A handler's delete that could not be done
-  }
+  EventBook rejected_events = 4; // The event itself, with its stream
   // How often it failed, every try counted.
-  uint32 failures = 6;
-  DeadLetterFailure first = 7;
-  DeadLetterFailure latest = 8;
+  uint32 failures = 5;
+  DeadLetterFailure first = 6;
+  DeadLetterFailure latest = 7;
 }
 
 // One failure of what a dead letter holds: when, and why, never text (decision
@@ -796,9 +799,8 @@ message UpcastRule {
 // One condition of an event handler's readiness (decisions
 // 14.159, 14.166 and 14.197; docs/design/bus-interface.md §2.3). A component
 // reports the set of those that hold, the same in every configuration; an empty
-// set is no condition. No condition says a handler is caught up: whether a
-// stream of its sources is past its position is the readiness admin's
-// ListBehindStreams, answered only when asked (decision 14.166).
+// set is no condition. No condition says a handler is caught up: an operator has
+// it caught up instead (ReadinessAdminService.CatchUp; decision 14.166).
 enum ReadinessCondition {
   READINESS_CONDITION_UNSPECIFIED = 0;
   // It is suspended, by an operator at one stream or a whole aggregate it
@@ -826,13 +828,9 @@ message ComponentReadiness {
   // The conditions that hold, each at most once, in any order; empty is no
   // condition. Never READINESS_CONDITION_UNSPECIFIED.
   repeated ReadinessCondition conditions = 3;
-  // The streams an operator suspended for it, each in its edition
-  // (decisions 14.163 and 14.180). Suspended with neither a stream nor an
-  // aggregate named, the whole handler is, which only angzarr does.
-  repeated Cover suspended_streams = 4;
-  // The aggregates an operator suspended for it whole, every stream of
-  // each (decision 14.163).
-  repeated string suspended_aggregates = 5;
+  // Each suspension of it that is in place, an operator's at one stream or
+  // a whole aggregate, or angzarr's of the whole handler, and since when.
+  repeated Suspension suspensions = 4;
 }
 
 // One condition of a runtime's own readiness, the process's rather than a
@@ -842,9 +840,8 @@ message ComponentReadiness {
 // RUNTIME_CONDITION_WRITER_WEDGED, which a restart mends, make its liveness, grpc.health service "angzarr-liveness", NOT_SERVING.
 enum RuntimeCondition {
   RUNTIME_CONDITION_UNSPECIFIED = 0;
-  // Bound, and not yet started. A start carries on with the streams its
-  // handlers left marked, and looks for no others (decisions 14.166 and
-  // 14.199).
+  // Bound, and not yet started. A start looks for nothing that a handler
+  // missed (decision 14.166).
   RUNTIME_CONDITION_STARTING = 1;
   // Its shutdown has begun.
   RUNTIME_CONDITION_STOPPING = 2;

@@ -100,7 +100,7 @@ the worst moment, when everything reconnects at once.
 
 **The consequence.** A stream whose last event was committed while nobody was
 connected waits: for its next event, or for management's backfill (an
-operator's catch-up, [readiness-admin.md](readiness-admin.md) §6). Nothing tells a subscriber on connecting
+operator's catch-up, [readiness-admin.md](readiness-admin.md) §5). Nothing tells a subscriber on connecting
 that it missed one. The system is eventually consistent, and this is the
 accepted cost.
 

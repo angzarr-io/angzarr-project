@@ -20,7 +20,6 @@ doc's; this table names them.
   ReadinessAdminService   ListComponentReadiness
                           GetComponentReadiness
                           GetRuntimeReadiness
-                          ListBehindStreams
                           CatchUp
   SuspensionAdminService  SuspendStream
                           SuspendAggregate
@@ -300,21 +299,19 @@ operations, their semantics and keys unchanged:
   `ANGZARR_REASON_SUSPENSION_NOT_FOUND`; the store not answering,
   `ANGZARR_REASON_STORE_UNAVAILABLE`.
 - **What is suspended is read in readiness.** A handler's suspensions
-  are in its `ComponentReadiness` (`suspended_streams`,
-  `suspended_aggregates`); there is no list method of its own.
+  are in its `ComponentReadiness` (`suspensions`), each with since when; there is no list method of its own.
 
 ## 5. Looking before a delete
 
 Not built now, and no call of the protos asks for it. A delete waits for
-nothing and erases what is not yet sent ([bus-interface.md](bus-interface.md)
+nothing ([bus-interface.md](bus-interface.md)
 §7), so an operator looks first: at the handlers that are behind on the stream
-and by how much, at the deletes that its events led to and that are not yet
-sent, and at its events' dead letters. Looking changes nothing and holds
+and by how much, and at its events' dead letters. Looking changes nothing and holds
 nothing: more may be recorded before the delete runs. Whether to go on is the
 operator's.
 
-Until then the handlers behind are ListBehindStreams' answer
-([readiness-admin.md](readiness-admin.md) §5), and the dead letters the DLQ's
+Until then the operator has the handlers caught up on the stream first
+([readiness-admin.md](readiness-admin.md) §5), and lists its dead letters
 ([dead-letters.md](dead-letters.md)).
 
 Nothing follows what a delete caused afterwards. Each event holds its cause

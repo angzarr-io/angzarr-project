@@ -16,10 +16,32 @@ option ruby_package = "Angzarr::Scheduler";
 // aggregate's payloads, so its own package, importing only core:
 // docs/design/scheduler.md.
 
+// The scheduler's declaration, as any aggregate's, so that a policy can name
+// what it sends to it and follow its events. RecordAlarm is not among what it
+// takes: it goes to the alarm's target.
+message SchedulerAggregate {
+  option (io.angzarr.v1.component) = {
+    component_name: "scheduler"
+    aggregate: {aggregate: "scheduler"}
+  };
+
+  message Takes {
+    ArmAlarm arm_alarm = 1;
+    CancelAlarm cancel_alarm = 2;
+    RecordAlarmDue record_alarm_due = 3;
+  }
+}
+
 // Asks for an alarm: `target` is sent RecordAlarm once `at` is reached.
 // Addressed to the scheduler's stream for `target`. Setting an alarm again
 // before it fires moves it: docs/design/scheduler.md §4.
 message ArmAlarm {
+  option (io.angzarr.v1.command) = {};
+
+  message Emits {
+    AlarmArmed alarm_armed = 1;
+  }
+
   // The stream to tell.
   io.angzarr.v1.Cover target = 1;
   // The alarm's name, unique within its target: what the target knows it by
@@ -32,6 +54,12 @@ message ArmAlarm {
 // Withdraws an alarm, so that its target is not told of it. One that is not
 // set changes nothing (docs/design/scheduler.md §4).
 message CancelAlarm {
+  option (io.angzarr.v1.command) = {};
+
+  message Emits {
+    AlarmCancelled alarm_cancelled = 1;
+  }
+
   // The stream that would be told, as ArmAlarm.target.
   io.angzarr.v1.Cover target = 1;
   // As set. Empty is its sender's error, and cancels nothing.
@@ -59,9 +87,15 @@ message AlarmFired {
   google.protobuf.Timestamp at = 3; // The time it was set for
 }
 
-// The clock's fact to the scheduler: an alarm came due. The clock may say so
-// twice, or after the alarm was moved.
+// The clock's fact to the scheduler: an alarm came due. The clock only reads
+// the list of alarms, so it may say so twice, or after the alarm was moved.
 message RecordAlarmDue {
+  option (io.angzarr.v1.fact) = {};
+
+  message Emits {
+    AlarmFired alarm_fired = 1;
+  }
+
   string alarm_id = 1;
   // The AlarmArmed that came due, by its place in the scheduler's stream: any
   // but the alarm's latest is passed over.

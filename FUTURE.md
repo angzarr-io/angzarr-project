@@ -290,7 +290,7 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **No dual write:** the store is the log. Events are published after their write commits, by a publisher
   that keeps its place in each stream and never gives up, and every handler catches up from the store.
 - **Sending:** a handler sends its commands and facts directly, before its position moves (decision 14.217);
-  none is saved for sending. A host may have the list of streams a broker has yet to be sent written through.
+  none is saved for sending.
 - **Inbox:** deduplication on arrival, by command or fact id.
 - **Read-your-writes:** a call can wait for the projections it names (`HandleSync`).
 - **Live subscriptions:** `EventStreamService.Subscribe`, what commits from the moment it is open; history is `GetEvents`.

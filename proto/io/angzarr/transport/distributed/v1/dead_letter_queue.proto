@@ -46,9 +46,7 @@ message ReplayDeadLettersRequest {
   oneof which {
     int64 id = 1; // This one
     string handler = 2; // All of this handler
-    // All of one stream: the dead letters of that stream's events, and the
-    // deletes that a handler sent because of its events. Not a delete sent to
-    // that stream.
+    // All of one stream: the dead letters of that stream's events.
     io.angzarr.v1.Cover stream = 3;
   }
 }
@@ -63,8 +61,9 @@ message ReplayedDeadLetter {
   }
 }
 
-// The event, or the delete, was handled.
+// The event was handled.
 message Handled {}
 
-// The handler is suspended there, and the resume gives it what waits.
+// The handler is suspended there. Once it is resumed, the stream's next event,
+// or another replay, gives it what waits.
 message Suspended {}

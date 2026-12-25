@@ -15,6 +15,10 @@ over.
 
 ## 2. The scheduler is an aggregate
 
+It is declared like any other (`SchedulerAggregate`, its commands and its fact
+marked), so a policy can list `ArmAlarm` and `CancelAlarm` in its sends, and a
+handler can follow its events.
+
 It keeps ONE stream for each target stream: the alarms of that target and
 nothing else, rooted compute_root("scheduler", <the target stream's text>)
 ([identity-and-streams.md](identity-and-streams.md) §3.1; the stream text
@@ -48,13 +52,23 @@ is its sender's error (SCHED-CANCEL-004).
 
 ## 5. Firing
 
+**The list.** A projector of the scheduler's keeps the alarms that are set, in
+tables of its own: `AlarmArmed` puts a row there, and `AlarmFired`,
+`AlarmCancelled`, and the end or the deletion of the scheduler's stream for that
+target take it away. Only the projector writes the list. The clock only reads it.
+The scheduler's own state drops the alarm by the same `AlarmFired`. The accepted
+cost: while the projector is behind, the clock reports an alarm that has fired
+again at each look, and nothing is recorded for it.
+
 The clock, which takes the time from its platform alone, tells the scheduler
 that an alarm is due: `RecordAlarmDue`, naming the alarm and the sequence of the
 `AlarmArmed` that came due. The clock may say it twice, or after the alarm was
 moved: a due that names any but the alarm's latest setting, or one that has
 fired or been cancelled, is passed over. Otherwise the scheduler records
 `AlarmFired`, which names the target, and a policy that follows it sends that
-target `RecordAlarm`.
+target `RecordAlarm`. A crash just after `AlarmFired` was recorded loses the
+passing on, as of any event: that target is told at the next alarm that is set or
+fires for it, or at an operator's catch-up of the policy (BUS-RUN-005).
 
 `RecordAlarm` is a fact that any aggregate may take; one that does lists it in
 its declaration's `Takes` ([component-options.md](component-options.md) §7). It

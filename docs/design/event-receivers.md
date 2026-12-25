@@ -30,6 +30,10 @@ import. One that names a stream the store does not hold is kept as it is.
 
 ### 1.1 The start time
 
+Without one, a receiver is handed the whole history. That is the rule, and what
+a projector needs. A start time is an option for the exceptions, mostly a reactor
+that must not act for old events.
+
 A host may give a receiver's coordinator a START TIME (BUS-FEED-001): one
 instant, UTC, compared with EventMeta.recorded_at
 ([identity-and-streams.md](identity-and-streams.md) §5). It is the
@@ -51,24 +55,21 @@ coordinator's, the same for every kind, local or remote
   an event whose first step failed. angzarr cannot tell the two apart, so
   it checks nothing.
 - **Nothing owed.** A stream whose events are all older owes the receiver
-  nothing: a catch-up of it hands nothing. ListBehindStreams compares heads
-  with positions and reads no event, so it still lists such a stream
-  ([readiness-admin.md](readiness-admin.md) §5).
+  nothing: a catch-up of it hands nothing.
 
-### 1.2 The unfinished list
+### 1.2 No list of waiting streams
 
-For each receiver, the saved names of the streams it still has to look at; it
-holds no event. An orderly stop writes it in one write, which also marks it
-complete, though it may be empty. A start takes that mark away before any work
-and goes on with the streams on the list from their positions, by the one
-delivery path. It looks at no other stream. A name leaves the list in the write
-that brings the receiver up to date there, or that saves a dead letter. A receiver
-fed by a broker needs no list. A start that finds no mark, though the receiver
-has a position, warns (BUS-RUN-001; C-1504, C-1539).
+Nothing lists the streams that a receiver still has to look at: not the write
+that records an event, not a stop, not a start. A stop or a crash loses the
+passing on of an event, never the event, which is in the store. The stream goes
+on at its next event, or when an operator has it caught up
+([readiness-admin.md](readiness-admin.md) §5; BUS-RUN-001, BUS-RUN-005). A
+receiver fed by a broker is brought what the broker still holds.
 
-A host may have the list kept at every write, and it is off unless the host
-says so: the write that records an event then also puts its stream's name on
-the list of each receiver that wants it, so a crash leaves none behind.
+The accepted cost: a stream that was deleted or has ended has no next event, so
+a receiver that a crash kept from hearing of it hears only when an operator asks
+(C-1548). Until then a projector's own table may show what was deleted, and
+nothing says so.
 
 ## 2. One delivery path
 
@@ -77,8 +78,8 @@ a replay), in order:
 
 ```text
   1. suspended  a suspension covers the stream: nothing is handed, and a
-                replay is refused (BUS-STUCK-004). The resume finds the
-                stream behind.
+                replay is refused (BUS-STUCK-004). After the resume the
+                stream's next event, or an operator, goes on.
   2. read       the receiver's position on the event's stream.
   3. handled    the event's sequence is below the position: already
                 handled, DROPPED (§4).
@@ -96,9 +97,7 @@ a replay), in order:
                 which takes them or not (policies.md §5): one it does not
                 take leaves the event unhandled.
   7. write      the step's one write: its position, and as the kind has
-                them a reactor's kept state and a delete that is still
-                to be sent. All of it lands, or
-                none of it.
+                it a kept state. All of it lands, or none of it.
 ```
 
 A dropped event is logged at debug and nothing else: it is no failure, no
@@ -154,11 +153,10 @@ The list is by type, whichever arm of the EventPage carries it
 What a meta-event means is business code's. A projector drops what it
 holds of a deleted stream; a policy that must tell
 another aggregate sends it a command or a fact in answer, as to any
-event. For a delete or an end that a handler's code names no
-arm for, the generator emits an arm that answers nothing, so the step
-lands with no output and the position moves past: the generator's
-default, which business code overrides by naming one, never a filter of
-the coordinator's. A meta-event carries the meta of the write that
+event. The generated interface has a function for a delete and one for an end,
+whose default fails UNIMPLEMENTED (GEN-ANSWER-003). So one that the author wrote
+nothing for leaves a dead letter and an alert, and holds that stream, until it is
+written; an author with nothing to do says so in one line. A meta-event carries the meta of the write that
 appended it. A policy, a projector and a reactor are handed a meta-event
 once, however far behind on the stream they were: of a deleted stream it is
 the one event left to hand. An aggregate that
@@ -215,7 +213,8 @@ how the delivery came:
   a replay of an     as an arriving event: a replay puts the stream back on
   event's dead letter     the bus, and gives nothing if the position has passed
                      the event.
-  a delete put back  its target knows one that it has done by its id.
+  a delete sent      its target knows one that it has done by its id.
+  again
 ```
 
 A replay is therefore in order.
@@ -230,7 +229,7 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
   before the event. Nothing else is written, and nothing tries again by
   itself.
 - **What brings the event back** is whatever has the stream looked at: its
-  next event, a replay, a catch-up or a resume. The failed event is handed
+  next event, a replay or a catch-up. The failed event is handed
   first, whole, and then the others in order. If it fails again, the same
   dead letter counts it, and the later events are not handed.
 - **The dead letter leaves the DLQ** in the write that moves the position past its

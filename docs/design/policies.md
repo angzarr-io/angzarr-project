@@ -41,11 +41,10 @@ it with a command or a fact, like any event, under its correlation: for a
 delete, its request's (decision 14.174 Q-H). If it declares that it sends
 deletes it may also answer an event with a `DeleteStreamRequest`, for any stream,
 the one it answers included ([bus-interface.md](bus-interface.md) §7.1;
-HANDLER-DELETE-002). The delete goes last: when every other
-message of the answer has been answered, it is saved in the step's one write,
-and then sent, so a crash does not lose it (C-1437). It is the only message
-that is saved for sending. A policy whose code
-names no arm for a delete or an end has the generator's, which answers nothing.
+HANDLER-DELETE-002). The delete goes last, when every other
+message of the answer has been answered, and is sent as directly as they are
+(C-1437). A policy whose author wrote nothing for a delete or an end fails on it
+as unimplemented, until it is written (GEN-ANSWER-003).
 
 ## 2. What a policy sends
 
@@ -212,13 +211,13 @@ answers it with outputs (decision 14.140).
     React's.
   - The refusal is answered in the step that sent the command (§5): the
     destination's answer is there, HandleRefusal is called there and then,
-    its outputs are sent in their turn, and nothing is written until every
+    its outputs are sent, and nothing is written until every
     message of the event is answered.
   - A fact never loops: it is never refused. A command a HandleRefusal
-    answer sends may itself be refused, and comes back the same way. Only
-    business code ends such a round. Commands answered "the target has
-    moved" are bounded too: one attempt makes at most as many rounds as the race re-run cap, and then the event leaves a
-    dead letter, like any failure; what landed is dropped by its id.
+    answer sends may itself be refused, or meet a target that has moved, and
+    comes back the same way. Only business code ends such a round: there is no
+    limit, and no dead letter for it. The accepted cost: a handler with a mistake
+    can keep its stream waiting for ever, and nothing shows it.
   - Only a refusal, and "the target has moved", reach HandleRefusal. Any
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
@@ -245,8 +244,10 @@ answers it with outputs (decision 14.140).
 A policy sends directly (BUS-ORDER-003; decisions 14.194 and 14.217). It
 chooses the aggregate and the root each message goes to, and tracks no
 delivery: the bus does that ([bus-interface.md](bus-interface.md) §5). The
-coordinator sends the messages in the order the policy gave them, each to its
-destination's coordinator, wherever that is. An event is handled when each
+coordinator sends each message to its destination's coordinator, wherever that is.
+They have no order among them: each is sent whatever becomes of the others, only
+one that failed is tried again, and what depends on something having happened
+follows the event that records it. Only a delete goes last (§1). An event is handled when each
 message the policy answered for it, HandleRefusal's included, has been
 accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
@@ -254,7 +255,7 @@ the delivery read (event-receivers.md §4). If a message is not answered after a
 few tries, the event is dead-lettered and the position stays: when the stream is next
 looked at, the event is handed again, whole.
 
-Nothing of a command or a fact is saved for sending. Only a delete is (§1).
+Nothing is saved for sending.
 
 **What a crash or a dead letter costs.** A crash
 between a delivery and the write, or a message that its target did not take, has the
@@ -322,8 +323,7 @@ component layer's rule holds for both: a request carries the books,
 read-only; a response carries only what business code decides
 ([handler-contract.md](handler-contract.md) §2).
 
-**React.** React answers the commands and facts for its destinations, in
-the order business code returned them. An empty
+**React.** React answers the commands and facts for its destinations. An empty
 answer: the policy does nothing for the event. The Cover's root is
 required for every output: the coordinator fills none in. Generated code
 fills it from the output's (root) field, or from the typed root business code

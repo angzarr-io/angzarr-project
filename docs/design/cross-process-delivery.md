@@ -73,8 +73,7 @@ streams, never a list of changes kept beside them.
   §15.6).
 - **What a crash leaves.** Events committed and not yet published are
   published with their stream's next event, or reach a handler at a catch-up
-  an operator asks for; or at the next start, where the host has the unfinished
-  list written through ([bus-interface.md](bus-interface.md) §8).
+  an operator asks for ([bus-interface.md](bus-interface.md) §8).
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 
@@ -90,14 +89,13 @@ over existing history, reads it from sequence 0, or from the start time its
 host gives ([event-receivers.md](event-receivers.md) §1 and §1.1). This is the
 one catch-up, the same in every configuration, embedded and distributed.
 
-- **A start looks for nothing** (BUS-RUN-001): it goes on with the streams the
-  last orderly stop saved, so it costs the same whatever the store holds.
+- **A start looks for nothing** (BUS-RUN-001), so it costs the same whatever the
+  store holds.
 - **What a crash leaves** is behind, with no dead letter. It is handled when an
   event of its stream arrives. On a stream never written again, a purged or an
   ended one always, it waits for an operator: the coordinator that keeps the
-  receiver's positions answers, when asked, which streams are behind and by how
-  much, and catches them up on request
-  ([readiness-admin.md](readiness-admin.md) §5 and §6).
+  receiver's positions catches them up on request
+  ([readiness-admin.md](readiness-admin.md) §5).
 - **Without gap or duplicate.** The arriving event waits while the
   stream's events below it are read and handed; anything below the
   stream's position is dropped. Positions are per (handler, stream), so

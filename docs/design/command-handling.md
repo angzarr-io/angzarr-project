@@ -225,6 +225,10 @@ delivery mode (decision 14.120):
     dead-lettered (§3).
 ```
 
+The cap is for an aggregate's own re-runs only. A handler told that its command's
+target has moved may answer with a new command as often as it likes
+([policies.md](policies.md) §4).
+
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).
 A STRICT command with an expected sequence is never re-run: a lost race goes
 back to its caller, unless its own other copy won ([pipeline.md](pipeline.md)
@@ -299,7 +303,8 @@ listed twice is waited for once. What each kind answers (C-1534):
   decided to send, and its entry, if it keeps one.
 
 Each message is answered with the events its target recorded, if they are known
-(`SentMessage.recorded`). A handler with nothing to do answers an empty result: it has heard.
+(`SentMessage.recorded`), or with the refusal it gave (`SentMessage.refused`). The
+list has no order. A handler with nothing to do answers an empty result: it has heard.
 
 The wait does not leave the stream (C-1535). A message to another stream is
 answered as decided; whether it arrives, or is refused there, the caller is

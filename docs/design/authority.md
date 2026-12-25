@@ -74,7 +74,7 @@ destination, and nothing checks how many aggregates its sends name
 | Events | the coordinator appends an answer's events, wrapped as pages, at the head it loaded | pipeline.md §4; handler-contract.md §7 |
 | Snapshots | the coordinator, by the storage policy configured per aggregate, one that is due committing in the step's one write, or left out and logged if it fails; business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
 | State cache | the coordinator, bounded by its host's byte budget | pipeline.md §4 |
-| Positions and waiting marks | the coordinator's position store, written once a handler's outputs are taken, or after a projector's answer | event-receivers.md §1 |
+| Positions | the coordinator's position store, written once a handler's outputs are taken, or after a projector's answer | event-receivers.md §1 |
 
 ## 5. Delivery, retries and dead-lettering
 
@@ -82,7 +82,6 @@ destination, and nothing checks how many aggregates its sends name
 |---|---|---|
 | Delivery | the coordinator: one delivery path for every event handler, the books it forms | event-receivers.md §2 and §2.1 |
 | Retries | the bus, a few times, as many as the host sets for the application; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
-| Whether the list of what is still to be published is written through | the host | bus-interface.md §8 |
 | Dead letters | the bus puts what failed on its DLQ and alerts, and takes it off once it is handled; an operator may have it put back; an event is never skipped | dead-letters.md |
 | Suspension | an operator | bus-interface.md §6.1 |
 
@@ -98,7 +97,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | Recognition | the coordinator, by the type's full name | identity-and-streams.md §9.2; bus-interface.md §7.1 |
-| Delivery | the coordinator hands every meta-event on the list to every event handler; the generator's default arm answers nothing | event-receivers.md §2.2 |
+| Delivery | the coordinator hands every meta-event on the list to every event handler; the generator's default fails as unimplemented until the author writes one | event-receivers.md §2.2 |
 | A terminal meta-event in an answer | the coordinator writes `StreamEnded` in the meta_event arm, refuses one not last (`ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`), and refuses every later input | identity-and-streams.md §9 |
 | A delete (`DeleteStreamRequest`) at its target | the target's coordinator runs it itself, never dispatching it to business code | bus-interface.md §7.1 |
 
@@ -107,6 +106,6 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | A purge requested | the host's call, or an event handler's output carrying a `DeleteStreamRequest` | bus-interface.md §7 and §7.1 |
-| A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream and its unsent messages in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
+| A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
 | A spent root's inputs | the coordinator refuses every one (`ANGZARR_REASON_STREAM_PURGED`) | bus-interface.md §7 |
 | Ending one stream | an operator (EndStream), or the aggregate deciding `StreamEnded`; the coordinator refuses every later input (`ANGZARR_REASON_STREAM_ENDED`) | identity-and-streams.md §9 |

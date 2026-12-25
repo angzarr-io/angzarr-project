@@ -220,7 +220,9 @@ package takes, such as the scheduler's RecordAlarm. It belongs to whoever tells
 it. Each aggregate that wants it names it in its `Takes`, like a fact of its own.
 Who declares the fact cannot know what events it leads to, so it has no `Emits`,
 and an aggregate may answer it with any event that is its own already (§4). The
-descriptor then lists every event of the aggregate for it. Its sender names the
+descriptor then lists every event of the aggregate for it. So an event that is
+recorded only after such a fact needs a fact of the aggregate's own that names it
+in its `Emits`. Its sender names the
 aggregate as well as the root, since the type names neither.
 
 Two options, not one with a kind: a command alone has a conflict mode.
@@ -231,6 +233,10 @@ An event is a message that a command or a fact names in its `Emits`. The
 aggregate folds it into its state, if it keeps one, and any number of handlers
 may follow it. None of them is named on the event, so an aggregate's files
 generate alone, and a new handler changes no file of the aggregate.
+
+A stored event whose command is gone is still read: either an upcaster turns it
+into the event that replaces it, one for one ([upcasting.md](upcasting.md)), or
+the old command stays declared.
 
 ## 10. Sends
 

@@ -1,27 +1,25 @@
 # CloudEvents publishing
 
-**Status:** normative (decision 14.108). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/cloudevents.proto` (decision 14.109). The message is `io.angzarr.transport.distributed.v1.CloudEventsResponse`, a list of the official CloudEvents Protobuf Format's `io.cloudevents.v1.CloudEvent` (vendored at `proto/io/cloudevents/v1/cloudevents.proto`).
+**Status:** normative (decision 14.108). The message is the official CloudEvents Protobuf Format's `io.cloudevents.v1.CloudEvent` (vendored at `proto/io/cloudevents/v1/cloudevents.proto`); angzarr defines none of its own.
 
-What a projector answers, in ProjectResponse.publish, to publish
-CloudEvents to the configured sinks (HTTP webhook, Kafka): the official
-CloudEvents Protobuf Format's events (decision 14.108; angzarr
-defines no CloudEvent of its own).
+A projector publishes CloudEvents to the configured sinks (HTTP webhook, Kafka)
+by answering them in `ProjectResponse.publish`, each as a message of its own.
 
 ## 1. The exact type match
 
 A projector's messages for the outside stand in `publish`, apart from its entry,
 and the coordinator hands each to the publisher that the platform supplies. One
-is read as CloudEvents only when its type_url names exactly
-the message io.angzarr.transport.distributed.v1.CloudEventsResponse: its
+is read as a CloudEvent only when its type_url names exactly
+the message io.cloudevents.v1.CloudEvent: its
 full name after the last "/", as every type URL is read
 ([identity-and-streams.md](identity-and-streams.md) §1). A message of any other
-type, a bare "CloudEventsResponse" or the same name in another package among
+type, a bare "CloudEvent" or the same name in another package among
 them, is handed over as it is, and nothing of §3 is filled in.
 
 ## 2. How many events, and what goes in them
 
 A projector may return 0 events (skip), 1 (typical) or N (fan-out, e.g.
-multi-tenant notifications). No raw domain event leaves the system: the
+multi-tenant notifications). They have no order among them. No raw domain event leaves the system: the
 projector's business code maps the events it handles to the system's own
 versioned integration-event types, and packs one in each CloudEvent's
 data. Each carries resulting state plus a version (the stream sequence it

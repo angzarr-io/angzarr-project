@@ -72,8 +72,8 @@ each under a name of its own.
   or whose serve is rejoining (§6), makes nothing "not ready". No
   status and no condition says a handler is caught up: a probe is
   constant-cost and never consults the read service, and a host that wants to
-  know runs the coordinator's diagnostic, or a triggered catch-up, itself
-  ([readiness-admin.md](readiness-admin.md) §5 and §6; decision 14.166). A
+  be sure asks for a catch-up ([readiness-admin.md](readiness-admin.md) §5;
+  decision 14.166). A
   host or console that wants one of them to page someone reads
   `ComponentReadiness`.
 
@@ -104,10 +104,8 @@ missing does not stop the start, and neither does a store whose server is away
 or whose disk is full: the runtime starts, is ready, and keeps trying. The
 accepted cost: a wrong address looks like a slow server. A store that proves
 unfit when it comes back stops the runtime (STORE-OPEN-002). Readiness waits on
-no catch-up, no resume and no unsent message: a start lists no stream. It goes
-on with the streams an orderly stop left, and warns where there was none
-(BUS-RUN-001 and -004), and with the deletes saved and not yet sent, both once
-it serves, so its cost is what was left and does not grow with the store.
+no catch-up and no resume: a start lists no stream and goes on with none
+(BUS-RUN-001), so its cost does not grow with the store.
 
 **The deployer's rules.**
 
@@ -137,9 +135,8 @@ not execute liveness or readiness probes until the startup probe succeeds"): a
 gRPC `startupProbe` on `angzarr-liveness`, its `failureThreshold` times
 `periodSeconds` above the longest work before the bind, so liveness is judged
 only once the runtime serves. A start lists no stream: a component catches a
-stream up when an event of it arrives (decision 14.166), and goes on with the
-streams an orderly stop left (bus-interface.md §16.4) after the runtime serves.
-Neither is a runtime condition, and neither is what a startup probe waits for.
+stream up when an event of it arrives (decision 14.166). That is no runtime
+condition, and not what a startup probe waits for.
 
 **Shutdown.** Readiness goes NOT_SERVING first (`RUNTIME_CONDITION_STOPPING`),
 and `""` with it, before the runtime refuses a call, so gRPC clients and proxies

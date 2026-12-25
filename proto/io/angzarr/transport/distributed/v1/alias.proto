@@ -14,8 +14,8 @@ option ruby_package = "Angzarr::Transport::Distributed";
 service AliasService {
   // Has the alias stand for the projector, for all readers at once. A projector
   // that is not known is NOT_FOUND ANGZARR_REASON_COMPONENT_NOT_FOUND, and the
-  // alias stays as it is. How far the new projector is behind is asked first:
-  // ReadinessAdminService.ListBehindStreams.
+  // alias stays as it is. The new projector is caught up first, and how that
+  // ended is told: ReadinessAdminService.CatchUp.
   rpc MoveAlias(MoveAliasRequest) returns (MoveAliasResponse);
 }
 // endregion

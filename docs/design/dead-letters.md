@@ -10,8 +10,9 @@ stops is [bus-interface.md](bus-interface.md) §6. The message is `types.proto`'
 
 ## 1. What it is, and whose
 
-A dead letter is an event that a handler failed on, or a delete that it sent
-and that could not be done. It stays on the dead letter queue (DLQ) until it is
+A dead letter is an event that a handler failed on, a delete or an end of a
+stream among them, or an event for which a message that it sent, a delete among
+them, could not be taken. It stays on the dead letter queue (DLQ) until it is
 handled, and then leaves by itself.
 
 The DLQ belongs to the bus. angzarr's own bus keeps its dead letters with the
@@ -21,14 +22,13 @@ put its messages back, and angzarr adds nothing to it
 ([distributed-transport.md](distributed-transport.md) §5).
 
 A dead letter takes no event out of its stream. What a failure stops is said by
-the position, which stays before the failed event; a delete that could not be done
-holds no stream up, since its handler is past the event by then.
+the position, which stays before the failed event.
 
 Never on the DLQ:
 
 - a client's command or fact: the client is answered a status and tries again
   (`@AGG-FAIL-001`);
-- a command or fact that a handler sent. It is sent directly, so when it fails,
+- a command, a fact or a delete that a handler sent. It is sent directly, so when it fails,
   the event that led to it is what failed, and the handler, given that event
   again, sends it again. What was recorded before is known by its id;
 - a message for a stream that is over (a command raises an alert that names it
@@ -43,9 +43,7 @@ Never on the DLQ:
   id               the store's number for it
   handler          the registered name of the handler that failed
   handler_kind     its kind
-  payload          exactly one of
-    rejected_events    the event itself, with its stream
-    rejected_delete    the DeleteStreamRequest as it was sent
+  rejected_events  the event itself, with its stream
   failures         how often it failed, every try counted
   first, latest    when it failed the first time and the latest, and why
 ```
@@ -56,8 +54,7 @@ cause and replaces the latest, and alerts again. A failure of the refusal
 callback, or of the target of a message that the handler sent, is a failure of
 the event.
 
-The stream concerned is the payload's own: the cover of the event's book, or the
-stream that the delete names.
+The stream concerned is that of the event's book.
 
 ## 3. Why
 
@@ -103,8 +100,7 @@ Never a dead letter's reason:
 
 By being handled, whichever way that came about: it was put back, the next event
 of the stream arrived and the handler was given what it had missed, or the event
-was caught up on. It leaves in the write that saves the event as handled. The
-dead letter of a delete leaves once the delete is done.
+was caught up on. It leaves in the write that saves the event as handled.
 
 When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 
@@ -128,19 +124,19 @@ The readiness admin says for each handler how it does otherwise
 ## 7. Putting back
 
 `ReplayDeadLetters` puts back one dead letter, all of one handler, or all of one
-stream: those of the stream's events, whichever handler they are of, and the
-deletes that a handler sent because of its events. The handler takes its
+stream: those of the stream's events, whichever handler they are of. The handler takes its
 ordinary way ([bus-interface.md](bus-interface.md) §16.4): it is given what it
 missed on that stream, in order, the failed event first. No other handler is given
-it. A delete is sent again as it was.
+it. angzarr sets no time limit on the call.
 
 The call answers each dead letter as it ends:
 
 ```text
-  handled          the event, or the delete, was handled; it has left the DLQ
+  handled          the event was handled; it has left the DLQ
   failed_again     and why; the same dead letter counts it
-  suspended        the handler is suspended there, and nothing was tried; the
-                   resume gives it what waits
+  suspended        the handler is suspended there, and nothing was tried; once
+                   it is resumed, the next event or another replay gives it
+                   what waits
 ```
 
 A dead letter whose handler no running component is, is not tried: it is answered

@@ -189,7 +189,7 @@ Feature: Blackjack on a deployed cluster
   Scenario: A buy-in interrupted by a restart holds and spends the money once
     Given player "Alice" is registered and has deposited 1000
     And table "Main" is open
-    When "Alice" asks for seat 0 of "Main" for 500 while the buy-in process restarts mid-flow
+    When "Alice" asks for seat 0 of "Main" for 500 while the buy-in process restarts mid-flow, and an operator then has its handlers caught up
     Then within 20 seconds "Alice" is seated at seat 0 of "Main" with a stack of 500
     And "Alice" has a bankroll of 500 with 500 available
     And the wallet holds and spends the money for that buy-in exactly once

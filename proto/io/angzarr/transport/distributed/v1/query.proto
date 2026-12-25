@@ -86,8 +86,7 @@ message ListStreamsRequest {
 message StreamHead {
   io.angzarr.v1.Cover cover = 1;
   // The sequence of its last event; an ended stream's, that of its end. A
-  // deleted stream is not listed; whether a handler was told of a delete,
-  // ReadinessAdminService.ListBehindStreams says.
+  // deleted stream is not listed.
   io.angzarr.v1.Sequence last_sequence = 2;
 }
 // endregion

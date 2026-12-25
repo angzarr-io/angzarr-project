@@ -33,10 +33,12 @@ message ProjectRequest {
 message ProjectResponse {
   // Its new entry for the stream, filled by the client library for a projector
   // that declares one; unset for one that declares none. Of any type but the
-  // registered one, ANGZARR_REASON_STATE_TYPE_MISMATCH.
+  // registered one, ANGZARR_REASON_STATE_TYPE_MISMATCH; unset from one that
+  // declares one, ANGZARR_REASON_REACTOR_STATE_UNSET.
   google.protobuf.Any state = 1;
-  // Messages for the outside, in order: the coordinator hands them to the
-  // publisher that the platform supplies (docs/design/cloudevents.md). From a
+  // Messages for the outside: the coordinator hands them to the publisher that
+  // the platform supplies. Of an io.cloudevents.v1.CloudEvent it fills in the
+  // attributes left empty (docs/design/cloudevents.md). From a
   // projector that declares an entry they are its bug
   // (ANGZARR_REASON_UNDECLARED_OUTPUT), and nothing is published.
   repeated google.protobuf.Any publish = 2;
