@@ -49,13 +49,6 @@ Type identity is a fully-qualified NAME everywhere in a descriptor (the
 state's type_name), never a type URL
 (decision 14.101).
 
-Every event handler's descriptor (a policy's, a projector's, a
-reactor's) carries per_call, copied from its declaration's
-and never unspecified: whether a call hands it one event or a book
-(decision 14.174; [component-options.md](component-options.md) §16).
-Its coordinator forms what it hands by it, and reads an unspecified one
-as one event.
-
 - **Aggregate.** The aggregate of the stream it owns is copied from its
   declaration (AggregateDecl.aggregate). Required: after the one component
   name (F8) the name no longer implies the aggregate (decision 14.101,

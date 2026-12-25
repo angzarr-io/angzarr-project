@@ -24,13 +24,10 @@ answers events or a refusal, never an output: it sends nothing
 
 Every event handler (policy, projector, reactor) is
 handed its events through one delivery path
-([event-receivers.md](event-receivers.md)), every call one book: one
-stream's EventBook of consecutive events (decision 14.118). Each declares
-how many a book may hold, one event or one or more (per_call, decision
-14.174; [component-options.md](component-options.md) §16), and the
-generator emits its handler to match. A policy's and a projector's
-business code is handed the book as its request; a reactor's after a
-verdict per event of it ([reactors.md](reactors.md)).
+([event-receivers.md](event-receivers.md)), every call one event
+(BUS-ORDER-001), carried as an EventBook that holds it alone. A policy's and a
+projector's business code is handed it as its request; a reactor's after a
+verdict on it ([reactors.md](reactors.md)).
 An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
 an outside feed's records reach angzarr through it as facts.
 

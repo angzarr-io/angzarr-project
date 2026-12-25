@@ -24,7 +24,7 @@ The coordinator checks the descriptor when the component registers: one with no 
 
 Every policy follows this pattern:
 
-1. **Receive** one source stream's events (`React`, a book of one or more events, in stream order)
+1. **Receive** one event of a source stream (`React`), in stream order
 2. **Extract** the data needed for the destination's inputs
 3. **Return** outputs: each a Cover naming the destination root, a payload in the arm its destination declares, and the event that caused it
 

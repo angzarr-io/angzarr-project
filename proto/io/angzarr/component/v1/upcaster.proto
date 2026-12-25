@@ -16,7 +16,7 @@ option ruby_package = "Angzarr::Component";
 // docs/design/upcasting.md.
 service UpcasterService {
   // Bring payloads to their current shape, keyed by sequence or
-  // no_sequence, splitting a page into parts where a rule says so. Handed
+  // no_sequence, one for one. Handed
   // only payloads whose type one of its described rules takes, and
   // answering only types those rules produce (docs/design/upcasting.md §8).
   rpc Upcast(UpcastRequest) returns (UpcastResponse);
@@ -43,7 +43,7 @@ message UpcastPages {
 }
 
 // What an upcaster answers: each payload in its current shape, keyed, never
-// by position. The keying rule and splits: docs/design/upcasting.md §6, §7.
+// by position. The keying rule, and one for one: docs/design/upcasting.md §6, §7.
 message UpcastResponse {
   repeated Upcasted pages = 1;
 }
@@ -51,8 +51,7 @@ message UpcastResponse {
 // One upcast payload, keyed.
 message Upcasted {
   oneof key {
-    // The requested page's sequence, with the part when the upcast split
-    // it into several.
+    // The requested page's sequence.
     io.angzarr.v1.Sequence sequence = 1;
     // A lone command or fact payload, which has no stream sequence.
     NoSequence no_sequence = 2;

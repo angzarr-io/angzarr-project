@@ -29,8 +29,7 @@ service ReactorService {
   // docs/design/reactors.md §3.
   rpc Verdict(VerdictRequest) returns (VerdictResponse);
 
-  // Run the effect for one trigger, a book of one event or more as the
-  // reactor declares (ReactorDecl.per_call), answering the commands and
+  // Run the effect for one trigger, a book of one event, answering the commands and
   // facts it feeds back, each naming its cause in the book. Called only
   // with the events a verdict DELIVERs. docs/design/reactors.md §2 and §4.
   rpc React(ReactorTrigger) returns (ReactorResponse);
@@ -42,16 +41,14 @@ service ReactorService {
   rpc HandleRefusal(ReactorRefusal) returns (HandleRefusalResponse);
 }
 
-// One trigger as a reactor is handed it: a book of consecutive events of
-// the source stream, one event or one or more as it declares
-// (ReactorDecl.per_call; decision 14.174), each whole (every part of it
-// when an upcast split it), and each event's stable key, which the effect
+// One trigger as a reactor is handed it: a book that holds one
+// event of the source stream, and the event's stable key, which the effect
 // may pass to an outside system as its idempotency key.
 // docs/design/reactors.md §2.
 message ReactorTrigger {
   io.angzarr.v1.EventBook trigger = 1;
   // One per event of the book, in its order: UUIDv5 of (the event's
-  // stream, sequence and part, the reactor's name),
+  // stream, sequence, the reactor's name),
   // docs/design/identity-and-streams.md §3.2's name with no index
   // netstring. The same for every delivery of the event to this reactor,
   // however it is grouped.

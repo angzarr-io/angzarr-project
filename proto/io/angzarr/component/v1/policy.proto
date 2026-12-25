@@ -27,9 +27,8 @@ service PolicyService {
   rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
 
-// What React is handed: one stream's book of consecutive events, upcast:
-// one event, or one or more, as the policy declares (PolicyDecl.per_call;
-// decision 14.174; docs/design/event-receivers.md §2.1).
+// What React is handed: one stream's book, holding one event, upcast
+// (docs/design/event-receivers.md §2.1).
 message ReactRequest {
   io.angzarr.v1.EventBook events = 1;
 }
@@ -61,10 +60,12 @@ message Output {
   // root). Its edition and aggregate are the coordinator's: it stamps the
   // trigger's edition, and the aggregate the payload type's declaration
   // names whenever its process has one, replacing whatever is set here.
-  // Where it has none (a delete, an io.angzarr.v1.DeleteStreamRequest in the
-  // command arm, docs/design/bus-interface.md §7.1; a type of an aggregate
+  // Where it has none (a type of an aggregate
   // another process holds) this aggregate is used, and the coordinator that
-  // receives the output accepts or refuses it (decision 14.187).
+  // receives the output accepts or refuses it (decision 14.187). A delete (an
+  // io.angzarr.v1.DeleteStreamRequest in the command arm) goes to the stream
+  // that the request names; a cover that is set and names another is the
+  // handler's error (docs/design/bus-interface.md §7.1).
   io.angzarr.v1.Cover cover = 5;
   oneof body {
     google.protobuf.Any command = 2;
@@ -78,8 +79,7 @@ message Output {
   io.angzarr.v1.Sequence cause = 4;
   // Optional, beside a command: the destination stream's next_sequence as
   // far as the handler has seen, set where it reacts to that same stream's
-  // events, as the sequence of the last event it was handed + 1 (one past a
-  // split event is the next sequence; never a sub). Never computed or
+  // events, as the sequence of the last event it was handed + 1. Never computed or
   // guessed. Unset: the command is decided at the head. Set to 0: the
   // stream is expected to be empty. The coordinator copies it to
   // CommandPage.expected_sequence. Beside a fact it is malformed output,

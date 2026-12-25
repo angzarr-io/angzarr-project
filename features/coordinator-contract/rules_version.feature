@@ -12,31 +12,8 @@ Feature: Rules version - recording who decided, and choosing snapshots
   # Queries
   # ===========================================================================
 
-  @snapshot_selection @query
-  @C-0554
-  Scenario Outline: A query returns a snapshot only if it passes the registered component's rule
-    Given order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "<snapshot version>"
-    And order "order-1" has events at sequences 0 to 7
-    When a client queries the events of order "order-1"
-    Then the result <carries>
-
-    Examples:
-      | snapshot version | carries                                             |
-      | 1.4.0            | carries the snapshot at sequence 5 and events 6 to 7 |
-      | 1.5.0            | carries no snapshot and events 0 to 7                |
-
-  @snapshot_selection @query
-  @C-0555
-  Scenario Outline: A query as of a point in history applies the same rule
-    Given order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "<snapshot version>"
-    And order "order-1" has events at sequences 0 to 9
-    When a client queries order "order-1" as of sequence 7
-    Then the result <carries>
-
-    Examples:
-      | snapshot version | carries                                             |
-      | 1.4.9            | carries the snapshot at sequence 5 and events 6 to 7 |
-      | 2.0.0            | carries no snapshot and events 0 to 7                |
+  # C-0554 and C-0555 (a query's result carrying a snapshot of an older version)
+  # are retired: a snapshot of any other version is not used (AGG-STATE-002).
 
   @snapshot_selection @query
   @C-0556

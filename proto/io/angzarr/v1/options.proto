@@ -48,7 +48,8 @@ message AggregateDecl {
   // (decision 14.170). docs/design/component-options.md §1 and §3.
   string state = 2;
   // The fully-qualified names of the facts of others that it takes: facts
-  // that any aggregate may take, whose own declaration names no component.
+  // that any aggregate may take, whose own declaration names no component. It
+  // may answer one with any event of its own.
   repeated string takes = 3;
 }
 
@@ -62,9 +63,6 @@ message PolicyDecl {
   // any aggregate, and io.angzarr.v1.DeleteStreamRequest if it has streams
   // deleted. docs/design/component-options.md §10.
   repeated string sends = 2;
-  // What a call hands it: one event or a book (decision 14.174).
-  // docs/design/component-options.md §16.
-  CallShape per_call = 3;
 }
 
 // A projector's declaration. Its sources are derived from the events it
@@ -77,9 +75,6 @@ message ProjectorDecl {
   // it (ProjectorService.Positions) wherever it needs one; unset, angzarr
   // tracks it (decision 14.172; docs/design/projectors.md §7).
   bool keeps_position = 1;
-  // What a call hands it: one event or a book (decision 14.174).
-  // docs/design/component-options.md §16.
-  CallShape per_call = 2;
 }
 
 // A reactor's declaration (decision 14.173). Its sources are derived from
@@ -96,34 +91,12 @@ message ReactorDecl {
   // Unset, the default, it answers ReactorService.Verdict before every
   // effect. docs/design/reactors.md §3.
   bool idempotent = 2;
-  // What a call hands it: one event or a book, a verdict per event of it
-  // (decision 14.174). docs/design/component-options.md §16.
-  CallShape per_call = 3;
   // The fully-qualified name of its kept state message, in any package, as
   // AggregateDecl.state: handed to it with every call and returned with
   // React's and HandleRefusal's answers, one per source stream, stored as
   // a snapshot beside its position on that stream (decision 14.181).
   // Unset: it keeps no state. docs/design/reactors.md §6.
-  string state = 4;
-}
-
-// What one call hands an event handler (a policy, a projector, a
-// reactor; decision 14.174): always a book of consecutive
-// events of one source stream, holding one event or one or more. Declared
-// on the kind's arm, copied into its descriptor; every coordinator honours
-// it the same way. docs/design/component-options.md §16;
-// docs/design/event-receivers.md §2.1.
-enum CallShape {
-  // Unset: one event. The generator never writes it into a descriptor; a
-  // coordinator reads it as CALL_SHAPE_EVENT.
-  CALL_SHAPE_UNSPECIFIED = 0;
-  // Every book it is handed holds one event (every part of it when an
-  // upcast split it); its generated handler takes one event.
-  CALL_SHAPE_EVENT = 1;
-  // A book holds one or more events, the consecutive events available,
-  // with no bound; its generated handler takes the book, and business code
-  // names each cause.
-  CALL_SHAPE_BOOK = 2;
+  string state = 3;
 }
 
 // An ingester's declaration (decision 14.173; on hold, not normative). It names no events: an
@@ -176,7 +149,9 @@ message FactOptions {
   // each one that does lists it in its AggregateDecl.takes.
   string component = 1;
   // Fully-qualified event type(s) this fact records, as
-  // CommandOptions.emits: empty means it records no events.
+  // CommandOptions.emits: empty means it records no events. A fact that any
+  // aggregate may take leaves it empty: each may answer it with any event of
+  // its own.
   repeated string emits = 2;
 }
 

@@ -83,18 +83,10 @@ message Cover {
 // region sequence
 // An event's position in its stream, and the one type of every event
 // sequence on the wire: pages, EventRefs, expected sequences, positions and
-// query bounds. An upcast may split one stored event into parts: each part
-// is (sequence, sub), a stored event and the first part of a split being
-// sub 0, and only part (n, 0) of a split carries sub_count, the number of
-// parts. An unsplit event has sub 0 and no sub_count, so it costs nothing
-// on the wire. A position counts plain sequences: it passes n only when
-// every part of n is handled. docs/design/upcasting.md §7.
+// query bounds. A sequence names one event: an upcaster gives exactly one for
+// each (docs/design/upcasting.md §7).
 message Sequence {
   uint64 sequence = 1;
-  uint32 sub = 2;
-  // Set only on part (n, 0) of a split: how many parts n has. Absent: not
-  // split.
-  optional uint32 sub_count = 3;
 }
 // endregion
 
@@ -115,8 +107,7 @@ message EventPage {
   }
   EventMeta meta = 2; // Provenance: which command, why, when recorded, under which rules (see EventMeta)
   // The event's position in its stream (aggregate, edition, root), assigned
-  // by the framework when the event is persisted, with its part when an
-  // upcast split it. With the stream, the event's identity (EventRef).
+  // by the framework when the event is persisted. With the stream, the event's identity (EventRef).
   Sequence sequence = 3;
 }
 // endregion
@@ -424,7 +415,7 @@ message CommandPage {
   UUID correlation_id = 5;
   // A produced command's expected sequence, optional: what its handler set
   // on the Output, copied by the handler's coordinator. Unset: decided at
-  // the head. Set to 0: the stream is expected to be empty. Never a sub.
+  // the head. Set to 0: the stream is expected to be empty.
   // Judged as a client's is, by the command's conflict mode; one the
   // coordinator refuses is answered
   // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH in every mode, and comes back
@@ -667,7 +658,8 @@ message CommandDescriptor {
 // One fact of an aggregate.
 message FactDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
-  // Its emits, as CommandDescriptor.emits.
+  // Its emits, as CommandDescriptor.emits. For a fact that any aggregate may
+  // take (AggregateDecl.takes): every event of this aggregate.
   repeated string emits = 2;
   // Its (root) field, as CommandDescriptor.root.
   RootField root = 3;
@@ -714,9 +706,6 @@ message PolicyDescriptor {
   // sends (decision 14.126); any other output is
   // ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 3;
-  // Copied from its declaration (PolicyDecl.per_call), never unspecified
-  // (decision 14.174; docs/design/component-options.md §16).
-  CallShape per_call = 4;
 }
 
 // A projector's descriptor: its sources.
@@ -729,9 +718,6 @@ message ProjectorDescriptor {
   // (ProjectorDecl.keeps_position): set, the coordinator keeps no position
   // for it and asks it (decision 14.172; docs/design/projectors.md §7).
   bool keeps_position = 2;
-  // Copied from its declaration (ProjectorDecl.per_call), never
-  // unspecified (decision 14.174; docs/design/component-options.md §16).
-  CallShape per_call = 4;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -749,12 +735,9 @@ message ReactorDescriptor {
   // DELIVER in ReactorService.Verdict's place and never calls it
   // (docs/design/reactors.md §3).
   bool idempotent = 3;
-  // Copied from its declaration (ReactorDecl.per_call), never unspecified
-  // (decision 14.174; docs/design/component-options.md §16).
-  CallShape per_call = 4;
   // Its kept state's type, as AggregateDescriptor.state; absent for one
   // that keeps none (ReactorDecl.state; decision 14.181).
-  StateDescriptor state = 5;
+  StateDescriptor state = 4;
 }
 
 // An ingester's descriptor: what it records (decision 14.173, on hold;

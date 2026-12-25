@@ -78,14 +78,12 @@ that may not have it, and there is no per-kind validity table.
 ```text
   aggregate        its aggregate: the stream it OWNS (writes its events to);
                    its state; the facts of others that it takes (takes, §7)
-  policy           what it sends, of any aggregate; what a call hands it
-                   (per_call, §16)
+  policy           what it sends, of any aggregate
   projector        whether it keeps its own
-                   position (keeps_position, decision 14.172); what a
-                   call hands it (per_call, §16)
+                   position (keeps_position, decision 14.172)
   reactor          what it sends, to any aggregate; whether every effect
                    it runs is idempotent (idempotent, decision 14.173;
-                   reactors.md §3); what a call hands it (per_call, §16);
+                   reactors.md §3);
                    its kept state, if any (state, decision 14.181;
                    reactors.md §6)
   ingester         the facts it records, to any aggregate (decision
@@ -289,7 +287,9 @@ declaration, and generates a handler for it as for a fact of its own:
   };
 ```
 
-Its descriptor lists the fact with its own. A sender names the aggregate as well
+Its descriptor lists the fact with its own. It may answer the fact with any event
+of its own: who declares the fact cannot know them, so `emits` stays empty there,
+and the descriptor lists every event of the aggregate. A sender names the aggregate as well
 as the root, since the type names neither.
 
 Why its own option, not one message with a kind (a oneof of
@@ -629,39 +629,8 @@ whoever sent it: INVALID_ARGUMENT ANGZARR_REASON_NOT_ITS_STREAM
 
 ## 16. What a call hands an event handler
 
-Every event handler (a policy, a projector, a reactor) declares, on its kind's arm, what one call hands it
-(`per_call`, of the enum `CallShape`; decision 14.174). Every call hands
-it a BOOK, consecutive events of one source stream whose types it
-names, and every meta-event on the list (event-receivers.md §2.2), in
-stream order, upcast; the declaration says how many
-a book may hold:
-
-```text
-  CALL_SHAPE_EVENT  one: every book it is handed holds one event. The
-                    default: per_call unset is one event.
-  CALL_SHAPE_BOOK   one or more: the consecutive events available,
-                    with no bound; business code relies on no grouping.
-```
-
-```text
-  option (io.angzarr.v1.component) = {
-    component_name: "projector-order-totals"
-    projector: { per_call: CALL_SHAPE_BOOK } };
-```
-
-The generator copies the resolved value into the kind's descriptor
-(`per_call`, never unspecified; [component-descriptors.md](component-descriptors.md)
-§3) and emits the handler to match. For one event, a handler taking one
-typed event: the generated adapter unwraps the book of one and fills
-every cause the answer names (each output's) with that event. For a book, a handler taking the
-typed book, business code naming each cause by its sequence in the book.
-Every client library carries both adapters for every kind.
-
-The request carries a book under both, a book of one being the one-event
-case: the descriptor, not the wire, says the shape, so changing the
-declaration changes no message. Every coordinator honours it the same
-way: the book is the unit of a step, delivered, checked, written,
-retried and lettered whole ([event-receivers.md](event-receivers.md)
-§2.1). A reactor's verdict is
-one per event of its book ([reactors.md](reactors.md) §3). An aggregate
-and an ingester are handed no events and declare no `per_call`.
+Every call hands an event handler (a policy, a projector, a reactor) one event
+(BUS-ORDER-001; [event-receivers.md](event-receivers.md) §2.1), and nothing
+declares otherwise. The request carries it as a book of one, whose pages stay
+repeated on the wire. The generated handler takes one typed event, and the
+generated adapter names that event as the cause of every output.

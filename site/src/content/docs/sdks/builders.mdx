@@ -131,23 +131,6 @@ events = client.query("orders", root_id) \
 </TabItem>
 </Tabs>
 
-### Query by Correlation ID
-
-Fetch events across aggregates that share a correlation ID (workflow tracking):
-
-<Tabs>
-<TabItem label="Python">
-
-```python
-# Query by correlation ID
-events = client.query_domain("orders") \
-    .by_correlation_id("corr-456") \
-    .get_event_book()
-```
-
-</TabItem>
-</Tabs>
-
 ---
 
 ## Builder Methods Reference
@@ -166,7 +149,6 @@ events = client.query_domain("orders") \
 
 | Method | Description |
 |--------|-------------|
-| `by_correlation_id(id)` | Query by correlation ID across aggregates |
 | `range(lower)` | Events from sequence `lower` onwards |
 | `range_to(lower, upper)` | Events in sequence range |
 | `as_of_sequence(seq)` | Temporal query at sequence |

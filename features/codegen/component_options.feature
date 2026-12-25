@@ -622,7 +622,7 @@ Feature: Component declarations - lint warnings and errors
     And a policy whose sends lists it
     When the handler interfaces are generated
     Then the policy's reaction names an aggregate and a root of it for each RecordAlarm that it sends
-    And one sent for a stream of "order" and one sent for a stream of "payment" are each recorded there
+    And one sent for a stream of "order" and one sent for a stream of "payment" are each recorded there, by whichever of its own events the aggregate answers it with
     And one sent for a stream of "inventory" is recorded nowhere: an alert names it, no dead letter is kept, and the event that led to it counts as handled
 
   @root_field

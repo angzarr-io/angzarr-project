@@ -125,8 +125,4 @@ Feature: QueryBuilder - Fluent Query Construction
     When I call client.query("orders", root)
     Then I should receive a QueryBuilder for that aggregate and root
 
-  @C-0401
-  Scenario: Client provides query_domain shortcut
-    Given a QueryClient implementation
-    When I call client.query_domain("orders")
-    Then I should receive a QueryBuilder with no root set
+  # C-0401 (a query builder with no root) is retired: a query names one stream.

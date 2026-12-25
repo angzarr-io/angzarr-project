@@ -491,12 +491,6 @@ A command's handler answered refused with a refusal (`refusal_type`) that the co
 
 An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), a delete (`io.angzarr.v1.DeleteStreamRequest`) included: a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
-### 10.23 `ANGZARR_REASON_SPLIT_INCOMPLETE`
-
-Answered by nothing: an upcaster gives one event for one
-([upcasting.md](upcasting.md) §7), so no book can lack a part. The key goes
-with the next change of the wire.
-
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
 A command whose expected sequence (`expected`) is not the stream's head

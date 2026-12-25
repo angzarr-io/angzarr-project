@@ -617,8 +617,9 @@ does, as it does any message it sends. A projector sends nothing. "Delete" here
 is what §7 calls a purge.
 
 - **The carrier** is an ordinary Output: the `command` arm holds an `Any` of
-  `io.angzarr.v1.DeleteStreamRequest`, which the handler lists in its sends. No
-  aggregate declares that type, so the Cover names the target's aggregate as well as its root. Its
+  `io.angzarr.v1.DeleteStreamRequest`, which the handler lists in its sends. The
+  stream deleted is the one that the request names. The Output's own Cover may be
+  unset; one that names another stream is the handler's error (C-0992). Its
   command_id is the reaction id
   ([identity-and-streams.md](identity-and-streams.md) §3.2), its cause the
   trigger, its correlation the trigger's. Command, not fact, because the sender
@@ -898,13 +899,8 @@ distributed-transport.md, policies.md, queries-and-subscriptions.md) is the refe
 behaviour. The trait and the conformance suite (§13) are written to it:
 every check holds of both. Where angzarr-embedded's `Bus` differs today:
 
-1. **What says there is an event**: the store's own commits in process, the
-   transport distributed (§4). Necessary: it is the transport.
-2. **What a call hands.** Every event handler declares one event or a
-   book per call (per_call, decision 14.174; event-receivers.md §2.1),
-   honoured by every coordinator. angzarr-embedded's bus may hand books of
-   one to a handler declaring a book: a book of one is a book, so a
-   handler written for either runtime is correct on both.
+- **What says there is an event**: the store's own commits in process, the
+  transport distributed (§4). Necessary: it is the transport.
 
 Both compose the same bus and send directly (§5, §8).
 
