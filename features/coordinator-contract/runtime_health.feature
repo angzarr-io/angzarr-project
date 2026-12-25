@@ -11,7 +11,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   components'. See
   docs/design/health.md.
 
-  @parked
   @C-1185
   Scenario: A runtime not yet started is alive but not ready
     Given a runtime that has bound its listener and has not yet started
@@ -28,7 +27,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports no condition
 
-  @parked
   @C-2294
   Scenario Outline: A store in trouble never makes the runtime unready
     Given a started runtime whose store <trouble>

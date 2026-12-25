@@ -191,7 +191,8 @@ message DeleteStreamRequest {
   // message's id here.
   UUID request_id = 4;
   // The correlation of what follows from the delete. Unset: the request's id is
-  // one. Unset in an event handler's delete, whose message has one.
+  // one. An event handler leaves it unset: its coordinator puts the message's
+  // correlation here, which is its trigger's, so what follows keeps it.
   UUID correlation_id = 5;
 }
 // endregion

@@ -623,8 +623,9 @@ is what §7 calls a purge.
   command_id, and finds a spent root done, writing nothing. The StreamDeleted it
   leaves holds the input's meta, and so names its cause. The host's own call
   deletes in the same way. To a target in another process the sender's coordinator
-  makes that same call, with the message's id as the `request_id`; that the delete
-  then names the event as its cause is not built.
+  makes that same call, with the message's id as the `request_id` and the message's
+  correlation as the `correlation_id`, so what follows keeps the trigger's. That
+  the delete then names the event as its cause is not built.
 - **In a build that cannot delete** the sender's coordinator holds it back, logs
   it under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
 - **Costs, accepted.** Business code can destroy history. The target deletes for
