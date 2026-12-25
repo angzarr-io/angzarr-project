@@ -62,9 +62,8 @@ message Output {
   // receives the output accepts or refuses it (decision 14.187). A delete (an
   // io.angzarr.v1.DeleteStreamRequest in the command arm) goes to the stream
   // that the request names; a cover that is set and names another is the
-  // handler's error, and so is a delete that states a sequence, here or in the
-  // request, or names handlers to wait for (docs/design/bus-interface.md
-  // §7.1).
+  // handler's error, and so is a delete whose request states a sequence or
+  // names handlers to wait for (docs/design/bus-interface.md §7.1).
   io.angzarr.v1.Cover cover = 1;
   oneof body {
     google.protobuf.Any command = 2;

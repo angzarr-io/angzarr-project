@@ -130,65 +130,61 @@ Feature: Concurrency - a repeated message, and one that others overtook
   Scenario Outline: A command that states the stream's next sequence is decided, whatever happens on other streams
     Given <stream>, and a command whose type is declared <mode>
     And another order records an event while the command is being decided
-    When <sender> sends it that command, stating sequence <next>
+    When a client sends it that command, stating sequence <next>
     Then business logic decides once, with nothing the sender had not seen
     And the command's event is recorded at sequence <next>
 
     Examples:
-      | sender    | mode              | stream                                                                            | next |
-      | a client  | STRICT            | order "order-1"                                                                   | 3    |
-      | a client  | AGGREGATE_HANDLES | order "order-1"                                                                   | 3    |
-      | a client  | COMMUTATIVE       | order "order-1"                                                                   | 3    |
-      | a reactor | STRICT            | order "order-1"                                                                   | 3    |
-      | a client  | STRICT            | a new order, with no events                                                       | 0    |
-      | a client  | STRICT            | an order with a snapshot at sequence 50, and events at sequences 51 and 52        | 53   |
+      | mode              | stream                                                                            | next |
+      | STRICT            | order "order-1"                                                                   | 3    |
+      | AGGREGATE_HANDLES | order "order-1"                                                                   | 3    |
+      | COMMUTATIVE       | order "order-1"                                                                   | 3    |
+      | STRICT            | a new order, with no events                                                       | 0    |
+      | STRICT            | an order with a snapshot at sequence 50, and events at sequences 51 and 52        | 53   |
 
   @expected_sequence
   @C-1008
   Scenario Outline: A command that states another sequence is answered a sequence error, and can be decided again
     Given AddItem's type declares <mode>
-    When <sender> sends an AddItem command that states sequence <stated> to <stream>, and <meanwhile>
+    When a client sends an AddItem command that states sequence <stated> to <stream>, and <meanwhile>
     Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "<stated>" and actual "<actual>"
     And business logic was asked <times>, and nothing of the command is recorded
     And the same command, stating sequence <actual>, is then decided
 
     Examples:
-      | sender    | mode              | stated | stream                      | meanwhile                                                       | actual | times  |
-      | a client  | no conflict mode  | 1      | order "order-1"             | nothing else happens                                            | 3      | never  |
-      | a client  | no conflict mode  | 2      | order "order-1"             | nothing else happens                                            | 3      | never  |
-      | a client  | no conflict mode  | 4      | order "order-1"             | nothing else happens                                            | 3      | never  |
-      | a client  | AGGREGATE_HANDLES | 5      | order "order-1"             | nothing else happens                                            | 3      | never  |
-      | a client  | COMMUTATIVE       | 5      | order "order-1"             | nothing else happens                                            | 3      | never  |
-      | a client  | no conflict mode  | 5      | a new order, with no events | nothing else happens                                            | 0      | never  |
-      | a client  | no conflict mode  | 3      | order "order-1"             | another write comes first, at sequence 3, while it is decided   | 4      | once   |
-      | a reactor | STRICT            | 1      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | mode              | stated | stream                      | meanwhile                                                       | actual | times  |
+      | no conflict mode  | 1      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | no conflict mode  | 2      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | no conflict mode  | 4      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | AGGREGATE_HANDLES | 5      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | COMMUTATIVE       | 5      | order "order-1"             | nothing else happens                                            | 3      | never  |
+      | no conflict mode  | 5      | a new order, with no events | nothing else happens                                            | 0      | never  |
+      | no conflict mode  | 3      | order "order-1"             | another write comes first, at sequence 3, while it is decided   | 4      | once   |
 
   @expected_sequence
   @C-1013
   Scenario Outline: An outdated AGGREGATE_HANDLES command is decided with what its sender had not seen
     Given AddItem's type is declared AGGREGATE_HANDLES, and business logic adds the item whatever came between
-    When <sender> sends order "order-1" an AddItem command that states sequence <stated>, and <meanwhile>
+    When a client sends order "order-1" an AddItem command that states sequence <stated>, and <meanwhile>
     Then business logic last decides on the state after sequence <last>, and is told that the sender had not seen <unseen>
     And one ItemAdded event of the command is recorded, right after that
 
     Examples:
-      | sender    | stated | meanwhile                                                                       | last | unseen                                                         |
-      | a client  | 1      | nothing else happens                                                            | 2    | the ItemAdded at sequence 1 and the OrderNoteAdded at sequence 2 |
-      | a reactor | 1      | nothing else happens                                                            | 2    | the ItemAdded at sequence 1 and the OrderNoteAdded at sequence 2 |
-      | a client  | 2      | another write comes first, a DiscountApplied at sequence 3, while it is decided | 3    | the OrderNoteAdded at sequence 2 and the DiscountApplied at sequence 3 |
+      | stated | meanwhile                                                                       | last | unseen                                                         |
+      | 1      | nothing else happens                                                            | 2    | the ItemAdded at sequence 1 and the OrderNoteAdded at sequence 2 |
+      | 2      | another write comes first, a DiscountApplied at sequence 3, while it is decided | 3    | the OrderNoteAdded at sequence 2 and the DiscountApplied at sequence 3 |
 
   @expected_sequence
   @C-1016
   Scenario Outline: An outdated COMMUTATIVE command that conflicts with nothing since is recorded
     Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with OrderNoteAdded
-    When <sender> sends order "order-1" an AddItem command that states sequence <stated>, though <unseen> is there
+    When a client sends order "order-1" an AddItem command that states sequence <stated>, though <unseen> is there
     Then business logic decides once, on the state after sequence <stated>
     And the command is accepted, its ItemAdded event recorded right after that
 
     Examples:
-      | sender    | stated | unseen            |
-      | a client  | 2      | an OrderNoteAdded |
-      | a reactor | 2      | an OrderNoteAdded |
+      | stated | unseen            |
+      | 2      | an OrderNoteAdded |
 
   @expected_sequence
   @C-2259
@@ -202,15 +198,14 @@ Feature: Concurrency - a repeated message, and one that others overtook
   @C-1017
   Scenario Outline: An outdated COMMUTATIVE command that conflicts with one change since is a sequence error
     Given AddItem's type is declared COMMUTATIVE, and ItemAdded is declared to commute with OrderNoteAdded and nothing else
-    When <sender> sends order "order-1" an AddItem command that states sequence <stated>, and <meanwhile>
+    When a client sends order "order-1" an AddItem command that states sequence <stated>, and <meanwhile>
     Then the call fails ABORTED with reason ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH, expected "<stated>" and actual "<actual>"
     And nothing of the command is recorded
 
     Examples:
-      | sender    | stated | meanwhile                                                                       | actual |
-      | a client  | 1      | nothing else happens, an ItemAdded being there at sequence 1                    | 3      |
-      | a reactor | 1      | nothing else happens, an ItemAdded being there at sequence 1                    | 3      |
-      | a client  | 2      | another write comes first, an OrderCancelled at sequence 3, while it is decided | 4      |
+      | stated | meanwhile                                                                       | actual |
+      | 1      | nothing else happens, an ItemAdded being there at sequence 1                    | 3      |
+      | 2      | another write comes first, an OrderCancelled at sequence 3, while it is decided | 4      |
 
   @AGG-SEQ-002
   Rule: A command that states no sequence, and every fact, is decided on the stream as it is, and again if another write came first
