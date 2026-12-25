@@ -181,7 +181,8 @@ The rows, in full:
   output, and its trigger is dead-lettered.
 - **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
   callback, decision 14.151.
-- **After the dead letter** nothing tries by itself. The handler is given no later
+- **After the dead letter** nothing tries by itself but a broker, which is asked to
+  bring the event again (BUS-FEED-003). The handler is given no later
   event of that stream before the failed one; its other streams go on. The
   stream's next event, a replay or a catch-up has the failed event given first
   (BUS-STUCK-001 and -002).
@@ -190,9 +191,8 @@ The rows, in full:
 - **A payload that does not decode**: never retried by itself, and
   dead-lettered at once, DATA_LOSS ANGZARR_REASON_PAYLOAD_UNDECODABLE. See
   [dead-letters.md](dead-letters.md) §1 (decision 14.160).
-- **What a dead letter leaves visible**: it is on the DLQ until it is handled, and
-  counted by the two measures of its handler ([dead-letters.md](dead-letters.md)
-  §8). An aggregate has none. Health stays SERVING.
+- **What a dead letter leaves visible**: it is on the DLQ until it is handled
+  ([dead-letters.md](dead-letters.md) §5). An aggregate has none. Health stays SERVING.
 
 Every dead letter is its payload and why it failed, the first time and the latest,
 a reason or a transport's own why ([dead-letters.md](dead-letters.md) §2 and §3). Nothing

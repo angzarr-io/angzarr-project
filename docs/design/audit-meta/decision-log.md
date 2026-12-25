@@ -12199,3 +12199,59 @@ expects there.** The owner's rulings, 2026-12-24.
 - Consequences in the spec: `policies.md` §2, §3 and §7,
   `component-options.md` §12, `Output.expected_sequence`; scenarios C-0861,
   C-1042 and C-1489.
+
+**14.220 A handler states no expected sequence.** The owner's rulings,
+2026-12-25. Amends 14.196 and 14.219.
+- A policy or a reactor states no expected sequence on anything it sends. Its
+  command is always decided at the head. A client may still state one, judged by
+  the command's conflict mode as before.
+- Sequences are control logic, not data: they stand in the envelope, never in a
+  payload, and no business meaning is drawn from them.
+- A typed refusal still comes back through the one refusal callback. The callback
+  translates the refusal and decides nothing: a policy is a translator and holds
+  no logic.
+- A policy or a reactor that sends only commands that declare no refusal has no
+  refusal callback.
+- What stands of 14.196: `HandleRefusal` and its answer. What stands of 14.219: a
+  policy may send to the stream it answers.
+- Cost, accepted: a late copy of a handler's refused command, delayed on the way,
+  is decided afresh.
+- Parked: carrying a client's note of another stream's sequence through a policy.
+- Consequences in the spec: `policies.md` §2 to §7, `reactors.md` §4 and §5,
+  `pipeline.md` §1, §3 and §5, `command-handling.md` §3 to §5,
+  `component-options.md` §12 and §13, `authority.md`, `identity-and-streams.md`
+  §5.2, `reason-keys.md` §8.8, §10.6 and §10.24, the guide's state-and-conflicts
+  page, the site's policy, sequence, command and error-recovery pages. Wire:
+  `Output.expected_sequence`, `CommandPage.expected_sequence`,
+  `RefusedCommand.moved` and `TargetMoved` are gone, and with them the oneof of
+  14.211: `RefusedCommand.refusal` stands alone. Scenario C-1489 retired; C-0861,
+  C-1042 and C-1492 changed.
+
+**14.221 An event comes with its message, and a broker is told "done" only once
+it is handled.** The owner's rulings, 2026-12-25. Amends 14.191, 14.197 and
+14.198.
+- An event reaches a handler with its message, in process, over gRPC or over a
+  broker. The event store is read only for a gap: when the message's sequence is
+  later than the one expected next. A repeat is answered and not handed on. The
+  handler's position and suspension are read every time, from the coordinator's
+  own local store, which is not the event store.
+- While a handler is busy with a stream, later events stay in the bus's custody. A
+  broker keeps them itself. The in-process bus keeps them in memory up to a limit,
+  drops what comes past it, and drops what waits behind an event that becomes a
+  dead letter; they are later read as a gap. Nothing of this is saved.
+- A transport is told "done" only once the event is handled, a repeat of a handled
+  one included. In every other case (failed, damaged, its handler suspended,
+  waiting behind a failed event, a stop) it is asked to bring the event again. Past
+  the broker's own limit, what happens is the broker's matter. No exceptions. For
+  an event that waits behind a failed one, the failed one is read from the event
+  store and tried first at each redelivery.
+- Putting a dead letter back hands over that one event. Later events come right
+  after it if still queued behind it, else with the stream's next event or a
+  backfill.
+- An answer to an event whose stream is deleted meanwhile is still sent. A
+  handler's own delete stays held back in that case.
+- Consequences in the spec: rules BUS-FEED-003 and MANAGE-REPLAY-001,
+  `bus-interface.md` §2, §4, §6, §7, §11, §13 to §16, `event-receivers.md` §2 to
+  §5, `dead-letters.md` §7, `cross-process-delivery.md` §4, `diagnostics.md`, the
+  site's error-recovery, DLQ and broker pages. No wire change. Scenarios C-1159,
+  C-1464, C-1476, C-1511 and C-1900 changed.

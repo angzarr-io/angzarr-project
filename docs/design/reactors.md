@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, and one live copy the host's to ensure, decision 14.190; a delete erasing its unsent outputs and kept state, decision 14.191. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, and one live copy the host's to ensure, decision 14.190; a delete erasing its kept state, decision 14.191; its answer to an event of a stream deleted meanwhile still sent, decision 14.221. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -191,10 +191,8 @@ command (§3.3; [policies.md](policies.md) §2). So a resend, a
 redelivery's SKIP or a second DELIVER of an idempotent effect, sends the
 same ids, which their destinations answer DUPLICATE.
 
-**An expected sequence** may be set beside a command (Output's
-expected_sequence; [policies.md](policies.md) §2; decision 14.196), chiefly
-one to the trigger's own stream, whose events the reactor is handed. A late
-copy of a command that carries none may be accepted after it was refused
+A command is decided at its destination's head, whichever stream that is
+([policies.md](policies.md) §2). A late copy of a refused one may be accepted
 (policies.md §7).
 
 **A SKIP's outputs are not a replay.** They are what the verdict finds when it
@@ -230,7 +228,9 @@ then a trigger of the reactor's as any (§2), but handed with no kept state,
 which is gone, and a state returned for it is not kept. The reactor's request
 comes after the rest of its answer, so a report sent beside it is not lost.
 Any other output to the stream arriving later is refused, and a second delete
-writes nothing. The cost, accepted: a faulty reactor can destroy the stream
+writes nothing. If the stream is deleted while the reactor is at work on an
+event of it, the rest of the answer is still sent, and the delete that the
+answer asked for is held back (C-1464; decision 14.221). The cost, accepted: a faulty reactor can destroy the stream
 that woke it, with its own kept state there.
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
@@ -243,8 +243,7 @@ declaration, any aggregate its sends lists, as a policy's.
 
 ## 5. Refusals
 
-A refusal of a command a reactor sent, or its target having moved past the
-sequence the command expected, comes back to it as a policy's does
+A refusal of a command a reactor sent comes back to it as a policy's does
 ([policies.md](policies.md) §3 and §4), through ReactorService.HandleRefusal,
 handed the refusal and its key (`ReactorRefusal`; the key is §3.3's refusal
 form with no index netstring). It is an effect: the verdict is taken first, as
@@ -255,8 +254,8 @@ policy's and a reactor's one answer: outputs and, for a reactor that declares
 one, its state (§6). The refusal is handled in the step that
 sent the command, handed the state that step has so far, and one write saves
 the lot, so a callback that fails there fails the event's step and its dead letter
-is the event's ([policies.md](policies.md) §5; decision 14.204). A reactor that sends no command is
-never called on it.
+is the event's ([policies.md](policies.md) §5; decision 14.204). A reactor none of whose
+commands can be refused has no refusal callback.
 
 ## 6. Kept state, and private caches
 

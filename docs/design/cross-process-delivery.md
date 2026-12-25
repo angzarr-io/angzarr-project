@@ -16,7 +16,7 @@ Every event receiver of angzarr-embedded (a policy, a projector, a reactor) is f
 of running it, each component on tasks of its own which the host supplies
 (decision 14.198), and an application runs in one of two configurations:
 
-- **in process**: the store's own commits tell the bus. It needs no
+- **in process**: the store's own commits hand the bus their events. It needs no
   broker.
 - **over a broker**: NATS (JetStream), in one process or across several
   (decisions 14.134 and 14.135).
@@ -81,10 +81,12 @@ streams, never a list of changes kept beside them.
 
 An event receiver (a policy, a projector, a reactor)
 catches a stream up when an event of that stream arrives for it (decision
-14.166): it first reads the stream from its position up to the event (the
+14.166): if events are missing before it, a gap, it first reads them, from its
+position up to the event (the
 bus's fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
 `GetEvents` or the store directly in process), hands those events in order,
-then hands the event. A receiver with no position in the stream, one added
+then hands the event as its message brought it. With no gap the event store is
+not read. A receiver with no position in the stream, one added
 over existing history, reads it from sequence 0, or from the start time its
 host gives ([event-receivers.md](event-receivers.md) §1 and §1.1). This is the
 one catch-up, the same in every configuration, embedded and distributed.

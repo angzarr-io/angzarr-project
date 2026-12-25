@@ -79,7 +79,7 @@ queues:
 
 ## Redelivery Limits
 
-Give a handler's queue no dead letter exchange, and a `delivery-limit` (a quorum queue has one by default) above any store outage you mean to survive. The broker redelivers only what angzarr could not take, chiefly while a handler's own store cannot be written; a limit would drop an event no handler failed on.
+Give a handler's queue no dead letter exchange, and a `delivery-limit` (a quorum queue has one by default) above any store outage you mean to survive. Angzarr tells the broker that an event is done only once it is handled. It asks for any other again: one that failed, one that waits behind a failed one, one whose handler is suspended, and one that a stop cut off. What happens past the broker's own limit is the broker's matter.
 
 Angzarr's dead letters are its own, kept by angzarr when a handler fails, and never the broker's. See [Error Recovery](/operations/error-recovery).
 

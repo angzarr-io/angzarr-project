@@ -124,9 +124,11 @@ The readiness admin says for each handler how it does otherwise
 ## 7. Putting back
 
 `ReplayDeadLetters` puts back one dead letter, all of one handler, or all of one
-stream: those of the stream's events, whichever handler they are of. The handler takes its
-ordinary way ([bus-interface.md](bus-interface.md) §16.4): it is given what it
-missed on that stream, in order, the failed event first. No other handler is given
+stream: those of the stream's events, whichever handler they are of. For each, the
+handler is given that one event once more ([bus-interface.md](bus-interface.md) §16.4).
+The stream's later events come right after it if they are still queued behind it,
+and otherwise with the stream's next event, or when an operator has the handler
+caught up (C-1159, C-1900). So a stream that gets no further event can stay behind. No other handler is given
 it. angzarr sets no time limit on the call.
 
 The call answers each dead letter as it ends:
@@ -136,7 +138,7 @@ The call answers each dead letter as it ends:
   failed_again     and why; the same dead letter counts it
   suspended        the handler is suspended there, and nothing was tried; once
                    it is resumed, the next event or another replay gives it
-                   what waits
+                   the failed event
 ```
 
 A dead letter whose handler no running component is, is not tried: it is answered
@@ -154,7 +156,7 @@ one has reached the age that the platform gives (`@BUS-STUCK-005`).
 
 ## 8. What is measured
 
-For each handler, two OpenTelemetry measures on the meter that the platform hands
+Parked: not built now. For each handler, two OpenTelemetry measures on the meter that the platform hands
 in: how many dead letters it has, and how old the oldest is (`@MANAGE-MEASURE-001`).
 
 ## 9. Who may

@@ -274,6 +274,9 @@ An event's sequence is its position in its stream (aggregate, root). It is alway
 persisted, never deferred. Together with the stream it is the event's
 identity (EventRef).
 
+Sequences are control logic, not data (decision 14.220). They stand in the
+envelope, never in a payload, and no business meaning is drawn from them.
+
 ### 5.3 Event identity: EventRef
 
 An EventRef identifies one event: the page at `sequence`

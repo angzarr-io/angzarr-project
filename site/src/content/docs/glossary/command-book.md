@@ -41,8 +41,8 @@ The page is the one command:
 ## Handling
 
 `Handling` lives only in the `client` arm, so a produced command cannot carry
-one: a shape, not a run-time check. A produced command states what it expects
-in its page's own `expected_sequence` instead (decision 14.196). Its one field is `expected_sequence`
+one: a shape, not a run-time check. A produced command is always decided at the
+head (decision 14.220). Its one field is `expected_sequence`
 (optional; the coordinator never stamps it). Unset, the command is decided at
 the head; set and not the head, the command is judged by its conflict mode,
 STRICT answering `ABORTED` `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`

@@ -2,7 +2,7 @@
 
 **Status:** normative (decisions 1.4, 14.36, 14.37, 14.39, 14.40, 14.46,
 14.47, 14.69, 14.84, 14.85, 14.101, 14.105, 14.119, 14.120, 14.121, 14.122,
-14.124, 14.168, 14.170, 14.183, 14.195, 14.196). Covers how one command or
+14.124, 14.168, 14.170, 14.183, 14.195, 14.220). Covers how one command or
 fact is processed, in every runtime and every mode: the pipeline, what is
 malformed, the per-stream optimistic append and race re-runs, the expected
 sequence, dispatch by verb and type, and what the runtime answers. The
@@ -26,9 +26,8 @@ An aggregate takes two kinds of input, each in its own book (decision
 
 `produced` is the same on both: the event that caused the input (an EventRef),
 the registered name of the component that sent it, and its
-causation depth. Only a client's command carries Handling; an event handler's
-command may carry an expected sequence of its own
-(CommandPage.expected_sequence; §5; decision 14.196), and a fact none. Who may
+causation depth. Only a client's command carries Handling, and with it an expected sequence
+(§5): an event handler's command, and every fact, is decided at the head. Who may
 claim `produced` is the deployment's to enforce, not the coordinator's: a
 forged one reproduces a real handler's derived id and can pre-empt its output
 (deduplication answers DUPLICATE to the real one).
@@ -102,10 +101,6 @@ malformed, refused at step 1, before deduplication or business code:
 
 - a page with no provenance arm, a command's or a fact's alike
   (INVALID_ARGUMENT; the owner's ruling Q10);
-- a command with a client's provenance and CommandPage.expected_sequence set,
-  a client's being its Handling's (INVALID_ARGUMENT; decision 14.196);
-- an event handler's output with an expected sequence beside a fact (INTERNAL;
-  decision 14.196), refused by the handler's coordinator;
 - an event handler's output whose Cover lacks a root, whatever its target
   (INTERNAL `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and
   command_type; decision 14.36), refused by the handler's coordinator;
@@ -183,10 +178,8 @@ judged by the command's conflict mode, its (command) option's `conflict`,
 copied into the aggregate's descriptor (decision 14.122;
 [component-options.md](component-options.md) §13). The WINDOW is the stream's
 events from the expected sequence to the head. The coordinator never stamps an
-expected sequence of its own: an event handler's
-(CommandPage.expected_sequence) is copied from the output its business code
-set it on ([policies.md](policies.md) §2), and judged by the same rules
-(decision 14.196).
+expected sequence of its own, and an event handler states none (decision
+14.220).
 
 ```text
   STRICT (unset)     behind the head: ABORTED
@@ -214,9 +207,7 @@ In every mode an expected sequence AHEAD of the head is the mismatch. Nothing
 is folded to the expected sequence: a handler decides on the head's state.
 
 A mismatch is a status, not a refusal: there is no business answer, and the
-caller's remedy is to re-read and decide again. An event handler's comes back
-to the handler, which decides again, and is never dead-lettered
-([policies.md](policies.md) §3; decision 14.196). Under AGGREGATE_HANDLES the
+caller's remedy is to re-read and decide again. Under AGGREGATE_HANDLES the
 handler of the command judges the window, so its answer is an ordinary refusal
 or acceptance.
 

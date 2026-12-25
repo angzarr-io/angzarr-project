@@ -206,7 +206,7 @@ EventMeta.
 
 **Refuses.** The typed refusals that it may be answered with (§11). The generator
 warns of a command with none: "never refused: should this be a fact?" (decision
-14.126). A warning only, since a command that states the sequence it expects and
+14.126). A warning only, since a client's command that states the sequence it expects and
 sets a value is legitimate (decision 14.132).
 
 **conflict.** How a command whose expected sequence is not the head is judged
@@ -307,21 +307,21 @@ and 14.126):
 ```
 
 It is given the refused command, a choice of exactly the commands in its `Sends`,
-and what came back, a choice of exactly their refusals and "the target has moved"
-(decision 14.196). It answers outputs of its `Sends`, possibly none, or a Bug (a
+and its refusal, a choice of exactly their refusals. It translates the refusal and
+decides nothing (decision 14.220). It answers outputs of its `Sends`, possibly none, or a Bug (a
 reactor's with its entry, decision 14.181), and cannot decline.
 
-A policy or a reactor that sends a command must have it, since the target may
-have moved past a sequence that it stated ([policies.md](policies.md) §2). One
-that sends facts alone has none. A policy written by hand whose router has none
+A policy or a reactor must have it if a command that it sends declares a refusal.
+One that sends only facts, or commands that declare none, has no refusal callback
+(C-0861). A policy written by hand whose router has none
 answers `ANGZARR_REASON_NO_REFUSAL_HANDLER` ([reason-keys.md](reason-keys.md)
 §8.8).
 
 ## 13. Conflict modes and commuting events
 
 CommandOptions.conflict names how the coordinator judges a command whose
-expected sequence is behind the head, a client's or an event handler's
-(decisions 14.122 and 14.196; [pipeline.md](pipeline.md) §5):
+expected sequence is behind the head (decision 14.122;
+[pipeline.md](pipeline.md) §5). Only a client's command states one:
 
 ```text
   CONFLICT_MODE_UNSPECIFIED        STRICT, the default: anything but the

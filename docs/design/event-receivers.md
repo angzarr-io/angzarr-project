@@ -82,10 +82,10 @@ a replay), in order:
                 stream's next event, or an operator, goes on.
   2. read       the receiver's position on the event's stream.
   3. handled    the event's sequence is below the position: already
-                handled, DROPPED (§4).
+                handled, DROPPED (§4), and answered as handled.
   4. load       a projector's entry for the stream is missing: it is made
                 again first (projectors.md §4).
-  5. catch up   the sequence is above the position: the stream's events
+  5. gap        the sequence is above the position: the stream's events
                 from the position up to it (from the start time, where the
                 stream has no position, §1.1) are read from the store and go
                 through steps 6 and 7 first, in order (decision 14.166). So
@@ -103,8 +103,15 @@ a replay), in order:
 A dropped event is logged at debug and nothing else: it is no failure, no
 dead letter and no condition. Every meta-event on the list is handed (§2.2).
 
-Steps 2 and 3 read the store, never the receiver: a receiver is never
+Steps 1 to 3 read the coordinator's own local store, every time: not the event
+store, and never the receiver, which is never
 handed an event to decide whether it has seen it.
+
+The event that arrived is handed as its message brought it. Beside a projector's
+entry that is made again (step 4), the event store is read only for a gap
+(decision 14.221). While a step runs, the stream's later events stay with the bus,
+and whatever carried an event is told that it is done only once it is handled
+([bus-interface.md](bus-interface.md) §2).
 
 ### 2.1 What a call hands: a book
 
@@ -182,10 +189,7 @@ once, a failure that may pass after a few tries. Nothing of the step is
 written, so the position stays at the event (§5).
 
 **An event that does not decode is a failure like any other** (decision
-14.197). Where its bytes came with a broker's
-message, the store's copy is read first, and the event is handled from it
-if that decodes. A build that reads the bytes handles it when the stream is next
-looked at.
+14.197). A build that reads the bytes handles it when it is next handed the event.
 
 **A message its destination has not taken** is sent again a few times, the
 receiver asked nothing meanwhile. Then the event is dead-lettered, its reason what
@@ -212,14 +216,12 @@ how the delivery came:
                      projector's write is its own (§6.1).
   a refusal of a     part of the step that sent it, handled with its
   command sent       event (policies.md §4 and §5).
-  a replay of an     as an arriving event: a replay puts the stream back on
-  event's dead letter     the bus, and gives nothing if the position has passed
-                     the event.
+  a replay of an     as an arriving event: a replay hands over that one
+  event's dead       event, and gives nothing if the position has passed
+  letter             it.
   a delete sent      its target knows one that it has done by its id.
   again
 ```
-
-A replay is therefore in order.
 
 Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)
@@ -229,10 +231,12 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
 
 - **A dead letter**, which holds the event, and the position
   before the event. Nothing else is written, and nothing tries again by
-  itself.
-- **What brings the event back** is whatever has the stream looked at: its
-  next event, a replay or a catch-up. The failed event is handed
-  first, whole, and then the others in order. If it fails again, the same
+  itself but a broker, which is asked to bring the event again (BUS-FEED-003).
+- **What brings the event back** is the stream's
+  next event, a replay, a catch-up or a broker's redelivery. The failed event is
+  handed first, whole. A replay hands over that one event; the later ones come
+  right after it if they are still queued behind it, and otherwise with the stream's
+  next event or a catch-up (C-1159). If it fails again, the same
   dead letter counts it, and the later events are not handed.
 - **The dead letter leaves the DLQ** in the write that moves the position past its
   event, by whatever way that came about (BUS-STUCK-003). Nobody can have the
@@ -240,6 +244,10 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
 - **A refusal callback that fails** fails the
   event's step, so the dead letter is the event's (rejected_events), and the whole
   step runs again ([policies.md](policies.md) §5; decision 14.204).
+
+**A stream deleted while the step runs**: the step's answer is still sent, but for
+a delete that it asks for, and nothing of the step is written
+([bus-interface.md](bus-interface.md) §7; C-1464).
 
 ## 6. The kind's step
 

@@ -1,7 +1,7 @@
 # Authority: what is in control of what
 
 **Status:** normative (decisions 14.179, 14.180, 14.181, 14.183, 14.184,
-14.193, 14.194, 14.196 and 14.201). An index of the spec's rules, by concern,
+14.193, 14.194, 14.201 and 14.220). An index of the spec's rules, by concern,
 naming who decides each; every line cites the section that holds the rule, and
 none is stated here alone.
 
@@ -28,7 +28,7 @@ Only what is business:
 |---|---|---|
 | An aggregate | accept or refuse an input, and the events it answers; a refusal of a type its command lists | handler-contract.md §3 and §6 |
 | An aggregate | to end its own stream, by deciding `StreamEnded` as its answer's last event | identity-and-streams.md §9.2 |
-| An event handler (a policy, a reactor) | its outputs: each one's payload and its destination root, on a command the sequence it expects there where it knows one, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; reactors.md §4 |
+| An event handler (a policy, a reactor) | its outputs: each one's payload and its destination root, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; reactors.md §4 |
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
 | A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its kept state's next value, which it returns with each answer | reactors.md §3; reactors.md §6 (its kept state and private caches) |
@@ -90,7 +90,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | The append | the coordinator, at the head it loaded, re-running a lost race on the new head | pipeline.md §4 |
-| An expected sequence | a client, or an event handler on a command it sends, states it; the coordinator judges it under the command type's declared conflict mode, and never stamps one | pipeline.md §5; policies.md §2 |
+| An expected sequence | a client alone states it, on its command; the coordinator judges it under the command type's declared conflict mode, and never stamps one | pipeline.md §5 |
 
 ## 7. Meta-events
 

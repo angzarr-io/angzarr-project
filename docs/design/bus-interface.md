@@ -13,8 +13,8 @@ contracts it serves are `ProjectorService.Project`
 ([policies.md](policies.md)).
 
 A bus serves **subscriptions**: each is a named handler, the streams it reads,
-and how much of them it may have in flight. The bus reads every owed event
-from the store, hands it to one of the subscription's instances, and records
+and how much of them it may have in flight. The bus hands every owed event, as its
+message brought it, to one of the subscription's instances, and records
 the subscription's position once the instance answers. There is ONE interface,
 so the in-process bus over the event store and the distributed bus stand in
 for each other: an application written against the trait runs on either, and
@@ -124,25 +124,34 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   angzarr-embedded, the component clients in a coordinator).
 - **The bus decides; a transport moves events** (decision 14.198). The bus
   decides who wants an event, holds the positions and each stream's order,
-  drops repeats, fills gaps from the store, tries again, keeps its DLQ, and
+  drops repeats, reads a gap from the store, tries again, keeps its DLQ, and
   says how much runs at once. A transport is the bus's driver: it connects,
   reads and writes bytes (their serialization included), and hands the bus what
   it carried. It is answered one of two things for each event, and decides
   nothing:
 
   ```text
-  done           the bus is responsible for it: the position is past it, a
-                 dead letter for its stream is saved, or the handler is suspended
-                 there.
-  again later    anything else, a stop included: carry it again after the
-                 delay given.
+  done           the event is handled: the position is past it. A repeat of a
+                 handled one counts.
+  again later    anything else: it failed, it is too damaged to read, its
+                 handler is suspended there, it waits behind a failed event,
+                 or the bus stops. Carry it again after the delay given.
   ```
 
-  BUS-FEED-003 is the rule. The bus takes an event off its transport as it
-  comes, never letting a busy handler slow the transport: per handler it keeps
-  one entry per stream with work, the highest sequence it has heard of, and
-  reads the rest from the store. These entries are held in memory only, and are
-  never saved.
+  BUS-FEED-003 is the rule, and has no exception. What a broker does past its
+  own limit, such as putting the event on its DLQ, is the broker's matter. Each
+  time an event that waits behind a failed one is brought again, the failed one is
+  read from the store and tried first.
+- **An event comes with its message** (decision 14.221), in process, over gRPC
+  and over a broker. The event store is read only for a gap, when the message's
+  sequence is later than the one expected next (§16.4). A repeat is answered and
+  not handed on. The handler's position and suspensions are read each time, from
+  the coordinator's own local store, which is not the event store.
+- **What waits stays with the bus.** While a handler is busy with a stream, the
+  stream's later events stay in the bus's custody. A broker keeps them itself.
+  The in-process bus keeps them in memory, up to a limit. It drops what comes past
+  the limit, and what waits behind an event that becomes a dead letter; these
+  are later read as a gap. Nothing of this is saved.
 - **Serving** has one end: the caller's `stop` (or an error the bus cannot
   go on after: a subscription that cannot be opened, a transport that
   fails), and nothing else, in particular no "idle" moment. §2.1 states what
@@ -246,7 +255,7 @@ the runtime's readiness stays SERVING: the broker coming
 back mends it, not a drain. Each failure is reported to the host's `report`,
 logged and counted (`angzarr.serve_failed`), never discarded, and once the few
 quick tries are spent each one raises an alert (C-1523). The rejoined serve
-goes on with the streams it holds in memory (§2) and looks for nothing else.
+goes on with the events that the bus still holds (§2) and looks for nothing else.
 
 **No new delivery while the store is unwritable.** While the runtime's
 `RUNTIME_CONDITION_UNWRITABLE` holds ([health.md](health.md) §4), every serve
@@ -265,8 +274,8 @@ returned are the sum of what was reported, in the order it was. A broker has no
 
 **A handler's failure is the bus's to try again** (BUS-STUCK-002): a few tries
 in quick succession, the count and the pauses the host's, one setting for the
-application, three tries by default `[proposed]`. Then the dead letter is saved and
-the transport is told "done", so on angzarr's own bus nothing else counts tries. A
+application, three tries by default `[proposed]`. Then the dead letter is saved, and
+the transport is told "again later" (§2). A
 broker that carries the events has a DLQ of its own, managed with its own tools.
 
 **What every event needs is away**: the store it is read from, the handler's
@@ -274,8 +283,8 @@ own store or its business logic, or, for what sends to a broker, the broker. No
 turn begins, no dead letter is written, and a transport is told "again later". The
 connection is tried again until it succeeds, with an alert at each failed try
 after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
-120 s, a fifth of each taken off at random, the host's to override. The streams
-with work wait in memory and go on when it is back.
+120 s, a fifth of each taken off at random, the host's to override. What
+waits stays with the bus (§2), and goes on when it is back.
 
 **A predecessor the authoritative store lacks is a loss**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
@@ -298,8 +307,7 @@ Every event handler (a projector, a policy, a reactor) reports, the same in ever
 - **None of them makes a handler, or the process, "not ready"** `[proposed]`:
   one handler's trouble never stops the runtime's commands.
 - **What it failed on is on the DLQ**, not here ([dead-letters.md](dead-letters.md)):
-  each dead letter alerts when it is saved and each time it fails again, and two
-  measures say how many each handler has and how old the oldest is.
+  each dead letter alerts when it is saved and each time it fails again.
 - **Nothing says that a handler is behind** (decision 14.166). That is known
   only by comparing it with the store, and readiness is read by probes that must
   stay constant-cost. An operator has it caught up
@@ -338,18 +346,15 @@ failed event, and a stream is behind for no other reason than its position.
   skipped, and nothing below the position is handed again.
 - **Per stream, never across streams.** Nothing orders two streams'
   events (projectors.md §2, decision 14.96).
-- **Read when handed.** The bus keeps no event: it reads each from the
-  store when an instance is free for it, so credit, not memory, bounds
-  what is in flight.
+- **Handed as it came.** An event reaches its handler with its message, and the
+  event store is read only for a gap (§2). Credit bounds what is in flight.
 - **Several subscriptions on one bus** each have their own positions and
   instances; one's failure or slowness holds none of the others.
 - **What says there is an event.** In process: the commit itself. Every
   write that commits an event, whoever asked for it (a purge and the end of
-  a stream included), tells the bus which streams it wrote and their new
-  heads, and each handler reads its stream from its position to there. It
-  tells where to read, not what was written, so telling too much is
-  harmless, and there is no list of recent changes beside the store. A
-  call that is cancelled while its commit runs tells it all the same. A
+  a stream included), hands the bus the events it wrote. There is no list of
+  recent changes beside the store. A
+  call that is cancelled while its commit runs hands them over all the same. A
   commit another process made over the same store tells this one nothing,
   and nothing polls for it: it is handled here at its stream's next event,
   or at an operator's catch-up (readiness-admin.md §5), an accepted cost
@@ -411,8 +416,7 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
   letter holds the event, its reason what the target answered. The position stays
   before the event (§5). So it is for a delete that could not be done.
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
-  a bug: the same bytes would fail again. Where they came with a broker's
-  message, the store's copy is read before the event is called undecodable.
+  a bug: the same bytes would fail again.
 - **Of the store or business logic, when it is away**: no event
   has failed (§2.2).
 
@@ -465,8 +469,8 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
   of its scope is in flight, so after it nothing of the scope runs.
 - **A replay there gives nothing.** The operator is told that the handler is
   suspended, and the dead letter stays as it was (C-1180).
-- **No dead letter, no alert, nothing saved but the suspension.** A broker is told
-  "done". The aggregate itself is not suspended: its commands and facts are
+- **No dead letter, no alert, nothing saved but the suspension.** A broker is asked
+  to bring the event again (§2). The aggregate itself is not suspended: its commands and facts are
   still handled and their events written.
 - **Durable.** A restart keeps the suspension; a replay never lifts it.
 
@@ -476,8 +480,9 @@ or every handler, and the stream or the whole aggregate; a component with
 neither names angzarr's suspension of that whole handler), and nothing else: a
 stream another suspension covers stays suspended. A resume looks for nothing: a
 stream takes up what it missed, in order, the failed event first, when it next has
-an event, or when an operator has it caught up or puts its dead letter back
-(MANAGE-RESUME-001; C-2287). One not in place: NOT_FOUND
+an event, or when an operator has it caught up. Putting its dead letter back
+hands over the failed event ([dead-letters.md](dead-letters.md) §7), and a broker
+brings again what it was asked to (MANAGE-RESUME-001; C-2287). One not in place: NOT_FOUND
 `ANGZARR_REASON_SUSPENSION_NOT_FOUND` (`component`, `aggregate`, `stream`, each
 empty where the suspension names none).
 
@@ -528,7 +533,7 @@ miss (§16.4, item 5).
 
 - **How it is found.** By the paths that catch any stream up from the handler's
   position (event-receivers.md §2, step 5): an arriving event (the purge is
-  one), a replay, and a catch-up an operator asks. A read from a position before it finds the
+  one) and a catch-up an operator asks. A read from a position before it finds the
   StreamDeleted alone.
 - **After a crash.** A deleted stream has no next event to bring its handlers
   back, so one that a crash kept from hearing of it hears only at a catch-up that
@@ -542,14 +547,16 @@ miss (§16.4, item 5).
   purged stream truthfully: a handler that has not handled the purge event is
   behind by it, one that has is level
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §1).
-- **A late copy** of an erased event, by value or by reference, is never
+- **A late copy** of an erased event is never
   handed: the handler is handed the purge event if it is still owed it, and
   nothing otherwise. Nothing is dead-lettered.
 
-**A step in flight when the purge lands.** Its write is refused, since the
+**A step in flight when the purge lands.** Its answer is still sent, since the
+event did happen, and what the handler answers to the purge event can undo what
+that led to (C-1464; decision 14.221). A delete that the answer asks for is held
+back. The step's write is refused, since the
 stream it answers was deleted, and saves nothing; the handler is handed the
-purge event. What it sent before that stands, as anything sent earlier
-does. An effect a reactor already ran outside is not undone; the purge event
+purge event. An effect a reactor already ran outside is not undone; the purge event
 is its occasion to clean up.
 
 **What a handler still keeps when the purge event reaches it** is erased then,
@@ -718,8 +725,7 @@ The coordinator implements the same trait:
 
 - **Projector subscriptions**: the coordinator follows each scope's
   aggregates through its transport (the bus envelope, or a broker: §14,
-  §16) as its wake source, catches a stream up from its position when an
-  event of it arrives (§16.4), hands each owed event to one of the
+  §16), reads a gap before an arriving event (§16.4), hands each owed event to one of the
   subscription's instances
   (`ProjectorService.Project`) within its credit, and records the position in
   its `PositionStore` after the affirmative answer. The position is the
@@ -732,8 +738,8 @@ The coordinator implements the same trait:
   angzarr-embedded's kernel), sent directly (§5) through `Handle` or
   `Record`; HandleRefusal on a refusal
   (policies.md §3-5).
-- **Purged streams** are their StreamDeleted as in §7, read from the
-  store like any event; dead letters are kept with the handler's records.
+- **Purged streams** are their StreamDeleted as in §7, handed like any event;
+  dead letters are kept with the handler's records.
 
 One copy of the output rules: `check_outputs` and the stamping are
 angzarr-embedded's today; for the coordinator to share them they move to
@@ -799,8 +805,8 @@ earlier `Bus`, or the distributed design as written), and why:
 |---|---|---|
 | A request/response handler contract | the earlier `Bus`, with the distributed design | evented had one: `Handle(EventBook) -> Empty` and `HandleSync(EventBook) -> SynchronousProcessingResponse`/`Projection` on every `Saga` and `Projector` (proto/evented/evented.proto:88-93, 126-130), and its AMQP coordinator acked on `Handle`'s answer (applications/event/saga/amqp/amqp.go:33-44). But the answer acknowledged nothing durable: auto-ack had already dropped the message, and the position was marked before a saga's outputs were routed. The earlier `Bus` makes the per-event answer the ack (the position written after it, nothing before), which is projectors.md §4's rule; keep it |
 | Credit | the earlier `Bus` | instances bound what is in flight per subscription, one event of a stream at a time; evented had none (a channel, a queue's prefetch), and the distributed design names none. Proposal 1 below |
-| The event source | the earlier `Bus` | nothing is stored twice: each event is read from the store at the position when an instance is free for it, the bus holding only slots and positions, woken by `CommitNotify` with the `Watch` token as the fallback. evented carried whole books through channels and AMQP; the distributed design carries books in a `BusEnvelope`, with a claim check for large payloads (distributed-transport.md §4), a second copy of every event and a second failure path (`PAYLOAD_UNAVAILABLE`). Proposal 2 below |
-| Gaps and redelivery | the earlier `Bus` | evented repaired a gap by reading the store when a pushed book arrived past its position (`RepairSequencing`); reading from the store always makes a gap impossible rather than repaired |
+| The event source | evented and the distributed design alike | an event reaches its handler with its message (§2), so the store is not read for each event: evented carried whole books through channels and AMQP; the distributed design carries books in a `BusEnvelope`, with a claim check for large payloads (distributed-transport.md §4). Proposal 2 below |
+| Gaps and redelivery | evented | it repaired a gap by reading the store when a pushed book arrived past its position (`RepairSequencing`), as the bus does (§16.4) |
 | Positions | the distributed design | a checkpoint per (handler, stream) in `Processed` (decision 14.68), as evented did per root; one number, with no set of what is handled above it (§12) |
 | A policy's commit | the distributed design | evented's mark-before-route lost outputs. The bus moves the position only once it has taken every output (§5): answered, or saved in the position's own write |
 | Retry and dead letters | the distributed design | status classes: a bug leaves a dead letter at once, a passing failure after a few tries, and each alerts (command-handling.md §3, §6); evented retried without bound and without saying so |
@@ -814,9 +820,8 @@ The owner's rulings on the two proposals:
    (projectors.md §4, distributed-transport.md §2 and §3).
 2. **Notifications, not events, on the distributed message bus: not
    approved.** The bus envelope keeps carrying events, with claim checks
-   for large payloads (distributed-transport.md §4); a transport may still
-   carry references (§14), and every transport falls back to the store for
-   missing predecessors.
+   for large payloads (distributed-transport.md §4), and every transport falls
+   back to the store for missing predecessors.
 
 What we keep:
 
@@ -824,10 +829,9 @@ What we keep:
   the wire: `ProjectorService.Project` and `PolicyService.React`/`HandleRefusal`
   are the Go `Projector`/`Saga` services' successors, and the trait's
   associated handler types are them (§1).
-- **The store is the truth, a delivery a hint.** `RepairSequencing` read
-  the gap from the store whenever a pushed book arrived past the
-  position; the bus goes further and reads every event from the store
-  when it is handed (§4), so a lost or reordered push loses nothing.
+- **A gap is read from the store.** `RepairSequencing` read it whenever a
+  pushed book arrived past the position, and so does the bus (§16.4), so a lost
+  or reordered push loses nothing.
 - **A position per (handler, stream), the next sequence**, as `Processed`
   kept it; ours names the handler (one store holds every subscription's).
 - **A saga answering facts for its target**: angzarr's policy fact arm
@@ -852,8 +856,7 @@ What we do differently, and why:
   every subscription.
 - **The writer does not call its subscribers** (evented's command
   handler called every sync saga and projector and waited): a transport
-  pushes into the bus (§16), the store its canonical source and the
-  commit its doorbell in process, and SIMPLE's synchronous projection is
+  pushes into the bus (§16), and SIMPLE's synchronous projection is
   the command coordinator's (`HandleSync`), not the bus's.
 - **Every output goes to the aggregate its type declares**, stamped by
   the kernel or coordinator (decision 14.179; its Cover's, where this
@@ -916,8 +919,8 @@ ephemeral subscription's are §17's. The checks:
   handling or the deletion of its stream;
 - the same event failing again counts on the same dead letter, which is gone once
   the event is handled, by whatever way;
-- a replay is a word that the stream has something to do: below the position
-  it hands nothing;
+- a replay hands over the one event of its dead letter; below the position it
+  hands nothing;
 - a stop ends within its time and writes nothing about what is left; a new bus
   over the same state hands nothing by itself, and hands what was left at its
   stream's next event, or at a catch-up;
@@ -930,12 +933,12 @@ ephemeral subscription's are §17's. The checks:
   kind fails);
 - a commit wakes the bus with no poll;
 - over the suite's scripted transport: out-of-order deliveries handed in stream
-  order from the store, the late originals not handled twice; a policy's
+  order, a gap read from the store, the late originals not handled twice; a policy's
   triggers likewise; seventy delivered last first handled in order; a missing
-  predecessor never skipped; an undecodable carried event handled from the
-  store's copy; a long gap recovered with other streams going on;
-- a transport is answered done for an event whose stream has its dead letter saved,
-  or whose handler is suspended there, and again later where neither could be;
+  predecessor never skipped; a long gap recovered with other streams going on;
+- a transport is answered done only for an event that is handled, and again later
+  for any other: one that failed, one that waits behind it, or one whose handler
+  is suspended there;
 - while the handler's store is away no turn begins and no dead letter is written
   (§2.2); a delay is never nothing;
 - stopping (§2.1): a serve with nothing to serve ends only when it is
@@ -1014,8 +1017,7 @@ original by anything observable:
 A transport moves events between a store and the bus of another process,
 and is answered, for each, "done" or "again later" (§2; decision 14.198).
 The interface maps onto real brokers (Kafka, RabbitMQ, JetStream and the
-like) using only the data a delivery carries. A broker may carry the event
-or only a reference to it, resolved against the event store.
+like) using only the data a delivery carries.
 
 What the bus does above a transport is the same for every one:
 
@@ -1024,12 +1026,10 @@ What the bus does above a transport is the same for every one:
   its own;
 - **repeats** are dropped by the position: a delivery below it (a redelivery, a
   late original) is answered done, and its handler is not called;
-- **order comes from the store**: whatever order a transport delivers in,
-  the bus hands each stream from its position, reading from the store what did
-  not arrive (§16.4). A transport's order never decides correctness;
-- **tries and dead letters** are the bus's (§2.2, §6);
-- **references** are resolved by reading the event store at the delivery's
-  stream and sequence.
+- **order is the bus's**: whatever order a transport delivers in,
+  the bus hands each stream from its position, reading a gap from the store
+  (§16.4). A transport's order never decides correctness;
+- **tries and dead letters** are the bus's (§2.2, §6).
 
 **What a delivery must carry:**
 
@@ -1039,7 +1039,7 @@ What the bus does above a transport is the same for every one:
 | the stream: aggregate, root | the position's key, the dead letter's stream, the ordering key |
 | the sequence | the position; repeats, by (stream, sequence) |
 | the ordering key | derived from the stream, never chosen by the producer: the partition (Kafka), the consistent-hash routing key (AMQP), the subject token (JetStream), the message group (SQS FIFO) |
-| the body: the event, or a reference | a reference is (stream, sequence), the claim check's case (`BusEnvelope.claim_checks`), resolved by reading the event store at it |
+| the body: the event | what the handler is handed; a payload over the bus's size limit travels as a claim check ([distributed-transport.md](distributed-transport.md) §4) |
 
 **The mappings.**
 
@@ -1051,8 +1051,7 @@ What the bus does above a transport is the same for every one:
 | the window | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | `MaxAckPending`, 1,000 by default | the receive batch |
 | a delivery limit | none | none set | none set (`MaxDeliver` unlimited) | above any count an outage can reach |
 
-- **"Again later" is rare**: a stop, or something every event needs is away
-  (§2.2). The transport carries the event again no earlier than the delay asked
+- **"Again later"** (§2). The transport carries the event again no earlier than the delay asked
   (a broker that counts in whole seconds rounds up), and order is not kept
   across it.
 - **Kafka commits are cumulative per partition**: an offset commit says
@@ -1061,16 +1060,12 @@ What the bus does above a transport is the same for every one:
   revocation commits it and forgets the rest; what is read again is below
   the bus's positions.
 - **AMQP orders nothing across consumers.** No subscription is refused for
-  it, since order comes from the store. Single-active-consumer, or a
+  it, since order is the bus's. Single-active-consumer, or a
   consistent-hash exchange on the ordering key, is still advised: it saves
   reads.
-- **A carried event and a reference are the same delivery** to a handler. A
-  carried event that does not decode is read from the store before it is
-  called undecodable (§6).
 
 **The conformance suite** checks a transport for: a delivery carries its
-stream, sequence and ordering key, and an event equal to the store's or a
-reference the store resolves; an unanswered delivery is delivered again after
+stream, sequence and ordering key, and an event equal to the store's; an unanswered delivery is delivered again after
 reopening, one answered done is not; one answered again later comes again no
 earlier than its delay; a purged stream delivers its purge event, and nothing
 else of it; a transport with nothing to deliver ends only when it is stopped; a
@@ -1097,12 +1092,12 @@ dead letter.
 ### 15.5 A miss is never skipped
 
 A predecessor the store does not return (fewer events than asked, or one
-missing in the range), or a reference it does not resolve, is a miss, not a
+missing in the range) is a miss, not a
 delay: per-stream sequences are dense, assigned under the store's
 optimistic append, so what is missing was lost. The turn ends at it with a
 dead letter at once (`predecessor-missing`), as for a bug (BUS-STUCK-002)
 `[proposed]`. A store may be restored: then the stream's next event, or a
-replay, brings the handler up to date.
+catch-up, brings the handler up to date.
 
 A read that FAILS (`UNAVAILABLE`, a dropped connection) is no miss: the store is
 away (§2.2).
@@ -1138,11 +1133,11 @@ position, never from where the gap began: nothing handed is handed twice.
 | Transport | Re-sending a gap | Per-stream order |
 |---|---|---|
 | **in process** | the store's read | the bus's |
-| **Kafka** | borrowed: the store's read (no offset index is kept for a seek) | per partition; the bus's from the store |
-| **RabbitMQ (AMQP 0-9-1)** | borrowed: it has no replay | the bus's from the store |
-| **NATS JetStream** | what the stream still holds; older, the store's read | per subject; the bus's from the store |
-| **SQS** | borrowed: it has no replay | per message group (FIFO); the bus's from the store |
-| **the distributed coordinator** | `EventQueryService.GetEvents`, a range | the bus's from the store |
+| **Kafka** | borrowed: the store's read (no offset index is kept for a seek) | per partition; the bus's |
+| **RabbitMQ (AMQP 0-9-1)** | borrowed: it has no replay | the bus's |
+| **NATS JetStream** | what the stream still holds; older, the store's read | per subject; the bus's |
+| **SQS** | borrowed: it has no replay | per message group (FIFO); the bus's |
+| **the distributed coordinator** | `EventQueryService.GetEvents`, a range | the bus's |
 
 ## 16. One fill, the hub's stores, and remote components
 
@@ -1152,17 +1147,16 @@ Catch-up and recovery are one thing: from the handler's position, one ordered
 series of calls, each sequence read from the store or taken from a delivery
 that carried it, without duplicates.
 
-1. **An event is heard of** at sequence `k` of a stream, from a commit, a
-   transport, a replay, or an operator's catch-up. Below
-   the position it is a repeat. Otherwise the stream has work to `k`: the bus
-   keeps one entry per stream, the highest sequence heard of, however many
-   events said so.
+1. **An event arrives** at sequence `k` of a stream, from a commit, a
+   transport or a replay. Below the position it is a repeat, answered and not
+   handed on. At the position it is handed as it came, with no read of the event
+   store. Above it there is a gap, from the position to `k`. An operator's
+   catch-up has a gap to the stream's head.
 2. **One reader.** A stream already being handled is not started twice; what
-   arrives meanwhile raises its entry.
-3. **The reader walks from the position**, reading a range at a time, and hands
-   each book the same way, one call (§2). An event a delivery carried is
-   used only where the store is not being read anyway: it is a hint, never
-   data the bus depends on.
+   arrives meanwhile stays with the bus (§2).
+3. **The reader walks the gap from the position**, reading a range at a time, and
+   hands each book the same way, one call (§2). Then the event that arrived is
+   handed as it came.
 4. **After each book** the position moves, and is written.
 5. **A miss** (the source has no sequence `s`, and no purge event stands in
    for it, §7) stops the walk at `s`, never skipped (§15.5).
@@ -1188,7 +1182,7 @@ injected, each local or remote on its own:
 
 | Role | What it is | Local | Remote |
 |---|---|---|---|
-| **event reads** | a stream's range in bounded batches, and the event at a sequence, for references | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`; `GetEventBook` with a `SequenceSet`, which is not built now) |
+| **event reads** | a gap: a stream's range in bounded batches | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`) |
 | **positions** | each subscription's record per stream: read and written, with a delete that is still to be sent | the store | wherever the coordinator keeps its checkpoints: its own store |
 | **listing and heads** | for the diagnostic of behind streams and a triggered catch-up, on request only (decision 14.166) | the store | `EventQueryService.ListStreams`, each stream with its last sequence (`StreamHead`), answered without reading events |
 | **what says there is an event** | §4 | the commit | the transport: a broker, or another coordinator's event stream (§16.10) |
@@ -1201,7 +1195,7 @@ positions, since the two are one write (§5).
 
 The remote reads' statuses:
 
-| `GetEvents` / `GetEventBook` answer | Means | The hub |
+| `GetEvents` answer | Means | The hub |
 |---|---|---|
 | `OK`, every sequence asked | recovered | handed in order |
 | `OK`, fewer than asked, or a sequence absent inside the range | a miss at the first absent sequence | a dead letter (§15.5) |
@@ -1244,7 +1238,7 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   events from the bus as any other component does, and sends its outputs back
   to the source's coordinator, or any other destination's, as facts and
   commands through Record and Handle.
-- **The stream is a wake with its event, not a settlement.** Subscribe has no
+- **The stream carries the event, not a settlement.** Subscribe has no
   acknowledgement: what the runner handled is its own position's to say.
 - **The runtime reconnects** (decision 14.203). When the connection of a
   handler in another process drops, or cannot be made, over this stream or a
@@ -1322,10 +1316,10 @@ impl<P> Subscription<P, Q> {
   of the hub (which would fix one kind for the whole bus) and not an enum
   of known kinds (which would need the hub changed for each new one). Its
   futures are boxed: one allocation per first delivery of a stream and per
-  handled event, beside the store read each already makes. A coordinator-
+  handled event. A coordinator-
   held durable tracker, a remote one, or a broker's committed offsets
   implement the trait and change nothing in the hub.
-- **Durable** (`DurablePositions`): the event store's position records, under
+- **Durable** (`DurablePositions`): position records in the coordinator's own store, under
   the subscription's name, outliving the process; `resumes` and
   `atomic_with_outputs` are true. The coordinator's `Processed` is the same
   record (decision 14.68): its tracker is `DurablePositions` over the

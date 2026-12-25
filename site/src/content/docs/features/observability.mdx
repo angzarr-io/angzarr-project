@@ -144,8 +144,6 @@ The framework exposes metrics for monitoring:
 | `angzarr_replay_duration_seconds` | State reconstruction time |
 | `angzarr_policy_latency_seconds` | Policy processing time |
 
-For each handler, two OpenTelemetry measures say how many dead letters it has and how old the oldest is.
-
 Expose via Prometheus endpoint:
 
 ```yaml title="illustrative - metrics configuration"

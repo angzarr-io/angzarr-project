@@ -96,7 +96,7 @@ as 14.41 applies it to a projector):
 What follows is every handler's (BUS-STUCK-001 and -002). The dead letter's payload
 is the event (rejected_events), its reason the failure's key, and its handler
 the projector ([dead-letters.md](dead-letters.md) §2 and
-§4). A replay puts its stream back on the bus for this projector alone.
+§4). A replay hands the event to this projector alone.
 
 A projector a caller waits for that fails is reported to it beside the other
 handlers' results (BUS-CALL-002), as ANGZARR_REASON_SYNC_HANDLER_FAILED,

@@ -136,20 +136,13 @@ Three consequences:
   a race at its write is answered the mismatch (DUPLICATE if the write that
   won was its own other copy); one with no expected
   sequence is re-run on the new head.
-- **The mismatch is a status, not a refusal.** No command declares it, and for
-  a client's command no refusal callback ever sees it (an event handler's is
-  below).
+- **The mismatch is a status, not a refusal.** No command declares it, and
+  no refusal callback ever sees it.
 
-**An event handler may state one too**, on a command it sends
-(`Output.expected_sequence`; decision 14.196), when it reacts to an event of
-the very stream it commands. It is judged by the same conflict
-modes. One that no longer holds comes back to the handler's refusal callback
-as "the target has moved", with what it expected and what was found, and the
-handler decides again; the number is never raised and sent again for it. A
-command sent without one is appended at the head the destination loaded. State
-one where you can: a copy of a command that carries none can still be accepted
-after it was refused, if it arrives late (`docs/design/policies.md` §7). A
-fact never carries one.
+**Only a client states one.** An event handler's command, and every fact, is
+decided on the current state (decision 14.220). A copy of a handler's command that
+arrives late can be accepted after the command was refused
+(`docs/design/policies.md` §7).
 
 ## 5. Conflict modes and business rules
 

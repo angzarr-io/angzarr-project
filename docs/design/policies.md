@@ -1,6 +1,6 @@
 # Policies: translation, refusals and sending
 
-**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191, 14.194, 14.195, 14.196, 14.197, 14.217). The service is `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it).
+**Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191, 14.194, 14.195, 14.196, 14.197, 14.217, 14.220, 14.221). The service is `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it).
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. The rules are HANDLER-SEND-001 and -002
@@ -57,8 +57,7 @@ records it and never refuses. The kind (Output's command or fact arm) is
 the declaration's, which the policy's generated code reads; business code
 never picks it.
 
-An Output carries a Cover, a payload and, beside a command, an
-optional expected sequence, and nothing else. Of
+An Output carries a Cover, a payload and its cause, and nothing else. Of
 its Cover, the root alone is business code's; the coordinator stamps the
 aggregate, replacing whatever the policy set, and addresses and stamps every output alike (decision 14.179;
 [authority.md](authority.md) §2):
@@ -80,29 +79,13 @@ aggregate, replacing whatever the policy set, and addresses and stamps every out
   - correlation_id: the trigger's;
   - provenance: produced, naming the cause's EventRef, the policy's
     registered name, and the cause's depth + 1;
-  - no Handling, which is a client's: a command's expected sequence, where
-    the policy set one, is copied to CommandPage.expected_sequence.
-    Without one the destination decides and appends at the head it loaded.
+  - no Handling, which is a client's: the destination decides a policy's or
+    a reactor's command at the head it loaded (decision 14.220).
 ```
 
 
 So a type its destination turns from a command into a fact keeps its id,
 and a re-run across the change is answered DUPLICATE.
-
-**The expected sequence** (decision 14.196). A policy or a reactor MAY say,
-beside a command, how much of the destination's stream it has seen: "I decided
-having seen version N". It SHOULD where it knows. It knows when it commands the
-very stream whose event it was handed: that event's sequence plus one. Of any
-other stream it has seen nothing, and sets none. Unset, the command is decided
-at the head. A sequence of 0 expects the stream to be empty. A handler never
-computes or guesses a number: one ahead of the head is refused now and matches
-later, when the stream arrives there. The destination judges it by the
-command's own conflict mode, as a client's ([pipeline.md](pipeline.md) §5), and
-one its coordinator refuses comes back through the refusal callback (§3;
-C-1489). Of two commands from one answer to one stream, number the FIRST and
-leave the number off the rest, which follow it in order: if the first records
-an event, the same number on the second is already behind. A fact carries none:
-beside one it is malformed output, the handler's bug.
 
 ```text
   - A fact is never refused by business code. A command or fact that is
@@ -148,46 +131,30 @@ an OK answer in the refused arm, carrying a TYPED refusal of its own
 aggregate (one of the messages the command's Refuses names; e.g.
 InsufficientFunds { available, requested }), and it records NOTHING
 (decision 14.124). The refusal then comes back to the policy, which
-answers it with outputs (decision 14.140).
+answers it with outputs (decision 14.140). The callback translates the refusal, as React translates an
+event; it decides nothing.
 
 ```text
   - The policy's coordinator calls PolicyService.HandleRefusal with a book
     holding the triggering event, the command as it was sent and the
     refusal (RefusedCommand, core's; decision 14.151). The policy's ONE
-    refusal callback (decisions 14.89 and 14.196),
+    refusal callback (decision 14.89),
       refused(command, refusal, ctx)
         -> outputs, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
-    and the answer as a choice of exactly those commands' refusals and
-    "the target has moved" (below; codegen narrows it from the sends;
-    decision 14.126), so matching is exhaustive. It answers HandleRefusalResponse: zero
+    and the refusal as a choice of exactly those commands' refusals
+    (codegen narrows it from the sends; decision 14.126), so matching is exhaustive. It answers HandleRefusalResponse: zero
     or more outputs, each a Cover naming its root and a payload in the
     arm its type declares, to any aggregate whose commands or facts
     its sends lists. The response's state is a reactor's; a policy leaves
     it unset.
-  - "The target has moved" (TargetMoved, expected and actual; decision
-    14.196) is the one status that comes here: the command expected a
-    sequence, and the destination's coordinator refused that sequence, in
-    whatever conflict mode (ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH).
-    That is a target past the number, or past it by more than the window
-    cap, or behind it, or one that recorded since what does not commute
-    with a COMMUTATIVE command's events. Nothing of the command was
-    recorded, and nothing says what happened to the target, only where it
-    is. The command is never sent again with the
-    same number and never dead-lettered. The callback decides again: it
-    answers nothing, right where it also reads the events that moved the
-    target, which are on their way to it; or it sends the command without
-    a number, and lets the target's own rules judge; or it sends it with
-    `actual`, only if it has looked at the target's state again, since to
-    copy `actual` unread claims to have seen what it has not. Under
-    AGGREGATE_HANDLES the aggregate judges the number itself, so what it
-    answers is an ordinary refusal.
   - Compensation back to the source is an output like any other: a fact
     of the source aggregate, addressed to the trigger's root, so the
     source's fact must be in the policy's sends. Nothing is sent to the
     source unless the callback answers it.
-  - A policy generated from its declaration has that one callback, required when it sends a command
-    ([component-options.md](component-options.md) §12). A policy written by
+  - A policy generated from its declaration has that one callback, required when a
+    command that it sends can be refused, and none otherwise
+    ([component-options.md](component-options.md) §12; C-0861). A policy written by
     hand whose router has no callback answers
     ANGZARR_REASON_NO_REFUSAL_HANDLER, its own bug, and the request it was
     handed is dead-lettered as a failed callback's is (§4) and alerted at the
@@ -195,9 +162,6 @@ answers it with outputs (decision 14.140).
   - There is no other path: no standard refusal fact built by the
     coordinator, and no policy that declines to answer.
 ```
-
-- **One answer.** RefusedCommand's `answer` is a choice of `refusal` and
-  `moved`, always set (decision 14.211), so a handler is never handed both.
 
 ## 4. Mechanics
 
@@ -214,11 +178,11 @@ answers it with outputs (decision 14.140).
     its outputs are sent, and nothing is written until every
     message of the event is answered.
   - A fact never loops: it is never refused. A command a HandleRefusal
-    answer sends may itself be refused, or meet a target that has moved, and
+    answer sends may itself be refused, and
     comes back the same way. Only business code ends such a round: there is no
     limit, and no dead letter for it. The accepted cost: a handler with a mistake
     can keep its stream waiting for ever, and nothing shows it.
-  - Only a refusal, and "the target has moved", reach HandleRefusal. Any
+  - Only a refusal reaches HandleRefusal. Any
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
   - Whose failure it is decides what the dead letter says. A command or fact its
@@ -261,7 +225,7 @@ Nothing is saved for sending.
 between a delivery and the write, or a message that its target did not take, has the
 policy run again for the whole event. During the few tries of a message the
 policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so
-what was already delivered is answered DUPLICATE. Three things can be left
+what was already delivered is answered DUPLICATE. Two things can be left
 standing, all accepted and documented:
 
 - a policy that answers DIFFERENTLY the second time does not take back the
@@ -273,13 +237,7 @@ standing, all accepted and documented:
 - a command was refused, its compensation delivered, and the crash or another
   message's dead letter came before the write. The command is sent
   again, and a target that has changed meanwhile may now accept it: the
-  command and its compensation both stand;
-- the same for a command that stated the sequence it expected, where the
-  target has moved since: the command is answered "the target has moved"
-  this time, and what the handler answers to that stands beside the first
-  compensation. Both answers derive their ids from the one command, so if they
-  are of one type to one stream the second is dropped as a DUPLICATE of the
-  first. An expected sequence, in any conflict mode, does not close this case.
+  command and its compensation both stand.
 
 So an aggregate that decided on a refusal must have an answer to a late
 acceptance: it records an event for it, and a policy undoes what was accepted
@@ -300,7 +258,7 @@ So the dead letter is a dead letter of the EVENT, `rejected_events` with the tri
 book, its reason the callback's failure, exactly as if React had failed. When
 the event is handed again the whole step runs: React, its messages under
 the same ids, the refusal if the command is refused again, and the callback.
-What was delivered is answered DUPLICATE; the three cases above hold as for any
+What was delivered is answered DUPLICATE; the two cases above hold as for any
 second run. The cost: the dead letter does not
 show the refusal; the log and the alert do. Not a dead letter of the refusal,
 because clearing it would pass an event whose step was never finished.
@@ -311,7 +269,9 @@ caused them: the source stream's next event is not handed
 before all are answered. No order is promised between messages caused by different source streams.
 
 A delete of the trigger's stream waits for no message of its events: one that
-is being sent stands or not as its destination answers. What the policy sends
+is being sent stands or not as its destination answers. What the policy then
+answers to the event it was handed is still sent, since the event did happen
+(C-1464); only a delete that it asks for is held back (decision 14.221). What the policy sends
 because of the delete itself is sent as any
 ([bus-interface.md](bus-interface.md) §7; decision 14.191).
 
@@ -332,44 +292,37 @@ whose root is not its root field's is refused at its destination,
 ANGZARR_REASON_NOT_ITS_STREAM, the policy's bad output. What the coordinator stamps and
 checks is §2.
 
-**HandleRefusal.** HandleRefusal answers one refusal of the policy's command,
-or its target having moved, with outputs (§3). It is called by the policy's
-coordinator only, for every refusal of one of its commands, or, for a reactor, for a command whose
-target has moved, and for nothing else. The business process runs the policy's
+**HandleRefusal.** HandleRefusal answers one refusal of the policy's command
+with outputs (§3). It is called by the policy's
+coordinator only, for every refusal of one of its commands, and for nothing else. The business process runs the policy's
 one refusal callback and answers its outputs (HandleRefusalResponse). An error
 status is a policy bug, dead-lettered and alerted (§4).
 
 HandleRefusal is handed a book of the source stream holding the event that
 caused the command, the refused command exactly as it was sent, and the
-refusal, packed, from the destination's answer, or the target's expected
-and actual sequences. The coordinator builds the rest (§4). An output the destination's router does not take (a fact
+refusal, packed, from the destination's answer. The coordinator builds the rest (§4). An output the destination's router does not take (a fact
 with no payload, a type it has no handler for) is the policy's bad
 output, so its bug: the dead letter is the event's (§2 and §4;
 [command-handling.md](command-handling.md) §3).
 
 ## 7. A command or fact that arrives late
 
-A risk every sender's author must know (decision 14.196), a policy's and a
-reactor's alike.
+A risk every sender's author must know, a policy's and a reactor's alike
+(decision 14.220; C-1492).
 
-A command that expects no sequence may be accepted after it was refused. A
+A command may be accepted after it was refused. A
 sender that gets no answer sends the command again, so two copies can be
 on their way. If one is refused, the handler answers that refusal. If the
 target then changes, the other copy can arrive and be accepted: the
 command and whatever the handler did instead both stand. It needs a
 delayed copy and a change at the target in between.
 
-A handler that commands the stream whose event it was handed should set the
-expected sequence (§2). For a command whose conflict mode is STRICT that keeps
-the late copy itself from being accepted. It does not for a COMMUTATIVE or
-AGGREGATE_HANDLES command, whose mode may accept an older sequence, nor where
-the target's answer depends on anything but its own events, such as the clock
-or an outside system; and it does not close what a crash can leave standing
-(§5). Otherwise make the two outcomes safe together: let the target's rules
+Nothing stops the late copy: it is decided afresh, at the head. So make the two
+outcomes safe together: let the target's rules
 refuse the command once the compensation is recorded, or have the late
 acceptance recorded and undone (§5).
 
-A fact expects no sequence and is never refused by business code, so no
+A fact is never refused by business code, so no
 compensation can stand beside it, and a copy of a recorded fact is dropped
 by its id. What remains is order. If an operator has the
 event skipped while a fact of it is unanswered, a delayed copy can still be

@@ -86,7 +86,7 @@ Synchronous projections enable CQRS patterns where commands must return updated 
 
 ## Position Tracking
 
-angzarr keeps a projector's position in each stream. When an event of a stream arrives, the stream is read from there first; nothing is caught up at a restart. A lost or unreadable entry is made again from the stream (`docs/design/projectors.md` §4).
+angzarr keeps a projector's position in each stream. When an event of a stream arrives and earlier ones are missing, these are read from the event store first; nothing is caught up at a restart. A lost or unreadable entry is made again from the stream (`docs/design/projectors.md` §4).
 
 ---
 

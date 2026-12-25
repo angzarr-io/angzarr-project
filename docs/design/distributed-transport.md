@@ -78,7 +78,7 @@ part of a persisted page: EventPage, CommandPage and FactPage payloads are alway
 plain google.protobuf.Any, and the event store records the resolved
 payload. The angzarr-embedded kernel never sees an envelope: it hosts a
 bus (the same `Bus` trait as the distributed one, bus-interface.md §12),
-but its bus reads events from the store and hands them to handlers, with
+but its bus hands the events of each commit to the handlers, with
 no BusEnvelope and no claim check.
 
 Claim check. A page whose payload exceeds the bus's size limit travels

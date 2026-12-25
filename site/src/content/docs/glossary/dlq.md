@@ -19,7 +19,7 @@ The same event failing again counts on the same dead letter, which keeps the fir
 
 ## What follows
 
-The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless the platform has such dead letters put back by age. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, an operator puts the dead letter back.
+The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless the platform has such dead letters put back by age, or a broker carries the events: it is asked to bring the event again. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, which hands over that one event; the later ones come right after it if they are still queued behind it, and otherwise with the stream's next event or a catch-up.
 
 A dead letter leaves the DLQ by itself, once what it holds is handled, whichever way that came about, or when its stream is deleted. angzarr removes it in no other case, and never skips an event for a handler. If a dead letter is discarded with other tools, the event is still in the store and the stream still waits, so leave it until a release copes with the event.
 
@@ -31,5 +31,3 @@ The bus owns its DLQ. angzarr's own bus lists it and puts dead letters back:
 ```
 
 A broker's DLQ is managed with the broker's own tools.
-
-For each handler, two OpenTelemetry measures say how many dead letters it has and how old the oldest is.

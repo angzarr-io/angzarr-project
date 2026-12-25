@@ -198,10 +198,10 @@ INTERNAL, bug, fatal.
 ### 8.8 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
 An event handler's router handed what its target answered for a command of
-type `command_type` it sent, a refusal or that the target has moved
+type `command_type` it sent, a refusal
 (PolicyService.HandleRefusal, for a policy), with no refusal callback for it:
 a handler written by hand, outside Rust (a generated one has its one callback
-for every refusal that can come back, decisions 14.76, 14.89 and 14.196, and a
+for every refusal that can come back, decisions 14.76 and 14.89, and a
 Rust one fails to compile without it; `docs/design/component-options.md`
 §12). Re-scoped
 by decision 14.78 (decision 46, Q6) from the source aggregate's router, which
@@ -308,8 +308,7 @@ What happens at the cap follows the delivery mode (decision 14.120): a waiting
 caller (Handle, HandleSync, Record, RecordSync) is answered this key and its
 input is not dead-lettered, since the caller holds it; a
 command or fact an event handler sent is sent again a few times, and then
-dead-lettered with this key. The key is for a target's own re-runs only: a sender told that its command's
-target has moved has no limit ([policies.md](policies.md) §4), and a retryable bug
+dead-lettered with this key. The key is for a target's own re-runs only: a retryable bug
 dead-lettered at its cap records its own key, as last answered. The race
 re-run cap is at least 1 (decision 14.84).
 
@@ -481,11 +480,9 @@ An event handler (`component`, a policy or a reactor) answered an output whose t
 A command whose expected sequence (`expected`) is not the stream's head
 (`actual`) under its conflict mode (decision 14.122): a STRICT command behind
 or ahead, any command ahead, and a COMMUTATIVE one that conflicts with a change
-since ([pipeline.md](pipeline.md) §5), whoever sent it. ABORTED: no business
+since ([pipeline.md](pipeline.md) §5). Only a client's command states one. ABORTED: no business
 answer; the caller re-reads and decides again. Never re-run by the coordinator
-(decision 14.120). An event handler's is neither sent again nor dead-lettered,
-and comes back to the handler's refusal callback as TargetMoved
-([policies.md](policies.md) §3).
+(decision 14.120).
 
 ### 10.27 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
 

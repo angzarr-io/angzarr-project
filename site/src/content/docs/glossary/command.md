@@ -27,7 +27,7 @@ Commands use **imperative** naming - they tell the system what to do:
 Commands are wrapped in a [CommandBook](/glossary/command-book) containing exactly one command:
 - The command payload
 - Its identity: a `command_id` and a `correlation_id`
-- `Handling`: the optional expected sequence (`ExpectedSequenceMismatch` when the stream has moved), on client commands only; an event handler's command states its own in the page's `expected_sequence`
+- `Handling`: the optional expected sequence (`ExpectedSequenceMismatch` when the stream has moved), on client commands only
 
 A policy's or a reactor's command travels in a CommandBook too, its page's provenance the `produced` arm: its coordinator stamps its derived id, its trigger's correlation, and the provenance naming the trigger as causation, the sending component and the causation depth. `Handling` exists only in a client's provenance, so a produced command carries none (decision 14.119).
 

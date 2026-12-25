@@ -1,6 +1,6 @@
 # Command handling: modes, the pipeline's outcomes and status codes
 
-**Status:** normative (decisions 14.37, 14.45 to 14.47, 14.51, 14.64, 14.104 to 14.107, 14.119 to 14.121, 14.124, 14.160, 14.163, 14.194 to 14.197). The services are `io.angzarr.component.v1.CommandHandlerService` ([handler-contract.md](handler-contract.md)) and `io.angzarr.transport.distributed.v1.CommandHandlerCoordinatorService`; the pipeline is [pipeline.md](pipeline.md).
+**Status:** normative (decisions 14.37, 14.45 to 14.47, 14.51, 14.64, 14.104 to 14.107, 14.119 to 14.121, 14.124, 14.160, 14.163, 14.194, 14.195, 14.197, 14.220). The services are `io.angzarr.component.v1.CommandHandlerService` ([handler-contract.md](handler-contract.md)) and `io.angzarr.transport.distributed.v1.CommandHandlerCoordinatorService`; the pipeline is [pipeline.md](pipeline.md).
 
 How every runtime handles a command or a fact: the coordinator's RPCs
 (the distributed transport's CommandHandlerCoordinatorService, and the
@@ -87,11 +87,8 @@ status alone decides an error's class, one of four (decision 14.37):
               answers ABORTED: a handler that wants its caller to
               re-read and decide again refuses with a typed refusal
               its command declares. Returned at once to an outside
-              caller, who re-reads and decides again. An event
-              handler's command that expected a sequence comes back to
-              its refusal callback as "the target has moved"
-              (policies.md §3; decision 14.196); the race cap follows
-              §4.
+              caller, who re-reads and decides again. Only a client's
+              command can meet the mismatch; the race cap follows §4.
   Bug, fatal: INTERNAL, UNKNOWN, DATA_LOSS (a handler bug is INTERNAL
               ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, its own key the
               cause; an undeclared event, refusal or output is INTERNAL too,
@@ -137,8 +134,9 @@ client's to hold: the coordinator logs the failure and keeps nothing.
 dead-lettered.** The bus that carries it sends a message its destination has not
 answered, or could not take for a cause that may pass, again under the same id,
 a few times with short pauses; then the event that led to it goes on the DLQ,
-with an alert (BUS-STUCK-002). Nothing sends it again by itself: the stream's next event, or
-an operator, does. The event that
+with an alert (BUS-STUCK-002). The stream's next event, or
+an operator, has it sent again, and so does a broker that brings the event again
+([bus-interface.md](bus-interface.md) §2). The event that
 caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 
 ```text
@@ -149,8 +147,7 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
   The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
   bug                 the message's own badness below: not sent again,
                       but a dead letter at once (BUS-STUCK-002).
-  An answer, final    applied or duplicate; refused, or the target moved
-                      (policies.md §3).
+  An answer, final    applied or duplicate; refused (policies.md §3).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
                       checked before any expected sequence, or
                       ANGZARR_REASON_STREAM_ENDED: a fact is logged,
@@ -195,7 +192,7 @@ ANGZARR_REASON_PAYLOAD_UNDECODABLE and ANGZARR_REASON_NOT_ITS_STREAM.
 Everything else is the destination's, as above.
 
 None of these statuses reaches an event handler's HandleRefusal, which
-receives refusals, and the one status that says the target has moved.
+receives refusals only.
 
 The retryable statuses are not interchangeable: UNAVAILABLE means resend;
 DEADLINE_EXCEEDED means resend only if the call is idempotent (an input is, by
@@ -225,9 +222,8 @@ delivery mode (decision 14.120):
     dead-lettered (§3).
 ```
 
-The cap is for an aggregate's own re-runs only. A handler told that its command's
-target has moved may answer with a new command as often as it likes
-([policies.md](policies.md) §4).
+The cap is for an aggregate's own re-runs only. A handler may answer each
+refusal with a new command as often as it likes ([policies.md](policies.md) §4).
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).
 A STRICT command with an expected sequence is never re-run: a lost race goes
@@ -240,9 +236,7 @@ A client's expected sequence (Handling.expected_sequence) is judged by
 the command's conflict mode before business code
 ([pipeline.md](pipeline.md) §5): a mismatch is ABORTED
 ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH (args expected, actual), never a
-refusal. So is the one an event handler set beside a command it sends
-(CommandPage.expected_sequence; decision 14.196), whose mismatch comes
-back to the handler ([policies.md](policies.md) §3).
+refusal. An event handler's command carries none (decision 14.220).
 
 ## 6. Event handlers' outputs
 
