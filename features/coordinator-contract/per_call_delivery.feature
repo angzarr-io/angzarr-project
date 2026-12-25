@@ -9,10 +9,10 @@ Feature: What a handler is told when a stream is deleted or ended
   Rule: Every handler of a deleted stream is told, one that was away when an operator asks for it, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
 
     It has copies of its own to erase, and the events that it missed no
-    longer exist. The events of other streams are a record of their own. What angzarr keeps
-    for the handler in another store than the stream's goes when the handler's
-    coordinator hears of the delete; until then the handler may still be given
-    an older event.
+    longer exist. The events of other streams are a record of their own. Until the
+    handler's coordinator hears of the delete, the handler may still be given
+    an older event. What angzarr keeps for it in another store than the
+    stream's goes then too.
 
   @meta_events
   @C-1317
