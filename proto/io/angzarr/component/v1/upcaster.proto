@@ -23,7 +23,7 @@ service UpcasterService {
 }
 
 // What an upcaster is handed: a stream's pages, read-only, or a lone
-// command, fact or snapshot-state payload, its bytes as stored
+// command or fact payload, or a kept entry, its bytes as stored
 // (docs/design/upcasting.md §3.1).
 message UpcastRequest {
   // The aggregate whose streams, commands or facts these are.
@@ -31,8 +31,9 @@ message UpcastRequest {
   oneof input {
     // A stream's pages, each answered keyed by its sequence.
     UpcastPages pages = 2;
-    // A lone command or fact payload, or a stored snapshot's state as
-    // stored, answered keyed no_sequence.
+    // A lone command or fact payload, or the entry that angzarr keeps for a
+    // projector or a reactor, as stored, answered keyed no_sequence. Never an
+    // aggregate's snapshot: one of another version is dropped.
     google.protobuf.Any lone_payload = 3;
   }
 }
@@ -53,11 +54,11 @@ message Upcasted {
   oneof key {
     // The requested page's sequence.
     io.angzarr.v1.Sequence sequence = 1;
-    // A lone command or fact payload, which has no stream sequence.
+    // A lone command or fact payload, or a kept entry.
     NoSequence no_sequence = 2;
   }
   google.protobuf.Any payload = 3; // In current shape
 }
 
-// A lone command or fact payload, which has no stream sequence.
+// A lone command or fact payload, or a kept entry: none is a page of a stream.
 message NoSequence {}

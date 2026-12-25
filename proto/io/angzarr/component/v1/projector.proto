@@ -17,23 +17,6 @@ service ProjectorService {
   // Project a book of one stream's events; the projector persists its read
   // model and answers the projection (docs/design/projectors.md §1, §5).
   rpc Project(ProjectRequest) returns (ProjectResponse);
-  // Where a projector that keeps its own position is on each of a batch of
-  // streams (decision 14.172; docs/design/projectors.md §7). Asked only of
-  // one declaring keeps_position; one cheap indexed read per batch.
-  rpc Positions(PositionsRequest) returns (PositionsResponse);
-  // Every (stream, sequence) a projector that keeps its own position
-  // holds, a page at a time (decision 14.172).
-  rpc ListPositions(ListPositionsRequest) returns (ListPositionsResponse);
-  // Clear a projector that keeps its own position: its view and its
-  // positions on the streams named, or on every stream, before a rebuild
-  // hands them from their start (CatchUpRequest.from_start; decision
-  // 14.172, for owner review).
-  rpc Clear(ClearRequest) returns (ClearResponse);
-  // Move a projector that keeps its own position past one event of a stream
-  // without handing it: an event of a type it does not name
-  // (decision 14.172; docs/design/projectors.md §7). It records the event as
-  // applied, its view unchanged.
-  rpc Advance(AdvanceRequest) returns (AdvanceResponse);
 }
 
 // What Project is handed: one stream's book, holding one event, upcast;
@@ -46,75 +29,3 @@ message ProjectRequest {
 message ProjectResponse {
   google.protobuf.Any projection = 1;
 }
-
-// What Positions asks: the streams whose positions are wanted (decision
-// 14.172), and the identity of the event store they are read from. A
-// projector holding positions stamped with another store's identity
-// clears its view and its positions before it answers: the history under
-// it was replaced.
-message PositionsRequest {
-  repeated io.angzarr.v1.Cover streams = 1;
-  io.angzarr.v1.UUID store = 2;
-}
-
-// What Positions answers: a position for streams it has seen. A stream
-// asked and not answered, or answered with no sequence, has never been
-// seen: it is handed from its start.
-message PositionsResponse {
-  repeated StreamPosition positions = 1;
-}
-
-// What ListPositions asks: the page, and the store's identity, as
-// Positions carries it.
-message ListPositionsRequest {
-  // Empty: the first page.
-  string page_token = 1;
-  // At most this many positions; 0 is the projector's own page size.
-  uint32 page_size = 2;
-  io.angzarr.v1.UUID store = 3;
-}
-
-// One page of the positions a projector holds.
-message ListPositionsResponse {
-  repeated StreamPosition positions = 1;
-  // Empty: the last page.
-  string next_page_token = 2;
-}
-
-// A projector's own position on one stream: the last sequence it applied,
-// stored in the transaction that wrote its view (the book's next_sequence
-// minus one). Unset: it has applied nothing of the stream.
-message StreamPosition {
-  io.angzarr.v1.Cover stream = 1;
-  io.angzarr.v1.Sequence sequence = 2;
-}
-
-// What Clear asks: the streams to clear, or every stream, and the store's
-// identity, as Positions carries it.
-message ClearRequest {
-  repeated io.angzarr.v1.Cover streams = 1;
-  // Every stream the projector holds; streams is then empty.
-  bool all = 2;
-  io.angzarr.v1.UUID store = 3;
-}
-
-// What Clear answers: nothing; an answer means the clear committed.
-message ClearResponse {}
-
-// What Advance asks: record `past`, an event of `stream`, as applied
-// without handing it, from `held`, the position the coordinator read
-// (unset: it read none, the stream never seen); and the store's identity,
-// as Positions carries it. A projector at or past `past` answers and
-// changes nothing; one at `held` records `past` in one commit; one
-// anywhere else refuses FAILED_PRECONDITION
-// ANGZARR_REASON_POSITION_MOVED, its position unchanged.
-message AdvanceRequest {
-  io.angzarr.v1.Cover stream = 1;
-  io.angzarr.v1.Sequence past = 2;
-  io.angzarr.v1.Sequence held = 3;
-  io.angzarr.v1.UUID store = 4;
-}
-
-// What Advance answers: nothing; an answer means the projector holds the
-// stream at `past` or beyond.
-message AdvanceResponse {}

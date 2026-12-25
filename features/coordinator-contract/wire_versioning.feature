@@ -20,20 +20,9 @@ Feature: Wire versioning - a package per break, and a store that another release
     Then the stamp is oldest "io.angzarr.v1" and newest "io.angzarr.v1"
     And the store is as it was
 
-  @wire-versioning
-  @C-0892
-  Scenario: A frozen package changed is refused by the gate
-    Given "io.angzarr.v0" is frozen
-    When a branch changes a file of "io.angzarr.v0" in any way
-    Then the proto frozen gate fails, naming the file
-
-  @wire-versioning
-  @C-0893
-  Scenario: A breaking change in a non-frozen package is refused by the gate
-    Given "io.angzarr.v1" is not frozen
-    When a branch renumbers a field of "io.angzarr.v1" in place
-    Then the proto breaking gate fails against the baseline, with no exception
-    And a branch that instead creates "io.angzarr.v2" and freezes "io.angzarr.v1" passes
+  # C-0892 (a changed frozen package is refused) and C-0893 (a breaking change
+  # is refused) are retired: they describe work on the specification, not what
+  # angzarr does. The first is `just proto-frozen`'s.
 
   @STORE-OPEN-001
   Rule: A store written by an earlier release, and noting its format, is brought up to date when it is opened, unless the platform keeps that for a step of its own, as angzarr's own program does on a shared database; everything in it can then be read, and its recorded events are not rewritten

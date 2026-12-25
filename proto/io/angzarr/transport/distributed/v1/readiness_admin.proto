@@ -83,13 +83,12 @@ message BehindStream {
   io.angzarr.v1.Cover cover = 1;
   // The receiver's position in the stream: the next sequence it is to be
   // handed. Unset: it holds no position there, and is owed the stream from
-  // sequence 0, an edition's from its fork point
-  // (docs/design/event-receivers.md §1).
+  // sequence 0 (docs/design/event-receivers.md §1).
   io.angzarr.v1.Sequence position = 2;
   // One past the stream's last event (EventQueryService.ListStreams).
   io.angzarr.v1.Sequence next_sequence = 3;
-  // How many events it is behind: next_sequence less position (less 0, or
-  // an edition's fork point, when position is unset).
+  // How many events it is behind: next_sequence less position (less 0 when
+  // position is unset).
   uint64 behind = 4;
 }
 
@@ -105,13 +104,6 @@ message CatchUpRequest {
     // Every stream ListBehindStreams answers for the receiver.
     CatchUpBehind behind = 3;
   }
-  // From each stream's start, a rebuild: only of a projector that keeps
-  // its own position, which is told to clear the scope first
-  // (ProjectorService.Clear); refused for any other receiver,
-  // ANGZARR_REASON_CATCH_UP_REQUEST_INVALID, field "from_start"
-  // (docs/design/readiness-admin.md §6; decision 14.172, for owner
-  // review).
-  bool from_start = 4;
 }
 
 // Every stream behind, of one source aggregate or of every one.

@@ -42,7 +42,6 @@ MISCONFIGURATIONS_14_157 = {
     "ANGZARR_REASON_COMPONENT_NOT_DECLARED": ["component"],
     "ANGZARR_REASON_DESCRIPTOR_UNDECODABLE": ["component", "ext_err_txt"],
     "ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT": ["component", "component_kind"],
-    "ANGZARR_REASON_POSITIONS_NOT_ATOMIC": ["component"],
     "ANGZARR_REASON_AGGREGATE_NOT_REGISTERED": ["aggregate"],
     "ANGZARR_REASON_NO_EXECUTOR": [],
     "ANGZARR_REASON_CONFIG_INVALID": ["path", "cause"],
@@ -56,7 +55,6 @@ MISCONFIGURATIONS_14_157 = {
     "ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY": ["path"],
     "ANGZARR_REASON_BEARER_NOT_TEXT": [],
     "ANGZARR_REASON_INPUT_AGGREGATE_ABSENT": ["component", "aggregate"],
-    "ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT": ["component", "aggregate"],
     "ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED": ["message", "type_name"],
     "ANGZARR_REASON_ROOT_FIELD_UNUSABLE": ["message", "field"],
     "ANGZARR_REASON_COMPONENT_NAME_INVALID": ["message", "component_name"],
@@ -404,8 +402,6 @@ class CheckReasonKeysTest(unittest.TestCase):
         self.assertEqual(
             sorted(crk.STREAM_KEYS),
             [
-                "ANGZARR_REASON_EDITION_ENDED",
-                "ANGZARR_REASON_EDITION_NOT_FORKED",
                 "ANGZARR_REASON_HANDLER_UNAVAILABLE",
                 "ANGZARR_REASON_RETRY_CAP_EXHAUSTED",
                 "ANGZARR_REASON_RULES_VERSION_MISMATCH",
@@ -424,9 +420,6 @@ class CheckReasonKeysTest(unittest.TestCase):
 
     def test_decision_14_65_pins_its_keys_their_statuses_and_args(self) -> None:
         pinned = {
-            "ANGZARR_REASON_EDITION_NOT_FORKED": ("FAILED_PRECONDITION", ["stream", "edition"]),
-            # the owner's ruling Q4, 2026-12-09
-            "ANGZARR_REASON_EDITION_ENDED": ("FAILED_PRECONDITION", ["stream", "edition"]),
             # 14.177: a stream that was ended alone
             "ANGZARR_REASON_STREAM_ENDED": ("FAILED_PRECONDITION", ["stream"]),
             # 14.156: a busy or stopped component, and a passed deadline,
@@ -480,23 +473,14 @@ class CheckReasonKeysTest(unittest.TestCase):
             "ANGZARR_REASON_SUSPENSION_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             "ANGZARR_REASON_REPUBLISH_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
             "ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED": ("FAILED_PRECONDITION", ["aggregate"]),
-            # 14.172: a projector keeping its own position that does not
-            # answer where it is, held, never started from 0
+            # an ingester that does not say where it is: held, its feed never
+            # started again
             "ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED": (
                 "UNAVAILABLE",
                 ["component", "cause"],
             ),
-            # 14.172 as amended: a projector keeping its own position
-            # reports a sequencing fault under the coordinator's own kinds
+            # an ingester whose position another instance moved
             "ANGZARR_REASON_POSITION_MOVED": (
-                "FAILED_PRECONDITION",
-                ["component", "stream", "expected", "actual"],
-            ),
-            "ANGZARR_REASON_POSITION_DISCONTINUOUS": (
-                "FAILED_PRECONDITION",
-                ["component", "stream", "expected", "found"],
-            ),
-            "ANGZARR_REASON_POSITION_CONFLICT": (
                 "FAILED_PRECONDITION",
                 ["component", "stream", "expected", "actual"],
             ),

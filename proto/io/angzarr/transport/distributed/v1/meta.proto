@@ -2,8 +2,6 @@ syntax = "proto3";
 package io.angzarr.transport.distributed.v1;
 
 import "google/api/annotations.proto";
-import "google/protobuf/empty.proto";
-import "io/angzarr/v1/meta.proto";
 import "io/angzarr/v1/types.proto";
 
 option csharp_namespace = "Angzarr.Transport.Distributed";
@@ -12,46 +10,15 @@ option java_multiple_files = true;
 option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
-// Edition administration over the distributed transport: the RPCs and
-// their requests. What an edition is, and its summary, are core's
-// (io/angzarr/v1/meta.proto; decision 14.64).
+// Ending and deleting one stream, over the distributed transport.
 
 // region edition_admin
-// EditionAdminService: forks streams into editions, lists editions, ends
-// them, and ends one stream in its edition, main included
-// (docs/design/edition-meta-events.md).
+// EditionAdminService: ends one stream, and deletes one.
 service EditionAdminService {
-  // Fork one stream into an edition at the stated fork_sequence, creating
-  // the edition if needed; answers the fork event's EventRef. Behaviour and
-  // status codes: docs/design/edition-meta-events.md §5.
-  rpc ForkStream(ForkStreamRequest) returns (io.angzarr.v1.EventRef) {
-    option (google.api.http) = {
-      post: "/v1/admin/editions/{stream.edition}/forks"
-      body: "*"
-    };
-  }
-  // List the editions, from their fork events
-  // (docs/design/edition-meta-events.md §5).
-  rpc ListEditions(ListEditionsRequest) returns (ListEditionsResponse) {
-    option (google.api.http) = {get: "/v1/admin/editions"};
-  }
-  // End an edition: append a StreamEnded to each of its forked streams
-  // not yet ended; nothing is removed (decision 14.129). Idempotent per
-  // stream; OK only when every stream has ended, else UNAVAILABLE and the
-  // caller calls again. A caller not allowed to end editions is refused
-  // PERMISSION_DENIED.
-  // docs/design/edition-meta-events.md §4 and §5.
-  rpc EndEdition(EndEditionRequest) returns (google.protobuf.Empty) {
-    option (google.api.http) = {
-      post: "/v1/admin/editions/{name}:end"
-      body: "*"
-    };
-  }
-  // End one stream in its edition, main included: append one StreamEnded
-  // at its next sequence, every event kept (decision 14.177). Answers the
-  // StreamEnded's EventRef, the existing one when the stream had already
-  // ended, and the result of each handler the request names. Behaviour and status codes: docs/design/edition-meta-events.md
-  // §4.1 and §5.
+  // End one stream: append one StreamEnded at its next sequence, every
+  // event kept (decision 14.177). Answers the StreamEnded's EventRef, the
+  // existing one when the stream had already ended, and the result of each
+  // handler the request names.
   rpc EndStream(EndStreamRequest) returns (EndStreamResponse) {
     option (google.api.http) = {
       post: "/v1/admin/streams:end"
@@ -71,37 +38,9 @@ service EditionAdminService {
   }
 }
 
-// What ForkStream takes: the stream, its fork point and the edition it is
-// forked from.
-message ForkStreamRequest {
-  // The stream, named in the edition to create or extend: aggregate, root,
-  // and edition (required, non-empty).
-  io.angzarr.v1.Cover stream = 1;
-  // The fork point, always stated by the caller (decision 14.36): the
-  // sequence the EditionCreated is appended at; 0 is the stream's start,
-  // and one above the parent's head is refused ABORTED
-  // (docs/design/edition-meta-events.md §5).
-  io.angzarr.v1.Sequence fork_sequence = 2;
-  // The edition the stream is forked from, its parent: unset is main. A set
-  // parent must hold the stream (ANGZARR_REASON_EDITION_NOT_FORKED) and
-  // must not be the stream's own edition (INVALID_ARGUMENT).
-  optional string parent = 3;
-}
-
-message ListEditionsRequest {}
-
-message ListEditionsResponse {
-  repeated io.angzarr.v1.EditionSummary editions = 1;
-}
-
-message EndEditionRequest {
-  string name = 1; // The edition name: required, non-empty
-}
-
 // What EndStream takes: the one stream to end.
 message EndStreamRequest {
-  // The stream: aggregate and root required; edition unset is main, a set
-  // edition non-empty and the stream forked there.
+  // The stream: aggregate and root required; edition unset is main.
   io.angzarr.v1.Cover stream = 1;
   // The registered names of the handlers to wait for, of any kind. Empty: it
   // waits for none.

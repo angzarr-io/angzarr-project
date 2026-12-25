@@ -79,8 +79,7 @@ that may not have it, and there is no per-kind validity table.
   aggregate        its aggregate: the stream it OWNS (writes its events to);
                    its state; the facts of others that it takes (takes, §7)
   policy           what it sends, of any aggregate
-  projector        whether it keeps its own
-                   position (keeps_position, decision 14.172)
+  projector        nothing more: angzarr keeps its position
   reactor          what it sends, to any aggregate; whether every effect
                    it runs is idempotent (idempotent, decision 14.173;
                    reactors.md §3);

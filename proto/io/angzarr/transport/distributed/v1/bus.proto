@@ -11,26 +11,21 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // region bus_envelope
-// The message bus's envelope (decision 14.64): a core book, unchanged,
+// The message bus's envelope (decision 14.64): a book of events, unchanged,
 // and the claim checks of any pages whose payloads travel out of band.
 // Never part of a persisted page. The envelope and the claim check:
 // docs/design/distributed-transport.md §4.
 message BusEnvelope {
-  oneof body {
-    io.angzarr.v1.EventBook events = 1; // A book of events, its claim-checked pages' payloads unset
-    io.angzarr.v1.CommandBook command = 2; // A command, its payload unset when claim-checked
-    io.angzarr.v1.ReferenceBook fact = 4; // A fact, its payload unset when claim-checked
-  }
+  io.angzarr.v1.EventBook events = 1; // A book of events, its claim-checked pages' payloads unset
   // One per page whose payload was claim-checked: none when every payload
   // travels inline.
-  repeated ClaimCheck claim_checks = 3;
+  repeated ClaimCheck claim_checks = 2;
 }
 
 // One claim-checked payload: which page of the envelope's book it belongs to
 // and where it is stored.
 message ClaimCheck {
-  // The page's index in the book's pages, from 0 (always 0 for a
-  // CommandBook or a ReferenceBook, which carry one page).
+  // The page's index in the book's pages, from 0.
   uint32 page = 1;
   PayloadReference reference = 2;
 }

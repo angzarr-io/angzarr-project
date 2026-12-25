@@ -6,8 +6,7 @@ AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's
 records into angzarr facts. It is woken by its outside feed (a topic, a
 webhook's queue, a change log), never by angzarr events, and it keeps its
-own position in that feed, as a projector that keeps its own position
-does ([projectors.md](projectors.md) §7).
+own position in that feed.
 
 It records FACTS only, each keyed by the outside record's own id, so a
 record read again is answered DUPLICATE. It sends no command: what an
@@ -101,23 +100,20 @@ fact its destination cannot decode or has no handler for.
 ## 3. Its own position
 
 An ingester keeps its own position in each feed, in its own store, and
-angzarr keeps none: no record, no copy between asks. It is asked, with
-the contract a projector that keeps its own position answers
-([projectors.md](projectors.md) §7; decision 14.172), mapped to a feed:
+angzarr keeps none: no record, no copy between asks. It is asked:
 
 ```text
-  ProjectorService               IngesterService
-  Positions (a batch of streams) Positions: every feed it reads, each
-                                 with its cursor (unset: never read)
-  ListPositions                  none: Positions answers every feed
-  Clear                          none: a re-read records nothing twice
-  Advance(stream, past, held)    Advance(feed, past, held)
-  StreamPosition (Cover,         FeedPosition (feed, FeedCursor): the
-    Sequence)                    feed's own position, opaque to angzarr
-  store (the store's identity)   store, as there
+  IngesterService
+  Positions                    every feed it reads, each with its cursor
+                               (unset: never read)
+  Advance(feed, past, held)    move one feed's position on
+  FeedPosition                 a feed and its FeedCursor: the feed's own
+                               position, opaque to angzarr
+  store                        the identity of the store that the facts are
+                               recorded in, carried by both asks
 ```
 
-The rules are the projector's:
+The rules:
 
 - **Asked, never assumed.** At start, before any Read, the coordinator
   asks Positions; an ingester that does not answer has failed, reported
@@ -130,9 +126,6 @@ The rules are the projector's:
   anywhere else it refuses ANGZARR_REASON_POSITION_MOVED. A crash between
   the facts and the advance reads them again, and each is answered
   DUPLICATE: delivery at least once, the effect once.
-- **Its faults are the coordinator's own kinds**: ANGZARR_REASON_POSITION_MOVED,
-  ANGZARR_REASON_POSITION_DISCONTINUOUS and ANGZARR_REASON_POSITION_CONFLICT,
-  handled as for a projector.
 - **The store's identity.** Positions and Advance carry it; an ingester
   holding positions stamped with another identity clears them before it
   answers and reads each feed again from its start, since the facts it

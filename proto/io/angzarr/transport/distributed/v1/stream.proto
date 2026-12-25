@@ -52,28 +52,12 @@ message SubscribeRequest {
 // One stream: what commits to it on cover.edition's timeline
 // (docs/design/queries-and-subscriptions.md §5).
 message StreamFrom {
-  reserved 2;
-  reserved "from_sequence";
   io.angzarr.v1.Cover cover = 1;
 }
 
 // One aggregate: what commits to its streams
-// (docs/design/queries-and-subscriptions.md §5). With no `edition`: in EVERY
-// edition, main and each named one, including editions forked after the
-// subscription opened, each book's cover naming its edition. With
-// `edition`: in that one edition only.
+// (docs/design/queries-and-subscriptions.md §5).
 message AggregateFrom {
-  reserved 2;
-  reserved "seen";
   // Required.
   string aggregate = 1;
-  // One edition only: the streams forked into it. Unset: every edition.
-  OneEdition edition = 3;
-}
-
-// One edition's timeline in a subscription.
-message OneEdition {
-  // The edition's name; unset is main. A set name must be non-empty and a
-  // known edition (else NOT_FOUND).
-  optional string name = 1;
 }

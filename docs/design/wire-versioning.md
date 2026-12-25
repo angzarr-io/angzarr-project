@@ -184,7 +184,9 @@ CREATE TABLE wire_stamp (
 
 ## 5. The buf gate
 
-Two checks, both in `just contracts`, CI and the pre-push hook.
+Two checks, both in `just contracts`, CI and the pre-push hook. (a) runs from
+the first release on: before it, a removed field, value or message disappears,
+without `reserved`, and the numbers close up.
 
 **(a) Breaking change in the current (non-frozen) packages: refused, no
 exception.** The existing `proto-breaking` (`buf breaking`, WIRE_JSON,

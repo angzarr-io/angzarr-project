@@ -5,7 +5,7 @@
 //      RPCs, documented in docs/design/command-handling.md.
 // Behaviour of these messages: docs/design/identity-and-streams.md,
 // pipeline.md, snapshots.md, diagnostics.md, dead-letters.md,
-// component-descriptors.md, edition-meta-events.md (decision 14.109) and
+// component-descriptors.md (decision 14.109) and
 // bus-interface.md §2.3 (ComponentReadiness) and health.md (RuntimeReadiness).
 
 syntax = "proto3";
@@ -64,9 +64,8 @@ message Cover {
   UUID root = 2;
   // Edition: the NAME of the timeline the stream belongs to. Unset is the
   // main timeline; a set edition must be non-empty (a set empty string is
-  // refused INVALID_ARGUMENT). Forks, the not-forked rule
-  // (ANGZARR_REASON_EDITION_NOT_FORKED), what-if execution, storage and
-  // ending: docs/design/edition-meta-events.md.
+  // refused INVALID_ARGUMENT). Editions, a what-if beside the real history,
+  // are planned; nothing creates one now.
   optional string edition = 3;
 }
 // endregion
@@ -102,7 +101,7 @@ message EventPage {
     // An aggregate's event. Its type URL names the event type and version
     // (versioned packages: pkg.v1.Foo -> pkg.v2.Foo).
     google.protobuf.Any event = 1;
-    // A framework meta-event (docs/design/edition-meta-events.md).
+    // A framework meta-event.
     MetaEvent meta_event = 4;
   }
   EventMeta meta = 2; // Provenance: which command, why, when recorded, under which rules (see EventMeta)
@@ -150,41 +149,22 @@ message FactOrigin {
   string description = 2; // Human-readable origin (e.g. "Stripe webhook"); audit only, not part of the derivation
 }
 
-// region editions
-// An edition's forks are framework meta-events in the edition's own
-// streams (decision 14.32), and main knows nothing of them.
-// docs/design/edition-meta-events.md §7.
-// endregion
-
 // region meta_events
 // The framework's meta-events (decision 14.106: a type, an
-// EventPage's meta_event arm, never a type-URL convention). What they do
-// is docs/design/edition-meta-events.md; which framework events every
-// event handler is handed, whatever its arm, is the meta-event list,
+// EventPage's meta_event arm, never a type-URL convention). Which framework
+// events every event handler is handed, whatever its arm, is the meta-event list,
 // docs/design/event-receivers.md §2.2.
 message MetaEvent {
   oneof kind {
-    EditionCreated created = 1;
-    StreamEnded ended = 2;
+    StreamEnded ended = 1;
   }
-}
-
-// The first event of an edition's version of a stream, appended by
-// EditionAdminService.ForkStream at the stream's fork sequence (its own
-// EventPage.sequence). The edition is the page's cover's (decision 14.107).
-message EditionCreated {
-  // The edition the stream was forked from, its parent: unset is main.
-  // The stream reads its parent's timeline below the fork point, then its
-  // own (docs/design/edition-meta-events.md §1).
-  optional string parent = 1;
 }
 
 // The last event of a stream that was ended: how its handlers learn that no
 // more will come. Its events stay, and it takes no new command or fact
 // (ANGZARR_REASON_STREAM_ENDED). An aggregate's answer or a person ends
-// one stream; ending an edition ends each stream forked into it, and
-// later inputs there are refused ANGZARR_REASON_EDITION_ENDED. Empty: its
-// sequence, cause and correlation stand beside it, as beside every event.
+// one. Empty: its sequence, cause and correlation stand beside it, as beside
+// every event.
 message StreamEnded {}
 // endregion
 
@@ -196,10 +176,12 @@ message DeleteStreamRequest {
   // The stream: aggregate and root required; edition unset is main.
   Cover stream = 1;
   // The sequence the caller believes the stream's next event will have. If
-  // it has another, nothing is deleted. Unset: deleted wherever it is.
+  // it has another, nothing is deleted. Unset: deleted wherever it is. An
+  // event handler's delete that sets it is the handler's error.
   Sequence expected_sequence = 2;
   // The registered names of the handlers whose answers the caller waits for,
-  // of any kind. Empty: it waits for none.
+  // of any kind. Empty: it waits for none. An event handler's delete that
+  // names any is the handler's error.
   repeated string handlers = 3;
 }
 // endregion
@@ -514,13 +496,13 @@ message AngzarrDeadLetter {
   }
   // How often it failed, every try counted.
   uint32 failures = 6;
-  LetterFailure first = 7;
-  LetterFailure latest = 8;
+  DeadLetterFailure first = 7;
+  DeadLetterFailure latest = 8;
 }
 
 // One failure of what a dead letter holds: when, and why, never text (decision
 // 14.37).
-message LetterFailure {
+message DeadLetterFailure {
   google.protobuf.Timestamp at = 1;
   oneof why {
     // The logic's own code, if it gave one; else angzarr's.
@@ -552,9 +534,8 @@ message RefusedCommand {
 // The one status that comes back to the handler that sent the command
 // (decision 14.196): the command expected a sequence, and its target's
 // coordinator refused that sequence, whatever the command's conflict mode:
-// the target is past it, or behind it (a number ahead of the head), or past
-// it by more than the window cap, or what it recorded since does not commute
-// with the command's events. It says where the target is, not what happened
+// the target is past it, or behind it (a number ahead of the head), or what it
+// recorded since does not commute with the command's events. It says where the target is, not what happened
 // to it: `actual` is no licence to send the command again with that number,
 // which would be deciding on events the handler has not read. The command is
 // never sent again with the same sequence, and never dead-lettered.
@@ -696,8 +677,6 @@ message EventDescriptor {
 
 // A policy's descriptor: its sources and what it sends.
 message PolicyDescriptor {
-  reserved 2;
-  reserved "output_aggregate";
   // The one aggregate whose events it reacts to: derived by the generator from
   // the events it names (docs/design/component-options.md §4). Empty is
   // ANGZARR_REASON_NO_INPUT_AGGREGATE.
@@ -705,7 +684,7 @@ message PolicyDescriptor {
   // The commands and facts it may send, copied from its declaration's
   // sends (decision 14.126); any other output is
   // ANGZARR_REASON_UNDECLARED_OUTPUT.
-  repeated string sends = 3;
+  repeated string sends = 2;
 }
 
 // A projector's descriptor: its sources.
@@ -714,10 +693,6 @@ message ProjectorDescriptor {
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
-  // Whether it keeps its own position, copied from its declaration
-  // (ProjectorDecl.keeps_position): set, the coordinator keeps no position
-  // for it and asks it (decision 14.172; docs/design/projectors.md §7).
-  bool keeps_position = 2;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -811,9 +786,9 @@ enum ReadinessCondition {
   // replay.
   READINESS_CONDITION_SUSPENDED = 1;
   // The connection the handler's events come over, to its source's
-  // coordinator or to a broker, is down: dropped or not yet made, its runtime trying
-  // again, or stopped on a refused credential (decision 14.203;
-  // docs/design/bus-interface.md §16.10).
+  // coordinator or to a broker, is down: dropped, refused or not yet made. Its
+  // runtime tries again, with growing pauses, whatever the cause, a refused
+  // credential included.
   READINESS_CONDITION_DISCONNECTED = 2;
 }
 
@@ -860,8 +835,8 @@ enum RuntimeCondition {
   // A read failed for the store's medium, and no read has succeeded since.
   RUNTIME_CONDITION_STORE_UNREADABLE = 4;
   // Damage found in the store while running (a corrupt page or file, a
-  // truncated file, a corrupt filesystem); alerted. Cleared only by an
-  // operator's repair and a restart.
+  // truncated file, a corrupt filesystem); alerted. An operator's repair
+  // clears it. A restart is needed only if the repair replaced the file.
   RUNTIME_CONDITION_STORE_DAMAGED = 5;
   // Another process holds a store's write lock past the wedge bound.
   // Judged per named store; a failure per locked store names it
@@ -889,9 +864,10 @@ message RuntimeFailure {
   // The last failure seen that set or kept the condition: a store's own
   // error, the Describe call's, the sidecar's, by its code and args.
   Diagnostic cause = 2;
-  // The named store the failure is of, for a condition judged per store
-  // (STORE_LOCKED, WRITER_WEDGED: one failure per store it holds for);
-  // empty for a condition of the runtime as a whole.
+  // The named store the failure is of, for every condition of a store: one
+  // that cannot be written or read, is damaged, locked or lost, or whose writer
+  // is wedged. One failure per store it holds for. Empty for a condition of the
+  // runtime as a whole.
   string store = 3;
 }
 
@@ -913,8 +889,6 @@ message RuntimeReadiness {
 // runtime's operational state, never an aggregate's event (decision
 // 14.165).
 message Suspension {
-  reserved 3;
-  reserved "root";
   // The event handler suspended, by its registered name; empty: every
   // event handler that reads the aggregate suspended.
   string component = 1;
@@ -923,6 +897,6 @@ message Suspension {
   string aggregate = 2;
   // The stream suspended, in its edition (unset: main) (decision 14.180);
   // unset: the whole `aggregate`, or the whole handler.
-  Cover stream = 4;
+  Cover stream = 3;
 }
 // endregion

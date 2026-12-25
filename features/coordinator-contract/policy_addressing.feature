@@ -26,16 +26,16 @@ Feature: What a handler sends, and what angzarr adds to it
     And the handler's position on order "order-1" passes the OrderPlaced event, and nothing is dead-lettered
 
     Examples:
-      | handler                                                                        | message                                                        | target                                               |
-      | the policy "OrderToInventory"                                                  | a ReserveStock command                                         | "inventory" "inv-7"                                  |
-      | the policy "OrderToInventory"                                                  | a RecordStockHoldRequest fact                                  | "inventory" "inv-7"                                  |
-      | the policy "OrderToInventory"                                                  | a ReserveStock command whose (root) field sku holds "SKU-42"   | "inventory" root compute_root("inventory", "SKU-42") |
-      | the policy "OrderToOrder"                                                      | an AddItem command                                             | "order" "order-2"                                    |
-      | the policy "OrderToOrder"                                                      | an AddItem command                                             | "order" "order-1"                                    |
-      | the reactor "ShipmentBooker"                                                   | a ReserveStock command                                         | "inventory" "inv-7"                                  |
-      | the reactor "ShipmentBooker"                                                   | a ConfirmOrder command                                         | "order" "order-1"                                    |
-      | the reactor "ShipmentBooker"                                                   | a RecordBooking fact                                           | "order" "order-1"                                    |
-      | the reactor "ShipmentBooker", which finds the effect already done and says so, | a RecordBooking fact                                           | "order" "order-1"                                    |
+      | handler                                                                        | message                                                      | target                                               |
+      | the policy "OrderToInventory"                                                  | a ReserveStock command                                       | "inventory" "inv-7"                                  |
+      | the policy "OrderToInventory"                                                  | a RecordStockHoldRequest fact                                | "inventory" "inv-7"                                  |
+      | the policy "OrderToInventory"                                                  | a ReserveStock command whose (root) field sku holds "SKU-42" | "inventory" root compute_root("inventory", "SKU-42") |
+      | the policy "OrderToOrder"                                                      | an AddItem command                                           | "order" "order-2"                                    |
+      | the policy "OrderToOrder"                                                      | an AddItem command                                           | "order" "order-1"                                    |
+      | the reactor "ShipmentBooker"                                                   | a ReserveStock command                                       | "inventory" "inv-7"                                  |
+      | the reactor "ShipmentBooker"                                                   | a ConfirmOrder command                                       | "order" "order-1"                                    |
+      | the reactor "ShipmentBooker"                                                   | a RecordBooking fact                                         | "order" "order-1"                                    |
+      | the reactor "ShipmentBooker", which finds the effect already done and says so, | a RecordBooking fact                                         | "order" "order-1"                                    |
 
   @policy_addressing
   @C-1364
@@ -104,6 +104,8 @@ Feature: What a handler sends, and what angzarr adds to it
       | a policy "OrderToInventory", which declares that it sends deletes | a delete whose request names order "order-2", addressed to order "order-3" | the dead letter naming the fault                                                                           |
       | a policy "OrderToInventory"                                       | a fact with no payload                                                     | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type     |
       | a policy "OrderToInventory"                                       | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock  |
+      | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that states an expected sequence               | the dead letter naming the fault                                                                           |
+      | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that names "OrderSummary" to be waited for     | the dead letter naming the fault                                                                           |
       | a policy "OrderToInventory"                                       | a RecordStockHoldRequest fact that states an expected sequence             | the dead letter naming the fault                                                                           |
 
   @policy_facts
@@ -117,13 +119,13 @@ Feature: What a handler sends, and what angzarr adds to it
     And the position of "OrderToInventory" does not pass the OrderPlaced event, and what "inventory" "inv-8" recorded stands
 
     Examples:
-      | message                                       | rejection                                                                      |
-      | a ReserveStock command                        | INVALID_ARGUMENT, as malformed                                                 |
-      | a ReserveStock command                        | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM                     |
-      | a RecordStockHoldRequest fact                 | INVALID_ARGUMENT, as malformed                                                 |
-      | a RecordStockHoldRequest fact                 | DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact"   |
-      | ReserveStock, a command there, sent as a fact | INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER                            |
-      | RecordStockHoldRequest, a fact there, sent as a command | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE             |
+      | message                                                 | rejection                                                                    |
+      | a ReserveStock command                                  | INVALID_ARGUMENT, as malformed                                               |
+      | a ReserveStock command                                  | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM                   |
+      | a RecordStockHoldRequest fact                           | INVALID_ARGUMENT, as malformed                                               |
+      | a RecordStockHoldRequest fact                           | DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact" |
+      | ReserveStock, a command there, sent as a fact           | INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER                          |
+      | RecordStockHoldRequest, a fact there, sent as a command | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE                     |
 
   @HANDLER-DELETE-002
   Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is saved and taken; a build that cannot delete does not send it, and logs that
@@ -140,10 +142,10 @@ Feature: What a handler sends, and what angzarr adds to it
     Then <outcome>
 
     Examples:
-      | handler                       | target             | also                                 | outcome                                                                                                                                                                   |
-      | a reactor "CustomerCloser"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete  |
-      | a policy "CustomerClosure"    | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete |
-      | a policy "CustomerClosure"    | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and, though "CustomerClosure" crashes before the delete is sent, once it is started again order "order-1" is deleted, and no other stream is |
+      | handler                    | target             | also                                 | outcome                                                                                                                                                                      |
+      | a reactor "CustomerCloser" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete     |
+      | a policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete    |
+      | a policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and, though "CustomerClosure" crashes before the delete is sent, once it is started again order "order-1" is deleted, and no other stream is |
 
   @purge_meta_event
   @C-1724
@@ -172,7 +174,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And the business code of "CustomerClosure" is not called about it, and its position is past "ContractExpired"
 
     Examples:
-      | state                                                 | outcome                                                                            |
-      | there is no such order                                | nothing is dead-lettered                                                           |
-      | the order was deleted before                          | nothing is dead-lettered                                                           |
-      | the process that holds the order cannot delete        | one dead letter holds the delete, an alert is raised, and the order keeps its events |
+      | state                                          | outcome                                                                              |
+      | there is no such order                         | nothing is dead-lettered                                                             |
+      | the order was deleted before                   | nothing is dead-lettered                                                             |
+      | the process that holds the order cannot delete | one dead letter holds the delete, an alert is raised, and the order keeps its events |

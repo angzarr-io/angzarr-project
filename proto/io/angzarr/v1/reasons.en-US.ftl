@@ -38,8 +38,6 @@ ANGZARR_REASON_REMOTE_SOURCE = { $component } reads the events of aggregate { $a
 
 ANGZARR_REASON_POLICY_COMMAND_NO_ROOT = an event handler sent a { $command_type } to aggregate { $aggregate } whose Cover lacks a root: a bug in the handler, which names the root of every output
 ANGZARR_REASON_MISSING_RULES_VERSION = component "{ $component }": its descriptor has no rules version
-ANGZARR_REASON_MISSING_STATE_TYPE = component "{ $component }": a { $component_kind } has no state type
-ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE = component "{ $component }": a policy has no output aggregate
 ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
         [one] one run
        *[other] { $attempts } runs
@@ -49,7 +47,6 @@ ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of aggregate { $aggregate } cou
 ANGZARR_REASON_STORE_UNAVAILABLE = the event store did not answer: send it again
 ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster sidecar of aggregate { $aggregate } is not serving: send it again
 ANGZARR_REASON_RULES_VERSION_MISMATCH = component "{ $component }" answered as rules version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the component; nothing was kept
-ANGZARR_REASON_EDITION_NOT_FORKED = { $stream } is not forked into edition "{ $edition }": fork it with ForkStream, then send it again
 ANGZARR_REASON_NO_INPUT_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate it reads
 ANGZARR_REASON_DESCRIPTOR_NO_KIND = component "{ $component }": its descriptor names no kind, or one its coordinator does not take from what answered it
 ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate
@@ -60,15 +57,12 @@ ANGZARR_REASON_SYNC_HANDLER_NOT_SUBSCRIBED = handler { $handler } does not follo
 ANGZARR_REASON_UNDECLARED_REFUSAL = a { $command_type } was refused with a { $refusal_type }, which it does not list: a bug in the component
 ANGZARR_REASON_UNDECLARED_OUTPUT = component "{ $component }" sent a { $output_type }, which it does not list in its sends: a bug in the component
 ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH = the command expected sequence { $expected }, and the stream is at { $actual }: read it again and decide again
-ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE = the command's { $command_event_types } do not commute with the { $window_event_types } written since it was decided: read it again and decide again
 ANGZARR_REASON_STREAM_ENDED = { $stream } was ended: it keeps its events and takes no new command or fact
-ANGZARR_REASON_EDITION_ENDED = { $stream } has ended in its edition "{ $edition }" (empty is main)
 
 ## Raised by the DLQ.
 
 ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse
-ANGZARR_REASON_CAUSE_NOT_IN_BOOK = component "{ $component }" named the cause "{ $sequence }", which is not a page of the book it was handed from { $stream }: a bug in the component
 ANGZARR_REASON_NOT_ITS_STREAM = a { $input_type } keyed "{ $key }" names another stream than { $stream }: send it to the stream its key names
 ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component
 ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = the upcaster sidecar of component "{ $component }" describes the upcaster of "{ $described_component }" for aggregate { $described_aggregate }, not of { $aggregate }: configure the component's own sidecar
@@ -86,7 +80,6 @@ ANGZARR_REASON_DEADLINE_PASSED = the call's deadline, { $deadline }, passed befo
 ANGZARR_REASON_COMPONENT_NOT_DECLARED = no generated descriptor declares component "{ $component }": declare it in its protos, or name it by its declared name
 ANGZARR_REASON_DESCRIPTOR_UNDECODABLE = the generated descriptor of component "{ $component }" does not decode ({ $ext_err_txt }): generate it again
 ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT = component "{ $component }", a { $component_kind }, is given the descriptor of another component: register it by its own
-ANGZARR_REASON_POSITIONS_NOT_ATOMIC = component "{ $component }" sends, and its positions cannot be written with what it sends: keep them where its outputs are written
 ANGZARR_REASON_AGGREGATE_NOT_REGISTERED = aggregate { $aggregate } is not registered here: register it
 ANGZARR_REASON_NO_EXECUTOR = the runtime was given no executor to run its tasks on: give it one
 ANGZARR_REASON_CONFIG_INVALID = the configuration at { $path } does not load
@@ -100,7 +93,6 @@ ANGZARR_REASON_LISTENER_AGE_GRACE_ZERO = a listener's maximum connection age has
 ANGZARR_REASON_LISTENER_SOCKET_NO_DIRECTORY = the socket path { $path } names no directory to put the socket in
 ANGZARR_REASON_BEARER_NOT_TEXT = a bearer secret that is not visible ASCII cannot be carried in a header
 ANGZARR_REASON_INPUT_AGGREGATE_ABSENT = policy "{ $component }" reads the events of aggregate "{ $aggregate }", which no component of the application has, so it would never run: list that aggregate, or unlist the policy
-ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT = policy "{ $component }" sends to aggregate "{ $aggregate }", which no component of the application has, here or declared elsewhere, so its outputs could never be routed: list that aggregate, or unlist the policy
 
 ## Raised by the generator for the protos' own declarations (decision
 ## 14.157): docs/design/component-options.md §14.
@@ -138,15 +130,12 @@ ANGZARR_REASON_REPUBLISH_REQUEST_INVALID = the republish request's { $field } is
 ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED = this runtime does not own the events of aggregate "{ $aggregate }": republish them at that aggregate's coordinator
 ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = { $component } keeps its own position and did not say where it is: nothing is handed to it until it does
 ANGZARR_REASON_POSITION_MOVED = { $component } is at { $actual } on { $stream }, not at { $expected } where the ask expected it
-ANGZARR_REASON_POSITION_DISCONTINUOUS = { $component } was handed sequence { $found } of { $stream } where { $expected } was due
-ANGZARR_REASON_POSITION_CONFLICT = { $component } already holds { $stream } at { $actual }, past { $expected } where its commit expected it
 ANGZARR_REASON_REACTOR_VERDICT_INVALID = { $component } answered the verdicts { $verdict }: not one DELIVER or SKIP per event, SKIPs first, or an output of an event not skipped; no effect was run
 ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = component "{ $component }" answered a { $input_type } with an event after its { $event_type }, which ends the stream and must be the answer's last: a bug in the component
 ANGZARR_REASON_STREAM_PURGED = { $stream } was deleted: its root takes no input again; a new life is a new root
 ANGZARR_REASON_PURGE_NOT_ENABLED = deleting is not enabled in this build: { $stream } keeps its events
 ANGZARR_REASON_REACTOR_STATE_UNSET = { $component } answered no { $registered } for { $stream }, though it declares one: a bug in the reactor; nothing was sent or kept, and an empty state is how it clears one
 ANGZARR_REASON_REACTOR_STATE_UNREADABLE = the state kept for { $component } on { $stream }, a { $state_type }, does not read as the { $registered } it declares: read the old state, or add the upcaster it needs; { $ext_err_txt }
-ANGZARR_REASON_PURGE_EDITIONS_EXIST = { $stream } is not purged while editions forked from it exist: purge { $editions } first; nothing was removed
 ANGZARR_REASON_WRITE_TOO_LARGE = what { $component } answered for { $stream } is larger than the store takes: a bug in the component; nothing was written
 ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID = the purge reach request's { $field } is missing or malformed
 ANGZARR_REASON_AGGREGATE_NO_STORE = aggregate "{ $aggregate }" was given no store: hand one in for it

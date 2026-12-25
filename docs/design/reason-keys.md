@@ -273,7 +273,7 @@ registration, and nothing is registered (decisions 14.65 and 14.186).
 
 The coordinator is core's and the angzarr-embedded kernel's.
 
-§10.40 to §10.58 are misconfigurations (decision 14.157), raised by the
+§10.40 to §10.57 are misconfigurations (decision 14.157), raised by the
 coordinator and by what hosts it: its registry, its bus, the runtime's
 host (what starts a runtime in a process, hands it its executor and reads
 its configuration) and the coordinators' gRPC server. Each is a refusal
@@ -297,20 +297,6 @@ dead-lettered and alerted, nothing delivered. Bug, fatal (decision 14.37).
 ### 10.3 `ANGZARR_REASON_MISSING_RULES_VERSION`
 
 A component's descriptor with no rules version. Readiness.
-
-### 10.4 `ANGZARR_REASON_MISSING_STATE_TYPE`
-
-Raised by nothing: a stateful component's descriptor (`component_kind`)
-with no state type declares no state, and is never snapshotted (decision
-14.170). The key stays live, numbered, until the pre-1.0 renumber removes
-it (decision 14.130), so that no other key moves before then.
-
-### 10.5 `ANGZARR_REASON_POLICY_NO_OUTPUT_AGGREGATE`
-
-Raised by nothing: a policy declares no output aggregate, each output's
-aggregate being its type's (decision 14.180). The key stays live,
-numbered, until the pre-1.0 renumber removes it (decision 14.130), so
-that no other key moves before then.
 
 ### 10.6 `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`
 
@@ -398,10 +384,6 @@ Handle or HandleSync is answered it, a reaction delivery
 dead-lettered with it as its dead letter's reason, and an alert raised
 (`docs/design/command-handling.md`; C-1089, C-0992). (Decision
 14.56.)
-
-### 10.12 `ANGZARR_REASON_EDITION_NOT_FORKED`
-
-Answered by nothing. The key goes with the next change of the wire.
 
 ### 10.14 `ANGZARR_REASON_NO_INPUT_AGGREGATE`
 
@@ -502,12 +484,6 @@ answer; the caller re-reads and decides again. Never re-run by the coordinator
 and comes back to the handler's refusal callback as TargetMoved
 ([policies.md](policies.md) §3).
 
-### 10.25 `ANGZARR_REASON_CONFLICT_NOT_COMMUTATIVE`
-
-Answered by nothing: a COMMUTATIVE command that conflicts is answered
-`ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH` (§10.24; AGG-SEQ-001). The key goes
-with the next change of the wire.
-
 ### 10.27 `ANGZARR_REASON_DEAD_LETTER_NOT_FOUND`
 
 ReplayDeadLetters given an id (`id`) that is not on the DLQ: there never was one,
@@ -527,10 +503,6 @@ before business code. FAILED_PRECONDITION. A client is answered it; an event
 handler's command so answered raises an alert that names it and the stream, and an
 event handler's fact is logged; neither is sent again nor dead-lettered: a ruled
 exception ([command-handling.md](command-handling.md) §3).
-
-### 10.30 `ANGZARR_REASON_CAUSE_NOT_IN_BOOK`
-
-An event handler (`component`, a policy or a reactor) answered an output whose cause is unset or names a page (`sequence`, empty when unset) that the book it was handed from `stream` does not hold (decision 14.141): a bug. INTERNAL, fatal: nothing is sent, the book is dead-lettered and alerted, and the handler's position stays before it. For a refusal callback the causes are checked against the trigger's book, the one the request hands.
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
@@ -686,19 +658,6 @@ successful answer replaces the descriptor it held
 restarted child instead (C-1128): a divergence the embedded runtime tags
 on C-1127.
 
-### 10.43 `ANGZARR_REASON_POSITIONS_NOT_ATOMIC`
-
-An event handler that sends (`component`: a policy or a reactor)
-subscribed with positions that cannot be written in the step's one write: kept
-in memory, or by any tracker that is not atomic with it
-([bus-interface.md](bus-interface.md) §17). That write also holds a delete to be
-sent and a reactor's kept state ([policies.md](policies.md) §1), so a position
-kept apart would lose or repeat them after a crash; a
-projector may keep its positions in memory. Refused when it is subscribed,
-before anything is served, and the runtime does not start with it. Every
-runtime that serves a bus subscription raises it, a distributed coordinator's
-as angzarr-embedded's (§17's distributed parity; decision 14.157).
-
 ### 10.45 `ANGZARR_REASON_AGGREGATE_NOT_REGISTERED`
 
 A read or step of an aggregate (`aggregate`) that its host's own code asks
@@ -810,21 +769,13 @@ aggregate (`aggregate`) no component the configuration lists has: no
 event of it is ever written for the policy to react to, so the policy
 would never run. Raised by `angzarr lint app` before the build, and by a
 runtime's host that checks its configuration so at start; the generator
-raises it, and §10.58, for a generation of policies alone whose
+raises it for a generation of policies alone whose
 descriptor set has no aggregate owning the policy's
-input, or output, aggregate ([component-options.md](component-options.md)
+input aggregate ([component-options.md](component-options.md)
 §14). An input
 aggregate the configuration declares elsewhere is
 ANGZARR_REASON_REMOTE_SOURCE (§9.5); a descriptor naming none is
 ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14). Decision 14.157.
-
-### 10.58 `ANGZARR_REASON_OUTPUT_AGGREGATE_ABSENT`
-
-Raised by nothing: a policy declares no output aggregate (decision
-14.180), so there is none to find absent; an output no coordinator can
-route is ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE (§10.7). The key
-stays live, numbered, until the pre-1.0 renumber removes it (decision
-14.130), so that no other key moves before then.
 
 ### 10.59 `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN`
 
@@ -942,43 +893,19 @@ aggregate's own coordinator. Never a dead letter's reason. Decision
 
 ### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`
 
-A projector that keeps its own position (`component`;
-ProjectorDecl.keeps_position) did not answer where it is, at its start or at
-any later ask (ProjectorService.Positions or ListPositions;
-[projectors.md](projectors.md) §7): it cannot open its store, or its query
-failed, its own failure the `cause`. UNAVAILABLE: nothing is handed to it
-until it answers, with an alert for each failed ask; the miss is never read as "never seen", so it never starts from 0 silently.
-Asked again after the retry policy's delay. Never a dead letter's reason: no
-event failed. Decision 14.172.
+An ingester (`component`; on hold, [ingesters.md](ingesters.md) §3) did not
+answer where it is in its feeds (IngesterService.Positions): it cannot open its
+store, or its query failed, its own failure the `cause`. UNAVAILABLE: nothing
+is read of its feeds until it answers, with an alert for each failed ask; the
+miss is never read as "never read", so it never starts a feed again silently.
+Never a dead letter's reason: no event failed.
 
 ### 10.74 `ANGZARR_REASON_POSITION_MOVED`
 
-A projector that keeps its own position (`component`) found its position
-on `stream` not where an ask expected it (`expected`, the next sequence
-the ask read; `actual`, its own next): another instance moved it, or the
-ask (an `Advance`) would move it backwards ([projectors.md](projectors.md)
-§7). FAILED_PRECONDITION. The coordinator handles it as its own moved
-position: covered when `actual` is at or past where the ask would move
-it, else the position is read again. Answered to `Project`, it is the
-projector's failure, as any. Decision 14.172.
-
-### 10.75 `ANGZARR_REASON_POSITION_DISCONTINUOUS`
-
-A projector that keeps its own position (`component`) was handed what does
-not continue its position on `stream`: sequence `found` where `expected`
-was due, a gap (`found` past it) or out of order (`found` before it).
-FAILED_PRECONDITION. The coordinator handles it as its own
-discontinuity: the stream is left owed and the fault reported. Answered to
-`Project`, it is the projector's failure, as any. Decision 14.172.
-
-### 10.76 `ANGZARR_REASON_POSITION_CONFLICT`
-
-A projector that keeps its own position (`component`) found, at its
-commit on `stream`, its position at `actual`, past `expected` where the
-commit expected it: a duplicate, the event already held by another
-write. FAILED_PRECONDITION. The coordinator handles it as its own
-conflict: the stream is left owed and the fault reported. Answered to
-`Project`, it is the projector's failure, as any. Decision 14.172.
+An ingester (`component`; on hold, [ingesters.md](ingesters.md) §3) found its
+position on a feed (`stream`) not where an ask expected it (`expected`; `actual`
+is its own): another instance moved it, or the ask (an `Advance`) would move it
+backwards. FAILED_PRECONDITION. The coordinator reads the position again.
 
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
 
@@ -1058,11 +985,6 @@ reactor's failure, since it must read what its older releases wrote or ship an
 upcaster for it. No effect is run, and the trigger is dead-lettered. Not ANGZARR_REASON_PAYLOAD_UNDECODABLE
 (§8.5), which names an input that does not decode: here the trigger is sound,
 and the kept state is what fails. C-1439.
-
-### 10.83 `ANGZARR_REASON_PURGE_EDITIONS_EXIST`
-
-Answered by nothing. The key goes with the next change of
-the wire.
 
 ### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
 

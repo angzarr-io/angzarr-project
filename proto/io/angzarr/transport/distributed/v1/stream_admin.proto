@@ -24,20 +24,18 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // aggregate in one edition, from a sequence to an end (decision 14.180).
 // The aggregate is one the runtime owns (a coordinator, its own).
 message RepublishRequest {
-  reserved 1, 2, 3;
-  reserved "aggregate", "root", "edition";
   oneof scope {
     // One stream, in its edition (unset: main).
-    io.angzarr.v1.Cover stream = 6;
+    io.angzarr.v1.Cover stream = 1;
     // Every stream of an aggregate in one edition: a filter, never a
     // Cover.
-    AggregateFilter filter = 7;
+    AggregateFilter filter = 2;
   }
   // The first sequence republished in each stream.
-  io.angzarr.v1.Sequence from_sequence = 4;
+  io.angzarr.v1.Sequence from_sequence = 3;
   // The sequence republishing stops before; unset: each stream's head, as
   // read when that stream's republish starts.
-  io.angzarr.v1.Sequence to_sequence = 5;
+  io.angzarr.v1.Sequence to_sequence = 4;
 }
 
 // Every stream of one aggregate in one edition.
@@ -67,8 +65,8 @@ message StreamRepublish {
 
 service StreamAdminService {
   // Republish stored events onto the bus, a stream at a time within the
-  // bus's publish credit; one answer per stream as it ends (permission
-  // republish; docs/design/admin.md §5).
+  // bus's publish credit; one answer per stream as it ends
+  // (docs/design/admin.md §5).
   rpc Republish(RepublishRequest) returns (stream StreamRepublish) {
     option (google.api.http) = {
       post: "/v1/admin/streams:republish"

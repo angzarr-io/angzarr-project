@@ -95,7 +95,8 @@ recorded only after the affirmative answer (docs/design/projectors.md §4).
 
 The message bus's envelope (BusEnvelope), and its claim check (decision
 14.64), are what the distributed transport carries between its
-coordinators, wrapping the core books unchanged. Nothing here is ever
+coordinators, wrapping a book of events unchanged: commands and facts do not
+travel by the bus. Nothing here is ever
 part of a persisted page: EventPage, CommandPage and FactPage payloads are always a
 plain google.protobuf.Any, and the event store records the resolved
 payload. The angzarr-embedded kernel never sees an envelope: it hosts a

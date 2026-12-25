@@ -24,7 +24,8 @@ service CommandHandlerCoordinatorService {
     };
   }
   // SIMPLE: as Handle, and also waits for the handlers the request names.
-  // A retry with the same command_id waits again.
+  // A retry with the same command_id waits only for a named handler that has
+  // still to handle the events.
   rpc HandleSync(HandleSyncRequest) returns (CommandSyncResult) {
     option (google.api.http) = {
       post: "/v1/ch/{command.cover.aggregate}/commands:sync"

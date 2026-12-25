@@ -25,7 +25,7 @@ service EventQueryService {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events/stream"};
   }
   // List every stream, or one aggregate's (SSE): one StreamHead (the
-  // stream's Cover and its next_sequence) per stream, in the store's order,
+  // stream's Cover and its last sequence) per stream, in the store's order,
   // answered without reading events: its cost is per stream, never per
   // event. A caller not allowed to list is refused PERMISSION_DENIED, never
   // answered an empty list. docs/design/queries-and-subscriptions.md §1.

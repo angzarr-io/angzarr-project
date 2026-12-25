@@ -55,7 +55,7 @@ message ReplayedDeadLetter {
   int64 id = 1;
   oneof outcome {
     Handled handled = 2; // It has left the DLQ
-    io.angzarr.v1.LetterFailure failed_again = 3;
+    io.angzarr.v1.DeadLetterFailure failed_again = 3;
     Suspended suspended = 4; // Nothing was tried
   }
 }

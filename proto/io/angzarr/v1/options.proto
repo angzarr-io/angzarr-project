@@ -57,25 +57,16 @@ message AggregateDecl {
 // (docs/design/component-options.md §4); it declares no destination
 // aggregate: each output's is its type's (decision 14.180).
 message PolicyDecl {
-  reserved 1;
-  reserved "output_aggregate";
   // The fully-qualified names of the commands and facts it may send, of
   // any aggregate, and io.angzarr.v1.DeleteStreamRequest if it has streams
   // deleted. docs/design/component-options.md §10.
-  repeated string sends = 2;
+  repeated string sends = 1;
 }
 
 // A projector's declaration. Its sources are derived from the events it
 // names; one handler serves them all, with no cross-stream order
-// (docs/design/component-options.md §4 and §5).
-message ProjectorDecl {
-  // Whether it keeps its own position: per stream, the last sequence it
-  // applied, stored in the transaction that writes its view, ignoring any
-  // page at or below it. Set, angzarr keeps no position for it and asks
-  // it (ProjectorService.Positions) wherever it needs one; unset, angzarr
-  // tracks it (decision 14.172; docs/design/projectors.md §7).
-  bool keeps_position = 1;
-}
+// (docs/design/component-options.md §4 and §5). It declares nothing more.
+message ProjectorDecl {}
 
 // A reactor's declaration (decision 14.173). Its sources are derived from
 // the events it names (docs/design/component-options.md §4).
@@ -129,8 +120,8 @@ message CommandOptions {
   ConflictMode conflict = 4;
 }
 
-// How the coordinator judges a client's command whose expected sequence is
-// not the head (decision 14.122). docs/design/pipeline.md §5.
+// How the coordinator judges a command whose expected sequence is not the
+// head, a client's or an event handler's alike (decision 14.122). docs/design/pipeline.md §5.
 enum ConflictMode {
   // STRICT: anything but the head is ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
   CONFLICT_MODE_UNSPECIFIED = 0;

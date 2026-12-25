@@ -116,7 +116,7 @@ proto-lint:
 # itself, which has no base of its own to differ from, is refused too. The
 # baseline may only move to a commit that is itself clean against the one
 # before it, so moving it cannot launder a break. Off before the first
-# release. A removed field, value or
+# release; from then on a removed field, value or
 # message needs a `reserved` statement; an incompatible change needs a new
 # package (a frozen one is `proto-frozen`'s). Run by `contracts`, CI and the
 # pre-push hook.

@@ -18,8 +18,8 @@ option ruby_package = "Angzarr::Component";
 // docs/design/ingesters.md). An ingester is the inbound mirror of a
 // projector: woken by an outside feed, never by angzarr events, it turns
 // the feed's records into facts, each keyed by the record's own id. It
-// keeps its own position in each feed it reads, as a projector declaring
-// keeps_position does (decision 14.172): angzarr keeps none and asks it.
+// keeps its own position in each feed it reads: angzarr keeps none and asks
+// it.
 // The coordinator is the caller, as of every component service: it reads
 // (Read), records the facts, then advances (Advance).
 service IngesterService {
@@ -27,11 +27,10 @@ service IngesterService {
   // past them. Answered once the feed has a record past `from` (or empty,
   // at the call's deadline). docs/design/ingesters.md §2.
   rpc Read(ReadRequest) returns (ReadResponse);
-  // Where the ingester is on each feed it reads, as ProjectorService.Positions
-  // (decision 14.172). docs/design/ingesters.md §3.
+  // Where the ingester is on each feed it reads. docs/design/ingesters.md §3.
   rpc Positions(FeedPositionsRequest) returns (FeedPositionsResponse);
-  // Record a feed's position past what the coordinator has recorded, as
-  // ProjectorService.Advance: from `held`, the position the coordinator
+  // Record a feed's position past what the coordinator has recorded: from
+  // `held`, the position the coordinator
   // read, to `past`. docs/design/ingesters.md §3.
   rpc Advance(FeedAdvanceRequest) returns (FeedAdvanceResponse);
 }
@@ -62,13 +61,11 @@ message ReadResponse {
 // derived from external_id (docs/design/identity-and-streams.md §3.3;
 // docs/design/ingesters.md §2; decision 14.179).
 message IngestedFact {
-  reserved 1;
-  reserved "root";
   // The destination stream. Its root is the ingester's: required, 16
   // bytes. Its edition and aggregate are the coordinator's, replacing
   // whatever is set here: main, and the aggregate the fact type's
   // declaration names.
-  io.angzarr.v1.Cover cover = 5;
+  io.angzarr.v1.Cover cover = 1;
   // The fact, of a type the ingester's sends lists.
   google.protobuf.Any fact = 2;
   // The outside record's own id, in the outside system's format. Required:
@@ -94,8 +91,7 @@ message FeedPosition {
 }
 
 // What Positions asks: every feed's position, and the identity of the event
-// store the facts are recorded in, as PositionsRequest.store (decision
-// 14.172). An ingester holding positions stamped with another identity
+// store the facts are recorded in. An ingester holding positions stamped with another identity
 // clears them before it answers, and reads each feed again from its start.
 message FeedPositionsRequest {
   io.angzarr.v1.UUID store = 1;
@@ -108,7 +104,7 @@ message FeedPositionsResponse {
 
 // What Advance asks: record `past` on `feed`, from `held`, the position the
 // coordinator read (unset: none, the feed's start), and the store's
-// identity. As AdvanceRequest: at or past `past` it changes nothing; at
+// identity. At or past `past` it changes nothing; at
 // `held` it records `past` in one commit; anywhere else it refuses
 // FAILED_PRECONDITION ANGZARR_REASON_POSITION_MOVED, its position
 // unchanged.

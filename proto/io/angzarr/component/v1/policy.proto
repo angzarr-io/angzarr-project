@@ -53,8 +53,6 @@ message HandleRefusalResponse {
 // caused it. Everything else is the coordinator's (docs/design/policies.md
 // §2 and §6; decision 14.179).
 message Output {
-  reserved 1;
-  reserved "root";
   // The destination stream. Its root is business code's: required, 16
   // bytes (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT, the Cover lacking a
   // root). Its edition and aggregate are the coordinator's: it stamps the
@@ -65,8 +63,10 @@ message Output {
   // receives the output accepts or refuses it (decision 14.187). A delete (an
   // io.angzarr.v1.DeleteStreamRequest in the command arm) goes to the stream
   // that the request names; a cover that is set and names another is the
-  // handler's error (docs/design/bus-interface.md §7.1).
-  io.angzarr.v1.Cover cover = 5;
+  // handler's error, and so is a delete that states a sequence, here or in the
+  // request, or names handlers to wait for (docs/design/bus-interface.md
+  // §7.1).
+  io.angzarr.v1.Cover cover = 1;
   oneof body {
     google.protobuf.Any command = 2;
     google.protobuf.Any fact = 3;
@@ -75,7 +75,7 @@ message Output {
   // stream: what its produced provenance names, and, for React's outputs, what
   // its derived id names (a HandleRefusal output's id derives from the refused
   // command: docs/design/identity-and-streams.md §3.3). Required, and a page of
-  // the handed book (ANGZARR_REASON_CAUSE_NOT_IN_BOOK).
+  // the handed book: anything else is the handler's error.
   io.angzarr.v1.Sequence cause = 4;
   // Optional, beside a command: the destination stream's next_sequence as
   // far as the handler has seen, set where it reacts to that same stream's
@@ -86,7 +86,7 @@ message Output {
   // the handler's bug. A policy and a reactor alike, and each should set it
   // where it knows it. docs/design/policies.md §2
   // (decision 14.196).
-  io.angzarr.v1.Sequence expected_sequence = 6;
+  io.angzarr.v1.Sequence expected_sequence = 5;
 }
 
 
