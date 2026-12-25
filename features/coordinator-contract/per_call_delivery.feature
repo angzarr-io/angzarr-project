@@ -6,7 +6,7 @@ Feature: What a handler is told when a stream is deleted or ended
   and docs/design/bus-interface.md section 7.
 
   @HANDLER-DELETE-001
-  Rule: Every handler of a deleted stream is told, even if it was away, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
+  Rule: Every handler of a deleted stream is told, one that was away when an operator asks for it, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
 
     It has copies of its own to erase, and the events that it missed no
     longer exist. The events of other streams are a record of their own. What angzarr keeps

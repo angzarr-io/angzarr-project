@@ -142,7 +142,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | RecordStockHoldRequest, a fact there, sent as a command | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE                     |
 
   @HANDLER-DELETE-002
-  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is taken; a build that cannot delete does not send it, and logs that
+  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is answered; a build that cannot delete does not send it, and logs that
 
     A delete of the stream it answers would otherwise take the rest of that
     answer with it. It is sent directly, as every message is, and nothing is

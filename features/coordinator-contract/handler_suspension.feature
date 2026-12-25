@@ -123,7 +123,7 @@ Feature: Handler suspension - what holds a handler back until an operator resume
     And the dead letter of order "order-1" is as it was
 
   @BUS-STUCK-004
-  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited, in order; a caller waiting for it is told at once
+  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event; a caller waiting for it is told at once
 
     Only an operator may stop more than one stream, and stopping must lose nothing.
     That a caller is told is shown by C-1458.

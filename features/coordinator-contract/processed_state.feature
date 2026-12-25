@@ -37,7 +37,7 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   # 14.174). Their ids are never reused.
 
   @STORE-DELETE-001
-  Rule: Deleting removes a stream in one write that waits for nothing: events with their sensitive values, snapshots, dead letters, and what handlers kept for it in that store; only a mark that it was deleted, each handler's position and suspensions, and which handlers have still to be told, stay
+  Rule: Deleting removes a stream in one write that waits for nothing: events with their sensitive values, snapshots, dead letters, and what handlers kept for it in that store; only a mark that it was deleted, and each handler's position and suspensions, stay
 
     One handler that is away would otherwise hold the delete up for ever.
     What handlers kept, and that a suspension stays: C-1466. How a handler
