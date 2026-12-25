@@ -98,15 +98,17 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     A handler added late still gets the history, and one that must not see old
     events need not filter for itself. The start time is a fixed date, the
     same at every start. An aggregate named here is a kind, not one instance.
-    How many a handler may follow is the handlers' rule. An event of a type
-    that the handler does not list is passed over, and holds nothing up.
+    How many a handler may follow is the handlers' rule. For an event of a type
+    that the handler does not list, its author's functions are not called and
+    nothing is sent or kept; its position moves on.
 
   @catch_up
   @C-0994
   Scenario Outline: A handler is given the events it lists of each aggregate it names, and of no other
     Given <handler>
     When an OrderNoted event, which it does not list, and then an OrderPlaced event are recorded for order "order-1", a ReturnReceived event for returns "ret-1" and a PaymentReceived event for payment "pay-1"
-    Then it is given <events>, and nothing else
+    Then its author's functions are called for <events>, and for nothing else
+    And nothing is sent or kept for the OrderNoted event
     And its position is past every event of the aggregates it names
 
     Examples:

@@ -109,8 +109,10 @@ handed an event to decide whether it has seen it.
 ### 2.1 What a call hands: a book
 
 Each call of a kind's step (§6) hands it a BOOK holding one event
-(BUS-ORDER-001), upcast, of a type it
-names or on the meta-event list (§2.2).
+(BUS-ORDER-001), upcast. One of a type that the
+handler does not name, and that is not on the meta-event list (§2.2), is answered
+by the generated code: the author's functions are not called
+([component-options.md](component-options.md) §4).
 
 ### 2.2 The meta-event list
 

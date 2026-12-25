@@ -160,10 +160,13 @@ event.
 An aggregate that joins several others names none of their events: policies feed
 it with facts ([integration-aggregates.md](integration-aggregates.md) §2).
 
-**In the descriptor.** The events that a handler names stand in its descriptor's
-`follows`, by fully-qualified type name, beside the aggregates derived from them:
-by it the coordinator passes over all other events without a call
-([component-descriptors.md](component-descriptors.md) §3).
+**Every other event of those aggregates.** The events that a handler names stand
+in its declaration only; its descriptor holds the aggregates. For an event of
+them that it does not name, the generated code answers by itself: the author's
+functions are not called, nothing is sent, what the handler keeps stays as it
+was, and its position moves on (C-0994). An event on the meta-event list
+([event-receivers.md](event-receivers.md) §2.2) is no such event: the author
+answers it, named or not.
 
 ## 5. Streams, subscriptions and the policy pair
 

@@ -709,10 +709,6 @@ message PolicyDescriptor {
   // sends (decision 14.126); any other output is
   // ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 2;
-  // The events it names in its Follows, fully-qualified type names, no type URL
-  // prefix. An event of any other type is passed over without a call; one on
-  // the meta-event list is handed to it though it is not named here.
-  repeated string follows = 3;
 }
 
 // A projector's descriptor: its sources, and the entry it keeps.
@@ -724,8 +720,6 @@ message ProjectorDescriptor {
   // Its entry's type, as AggregateDescriptor.state; absent for one that keeps
   // no entry in angzarr.
   StateDescriptor state = 2;
-  // As PolicyDescriptor.follows.
-  repeated string follows = 3;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -746,8 +740,6 @@ message ReactorDescriptor {
   // Its kept state's type, as AggregateDescriptor.state; absent for one
   // that keeps none (decision 14.181).
   StateDescriptor state = 4;
-  // As PolicyDescriptor.follows.
-  repeated string follows = 5;
 }
 
 // An ingester's descriptor: what it records (decision 14.173, on hold;
