@@ -8,7 +8,7 @@ Feature: Child supervision - how a host keeps its children healthy
   (a check not answered SERVING within its deadline, or its watch
   reporting other than SERVING), past the failure threshold, is sent no
   new call, and one unhealthy for its whole grace is restarted, after a
-  growing delay, up to the host's restart limit, past which it stays down.
+  growing delay, again and again until it is healthy.
 
   Every host runs these scenarios against its own supervisor, with the
   host's clock in the test's hands: "the check interval passes" and "the
@@ -54,34 +54,9 @@ Feature: Child supervision - how a host keeps its children healthy
     And the grace passes, a check at a time
     Then a command for aggregate "order" is answered by the same child
 
-  @C-0767
-  Scenario: A child restarted as often as the restart limit stays down
-    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 1
-    And every child of it answers no health Check
-    When the grace passes, a check at a time
-    Then the host has stopped the child and launched another
-    When the grace passes, a check at a time
-    Then the host has stopped the child and launched none
-    And a command for aggregate "order" fails retryably
-
-  @C-0769
-  Scenario: A child healthy for the whole reset window clears its component's restart count
-    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 1
-    And every child of it answers no health Check
-    When the grace passes, a check at a time
-    Then the host has stopped the child and launched another
-    When the new child answers every health Check SERVING for the whole reset window, a check at a time
-    And it answers no health Check again, and the grace passes, a check at a time
-    Then the host has stopped the child and launched another
-
-  @C-0770
-  Scenario: A child unhealthy within the reset window keeps its component's restart count
-    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 1
-    And every child of it answers no health Check
-    When the grace passes, a check at a time
-    Then the host has stopped the child and launched another
-    When the new child answers SERVING for less than the reset window, then no health Check, and the grace passes, a check at a time
-    Then the host has stopped the child and launched none
+  # C-0767, C-0769 and C-0770 (a restart limit, past which a child stays down,
+  # and the window that clears its count) are retired: a child is launched
+  # again without limit (C-2107).
 
   @C-0768
   Scenario: A command in flight on a child the host restarts fails retryably and is not sent again
@@ -92,6 +67,16 @@ Feature: Child supervision - how a host keeps its children healthy
     Then the host has stopped the child and launched another
     And the command in flight has failed retryably
     And no child has been sent the command a second time
+
+  @C-2253
+  Scenario: A child that is not ready in time is stopped, and leaves nothing behind
+    # The application starts all the same, and the child is launched again:
+    # C-2107.
+    Given a host starting a child configured as an aggregate component for aggregate "order", its time limit for a start 500 ms
+    And the child's readiness reports NOT_SERVING throughout
+    When that time has passed
+    Then the host reports EMBEDDED_REASON_CHILD_NOT_SERVING with component "order", status "NOT_SERVING" and timeout_ms "500"
+    And the host has stopped the child and removed the socket file at the path it chose
 
   # C-0869 and C-0870 (a child that never reports SERVING, or exits before it
   # does, fails its host's start) are retired: a component that is only away
@@ -164,7 +149,7 @@ Feature: Child supervision - how a host keeps its children healthy
 
   @C-1205
   Scenario: Each restart for liveness waits longer than the one before
-    Given a host supervising a child serving an aggregate component for aggregate "order", its restart limit 3
+    Given a host supervising a child serving an aggregate component for aggregate "order"
     And every child of it answers no health Check
     When the child has been restarted twice
     Then the delay before the second restart was longer than the delay before the first

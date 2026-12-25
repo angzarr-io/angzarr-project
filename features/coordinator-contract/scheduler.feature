@@ -172,13 +172,18 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
 
   @scheduler
   @C-1931
-  Scenario: An alarm for a target that takes none is passed over with an alert
-    Given a "returns" aggregate that does not take alarms
+  Scenario Outline: An alarm for a target that takes none is passed over with an alert
+    Given a "returns" aggregate that <takes none>
     And the alarm "expire" of returns "ret-1" is set for 10:15, and the alarm "pay" of order "order-1" for 10:20
     When 10:20 is reached
     Then an alert names returns "ret-1", and nothing is recorded there
-    And that alarm is not tried again
+    And no dead letter is kept, that alarm counts as handled, and it is not tried again
     And order "order-1" is given its RecordAlarm fact
+
+    Examples:
+      | takes none                               |
+      | does not take alarms                     |
+      | was retired after the alarm had been set |
 
   @SCHED-FIRE-005
   Rule: The fact given to a target carries the correlation of the event that led to the alarm

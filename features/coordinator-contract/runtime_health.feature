@@ -44,11 +44,10 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And its runtime readiness reports unregistered
 
   @C-1198
-  Scenario: An unreachable upcaster sidecar drains the coordinator and never restarts it
+  Scenario: An unreachable upcaster sidecar makes nothing unready
     Given a coordinator whose configured upcaster sidecar cannot be reached
     When its health is asked
-    Then its readiness and its overall status are not serving
-    And its liveness is serving
+    Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports the upcaster unavailable
 
   @C-1200

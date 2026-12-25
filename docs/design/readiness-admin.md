@@ -147,7 +147,7 @@ The coordinator that keeps the receiver's positions (angzarr-embedded for every
 receiver of its application) lists each source aggregate's streams with their
 heads (`EventQueryService.ListStreams`, each a `StreamHead`;
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §1; in process, the
-store's same listing), compares each head with its own position, and streams a
+store's own listing, which holds deleted streams too), compares each head with its own position, and streams a
 `BehindStream` for each stream behind: its cover, the receiver's position (unset
 where it holds none, owed from sequence 0;
 [event-receivers.md](event-receivers.md) §1), the stream's `next_sequence` and

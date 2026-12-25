@@ -96,12 +96,13 @@ Feature: State - what business logic decides on
 
   @recorded_at
   @C-0675
-  Scenario Outline: The coordinator stamps when it accepted the input on the delivery
-    Given the coordinator's clock reads "2026-10-28T12:00:00Z"
-    When <input> is accepted for an "order" aggregate
+  Scenario Outline: The coordinator stamps when it accepted the input, and says the same when it asks again
+    Given <input> is accepted for an "order" aggregate at "2026-10-28T12:00:00Z"
+    And another event is recorded while business logic decides on it
+    When business logic is asked again five seconds later, on the state that includes that event
     # Handle for a command, Record for a fact (decision 14.121): either
     # request's recorded_at is stamped before the handler runs.
-    Then the request delivered to business code has recorded_at "2026-10-28T12:00:00Z"
+    Then both requests delivered to business code have recorded_at "2026-10-28T12:00:00Z"
 
     Examples:
       | input                      |
@@ -124,3 +125,9 @@ Feature: State - what business logic decides on
       | the ItemAdded event that the command "cmd-1" recorded at sequence 3 of order "order-1" at "2026-10-28T11:00:00Z"       | the policy "OrderToInventory"  | order "order-1" | the command "cmd-1"                      | sequence 3   | recorded at "2026-10-28T11:00:00Z"                            |
       | the ItemAdded event that the command "cmd-1" recorded at sequence 3 of order "order-1" at "2026-10-28T11:00:00Z"       | the reactor "ShipmentBooker"   | order "order-1" | the command "cmd-1"                      | sequence 3   | recorded at "2026-10-28T11:00:00Z"                            |
       | the ItemAdded event that the command "cmd-1" recorded at sequence 3 of order "order-1" at "2026-10-28T11:00:00Z"       | the projector "OrderSummary"   | order "order-1" | the command "cmd-1"                      | sequence 3   | recorded at "2026-10-28T11:00:00Z"                            |
+
+  @C-2255
+  Scenario: A command that came with no correlation begins one
+    Given a client's AddItem command "0192f3a4-5b6c-7d8e-9f01-23456789ab03" for order "order-1" that carries no correlation
+    When it is given to the business logic of the aggregate "order"
+    Then the correlation that it is told is "0192f3a4-5b6c-7d8e-9f01-23456789ab03", the command's own id

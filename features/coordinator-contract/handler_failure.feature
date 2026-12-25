@@ -36,9 +36,9 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   Scenario: A write the store refuses for its size is the component's error, not retried
     # Decision 14.189: the same bytes are refused every time, so a retry
     # would only delay the dead letter.
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose step writes more than the store takes
+    Given a reactor "ShipmentBooker" of aggregate "order" whose new entry is larger than the store takes
     When order "order-1" records OrderPlaced
-    Then the policy is handed the OrderPlaced event once, and nothing of its step is saved
+    Then "ShipmentBooker" is handed the OrderPlaced event once, and nothing of its step is saved
     And the OrderPlaced event is dead-lettered with reason ANGZARR_REASON_WRITE_TOO_LARGE, and an alert is raised
     And the runtime reports its store writable
 

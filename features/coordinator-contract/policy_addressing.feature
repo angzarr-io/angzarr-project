@@ -83,7 +83,8 @@ Feature: What a handler sends, and what angzarr adds to it
     answer to a message that was understood. The whole answer is checked
     before any of it is sent; when only the target finds the fault, what
     other targets took already stands. What follows a permanent failure is the bus's
-    (BUS-STUCK-002).
+    (BUS-STUCK-002). The one exception is an alarm whose target takes none:
+    SCHED-FIRE-006.
 
   @policy_addressing
   @C-0992

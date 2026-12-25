@@ -8,19 +8,8 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   other streams recorded because of it stays. How a delete is asked for:
   AGG-DELETE-001.
 
-  @C-1348
-  Scenario: What a delete reached is read back along the causes
-    # Decision 14.174: whatever names the delete as its cause, and what names
-    # that in turn. No recipient list is kept.
-    # A policy's delete, sent by the ordinary output path
-    # (bus-interface.md section 7.1), names its triggering event as its
-    # cause, as any output does.
-    Given the aggregate "fulfillment" recorded an event for a fact that a policy "OrderToFulfillment" sent it because of the delete of order "order-1"
-    And a policy "CustomerErasure" answered that delete with a delete of customer "cust-1"
-    And customer "cust-1" was deleted by it
-    When the operator asks what the delete of order "order-1" reached
-    Then the answer holds that event of "fulfillment" and the delete of customer "cust-1", at the place it had in that stream
-    And it names the delete of order "order-1" as the cause of both
+  # C-1348 (what a delete reached, read back along the causes) is retired:
+  # nothing follows what each event caused through every store.
 
   @C-1445
   Scenario Outline: Asking before a delete shows what it would leave undelivered, and changes nothing
@@ -96,16 +85,17 @@ Feature: Deleting a stream - what goes, what stays, and which build can
       | the process that holds the customer refused, with a dead letter |
 
   @C-1443
-  Scenario Outline: The dead letters that a deleted stream caused, and those addressed to it, go with it
-    Given a dead letter in the store that holds order "order-1", for a delete of <target> that an event of <source> led to
+  Scenario Outline: The deletes that a deleted stream caused, and those addressed to it, go with it
+    Given the store that holds order "order-1" keeps <kept> of a delete of <target> that an event of <source> led to
     When order "order-1" is deleted
-    Then the dead letter <outcome>
+    Then what was kept <outcome>
 
     Examples:
-      | source            | target            | outcome      |
-      | order "order-1"   | customer "cust-2" | is gone      |
-      | customer "cust-1" | order "order-1"   | is gone      |
-      | customer "cust-1" | customer "cust-2" | is as it was |
+      | kept               | source            | target            | outcome      |
+      | the dead letter    | order "order-1"   | customer "cust-2" | is gone      |
+      | the dead letter    | customer "cust-1" | order "order-1"   | is gone      |
+      | the unsent message | customer "cust-1" | order "order-1"   | is gone      |
+      | the dead letter    | customer "cust-1" | customer "cust-2" | is as it was |
 
   @STORE-DELETE-002
   Rule: Once a delete is saved, no new reader can find what it removed; a store kept in a file also overwrites the bytes, at the latest when it is closed, and on a database server that is its operator's task; copies made before, such as backups, exports and what a broker keeps, still hold them

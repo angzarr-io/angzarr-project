@@ -86,17 +86,18 @@ Feature: Wire versioning - a package per break, and a store that another release
     Given a store <fault>
     When an application is started on it
     Then it does not start, and its platform is told <why>
-    And the store is as it was
+    And that store is as it was, and so is any other that the application was given
 
     Examples:
-      | fault                                                                            | why                                                                                                                |
-      | that is found damaged as it is opened                                            | ANGZARR_REASON_STORE_DAMAGED                                                                                       |
-      | written by a newer release                                                       | angzarr-ports-store-wire-newer-than-build                                                                          |
-      | that notes no format                                                             | angzarr-ports-store-wire-unrecognised, and that an earlier release can note one                                    |
-      | whose tables something other than angzarr has changed                            | angzarr-ports-store-wire-unrecognised                                                                              |
-      | of an earlier release, holding something that this release has no place for      | ANGZARR_REASON_STORE_CONTENT_UNPLACED, naming that                                                                 |
-      | of an earlier release, its platform wanting a backup first, which cannot be made | that the backup cannot be made                                                                                     |
-      | written before the first release, and before a breaking change                   | ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE, and that it has to be moved by an export and an import, or begun afresh |
+      | fault                                                                                         | why                                                                                                                |
+      | that is found damaged as it is opened                                                         | ANGZARR_REASON_STORE_DAMAGED                                                                                       |
+      | written by a newer release                                                                    | angzarr-ports-store-wire-newer-than-build                                                                          |
+      | written by a newer release, beside one of an earlier release that could be brought up to date | angzarr-ports-store-wire-newer-than-build                                                                          |
+      | that notes no format                                                                          | angzarr-ports-store-wire-unrecognised, and that an earlier release can note one                                    |
+      | whose tables something other than angzarr has changed                                         | angzarr-ports-store-wire-unrecognised                                                                              |
+      | of an earlier release, holding something that this release has no place for                   | ANGZARR_REASON_STORE_CONTENT_UNPLACED, naming that                                                                 |
+      | of an earlier release, its platform wanting a backup first, which cannot be made              | that the backup cannot be made                                                                                     |
+      | written before the first release, and before a breaking change                                | ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE, and that it has to be moved by an export and an import, or begun afresh |
 
   @wire-versioning
   @C-1808
@@ -121,10 +122,10 @@ Feature: Wire versioning - a package per break, and a store that another release
     And the store is as it was
 
     Examples:
-      | away                                  | fault                 | why                                       |
-      | was away when the application started | is of a newer release | angzarr-ports-store-wire-newer-than-build |
-      | was away when the application started | is found damaged      | ANGZARR_REASON_STORE_DAMAGED              |
-      | went away while the application ran   | is of a newer release | angzarr-ports-store-wire-newer-than-build |
+      | away                                  | fault                 | why                                                                                                          |
+      | was away when the application started | is of a newer release | angzarr-ports-store-wire-newer-than-build                                                                    |
+      | was away when the application started | is found damaged      | ANGZARR_REASON_STORE_DAMAGED                                                                                 |
+      | went away while the application ran   | is of a newer release | ANGZARR_REASON_STORE_FORMAT_CHANGED, and that it must be restarted, with a release that knows the new format |
 
   @STORE-FORMAT-001
   Rule: A program writes to a store only while the store's format is the one that it found at opening; if another release has changed it, nothing is written, and the program stops and says that it must be restarted
@@ -138,7 +139,7 @@ Feature: Wire versioning - a package per break, and a store that another release
     Given an application running on a store, and a newer release that has since brought that store up to date
     When <write>
     Then nothing of it is saved
-    And the application stops, and its platform is told ANGZARR_REASON_STORE_FORMAT_CHANGED, and that it must be restarted
+    And the application stops, and its platform is told ANGZARR_REASON_STORE_FORMAT_CHANGED, and that it must be restarted, with a release that knows the new format
 
     Examples:
       | write                                                          |

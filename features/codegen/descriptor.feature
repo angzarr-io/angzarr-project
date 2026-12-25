@@ -73,9 +73,9 @@ Feature: The generated component descriptor
     # (decision 14.180).
     Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
     And a policy "to-inventory" whose (event) entries name "order.OrderPlaced"
-    And its sends lists "inventory.ReserveStock"
+    And its sends lists "inventory.ReserveStock" and the delete "io.angzarr.v1.DeleteStreamRequest"
     When the component's descriptor is generated
-    Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock"
+    Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock" and "io.angzarr.v1.DeleteStreamRequest"
     And the descriptor has no aggregate or projector arm
 
   @descriptor
@@ -141,15 +141,15 @@ Feature: The generated component descriptor
 
   @descriptor @root_field
   @C-1103
-  Scenario: An aggregate's descriptor names each input's root field, by number and kind
+  Scenario: An aggregate's descriptor names each input's root field, by number and kind, and the fields that make a fact's id
     # The coordinator is business-blind: it reads the root field from the
     # payload by its number, and derives the root by its kind (decision
     # 14.150).
     Given an aggregate component "InventoryState" owning aggregate "inventory"
     And a command "inventory.ReserveStock" whose string field "sku", number 1, is marked (root)
-    And a fact "inventory.RecordStockCount" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root)
+    And a fact "inventory.RecordStockCount" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root), and whose fields "count_id", number 1, and "line", number 4, are marked as the parts of its id
     And a command "inventory.ReleaseStock" marking no root field
     When the component's descriptor is generated
     Then its aggregate arm lists command "inventory.ReserveStock" with root field number 1, kind NATURAL_KEY
-    And fact "inventory.RecordStockCount" with root field number 3, kind UUID
+    And fact "inventory.RecordStockCount" with root field number 3, kind UUID, and the id parts 1 and 4
     And command "inventory.ReleaseStock" with no root field

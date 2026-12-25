@@ -1120,7 +1120,8 @@ and left as it was, and the runtime does not start. C-1194.
 
 Another release has brought the store to its own format while this program ran.
 Nothing is written, and the runtime stops and tells its host that it has to be
-restarted. UNAVAILABLE for whoever waits: the message is sent again, and a
+restarted, with a release that knows the new format; so it does when the store was
+away meanwhile (C-1809). UNAVAILABLE for whoever waits: the message is sent again, and a
 restarted program takes it, or refuses to open the store. C-1810.
 
 ### 10.91 `ANGZARR_REASON_EXPORT_REFUSED`

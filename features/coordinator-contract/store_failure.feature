@@ -20,11 +20,12 @@ Feature: When the store fails
     Then it is answered UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE, and nothing is recorded
     And an alert is raised, and the application reports that store as unwritable
     And the application is ready and asks for no restart, and a command to payment "pay-1" is accepted
+    And <reading>
 
     Examples:
-      | trouble                                    |
-      | the disk of the store of "order" is full   |
-      | the server of the store of "order" is away |
+      | trouble                                    | reading                           |
+      | the disk of the store of "order" is full   | order "order-1" can still be read |
+      | the server of the store of "order" is away | payment "pay-1" can still be read |
 
   @C-1189
   Scenario: A store that is only busy raises no alert
@@ -52,7 +53,7 @@ Feature: When the store fails
   Scenario: The pauses between the tries grow while the store still cannot be written
     Given an application whose store's disk is full, and an event of order "order-1" waiting for the projector "OrderSummary"
     When that work has been tried again several times, and could not be saved
-    Then each pause was longer than the one before it, up to at most two minutes
+    Then the pauses grew, up to a limit, and none after that was longer
     And an alert was raised at each try that failed
 
   @STORE-FAIL-002

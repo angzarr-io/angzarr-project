@@ -186,8 +186,8 @@ outcome the same way whichever it is.
   `NOT_FOUND`, or `UNIMPLEMENTED`, after its start is misconfigured, not
   unhealthy: the host logs `EMBEDDED_REASON_CHILD_NOT_SERVING` (its
   `status` the answer's name), stops it, and starts no other; the
-  component stays down, every call to it failing retryably, as past the
-  restart limit.
+  component stays down, every call to it failing retryably, until the host itself is
+  started again.
 - **The grace, and a restart.** A child unhealthy for its whole grace,
   unbroken, is restarted: the host stops it (section 5), launches a new
   child, waits for its readiness to report SERVING, and describes it as
@@ -207,29 +207,18 @@ outcome the same way whichever it is.
 - **The restart backoff.** Each restart for liveness waits out a delay
   first, growing exponentially, on gRPC's connection backoff (1 s
   initial, 1.6 multiplier, 0.2 jitter, at most 120 s; the host's to
-  override); the delay resets with the reset window (below).
-- **The restart limit.** A host restarts a component's child for its
-  liveness at most its restart limit of times. Past the limit the host
-  stops the child once its grace has passed again and starts no other:
-  the component stays down, and every call to it fails retryably, until
-  the host itself is restarted.
-- **The reset window.** The count of a component's restarts clears once
-  its child has been healthy for the whole reset window, unbroken: a child
-  that wedges only now and then is never given up for restarts long past
-  (decision 14.67). The host judges the window when it sees the child's
-  liveness, as it judges the grace; a child seen unhealthy within it starts
-  it over the next time it is healthy.
+  override), as often as it takes (C-2107). The delay starts afresh once the child
+  has been healthy for the reset window (`unhealthy_reset_ms`), unbroken.
 - **In flight.** A call in flight on a child the host stops fails
   retryably; the host never sends it again by itself, to that child or the
   next. Whether it is retried is its caller's to decide.
 
 The interval, the deadline, the failure threshold (3 by default, at
-least 1), the grace, the restart backoff, the limit and the reset window
+least 1), the grace, the restart backoff and the reset window
 are the host's configuration (angzarr-embedded: `angzarr.yaml`'s `supervision`,
 the window `unhealthy_reset_ms`, 10 minutes by default). A child
 that exits by itself is the host's to restart as it chooses
-(angzarr-embedded: at once, then with a backoff while restarts fail); its
-restarts are not counted against the restart limit.
+(angzarr-embedded: at once, then with a backoff while restarts fail).
 
 ## 9. Not specified here
 

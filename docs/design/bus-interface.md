@@ -552,7 +552,7 @@ miss (§16.4, item 5).
 - **A handler that had failed on the stream** is handed it like any other: the
   dead letters about its events are erased, and it goes on from the purge event.
 - **The stream's head stays one past its purge event**, so the diagnostic
-  of behind streams and `ListStreams` compare a purged
+  of behind streams compares a purged
   stream truthfully: a handler that has not handled the purge event is
   behind by it, one that has is level
   ([queries-and-subscriptions.md](queries-and-subscriptions.md) §1).
@@ -1224,7 +1224,7 @@ injected, each local or remote on its own:
 |---|---|---|---|
 | **event reads** | a stream's range in bounded batches, and the event at a sequence, for references | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`; `GetEventBook` with a `SequenceSet`) |
 | **positions** | each subscription's record per stream: read and written, with a delete that is still to be sent | the store | wherever the coordinator keeps its checkpoints: its own store |
-| **listing and heads** | for the diagnostic of behind streams and a triggered catch-up, on request only (decision 14.166) | the store | `EventQueryService.ListStreams`, each stream with its head (`StreamHead`), answered without reading events |
+| **listing and heads** | for the diagnostic of behind streams and a triggered catch-up, on request only (decision 14.166) | the store | `EventQueryService.ListStreams`, each stream with its last sequence (`StreamHead`), answered without reading events |
 | **what says there is an event** | §4 | the commit | the transport: a broker, or another coordinator's event stream (§16.10) |
 
 Valid combinations: **embedded**, all local; **the distributed

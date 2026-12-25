@@ -38,15 +38,13 @@ The RPCs:
   ListStreams          Every stream, or with ListStreamsRequest.aggregate
                        one aggregate's (SSE; decision 14.128): one
                        StreamHead per stream, its Cover (aggregate,
-                       root) and its head (next_sequence), in
+                       root) and its last_sequence, in
                        the store's order (decision 14.166).
 ```
 
 ListStreams is answered without reading events: its cost is per stream,
-never per event; how a store does that is the store's. Each head is the
-stream's next_sequence, as a GetEventBook of the stream would answer it,
-a deleted stream's one past its `StreamDeleted`, the only event it holds
-([bus-interface.md](bus-interface.md) §7). It is what a coordinator compares with its
+never per event; how a store does that is the store's. An ended stream is
+listed, its last event its end; a deleted one is not. The listing is what a coordinator compares with its
 receiver's positions to answer which streams are behind
 ([readiness-admin.md](readiness-admin.md) §5), only when asked: no
 receiver lists streams at its start (decision 14.166).
@@ -54,9 +52,9 @@ receiver lists streams at its start (decision 14.166).
 ## 2. Selecting events: Query
 
 A Query selects events of one stream: cover.aggregate and cover.root are
-required. The selection (a SequenceRange, a SequenceSet or a TemporalQuery),
+required. The selection (a SequenceRange, a SequenceSet, a TemporalQuery or a `from_time`),
 when set, says which of its events. A SequenceRange with no upper queries to
-the latest.
+the latest, and `from_time` gives the events recorded at that time or later.
 
 No query selects by correlation, neither within an aggregate nor across them.
 The correlation stands on each event (EventMeta.correlation_id) and in the log,
@@ -84,6 +82,9 @@ Without a qualifying kept snapshot (by default only the newest is kept)
 the book carries no snapshot and every page from 0 up to the point.
 Either way, folding the book yields the same state as a full replay to
 the point.
+
+**An event that cannot be put in its present form** ends the read with an error
+that names the event (C-2254). It is never left out in silence.
 
 ## 4. EventStreamService.Subscribe: live only
 

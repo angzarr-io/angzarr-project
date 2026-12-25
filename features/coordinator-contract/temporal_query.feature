@@ -21,18 +21,26 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
   Scenario Outline: A reader is given the stream it names, all of it or the part it asks for
     Given another "order" stream has events of its own
     When a client reads <stream>, <part>
-    Then it is given <events> of that stream, in order, each as it was recorded, and none of any other
+    Then it is given <events>, of that stream only, in order, each as it was recorded
     And the stream, its snapshots and the positions of its handlers are as they were, and no handler is given anything
 
     Examples:
-      | stream                     | part                                | events                       |
-      | the aggregate's stream     | all of it                           | the events at sequences 0 to 9 |
-      | the aggregate's stream     | from sequence 5                     | the events at sequences 5 to 9 |
-      | the aggregate's stream     | from sequence 3 up to sequence 7    | the events at sequences 3 to 7 |
-      | the aggregate's stream     | up to sequence 5                    | the events at sequences 0 to 5 |
-      | the aggregate's stream     | up to time "2026-01-01T10:05:30Z"   | the events at sequences 0 to 5 |
-      | the aggregate's stream     | from sequence 100                   | no event                     |
-      | a stream that has no event | all of it                           | no event                     |
+      | stream                     | part                              | events                                                |
+      | the aggregate's stream     | all of it                         | the events at sequences 0 to 9, with next sequence 10 |
+      | the aggregate's stream     | from sequence 5                   | the events at sequences 5 to 9, with next sequence 10 |
+      | the aggregate's stream     | from sequence 3 up to sequence 7  | the events at sequences 3 to 7, with next sequence 8  |
+      | the aggregate's stream     | up to sequence 5                  | the events at sequences 0 to 5, with next sequence 6  |
+      | the aggregate's stream     | up to time "2026-01-01T10:05:30Z" | the events at sequences 0 to 5, with next sequence 6  |
+      | the aggregate's stream     | from time "2026-01-01T10:05:30Z"  | the events at sequences 6 to 9, with next sequence 10 |
+      | the aggregate's stream     | from sequence 100                 | no event                                              |
+      | a stream that has no event | all of it                         | no event, with next sequence 0                        |
+
+  @C-2254
+  Scenario: A read ends with an error at an event that cannot be put in its present form
+    Given the event at sequence 4 cannot be brought into the form that it has now
+    When a client reads the aggregate's stream, all of it
+    Then it is given the events at sequences 0 to 3 at most, and the read ends with an error that names the event at sequence 4
+    And the stream is as it was
 
   @upcasting
   @C-0585

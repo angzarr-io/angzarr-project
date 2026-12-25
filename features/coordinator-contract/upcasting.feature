@@ -38,13 +38,12 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   @upcasting @sidecar_down
   @C-0681
-  Scenario: A coordinator whose sidecar is down says that it cannot serve
-    When the "order" upcaster sidecar is configured but unreachable
-    Then the "order" coordinator reports NOT_SERVING
-
-  # ===========================================================================
-  # The sidecar's answer is keyed (decisions 14.96 and 14.97)
-  # ===========================================================================
+  Scenario: While the upcaster is away, only what is old waits
+    Given the "order" upcaster cannot be reached, and order "order-2" holds only events of current types
+    When a client sends an AddItem command to order "order-1", and another to order "order-2"
+    Then the first is answered UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, and the second is accepted
+    And the "order" coordinator is ready, and an alert is raised
+    And once the upcaster can be reached, the first command is accepted when it is sent again
 
   @upcasting @upcast_keying
   @C-0819
@@ -76,16 +75,15 @@ Feature: Upcasting - readers and handlers only ever see current shapes
 
   @upcasting @upcaster_descriptor
   @C-1112
-  Scenario: The coordinator is ready only once it holds the sidecar's checked description
+  Scenario: What needs the sidecar waits until its description is held and checked
     # The owner, 2026-12-11: "upcaster should have a description rpc,
     # coordinator calls it on startup and then routes appropriately".
     Given the "order" aggregate is registered
     And a coordinator that has not yet connected to the "order" upcaster sidecar
-    Then the "order" coordinator reports itself not ready
     When the coordinator connects to the "order" upcaster sidecar
-    Then the coordinator asks the sidecar to describe the rules it upcasts by
+    Then the coordinator asks the sidecar to describe the rules it upcasts by, and to upcast nothing before
     And the coordinator holds the sidecar's rules for the "order" aggregate
-    And the "order" coordinator reports itself ready
+    And a command to order "order-1" that was refused before is accepted
 
   @upcasting @upcaster_descriptor
   @C-1113
@@ -108,16 +106,12 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting @upcaster_descriptor
   @C-1114
   Scenario Outline: The coordinator refuses a sidecar's description that fails its checks
-    # A refused description is a readiness refusal, as a business
-    # process's is (component_discovery.feature, C-0687): the sidecar counts
-    # as unreachable, so what may need upcasting waits.
+    # The sidecar then counts as unreachable, so only old events wait.
     Given the "order" upcaster sidecar's description <fault>
     When the coordinator connects to the "order" upcaster sidecar
     Then the sidecar's description is refused, for reason <reason>
-    And the "order" coordinator reports itself not ready
-    And the coordinator logs an error naming the sidecar and the "order" aggregate
-    And an alert is raised
-    And no command for the "order" aggregate reaches business code
+    And an alert is raised that names the sidecar and the "order" aggregate
+    And a command to order "order-1" waits for a corrected one, answered UNAVAILABLE, and a command to an order with current events only is accepted
 
     Examples:
       | fault                                                         | reason                                     |
@@ -180,5 +174,4 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     And the "order" business binary restarts on a build whose aggregate no longer has OrderPlaced
     When the coordinator's connection to the "order" business binary comes back up
     Then the sidecar's description is refused, for reason ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT
-    And the "order" coordinator reports itself not ready
     And an alert is raised

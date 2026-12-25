@@ -26,10 +26,15 @@ Feature: Moving a store by export and import
       | the mark that order "order-2" was deleted                                                                      | a command to order "order-2" is refused with reason ANGZARR_REASON_STREAM_PURGED                                                  |
 
   @C-1814
-  Scenario: An export made while the application writes shows one moment
+  Scenario Outline: An export made while the application writes shows one moment
     Given an export of a store is under way
-    When order "order-1" records OrderPlaced, and after that order "order-2" records OrderPlaced
-    Then the export does not hold the event of order "order-2" without that of order "order-1"
+    When order "order-1" records OrderPlaced, and after that <later>
+    Then the export does not hold <the later> without the event of order "order-1"
+
+    Examples:
+      | later                                                              | the later                              |
+      | order "order-2" records OrderPlaced                                | the event of order "order-2"           |
+      | the projector "OrderSummary" is saved as having handled that event | the position of "OrderSummary" past it |
 
   @C-1815
   Scenario Outline: A store with an unsent delete is not exported

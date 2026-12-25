@@ -96,9 +96,8 @@ business process that is merely restarting does not page anyone.
 The coordinator's readiness, grpc.health service `angzarr-readiness`
 ([health.md](health.md) §2), and with it its overall status `""`, is SERVING
 only after a successful Describe, and NOT_SERVING while it holds no
-descriptor (`RUNTIME_CONDITION_UNREGISTERED`). With an upcaster sidecar
-configured, it also needs the sidecar's descriptor, checked
-([upcasting.md](upcasting.md) §5 and §8). A missing descriptor drains the
+descriptor (`RUNTIME_CONDITION_UNREGISTERED`). An upcaster sidecar that is away, or whose
+descriptor is refused, makes nothing unready ([upcasting.md](upcasting.md) §5). A missing descriptor drains the
 coordinator and never restarts it: its liveness, `angzarr-liveness`,
 stays SERVING, since the business process, not the
 coordinator, is what is missing.

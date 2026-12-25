@@ -98,13 +98,13 @@ Feature: Handler suspension - an operator suspends a stream or an aggregate
 
   @handler_suspension
   @C-1906
-  Scenario: A resumed handler takes up each stream where it stopped
-    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1" and had handled that of order "order-2"
-    And both orders then recorded OrderConfirmed and OrderShipped
+  Scenario: One resume frees the whole handler, and it takes up each stream where it stopped
+    Given a projector "OrderSummary" of aggregates "order" and "payment", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1" and had handled the PaymentTaken event of payment "pay-1"
+    And order "order-1" then recorded OrderConfirmed, and payment "pay-1" PaymentSettled
     And a corrected release of "OrderSummary" runs
     When an operator resumes "OrderSummary"
-    Then it projects OrderPlaced, OrderConfirmed and OrderShipped of order "order-1", in that order, each once
-    And it projects OrderConfirmed and OrderShipped of order "order-2", in that order, each once
+    Then it projects OrderPlaced and OrderConfirmed of order "order-1", in that order, each once
+    And it projects PaymentSettled of payment "pay-1" once
     And no later event was needed
 
   @BUS-STUCK-004

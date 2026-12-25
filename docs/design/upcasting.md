@@ -105,11 +105,11 @@ away, so their upcasters are permanent.
 ## 5. Failure
 
 A sidecar that is configured but unreachable, or whose descriptor
-the coordinator does not hold (§8), stalls what needs it: the
-coordinator delivers nothing it would have to upcast and reports its
-readiness NOT_SERVING, `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
-([health.md](health.md) §3), its liveness still SERVING, since a restart
-of the coordinator mends no sidecar; a synchronous caller and a query are answered
+the coordinator does not hold (§8), stalls what needs it and nothing else: a
+payload of a type that the component does not have now waits, and current ones go
+on. The coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
+([health.md](health.md) §3) and alerts, and stays ready; a caller and a query that
+meet such a payload are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
 aggregate, cause; decision 14.51); queued and reaction deliveries stay
 queued. A
@@ -179,13 +179,11 @@ rpc, coordinator calls it on startup and then routes appropriately").
   does its business process
   ([component-registration.md](component-registration.md) §4). Until it
   holds a descriptor it has checked, the sidecar counts as unreachable
-  (§5): nothing that may need upcasting is delivered, and the coordinator
-  reports its readiness NOT_SERVING
-  (`RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`), never its liveness.
+  (§5): what is of a type that the component does not have now waits, and the
+  coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`.
 - **The checks.** The coordinator checks the sidecar's descriptor against
   its component's registered descriptor, each time either is described,
-  and refuses it, as a readiness refusal
-  ([component-registration.md](component-registration.md) §6), for:
+  and refuses it, with an alert, for:
   - the checks every descriptor has
     ([component-descriptors.md](component-descriptors.md) §4): an empty
     rules_version, `ANGZARR_REASON_MISSING_RULES_VERSION`; no kind, or a
@@ -221,7 +219,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   bug (§5): nothing of the answer is used.
 - Not a second rpc on UpcasterService: Describe already is the one way a
   coordinator learns what it talks to, with its lifecycle (pulled on
-  connect and reconnect, checked, a readiness refusal, an alert at every
+  connect and reconnect, checked, refused, an alert at every
   failed call after the first few); an upcaster arm reuses all of it.
 - Scenarios: C-1112 to C-1118 (`upcasting.feature`); a business process
   describing an upcaster, C-0687 (`component_discovery.feature`).

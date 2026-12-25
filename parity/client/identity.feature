@@ -22,7 +22,8 @@ Feature: Deterministic aggregate identity
 
     Another result would start a second stream for the same thing, and split
     its history. The table of C-0110 is kept from release to release: a row may
-    be added, and none is ever changed.
+    be added, and none is ever changed. A key is hashed as its UTF-8 bytes,
+    as they came.
 
   @C-0107
   Scenario: compute_root is deterministic
@@ -49,9 +50,11 @@ Feature: Deterministic aggregate identity
 
     Examples:
       | aggregate | key    | uuid                                 |
-      | cart   | alice  | 3cfe0a31-d58d-5190-af30-5459ccc221f7 |
-      | order  | ord-42 | 8ad34c5c-88df-52d4-8d28-acfd0d93e443 |
-      | order  |        | ea82cbbb-bdd2-506f-bf90-652a2c4c2125 |
+      | cart      | alice  | 3cfe0a31-d58d-5190-af30-5459ccc221f7 |
+      | order     | ord-42 | 8ad34c5c-88df-52d4-8d28-acfd0d93e443 |
+      | order     |        | ea82cbbb-bdd2-506f-bf90-652a2c4c2125 |
+      | cart      | Zoë    | 28d0371c-1191-5415-8397-77db44771f14 |
+      | cart      | 東京     | c61fbc37-a2e5-5706-8fd2-8a177928d826 |
 
   @C-0485
   Scenario: compute_root separates aggregate and key, so shifted boundaries differ

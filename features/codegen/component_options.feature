@@ -167,9 +167,10 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "InventoryState" owning aggregate "inventory" with command "inventory.ReserveStock"
     And an aggregate component "PaymentState" owning aggregate "payment" with command "payment.Charge"
     And a policy "OrderToInventory" whose (event) entries name "order.OrderPlaced"
-    And its sends lists "<type>"
+    And its sends lists "<type>", and "scheduler.RecordAlarm", a fact that any aggregate may take and that none here does
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_SENDS_NOT_INPUT naming "OrderToInventory" and its sends entry "<type>"
+    And it reports nothing of "scheduler.RecordAlarm"
     And lint exits with a non-zero status
 
     Examples:
@@ -346,14 +347,14 @@ Feature: Component declarations - lint warnings and errors
     And the generated client answer for HoldFunds is accepted, or refused with a choice of exactly InsufficientFunds and WalletClosed
 
   @C-0797
-  Scenario Outline: A handler returns a list of its component's events
+  Scenario Outline: A handler returns a list of the events declared for its message
     # Decision 14.75: there is no emits cardinality; a handling returns a
     # list of events, empty, one or many, in every language the generator
     # writes.
     Given an aggregate component "OrderState" owning aggregate "order" with <input> "order.<message>" whose emits lists "order.OrderPlaced"
     When the handler interfaces are generated
-    Then the <message> handler returns a list of the component's events
-    And it may return an empty list
+    Then the <message> handler returns a list of the events that its emits lists, which may be empty
+    And one that answers with "order.OrderClosed", another event of the component, does not compile
 
     Examples:
       | input   | message        |
@@ -366,7 +367,7 @@ Feature: Component declarations - lint warnings and errors
     # it (decisions 14.91 and 14.110).
     Given an aggregate component "OrderState" owning aggregate "order" with the fact "order.RecordItemDelivery"
     When the handler interfaces are generated
-    Then the RecordItemDelivery handler returns a list of its events, or fails
+    Then the RecordItemDelivery handler returns a list of the events that its emits lists, or fails
     And one that answers with the refusal "order.ItemOutOfStock" does not compile
 
   # C-0648 and C-0864 (a handler returning Emit or FactEmit) are retired: a
@@ -622,7 +623,7 @@ Feature: Component declarations - lint warnings and errors
     When the handler interfaces are generated
     Then the policy's reaction names an aggregate and a root of it for each RecordAlarm that it sends
     And one sent for a stream of "order" and one sent for a stream of "payment" are each recorded there
-    And one sent for a stream of "inventory" is refused as a fact that it does not take
+    And one sent for a stream of "inventory" is recorded nowhere: an alert names it, no dead letter is kept, and the event that led to it counts as handled
 
   @root_field
   @C-2147

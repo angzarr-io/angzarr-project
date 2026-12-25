@@ -70,6 +70,7 @@ message Query {
     SequenceRange range = 2;
     SequenceSet sequences = 3;
     TemporalQuery temporal = 4;
+    google.protobuf.Timestamp from_time = 5; // Events recorded at this time or later, to the latest
   }
 }
 
@@ -79,15 +80,14 @@ message ListStreamsRequest {
   optional string aggregate = 1;
 }
 
-// One stream as ListStreams answers it: its identity and its head
+// One stream as ListStreams answers it: its identity and its last sequence
 // (decision 14.166). What a coordinator compares with its receiver's
 // positions to say which streams are behind
 // (ReadinessAdminService.ListBehindStreams).
 message StreamHead {
   io.angzarr.v1.Cover cover = 1;
-  // The stream's head: the sequence its next event takes (its last
-  // event's + 1; a deleted stream's, its StreamDeleted's + 1), as
-  // EventBook.next_sequence.
-  io.angzarr.v1.Sequence next_sequence = 2;
+  // The sequence of its last event; an ended stream's, that of its end. A
+  // deleted stream is not listed.
+  io.angzarr.v1.Sequence last_sequence = 2;
 }
 // endregion

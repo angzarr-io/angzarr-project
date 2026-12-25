@@ -14,10 +14,11 @@ Feature: An application - what it is given, where its parts run, and how it star
 
   @C-2100
   Scenario: An application uses what it was handed, and nothing else that its process could reach
-    Given a platform hands an application a store, a connection to a component in another process, a clock that reads "2026-10-28T12:00:00Z", and tasks to run on
+    Given a platform hands an application a store, a connection to a component in another process, a clock that reads "2026-10-28T12:00:00Z", a random source that always gives the same numbers, and tasks to run on
     And the environment names another store and another address, and the machine's own clock reads another time
     When the application is started, handles a CreateOrder command whose OrderCreated event the projector "OrderSummary" projects, and is stopped
     Then the OrderCreated event is in the store that was handed in, recorded at "2026-10-28T12:00:00Z"
+    And a second application, handed the same in a new store, gives every id that it makes the same value
     And the application opened no file or connection, started no thread or process, and listened on no address, beyond what it was handed
     And it read no setting from the environment, and left the store and the address named there alone
 
