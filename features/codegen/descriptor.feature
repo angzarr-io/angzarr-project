@@ -75,7 +75,7 @@ Feature: The generated component descriptor
     And a policy "to-inventory" that follows "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" and the delete "io.angzarr.v1.DeleteStreamRequest"
     When the component's descriptor is generated
-    Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock" and "io.angzarr.v1.DeleteStreamRequest"
+    Then the descriptor's policy arm carries input_aggregates "order", follows "order.OrderPlaced" and sends "inventory.ReserveStock" and "io.angzarr.v1.DeleteStreamRequest"
     And the descriptor has no aggregate or projector arm
 
   @descriptor
@@ -94,8 +94,8 @@ Feature: The generated component descriptor
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
-      | a projector       | projector-order-view | that follows "order.OrderPlaced" | projector       | input_aggregates only               |
-      | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
+      | a projector       | projector-order-view | that follows "order.OrderPlaced" | projector       | input_aggregates "order" and follows "order.OrderPlaced", and nothing else |
+      | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", follows "order.OrderPlaced", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
 
   @descriptor
   @C-1035
@@ -136,7 +136,7 @@ Feature: The generated component descriptor
     And an aggregate component "PaymentAggregate" owning aggregate "payment" that emits "payment.PaymentCaptured"
     And a projector "projector-billing" that follows "order.OrderPlaced" and "payment.PaymentCaptured"
     When the component's descriptor is generated
-    Then its projector arm lists input_aggregates "order" and "payment"
+    Then its projector arm lists input_aggregates "order" and "payment", and follows "order.OrderPlaced" and "payment.PaymentCaptured"
 
   @descriptor @root_field
   @C-1103

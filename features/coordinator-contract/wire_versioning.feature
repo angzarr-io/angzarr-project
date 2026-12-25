@@ -97,7 +97,7 @@ Feature: Wire versioning - a package per break, and a store that another release
   Scenario Outline: A store that is only away or full keeps no application from starting
     Given a store <trouble>
     When an application is started on it
-    Then the application starts and is ready, and an alert is raised
+    Then the application starts, and an alert is raised
     And a command that records an event is answered UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
     And once that has passed, the command is accepted when it is sent again, the application not having been restarted
 

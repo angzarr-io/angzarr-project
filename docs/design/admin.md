@@ -305,8 +305,7 @@ operations, their semantics and keys unchanged:
 
 Not built now, and no call of the protos asks for it. A delete waits for
 nothing ([bus-interface.md](bus-interface.md)
-§7), so an operator looks first: at the handlers that are behind on the stream
-and by how much, and at its events' dead letters. Looking changes nothing and holds
+§7), so an operator looks first at its events' dead letters. Looking changes nothing and holds
 nothing: more may be recorded before the delete runs. Whether to go on is the
 operator's.
 

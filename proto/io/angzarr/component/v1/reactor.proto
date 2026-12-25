@@ -121,7 +121,7 @@ message VerdictResponse {
 
 // A reactor's verdict on a trigger: two values, no third. "Cannot tell" is
 // the author's choice between them; a Verdict that fails (the outside
-// system unreachable) is a failure, under the reactor's failure setting.
+// system unreachable) is handled as any failure.
 // docs/design/reactors.md §3.
 enum ReactorVerdict {
   // Never a verdict: answered, it is the reactor's bug.

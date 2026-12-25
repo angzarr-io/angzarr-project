@@ -700,8 +700,9 @@ enum AngzarrReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the runtime's admin operations.
-  // A resume of a suspension that is not in place: for `component`, of the whole `aggregate` or of one `stream`
-  // (empty: the whole aggregate). docs/design/reason-keys.md §10.62.
+  // A resume of a suspension that is not in place: for `component`, of one
+  // `stream`, of a whole `aggregate` (`stream` empty), or of the whole handler
+  // (both empty). docs/design/reason-keys.md §10.62.
   ANGZARR_REASON_SUSPENSION_NOT_FOUND = 82 [(reason) = {
     args: ["component", "aggregate", "stream"]
     grpc_status: NOT_FOUND
@@ -753,8 +754,9 @@ enum AngzarrReason {
   }];
   // Raised by the runtime's admin operations.
   // SuspendStream, SuspendAggregate or ResumeSuspension given a request
-  // field (`field`) that is missing or malformed: no aggregate, a stream
-  // with no root, a root not 16 bytes, a component set empty.
+  // field (`field`) that is missing or malformed: no component, a stream
+  // with no root, a root not 16 bytes, no aggregate or no stream to suspend. A
+  // resume that names neither aggregate nor stream is of the whole handler.
   // docs/design/reason-keys.md §10.69.
   ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = 89 [(reason) = {
     args: ["field"]
@@ -783,8 +785,8 @@ enum AngzarrReason {
   // A reactor (`component`) answered ReactorService.Verdict with no verdict,
   // or with a DELIVER beside an output or a state, which only a SKIP brings
   // (`verdict`, the value it answered, as text). Its
-  // bug: nothing is guessed, no effect is run, and its trigger follows its
-  // failure setting. docs/design/reason-keys.md §10.77;
+  // bug: nothing is guessed, no effect is run, and it is handled as any
+  // failure. docs/design/reason-keys.md §10.77;
   // docs/design/reactors.md §3 (decisions 14.173 and 14.174).
   ANGZARR_REASON_REACTOR_VERDICT_INVALID = 92 [(reason) = {
     args: ["component", "verdict"]
@@ -832,8 +834,8 @@ enum AngzarrReason {
   // The kept state stored for a reactor (`component`) on `stream`, upcast,
   // is of a type (`state_type`) other than the one it declares
   // (`registered`), or does not decode as it (`ext_err_txt`, empty when the
-  // type is what differs). Its failure: no effect is run, and its trigger
-  // follows its failure setting. docs/design/reason-keys.md §10.82;
+  // type is what differs). Its failure: no effect is run, and it is
+  // handled as any failure. docs/design/reason-keys.md §10.82;
   // docs/design/reactors.md §6 (decision 14.181).
   ANGZARR_REASON_REACTOR_STATE_UNREADABLE = 97 [(reason) = {
     args: ["component", "stream", "registered", "state_type", "ext_err_txt"]

@@ -43,9 +43,6 @@ Feature: Moving a store by export and import
     Then the export holds the position of "OrderSummary" on order "order-1", and none of its rows
     And whoever asked for the export is told that it holds no projector's own tables
 
-  # C-1815 (a store with an unsent delete is not exported) is retired: a store
-  # holds no unsent delete.
-
   @C-1816
   Scenario Outline: An import that cannot give the whole store changes nothing
     Given <export>, and <store>

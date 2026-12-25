@@ -66,7 +66,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And neither "OrderSummary" nor "OrderFulfillment" can finish its work on any OrderCreated event
     When a CreateOrder command is sent through Handle
     Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no results
-    And "OrderSummary" and "OrderFulfillment" go on trying after the answer was returned
+    And it was returned before either "OrderSummary" or "OrderFulfillment" had finished
 
     Examples:
       | configuration |
@@ -248,6 +248,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   @C-1550
   Scenario: A caller is told that the stream was deleted before a named handler had the call's events
     # Proposed.
-    Given a CreateOrder command for order "order-1" was sent through HandleSync naming "OrderSummary", and its events are recorded
+    Given the application is a delete build
+    And a CreateOrder command for order "order-1" was sent through HandleSync naming "OrderSummary", and its events are recorded
     When order "order-1" is deleted before "OrderSummary" is handed them
-    Then the answer is accepted, and for "OrderSummary" it says that the stream was deleted
+    Then the answer is accepted, and for "OrderSummary" it holds the error with reason ANGZARR_REASON_STREAM_PURGED, naming order "order-1"

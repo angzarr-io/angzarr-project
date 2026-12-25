@@ -92,12 +92,11 @@ Feature: When the store fails
     When a command finds the store <state>
     Then the caller is answered <status> <key>
     And an alert is raised that names the store, its failure, and that <needed> is needed
-    And the application is ready, and its liveness is <liveness>
 
     Examples:
-      | state                | status      | key                          | needed    | liveness    |
-      | damaged              | DATA_LOSS   | ANGZARR_REASON_STORE_DAMAGED | a repair  | serving     |
-      | lost until a restart | UNAVAILABLE | ANGZARR_REASON_STORE_LOST    | a restart | not serving |
+      | state                | status      | key                          | needed    |
+      | damaged              | DATA_LOSS   | ANGZARR_REASON_STORE_DAMAGED | a repair  |
+      | lost until a restart | UNAVAILABLE | ANGZARR_REASON_STORE_LOST    | a restart |
 
   @C-1192
   Scenario: Damage that a handler meets is not the handler's fault

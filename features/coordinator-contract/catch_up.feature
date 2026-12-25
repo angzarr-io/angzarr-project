@@ -14,11 +14,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
   # are retired: there is no such feed, and a start searches for nothing (C-1478).
 
-  # C-1214, C-1219, C-2275 and C-2283 (asking which streams a handler is behind
-  # on) are retired: no call answers that. An operator has the streams caught
-  # up: C-1216. What C-1219 showed of an unknown handler or aggregate: C-2274.
-  # A stream deleted before a crash: C-1548.
-
   @MANAGE-BACKFILL-001
   Rule: An operator can have a handler given everything it is behind on, for one stream or for all; a failure on one stream does not stop the others, and the operator is told how each one ended
 
@@ -72,6 +67,16 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When the operator asks for "OrderSummary" to be caught up on every stream it is behind on
     Then the answer reports that order suspended
     And "OrderSummary" is handed nothing, and is still suspended
+
+  @catch_up @catch_up_admin
+  @C-2293
+  Scenario: An operator who ends the call keeps what is done, and asks again for the rest
+    Given order "0192a6b0-0000-7000-8000-0000000000b4" holds events at sequences 0 and 1
+    And the operator asked for "OrderSummary", which has processed nothing, to be caught up on every stream it is behind on, and it is handling the first event it was handed
+    When the operator ends the call
+    Then "OrderSummary" finishes that event, which counts as handled, and is handed nothing more
+    When the operator asks for the same again
+    Then "OrderSummary" is handed every other event of the two orders, each once, each order's in sequence order
 
   @catch_up @catch_up_admin
   @C-2274
@@ -153,7 +158,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | state                                                                                | mended                                              |
       | answers UNAVAILABLE on an order's OrderCreated event, until its dead letter is saved | it can project them and the dead letter is put back |
-      | is suspended on the order                                                            | the operator resumes it                             |
+      | is suspended on the order                                                            | the operator resumes it, and the order records another event |
 
   @catch_up @waiting_mark
   @parked

@@ -141,8 +141,8 @@ the coordinator stores it as a Snapshot, apart from the snapshots of aggregates 
   step 7): the storage policy does not apply, since no fold rebuilds the state
   and a state written apart from its position would disagree with it after a
   crash. A state the store refuses for its size is the reactor's bug, fatal
-  and not retried (decision 14.189): the step fails, and its failure setting
-  says what follows. The newest is kept; nothing older is.
+  and not retried (decision 14.189): the step fails, as any
+  failure does. The newest is kept; nothing older is.
 - **What it replaces.** Only the version the step was handed: the store
   keeps a counter beside each reactor's state, on no message, and refuses
   the whole write if the state has been replaced since; the step is then

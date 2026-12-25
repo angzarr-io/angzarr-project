@@ -79,15 +79,18 @@ state's type_name), never a type URL
   process (decisions 14.179, 14.180 and 14.187). Its
   sends are the commands and facts it may send (decision 14.126);
   the coordinator answers an output of
-  another type ANGZARR_REASON_UNDECLARED_OUTPUT.
+  another type ANGZARR_REASON_UNDECLARED_OUTPUT. Its follows are the events
+  that it names, by fully-qualified type name: the coordinator passes over an
+  event of any other type without a call, but for one on the meta-event list
+  ([event-receivers.md](event-receivers.md) §2.2).
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
   Its state, a StateDescriptor, is its entry's type, absent for one that keeps
-  no entry in angzarr.
+  no entry in angzarr. Its follows are as a policy's.
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
-  events it names, as a projector's. Its sends are as a policy's: commands and facts, each output's aggregate stamped by the
+  events it names, as a projector's, and its follows are those events. Its sends are as a policy's: commands and facts, each output's aggregate stamped by the
   coordinator from its type's declaration. idempotent is copied from ReactorDecl.idempotent:
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it

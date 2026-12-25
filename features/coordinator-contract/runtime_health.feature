@@ -2,8 +2,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   A runtime tells whoever probes it two things apart (decision 14.164):
   its liveness, whether a restart would mend it, and its readiness,
   whether it should be sent calls now. Its overall status is down when
-  either is. A restart brings back no dependency, so a missing descriptor or
-  an unreachable sidecar drains the runtime and never restarts it; only a
+  either is. A restart brings back no dependency, so a missing descriptor
+  drains the runtime and never restarts it; only a
   store connection lost for good, or a writer of its own wedged, asks for a
   restart. A store's failure never drains the runtime: store_failure.feature.
   Nor do a component's own conditions: one handler in trouble must not stop
@@ -27,6 +27,19 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     When its health is asked
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports no condition
+
+  @parked
+  @C-2294
+  Scenario Outline: A store in trouble never makes the runtime unready
+    Given a started runtime whose store <trouble>
+    When its health is asked
+    Then its readiness is serving, and its liveness is <liveness>
+
+    Examples:
+      | trouble                    | liveness    |
+      | is full                    | serving     |
+      | is damaged                 | serving     |
+      | is lost until a restart    | not serving |
 
   @parked
   @C-1195
@@ -81,9 +94,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | within ten seconds | has handled both events of order "order-1" |
       | at once            | has handled none of these events           |
 
-  # C-1539 (a warning at a start that streams may have been left behind) is
-  # retired: nothing at a start says so. What a crash cuts off: BUS-RUN-005.
-
   @BUS-RUN-005
   Rule: What a stop or a crash cuts off is still in the store, and waits for its stream's next event, or for an operator
 
@@ -109,10 +119,6 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | listener                                                                                       | outcome                  |
       | a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime itself | "OrderArchive" is handed |
       | a broker to which the runtime publishes its events                                             | the broker is sent       |
-
-  # C-1542 (a handler in another process is given what it missed, with no later
-  # event) is retired: it waits as any other, C-1518. C-1545 (an event recorded
-  # while the handler works, and a crash) is retired: C-1541 shows it.
 
   @runtime_health
   @C-1548

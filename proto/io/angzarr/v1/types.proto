@@ -100,7 +100,7 @@ message EventPage {
   // the event arm; an event handler is handed a StreamEnded too
   // (docs/design/event-receivers.md §2.2).
   oneof body {
-    // An aggregate's event. Its type URL names the event type and version
+    // An aggregate's event, or the StreamDeleted that a delete leaves. Its type URL names the event type and version
     // (versioned packages: pkg.v1.Foo -> pkg.v2.Foo).
     google.protobuf.Any event = 1;
     // A framework meta-event.
@@ -172,8 +172,8 @@ message StreamEnded {}
 
 // region delete_stream
 // Asks the owner of one stream to delete it, ended or not: what
-// DeleteStream takes, and what an event handler's delete is kept as in a
-// dead letter. Business logic is not asked.
+// DeleteStream takes, and what an event handler answers to have a stream
+// deleted. Business logic is not asked.
 message DeleteStreamRequest {
   // The stream: aggregate and root required; edition unset is main.
   Cover stream = 1;
@@ -187,8 +187,8 @@ message DeleteStreamRequest {
   repeated string handlers = 3;
   // The request's id, the caller's own as a command's is, recorded as the cause
   // of what the delete records (RequestCause). Required, or the call is refused
-  // INVALID_ARGUMENT. Unset in an event handler's delete, whose message has an
-  // id.
+  // INVALID_ARGUMENT. An event handler leaves it unset: its coordinator puts the
+  // message's id here.
   UUID request_id = 4;
   // The correlation of what follows from the delete. Unset: the request's id is
   // one. Unset in an event handler's delete, whose message has one.
@@ -344,8 +344,9 @@ message EventBook {
 // endregion
 
 // region handler_result
-// What one handler made of the events of a call that waited for it. Never
-// persisted.
+// What one handler made of the events of a call that waited for it. It tells
+// what the handler decided, and is given once it has decided: what becomes of a
+// message to another stream is not waited for. Never persisted.
 message HandlerResult {
   string handler = 1; // Its registered name, also where the call named an alias
   oneof outcome {
@@ -353,7 +354,8 @@ message HandlerResult {
     // It had handled the events before this call; what it answered then is
     // not kept.
     AlreadyHandled already_handled = 3;
-    // Its error; what the call recorded stands.
+    // Its error; what the call recorded stands. ANGZARR_REASON_STREAM_PURGED
+    // if the stream was deleted before the handler was given the events.
     Diagnostic failed = 4;
   }
 }
@@ -504,9 +506,9 @@ enum DeliveryOutcome {
 // ============================================================================
 
 // region dead_letter
-// A dead letter: an event that a handler failed on, or a delete it sent that
-// could not be done, on the dead letter queue (DLQ) until it is handled. It
-// then leaves by itself. A command or a fact is no payload: it is sent
+// A dead letter: an event that a handler failed on, on the dead letter queue
+// (DLQ) until it is handled. It then leaves by itself. A command, a fact or a
+// delete that a handler sent is never one: it is sent
 // directly, so when it fails, the event that led to it is what failed, and the
 // handler sends it again. A client's command or fact is never on the DLQ.
 // docs/design/dead-letters.md.
@@ -706,6 +708,10 @@ message PolicyDescriptor {
   // sends (decision 14.126); any other output is
   // ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 2;
+  // The events it names in its Follows, fully-qualified type names, no type URL
+  // prefix. An event of any other type is passed over without a call; one on
+  // the meta-event list is handed to it though it is not named here.
+  repeated string follows = 3;
 }
 
 // A projector's descriptor: its sources, and the entry it keeps.
@@ -717,6 +723,8 @@ message ProjectorDescriptor {
   // Its entry's type, as AggregateDescriptor.state; absent for one that keeps
   // no entry in angzarr.
   StateDescriptor state = 2;
+  // As PolicyDescriptor.follows.
+  repeated string follows = 3;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -737,6 +745,8 @@ message ReactorDescriptor {
   // Its kept state's type, as AggregateDescriptor.state; absent for one
   // that keeps none (decision 14.181).
   StateDescriptor state = 4;
+  // As PolicyDescriptor.follows.
+  repeated string follows = 5;
 }
 
 // An ingester's descriptor: what it records (decision 14.173, on hold;

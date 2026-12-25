@@ -174,6 +174,16 @@ Feature: What a handler sends, and what angzarr adds to it
     And once "billing" can be reached and the dead letter is put back, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
 
   @purge_meta_event
+  @C-2292
+  Scenario: A refused command beside a delete comes back to the handler before the delete goes
+    Given the application is a delete build
+    And a policy "CustomerClosure", which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of that same customer and a CloseAccount command for "billing", which refuses it
+    And its refusal callback answers with a RecordOpenAccount fact for "office"
+    When customer "cust-1" records "ContractExpired"
+    Then "CustomerClosure" is handed the refusal, "office" records the fact, and then customer "cust-1" is deleted
+    And nothing is dead-lettered
+
+  @purge_meta_event
   @C-1349
   Scenario: In a build that cannot delete, a delete that a handler sends is logged and not sent
     Given the application is not a delete build

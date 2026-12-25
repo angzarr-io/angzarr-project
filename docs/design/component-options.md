@@ -160,6 +160,11 @@ event.
 An aggregate that joins several others names none of their events: policies feed
 it with facts ([integration-aggregates.md](integration-aggregates.md) §2).
 
+**In the descriptor.** The events that a handler names stand in its descriptor's
+`follows`, by fully-qualified type name, beside the aggregates derived from them:
+by it the coordinator passes over all other events without a call
+([component-descriptors.md](component-descriptors.md) §3).
+
 ## 5. Streams, subscriptions and the policy pair
 
 An aggregate owns its streams, subscribes to nothing, and takes commands and

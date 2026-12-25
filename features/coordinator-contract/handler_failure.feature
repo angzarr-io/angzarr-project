@@ -349,7 +349,9 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     repeat a wrong act without end. After an outage nobody is needed. The
     suspension is like an operator's (BUS-STUCK-004). It does not matter
     whether the handler or the target of its message failed. A stream counts until
-    its failed event is handled, and one that was deleted no longer counts.
+    its failed event is handled. One that was deleted does not count, not even
+    if the handler fails on the delete. After a resume only streams that stop
+    the handler since then count.
 
   @handler_failure
   @C-1716
@@ -389,6 +391,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | "OrderSummary" answers UNAVAILABLE for an event                                                         |
       | one of the two dead letters is put back and handled, and "OrderSummary" then fails INTERNAL on an event |
       | one of the two orders is deleted, and "OrderSummary" then fails INTERNAL on an event                    |
+      | "OrderSummary" fails INTERNAL on the delete                                                             |
 
     @parked
     Examples:
@@ -398,8 +401,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1718
-  Scenario Outline: Only a resume ends it, and a handler that goes on failing is suspended again
-    # Proposed: the number is looked at again only when an event fails.
+  Scenario Outline: Only a resume ends it, and streams that were stopped before it no longer count
     Given a projector "OrderSummary" of aggregate "order", suspended because it failed INTERNAL on the OrderPlaced events of 128 orders, "order-1" among them
     And <release>
     When an operator resumes "OrderSummary", and order "order-1" records OrderConfirmed
@@ -409,4 +411,4 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Examples:
       | release                                   | outcome                                                                                    |
       | a corrected release runs                  | projects it and then OrderConfirmed, and that dead letter has left the DLQ                  |
-      | the release that fails on them still runs | is suspended again, with an alert, that dead letter counting one failure more               |
+      | the release that fails on them still runs | fails, with an alert, that dead letter counting one failure more, and is not suspended     |

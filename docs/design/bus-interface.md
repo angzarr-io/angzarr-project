@@ -431,7 +431,8 @@ the bus as an operator would do it; none is set at first `[proposed]`.
 Decision 14.163. Three admin operations every runtime that runs an
 event handler provides. angzarr itself also suspends one whole handler that too
 many failures have stopped (BUS-STUCK-006); an operator lifts it by the same
-resume. Their semantics and keys are
+resume, after which only streams that it is stopped on since count towards the
+number. Their semantics and keys are
 normative here; the RPCs that carry them are `SuspensionAdminService`'s
 (`SuspendStream`, `SuspendAggregate`, `ResumeSuspension`; decision
 14.167, [admin.md](admin.md) §4), called through the admin application
@@ -611,7 +612,9 @@ is what §7 calls a purge.
   must hear a refusal.
 - **It goes last**: when everything else of the answer is taken, it is sent, as
   directly as any message. Otherwise deleting the stream it answers would take the
-  rest of the answer with it. The event counts as handled when it is answered too
+  rest of the answer with it. A command of the answer that is refused comes back
+  first, and what the handler answers to the refusal is sent, before the delete goes
+  (C-2292). The event counts as handled when it is answered too
   (BUS-ORDER-003). While its target cannot be reached, or cannot delete, the event
   has failed as with any message: it leaves a dead letter, and the handler waits on
   that stream (C-1726).
@@ -619,7 +622,9 @@ is what §7 calls a purge.
   stream (§7) itself, never asking business code. It deduplicates on the
   command_id, and finds a spent root done, writing nothing. The StreamDeleted it
   leaves holds the input's meta, and so names its cause. The host's own call
-  deletes in the same way.
+  deletes in the same way. To a target in another process the sender's coordinator
+  makes that same call, with the message's id as the `request_id`; that the delete
+  then names the event as its cause is not built.
 - **In a build that cannot delete** the sender's coordinator holds it back, logs
   it under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
 - **Costs, accepted.** Business code can destroy history. The target deletes for

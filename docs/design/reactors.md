@@ -65,7 +65,7 @@ handler's ([component-options.md](component-options.md) §4). It declares:
 ```
 
 Its descriptor (ReactorDescriptor) carries all three, the state as a
-StateDescriptor, with its input_aggregates
+StateDescriptor, with its input_aggregates and the events that it follows
 ([component-descriptors.md](component-descriptors.md) §3).
 
 ## 2. Delivery

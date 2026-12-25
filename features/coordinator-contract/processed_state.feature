@@ -24,8 +24,7 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     Examples:
       | what is there                                                                                                | answer                                           |
       | every handler has handled its events                                                                         | nothing                                          |
-      | the projector "OrderSummary" is behind on it                                                                 | "OrderSummary", and by how many events           |
-      | the projector "OrderSummary" failed on an event of it                                                        | "OrderSummary", behind, and the dead letter      |
+      | the projector "OrderSummary" failed on an event of it                                                        | the dead letter of "OrderSummary"                |
 
   # C-1330 (a refusal recorded after a delete) is retired: a message the
   # deleted stream's events caused is erased or already answered for, and a
@@ -71,9 +70,6 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     Given a projector "OrderSummary" of aggregate "order" has a dead letter for the event at sequence 1 of order "order-1", and is stopped before that event
     When order "order-1" is deleted
     Then the dead letter is gone, and "OrderSummary" is handed the delete of order "order-1" and none of its events
-
-  # C-1442 (deletes that the stream's events caused and that are not yet sent)
-  # is retired: a handler's delete is sent directly, and never saved first.
 
   @C-1443
   Scenario Outline: Only the dead letters of the deleted stream's own events go with it

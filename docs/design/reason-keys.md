@@ -805,8 +805,8 @@ Decision 14.162.
 
 ### 10.62 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
 
-ResumeSuspension given a suspension not in place: for `component`, of the whole `aggregate` or of one
-`stream` (empty: the whole aggregate; decision 14.180) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
+ResumeSuspension given a suspension not in place: for `component`, of one
+`stream` (decision 14.180), of a whole `aggregate` (`stream` empty), or of the whole handler (both empty) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
 Never a dead letter's reason. Decision 14.163.
 
 ### 10.63 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
@@ -866,9 +866,10 @@ or a root not 16 bytes ([readiness-admin.md](readiness-admin.md) §5). INVALID_A
 ### 10.69 `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`
 
 SuspendStream, SuspendAggregate or ResumeSuspension given a request
-field (`field`, its name) missing or malformed: no aggregate, a
-SuspendStream with no stream, a stream's root unset or not 16 bytes, a component set but
-empty ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
+field (`field`, its name) missing or malformed: no component, a
+SuspendAggregate with no aggregate, a SuspendStream with no stream, a stream's root
+unset or not 16 bytes. A resume with neither aggregate nor stream is of the whole
+handler ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
 letter's reason. Decision 14.167.
 
 ### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`

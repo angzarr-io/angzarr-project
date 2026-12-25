@@ -13,6 +13,7 @@ Feature: Stopping - an application serves the calls it accepted, and takes no ne
     What components send each other is no call from outside, and still goes
     through.
 
+  @parked
   @C-1199
   Scenario: A runtime shutting down stops being ready before it refuses a call
     Given a started runtime with a command in flight
