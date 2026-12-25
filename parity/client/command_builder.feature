@@ -68,6 +68,7 @@ Feature: CommandBuilder - Fluent Command Construction
     When I build a command using fluent chaining:
       """
       client.command("orders", root)
+        .with_id("0192f3a4-5b6c-7d8e-9f01-23456789ab03")
         .with_correlation_id("0192f3a4-5b6c-7d8e-9f01-23456789ab02")
         .with_expected_sequence(3)
         .with_command("CreateOrder", payload)
@@ -98,19 +99,20 @@ Feature: CommandBuilder - Fluent Command Construction
     When I use the builder to execute directly:
       """
       client.command("orders", root)
+        .with_id("0192f3a4-5b6c-7d8e-9f01-23456789ab04")
         .with_command("CreateOrder", payload)
         .execute()
       """
     Then the command should be built and executed in one call
 
   # ==========================================================================
-  # Conflict resolution (retired)
+  # Retired
   # ==========================================================================
 
   # C-0315 and C-0316 (a builder's default and explicit conflict
-  # resolution) are retired: the coordinator has no conflict concept, and
-  # Handling holds the expected sequence only (decision 14.92; C-0307,
-  # C-0308).
+  # resolution) are retired: a caller states only the sequence it expects
+  # (C-0307, C-0308), and what happens when the stream has moved past it is
+  # declared with the command, as its conflict mode (AGG-SEQ-001).
 
   # ==========================================================================
   # Extension Traits

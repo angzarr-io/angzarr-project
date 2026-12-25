@@ -144,7 +144,8 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the component host, as a refusal to start.
-  // An upcaster hosted beside a component (`component`).
+  // An upcaster given to the host of a component's own process (`component`).
+  // One in the program is handed to angzarr with the component instead.
   // docs/design/reason-keys.md §9.1.
   ANGZARR_REASON_UPCASTER_WITH_COMPONENT = 12 [(reason) = {
     args: ["component"]
@@ -221,7 +222,7 @@ enum AngzarrReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
-  // The upcaster sidecar `aggregate`'s coordinator upcasts through could not
+  // The upcaster `aggregate`'s coordinator upcasts through could not
   // be reached, or answered a retryable status. docs/design/reason-keys.md
   // §10.10.
   ANGZARR_REASON_UPCASTER_UNAVAILABLE = 23 [(reason) = {
@@ -246,7 +247,7 @@ enum AngzarrReason {
   // Raised by the coordinator.
   // A descriptor whose kind is unset, or an arm this coordinator does not
   // take from the peer that answered: a business process answers its
-  // component's kind, an upcaster sidecar COMPONENT_KIND_UPCASTER (decision
+  // component's kind, an upcaster COMPONENT_KIND_UPCASTER (decision
   // 14.155). docs/design/reason-keys.md §10.15.
   ANGZARR_REASON_DESCRIPTOR_NO_KIND = 26 [(reason) = {
     args: ["component"]
@@ -344,7 +345,7 @@ enum AngzarrReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
-  // An upcaster descriptor, answered by the upcaster sidecar of `component`
+  // An upcaster descriptor, answered by the upcaster of `component`
   // (of `aggregate`), naming another component (`described_component`) or
   // aggregate (`described_aggregate`). docs/design/reason-keys.md §10.33.
   ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = 39 [(reason) = {

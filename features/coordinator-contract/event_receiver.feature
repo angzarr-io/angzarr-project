@@ -4,7 +4,8 @@ Feature: Event receiver - one coordinator for every event handler
   docs/design/event-receivers.md). For each stream it keeps the receiver's
   position in the receiver's position store. From it alone it decides, before
   anything is handed, whether an event is handed at all: one below the
-  position is never handed again, by a replay either.
+  position is never handed again, by a replay either, except to make a
+  projector's missing entry again.
 
   See also handler_failure.feature (what a failure leaves) and
   dead_letter_queue.feature (putting one back).
@@ -20,8 +21,8 @@ Feature: Event receiver - one coordinator for every event handler
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash may repeat. A replay that an operator asks for is not
     covered here. That a message is sent again is shown by C-1166; that the
-    handler is asked again, once what it decided on has changed, by
-    C-1489. An entry is what is kept of a projector for one stream; its
+    handler is asked again, once its entry was replaced meanwhile, by
+    C-1462. An entry is what is kept of a projector for one stream; its
     rebuilding belongs to the projectors' scenarios.
 
   @event_receiver @already_handled

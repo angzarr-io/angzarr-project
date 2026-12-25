@@ -15,11 +15,11 @@ option ruby_package = "Angzarr::Component";
 // coordinator pulls the descriptor and validates it. One coordinator, one
 // component, one business process; registration, refusal, failure and
 // readiness: docs/design/component-registration.md. A component's upcaster
-// sidecar serves it too, beside UpcasterService, answering the upcaster
+// serves it too, beside UpcasterService, answering the upcaster
 // arm: the rules the coordinator routes by (decision 14.155;
 // docs/design/upcasting.md §8).
 service ComponentService {
-  // Describe the one component this business process is; a sidecar, the
+  // Describe the one component this business process is; an upcaster, the
   // upcaster of its component it is.
   rpc Describe(DescribeRequest) returns (io.angzarr.v1.ComponentDescriptor);
 }

@@ -87,7 +87,7 @@ Feature: A refused command comes back to the handler that sent it
     And the "inventory" aggregate refuses ReserveStock with StockShort, and <handler>'s refusal callback <failure>
     When order "order-1" records OrderPlaced
     Then the OrderPlaced event is dead-lettered for <handler>, and an alert is raised
-    And nothing <handler> answered to it is sent or recorded, and <handler>'s position does not pass the OrderPlaced event
+    And NotifyWarehouse is not sent, nothing is recorded for ReserveStock, and <handler>'s position does not pass the OrderPlaced event
     When <handler>'s refusal callback is mended and the dead letter is put back
     Then <handler> handles the OrderPlaced event again, and is handed the refusal of ReserveStock
     And NotifyWarehouse is recorded once at its destination

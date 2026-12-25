@@ -46,7 +46,10 @@ message ReplayDeadLettersRequest {
   oneof which {
     int64 id = 1; // This one
     string handler = 2; // All of this handler
-    io.angzarr.v1.Cover stream = 3; // All that are about this stream
+    // All of one stream: the dead letters of that stream's events, and the
+    // deletes that a handler sent because of its events. Not a delete sent to
+    // that stream.
+    io.angzarr.v1.Cover stream = 3;
   }
 }
 

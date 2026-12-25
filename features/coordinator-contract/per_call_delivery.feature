@@ -9,14 +9,15 @@ Feature: What a handler is told when a stream is deleted or ended
   Rule: Every handler of a deleted stream is told, even if it was away, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
 
     It has copies of its own to erase, and the events that it missed no
-    longer exist. The events of other streams are a record of their own. What angzarr keeps in
-    another store than the stream's goes when the handler is told; until
-    then the handler may still be given an older event.
+    longer exist. The events of other streams are a record of their own. What angzarr keeps
+    for the handler in another store than the stream's goes when the handler's
+    coordinator hears of the delete; until then the handler may still be given
+    an older event.
 
   @meta_events
   @C-1317
   Scenario Outline: Every handler of a deleted stream is told once
-    Given <handler> follows "order" events and has processed order "order-1" to sequence 3
+    Given <handler> follows "order" events and has processed order "order-1" to sequence 2, its last event
     When order "order-1" is deleted
     Then the handler is handed the order's delete at sequence 3, once, and <answer>
     And its position on the stream is past it, nothing else of the stream is in its record, and nothing is dead-lettered
@@ -47,7 +48,7 @@ Feature: What a handler is told when a stream is deleted or ended
     And a projector "OrderSummary" of aggregate "order", its position kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
     When order "order-1" is deleted
     Then its events are gone at once, and only a mark says that it was deleted
-    And when <it runs again>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 2 to 4
+    And when <it runs again>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 3 and 4
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:

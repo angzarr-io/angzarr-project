@@ -16,10 +16,10 @@ the rules it upcasts by, and its coordinator routes by them (§8; decision
 
 ## 1. Where it runs
 
-Where it runs: the upcaster SIDECAR (decision 14.39). An upcaster is
-deployed as a separate binary, its own process serving UpcasterService,
-ComponentService (its descriptor, §8) and gRPC health, never the business
-process:
+An upcaster runs in the program, or as a process of its own, a SIDECAR,
+serving UpcasterService, ComponentService (its descriptor, §8) and gRPC
+health. It is never the business logic itself. Below, "sidecar" is an upcaster
+in either place:
 ```text
   - in the distributed runtime, a container beside the component's
     business process and coordinator, its address in the coordinator's
@@ -124,7 +124,7 @@ connection stays (decision 14.202;
 
 ## 6. The request and the answer
 
-UpcasterService is the upcaster sidecar's service (decision 14.39),
+UpcasterService is an upcaster's service, in the program or a sidecar,
 beside ComponentService (§8).
 Its messages follow the component layer's rule (a request carries the
 books, read-only; [handler-contract.md](handler-contract.md) §2): the

@@ -28,7 +28,7 @@ ANGZARR_REASON_DUPLICATE_COMPONENT = component "{ $refused }" cannot be register
 
 ## Raised by the component host.
 
-ANGZARR_REASON_UPCASTER_WITH_COMPONENT = component "{ $component }" is hosted beside an upcaster: an upcaster is its own sidecar
+ANGZARR_REASON_UPCASTER_WITH_COMPONENT = component "{ $component }" is hosted beside an upcaster: give the upcaster a process of its own, or hand it to angzarr in the program
 ANGZARR_REASON_NO_COMPONENTS_REGISTERED = no component is registered with the host: register one
 ANGZARR_REASON_UPCASTER_UNKNOWN_AGGREGATE = an upcaster is given for aggregate { $aggregate }, which no component here handles
 ANGZARR_REASON_UPCASTER_OTHER_AGGREGATE = the upcaster registered for aggregate { $aggregate } upcasts { $upcaster }'s payloads
@@ -45,7 +45,7 @@ ANGZARR_REASON_RETRY_CAP_EXHAUSTED = gave up after { $attempts ->
 ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE = a policy sent a { $command_type } to aggregate { $aggregate }, which this coordinator cannot route: a bug in the deployment
 ANGZARR_REASON_HANDLER_UNAVAILABLE = the handler of aggregate { $aggregate } could not be reached for { $stream }: run it again
 ANGZARR_REASON_STORE_UNAVAILABLE = the event store did not answer: send it again
-ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster sidecar of aggregate { $aggregate } is not serving: send it again
+ANGZARR_REASON_UPCASTER_UNAVAILABLE = the upcaster of aggregate { $aggregate } is not serving: send it again
 ANGZARR_REASON_RULES_VERSION_MISMATCH = component "{ $component }" answered as rules version "{ $reported }", not "{ $registered }", the version it is registered at, for { $stream }: a bug in the component; nothing was kept
 ANGZARR_REASON_NO_INPUT_AGGREGATE = component "{ $component }": a { $component_kind } names no aggregate it reads
 ANGZARR_REASON_DESCRIPTOR_NO_KIND = component "{ $component }": its descriptor names no kind, or one its coordinator does not take from what answered it
@@ -65,7 +65,7 @@ ANGZARR_REASON_DEAD_LETTER_NOT_FOUND = there is no dead letter { $id }
 ANGZARR_REASON_DEAD_LETTER_QUERY_INVALID = the request's { $field } is missing or does not parse
 ANGZARR_REASON_NOT_ITS_STREAM = a { $input_type } keyed "{ $key }" names another stream than { $stream }: send it to the stream its key names
 ANGZARR_REASON_UNDECLARED_EVENT = component "{ $component }" answered a { $input_type } with a { $event_type }, which it does not declare: a bug in the component
-ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = the upcaster sidecar of component "{ $component }" describes the upcaster of "{ $described_component }" for aggregate { $described_aggregate }, not of { $aggregate }: configure the component's own sidecar
+ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = the upcaster of component "{ $component }" describes the upcaster of "{ $described_component }" for aggregate { $described_aggregate }, not of { $aggregate }: configure the component's own sidecar
 ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE = the upcaster of component "{ $component }" upcasts { $from_type }, one of its current types: a bug in the upcaster
 ANGZARR_REASON_UPCAST_RULE_DUPLICATE = the upcaster of component "{ $component }" has two rules taking { $from_type }: a bug in the upcaster
 ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT = the upcaster of component "{ $component }" upcasts { $from_type } along a chain that does not end in its current types: a bug in the upcaster

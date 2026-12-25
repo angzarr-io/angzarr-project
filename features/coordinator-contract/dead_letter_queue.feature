@@ -33,19 +33,9 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
       | lists the dead letters of "OrderSummary" |
       | puts back dead letter 8                  |
 
-  @C-1154
-  Scenario Outline: A caller not allowed a call is refused PERMISSION_DENIED
-    # Decision 14.162 (A3): every denied call alike
-    # (decision 14.143).
-    Given the caller is not allowed to manage the DLQ
-    When the caller <asks>
-    Then the request is refused PERMISSION_DENIED
-    And nothing is changed
-
-    Examples:
-      | asks                    |
-      | lists the DLQ           |
-      | puts back dead letter 7 |
+  # C-1154 (a caller not allowed to manage the DLQ, refused) is retired:
+  # angzarr does not check who asks. Whoever runs the application puts that
+  # check in front.
 
   @BUS-STUCK-003
   Rule: A dead letter alerts an operator, and holds through a restart the event or the delete that failed, its handler, how often it failed, and why, the first time and the latest; the same one failing again counts on the same dead letter, which leaves the DLQ by itself once it is handled
@@ -103,8 +93,9 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   @MANAGE-REPLAY-001
   Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, in order with all else that it missed on that stream, and the operator is told what became of it
 
-    Those of one stream are the dead letters about that stream's events, of
-    whichever handler. A stream that gets no further event stays behind until
+    Those of one stream are the dead letters of that stream's events, of
+    whichever handler, and the deletes that a handler sent because of them.
+    A stream that gets no further event stays behind until
     someone asks. That one event's dead letter brings back the event and what
     follows it: C-1159. What is told of one that fails again: C-1155; while
     its handler is suspended: C-1180.

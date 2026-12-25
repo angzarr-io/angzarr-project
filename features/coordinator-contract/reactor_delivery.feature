@@ -38,9 +38,9 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
 
     Examples:
-      | carrier | before                                                                                                                           | recorded |
-      | "Swift" | "ShipmentBooker" crashed after making it, and shipping recorded nothing                                                          | "Swift"  |
-      | "Swift" | "ShipmentBooker" made it and shipping recorded "ShipmentBooked", and it crashed before its position moved                        | "Swift"  |
+      | carrier | before                                                                                                                            | recorded |
+      | "Swift" | "ShipmentBooker" crashed after making it, and shipping recorded nothing                                                           | "Swift"  |
+      | "Swift" | "ShipmentBooker" made it and shipping recorded "ShipmentBooked", and it crashed before its position moved                         | "Swift"  |
       | "Heron" | "ShipmentBooker" made it with "Swift", which shipping recorded, and crashed before its position moved; it was moved outside since | "Swift"  |
 
   @reactor_delivery
@@ -116,12 +116,12 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And <outcome>
 
     Examples:
-      | handler                        | meanwhile                                                                                                      | answer                              | outcome                                                                                                                                                                                                        |
-      | the reactor "ShipmentBooker"   | nothing else happened                                                                                          | an entry naming "Heron"             | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                                      |
-      | the projector "OrderSummary"   | nothing else happened                                                                                          | an entry naming "Heron"             | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                                      |
-      | the reactor "ShipmentBooker"   | it had answered "OrderAmended" with an entry naming "Wren", and its coordinator crashed before that was saved  | an entry naming "Heron"             | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                                      |
-      | the projector "OrderSummary"   | it had answered "OrderAmended" with an entry naming "Wren", and its coordinator crashed before that was saved  | an entry naming "Heron"             | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                                      |
-      | the reactor "ShipmentBooker"   | nothing else happened                                                                                          | "ShipmentBooked" and leaves the entry out | nothing is sent, "OrderAmended" is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNSET and alerted, "OrderShipped" is not handed to it, and its entry for the order still names "Swift" |
+      | handler                      | meanwhile                                                                                                     | answer                                    | outcome                                                                                                                                                                                            |
+      | the reactor "ShipmentBooker" | nothing else happened                                                                                         | an entry naming "Heron"                   | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                          |
+      | the projector "OrderSummary" | nothing else happened                                                                                         | an entry naming "Heron"                   | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                          |
+      | the reactor "ShipmentBooker" | it had answered "OrderAmended" with an entry naming "Wren", and its coordinator crashed before that was saved | an entry naming "Heron"                   | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                          |
+      | the projector "OrderSummary" | it had answered "OrderAmended" with an entry naming "Wren", and its coordinator crashed before that was saved | an entry naming "Heron"                   | it is handed the entry naming "Heron" with "OrderShipped"                                                                                                                                          |
+      | the reactor "ShipmentBooker" | nothing else happened                                                                                         | "ShipmentBooked" and leaves the entry out | nothing is sent, "OrderAmended" is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNSET and alerted, "OrderShipped" is not handed to it, and its entry for the order still names "Swift" |
 
   @entry
   @C-1413
@@ -133,12 +133,12 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And the entry of <handler> for order "0192a6b0-0000-7000-8000-000000000090" still names carrier "Swift"
 
     Examples:
-      | handler                                                      | beside                                                                                | event                                                                                              | outcome                                                                                       |
-      | the reactor "ShipmentBooker"                                 | order "0192a6b0-0000-7000-8000-000000000091" recorded "OrderPlaced" at sequence 0      | that event is delivered to "ShipmentBooker"                                                        | it is handed no entry with it                                                                 |
-      | the projector "OrderBoard" of aggregates "order" and "payment" | payment "0192a6b0-0000-7000-8000-000000000090" recorded "PaymentCaptured" at sequence 0 | that event is delivered to "OrderBoard"                                                          | it is handed no entry with it                                                                 |
-      | the reactor "ShipmentBooker"                                 | the reactor "ReceiptMailer" keeps an entry for that order naming receipt "R-1"        | "OrderAmended" at sequence 4 of that order is delivered to "ReceiptMailer", which answers with "R-2" | "ReceiptMailer" was handed the entry naming receipt "R-1", and its entry now names "R-2"      |
-      | the reactor "ShipmentBooker"                                 | the order's aggregate wrote a snapshot of the order at sequence 3                     | the order is next handed a command                                                                 | the order's aggregate is offered its own snapshot at sequence 3                               |
-      | the reactor "ShipmentBooker"                                 | the order's aggregate wrote a snapshot of the order at sequence 3                     | the order records "OrderAmended" at sequence 4, and its aggregate a snapshot there                 | the order's aggregate is offered that snapshot, at sequence 4, with the order's next command  |
+      | handler                                                        | beside                                                                                  | event                                                                                                | outcome                                                                                      |
+      | the reactor "ShipmentBooker"                                   | order "0192a6b0-0000-7000-8000-000000000091" recorded "OrderPlaced" at sequence 0       | that event is delivered to "ShipmentBooker"                                                          | it is handed no entry with it                                                                |
+      | the projector "OrderBoard" of aggregates "order" and "payment" | payment "0192a6b0-0000-7000-8000-000000000090" recorded "PaymentCaptured" at sequence 0 | that event is delivered to "OrderBoard"                                                              | it is handed no entry with it                                                                |
+      | the reactor "ShipmentBooker"                                   | the reactor "ReceiptMailer" keeps an entry for that order naming receipt "R-1"          | "OrderAmended" at sequence 4 of that order is delivered to "ReceiptMailer", which answers with "R-2" | "ReceiptMailer" was handed the entry naming receipt "R-1", and its entry now names "R-2"     |
+      | the reactor "ShipmentBooker"                                   | the order's aggregate wrote a snapshot of the order at sequence 3                       | the order is next handed a command                                                                   | the order's aggregate is offered its own snapshot at sequence 3                              |
+      | the reactor "ShipmentBooker"                                   | the order's aggregate wrote a snapshot of the order at sequence 3                       | the order records "OrderAmended" at sequence 4, and its aggregate a snapshot there                   | the order's aggregate is offered that snapshot, at sequence 4, with the order's next command |
 
   @reactor_delivery @entry
   @C-1441
@@ -153,9 +153,9 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     And its entry for the order names carrier <carrier>
 
     Examples:
-      | with                                                                               | carrier |
-      | with no entry                                                                      | "Swift" |
-      | with an entry naming "Heron", the carrier the booking has since been moved to      | "Heron" |
+      | with                                                                          | carrier |
+      | with no entry                                                                 | "Swift" |
+      | with an entry naming "Heron", the carrier the booking has since been moved to | "Heron" |
 
   @reactor_delivery @entry
   @C-1462
@@ -184,10 +184,10 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     Then <handler> is handed that event alone, with the entry naming carrier "Swift"
 
     Examples:
-      | handler                      | kept                                                         |
-      | the reactor "ShipmentBooker" | the platform has chosen nothing for entries                  |
-      | the reactor "ShipmentBooker" | the platform keeps the entries of projectors in memory only  |
-      | the projector "OrderSummary" | the platform has the entries of "OrderSummary" saved         |
+      | handler                      | kept                                                        |
+      | the reactor "ShipmentBooker" | the platform has chosen nothing for entries                 |
+      | the reactor "ShipmentBooker" | the platform keeps the entries of projectors in memory only |
+      | the projector "OrderSummary" | the platform has the entries of "OrderSummary" saved        |
 
   @entry
   @C-1700
@@ -227,8 +227,10 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
     Then <outcome>
 
     Examples:
-      | handler                      | condition                                                                                                    | outcome                                                                                                                                                                                                                                                   |
-      | the reactor "ShipmentBooker" | was written under rules version "1.4.0", and the reactor now reports "2.0.0"                                 | "ShipmentBooker" is handed "OrderAmended" with the entry naming carrier "Swift"                                                                                                                                                                           |
-      | the reactor "ShipmentBooker" | is of a type "ShipmentBooker" no longer declares, with no upcaster                                           | no carrier booking is made and nothing is sent, "OrderAmended" is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE and alerted, "ShipmentBooker" does not pass sequence 4 of the order, and the entry is as it was                          |
-      | the reactor "ShipmentBooker" | does not decode                                                                                              | no carrier booking is made and nothing is sent, "OrderAmended" is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE and alerted, "ShipmentBooker" does not pass sequence 4 of the order, and the entry is as it was                          |
-      | the projector "OrderSummary" | is of a type "OrderSummary" no longer declares, with no upcaster                                             | "OrderSummary" is handed the events at sequences 0 to 3 again, the first with no entry, and then "OrderAmended", and nothing is dead-lettered                                                                                                              |
+      | handler                      | condition                                                                     | outcome                                                                                                                                                                                                                               |
+      | the reactor "ShipmentBooker" | was written under rules version "1.4.0", and the reactor now reports "2.0.0"  | "ShipmentBooker" is handed "OrderAmended" with the entry naming carrier "Swift"                                                                                                                                                       |
+      | the reactor "ShipmentBooker" | is of an older type, which the upcaster of "ShipmentBooker" brings up to date | "ShipmentBooker" is handed "OrderAmended" with the entry in its present form, naming carrier "Swift"                                                                                                                                  |
+      | the projector "OrderSummary" | is of an older type, which the upcaster of "OrderSummary" brings up to date   | "OrderSummary" is handed "OrderAmended" with the entry in its present form, naming carrier "Swift", and none of the events at sequences 0 to 3 again                                                                                  |
+      | the reactor "ShipmentBooker" | is of a type "ShipmentBooker" no longer declares, with no upcaster            | no carrier booking is made and nothing is sent, "OrderAmended" is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE and alerted, "ShipmentBooker" does not pass sequence 4 of the order, and the entry is as it was |
+      | the reactor "ShipmentBooker" | does not decode                                                               | no carrier booking is made and nothing is sent, "OrderAmended" is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE and alerted, "ShipmentBooker" does not pass sequence 4 of the order, and the entry is as it was |
+      | the projector "OrderSummary" | is of a type "OrderSummary" no longer declares, with no upcaster              | "OrderSummary" is handed the events at sequences 0 to 3 again, the first with no entry, and then "OrderAmended", and nothing is dead-lettered                                                                                         |

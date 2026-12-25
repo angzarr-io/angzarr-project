@@ -240,8 +240,10 @@ The component host is the client library's, in every language
 
 ### 9.1 `ANGZARR_REASON_UPCASTER_WITH_COMPONENT`
 
-An upcaster hosted beside a component (`component`): an upcaster is its
-own sidecar (14.39), never hosted beside a component.
+An upcaster given to the host of a component's own process (`component`),
+which holds that component alone. An upcaster has a process of its own, or, in
+the program, is handed to angzarr with its component
+([upcasting.md](upcasting.md) §1).
 
 ### 9.2 `ANGZARR_REASON_NO_COMPONENTS_REGISTERED`
 

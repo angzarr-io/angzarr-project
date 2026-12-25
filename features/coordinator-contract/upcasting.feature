@@ -6,17 +6,20 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   from stored history (catching up, filling a gap, rebuilding). Live
   publishing carries only newly appended events, already in the current
   shape, so old shapes reach subscribers through stored history.
-  Policies, reactors and projectors reading another component's
-  stream never see an old shape and have no upcasters of their own.
+  Policies, reactors and projectors reading another component's stream never
+  see an old shape. An old entry that angzarr keeps for a projector or a
+  reactor is brought up to date by that handler's own upcaster:
+  HANDLER-ENTRY-002.
 
   What an aggregate is given: AGG-STATE-001 and AGG-STATE-002.
 
-  The coordinator does all of this by asking the component's upcaster sidecar: a
-  process of its own, beside the business process, whose upcasters know
-  the old shapes. The business process never upcasts. The sidecar
+  The coordinator does all of this by asking the component's upcaster, whose
+  code knows the old shapes. An upcaster runs in the program, or as a process
+  of its own beside the business process: a sidecar, as in most scenarios
+  here. The business logic itself never upcasts. The upcaster
   describes which old types it takes and what it makes of each; the
   coordinator holds that description to the component's current types,
-  and asks the sidecar only about the payloads it takes (decision 14.155).
+  and asks the upcaster only about the payloads it takes (decision 14.155).
 
   Background:
     Given an "order" aggregate whose upcaster sidecar upcasts OrderPlacedV1 to OrderPlaced

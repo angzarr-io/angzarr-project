@@ -3,9 +3,9 @@
 // application at its start and keeps the registration on a lease it
 // renews; the admin application learns the admin services the component
 // serves through gRPC server reflection (grpc.reflection.v1.ServerReflection)
-// and forwards an authenticated, authorized human's admin call to it.
-// Registration, the lease, reflection, forwarding, authorization and the
-// failures: docs/design/admin.md. An admin registration is not a
+// and forwards an operator's admin call to it. angzarr does not check who
+// asks. Registration, the lease, reflection, forwarding and the failures:
+// docs/design/admin.md. An admin registration is not a
 // component's registration with its coordinator (a descriptor held,
 // docs/design/component-registration.md §4): it is always called the admin
 // registration.
@@ -99,8 +99,8 @@ message ListAdminRegistrationsResponse {
 
 // Served by the admin application. RegisterAdmin and DeregisterAdmin are a
 // framework component's (its mTLS identity, docs/design/distributed-transport.md
-// §1); any other caller is PERMISSION_DENIED. ListAdminRegistrations is a
-// human's, authorized as every forwarded call is (docs/design/admin.md §2.6).
+// §1); any other caller is PERMISSION_DENIED. ListAdminRegistrations is an
+// operator's; angzarr does not check who asks (docs/design/admin.md §2.6).
 service AdminRegistryService {
   // Register or renew one instance's admin registration.
   rpc RegisterAdmin(RegisterAdminRequest) returns (RegisterAdminResponse);

@@ -127,8 +127,9 @@ The readiness admin says for each handler how it does otherwise
 
 ## 7. Putting back
 
-`ReplayDeadLetters` puts back one dead letter, all of one handler, or all about
-the events of one stream, whichever handler they are of. The handler takes its
+`ReplayDeadLetters` puts back one dead letter, all of one handler, or all of one
+stream: those of the stream's events, whichever handler they are of, and the
+deletes that a handler sent because of its events. The handler takes its
 ordinary way ([bus-interface.md](bus-interface.md) §16.4): it is given what it
 missed on that stream, in order, the failed event first. No other handler is given
 it. A delete is sent again as it was.

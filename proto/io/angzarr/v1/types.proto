@@ -555,7 +555,7 @@ message TargetMoved {
 // ComponentKind names a kind of component as a bare tag (a dead letter's
 // handler_kind, a reason's component_kind arg),
 // derived from a descriptor's `kind` oneof (decision 14.78), one value per
-// arm. COMPONENT_KIND_UPCASTER is an upcaster sidecar's (decision 14.155):
+// arm. COMPONENT_KIND_UPCASTER is an upcaster's (decision 14.155):
 // part of its component, with no coordinator of its own, and never a dead
 // letter's handler. COMPONENT_KIND_REACTOR and COMPONENT_KIND_INGESTER are
 // decision 14.173's. docs/design/component-descriptors.md §1.
@@ -573,12 +573,12 @@ enum ComponentKind {
 // pulled by the coordinator through ComponentService.Describe
 // (docs/design/component-registration.md §3); held, it is the component's
 // registration (§4), and refused when a check fails (§6); never stored.
-// The component's upcaster sidecar answers the same Describe with the
+// The component's upcaster answers the same Describe with the
 // upcaster arm, the rules it upcasts by (decision 14.155;
 // docs/design/upcasting.md §8). Checked by the coordinator only:
 // docs/design/component-descriptors.md.
 message ComponentDescriptor {
-  // The component's one name; a sidecar's, the name of the component it is
+  // The component's one name; an upcaster's, the name of the component it is
   // part of (decision 14.155).
   string name = 1;
   // The business binary's full version, baked in when it is built: the same
@@ -591,7 +591,7 @@ message ComponentDescriptor {
     AggregateDescriptor aggregate = 3;
     PolicyDescriptor policy = 4;
     ProjectorDescriptor projector = 5;
-    // COMPONENT_KIND_UPCASTER: an upcaster sidecar's, never a business
+    // COMPONENT_KIND_UPCASTER: an upcaster's, never a business
     // process's; the rules it upcasts by, which the coordinator routes by
     // (decision 14.155).
     UpcasterDescriptor upcaster = 6;
@@ -732,15 +732,15 @@ message StateDescriptor {
   string type_name = 1;
 }
 
-// An upcaster sidecar's descriptor: what it upcasts, for which aggregate
+// An upcaster's descriptor: what it upcasts, for which aggregate
 // (decision 14.155): each rule states the type it casts FROM and the one type
-// it casts TO, so the coordinator calls the sidecar only for a page or
+// it casts TO, so the coordinator calls the upcaster only for a page or
 // input whose type is a declared from_type, and every other page skips the
 // call entirely (the owner: "so coordinator only uses it when it's
 // valuable"). Built by what serves the upcaster from the rules
 // registered with it, never written by business code. The coordinator
 // checks it against its component's registered descriptor, sends the
-// sidecar only payloads whose type a rule takes, and holds each answer to
+// upcaster only payloads whose type a rule takes, and holds each answer to
 // the type its rule produces: docs/design/upcasting.md §8.
 message UpcasterDescriptor {
   // The aggregate whose streams, commands and facts it upcasts: its
@@ -753,7 +753,7 @@ message UpcasterDescriptor {
 }
 
 // One rule of an upcaster: the type it casts from and the one type it casts
-// to. A type no rule casts from is never sent to the sidecar.
+// to. A type no rule casts from is never sent to the upcaster.
 message UpcastRule {
   // The fully-qualified name of the stored or sent type it takes, an old
   // shape: never one of the component's current types
@@ -853,7 +853,7 @@ enum RuntimeCondition {
   // A component's descriptor is not held (docs/design/component-registration.md
   // §5 to §8).
   RUNTIME_CONDITION_UNREGISTERED = 9;
-  // A configured upcaster sidecar is unreachable, or its descriptor not
+  // A configured upcaster is unreachable, or its descriptor not
   // held (docs/design/upcasting.md §5 and §8).
   RUNTIME_CONDITION_UPCASTER_UNAVAILABLE = 10;
 }
@@ -862,7 +862,7 @@ enum RuntimeCondition {
 message RuntimeFailure {
   RuntimeCondition condition = 1;
   // The last failure seen that set or kept the condition: a store's own
-  // error, the Describe call's, the sidecar's, by its code and args.
+  // error, the Describe call's, the upcaster's, by its code and args.
   Diagnostic cause = 2;
   // The named store the failure is of, for every condition of a store: one
   // that cannot be written or read, is damaged, locked or lost, or whose writer

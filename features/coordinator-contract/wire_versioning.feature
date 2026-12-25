@@ -80,10 +80,10 @@ Feature: Wire versioning - a package per break, and a store that another release
     Examples:
       | fault                                                                                         | why                                                                                                                |
       | that is found damaged as it is opened                                                         | ANGZARR_REASON_STORE_DAMAGED                                                                                       |
-      | written by a newer release                                                                    | angzarr-ports-store-wire-newer-than-build                                                                          |
-      | written by a newer release, beside one of an earlier release that could be brought up to date | angzarr-ports-store-wire-newer-than-build                                                                          |
-      | that notes no format                                                                          | angzarr-ports-store-wire-unrecognised, and that an earlier release can note one                                    |
-      | whose tables something other than angzarr has changed                                         | angzarr-ports-store-wire-unrecognised                                                                              |
+      | written by a newer release                                                                    | the store's code angzarr-ports-store-wire-newer-than-build                                                         |
+      | written by a newer release, beside one of an earlier release that could be brought up to date | the store's code angzarr-ports-store-wire-newer-than-build                                                         |
+      | that notes no format                                                                          | the store's code angzarr-ports-store-wire-unrecognised, and that an earlier release can note one                   |
+      | whose tables something other than angzarr has changed                                         | the store's code angzarr-ports-store-wire-unrecognised                                                             |
       | of an earlier release, holding something that this release has no place for                   | ANGZARR_REASON_STORE_CONTENT_UNPLACED, naming that                                                                 |
       | of an earlier release, its platform wanting a backup first, which cannot be made              | that the backup cannot be made                                                                                     |
       | written before the first release, and before a breaking change                                | ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE, and that it has to be moved by an export and an import, or begun afresh |
@@ -112,7 +112,7 @@ Feature: Wire versioning - a package per break, and a store that another release
 
     Examples:
       | away                                  | fault                 | why                                                                                                          |
-      | was away when the application started | is of a newer release | angzarr-ports-store-wire-newer-than-build                                                                    |
+      | was away when the application started | is of a newer release | the store's code angzarr-ports-store-wire-newer-than-build                                                   |
       | was away when the application started | is found damaged      | ANGZARR_REASON_STORE_DAMAGED                                                                                 |
       | went away while the application ran   | is of a newer release | ANGZARR_REASON_STORE_FORMAT_CHANGED, and that it must be restarted, with a release that knows the new format |
 
