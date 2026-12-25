@@ -63,13 +63,17 @@ Feature: An application - what it is given, where its parts run, and how it star
     And each piece of business logic was given the same requests as in every other row
 
     Examples:
-      | where                                                                             | bus and store                                 |
-      | in the application's own process                                                  | the bus in the process and a store in a file  |
-      | in child processes that the application launched                                  | the bus in the process and a store in a file  |
-      | in processes across a network, over connections that it hands in                  | the bus in the process and a store in a file  |
-      | the aggregates in the application's own process, the policy in a child process    | the bus in the process and a store in a file  |
-      | in the application's own process                                                  | a broker and a store in a file                |
-      | in the application's own process                                                  | the bus in the process and a store on a server |
+      | where                            | bus and store                                |
+      | in the application's own process | the bus in the process and a store in a file |
+
+    @parked
+    Examples:
+      | where                                                                          | bus and store                                  |
+      | in child processes that the application launched                               | the bus in the process and a store in a file   |
+      | in processes across a network, over connections that it hands in               | the bus in the process and a store in a file   |
+      | the aggregates in the application's own process, the policy in a child process | the bus in the process and a store in a file   |
+      | in the application's own process                                               | a broker and a store in a file                 |
+      | in the application's own process                                               | the bus in the process and a store on a server |
 
   @PLATFORM-COORD-001
   Rule: Each component has a coordinator of its own, in one process as across many, so a component that fails, hangs or is away holds up only the streams it was working on, and what waits for its answer; in the application's own process, each stream whose call hangs also keeps one thread, and nothing more of it is given to the logic until that call has ended
@@ -89,12 +93,16 @@ Feature: An application - what it is given, where its parts run, and how it star
     And meanwhile <goes on>
 
     Examples:
-      | where                       | trouble                                                                                        | held up                                                                    | goes on                                                                                                          |
-      | all in one process          | "OrderSummary" hangs on every event of order "order-1"                                         | "OrderSummary" projects nothing of order "order-1"                         | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
-      | all in one process          | "OrderSummary" fails INTERNAL on every event of order "order-1"                                | "OrderSummary" projects nothing of order "order-1"                         | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
-      | all in one process          | the business logic of "order" hangs on every command for order "order-1"                       | whoever sent the command for order "order-1" is told to try again          | the other two commands are accepted, and both projectors project order "order-2"                                 |
-      | all in one process          | the business logic of "payment" runs in a process of its own, which is away                    | whoever sent the command for payment "pay-1" is told to try again          | the other two commands are accepted, and both projectors project both orders                                     |
-      | each in a process of its own | "OrderSummary" hangs on every event of order "order-1"                                        | "OrderSummary" projects nothing of order "order-1"                         | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
+      | where              | trouble                                                                  | held up                                                           | goes on                                                                                                         |
+      | all in one process | "OrderSummary" hangs on every event of order "order-1"                   | "OrderSummary" projects nothing of order "order-1"                | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
+      | all in one process | "OrderSummary" fails INTERNAL on every event of order "order-1"          | "OrderSummary" projects nothing of order "order-1"                | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
+      | all in one process | the business logic of "order" hangs on every command for order "order-1" | whoever sent the command for order "order-1" is told to try again | the other two commands are accepted, and both projectors project order "order-2"                                |
+
+    @parked
+    Examples:
+      | where                        | trouble                                                                     | held up                                                           | goes on                                                                                                         |
+      | all in one process           | the business logic of "payment" runs in a process of its own, which is away | whoever sent the command for payment "pay-1" is told to try again | the other two commands are accepted, and both projectors project both orders                                    |
+      | each in a process of its own | "OrderSummary" hangs on every event of order "order-1"                      | "OrderSummary" projects nothing of order "order-1"                | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
 
   @C-2105
   Scenario: Each stream whose call hangs in the application's own process keeps one thread, however much is sent to it
@@ -138,13 +146,18 @@ Feature: An application - what it is given, where its parts run, and how it star
     Then the command for "payment", sent again, is accepted, and nobody started the application again
 
     Examples:
-      | away                                                              |
-      | the server that holds the store of "payment" cannot be reached    |
-      | the disk that holds the store of "payment" is full                |
-      | the process of the business logic of "payment" cannot be reached  |
-      | the child process launched for "payment" never says that it is ready |
-      | the child process launched for "payment" ends at once             |
+      | away                                               |
+      | the disk that holds the store of "payment" is full |
 
+    @parked
+    Examples:
+      | away                                                                 |
+      | the server that holds the store of "payment" cannot be reached       |
+      | the process of the business logic of "payment" cannot be reached     |
+      | the child process launched for "payment" never says that it is ready |
+      | the child process launched for "payment" ends at once                |
+
+  @parked
   @C-2108
   Scenario: A store that was away and is refused when it comes stops the application
     Given an application that started while the server that holds its store could not be reached

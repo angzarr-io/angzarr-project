@@ -21,6 +21,7 @@ Feature: Child supervision - how a host keeps its children healthy
   failed observation. The threshold's default is 3 (decision 14.164); a
   scenario about the threshold names its own (C-1202).
 
+  @parked
   @C-0763
   Scenario: A host checks a healthy child's health every check interval
     Given a host supervising a child serving an aggregate component for aggregate "order"
@@ -28,6 +29,7 @@ Feature: Child supervision - how a host keeps its children healthy
     Then the host has sent the child a gRPC health Check for its liveness
     And a command for aggregate "order" is answered by the same child
 
+  @parked
   @C-0764
   Scenario: A wedged child, its health watch still SERVING, is restarted once its grace has passed
     Given a host supervising a child serving an aggregate component for aggregate "order"
@@ -38,6 +40,7 @@ Feature: Child supervision - how a host keeps its children healthy
     Then the host has stopped the child and launched another
     And a command for aggregate "order" is answered by the new child
 
+  @parked
   @C-0765
   Scenario: A child whose liveness reports NOT_SERVING past its grace is restarted
     Given a host supervising a child serving an aggregate component for aggregate "order"
@@ -45,6 +48,7 @@ Feature: Child supervision - how a host keeps its children healthy
     When the grace passes, a check at a time
     Then the host has stopped the child and launched another
 
+  @parked
   @C-0766
   Scenario: A child healthy again within its grace is not restarted
     Given a host supervising a child serving an aggregate component for aggregate "order"
@@ -58,6 +62,7 @@ Feature: Child supervision - how a host keeps its children healthy
   # and the window that clears its count) are retired: a child is launched
   # again without limit (C-2107).
 
+  @parked
   @C-0768
   Scenario: A command in flight on a child the host restarts fails retryably and is not sent again
     Given a host supervising a child serving an aggregate component for aggregate "order"
@@ -68,6 +73,7 @@ Feature: Child supervision - how a host keeps its children healthy
     And the command in flight has failed retryably
     And no child has been sent the command a second time
 
+  @parked
   @C-2253
   Scenario: A child that is not ready in time is stopped, and leaves nothing behind
     # The application starts all the same, and the child is launched again:
@@ -82,6 +88,7 @@ Feature: Child supervision - how a host keeps its children healthy
   # does, fails its host's start) are retired: a component that is only away
   # does not keep an application from starting (PLATFORM-START-001, C-2107).
 
+  @parked
   @C-1126
   Scenario: A child describing itself as another kind than its configuration names fails its start
     # Decision 14.157: a host registers a child as the component its
@@ -96,6 +103,7 @@ Feature: Child supervision - how a host keeps its children healthy
     And the failure's args are component "order"
     And the host has stopped the child and removed the socket file at the path it chose
 
+  @parked
   @C-1128
   Scenario: A restarted child describing another component than the first child is refused
     # Decision 14.157: a host takes its component's shape only when it
@@ -115,6 +123,7 @@ Feature: Child supervision - how a host keeps its children healthy
     And the host has stopped the new child
     And aggregate "order" stays registered as the first child described it
 
+  @parked
   @C-1201
   Scenario: A child not ready is sent no call and is never restarted for it
     # Decision 14.164: readiness withdraws, liveness restarts; a dependency
@@ -127,6 +136,7 @@ Feature: Child supervision - how a host keeps its children healthy
     When the child's readiness reports SERVING again
     Then a command for aggregate "order" is answered by the same child
 
+  @parked
   @C-1202
   Scenario: A failed liveness check below the failure threshold changes nothing
     Given a host supervising a child serving an aggregate component for aggregate "order", its failure threshold 3
@@ -134,12 +144,14 @@ Feature: Child supervision - how a host keeps its children healthy
     When the check interval passes
     Then a command for aggregate "order" is answered by the same child
 
+  @parked
   @C-1203
   Scenario: A child the host is stopping is not restarted for its liveness
     Given a host supervising a child serving an aggregate component for aggregate "order"
     When the host stops the child and the child's liveness reports NOT_SERVING as it stops
     Then the host has launched no other child
 
+  @parked
   @C-1204
   Scenario: A child whose health does not serve the named statuses is misconfigured, not restarted
     Given a host supervising a child serving an aggregate component for aggregate "order"
@@ -147,6 +159,7 @@ Feature: Child supervision - how a host keeps its children healthy
     Then the host reports EMBEDDED_REASON_CHILD_NOT_SERVING for the child
     And the host has stopped the child and launched none
 
+  @parked
   @C-1205
   Scenario: Each restart for liveness waits longer than the one before
     Given a host supervising a child serving an aggregate component for aggregate "order"

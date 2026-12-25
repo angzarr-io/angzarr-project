@@ -11,6 +11,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   components'. See
   docs/design/health.md.
 
+  @parked
   @C-1185
   Scenario: A runtime not yet started is alive but not ready
     Given a runtime that has bound its listener and has not yet started
@@ -19,6 +20,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And its readiness and its overall status are not serving
     And its runtime readiness reports starting
 
+  @parked
   @C-1186
   Scenario: A started runtime is ready
     Given a runtime that has started, with no condition of its own
@@ -26,6 +28,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports no condition
 
+  @parked
   @C-1195
   Scenario: A stuck handler never drains the runtime
     # One handler in trouble must not stop every command (decision 14.164).
@@ -35,6 +38,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then the command is answered
     And the runtime's readiness is serving
 
+  @parked
   @C-1197
   Scenario: A missing descriptor drains the coordinator and never restarts it
     Given a coordinator whose business process has not answered Describe
@@ -43,6 +47,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And its liveness is serving
     And its runtime readiness reports unregistered
 
+  @parked
   @C-1198
   Scenario: An unreachable upcaster sidecar makes nothing unready
     Given a coordinator whose configured upcaster sidecar cannot be reached
@@ -119,12 +124,17 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then <outcome>, once, with no later event needed
 
     Examples:
-      | listener                                                                                       | outcome                                    |
-      | a projector "OrderSummary" of aggregate "order", in the runtime's own process                  | "OrderSummary" projects OrderPlaced        |
-      | a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime itself | "OrderArchive" projects OrderPlaced        |
-      | a broker to which the runtime publishes its events                                             | the broker is sent OrderPlaced             |
+      | listener                                                                      | outcome                             |
+      | a projector "OrderSummary" of aggregate "order", in the runtime's own process | "OrderSummary" projects OrderPlaced |
+
+    @parked
+    Examples:
+      | listener                                                                                       | outcome                             |
+      | a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime itself | "OrderArchive" projects OrderPlaced |
+      | a broker to which the runtime publishes its events                                             | the broker is sent OrderPlaced      |
 
   @runtime_health
+  @parked
   @C-1542
   Scenario: A handler in another process is given what it missed
     Given a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime that holds "order"
@@ -141,8 +151,12 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then "OrderSummary" projects OrderConfirmed, once, with no later event needed
 
     Examples:
+      | where                        |
+      | in the runtime's own process |
+
+    @parked
+    Examples:
       | where                                         |
-      | in the runtime's own process                  |
       | in another process, fed by the runtime itself |
 
   @runtime_health

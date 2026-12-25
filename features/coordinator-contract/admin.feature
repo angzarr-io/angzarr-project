@@ -14,6 +14,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
   they reach every handler the application runs. See docs/design/admin.md.
 
   @admin_app
+  @parked
   @C-1222
   Scenario: A component registers its admin address with the admin application at its start
     # Without a registration the admin application cannot reach the
@@ -24,6 +25,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     And the registration is held on a lease that the instance renews with each heartbeat
 
   @admin_app
+  @parked
   @C-1223
   Scenario: The admin application learns what a component serves from the component itself
     # What a component serves is what it answers, never a list kept by
@@ -33,6 +35,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     Then the admin application records exactly the dead-letter, readiness and suspension admin services and health for "OrderSummary", as its reflection lists them
 
   @admin_app
+  @parked
   @C-1224
   Scenario: An operator's admin call is forwarded to the component it names and answered by it
     # The answer is the component's own, so it reads the same as in every
@@ -47,6 +50,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
   # is retired: angzarr does not check who asks.
 
   @admin_app
+  @parked
   @C-1226
   Scenario: A component that went away is dropped once its lease ends
     # A component that died cannot say so; its lapsed lease does, so the
@@ -57,6 +61,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     And an operator's admin call naming "OrderSummary" fails NOT_FOUND with reason DISTRIBUTED_REASON_ADMIN_TARGET_UNREGISTERED and arg component "OrderSummary"
 
   @admin_app
+  @parked
   @C-1227
   Scenario: A restarted admin application is filled again by the components' renewals
     # Components register at their start only; the lease's renewal is
@@ -67,6 +72,7 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     And an operator's admin call naming "OrderSummary" is forwarded to it
 
   @admin_app
+  @parked
   @C-1228
   Scenario: A call to a service the component does not serve is refused at the admin application
     # An aggregate holds no positions to suspend; the operator learns so

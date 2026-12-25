@@ -19,6 +19,7 @@ Feature: Child process - the launch protocol between a host and its child
   Fixtures use the generic client-tier vocabulary: an "order" aggregate
   component.
 
+  @parked
   @C-0749
   Scenario: A child serves at the socket its parent names
     Given a child serving an aggregate component for aggregate "order"
@@ -28,6 +29,7 @@ Feature: Child process - the launch protocol between a host and its child
     And ComponentService.Describe is served at that socket
     And the child serves at no other path
 
+  @parked
   @C-0750
   Scenario: A child reports SERVING only once it is ready
     # The test holds the child's readiness (a client holds it its own way:
@@ -40,6 +42,7 @@ Feature: Child process - the launch protocol between a host and its child
     When the child's readiness is released
     Then the gRPC health service at that socket reports SERVING for the overall server
 
+  @parked
   @C-0751
   Scenario: A child's stdout carries no protocol
     # The host only drains the child's stdout, onto its own stderr
@@ -49,6 +52,7 @@ Feature: Child process - the launch protocol between a host and its child
     And the parent closes the child's stdin
     Then the child shim has written nothing on the child's stdout
 
+  @parked
   @C-0752
   Scenario: Closing a child's stdin stops it and removes its socket
     Given a started child serving an aggregate component for aggregate "order"
@@ -56,6 +60,7 @@ Feature: Child process - the launch protocol between a host and its child
     Then the child exits with status 0
     And the socket file at the path the parent named no longer exists
 
+  @parked
   @C-0753
   Scenario: SIGTERM stops a child and removes its socket
     Given a started child serving an aggregate component for aggregate "order"
@@ -69,6 +74,7 @@ Feature: Child process - the launch protocol between a host and its child
   # no handshake line, stdout carries no protocol, and the handshake keys
   # are gone (decision 14.80).
 
+  @parked
   @C-0762
   Scenario: A child given a socket path that is not UTF-8 fails to start
     Given a child serving an aggregate component for aggregate "order"
@@ -77,6 +83,7 @@ Feature: Child process - the launch protocol between a host and its child
     Then the child exits with a status other than 0
     And nothing is served at that path
 
+  @parked
   @C-0868
   Scenario: A child launched with no socket path fails to start
     # It never picks a path of its own (decision 14.80).

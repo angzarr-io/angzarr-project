@@ -57,10 +57,14 @@ Feature: Wire versioning - a package per break, and a store that another release
     Then <outcome>
 
     Examples:
-      | program                                                                            | outcome                                                                                                                                             |
-      | a program that embeds angzarr, its platform saying nothing about updates,          | the store is brought up to date, and the application runs                                                                                           |
-      | a program that embeds angzarr, its platform keeping updates for a step of its own, | it does not start, for reason ANGZARR_REASON_STORE_UPDATE_NEEDED, the store is as it was, and after that step the application runs                  |
-      | angzarr's own program, the store being a shared database,                          | it does not start, for reason ANGZARR_REASON_STORE_UPDATE_NEEDED, the store is as it was, and after an operator ran the update the application runs |
+      | program                                                                            | outcome                                                                                                                            |
+      | a program that embeds angzarr, its platform saying nothing about updates,          | the store is brought up to date, and the application runs                                                                          |
+      | a program that embeds angzarr, its platform keeping updates for a step of its own, | it does not start, for reason ANGZARR_REASON_STORE_UPDATE_NEEDED, the store is as it was, and after that step the application runs |
+
+    @parked
+    Examples:
+      | program                                                   | outcome                                                                                                                                             |
+      | angzarr's own program, the store being a shared database, | it does not start, for reason ANGZARR_REASON_STORE_UPDATE_NEEDED, the store is as it was, and after an operator ran the update the application runs |
 
   @STORE-OPEN-002
   Rule: A store that is damaged, newer than this release, or not in a form it knows is refused when it is opened and left as it was, and the application does not start, or stops if the store was away and proves so when it comes back; one that is only away or full keeps no application from starting
@@ -98,11 +102,16 @@ Feature: Wire versioning - a package per break, and a store that another release
     And once that has passed, the command is accepted when it is sent again, the application not having been restarted
 
     Examples:
+      | trouble            |
+      | whose disk is full |
+
+    @parked
+    Examples:
       | trouble              |
       | whose server is away |
-      | whose disk is full   |
 
   @wire-versioning
+  @parked
   @C-1809
   Scenario Outline: A store that was away and proves unfit when it comes back stops the application
     Given a store whose server <away>

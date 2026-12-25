@@ -150,3 +150,26 @@ wording tests something nothing sends.
 
 - Good: `Then the command is refused FAILED_PRECONDITION with reason ORDER_CLOSED`, `And the refusal's error info carries order "o-9"`
 - Bad: `Then the command fails with the business rejection reason "order is closed"`, `And the refusal message names the type URL "/orders.v1.AddLine"`
+
+## 19. `@parked` marks what is wanted, but not built now
+
+A scenario, or one table of examples of a scenario outline, that carries
+`@parked` is part of the design, and nobody builds it now. Why, and when it is
+taken up again, stands in the angzarr project's parked list. A runner leaves it
+out. Tag only what needs the parked thing: single rows go into a table of their
+own, with the tag above it.
+
+**Rationale:** without the tag nobody can tell a gap from a decision.
+
+- Good:
+  ```
+  Examples:
+    | how        |
+    | in process |
+
+  @parked
+  Examples:
+    | how           |
+    | over a broker |
+  ```
+- Bad: `@parked` on a whole outline because one row needs a broker

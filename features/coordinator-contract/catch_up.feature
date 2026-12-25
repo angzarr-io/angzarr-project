@@ -129,6 +129,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     of is done, with an alert. Bringing it again would not mend it.
 
   @delivery_configurations
+  @parked
   @C-1476
   Scenario Outline: A broker is told that events are done though their handler is not given them now
     Given events reach "OrderSummary" over a broker
@@ -143,6 +144,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | is suspended on the order                                                            | the operator resumes it                             |
 
   @catch_up @waiting_mark
+  @parked
   @C-1510
   Scenario Outline: An event whose outcome cannot be saved is brought again by whatever carried it
     Given events reach "OrderSummary" over a broker
@@ -157,6 +159,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | fails, for a cause that then passes, on |
 
   @catch_up @waiting_mark
+  @parked
   @C-1511
   Scenario: An event that arrives while its stream is being handled is not done with until that handling ends
     Given events reach "OrderSummary" over a broker
@@ -252,6 +255,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | nothing                        | it was added after all of the events were committed                                                                                               | 5 events behind | the event at sequence 5 of it is committed here            |
 
   @catch_up @remote_source
+  @parked
   @C-1518
   Scenario Outline: Where unfinished streams are not saved, a handler in another process is told nothing, on connecting, of what was committed while it was away
     Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order", whose platform has turned the saving of unfinished streams off
@@ -267,6 +271,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | an operator asks for "OrderArchive" to be caught up on that order            |
 
   @catch_up
+  @parked
   @C-1532
   Scenario: A handler that comes back is given the events its broker still holds
     Given events reach "OrderSummary" over a broker
@@ -274,6 +279,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When "OrderSummary" connects again
     Then it is handed the events at sequences 3 and 4 of it, each once, in sequence order, with no later event committed
 
+  @parked
   @C-1506
   Scenario: Events that a broker cannot be sent leave no dead letter, and are sent in order when it is back, through an orderly stop
     Given a runtime that publishes its events to a broker, which is away

@@ -46,6 +46,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   # ---------------------------------------------------------------
 
   @subscribe @slow
+  @parked
   @C-0956
   Scenario: A subscriber that stops reading is dropped, and what it missed is read, not sent again
     Given a client subscribed to aggregate "order"
@@ -61,6 +62,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   # ---------------------------------------------------------------
 
   @subscribe @refusal
+  @parked
   @C-1517
   Scenario: A caller is sent only what it may see, and is refused a stream it may not
     # Decision 14.143: a denied call is PERMISSION_DENIED. An aggregate
@@ -73,6 +75,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
     Then the caller receives order "order-1"'s event and nothing of order "order-2"
 
   @list_streams
+  @parked
   @C-1086
   Scenario: A caller not allowed to list streams is refused, never answered an empty list
     # Owner ruling R5, 2026-12-10 (decision 14.143): a denied call is

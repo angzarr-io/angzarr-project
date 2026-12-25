@@ -110,16 +110,20 @@ Feature: Commands and facts - what is recorded, and what the sender is told
 
     Examples:
       | trouble                                                                         | message                       | error                                                                                                      |
-      | the business process of "order" cannot be reached                               | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
-      | the business process of "order" cannot be reached                               | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
       | business logic fails, saying that it may pass, with its own code LEDGER_OFFLINE | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "LEDGER_OFFLINE"                  |
       | business logic crashes on the message, though its process lives                 | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR and cause "ANGZARR_REASON_HANDLER_PANICKED" |
-      | business logic hangs, past the time the platform allows it                          | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
+      | business logic hangs, past the time the platform allows it                      | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                                                 |
       | an earlier call for "order-1" still hangs in the application's own process      | an AddItem command            | with no second call to business logic, UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE          |
-      | the upcaster of "order" cannot be reached                                       | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming "order"                                |
       | "order" has as many calls waiting as it has room for                            | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_BUSY, naming "order"                             |
       | "order" has stopped                                                             | an AddItem command            | at once, UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED, naming "order"                          |
       | the store cannot be written                                                     | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE                                                   |
+
+    @parked
+    Examples:
+      | trouble                                           | message                       | error                                                                       |
+      | the business process of "order" cannot be reached | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                  |
+      | the business process of "order" cannot be reached | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                  |
+      | the upcaster of "order" cannot be reached         | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming "order" |
 
   @C-1714
   Scenario Outline: A crash is alerted each time, though sending the same again may help
@@ -198,16 +202,20 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     And when the client sends the same again, one more line says what became of that
 
     Examples:
-      | message                       | circumstance                                       | kind    | outcome        | sequences                 | reason                                                 |
-      | an AddItem command            | and it records two events                          | command | accepted       | first 3 and last 4        | no reason                                              |
-      | an AddItem command            | and another write comes first twice                | command | accepted       | first 5 and last 5        | no reason                                              |
-      | a RecordShipmentDispatch fact | and it records one event                           | fact    | accepted       | first 3 and last 3        | no reason                                              |
-      | an AddItem command            | which already recorded the event at sequence 2     | command | repeated       | first 2 and last 2        | no reason                                              |
-      | an AddItem command            | and business logic refuses it with OrderClosed     | command | refused        | no sequence               | the refusal's type, OrderClosed                        |
-      | an AddItem command            | stating expected sequence 1                        | command | sequence error | no sequence               | ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH              |
-      | an AddItem command            | and business logic fails with an error             | command | failed         | no sequence               | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR                 |
-      | a RecordShipmentDispatch fact | while the business process cannot be reached       | fact    | failed         | no sequence               | ANGZARR_REASON_HANDLER_UNAVAILABLE                     |
-      | a RecordOrderRefund fact      | whose type "order" does not take                   | fact    | failed         | no sequence               | ANGZARR_REASON_NO_FACT_HANDLER                         |
+      | message                       | circumstance                                   | kind    | outcome        | sequences          | reason                                    |
+      | an AddItem command            | and it records two events                      | command | accepted       | first 3 and last 4 | no reason                                 |
+      | an AddItem command            | and another write comes first twice            | command | accepted       | first 5 and last 5 | no reason                                 |
+      | a RecordShipmentDispatch fact | and it records one event                       | fact    | accepted       | first 3 and last 3 | no reason                                 |
+      | an AddItem command            | which already recorded the event at sequence 2 | command | repeated       | first 2 and last 2 | no reason                                 |
+      | an AddItem command            | and business logic refuses it with OrderClosed | command | refused        | no sequence        | the refusal's type, OrderClosed           |
+      | an AddItem command            | stating expected sequence 1                    | command | sequence error | no sequence        | ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH |
+      | an AddItem command            | and business logic fails with an error         | command | failed         | no sequence        | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR    |
+      | a RecordOrderRefund fact      | whose type "order" does not take               | fact    | failed         | no sequence        | ANGZARR_REASON_NO_FACT_HANDLER            |
+
+    @parked
+    Examples:
+      | message                       | circumstance                                 | kind | outcome | sequences   | reason                             |
+      | a RecordShipmentDispatch fact | while the business process cannot be reached | fact | failed  | no sequence | ANGZARR_REASON_HANDLER_UNAVAILABLE |
 
   @C-2260
   Scenario Outline: A malformed message is logged with its error and what could be read of it

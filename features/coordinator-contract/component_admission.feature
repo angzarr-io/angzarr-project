@@ -59,6 +59,7 @@ Feature: Stopping - an application serves the calls it accepted, and takes no ne
     Then "inventory" "inv-7" records the policy's reservation, and the position of "OrderToInventory" passes the OrderPlaced event
     And the client is answered UNAVAILABLE with reason ANGZARR_REASON_COMPONENT_STOPPED, and its command records nothing
 
+  @parked
   @C-2114
   Scenario Outline: A stop ends the processes that the application launched, and no others
     Given an application that launched a child process for "inventory", and reaches "payment" in a process that the platform started

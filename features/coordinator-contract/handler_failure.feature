@@ -18,18 +18,22 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And nothing is recorded
 
     Examples:
-      | where                              | failure                                              | may help      |
-      | in the application's own process   | fails, saying that this may pass,                    | may help      |
-      | in a process of its own            | fails, saying that this may pass,                    | may help      |
-      | in the application's own process   | crashes, that process living on,                     | may help      |
-      | in a process of its own            | crashes, and its process ends                        | may help      |
-      | in the application's own process   | hangs past the time that the platform allows         | may help      |
-      | in a process of its own            | hangs past the time that the platform allows         | may help      |
-      | in a process of its own            | cannot be reached                                    | may help      |
-      | in the application's own process   | fails, and does not say that this may pass,          | will not help |
-      | in a process of its own            | fails, and does not say that this may pass,          | will not help |
-      | in the application's own process   | answers with an event that it did not declare        | will not help |
-      | in a process of its own            | answers with an event that it did not declare        | will not help |
+      | where                            | failure                                       | may help      |
+      | in the application's own process | fails, saying that this may pass,             | may help      |
+      | in the application's own process | crashes, that process living on,              | may help      |
+      | in the application's own process | hangs past the time that the platform allows  | may help      |
+      | in the application's own process | fails, and does not say that this may pass,   | will not help |
+      | in the application's own process | answers with an event that it did not declare | will not help |
+
+    @parked
+    Examples:
+      | where                   | failure                                       | may help      |
+      | in a process of its own | fails, saying that this may pass,             | may help      |
+      | in a process of its own | crashes, and its process ends                 | may help      |
+      | in a process of its own | hangs past the time that the platform allows  | may help      |
+      | in a process of its own | cannot be reached                             | may help      |
+      | in a process of its own | fails, and does not say that this may pass,   | will not help |
+      | in a process of its own | answers with an event that it did not declare | will not help |
 
   @handler_failure
   @C-1456
@@ -104,6 +108,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And OrderConfirmed is not handed to "OrderSummary"
 
   @catch_up @remote_source
+  @parked
   @C-1519
   Scenario: An event that cannot be upcast stops one stream of a handler in another process
     Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
@@ -153,9 +158,13 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Then it projects OrderPlaced and then OrderConfirmed of order "order-1", each once, and the dead letter has left the DLQ
 
     Examples:
+      | fault                              |
+      | answers UNAVAILABLE                |
+      | crashes, its coordinator living on |
+
+    @parked
+    Examples:
       | fault                                                        |
-      | answers UNAVAILABLE                                          |
-      | crashes, its coordinator living on                           |
       | does not answer before its deadline, in a process of its own |
 
   @handler_failure
@@ -202,13 +211,17 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And once <mended> and the dead letter is put back, "inventory" "inv-7" records it once, its position is past the OrderPlaced event, and the dead letter has left the DLQ
 
     Examples:
-      | handler                       | message                     | target                                                                           | reason                             | mended            |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached     |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached     |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached     |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory" has too much to do and turns the command away                        | ANGZARR_REASON_COMPONENT_BUSY      | it has less to do |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory" is stopped                                                           | ANGZARR_REASON_COMPONENT_STOPPED   | it is started     |
-      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED | a write lands     |
+      | handler                       | message              | target                                                                           | reason                             | mended            |
+      | the policy "OrderToInventory" | ReserveStock command | "inventory" has too much to do and turns the command away                        | ANGZARR_REASON_COMPONENT_BUSY      | it has less to do |
+      | the policy "OrderToInventory" | ReserveStock command | "inventory" is stopped                                                           | ANGZARR_REASON_COMPONENT_STOPPED   | it is started     |
+      | the policy "OrderToInventory" | ReserveStock command | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED | a write lands     |
+
+    @parked
+    Examples:
+      | handler                       | message                     | target                                           | reason                             | mended        |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
 
   @handler_failure
   @C-1165
@@ -323,10 +336,14 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Examples:
       | what happens                                                                                            |
       | "OrderSummary" answers UNAVAILABLE for an event                                                         |
-      | "OrderSummary", in a process of its own, cannot be reached for an event                                 |
-      | "OrderSummary", in a process of its own, does not answer before its deadline for an event               |
       | one of the two dead letters is put back and handled, and "OrderSummary" then fails INTERNAL on an event |
       | one of the two orders is deleted, and "OrderSummary" then fails INTERNAL on an event                    |
+
+    @parked
+    Examples:
+      | what happens                                                                              |
+      | "OrderSummary", in a process of its own, cannot be reached for an event                   |
+      | "OrderSummary", in a process of its own, does not answer before its deadline for an event |
 
   @handler_failure
   @C-1718

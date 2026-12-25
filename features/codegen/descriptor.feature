@@ -35,6 +35,7 @@ Feature: The generated component descriptor
     And its aggregate arm carries aggregate "order" and state type_name "orders.v1.OrderState"
 
   @descriptor
+  @parked
   @C-0565
   Scenario: The business process describes its one component with the generated descriptor
     Given an "order" business binary built as version "1.4.2+build.7" from its generated descriptor

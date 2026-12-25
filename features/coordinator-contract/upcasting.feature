@@ -40,6 +40,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
       | is rebuilt from           |
 
   @upcasting @sidecar_down
+  @parked
   @C-0681
   Scenario: While the upcaster is away, only what is old waits
     Given the "order" upcaster cannot be reached, and order "order-2" holds only events of current types
@@ -77,6 +78,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   # ===========================================================================
 
   @upcasting @upcaster_descriptor
+  @parked
   @C-1112
   Scenario: What needs the sidecar waits until its description is held and checked
     # The owner, 2026-12-11: "upcaster should have a description rpc,
@@ -89,6 +91,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
     And a command to order "order-1" that was refused before is accepted
 
   @upcasting @upcaster_descriptor
+  @parked
   @C-1113
   Scenario: A reconnected sidecar is described again before it is asked to upcast
     # A sidecar restarted on a new build may take other types.
@@ -169,6 +172,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
       | the OrderPlacedV1 unchanged                         |
 
   @upcasting @upcaster_descriptor
+  @parked
   @C-1118
   Scenario: A business process described again is checked against the sidecar's rules
     # Each description is checked against the other whenever either is

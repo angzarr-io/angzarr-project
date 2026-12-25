@@ -34,11 +34,15 @@ Feature: Event receiver - one coordinator for every event handler
     And nothing is written, sent or dead-lettered for it, and the position of <receiver> is unchanged
 
     Examples:
-      | receiver                     | how           |
-      | "OrderSummary"               | in process    |
-      | "OrderSummary"               | over a broker |
-      | "OrderToInventory"           | in process    |
-      | the reactor "ShipmentBooker" | in process    |
+      | receiver                     | how        |
+      | "OrderSummary"               | in process |
+      | "OrderToInventory"           | in process |
+      | the reactor "ShipmentBooker" | in process |
+
+    @parked
+    Examples:
+      | receiver       | how           |
+      | "OrderSummary" | over a broker |
 
   @event_receiver @already_handled
   @C-0838

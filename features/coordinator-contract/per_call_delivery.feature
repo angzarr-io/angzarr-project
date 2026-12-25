@@ -52,10 +52,14 @@ Feature: What a handler is told when a stream is deleted or ended
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
-      | held                                       | it runs again                             |
-      | not running                                | "OrderSummary" is started again           |
-      | suspended on it                            | the operator resumes "OrderSummary" on it |
-      | cut off from it, its business process away | its business process is back              |
+      | held            | it runs again                             |
+      | not running     | "OrderSummary" is started again           |
+      | suspended on it | the operator resumes "OrderSummary" on it |
+
+    @parked
+    Examples:
+      | held                                       | it runs again                |
+      | cut off from it, its business process away | its business process is back |
 
   @meta_events
   @C-1464
@@ -75,9 +79,13 @@ Feature: What a handler is told when a stream is deleted or ended
     And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed
 
     Examples:
-      | where                                        | reached                                     |
-      | in the process that holds the stream         | and nothing further arrives                 |
-      | by another process with a store of its own   | and the news of it reaches that process     |
+      | where                                | reached                     |
+      | in the process that holds the stream | and nothing further arrives |
+
+    @parked
+    Examples:
+      | where                                      | reached                                 |
+      | by another process with a store of its own | and the news of it reaches that process |
 
   @meta_events
   @C-1465

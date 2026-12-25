@@ -37,12 +37,17 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     And "OrderFulfillment" is handed the OrderCreated event once, as the same request in every configuration
 
     Examples:
+      | configuration |
+      | in process    |
+
+    @parked
+    Examples:
       | configuration                                                                              |
-      | in process                                                                                 |
       | over a broker                                                                              |
       | with its handlers in another process, following the bus of the process that owns the store |
 
   @delivery_configurations
+  @parked
   @C-1266
   Scenario Outline: A handler moved to another configuration keeps its place
     Given "OrderSummary" has processed the first of an order's three events, running <from>
@@ -67,12 +72,17 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     And "OrderArchive" is handed both events of the other order, once each, in sequence order
 
     Examples:
-      | attachment                                              |
-      | in the process that owns the store                      |
-      | in another process, following the owning process's bus  |
-      | in another process, over a broker                       |
+      | attachment                         |
+      | in the process that owns the store |
+
+    @parked
+    Examples:
+      | attachment                                             |
+      | in another process, following the owning process's bus |
+      | in another process, over a broker                      |
 
   @handler_failure
+  @parked
   @C-1483
   Scenario: Bytes a broker damaged are not taken for the event's own
     Given a policy "OrderToInventory" translating from "order" to "inventory", its events carried by a broker

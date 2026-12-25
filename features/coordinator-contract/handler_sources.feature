@@ -14,6 +14,7 @@ Feature: What a policy, a reactor and a projector follow, and what joins several
     generated (GEN-FOLLOW-001).
 
   @projector_delivery @remote_source
+  @parked
   @C-1452
   Scenario: A projector of two aggregates is given the events of both, though another process holds one of them
     Given aggregate "order" is held by a coordinator in another process

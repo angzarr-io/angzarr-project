@@ -93,6 +93,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
     for a login service can fail and mend like anything else (proposed).
 
   @readiness @remote_source
+  @parked
   @C-1523
   Scenario Outline: A dropped connection is made again, and is reported until it is
     Given <handler>, connected
@@ -109,6 +110,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | is refused for its credential |
 
   @readiness
+  @parked
   @C-1540
   Scenario Outline: While what every event needs is away, no event has failed
     Given a projector "OrderSummary" of aggregate "order", and <away>
@@ -122,6 +124,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | it runs in a process with a store of its own, which is away |
 
   @readiness
+  @parked
   @C-1549
   Scenario: While the coordinator that recorded an event is away, a handler that has to read there waits
     # Proposed.

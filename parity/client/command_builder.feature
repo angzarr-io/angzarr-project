@@ -180,13 +180,17 @@ Feature: CommandBuilder - Fluent Command Construction
     Then <outcome>
 
     Examples:
-      | message                                                                       | language | outcome                                                              |
-      | an AddItem command                                                            | Rust     | it does not compile                                                  |
-      | an AddItem command                                                            | Python   | it is refused where it is built, naming the id, and nothing is sent  |
-      | a RecordShipmentDispatch fact, whose type marks no parts of an id             | Rust     | it does not compile                                                  |
-      | a RecordShipmentDispatch fact, whose type marks no parts of an id             | Python   | it is refused where it is built, naming the id, and nothing is sent  |
-      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id  | Rust     | it is sent, and carries no id                                        |
-      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id  | Python   | it is sent, and carries no id                                        |
+      | message                                                                      | language | outcome                       |
+      | an AddItem command                                                           | Rust     | it does not compile           |
+      | a RecordShipmentDispatch fact, whose type marks no parts of an id            | Rust     | it does not compile           |
+      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id | Rust     | it is sent, and carries no id |
+
+    @parked
+    Examples:
+      | message                                                                      | language | outcome                                                             |
+      | an AddItem command                                                           | Python   | it is refused where it is built, naming the id, and nothing is sent |
+      | a RecordShipmentDispatch fact, whose type marks no parts of an id            | Python   | it is refused where it is built, naming the id, and nothing is sent |
+      | a RecordPriceSeen fact, whose type marks shop and day as the parts of its id | Python   | it is sent, and carries no id                                       |
 
   @C-2151
   Scenario Outline: An id that the caller names is sent as it is, each time

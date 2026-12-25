@@ -23,8 +23,12 @@ Feature: When the store fails
     And <reading>
 
     Examples:
+      | trouble                                  | reading                           |
+      | the disk of the store of "order" is full | order "order-1" can still be read |
+
+    @parked
+    Examples:
       | trouble                                    | reading                           |
-      | the disk of the store of "order" is full   | order "order-1" can still be read |
       | the server of the store of "order" is away | payment "pay-1" can still be read |
 
   @C-1189

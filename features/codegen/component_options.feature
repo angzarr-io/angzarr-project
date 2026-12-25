@@ -31,6 +31,7 @@ Feature: Component declarations - lint warnings and errors
   # answers outputs, possibly none (decision 14.140). Their ids are never
   # reused.
 
+  @parked
   @C-0516
   Scenario: A policy whose derived source no aggregate produces is a lint warning
     # Its source is derived from the events it names (decision 14.78); an
@@ -44,6 +45,7 @@ Feature: Component declarations - lint warnings and errors
     Then lint reports warning ANZ102 naming "Fulfillment" and source aggregate "order"
     And lint exits with status 0
 
+  @parked
   @C-0517
   Scenario: An aggregate declaring no inputs or events is a lint warning
     # An event handler naming no event fails generation instead (C-0855).
@@ -52,6 +54,7 @@ Feature: Component declarations - lint warnings and errors
     Then lint reports warning ANZ103 naming "Idle"
     And lint exits with status 0
 
+  @parked
   @C-0858
   Scenario: A consumer outside the generated set is skipped with a warning naming it
     # A reference, not an error (decision 14.50), but warned by name
@@ -65,6 +68,7 @@ Feature: Component declarations - lint warnings and errors
     And no handler is generated for that entry
     And generation exits with status 0
 
+  @parked
   @C-1045
   Scenario: The component graph built from sends and subscriptions warns on a cycle
     # Cycles are found at generation, not at run time (decision 14.126); a
@@ -75,6 +79,7 @@ Feature: Component declarations - lint warnings and errors
     Then lint reports a warning naming the cycle "table.HandDealt" -> "table-loop" -> "table.DealNext" -> "table.HandDealt"
     And lint exits with status 0
 
+  @parked
   @C-1046
   Scenario: A command that cannot refuse is a generator warning
     # A warning, not an error: an explicit-sequence "set" command is
@@ -514,6 +519,7 @@ Feature: Component declarations - lint warnings and errors
       | ConfirmSeat       | (command) | command |
       | RecordSeatFunding | (fact)    | fact    |
 
+  @parked
   @C-2143
   Scenario Outline: In a language that is not checked before it runs, a wrong answer is the component's error when it is given
     Given a component written in Python, <component>
@@ -549,6 +555,10 @@ Feature: Component declarations - lint warnings and errors
       | a projector "OrderSummary" that names the event OrderPlaced            | Rust     | OrderPlaced                                | builds it |
       | a policy "OrderToInventory" whose sends lists the command ReserveStock | Rust     | a refused command                          | builds it |
       | a reactor "ShipmentBooker" that is not declared idempotent             | Rust     | whether its act was already done           | builds it |
+
+    @parked
+    Examples:
+      | component                                                              | language | missing                                    | tries     |
       | an aggregate "order" that takes the command AddItem                    | Python   | AddItem                                    | starts it |
       | an aggregate "order" whose AddItem lists ItemAdded in its emits        | Python   | bringing its state up to date by ItemAdded | starts it |
       | a policy "OrderToInventory" whose sends lists the command ReserveStock | Python   | a refused command                          | starts it |
@@ -650,6 +660,7 @@ Feature: Component declarations - lint warnings and errors
     And one sent for a stream of "inventory" is recorded nowhere: an alert names it, no dead letter is kept, and the event that led to it counts as handled
 
   @root_field
+  @parked
   @C-2147
   Scenario Outline: In a language that is not checked before it runs, a root of another aggregate is refused when it is given
     Given an aggregate "inventory" whose command ReleaseStock marks no root field, and <sender>, written in Python
