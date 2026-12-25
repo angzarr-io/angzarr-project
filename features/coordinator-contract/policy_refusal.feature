@@ -38,6 +38,15 @@ Feature: A refused command comes back to the handler that sent it
       | the reactor "BuyInDesk"      | a FreeSeat command for "table" "t-1", and a new entry                                   | "table" "t-1" handles FreeSeat, and its entry for the stream is replaced                                                                                                                     |
 
   @policy_refusal
+  @C-2252
+  Scenario: After a crash a refusal is told again, and its answer is still recorded once
+    Given a policy "BuyInToWallet" that answers BuyInStarted with a HoldFunds command, which wallet "p-1" refuses with InsufficientFunds
+    And its refusal callback answered with the RecordHoldDecline fact for the buy-in, which recorded it, and the coordinator crashed before the BuyInStarted event was saved as handled
+    When the coordinator starts again
+    Then HoldFunds is sent again under the same id and refused again, and the refusal callback is called again
+    And the buy-in holds one RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
+
+  @policy_refusal
   @C-0981
   Scenario Outline: A target that fails has refused nothing
     Given "BuyInToWallet" answers BuyInStarted with a <command> for wallet "p-1", a command that lists <refusals>

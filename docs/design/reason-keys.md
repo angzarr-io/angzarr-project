@@ -584,8 +584,8 @@ full. A component's coordinator holds a bounded number of calls waiting to
 start, and a call that finds no room is answered at once, never queued and
 never blocked. Nothing ran and nothing was written. UNAVAILABLE, bug,
 retryable (decision 14.37): the caller resends under its retry cap with
-backoff and jitter. Where its few tries end, an event handler's
-command or fact ([command-handling.md](command-handling.md) §3) is dead-lettered with this
+backoff and jitter. Where the few tries of an event handler's
+command or fact end ([command-handling.md](command-handling.md) §3), its event is dead-lettered with this
 key and its args, as last answered (decision 14.51), never
 ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only, and
 alerted. The embedded runtime answers it from a component task's inbox; a
@@ -601,8 +601,8 @@ stopped, or whose stop has been requested. The calls already accepted
 into its inbox when the stop is requested are served before it stops
 (the owner's ruling Q16, 2026-12-12); only a call arriving after the
 request is answered this key. Nothing ran and nothing was written.
-UNAVAILABLE, bug, retryable (decision 14.37): resent, and dead-lettered at
-the cap, as ANGZARR_REASON_COMPONENT_BUSY is (§10.37). The embedded
+UNAVAILABLE, bug, retryable (decision 14.37): resent, and where the tries
+end treated as ANGZARR_REASON_COMPONENT_BUSY is (§10.37). The embedded
 runtime answers it from a component task that is stopping or has
 stopped; a distributed coordinator, to a call arriving once its own stop
 is requested. A running coordinator that cannot reach its business

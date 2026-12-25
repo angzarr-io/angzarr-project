@@ -109,7 +109,15 @@ message EndStreamRequest {
 }
 
 message EndStreamResponse {
-  io.angzarr.v1.EventRef ended = 1;
+  oneof outcome {
+    Ended ended = 1;
+    NoSuchStream no_such_stream = 2;
+  }
+}
+
+// The stream is ended, by this call or by an earlier one.
+message Ended {
+  io.angzarr.v1.EventRef end = 1; // Its last event, the StreamEnded
   repeated io.angzarr.v1.HandlerResult results = 2; // One for each handler named
 }
 

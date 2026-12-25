@@ -128,6 +128,20 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     BUS-ORDER-003.
 
   @handler_failure
+  @C-2251
+  Scenario Outline: A failure that passes within the few tries leaves no trace
+    Given a policy "OrderToInventory" of aggregate "order", set to three tries, that answers OrderPlaced with a RecordStockHoldRequest fact for "inventory" "inv-7"
+    And <what fails> twice, and then not again
+    When order "order-1" records OrderPlaced
+    Then "inventory" "inv-7" records the fact once, and the position of "OrderToInventory" is past the OrderPlaced event
+    And no dead letter is written, and no alert is raised
+
+    Examples:
+      | what fails                                          |
+      | "OrderToInventory" answers UNAVAILABLE to the event |
+      | "inventory" cannot be reached for the fact          |
+
+  @handler_failure
   @C-1485
   Scenario Outline: A handler that cannot answer now is tried a few times, and again at the stream's next event
     Given a projector "OrderSummary" of aggregate "order", set to three tries, that <fault> each time it is handed an event of order "order-1"
@@ -176,11 +190,13 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And once <mended> and the dead letter is put back, "inventory" "inv-7" records it once, its position is past the OrderPlaced event, and the dead letter has left the DLQ
 
     Examples:
-      | handler                       | message                     | target                                                                           | reason                             | mended        |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
-      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED | a write lands |
+      | handler                       | message                     | target                                                                           | reason                             | mended            |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached     |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached     |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached                                 | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached     |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory" has too much to do and turns the command away                        | ANGZARR_REASON_COMPONENT_BUSY      | it has less to do |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory" is stopped                                                           | ANGZARR_REASON_COMPONENT_STOPPED   | it is started     |
+      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED | a write lands     |
 
   @handler_failure
   @C-1165

@@ -77,6 +77,7 @@ Feature: Ended and deleted streams
       | the store fails the first write to "player" "p-1" | "player" "p-1"              | fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE     | it is not ended; asked again, the call succeeds, and the stream holds one end |
       | "player" "p-1" is ended already                   | "player" "p-1"              | succeeds, naming the end it has                                    | the stream holds one end                                                      |
       | "player" "p-1" was deleted                        | "player" "p-1"              | fails FAILED_PRECONDITION with reason ANGZARR_REASON_STREAM_PURGED | nothing is written                                                            |
+      | "player" "p-9" never existed                      | "player" "p-9"              | says that there is no such stream                                  | nothing is written, and "player" "p-9" takes its first command                |
       | "player" "p-1" takes commands                     | a stream that names no root | fails INVALID_ARGUMENT                                             | no stream is ended                                                            |
 
   @AGG-DELETE-001

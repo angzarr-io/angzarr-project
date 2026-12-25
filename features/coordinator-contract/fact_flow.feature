@@ -142,9 +142,9 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     And sent again with the same id, it is decided afresh, its ItemAdded event recorded at sequence 3 with delivery APPLIED
 
     Examples:
-      | cut                          | answer                                                                                                    |
-      | the client's deadline passes | the call fails, as it passes, DEADLINE_EXCEEDED with reason ANGZARR_REASON_DEADLINE_PASSED and no text    |
-      | the client drops the call    | the client is answered nothing                                                                            |
+      | cut                          | answer                                                                                                                                        |
+      | the client's deadline passes | the call fails, as it passes, DEADLINE_EXCEEDED with reason ANGZARR_REASON_DEADLINE_PASSED, arg deadline the instant that passed, and no text |
+      | the client drops the call    | the client is answered nothing                                                                                                                |
 
   @C-1530
   Scenario: An error too long for the answer that carries it keeps its key, its longest argument shortened

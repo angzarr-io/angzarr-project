@@ -42,7 +42,8 @@ Feature: State - what business logic decides on
   Scenario Outline: An old command or fact is decided on in its current form
     Given the "order" upcaster turns AddItemV1 into AddItem, and RecordItemDeliveryV1 into RecordItemDelivery
     When a client sends <old> for "apple" to order "order-1"
-    Then business logic is given <current> for "apple", and never the old form
+    Then the upcaster is given that payload alone, with no page and no sequence, and its answer is marked as having no sequence
+    And business logic is given <current> for "apple", and never the old form
     And the answer is accepted
 
     Examples:

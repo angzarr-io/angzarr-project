@@ -124,6 +124,7 @@ Feature: An application - what it is given, where its parts run, and how it star
       | parts                                                                                                               | why                                                                                          |
       | an aggregate and a projector, both named "order"                                                                    | ANGZARR_REASON_DUPLICATE_COMPONENT, naming "order"                                           |
       | a policy "ShippingToOrder" that follows "shipping", which is neither here nor reached by a connection it was handed | ANGZARR_REASON_INPUT_AGGREGATE_ABSENT, naming "ShippingToOrder" and the aggregate "shipping" |
+      | a projector "OrderSummary", which its platform sets to be suspended once 0 streams have stopped it                  | which setting is wrong, and that the number is at least 1                                    |
       | an aggregate "order", for which no store was handed in                                                              | ANGZARR_REASON_AGGREGATE_NO_STORE, naming the aggregate "order"                              |
 
   @C-2107

@@ -611,7 +611,9 @@ and takes no event after it.
 `StreamAdminService.EndStream`, `POST /v1/admin/streams:end`, permission
 `end-stream` ([admin.md](admin.md) §1). It appends one `StreamEnded` at the
 stream's next sequence and answers its EventRef. A stream already ended is
-answered OK with the EventRef of the end it has, and nothing is written. It
+answered OK with the EventRef of the end it has, and nothing is written. One
+that does not exist is answered `no_such_stream`, as a delete of it is, and
+nothing is written: a mistyped root is not closed for good (C-1064). It
 calls no handler itself: each is handed the event through its own delivery path.
 
 ```text
