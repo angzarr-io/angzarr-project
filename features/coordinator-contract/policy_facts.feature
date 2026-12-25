@@ -79,7 +79,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
     When order "order-1" records OrderPlaced and then OrderConfirmed
     Then one dead letter holds the OrderPlaced event, "inventory" "inv-7" keeps its events, and "OrderToInventory" is not handed OrderConfirmed
-    And once "inventory" can be reached and the dead letter is put back, "inventory" "inv-7" is deleted, "OrderToInventory" is handed OrderConfirmed, and the dead letter has left the DLQ
+    And once "inventory" can be reached and the dead letter is put back, "inventory" "inv-7" is deleted, the dead letter has left the DLQ, and "OrderToInventory" is handed OrderConfirmed once order "order-1" has its next event
 
   @policy_facts @taken
   @C-1495
