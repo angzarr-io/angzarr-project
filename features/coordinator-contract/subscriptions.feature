@@ -111,9 +111,9 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   Scenario: A stream subscription is sent what commits once it is open, and nothing from before
     # Decision 14.202: sending history to every caller that connects is
     # load at the moment everything reconnects.
-    Given a client subscribed to order "order-1"
-    When order "order-1" commits events at sequences 5 and 6
-    Then the client receives the pages at sequences 5 and 6, in sequence order, each once
+    When a client subscribes to order "order-1", and once it is told that it is connected, order "order-1" commits events at sequences 5 and 6
+    Then before anything else the client was told, once, that it is connected
+    And it receives the pages at sequences 5 and 6, in sequence order, each once
     And every book it receives has the cover of order "order-1"
     And it receives no page at or below sequence 4
 
@@ -138,7 +138,7 @@ Feature: Subscriptions - what commits from the moment a subscription is open
     Given a client subscribed to order "order-1" and received the page at sequence 5
     And the subscription dropped
     And order "order-1" committed the event at sequence 6 while it was down
-    When the client subscribes to order "order-1" again
+    When the client subscribes to order "order-1" again, and is told that it is connected
     And order "order-1" then commits the event at sequence 7
     Then the client receives the page at sequence 7 and no other
 

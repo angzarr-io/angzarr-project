@@ -420,7 +420,7 @@ ANGZARR_REASON_DESCRIPTOR_NOT_ITS_COMPONENT (§10.42).
 
 ### 10.16 `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`
 
-An aggregate's or an upcaster's descriptor with no
+An aggregate's descriptor with no
 aggregate: after the one component name (decision 14.87) the name no longer
 implies it.
 Readiness (decisions 14.65, 14.101). An upcaster a runtime's configuration
@@ -473,7 +473,7 @@ A command's handler answered refused with a refusal (`refusal_type`) that the co
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
-An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), a delete (`io.angzarr.v1.DeleteStreamRequest`) included: a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
+An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), a delete (`io.angzarr.v1.DeleteStreamRequest`) included, or a projector that declares an entry answered a message to publish: a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
@@ -516,11 +516,10 @@ An input (`input_type`, a command or a fact) whose type marks a (root) field, an
 
 ### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
 
-An upcaster descriptor answered by the upcaster sidecar of `component` (of
-`aggregate`) that names another component (`described_component`) or
-aggregate (`described_aggregate`): the sidecar of some other component.
-An upcaster naming no aggregate is ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE,
-and another kind ANGZARR_REASON_DESCRIPTOR_NO_KIND. Readiness: the
+An upcaster descriptor answered by the upcaster sidecar of `component` that
+names another component (`described_component`), or none (then empty): the
+sidecar of some other component. Another kind is
+ANGZARR_REASON_DESCRIPTOR_NO_KIND. Readiness: the
 coordinator does not hold it, and the sidecar counts as unreachable
 (`docs/design/upcasting.md` §5 and §8; decision 14.155).
 
@@ -891,12 +890,10 @@ backwards. FAILED_PRECONDITION. The coordinator reads the position again.
 
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
 
-A reactor (`component`) answered ReactorService.Verdict with verdicts
-that are not one per event of its book (one for a refusal), with one
-unset (REACTOR_VERDICT_UNSPECIFIED), with a DELIVER before a SKIP,
-with an output caused by an event it did not SKIP, or with a state and
-nothing SKIPped (`verdict`, the values
-it answered, as text; [reactors.md](reactors.md) §3; decision 14.174).
+A reactor (`component`) answered ReactorService.Verdict with its verdict
+unset (REACTOR_VERDICT_UNSPECIFIED), or with a DELIVER beside an output or a
+state, which only a SKIP brings (`verdict`, the value
+it answered, as text; [reactors.md](reactors.md) §3).
 INTERNAL: the reactor's bug. Nothing is guessed: no effect is run,
 and the trigger is dead-lettered and follows the reactor's failure
 setting. Never raised for a reactor declared idempotent, whose verdict

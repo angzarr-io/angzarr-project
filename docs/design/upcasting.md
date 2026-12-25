@@ -166,8 +166,9 @@ rpc, coordinator calls it on startup and then routes appropriately").
 - **Describe.** The sidecar serves ComponentService beside
   UpcasterService, and answers Describe with a ComponentDescriptor whose
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
-  its component's name, its own build's rules_version, the aggregate it
-  upcasts for, and its rules.
+  the name of the component it belongs to, an aggregate, or a projector or a
+  reactor whose old entries it upcasts; its own build's rules_version; and its
+  rules.
   Each rule (UpcastRule) is a type it takes (from_type) and the one type it
   makes of it (to_type), each by its fully-qualified name (decision 14.101). What serves the upcaster (the
   client library's host, or the angzarr-embedded kernel for a Rust
@@ -188,9 +189,8 @@ rpc, coordinator calls it on startup and then routes appropriately").
     ([component-descriptors.md](component-descriptors.md) §4): an empty
     rules_version, `ANGZARR_REASON_MISSING_RULES_VERSION`; no kind, or a
     kind other than COMPONENT_KIND_UPCASTER,
-    `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; no aggregate,
-    `ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`;
-  - an upcaster of another component or aggregate:
+    `ANGZARR_REASON_DESCRIPTOR_NO_KIND`;
+  - an upcaster of no component, or of another:
     `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`;
   - a rule taking one of the component's current types:
     `ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE`;
@@ -201,7 +201,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
     `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`.
 
   The component's current types are an aggregate's events, commands and
-  facts, as its registered descriptor
+  facts, and a projector's or a reactor's entry, as its registered descriptor
   lists them ([component-descriptors.md](component-descriptors.md) §3).
   A business process that describes itself as an upcaster is refused
   `ANGZARR_REASON_DESCRIPTOR_NO_KIND`: a kind its coordinator does not take

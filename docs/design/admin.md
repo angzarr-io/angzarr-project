@@ -1,6 +1,6 @@
 # The admin surface: the admin application and the internal admin API
 
-**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream named by its Cover, decision 14.180). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the end and the delete of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `EditionAdminService` (`meta.proto`), beside `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
+**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream named by its Cover, decision 14.180). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the end and the delete of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `StreamAdminService` (`meta.proto`), beside `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
 What an operator does to a running application, and how the call reaches the
 component that does it. The operations are the same in every runtime (§1). A
@@ -25,8 +25,9 @@ doc's; this table names them.
   SuspensionAdminService  SuspendStream
                           SuspendAggregate
                           ResumeSuspension
-  EditionAdminService     EndStream
+  StreamAdminService      EndStream
                           DeleteStream
+  AliasService            MoveAlias
   grpc.health.v1.Health   Check, Watch
   AdminRegistryService    ListAdminRegistrations
 ```
@@ -35,8 +36,9 @@ doc's; this table names them.
   back, `DeadLetterQueueService` ([dead-letters.md](dead-letters.md)); a broker's
   is managed with the broker's tools. The admin application forwards a call of it
   like any other here.
-- **Acts that have a rule of their own.** To move an alias to another projector (HANDLER-NAME-001), and to
-  retire a component that is gone, are operations of this surface too.
+- **Acts that have a rule of their own.** To move an alias to another projector
+  (`AliasService`; HANDLER-NAME-001), and to retire a component that is gone, are
+  operations of this surface too.
 - **Looking changes nothing** (MANAGE-SEE-002). Every act is answered with what
   it did, and logged; one that is mistaken changes nothing and says why.
 - **What each component serves.** Every runtime that reports readiness provides
@@ -284,7 +286,7 @@ operations, their semantics and keys unchanged:
   ResumeSuspension ends that.
 - **The answer.** SuspendStream and SuspendAggregate answer the
   suspension in place, core's `Suspension` (its component; its stream, a Cover, or, unset, its
-  aggregate, suspended whole), the same whether it was put in place now or was already.
+  aggregate, suspended whole; and since when), the same whether it was put in place now or was already.
   They answer once no step of the scope is in flight (§6.1). Every
   method answers its plain result (decision 14.106).
 - **One handler.** A suspension names one event handler, by its registered

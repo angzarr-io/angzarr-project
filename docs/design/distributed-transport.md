@@ -62,7 +62,7 @@ their outputs are taken, in order. A policy scales by streams.
 ## 3. A projector's coordinator
 
 It is fed by the bus alone, through the one delivery path. A caller that wants
-a projection with its answer names the projector in the command coordinator's
+the projector's result with its answer names the projector in the command coordinator's
 HandleSync ([command-handling.md](command-handling.md) §10).
 
 A projector subscription is served at its credit, its runs' positions

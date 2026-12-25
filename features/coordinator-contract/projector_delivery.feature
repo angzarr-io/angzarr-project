@@ -32,33 +32,38 @@ Feature: Projectors - what they keep, what they publish, and how they are read
   @projector_delivery
   @cloudevents
   @C-0841
-  Scenario Outline: CloudEvents are published only for a projection of exactly the framework's CloudEventsResponse type
-    Given "OrderSummary" answers a projection whose type URL is "<type_url>" holding one CloudEvent
+  Scenario Outline: What a projector publishes is read as CloudEvents only if it is exactly the framework's CloudEventsResponse type
+    Given "OrderSummary" keeps no entry, and answers with a message to publish whose type URL is "<type_url>"
     When the coordinator delivers the event at sequence 4 to "OrderSummary"
-    Then <published>
+    Then the platform's publisher is given <published>
 
     Examples:
-      | type_url                                                                    | published                                         |
-      | type.googleapis.com/io.angzarr.transport.distributed.v1.CloudEventsResponse | the CloudEvent is published to the configured sinks |
-      | /io.angzarr.transport.distributed.v1.CloudEventsResponse                    | the CloudEvent is published to the configured sinks |
-      | type.googleapis.com/CloudEventsResponse                                     | nothing is published                              |
-      | type.googleapis.com/orders.v1.CloudEventsResponse                           | nothing is published                              |
+      | type_url                                                                    | published                                                       |
+      | type.googleapis.com/io.angzarr.transport.distributed.v1.CloudEventsResponse | each of its CloudEvents, the attributes left empty filled in    |
+      | /io.angzarr.transport.distributed.v1.CloudEventsResponse                    | each of its CloudEvents, the attributes left empty filled in    |
+      | type.googleapis.com/CloudEventsResponse                                     | that message as it is                                           |
+      | type.googleapis.com/orders.v1.CloudEventsResponse                           | that message as it is                                           |
 
   @projector_delivery
   @cloudevents
   @C-1701
-  Scenario: A projector that keeps an entry and answers CloudEvents publishes nothing
+  Scenario Outline: A projector that keeps an entry and also publishes has nothing published
     # Made again from old events, its entry would publish them again.
     Given "OrderSummary" keeps an entry for each order, which it made of the events at sequences 0 to 3
-    When "OrderSummary" answers the event at sequence 4 with a CloudEventsResponse holding one CloudEvent
+    When "OrderSummary" answers the event at sequence 4 with <answer>
     Then nothing is published, and its entry for the order is as it was
-    And the event at sequence 4 is dead-lettered with INTERNAL ANGZARR_REASON_STATE_TYPE_MISMATCH, and an alert is raised
+    And the event at sequence 4 is dead-lettered with INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT, and an alert is raised
+
+    Examples:
+      | answer                                |
+      | a CloudEvent to publish               |
+      | a new entry and a CloudEvent as well |
 
   @projector_delivery
   @cloudevents
   @C-2261
   Scenario: After a crash the last event can be published twice, under the same id
-    Given "OrderSummary" answered the event at sequence 4 with a CloudEventsResponse holding one CloudEvent
+    Given "OrderSummary" keeps no entry, and answered the event at sequence 4 with one CloudEvent to publish
     And the CloudEvent was published, and the coordinator crashed before that was saved
     When the coordinator starts again
     Then "OrderSummary" is handed the event at sequence 4 again, and its CloudEvent is published again
@@ -115,7 +120,7 @@ Feature: Projectors - what they keep, what they publish, and how they are read
     And the corrected "OrderSummary2", first started when the order already held those events, was then caught up on it by a person
     And the alias "orders" stands for "OrderSummary", and <reader> was answered what "OrderSummary" made of them
     When a person moves the alias "orders" to "OrderSummary2"
-    Then <reader> is answered what "OrderSummary2" made of the order's events at sequences 0 to 4
+    Then <reader> is answered what "OrderSummary2" made of the order's events at sequences 0 to 4, and that it is "OrderSummary2" that answered
     And no process was restarted, and "OrderSummary" still keeps its entry and is handed the order's next event
 
     Examples:
@@ -136,3 +141,24 @@ Feature: Projectors - what they keep, what they publish, and how they are read
       | progress                                                                            | behind       |
       | has handled every event of the three                                                | no stream    |
       | has handled every event of one, some events of the second and none of the third     | two streams  |
+
+  @alias
+  @C-2278
+  Scenario Outline: Whoever moves an alias is told what it stood for before
+    Given <before>
+    When a person moves the alias "orders" to "OrderSummary2"
+    Then the person is told <told>
+    And a reader who looks up the order with "orders" is answered by "OrderSummary2"
+
+    Examples:
+      | before                                      | told                               |
+      | the alias "orders" stands for "OrderSummary" | that it stood for "OrderSummary"   |
+      | there is no alias "orders"                   | that the alias "orders" is new     |
+
+  @alias
+  @C-2279
+  Scenario: An alias is not moved to a projector that nobody knows
+    Given the alias "orders" stands for "OrderSummary"
+    When a person moves the alias "orders" to "OrderSumary"
+    Then the call fails NOT_FOUND with reason ANGZARR_REASON_COMPONENT_NOT_FOUND
+    And "orders" still stands for "OrderSummary"

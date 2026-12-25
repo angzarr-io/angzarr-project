@@ -25,7 +25,7 @@ alarm in trouble holds up no other target.
   asked      ArmAlarm (target, alarm_id, at), CancelAlarm (target, alarm_id)
   told       RecordAlarmDue (alarm_id, armed_at_sequence): the clock's fact
   records    AlarmArmed (target, alarm_id, at), AlarmCancelled (alarm_id),
-             AlarmFired (alarm_id, at)
+             AlarmFired (target, alarm_id, at)
   tells      RecordAlarm (alarm_id, at): the fact to the target
 ```
 
@@ -53,7 +53,8 @@ that an alarm is due: `RecordAlarmDue`, naming the alarm and the sequence of the
 `AlarmArmed` that came due. The clock may say it twice, or after the alarm was
 moved: a due that names any but the alarm's latest setting, or one that has
 fired or been cancelled, is passed over. Otherwise the scheduler records
-`AlarmFired`, and a policy that follows it sends the target `RecordAlarm`.
+`AlarmFired`, which names the target, and a policy that follows it sends that
+target `RecordAlarm`.
 
 `RecordAlarm` is a fact that any aggregate may take; one that does lists it in
 its declaration's `takes` ([component-options.md](component-options.md) §7). It

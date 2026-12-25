@@ -1,0 +1,30 @@
+syntax = "proto3";
+package io.angzarr.transport.distributed.v1;
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// region alias_service
+// AliasService: an operator says which projector an alias stands for. An alias
+// is a name that readers use for a projector, in lookups and in calls that
+// wait. docs/design/projectors.md §5.
+service AliasService {
+  // Has the alias stand for the projector, for all readers at once. A projector
+  // that is not known is NOT_FOUND ANGZARR_REASON_COMPONENT_NOT_FOUND, and the
+  // alias stays as it is. How far the new projector is behind is asked first:
+  // ReadinessAdminService.ListBehindStreams.
+  rpc MoveAlias(MoveAliasRequest) returns (MoveAliasResponse);
+}
+// endregion
+
+message MoveAliasRequest {
+  string alias = 1; // One that is not there yet is made
+  string projector = 2; // Its registered name
+}
+
+message MoveAliasResponse {
+  string before = 1; // The projector it stood for; empty: the alias is new
+}

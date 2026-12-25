@@ -12,9 +12,9 @@ option ruby_package = "Angzarr::Transport::Distributed";
 
 // Ending and deleting one stream, over the distributed transport.
 
-// region edition_admin
-// EditionAdminService: ends one stream, and deletes one.
-service EditionAdminService {
+// region stream_admin
+// StreamAdminService: ends one stream, and deletes one.
+service StreamAdminService {
   // End one stream: append one StreamEnded at its next sequence, every
   // event kept (decision 14.177). Answers the StreamEnded's EventRef, the
   // existing one when the stream had already ended, and the result of each
@@ -45,6 +45,12 @@ message EndStreamRequest {
   // The registered names of the handlers to wait for, of any kind. Empty: it
   // waits for none.
   repeated string handlers = 2;
+  // The request's id, the caller's own as a command's is, recorded as the end's
+  // cause (RequestCause). Required, or the call is refused INVALID_ARGUMENT.
+  io.angzarr.v1.UUID request_id = 3;
+  // The correlation of what follows from the end. Unset: the request's id is
+  // one.
+  io.angzarr.v1.UUID correlation_id = 4;
 }
 
 message EndStreamResponse {

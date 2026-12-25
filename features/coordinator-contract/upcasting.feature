@@ -123,9 +123,8 @@ Feature: Upcasting - readers and handlers only ever see current shapes
       | fault                                                         | reason                                     |
       | has an empty rules version                                    | ANGZARR_REASON_MISSING_RULES_VERSION       |
       | is of another kind than COMPONENT_KIND_UPCASTER               | ANGZARR_REASON_DESCRIPTOR_NO_KIND          |
-      | is an upcaster naming no aggregate                            | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE     |
+      | is an upcaster naming no component                            | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |
       | is an upcaster of another component                           | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |
-      | is an upcaster of another aggregate                           | ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT  |
       | has a rule taking one of "order"'s current types              | ANGZARR_REASON_UPCAST_FROM_CURRENT_TYPE    |
       | has two rules taking one type                                 | ANGZARR_REASON_UPCAST_RULE_DUPLICATE       |
       | has a rule producing nothing                                  | ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT    |

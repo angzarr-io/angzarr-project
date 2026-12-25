@@ -99,7 +99,7 @@ outlasts the host's time limit is given up, and the retry may ask for a verdict
 before the first effect shows outside. Give the effect a shorter limit of its
 own, and pass the key.
 
-**The key.** `ReactorTrigger.keys` holds the trigger's one stable key: UUIDv5
+**The key.** `ReactorTrigger.key` is the trigger's stable key: UUIDv5
 of the reaction-id name of the event
 ([identity-and-streams.md](identity-and-streams.md) §3.2) with no index
 netstring, so the same for every delivery of the event, and never equal to an

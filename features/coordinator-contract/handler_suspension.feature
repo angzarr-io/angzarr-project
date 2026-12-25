@@ -128,3 +128,12 @@ Feature: Handler suspension - what holds a handler back until an operator resume
       | where they stand                                                                                      | scope             |
       | neither handed to "OrderSummary" yet                                                                  | aggregate "order" |
       | "OrderSummary" failed on OrderPlaced, its dead letter kept, for a cause that passes before the resume | order "order-1"   |
+
+  @handler_suspension
+  @parked
+  @C-2282
+  Scenario: Suspending what is suspended already changes nothing, and says since when it is
+    Given a projector "OrderSummary" of aggregate "order", which an operator suspended at order "order-1" at 10:00
+    When another operator suspends "OrderSummary" at order "order-1" at 11:00
+    Then the operator is told that it is suspended there since 10:00
+    And one resume ends the suspension

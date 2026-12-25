@@ -19,13 +19,14 @@ service EventStreamService {
   // every stream of one aggregate. Live only:
   // from the moment it is open, what commits in the target and what the
   // caller may see. Nothing committed before is sent, and no stream is
-  // listed: history is EventQueryService.GetEvents'. Each answer is an
+  // listed: history is EventQueryService.GetEvents'. The first answer says that
+  // the subscriber is connected; each one after it is an
   // EventBook of one stream's pages, in sequence order per stream only; one
   // with no pages stands for events that cannot be upcast, its
   // next_sequence one past them. A subscriber that stops reading is dropped
   // (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW).
   // docs/design/queries-and-subscriptions.md §4.
-  rpc Subscribe(SubscribeRequest) returns (stream io.angzarr.v1.EventBook) {
+  rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse) {
     option (google.api.http) = {
       get: "/v1/stream/{stream.cover.aggregate}/{stream.cover.root.value}"
       additional_bindings {
@@ -61,3 +62,15 @@ message AggregateFrom {
   // Required.
   string aggregate = 1;
 }
+
+// What a subscriber is sent.
+message SubscribeResponse {
+  oneof what {
+    Connected connected = 1; // First, and once
+    io.angzarr.v1.EventBook events = 2;
+  }
+}
+
+// The subscription is open: what commits from now on is sent. A subscriber that
+// needs the history reads it after this.
+message Connected {}

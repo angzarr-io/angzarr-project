@@ -84,6 +84,8 @@ state's type_name), never a type URL
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
+  Its state, a StateDescriptor, is its entry's type, absent for one that keeps
+  no entry in angzarr.
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
   events it names, as a projector's. Its sends are as a policy's: commands and facts, each output's aggregate stamped by the
@@ -98,8 +100,7 @@ state's type_name), never a type URL
   record, facts only, each fact's aggregate stamped by the coordinator
   from its type's declaration.
 - **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
-  process's. Its name is its component's; its aggregate is the one it
-  upcasts for; its rules are each the type it takes and the types it may
+  process's. It names the component it belongs to, of any kind; its rules are each the type it takes and the types it may
   produce. Built from the rules registered with the upcaster, not
   generated from protos: an upcaster's rules are code, and no option
   declares them. Its checks and the routing it drives:
@@ -108,7 +109,7 @@ state's type_name), never a type URL
 A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
-message an aggregate's or a reactor's declaration names
+message an aggregate's, a projector's or a reactor's declaration names
 as its state (`state`, which may be an aggregate's anchor; decision 14.181 for a reactor's), and is absent for one that names none,
 which is never snapshotted (decision 14.170;
 [component-options.md](component-options.md) §3).
@@ -133,8 +134,8 @@ that has:
 - a kind its coordinator does not take from the peer that answered: from
   a business process, COMPONENT_KIND_UPCASTER; from an upcaster sidecar,
   any other (`ANGZARR_REASON_DESCRIPTOR_NO_KIND`, as an unset kind);
-- an upcaster with no aggregate (`ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE`),
-  or not its component's, or whose rules do not end in its component's
+- an upcaster of no component or of another
+  (`ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`), or whose rules do not end in its component's
   current types ([upcasting.md](upcasting.md) §8).
 
 The coordinator owns every descriptor check. Where a runtime knows its
@@ -179,7 +180,8 @@ off. The checks:
   - an output an event handler's or an ingester's sends does not list,
     or an ingester's output that is not a fact:
     ANGZARR_REASON_UNDECLARED_OUTPUT (component, output_type);
-  - a reactor's verdict unset, or DELIVER with outputs:
+  - a message to publish from a projector that declares an entry: the same;
+  - a reactor's verdict unset, or DELIVER with outputs or a state:
     ANGZARR_REASON_REACTOR_VERDICT_INVALID (component, verdict).
 ```
 

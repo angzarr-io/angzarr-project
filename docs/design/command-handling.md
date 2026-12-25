@@ -292,13 +292,14 @@ names, of any kind, to handle the persisted events. The accepted arm holds
 one result or one error for each. A refused command waits for nothing. A name
 listed twice is waited for once. What each kind answers (C-1534):
 
-- a projector: its projection after the last of the events, or what it
-  published;
+- a projector: its entry after the last of the events, or, if it keeps none,
+  only that it is done;
 - a policy: the messages it decided to send;
 - a reactor: whether it acted or found it already done, and the messages it
-  decided to send.
+  decided to send, and its entry, if it keeps one.
 
-A handler with nothing to do answers an empty result: it has heard.
+Each message is answered with the events its target recorded, if they are known
+(`SentMessage.recorded`). A handler with nothing to do answers an empty result: it has heard.
 
 The wait does not leave the stream (C-1535). A message to another stream is
 answered as decided; whether it arrives, or is refused there, the caller is

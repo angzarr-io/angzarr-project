@@ -50,12 +50,13 @@ message AlarmCancelled {
   string alarm_id = 1;
 }
 
-// The scheduler's event: an alarm's time was reached. What tells the target,
-// and why setting the alarm again fires again: each firing is an event of its
-// own.
+// The scheduler's event: an alarm's time was reached. The policy that tells
+// the target sees only this event, so it names whom to tell. Each firing is an
+// event of its own, so an alarm set again fires again.
 message AlarmFired {
-  string alarm_id = 1;
-  google.protobuf.Timestamp at = 2; // The time it was set for
+  io.angzarr.v1.Cover target = 1;
+  string alarm_id = 2;
+  google.protobuf.Timestamp at = 3; // The time it was set for
 }
 
 // The clock's fact to the scheduler: an alarm came due. The clock may say so

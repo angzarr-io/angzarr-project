@@ -122,8 +122,8 @@ whose head is past the receiver's position in it, and how far (decision 14.166).
 The coordinator that keeps the receiver's positions (angzarr-embedded for every
 receiver of its application) lists each source aggregate's streams with their
 heads (`EventQueryService.ListStreams`, each a `StreamHead`;
-[queries-and-subscriptions.md](queries-and-subscriptions.md) §1; in process, the
-store's own listing, which holds deleted streams too), compares each head with its own position, and streams a
+[queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and the marks
+that deletes leave, which that listing leaves out, compares each head with its own position, and streams a
 `BehindStream` for each stream behind: its cover, the receiver's position (unset
 where it holds none, owed from sequence 0;
 [event-receivers.md](event-receivers.md) §1), the stream's `next_sequence` and

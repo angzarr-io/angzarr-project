@@ -254,8 +254,7 @@ enum AngzarrReason {
     readiness: {}
   }];
   // Raised by the coordinator.
-  // An aggregate's or an upcaster's descriptor with no
-  // aggregate. docs/design/reason-keys.md §10.16.
+  // An aggregate's descriptor with no aggregate. docs/design/reason-keys.md §10.16.
   ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE = 27 [(reason) = {
     args: ["component", "component_kind"]
     readiness: {}
@@ -296,7 +295,8 @@ enum AngzarrReason {
   }];
   // Raised by the coordinator.
   // An event handler (`component`) answered an output whose type
-  // (`output_type`) it does not list in its sends: a bug.
+  // (`output_type`) it does not list in its sends, or a projector that declares
+  // an entry answered a message to publish: a bug.
   // docs/design/reason-keys.md §10.22.
   ANGZARR_REASON_UNDECLARED_OUTPUT = 33 [(reason) = {
     args: ["component", "output_type"]
@@ -345,11 +345,11 @@ enum AngzarrReason {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the coordinator.
-  // An upcaster descriptor, answered by the upcaster of `component`
-  // (of `aggregate`), naming another component (`described_component`) or
-  // aggregate (`described_aggregate`). docs/design/reason-keys.md §10.33.
+  // An upcaster descriptor, answered by the upcaster of `component`, naming
+  // another component (`described_component`, empty when it names none).
+  // docs/design/reason-keys.md §10.33.
   ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT = 39 [(reason) = {
-    args: ["component", "aggregate", "described_component", "described_aggregate"]
+    args: ["component", "described_component"]
     readiness: {}
   }];
   // Raised by the coordinator.
@@ -789,11 +789,9 @@ enum AngzarrReason {
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by a reactor's coordinator.
-  // A reactor (`component`) answered ReactorService.Verdict with verdicts
-  // that are not one per event of its book (one for a refusal), with one
-  // unspecified, with a DELIVER before a SKIP, with an output caused by an
-  // event not SKIPped, or with a state and nothing SKIPped (`verdict`, the
-  // values it answered, as text). Its
+  // A reactor (`component`) answered ReactorService.Verdict with no verdict,
+  // or with a DELIVER beside an output or a state, which only a SKIP brings
+  // (`verdict`, the value it answered, as text). Its
   // bug: nothing is guessed, no effect is run, and its trigger follows its
   // failure setting. docs/design/reason-keys.md §10.77;
   // docs/design/reactors.md §3 (decisions 14.173 and 14.174).

@@ -16,9 +16,9 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // region cloud_event
-// What a projector returns, in Projection.projection, to publish CloudEvents
+// What a projector answers in ProjectResponse.publish to publish CloudEvents
 // to the configured sinks: the official CloudEvents Protobuf Format's events
-// (decision 14.108). Publishing triggers only on this exact type;
+// (decision 14.108). Only this exact type is read as CloudEvents;
 // the attributes the framework fills: docs/design/cloudevents.md.
 message CloudEventsResponse {
   repeated io.cloudevents.v1.CloudEvent events = 1;

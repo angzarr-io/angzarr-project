@@ -518,8 +518,8 @@ reactor's report that it cleaned up among them, is not sent if the purge
 comes first.
 
 **The purge event.** The StreamDeleted stands at the next sequence that the
-stream had, with the purge write's EventMeta (its causation, correlation and
-recorded_at). It is an ordinary event at its own EventRef: that is what
+stream had, with the purge write's EventMeta (its causation, the request's id or
+a handler's message, its correlation and recorded_at). It is an ordinary event at its own EventRef: that is what
 handlers are handed, what their outputs name as their cause and derive their
 ids from, and what a refusal of one of those outputs has for its trigger. It is
 empty, since everything about it stands beside it. It is terminal and on the

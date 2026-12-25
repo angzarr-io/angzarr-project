@@ -11,11 +11,12 @@ option java_package = "io.angzarr.component";
 option ruby_package = "Angzarr::Component";
 
 // ProjectorService: a projector's business logic, projecting events to read
-// models. Per-stream delivery, positions marked only after an affirmative
-// answer (decision 14.123): docs/design/projectors.md.
+// models, or publishing them outside. Per-stream delivery, positions marked only
+// after an affirmative answer (decision 14.123): docs/design/projectors.md.
 service ProjectorService {
-  // Project a book of one stream's events; the projector persists its read
-  // model and answers the projection (docs/design/projectors.md §1, §5).
+  // Project a book of one stream's event: the projector answers its new entry,
+  // or what to publish, or nothing where it keeps a model of its own
+  // (docs/design/projectors.md §1, §4).
   rpc Project(ProjectRequest) returns (ProjectResponse);
 }
 
@@ -23,9 +24,20 @@ service ProjectorService {
 // no cross-stream order.
 message ProjectRequest {
   io.angzarr.v1.EventBook events = 1;
+  // Its entry: what it last kept for this stream, upcast. Unset at first, and
+  // for a projector that keeps none in angzarr. docs/design/projectors.md §4.
+  io.angzarr.v1.Snapshot state = 2;
 }
 
-// What Project answers: the projection.
+// What Project answers: its new entry, or what it publishes, never both.
 message ProjectResponse {
-  google.protobuf.Any projection = 1;
+  // Its new entry for the stream, filled by the client library for a projector
+  // that declares one; unset for one that declares none. Of any type but the
+  // registered one, ANGZARR_REASON_STATE_TYPE_MISMATCH.
+  google.protobuf.Any state = 1;
+  // Messages for the outside, in order: the coordinator hands them to the
+  // publisher that the platform supplies (docs/design/cloudevents.md). From a
+  // projector that declares an entry they are its bug
+  // (ANGZARR_REASON_UNDECLARED_OUTPUT), and nothing is published.
+  repeated google.protobuf.Any publish = 2;
 }

@@ -1,0 +1,42 @@
+syntax = "proto3";
+package io.angzarr.transport.distributed.v1;
+
+import "io/angzarr/transport/distributed/v1/meta.proto";
+import "io/angzarr/v1/types.proto";
+
+option csharp_namespace = "Angzarr.Transport.Distributed";
+option go_package = "github.com/angzarr-io/angzarr-client-go/proto/io/angzarr/transport/distributed/v1;angzarrdistributed";
+option java_multiple_files = true;
+option java_package = "io.angzarr.transport.distributed";
+option ruby_package = "Angzarr::Transport::Distributed";
+
+// region entry_service
+// EntryService: reading what a projector keeps for one stream, the same for
+// every application. A projector with storage of its own answers its own
+// readers. docs/design/projectors.md §5.
+service EntryService {
+  // The entry as it stands, though it may be behind. Only if none is kept is the
+  // stream loaded first. A name that is neither a projector's nor an alias is
+  // NOT_FOUND ANGZARR_REASON_COMPONENT_NOT_FOUND.
+  rpc LookUp(LookUpRequest) returns (LookUpResponse);
+}
+// endregion
+
+message LookUpRequest {
+  string projector = 1; // Its registered name, or an alias
+  io.angzarr.v1.Cover stream = 2; // Aggregate and root required
+}
+
+message LookUpResponse {
+  string projector = 1; // The registered name of the one that answered
+  oneof found {
+    io.angzarr.v1.Snapshot entry = 2; // With the sequence it reaches
+    NoSuchStream no_such_stream = 3; // The event store was asked
+    io.angzarr.v1.StreamDeleted deleted = 4;
+    BeforeStart before_start = 5;
+    io.angzarr.v1.Diagnostic cannot_load = 6; // Why it could not be loaded
+  }
+}
+
+// All the stream's events are older than the projector's start time.
+message BeforeStart {}

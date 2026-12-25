@@ -290,24 +290,27 @@ message CommandResult {
 message CommandSyncResult {
   EventBook events = 1;
   DeliveryOutcome delivery = 2;
-  repeated Projection projections = 3; // Sync projector results
+  repeated HandlerResult results = 3; // What each named handler made of them
 }
 ```
 
-`CommandSyncResult` enables request-response patterns where callers need immediate confirmation of state changes and resulting projections—useful for APIs that must return updated read models.
+`CommandSyncResult` enables request-response patterns where callers need immediate confirmation of state changes and of what the named handlers made of them—useful for APIs that must return updated read models.
 
 ---
 
 ## Projections
 
-Unlike frameworks that treat projections as an afterthought, Angzarr provides first-class projection infrastructure. Projectors consume EventBooks and produce typed Projection messages:
+Unlike frameworks that treat projections as an afterthought, Angzarr provides first-class projection infrastructure. A projector is given each event with what it last kept for that stream, and answers what it keeps now, or what it publishes:
 
-```protobuf title="abridged from io/angzarr/v1/types.proto and the projector services"
-message Projection {
-  Cover cover = 1;                     // The stream projected
-  string projector = 2;                // Registered name of the projector
-  uint64 next_sequence = 3;            // Its position: last projected sequence + 1
-  google.protobuf.Any projection = 4;  // The projector's answer
+```protobuf title="abridged from io/angzarr/component/v1/projector.proto"
+message ProjectRequest {
+  EventBook events = 1;                      // One event of one stream
+  Snapshot state = 2;                        // What it last kept for this stream
+}
+
+message ProjectResponse {
+  google.protobuf.Any state = 1;             // What it keeps now
+  repeated google.protobuf.Any publish = 2;  // Or messages for the outside
 }
 
 service ProjectorService {             // your business logic

@@ -163,8 +163,8 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   Rule: Every event names what caused it, where that came from, and the version of the business logic that decided it
 
     A person can follow what happened, and find what a faulty release
-    recorded. The cause is a command or a fact. A person's end of a stream names the request
-    for it; no business logic decided it.
+    recorded. The cause is a command or a fact. A person's end or delete of a
+    stream names the request for it; no business logic decided it.
 
   @C-0973
   Scenario Outline: Every event of an answer names its cause and carries its correlation
@@ -185,6 +185,32 @@ Feature: Commands and facts - what is recorded, and what the sender is told
     When the first copy decides a command that records an ItemAdded and a ShippingQuoted event on order "order-1"
     And the second copy then decides a command that records an ItemAdded event on it
     Then the first two events name version "1.4.2+build.7", and the third "1.5.0+build.9"
+
+  @C-2280
+  Scenario Outline: A person's end or delete names the request for it, and carries its correlation
+    Given the application is a delete build, and a policy "OrderClosure" follows "order"
+    When a person asks for order "order-1" to be <over>, by a request with id "0192f3a4-5b6c-7d8e-9f01-23456789ab03" and <correlation>
+    Then the <event> names that request as its cause, and no version of the business logic
+    And it carries the correlation "<carried>", as does what "OrderClosure" sends because of it
+
+    Examples:
+      | over    | event  | correlation                                        | carried                              |
+      | ended   | end    | correlation "0192f3a4-5b6c-7d8e-9f01-23456789ab04" | 0192f3a4-5b6c-7d8e-9f01-23456789ab04 |
+      | deleted | delete | correlation "0192f3a4-5b6c-7d8e-9f01-23456789ab04" | 0192f3a4-5b6c-7d8e-9f01-23456789ab04 |
+      | ended   | end    | no correlation                                     | 0192f3a4-5b6c-7d8e-9f01-23456789ab03 |
+      | deleted | delete | no correlation                                     | 0192f3a4-5b6c-7d8e-9f01-23456789ab03 |
+
+  @C-2281
+  Scenario Outline: An end or a delete that is asked for without an id is refused
+    Given the application is a delete build, and order "order-1" holds 3 events
+    When a person asks for order "order-1" to be <over>, by a request without an id
+    Then the call fails INVALID_ARGUMENT, naming the request_id field
+    And order "order-1" holds the same 3 events, and takes the next command
+
+    Examples:
+      | over    |
+      | ended   |
+      | deleted |
 
   @AGG-RECORD-002
   Rule: One log line says what became of a command or fact, each time a well-formed one arrives

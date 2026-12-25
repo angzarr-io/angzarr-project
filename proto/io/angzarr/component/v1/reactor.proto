@@ -31,7 +31,7 @@ service ReactorService {
 
   // Run the effect for one trigger, a book of one event, answering the commands and
   // facts it feeds back, each naming its cause in the book. Called only
-  // with the events a verdict DELIVERs. docs/design/reactors.md §2 and §4.
+  // after a DELIVER verdict. docs/design/reactors.md §2 and §4.
   rpc React(ReactorTrigger) returns (ReactorResponse);
 
   // Run the effect for one refusal of a command the reactor sent, or for
@@ -47,12 +47,10 @@ service ReactorService {
 // docs/design/reactors.md §2.
 message ReactorTrigger {
   io.angzarr.v1.EventBook trigger = 1;
-  // One per event of the book, in its order: UUIDv5 of (the event's
-  // stream, sequence, the reactor's name),
-  // docs/design/identity-and-streams.md §3.2's name with no index
-  // netstring. The same for every delivery of the event to this reactor,
-  // however it is grouped.
-  repeated io.angzarr.v1.UUID keys = 2;
+  // The event's key: UUIDv5 of (the event's stream, sequence, the reactor's
+  // name), docs/design/identity-and-streams.md §3.2's name with no index
+  // netstring. The same for every delivery of the event to this reactor.
+  io.angzarr.v1.UUID key = 2;
   // Its kept state for the book's stream, as last stored, upcast, whatever
   // rules version wrote it (docs/design/reactors.md §6); unset for a
   // reactor that declares none, and before its first answer on the stream.
@@ -62,7 +60,7 @@ message ReactorTrigger {
 }
 
 // One refusal as a reactor is handed it: the refusal of a command it sent,
-// and the refusal's stable key, as ReactorTrigger.keys' for a refusal:
+// and the refusal's stable key, as ReactorTrigger.key's for a refusal:
 // docs/design/identity-and-streams.md §3.3's name with no index netstring.
 message ReactorRefusal {
   io.angzarr.v1.RefusedCommand refusal = 1;
@@ -101,26 +99,21 @@ message VerdictRequest {
 
 // What Verdict answers. docs/design/reactors.md §3.
 message VerdictResponse {
-  // One per event of the trigger's book, in its order, or one for a
-  // refusal: any SKIPs first, then any DELIVERs (decision 14.174). Another
-  // count, an unspecified verdict, or a DELIVER before a SKIP is the
+  // The verdict on the one event, or the one refusal. Unspecified, it is the
   // reactor's bug (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
-  repeated ReactorVerdict verdicts = 1;
-  // Only for the SKIPped: the outputs the verdict finds for the applied
-  // effect, each caused by a SKIPped event, sent under their usual reaction
-  // ids. They may differ from those the effect first fed back; whatever is
-  // already recorded is answered DUPLICATE (decision 14.173 Q6). One caused
-  // by an event not SKIPped is the reactor's bug
+  ReactorVerdict verdict = 1;
+  // With a SKIP only: the outputs the verdict finds for the applied effect, sent
+  // under their usual reaction ids. They may differ from those the effect first
+  // fed back; whatever is already recorded is answered DUPLICATE (decision
+  // 14.173 Q6). With a DELIVER they are the reactor's bug
   // (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
   repeated Output outputs = 2;
   // Its new kept state, optional, with a SKIP only. Reactors deal with
   // nondeterministic external systems: a verdict that runs no effect may
   // still find an error, or a change made outside, that the reactor must
   // remember. Unset leaves the kept state as it is, and is no bug, unlike
-  // ReactorResponse.state's. Set, it is stored with the position and the
-  // outputs, and is the state React is handed for the events DELIVERed
-  // after the SKIPs. Set with nothing SKIPped,
-  // ANGZARR_REASON_REACTOR_VERDICT_INVALID; of any type but the registered
+  // ReactorResponse.state's. Set, it is stored with the position. Set with a
+  // DELIVER, ANGZARR_REASON_REACTOR_VERDICT_INVALID; of any type but the registered
   // one, ANGZARR_REASON_STATE_TYPE_MISMATCH; from a reactor that declares
   // no state, ignored. docs/design/reactors.md §3 and §6 (decision 14.190).
   google.protobuf.Any state = 3;
@@ -133,8 +126,7 @@ message VerdictResponse {
 enum ReactorVerdict {
   // Never a verdict: answered, it is the reactor's bug.
   REACTOR_VERDICT_UNSPECIFIED = 0;
-  // The effect is not known to be applied: run it (React, handed the DELIVERed
-  // events as its book, or HandleRefusal).
+  // The effect is not known to be applied: run it (React or HandleRefusal).
   REACTOR_VERDICT_DELIVER = 1;
   // The effect is already applied: do not run it; the event (or refusal)
   // is handled, the VerdictResponse.outputs it causes are sent, and

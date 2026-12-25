@@ -75,6 +75,7 @@ Feature: A reactor asks before it acts, and what angzarr keeps for a reactor or 
       | every verdict of "ShipmentBooker" fails INTERNAL                                      | the trigger is dead-lettered and alerted                                                                                                                  |
       | "ShipmentBooker" answers its verdict unset                                            | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
       | "ShipmentBooker" answers DELIVER with an entry, which only its effect may answer      | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
+      | "ShipmentBooker" answers DELIVER with a message, which only its effect may answer     | the trigger is dead-lettered with INTERNAL ANGZARR_REASON_REACTOR_VERDICT_INVALID, and alerted                                                            |
       | the carrier cannot be reached, so every verdict of "ShipmentBooker" fails UNAVAILABLE | the trigger is dead-lettered after a few tries, and alerted, and once the carrier can be reached and the dead letter is put back the booking is made once |
 
   @reactor_delivery

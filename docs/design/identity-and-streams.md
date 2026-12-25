@@ -284,14 +284,16 @@ meta: a handler answers payloads only, and reads meta on the pages it is
 handed.
 
 causation, correlation_id and recorded_at are always recorded. causation
-is the event's DIRECT cause (§6), one of three arms. For an aggregate's
+is the event's DIRECT cause (§6), one of three arms. An end or a delete that a
+caller asked for names that request (RequestCause: the id that the caller gave
+it), and no rules_version, since no business logic decided it. For an aggregate's
 event it is the producing input's kind, its id and its provenance
 (decisions 14.102 and 14.127): CommandCause (a command's command_id and
 its client or produced provenance, without Handling) or FactCause (a
 fact's fact_id and its external or produced provenance); the id is the
 deduplication key on the stream (§7). Because a
 produced input's provenance names the event that caused it, the store holds the
-whole causation chain, event to input to event. rules_version is always
+whole causation chain, event to input to event. rules_version is
 recorded from the business logic's report.
 
 The event's own identity is the EventRef of its page (its stream plus
@@ -605,7 +607,10 @@ and takes no event after it.
 
 ### 9.3 EndStream
 
-`EditionAdminService.EndStream`, `POST /v1/admin/streams:end` ([admin.md](admin.md) §1). It appends one `StreamEnded` at the
+`StreamAdminService.EndStream`, `POST /v1/admin/streams:end` ([admin.md](admin.md) §1). The
+caller gives the request an id, as it gives a command one, and may give it a
+correlation; without one, the request's id is it. The end names the request as its
+cause. It appends one `StreamEnded` at the
 stream's next sequence and answers its EventRef. A stream already ended is
 answered OK with the EventRef of the end it has, and nothing is written. One
 that does not exist is answered `no_such_stream`, as a delete of it is, and
@@ -613,7 +618,8 @@ nothing is written: a mistyped root is not closed for good (C-1064). It
 calls no handler itself: each is handed the event through its own delivery path.
 
 ```text
-  INVALID_ARGUMENT     the cover names no aggregate or root;
+  INVALID_ARGUMENT     the cover names no aggregate or root, or the request has
+                       no id;
   FAILED_PRECONDITION  the root was purged (ANGZARR_REASON_STREAM_PURGED);
   UNAVAILABLE          the append failed (ANGZARR_REASON_STORE_UNAVAILABLE):
                        call again.

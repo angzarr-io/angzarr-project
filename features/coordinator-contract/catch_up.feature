@@ -46,6 +46,15 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And no event was read to answer it
 
   @catch_up @catch_up_admin
+  @C-2283
+  Scenario: A stream that was deleted while the handler was away is found
+    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
+    And the saving of unfinished streams was turned off, and the coordinator crashed after that order was deleted and before telling "OrderSummary"
+    When the coordinator has started again, and the operator asks which streams "OrderSummary" is behind on
+    Then the answer holds order "0192a6b0-0000-7000-8000-000000000090" at position 5, head 6, 1 event behind
+    And a listing of the streams of "order" does not hold it
+
+  @catch_up @catch_up_admin
   @C-1219
   Scenario Outline: An operator who asks what is behind of something unknown is told so
     When the operator <asks>

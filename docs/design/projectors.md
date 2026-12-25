@@ -7,8 +7,10 @@ them outside. Client logic does not care about sync: the coordinator decides.
 
 ## 1. What Project is handed
 
-Project is handed one event of one stream, upcast, and the projector's entry for that stream if it keeps one
-(§4). Its answer is the projection, its entry for a projector that keeps one.
+Project is handed one event of one stream, upcast, and the projector's entry for
+that stream if it keeps one (`ProjectRequest.state`; §4). It answers its new
+entry (`ProjectResponse.state`), or what it publishes (`publish`), never both, or
+neither where it keeps a model of its own.
 
 ## 2. Per-stream projection: no cross-stream order
 
@@ -19,8 +21,8 @@ Within one stream the events are in sequence order.
 ## 3. Publishing
 
 One that publishes ([cloudevents.md](cloudevents.md)) keeps nothing. One that
-keeps an entry and answers CloudEvents has a bug: its answer is not of its
-entry's type.
+keeps an entry and publishes has a bug: its whole answer is refused,
+`ANGZARR_REASON_UNDECLARED_OUTPUT`.
 
 ## 4. The read model, and who keeps it
 
@@ -45,19 +47,22 @@ and whose position was not is handed again.
 
 ## 5. Reading
 
-**A lookup** names a projector, or an alias, and a stream's cover, and is
-answered the entry and the sequence it reaches. It is one service, the same for
-every application. A projector with storage of its own answers its own readers.
+**A lookup** (`EntryService.LookUp`) names a projector, or an alias, and a
+stream's cover. It is answered which projector answered, and the entry with the
+sequence it reaches; or that there is no such stream, said only after the event
+store was asked; that the stream was deleted; that it is older than the
+projector's start time; or why it cannot be loaded. It is one service, the same
+for every application. A projector with storage of its own answers its own
+readers.
 
-**A caller that waits** is answered what the projector made of its events: core's
-Projection, built by the coordinator from the answer: cover the stream's,
-projector the component's registered name, next_sequence the event's
-sequence + 1 (io.angzarr.transport.distributed.v1.CommandSyncResult.projections;
-BUS-CALL-001).
+**A caller that waits** is answered what the projector made of its events, as a
+`HandlerResult`: the entry, if the projector keeps one, and else only that it is
+done (BUS-CALL-001).
 
 **An alias** is one saved record: a name, and the projector it stands for. It
 counts for lookups and for callers that wait. A person moves it, with one
-management call, having first asked on how many streams the new projector is
+management call (`AliasService.MoveAlias`, which answers what the alias stood for
+before, and makes an alias that is not there yet), having first asked on how many streams the new projector is
 behind. Aliases are for projectors only: a handler that
 sends, under a new name, would send everything again under new ids.
 

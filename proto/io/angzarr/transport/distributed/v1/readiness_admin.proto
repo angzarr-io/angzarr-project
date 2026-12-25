@@ -64,14 +64,16 @@ message ListBehindStreamsRequest {
 }
 
 // One stream of a receiver's sources whose head is past the receiver's
-// position in it. A stream the receiver is level with is never answered.
+// position in it. A stream the receiver is level with is never answered. A
+// deleted stream is behind for a receiver that was not told of the delete.
 message BehindStream {
   io.angzarr.v1.Cover cover = 1;
   // The receiver's position in the stream: the next sequence it is to be
   // handed. Unset: it holds no position there, and is owed the stream from
   // sequence 0 (docs/design/event-receivers.md §1).
   io.angzarr.v1.Sequence position = 2;
-  // One past the stream's last event (EventQueryService.ListStreams).
+  // One past the stream's last event; of a deleted one, past the mark that the
+  // delete left.
   io.angzarr.v1.Sequence next_sequence = 3;
   // How many events it is behind: next_sequence less position (less 0 when
   // position is unset).
@@ -149,9 +151,9 @@ service ReadinessAdminService {
     option (google.api.http) = {get: "/v1/admin/runtime-readiness"};
   }
 
-  // A diagnostic, run only when asked: the coordinator lists its receiver's
-  // source streams with their heads (EventQueryService.ListStreams) and
-  // answers each one whose head is past the receiver's position
+  // A diagnostic, run only when asked: the coordinator compares its receiver's
+  // positions with the heads of its source streams, and with the marks that
+  // deletes leave, and answers each stream whose head is past the position
   // (docs/design/readiness-admin.md §5).
   rpc ListBehindStreams(ListBehindStreamsRequest) returns (stream BehindStream) {
     option (google.api.http) = {get: "/v1/admin/readiness/{component}/behind"};

@@ -44,7 +44,7 @@ version wrote a store.
 - **The stored set** is every message a store persists as a page, a
   snapshot or a reactor's kept state (a `Snapshot`;
   [snapshots.md](snapshots.md) §6), with the messages they contain: `EventPage` (`EventMeta`,
-  `CommandCause`, `FactCause`, `FactOrigin`, `MetaEvent`,
+  `CommandCause`, `FactCause`, `RequestCause`, `FactOrigin`, `MetaEvent`,
   `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters and the outbox hold whole transient
   messages of a package and are not in it.) `google.protobuf.Any` payloads are the
   aggregate's own, opaque here, and versioned by upcasting (upcasting.md).
@@ -85,7 +85,7 @@ c4b87ed.
 | `AngzarrDeadLetter`, `CommandBook` | whole-message rewrites (oneofs, provenance, `CommandPage` renumbered) | | **not mapped**: transient |
 | `Any`, `Timestamp` | well-known | | unchanged |
 
-(`EventBook` and `Projection` are never stored; the store keeps pages and
+(`EventBook` is never stored; the store keeps pages and
 snapshots separately, and the `events.command_id`, `correlation_id`,
 `recorded_at` columns are copies the store makes itself.)
 

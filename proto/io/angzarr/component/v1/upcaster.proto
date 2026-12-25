@@ -27,7 +27,8 @@ service UpcasterService {
 // command or fact payload, or a kept entry, its bytes as stored
 // (docs/design/upcasting.md §3.1).
 message UpcastRequest {
-  // The aggregate whose streams, commands or facts these are.
+  // The aggregate whose streams, commands or facts these are; for a kept entry,
+  // that of the stream it was kept for.
   string aggregate = 1;
   oneof input {
     // A stream's pages, each answered keyed by its sequence.

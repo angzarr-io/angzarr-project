@@ -183,6 +183,14 @@ message DeleteStreamRequest {
   // of any kind. Empty: it waits for none. An event handler's delete that
   // names any is the handler's error.
   repeated string handlers = 3;
+  // The request's id, the caller's own as a command's is, recorded as the cause
+  // of what the delete records (RequestCause). Required, or the call is refused
+  // INVALID_ARGUMENT. Unset in an event handler's delete, whose message has an
+  // id.
+  UUID request_id = 4;
+  // The correlation of what follows from the delete. Unset: the request's id is
+  // one. Unset in an event handler's delete, whose message has one.
+  UUID correlation_id = 5;
 }
 // endregion
 
@@ -244,10 +252,11 @@ message EventMeta {
   // producing input's kind (decision 14.102): its id, the deduplication key
   // on the stream (docs/design/identity-and-streams.md §7), and its
   // provenance, so the store holds the whole causation chain (decision
-  // 14.127).
+  // 14.127). What a person ended or deleted names the request for it.
   oneof causation {
     CommandCause command = 1;
     FactCause fact = 2;
+    RequestCause request = 6;
   }
   // The producing input's correlation. Never unset on a persisted event.
   UUID correlation_id = 3;
@@ -258,7 +267,8 @@ message EventMeta {
   // The full version of the business binary that decided (or recorded) the
   // event (e.g. "1.4.2+build.7"), stamped by the coordinator from the
   // business logic's answer. docs/design/identity-and-streams.md §5.4;
-  // docs/design/snapshots.md §3.
+  // docs/design/snapshots.md §3. Empty on an end or a delete that was asked for:
+  // no business logic decided it.
   string rules_version = 5;
 }
 
@@ -286,6 +296,13 @@ message FactCause {
     FactOrigin external = 2;
     Produced produced = 3;
   }
+}
+
+// The cause of an end or a delete that a caller asked for.
+message RequestCause {
+  // The id that the caller gave the request (EndStreamRequest.request_id,
+  // DeleteStreamRequest.request_id).
+  UUID request_id = 1;
 }
 // endregion
 
@@ -324,39 +341,40 @@ message EventBook {
 }
 // endregion
 
-
-// One projector's output for one stream.
-message Projection {
-  Cover cover = 1; // The stream projected
-  string projector = 2; // Registered name of the projector
-  // Recorded by the coordinator ONLY after the projector's affirmative
-  // answer (decision 14.97): an error status or no answer leaves it
-  // unrecorded, and the run is delivered again.
-  // The projector's position in the stream after this projection: the
-  // stream's next_sequence once the projected events are applied, i.e. the
-  // sequence of the last projected event + 1.
-  Sequence next_sequence = 3;
-  // What the projector answered for a synchronous call's events, whichever
-  // delivery handed them to it. Unset, so unavailable, where the call repeats
-  // one whose events the projector had handled before (docs/design/command-handling.md §10).
-  google.protobuf.Any projection = 4;
-}
-
 // region handler_result
 // What one handler made of the events of a call that waited for it. Never
 // persisted.
 message HandlerResult {
-  string handler = 1; // Its registered name
+  string handler = 1; // Its registered name, also where the call named an alias
   oneof outcome {
-    // What it answered: a projector's or a
-    // reactor's entry, or what a policy decided.
-    google.protobuf.Any answered = 2;
+    HandlerAnswer answered = 2;
     // It had handled the events before this call; what it answered then is
     // not kept.
     AlreadyHandled already_handled = 3;
     // Its error; what the call recorded stands.
     Diagnostic failed = 4;
   }
+}
+
+// What a handler answered. Empty: it had nothing to do, or it says only that it
+// is done, as a projector with storage of its own does.
+message HandlerAnswer {
+  // A projector's or a reactor's entry, if it keeps one.
+  google.protobuf.Any state = 1;
+  // The messages it sent, a delete among them, as it decided them, in order.
+  repeated SentMessage sent = 2;
+  // A reactor that found its act done, and did nothing outside.
+  bool already_done = 3;
+}
+
+// One message that a handler sent.
+message SentMessage {
+  Cover cover = 1; // The stream it went to
+  google.protobuf.Any payload = 2;
+  // What the target recorded for it, if that is known: a message back to the
+  // stream of the call is waited for, one to another stream is not. Empty if
+  // it is not known yet, or the target recorded nothing.
+  repeated EventPage recorded = 3;
 }
 
 message AlreadyHandled {}
@@ -579,7 +597,7 @@ enum ComponentKind {
 // docs/design/component-descriptors.md.
 message ComponentDescriptor {
   // The component's one name; an upcaster's, the name of the component it is
-  // part of (decision 14.155).
+  // part of (decision 14.155), as UpcasterDescriptor.component.
   string name = 1;
   // The business binary's full version, baked in when it is built: the same
   // value the component reports on every answer. Required
@@ -687,12 +705,15 @@ message PolicyDescriptor {
   repeated string sends = 2;
 }
 
-// A projector's descriptor: its sources.
+// A projector's descriptor: its sources, and the entry it keeps.
 message ProjectorDescriptor {
   // The aggregates whose events it projects: derived by the generator from the
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
+  // Its entry's type, as AggregateDescriptor.state; absent for one that keeps
+  // no entry in angzarr.
+  StateDescriptor state = 2;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -732,7 +753,7 @@ message StateDescriptor {
   string type_name = 1;
 }
 
-// An upcaster's descriptor: what it upcasts, for which aggregate
+// An upcaster's descriptor: what it upcasts, for which component
 // (decision 14.155): each rule states the type it casts FROM and the one type
 // it casts TO, so the coordinator calls the upcaster only for a page or
 // input whose type is a declared from_type, and every other page skips the
@@ -743,10 +764,11 @@ message StateDescriptor {
 // upcaster only payloads whose type a rule takes, and holds each answer to
 // the type its rule produces: docs/design/upcasting.md §8.
 message UpcasterDescriptor {
-  // The aggregate whose streams, commands and facts it upcasts: its
-  // component's. Required (ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE); another
-  // is ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT.
-  string aggregate = 1;
+  // The registered name of the component it belongs to: the aggregate whose
+  // streams, commands and facts it upcasts, or the projector or the reactor
+  // whose old entries. Required; none, or another, is
+  // ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT.
+  string component = 1;
   // Its rules, one per type it takes. Type identity is a fully-qualified
   // name, never a type URL (decision 14.101).
   repeated UpcastRule rules = 2;
@@ -897,5 +919,7 @@ message Suspension {
   // The stream suspended, in its edition (unset: main) (decision 14.180);
   // unset: the whole `aggregate`, or the whole handler.
   Cover stream = 3;
+  // When it was put in place.
+  google.protobuf.Timestamp since = 4;
 }
 // endregion

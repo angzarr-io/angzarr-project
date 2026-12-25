@@ -49,7 +49,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     When <sender> sends <command>
     Then the call does not fail
     And the answer is refused, carrying <refusal>, and no text of the business logic's
-    And it holds no event and no projection, and nothing is recorded
+    And it holds no event and no handler's result, and nothing is recorded
 
     Examples:
       | sender                                             | command                                   | refusal                                            |
@@ -165,6 +165,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | policy    | sends nothing                                              | an empty result                                        |
       | reactor   | books a shipment and sends the order a ShipmentBooked fact | that it acted, and the fact with the event it recorded |
       | reactor   | finds the shipment already booked                          | that it was already done, and no message               |
+      | projector | keeps an entry for each order                              | its entry for the order, made of that event            |
       | projector | writes the order's row in a database of its own            | that it is done, and nothing else                      |
 
   @C-1535

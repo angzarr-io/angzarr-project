@@ -1,6 +1,6 @@
 # Queries and subscriptions
 
-**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106, 14.166 and 14.202, a subscription live only). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `AggregateFrom`).
+**Status:** normative (decisions 13.3, 14.39, 14.51, 14.64; as amended by decisions 14.105, 14.106, 14.166 and 14.202, a subscription live only). Moved from the comments of `proto/io/angzarr/transport/distributed/v1/query.proto` and `stream.proto` (decision 14.109). The services are `io.angzarr.transport.distributed.v1.EventQueryService` and `EventStreamService`; the messages are `query.proto`'s (`Query`, `TemporalQuery`, `SequenceRange`, `SequenceSet`) and `stream.proto`'s (`SubscribeRequest`, `StreamFrom`, `AggregateFrom`, `SubscribeResponse`, `Connected`).
 
 How events are read back: EventQueryService for what is stored, and
 EventStreamService for what commits from now on. History is GetEvents';
@@ -91,7 +91,8 @@ that names the event (C-2254). It is never left out in silence.
 Subscribe opens a connection and does nothing else (decision 14.202). It takes
 one target (SubscribeRequest.target): one stream, or every stream of one
 aggregate (decision 14.128). From the moment it is open, the subscriber is sent what commits in that target and what
-it may see, each answer an EventBook of one stream's pages, as they commit. In
+it may see. The first answer says that it is connected (`Connected`); each one
+after it is an EventBook of one stream's pages, as they commit. In
 both forms nothing committed before is sent, no stream is listed, and the
 request names no place to start from: no sequence, no list of positions. Why:
 sending every stream's missed events to each caller that connects is load at
@@ -105,8 +106,7 @@ accepted cost.
 
 **History is GetEvents'.** A subscriber that needs what came before joins the
 two itself, and the order is what leaves no gap: it subscribes first, and
-reads once the subscription is open, which the server says by answering the
-call's response headers. An event committed before the read ends is then in the
+reads once it is told that it is connected. An event committed before the read ends is then in the
 read, on the subscription, or in both, and each page's cover and sequence say
 which it already holds. Reading first would lose what commits between the two.
 A subscriber that sees a sequence past the next one it expects reads what lies

@@ -82,13 +82,12 @@ message ListStreamsRequest {
 }
 
 // One stream as ListStreams answers it: its identity and its last sequence
-// (decision 14.166). What a coordinator compares with its receiver's
-// positions to say which streams are behind
-// (ReadinessAdminService.ListBehindStreams).
+// (decision 14.166).
 message StreamHead {
   io.angzarr.v1.Cover cover = 1;
   // The sequence of its last event; an ended stream's, that of its end. A
-  // deleted stream is not listed.
+  // deleted stream is not listed; whether a handler was told of a delete,
+  // ReadinessAdminService.ListBehindStreams says.
   io.angzarr.v1.Sequence last_sequence = 2;
 }
 // endregion
