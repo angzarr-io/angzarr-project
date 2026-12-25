@@ -574,9 +574,8 @@ trigger. A reactor is handed the purge event with no kept state, that
 being erased, and a state it returns for it is not kept: the stream is
 over.
 
-**A message already sent** when the purge lands is its destination's. Its
-answer finds nothing pending and is dropped: a refusal of it is recorded
-nowhere, and no refusal callback is called.
+**A message already sent** when the purge lands is its destination's. A
+refusal of it is told to the handler that sent it, as any refusal is (C-2298).
 
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused

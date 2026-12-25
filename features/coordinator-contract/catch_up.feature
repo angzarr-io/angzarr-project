@@ -187,6 +187,48 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
     And it is told so once "OrderSummary" has handled the event at sequence 5
 
+  @BUS-FEED-004
+  Rule: A handler is given the event that its message brought; the event store is read only for events that are missing before it
+
+    Reading the event store for every event would swamp it as handlers and
+    events grow. The handler's position is read every time, from its
+    coordinator's local store. What the bus still holds while a handler is busy
+    is lost at a stop, and past a limit it holds no more; both show as missing
+    events later.
+
+  @catch_up
+  @C-2295
+  Scenario Outline: Only missing events are read from the event store
+    Given a projector "OrderSummary" has handled the events of order "order-1" up to sequence 4
+    When <what arrives>
+    Then it is given <given>, each once and in that order
+    And <read> was read from the event store
+
+    Examples:
+      | what arrives                                                                         | given                             | read                              |
+      | the event at sequence 5 arrives                                                      | the event at sequence 5           | nothing                           |
+      | the event at sequence 5 arrives, and those at 6 and 7 while it is still busy with it | the events at sequences 5, 6 and 7 | nothing                           |
+      | the event at sequence 7 arrives, those at 5 and 6 never having come                  | the events at sequences 5, 6 and 7 | the events at sequences 5 and 6 alone |
+      | the event at sequence 4 arrives once more                                            | nothing                           | nothing                           |
+
+  @catch_up @handler_failure
+  @C-2296
+  Scenario: What waited behind a failed event is read once the stream's next event comes
+    Given a projector "OrderSummary" has handled the events of order "order-1" up to sequence 4
+    And the events at sequences 6 and 7 of it arrived while "OrderSummary" was busy with the one at 5, which then failed for good and is a dead letter
+    When "OrderSummary" can handle it, and the event at sequence 8 arrives
+    Then it is given the events at sequences 5, 6, 7 and 8, each once and in that order
+    And the events at sequences 5, 6 and 7 alone were read from the event store
+
+  @catch_up
+  @C-2297
+  Scenario: What the bus cannot hold in memory is read from the event store
+    Given a projector "OrderSummary" is busy with an event of order "order-1"
+    And more events of that order arrive meanwhile than the bus in this program may hold in memory
+    When "OrderSummary" is done with the first
+    Then it is given all the others, each once and in sequence order
+    And only those that the bus did not hold were read from the event store
+
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
 

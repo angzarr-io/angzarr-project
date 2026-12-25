@@ -46,6 +46,14 @@ Feature: A refused command comes back to the handler that sent it
     And the buy-in holds one RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
 
   @policy_refusal
+  @C-2298
+  Scenario: A refusal is told even if the stream of the event was deleted meanwhile
+    Given "BuyInToWallet" answered a BuyInStarted event with a HoldFunds command, and the buy-in was then deleted
+    When wallet "p-1" refuses HoldFunds with InsufficientFunds
+    Then "BuyInToWallet"'s refusal callback is called with that refusal, and its RecordHoldDecline fact is sent
+    And the deleted buy-in records nothing, which is logged, and no dead letter is written
+
+  @policy_refusal
   @C-0981
   Scenario Outline: A target that fails has refused nothing
     Given "BuyInToWallet" answers BuyInStarted with a <command> for wallet "p-1", a command that lists <refusals>
