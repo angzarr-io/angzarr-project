@@ -116,7 +116,7 @@ enum AngzarrReason {
   }];
   // Raised by the router.
   // An event handler's router handed what its target answered for a command
-  // of `command_type` it sent (a refusal, or that the target has moved),
+  // of `command_type` it sent (a refusal),
   // with no refusal callback. docs/design/reason-keys.md §8.8.
   ANGZARR_REASON_NO_REFUSAL_HANDLER = 8 [(reason) = {
     args: ["command_type"]

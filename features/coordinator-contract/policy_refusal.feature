@@ -2,8 +2,7 @@ Feature: A refused command comes back to the handler that sent it
   A target refuses a command with an OK answer that carries a typed refusal
   of its own, and records nothing. The sender's coordinator hands the
   refusal to its one refusal callback, whose answer is sent as its answer
-  to an event is. The same call is made for a command whose stated
-  expected sequence its target has moved past.
+  to an event is.
   See docs/design/policies.md sections 3 and 4.
 
   Background:
@@ -13,10 +12,10 @@ Feature: A refused command comes back to the handler that sent it
     And "BuyInToWallet"'s one refusal callback answers an InsufficientFunds refusal of HoldFunds with the RecordHoldDecline fact for the trigger's root
 
   @HANDLER-REFUSED-001
-  Rule: A handler whose command was refused, or met a sequence error, is told so, and may answer with other messages
+  Rule: A handler whose command was refused is told so, and may answer with other messages
 
-    Only the sender knows what to do instead, so angzarr never sends the
-    command again with another sequence. After a crash a command is sent
+    Its callback translates the refusal, as it translates an event; it
+    decides nothing. After a crash a command is sent
     again, and a refusal can be told twice.
 
   @policy_refusal
@@ -59,25 +58,6 @@ Feature: A refused command comes back to the handler that sent it
       | command   | refusals          | how                                                 | reason                                 |
       | HoldFunds | InsufficientFunds | with INTERNAL                                       | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | CloseHold | no refusal        | with its own key ACCOUNT_CLOSED, meant as a refusal | ACCOUNT_CLOSED                         |
-
-  @policy_refusal @expected_sequence
-  @C-1489
-  Scenario Outline: A command that expected a sequence its target has moved past comes back to the handler that sent it
-    # A handler knows a number for the stream whose event it reacts to. There
-    # is no limit to how often it may answer a moved target with a new command.
-    Given wallet "p-1" records FundsDeposited at sequence 3, and <handler> answers it with a HoldFunds for wallet "p-1", expecting it to be at sequence 4
-    And wallet "p-1"'s HoldFunds takes a stale expected sequence as a mismatch
-    And wallet "p-1" is at sequence 6 by then, and <meanwhile>
-    When <handler> is handed the FundsDeposited event
-    Then <handler> is told through its refusal callback that the target has moved, expected 4 and found 6, with no refusal, and wallet "p-1"'s business code was not called
-    And HoldFunds is neither sent again with that expected sequence nor dead-lettered
-    And <outcome>
-
-    Examples:
-      | handler                  | meanwhile                                                  | outcome                                                                                                                                                                                                                                                                                                               |
-      | a policy "HoldOnDeposit" | records nothing more                                       | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                                               |
-      | a reactor "BuyInDesk"    | records nothing more                                       | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                                               |
-      | a reactor "BuyInDesk"    | records another event before each of the first 200 HoldFunds reaches it | it is told so of each of the 200, and answers each with a new HoldFunds, which is sent; wallet "p-1" then decides on the next one, and no dead letter was written |
 
   @policy_refusal
   @C-1521

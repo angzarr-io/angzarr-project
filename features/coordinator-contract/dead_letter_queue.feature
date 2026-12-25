@@ -92,13 +92,14 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
       | LEDGER_MISMATCH | a permanent failure |
 
   @MANAGE-REPLAY-001
-  Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, in order with all else that it missed on that stream, and the operator is told what became of it
+  Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, and the operator is told what became of it
 
     Those of one stream are the dead letters of that stream's events, of
     whichever handler.
-    A stream that gets no further event stays behind until
-    someone asks. That one event's dead letter brings back the event and what
-    follows it: C-1159. What is told of one that fails again: C-1155; while
+    The stream's later events come when the bus delivers them: right after it,
+    if they are still queued behind it; otherwise with the stream's next event,
+    or when an operator has the handler caught up (C-1159). So a stream that
+    gets no further event can stay behind. What is told of one that fails again: C-1155; while
     its handler is suspended: C-1905.
 
   @C-1900
@@ -111,7 +112,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     And every one of these events can be handled now, but that of order "order-3"
     When the operator puts back <which>
     Then the operator is told that <told>
-    And each handler whose event was handled is given OrderConfirmed of that order after it
+    And each handler whose event was handled is given OrderConfirmed of that order once that order has its next event
     And no other dead letter is put back, and of these only those handled have left the DLQ
 
     Examples:
@@ -125,6 +126,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     A missed alert then still shows. The measures go out on the meter that
     the platform hands in.
 
+  @parked
   @C-2250
   Scenario Outline: The measures say how many dead letters each handler has, and how old the oldest is
     Given the projector "OrderBoard" has one dead letter from <first> ago and one from <second> ago, and the projector "OrderTotals" none

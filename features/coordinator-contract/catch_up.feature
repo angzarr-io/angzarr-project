@@ -139,28 +139,28 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
 
   @BUS-FEED-003
-  Rule: A broker is told an event is done only once the event is handled, a dead letter is saved for its stream, or the handler is suspended there; otherwise it is asked to bring the event again
+  Rule: A broker is told an event is done only once the event is handled; otherwise it is asked to bring the event again
 
-    After "done" the broker forgets the event, so the bus must have it safe:
-    what is behind is found again by the handler's place. A failed event is
-    not left with the broker, which would bring it again and again, past the
-    few tries. One exception: a copy too damaged to say which stream it is
-    of is done, with an alert. Bringing it again would not mend it.
+    That holds for an event that failed, one too damaged to read, one of a
+    suspended handler, and one that waits behind a failed event; of the last,
+    the failed one is tried first when the broker brings it again. So a short
+    outage mends without a further event of the stream. What the broker does
+    past its own limit, such as its DLQ, is the broker's.
 
   @delivery_configurations
   @parked
   @C-1476
-  Scenario Outline: A broker is told that events are done though their handler is not given them now
+  Scenario Outline: A broker is not told that an event is done while its handler may not have it
     Given events reach "OrderSummary" over a broker
     And "OrderSummary" <state>
-    When the order's OrderCreated and OrderConfirmed events are delivered
-    Then the broker is told each of them is done, and delivers neither again
-    And once <mended>, "OrderSummary" is handed both from the store, in sequence order
+    When the order's OrderConfirmed event, recorded after its OrderCreated, is delivered
+    Then the broker is asked to deliver it again
+    And once <mended> and the broker delivers it again, "OrderSummary" is handed OrderCreated and OrderConfirmed, in that order, and the broker is told that OrderConfirmed is done
 
     Examples:
-      | state                                                                                | mended                                              |
-      | answers UNAVAILABLE on an order's OrderCreated event, until its dead letter is saved | it can project them and the dead letter is put back |
-      | is suspended on the order                                                            | the operator resumes it, and the order records another event |
+      | state                                                      | mended                  |
+      | failed on the order's OrderCreated event, and still does   | it can project them     |
+      | is suspended on the order, before its OrderCreated event   | the operator resumes it |
 
   @catch_up @waiting_mark
   @parked
@@ -185,7 +185,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" is handling the event at sequence 4 of order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
     When the broker delivers the event at sequence 5 of it
     Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
-    And it is told so once "OrderSummary" has handled the event at sequence 5, or a dead letter is saved for the order
+    And it is told so once "OrderSummary" has handled the event at sequence 5
 
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before

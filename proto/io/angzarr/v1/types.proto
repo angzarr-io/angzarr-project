@@ -391,8 +391,7 @@ message AlreadyHandled {}
 
 // region handling
 // How a client asks for one command to be treated; only a client's command
-// carries one (ClientProvenance). A produced command's expected sequence is
-// CommandPage.expected_sequence. Never persisted.
+// carries one (ClientProvenance). Never persisted.
 // docs/design/pipeline.md §2 and §5.
 message Handling {
   // The stream's next_sequence the client decided against. Unset: the
@@ -422,18 +421,6 @@ message CommandPage {
   // The workflow correlation; set by the coordinator when absent, the
   // cause's for a produced command. Copied onto every event.
   UUID correlation_id = 5;
-  // A produced command's expected sequence, optional: what its handler set
-  // on the Output, copied by the handler's coordinator. Unset: decided at
-  // the head. Set to 0: the stream is expected to be empty.
-  // Judged as a client's is, by the command's conflict mode; one the
-  // coordinator refuses is answered
-  // ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH in every mode, and comes back
-  // to the handler as TargetMoved. Beside a client's provenance it is
-  // malformed: a client's stays in its Handling. A destination built before
-  // this field ignores it and decides at the head: bring destinations up to
-  // date before a handler that sends to them states one.
-  // docs/design/pipeline.md §5 (decision 14.196).
-  Sequence expected_sequence = 6;
 }
 
 // A client's command: how it asks to be treated.
@@ -537,38 +524,16 @@ message DeadLetterFailure {
   }
 }
 
-// One refusal of a command an event handler sent, or its target having moved
-// past the sequence the command expected, and what caused it: the trigger's
-// book, the command as it was sent, and the answer. What HandleRefusal is
-// handed (docs/design/policies.md §3).
+// One refusal of a command an event handler sent, and what caused it: the
+// trigger's book, the command as it was sent, and the refusal. What
+// HandleRefusal is handed (docs/design/policies.md §3).
 message RefusedCommand {
   // A book of the source stream holding the event that caused the command.
   EventBook trigger = 1;
   // The refused command, as it was sent.
   CommandBook command = 2;
-  // What the destination answered; always set (decision 14.211).
-  oneof answer {
-    // The typed refusal, packed.
-    google.protobuf.Any refusal = 3;
-    // The target is not where the command expected it (decision 14.196).
-    TargetMoved moved = 4;
-  }
-}
-
-// The one status that comes back to the handler that sent the command
-// (decision 14.196): the command expected a sequence, and its target's
-// coordinator refused that sequence, whatever the command's conflict mode:
-// the target is past it, or behind it (a number ahead of the head), or what it
-// recorded since does not commute with the command's events. It says where the target is, not what happened
-// to it: `actual` is no licence to send the command again with that number,
-// which would be deciding on events the handler has not read. The command is
-// never sent again with the same sequence, and never dead-lettered.
-// docs/design/policies.md §3.
-message TargetMoved {
-  // The expected sequence the command carried.
-  Sequence expected = 1;
-  // The target stream's next_sequence when it was refused.
-  Sequence actual = 2;
+  // The typed refusal that the destination answered, packed; always set.
+  google.protobuf.Any refusal = 3;
 }
 // endregion
 

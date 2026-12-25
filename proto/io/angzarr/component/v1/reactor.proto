@@ -34,10 +34,8 @@ service ReactorService {
   // after a DELIVER verdict. docs/design/reactors.md §2 and §4.
   rpc React(ReactorTrigger) returns (ReactorResponse);
 
-  // Run the effect for one refusal of a command the reactor sent, or for
-  // its target having moved past the sequence the command expected. Called
-  // only after a DELIVER verdict. docs/design/reactors.md §5 (decision
-  // 14.196).
+  // Run the effect for one refusal of a command the reactor sent. Called
+  // only after a DELIVER verdict. docs/design/reactors.md §5.
   rpc HandleRefusal(ReactorRefusal) returns (HandleRefusalResponse);
 }
 

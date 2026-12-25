@@ -20,8 +20,7 @@ service PolicyService {
   // docs/design/policies.md §1 and §6.
   rpc React(ReactRequest) returns (ReactResponse);
 
-  // Handle one refusal of the policy's command, or its target having moved
-  // past the sequence the command expected: outputs to any aggregate its
+  // Handle one refusal of the policy's command: outputs to any aggregate its
   // sends lists, a compensation back to the source among them.
   // docs/design/policies.md §3.
   rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
@@ -77,16 +76,6 @@ message Output {
   // command: docs/design/identity-and-streams.md §3.3). Required, and a page of
   // the handed book: anything else is the handler's error.
   io.angzarr.v1.Sequence cause = 4;
-  // Optional, beside a command: the destination stream's next_sequence as
-  // far as the handler has seen, set where it reacts to that same stream's
-  // events, as the sequence of the last event it was handed + 1. Never computed or
-  // guessed. Unset: the command is decided at the head. Set to 0: the
-  // stream is expected to be empty. The coordinator copies it to
-  // CommandPage.expected_sequence. Beside a fact it is malformed output,
-  // the handler's bug. A policy and a reactor alike, and each should set it
-  // where it knows it. docs/design/policies.md §2
-  // (decision 14.196).
-  io.angzarr.v1.Sequence expected_sequence = 5;
 }
 
 

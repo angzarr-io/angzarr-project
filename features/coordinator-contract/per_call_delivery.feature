@@ -61,10 +61,11 @@ Feature: What a handler is told when a stream is deleted or ended
 
   @meta_events
   @C-1464
-  Scenario: A step running when its stream is deleted leaves nothing, and its handler is told
+  Scenario: An answer to an event whose stream is deleted meanwhile is still sent, and its handler is told of the delete
     Given a policy "OrderFulfillment" is reacting to an event of order "order-1" it was handed
     When order "order-1" is deleted before "OrderFulfillment" answers, and it then answers with "ReserveStock"
-    Then "ReserveStock" is never sent, and nothing of the answer is saved
+    # The event did happen; the answer to the delete can undo what it led to.
+    Then "ReserveStock" is sent, and "OrderFulfillment" keeps no position or dead letter of order "order-1"
     And "OrderFulfillment" is handed the delete of order "order-1"
 
   @meta_events @entry

@@ -84,7 +84,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1159
-  Scenario Outline: Whatever has the stream looked at again, the failed event comes first and the later ones follow
+  Scenario Outline: Whatever has the failed event given again, it comes first, and the later ones follow with the stream's next event or a backfill
     Given a projector "OrderSummary" of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And order "order-1" recorded OrderConfirmed after it
     And "OrderSummary"'s business code was fixed
@@ -94,7 +94,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
     Examples:
       | cause                                                      | events                                       |
-      | the dead letter is put back                                | OrderPlaced and OrderConfirmed               |
+      | the dead letter is put back                                | OrderPlaced                                  |
       | the operator asks for "OrderSummary" to be caught up on it | OrderPlaced and OrderConfirmed               |
       | order "order-1" records OrderShipped                       | OrderPlaced, OrderConfirmed and OrderShipped |
 

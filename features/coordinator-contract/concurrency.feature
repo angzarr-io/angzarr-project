@@ -1,7 +1,6 @@
 Feature: Concurrency - a repeated message, and one that others overtook
-  Terms and conflict modes: docs/design/pipeline.md §4 and §5. A handler is
-  told that its command met a sequence error by its refusal callback
-  (policy_refusal.feature).
+  Terms and conflict modes: docs/design/pipeline.md §4 and §5. Only a client's
+  command states an expected sequence.
 
   Background:
     Given order "order-1" holds events:
@@ -37,7 +36,6 @@ Feature: Concurrency - a repeated message, and one that others overtook
       | a client's AddItem command                                         | the stream was ended                        | stating no sequence              |
       | a client's AddItem command                                         | an event of a type that this release does not know was recorded at sequence 4 | stating no sequence |
       | a policy's AddItem command                                         | the stream has moved on to sequence 7       | stating no sequence              |
-      | a reactor's AddItem command, STRICT                                | the stream has moved on to sequence 7       | stating the sequence 3 it stated |
       | a carrier's RecordShipmentDispatch fact, external_id "ship-S1"     | the stream has moved on to sequence 7       | naming the same external_id      |
       | a client's AddItem command for "apple"                             | nothing else happened                       | naming "pear" in place of "apple" |
 
@@ -67,17 +65,18 @@ Feature: Concurrency - a repeated message, and one that others overtook
   @C-1492
   Scenario Outline: A late copy of a refused command is accepted only if it stated no expected sequence
     # A refusal records nothing, so nothing stops a copy delayed on the way
-    # once the target could accept it. A stated number stops that copy; a
-    # command should state one where its handler can.
-    Given wallet "p-1" at sequence 4 refused a reactor "BuyInDesk"'s HoldFunds, sent because of wallet "p-1"'s own FundsDeposited, which <stated>
+    # once the target could accept it. Only a stated sequence stops that copy,
+    # and only a client states one.
+    Given wallet "p-1" at sequence 4 refused <sender>'s HoldFunds, its type declared STRICT, which stated <stated>
     And wallet "p-1" has since recorded a deposit that would cover it
     When a copy of that HoldFunds, delayed on the way, reaches wallet "p-1"
     Then <outcome>
 
     Examples:
-      | stated                                      | outcome                                                           |
-      | expected sequence 4, HoldFunds being STRICT | it is answered that the target has moved, and nothing is recorded |
-      | stated no expected sequence                 | wallet "p-1" decides on it, and records the hold                  |
+      | sender                  | stated               | outcome                                                    |
+      | a client                | expected sequence 4  | it is answered a sequence error, and nothing is recorded   |
+      | a client                | no expected sequence | wallet "p-1" decides on it, and records the hold           |
+      | a reactor "BuyInDesk"   | no expected sequence | wallet "p-1" decides on it, and records the hold           |
 
   @AGG-REPEAT-002
   Rule: A client's command is known by the id that its sender gave it; a fact from outside by that too or, without one, by the fields that its type marks as the parts of its id; without any of these it is refused, and nothing is recorded

@@ -415,9 +415,7 @@ Feature: Component declarations - lint warnings and errors
   @C-1042
   Scenario Outline: A generated event handler has one refusal callback over exactly the answers its commands can bring back
     # Codegen narrows the callback from the sends (decision 14.126), so
-    # matching is exhaustive with no hand-written bug branch. Either
-    # kind may state the sequence it expects, so either may be told that its
-    # target has moved (decision 14.196).
+    # matching is exhaustive with no hand-written bug branch.
     Given an aggregate component "InventoryAggregate" owning aggregate "inventory" with commands "inventory.ReserveStock" and "inventory.ReleaseStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
@@ -431,27 +429,25 @@ Feature: Component declarations - lint warnings and errors
     And the callback answers a list of a choice of exactly its sends types, or a Bug, and cannot decline
 
     Examples:
-      | kind    | choice                                                                    |
-      | policy  | "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved" |
-      | reactor | "inventory.OutOfStock", "inventory.SkuUnknown" and "the target has moved" |
+      | kind    | choice                                           |
+      | policy  | "inventory.OutOfStock" and "inventory.SkuUnknown" |
+      | reactor | "inventory.OutOfStock" and "inventory.SkuUnknown" |
 
   @C-0861
-  Scenario Outline: A sent command that cannot refuse adds no refusal to what the callback takes
-    # An empty refuses means the command cannot refuse (decision 14.95). Its
-    # target may still have moved past the sequence that the handler stated
-    # (decision 14.196).
+  Scenario Outline: A handler whose commands cannot be refused has no refusal callback
+    # An empty refuses means the command cannot refuse (decision 14.95).
     Given an aggregate component "InventoryAggregate" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
     And an aggregate component "OrderAggregate" owning aggregate "order" that takes no fact
     And a <kind> "OrderToInventory" that follows "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
     Then lint reports no error for "OrderToInventory"
-    And "OrderToInventory" is generated with <callback>
+    And "OrderToInventory" is generated without a refusal callback
 
     Examples:
-      | kind    | callback                                                                 |
-      | policy  | one required refusal callback, its choice exactly "the target has moved" |
-      | reactor | one required refusal callback, its choice exactly "the target has moved" |
+      | kind    |
+      | policy  |
+      | reactor |
 
   @C-1044
   Scenario Outline: A generated reaction can return only what the handler sends
@@ -521,9 +517,8 @@ Feature: Component declarations - lint warnings and errors
   @GEN-ANSWER-002
   Rule: A component without a function for each message it is declared to take, for each event that it records, for a refusal of a command it sends, or, in a reactor not declared idempotent, for "is this already done?" does not build, or, in a language not checked before it runs, does not start
 
-    Found any later, the first message finds it. A command that declares no
-    refusal can still come back, because its target has moved past the sequence
-    that it stated, so whoever sends one has the function (C-0861).
+    Found any later, the first message finds it. Who sends only commands
+    that declare no refusal needs no function for one (C-0861).
 
   @C-2141
   Scenario Outline: A component that leaves out a function it needs does not build, or does not start

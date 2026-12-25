@@ -45,7 +45,6 @@ Feature: What a handler sends, and what angzarr adds to it
     Then the commands are sent to aggregate "inventory" root "inv-7" and the fact to aggregate "inventory" root "inv-8", and nothing to any other aggregate
     And the id of each is the reaction id of the OrderPlaced event, "OrderToInventory", the stream it goes to, its type, and its rank among the messages of that type to that stream: 0 and 1 for the commands, 0 for the fact
     And each carries that correlation, and produced provenance naming order "order-1" at sequence 3 as its cause and "OrderToInventory"
-    And neither command carries an expected sequence, "OrderToInventory" having stated none
 
     Examples:
       | cover             |
@@ -106,7 +105,6 @@ Feature: What a handler sends, and what angzarr adds to it
       | a policy "OrderToInventory"                                       | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock  |
       | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that states an expected sequence               | the dead letter naming the fault                                                                           |
       | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that names "OrderSummary" to be waited for     | the dead letter naming the fault                                                                           |
-      | a policy "OrderToInventory"                                       | a RecordStockHoldRequest fact that states an expected sequence             | the dead letter naming the fault                                                                           |
 
   @policy_addressing @scheduler
   @C-2264
