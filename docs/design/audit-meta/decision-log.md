@@ -12255,3 +12255,19 @@ it is handled.** The owner's rulings, 2026-12-25. Amends 14.191, 14.197 and
   §5, `dead-letters.md` §7, `cross-process-delivery.md` §4, `diagnostics.md`, the
   site's error-recovery, DLQ and broker pages. No wire change. Scenarios C-1159,
   C-1464, C-1476, C-1511 and C-1900 changed.
+
+**14.222 A reactor's kept state is not built yet, and its generated code speaks of
+a verdict.** The owner's rulings, 2026-12-25. Amends 14.181 and 14.190.
+- A reactor that names a kept state is refused, when its code is generated and
+  when it is registered, until an application needs one: a reactor that must
+  remember something that neither its events nor the outside can tell it. A
+  projector's kept state is not touched. A mark that an act was begun does not
+  belong there: a kept state is saved after the act, so it cannot tell. Such a
+  mark is an aggregate's event.
+- The generated interface has, for each event that the reactor follows, one
+  function for the verdict and one for the act, and answers `Deliver`, or `Skip`
+  with the messages still owed: the wire's own words.
+- Consequences in the spec: `reactors.md` §6; the scenarios and rows of a
+  reactor's entry are marked @parked (C-0716, C-0979, C-1291, C-1410, C-1411,
+  C-1413, C-1439, C-1441, C-1462, C-1463, C-1802, C-1803). C-1456, C-1466 and
+  C-1210 speak of a projector's.

@@ -71,11 +71,11 @@ Feature: What a handler is told when a stream is deleted or ended
   @meta_events @entry
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
-    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry and a dead letter, and an entry for order "order-2"
-    And angzarr has suspended "ShipmentBooker"
+    Given a projector "OrderSummary", run <where>, whose coordinator holds, for order "order-1", an entry and a dead letter, and an entry for order "order-2"
+    And angzarr has suspended "OrderSummary"
     When order "order-1" is deleted <reached>
     Then neither of the two for order "order-1" remains, and the entry for order "order-2" is as it was
-    And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed and an operator asks for it to be caught up
+    And "OrderSummary" is handed the delete, with no entry, only once it is resumed and an operator asks for it to be caught up
 
     Examples:
       | where                                | reached                     |

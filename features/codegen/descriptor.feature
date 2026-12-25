@@ -95,6 +95,11 @@ Feature: The generated component descriptor
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
       | a projector       | projector-order-view | that follows "order.OrderPlaced" | projector       | input_aggregates "order", and nothing else |
+      | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent and its sends listing "order.RecordBooking" | reactor | input_aggregates "order", sends "order.RecordBooking" and idempotent, and nothing else |
+
+    @parked
+    Examples:
+      | kind              | name                 | names                                          | arm             | carries                          |
       | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
 
   @descriptor

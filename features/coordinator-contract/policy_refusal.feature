@@ -31,10 +31,15 @@ Feature: A refused command comes back to the handler that sent it
     And neither HoldFunds command is sent again or dead-lettered
 
     Examples:
-      | handler                      | answer                                                                 | recorded                                                                                                                                           |
-      | the policy "BuyInToWallet"   | the RecordHoldDecline fact for the trigger's root                      | "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline                                                                     |
-      | the policy "BuyInToWallet"   | the "wallet" fact ReleaseHold for wallet "p-1"                         | wallet "p-1" records ReleaseHold, delivery APPLIED, not taken for a repeat of the refused HoldFunds                                                  |
-      | the reactor "BuyInDesk"      | a FreeSeat command for "table" "t-1", and a new entry                                   | "table" "t-1" handles FreeSeat, and its entry for the stream is replaced                                                                                                                     |
+      | handler                    | answer                                            | recorded                                                                                            |
+      | the policy "BuyInToWallet" | the RecordHoldDecline fact for the trigger's root | "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline                      |
+      | the policy "BuyInToWallet" | the "wallet" fact ReleaseHold for wallet "p-1"    | wallet "p-1" records ReleaseHold, delivery APPLIED, not taken for a repeat of the refused HoldFunds |
+      | the reactor "BuyInDesk"    | a FreeSeat command for "table" "t-1"              | "table" "t-1" handles FreeSeat                                                                      |
+
+    @parked
+    Examples:
+      | handler                 | answer                                                | recorded                                                                 |
+      | the reactor "BuyInDesk" | a FreeSeat command for "table" "t-1", and a new entry | "table" "t-1" handles FreeSeat, and its entry for the stream is replaced |
 
   @policy_refusal
   @C-2252
