@@ -1,6 +1,6 @@
 Feature: The dead letter queue - what a handler failed on, until it is handled
-  A dead letter is an event that a handler failed on, or a delete that it
-  sent and that could not be done. The dead letter queue (DLQ) belongs to the
+  A dead letter is an event that a handler failed on, or whose messages could
+  not all be taken, a delete among them. The dead letter queue (DLQ) belongs to the
   bus: angzarr's own lists it and puts dead letters back, and a broker's is
   managed by the broker's tools. A client's command or fact is never on it
   (AGG-FAIL-001). See docs/design/dead-letters.md.
@@ -8,7 +8,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   Background:
     Given a runtime whose DLQ holds these dead letters:
       | id | handler                       | holds                                    | latest reason                          |
-      | 7  | the policy "OrderToInventory" | its delete of "inventory" "inv-7"        | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
+      | 7  | the policy "OrderToInventory" | the OrderPlaced event of order "order-3" | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
       | 8  | the projector "OrderSummary"  | the OrderPlaced event of order "order-1" | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @C-1030
@@ -55,7 +55,8 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     Examples:
       | failure                                                            | what                                                               |
       | failed on the OrderPlaced event at sequence 4 of order "order-1"   | that event as it was recorded, with order "order-1" and sequence 4 |
-      | sent a delete of "inventory" "inv-8", which its build could not do | that delete, naming "inventory" "inv-8"                            |
+      | failed on the delete of order "order-2", at sequence 3             | that delete as it was recorded, with order "order-2" and sequence 3 |
+      | sent, for the OrderCancelled event at sequence 5 of order "order-1", a delete of "inventory" "inv-8", whose process cannot delete | that OrderCancelled event, with order "order-1" and sequence 5 |
 
   @C-0673
   Scenario: A dead letter gives the logic's own code and args as the reason, never rendered text
@@ -94,7 +95,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, in order with all else that it missed on that stream, and the operator is told what became of it
 
     Those of one stream are the dead letters of that stream's events, of
-    whichever handler, and the deletes that a handler sent because of them.
+    whichever handler.
     A stream that gets no further event stays behind until
     someone asks. That one event's dead letter brings back the event and what
     follows it: C-1159. What is told of one that fails again: C-1155; while

@@ -26,7 +26,6 @@ Feature: Deleting a stream - what goes, what stays, and which build can
       | every handler has handled its events                                                                         | nothing                                          |
       | the projector "OrderSummary" is behind on it                                                                 | "OrderSummary", and by how many events           |
       | the projector "OrderSummary" failed on an event of it                                                        | "OrderSummary", behind, and the dead letter      |
-      | the policy "CustomerClosure" answered an event of it with a delete of customer "cust-1" that is not yet sent | the unsent delete, with the event that led to it |
 
   # C-1330 (a refusal recorded after a delete) is retired: a message the
   # deleted stream's events caused is erased or already answered for, and a
@@ -39,12 +38,11 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   # 14.174). Their ids are never reused.
 
   @STORE-DELETE-001
-  Rule: Deleting removes a stream in one write that waits for nothing: events with their sensitive values, snapshots, dead letters and unsent deletes, those it caused for other streams and those sent to it, and what handlers kept for it in that store; only a mark that it was deleted, each handler's position and suspensions, and which handlers have still to be told, stay
+  Rule: Deleting removes a stream in one write that waits for nothing: events with their sensitive values, snapshots, dead letters, and what handlers kept for it in that store; only a mark that it was deleted, each handler's position and suspensions, and which handlers have still to be told, stay
 
-    One handler that is away would otherwise hold the delete up for ever. A
-    message that goes this way never arrives. What handlers kept, and that a
-    suspension stays: C-1466. That a handler that was behind is found behind:
-    C-0772.
+    One handler that is away would otherwise hold the delete up for ever.
+    What handlers kept, and that a suspension stays: C-1466. How a handler
+    that was away is told: C-0772.
 
   @C-0880
   Scenario: Of a deleted stream only a mark is left
@@ -74,29 +72,20 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     When order "order-1" is deleted
     Then the dead letter is gone, and "OrderSummary" is handed the delete of order "order-1" and none of its events
 
-  @C-1442
-  Scenario Outline: A delete also takes away the deletes that the stream's events caused and that are not yet done
-    Given a policy "CustomerClosure" answered an event of order "order-1" with a delete of customer "cust-1" in the same store, which <state>
-    When order "order-1" is deleted
-    Then customer "cust-1" is never sent that delete and keeps its events, and no dead letter of it is kept
-
-    Examples:
-      | state                                                           |
-      | is saved but not yet sent                                       |
-      | the process that holds the customer refused, with a dead letter |
+  # C-1442 (deletes that the stream's events caused and that are not yet sent)
+  # is retired: a handler's delete is sent directly, and never saved first.
 
   @C-1443
-  Scenario Outline: The deletes that a deleted stream caused, and those addressed to it, go with it
-    Given the store that holds order "order-1" keeps <kept> of a delete of <target> that an event of <source> led to
+  Scenario Outline: Only the dead letters of the deleted stream's own events go with it
+    Given a dead letter of the policy "CustomerClosure" holds an event of <source>, whose answer, a delete of <target>, could not be done
     When order "order-1" is deleted
-    Then what was kept <outcome>
+    Then the dead letter <outcome>
 
     Examples:
-      | kept               | source            | target            | outcome      |
-      | the dead letter    | order "order-1"   | customer "cust-2" | is gone      |
-      | the dead letter    | customer "cust-1" | order "order-1"   | is gone      |
-      | the unsent message | customer "cust-1" | order "order-1"   | is gone      |
-      | the dead letter    | customer "cust-1" | customer "cust-2" | is as it was |
+      | source            | target            | outcome                                                                              |
+      | order "order-1"   | customer "cust-2" | is gone, and customer "cust-2" keeps its events                                      |
+      | customer "cust-1" | order "order-1"   | is as it was, and once it is put back the event counts as handled                    |
+      | customer "cust-1" | customer "cust-2" | is as it was                                                                         |
 
   @STORE-DELETE-002
   Rule: Once a delete is saved, no new reader can find what it removed; a store kept in a file also overwrites the bytes, at the latest when it is closed, and on a database server that is its operator's task; copies made before, such as backups, exports and what a broker keeps, still hold them

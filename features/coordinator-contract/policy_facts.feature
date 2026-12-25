@@ -10,14 +10,17 @@ Feature: When an event counts as handled, for the messages a policy answers
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
 
   @BUS-ORDER-003
-  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or its target's stream is over; only a delete counts once it is saved for sending
+  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or its target's stream is over
 
-    Otherwise a later event's message could arrive before an earlier one's. A
+    Otherwise a later event's message could arrive before an earlier one's. The
+    messages of one answer have no order among them: each is sent, whatever
+    becomes of the others, and only one that failed is sent again. Only a
+    delete goes last (HANDLER-DELETE-002). What depends on something having
+    happened follows the event that records it. A
     stream that was deleted or ended can never accept, so its answer is final:
     a command to it raises an alert, a fact to it is only logged, and the
     event counts as handled. So nothing is left that could still be handled,
-    and nothing goes on the DLQ. A delete goes last and waits for nothing, so once
-    it is saved, no crash loses it (HANDLER-DELETE-002).
+    and nothing goes on the DLQ.
 
   @policy_facts @order
   @C-1494
@@ -26,6 +29,21 @@ Feature: When an event counts as handled, for the messages a policy answers
     And "inventory" "inv-7" cannot be reached when order "order-1" records OrderPlaced and then OrderConfirmed
     When "inventory" "inv-7" can be reached again, and order "order-1" records OrderShipped
     Then "inventory" "inv-7" records the facts that OrderPlaced, OrderConfirmed and OrderShipped caused, in that order, once each
+
+  @policy_facts
+  @C-2289
+  Scenario Outline: A message that fails holds back no other message of the same answer
+    Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a RecordStockHoldRequest fact for "inventory" "inv-7" and one for "inventory" "inv-8"
+    And "inventory" "<away>" cannot be reached
+    When order "order-1" records OrderPlaced
+    Then "inventory" "<other>" records its fact, only the one for "<away>" is tried again, and a dead letter holds the OrderPlaced event
+    When "<away>" can be reached, and the dead letter is put back
+    Then "inventory" "<away>" records its fact, "<other>" records nothing more, and the policy's position passes the OrderPlaced event
+
+    Examples:
+      | away  | other |
+      | inv-7 | inv-8 |
+      | inv-8 | inv-7 |
 
   @handler_failure
   @C-1487
@@ -56,18 +74,18 @@ Feature: When an event counts as handled, for the messages a policy answers
 
   @policy_facts
   @C-1726
-  Scenario: A saved delete holds up no later event
+  Scenario: A delete that cannot be done holds its event back, as any message does
     Given the application is a delete build
     And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
     When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then "OrderToInventory" is handed OrderConfirmed, and "inventory" "inv-7" keeps its events
-    And one dead letter holds the delete, and once "inventory" can be reached and the dead letter is put back, "inventory" "inv-7" is deleted and the dead letter has left the DLQ
+    Then one dead letter holds the OrderPlaced event, "inventory" "inv-7" keeps its events, and "OrderToInventory" is not handed OrderConfirmed
+    And once "inventory" can be reached and the dead letter is put back, "inventory" "inv-7" is deleted, "OrderToInventory" is handed OrderConfirmed, and the dead letter has left the DLQ
 
   @policy_facts @taken
   @C-1495
   Scenario Outline: A handler asked again after a crash has nothing recorded twice, though a corrected one may answer otherwise
     Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers an OrderPlaced event with two RecordStockHoldRequest facts, for "inventory" "inv-7" and "inv-8"
-    And "inventory" "inv-7" recorded the first, and the policy's coordinator crashed before sending the second
+    And "inventory" "inv-7" recorded its fact, and the policy's coordinator crashed before the one for "inv-8" was sent
     When the policy, started again, is handed the OrderPlaced event again and answers it with <answer>
     Then <records>
     And the policy's position passes the OrderPlaced event

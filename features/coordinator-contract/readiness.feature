@@ -6,8 +6,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
   what is suspended and whether the connection its events come over is down.
   None of these makes its process "not ready": one handler's trouble never
   stops the commands of the others. That a handler is behind is not reported:
-  only a comparison with the store finds it, so an operator asks for it
-  (catch_up.feature). See docs/design/bus-interface.md §2.3 and
+  an operator has it caught up instead (catch_up.feature). See docs/design/bus-interface.md §2.3 and
   docs/design/readiness-admin.md.
 
   @MANAGE-SEE-001
@@ -36,6 +35,13 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | policy "OrderToInventory" from "order" to "inventory" | it failed on the refusal of a command it sent                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
       | policy "OrderToInventory" from "order" to "inventory" | the target of its command stayed away for the few tries                      | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
       | policy "OrderToInventory" from "order" to "inventory" | the target of its command failed on it for good                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+
+  @readiness
+  @C-2290
+  Scenario: An operator sees since when a handler has been suspended
+    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended, all of it, at 10:00
+    When an operator asks at 11:00 how "OrderSummary" stands
+    Then it reports one suspension, of the whole handler, since 10:00
 
   @readiness
   @parked
@@ -76,16 +82,15 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
   @readiness
   @C-1501
   Scenario Outline: However often an operator looks, everything stays as it was
-    Given a projector "OrderSummary" of aggregate "order" that angzarr has suspended, with a dead letter for each order that it failed on, and that is behind on one more order without a dead letter
+    Given a projector "OrderSummary" of aggregate "order" that angzarr has suspended, with a dead letter for each order that it failed on
     When an operator asks many times <look>
     Then every answer is the same
-    And "OrderSummary" is handed no event, its dead letters are unchanged, the suspension stands, and it is still behind on that one more order
+    And "OrderSummary" is handed no event, its dead letters are unchanged, and the suspension stands
 
     Examples:
-      | look                                      |
-      | for the dead letters of "OrderSummary"    |
-      | how "OrderSummary" stands                 |
-      | on which streams "OrderSummary" is behind |
+      | look                                   |
+      | for the dead letters of "OrderSummary" |
+      | how "OrderSummary" stands              |
 
   @BUS-RUN-003
   Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, whatever the cause

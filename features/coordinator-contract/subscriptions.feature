@@ -193,8 +193,6 @@ Feature: Subscriptions - what commits from the moment a subscription is open
   @list_streams
   @C-1220
   Scenario: The listing gives each stream's last sequence, that of an ended one too, and leaves out a deleted one
-    # It is what a coordinator compares with its handlers' positions to say
-    # which streams are behind (decision 14.166).
     Given order "order-2" has events at sequences 0 and 1, and was then ended
     And order "order-3" was deleted
     When a client calls ListStreams for aggregate "order"

@@ -560,18 +560,22 @@ Feature: Component declarations - lint warnings and errors
       | a reactor "ShipmentBooker" that is declared idempotent                     | whether its act was already done |
 
   @GEN-ANSWER-003
-  Rule: An unwritten answer to a delete or an end is passed over
+  Rule: An unwritten answer to a delete or an end fails as unimplemented, and leaves a dead letter until it is written
 
-    Most handlers have nothing to do then. What a handler that did write one is
-    given: HANDLER-DELETE-001 and HANDLER-END-001.
+    Passed over in silence, a handler would keep what was deleted, and nobody
+    would know. A handler that has nothing to do says so in one line. What
+    a handler that did write one is given: HANDLER-DELETE-001 and
+    HANDLER-END-001.
 
   @C-2144
-  Scenario Outline: A handler whose author wrote nothing for a delete or an end goes on
-    Given <handler> of aggregate "order", whose author wrote no function for a stream's <over>
+  Scenario Outline: A handler whose author wrote nothing for a delete or an end fails on it until it is written
+    Given <handler> of aggregate "order", whose author wrote nothing for a stream's <over>
     And it has handled every event of order "order-1"
     When order "order-1" is <so>
-    Then nothing is dead-lettered, no alert is raised, and nothing is sent or projected for it
+    Then it fails UNIMPLEMENTED, once, a dead letter holds the <over>, and an alert is raised
     And it is handed the next event that order "order-2" records
+    When its author has written the answer, and the dead letter is put back
+    Then the <over> counts as handled, and the dead letter has left the DLQ
 
     Examples:
       | handler                       | over   | so      |

@@ -162,6 +162,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     Examples:
       | kind      | does                                                       | result                                                 |
       | policy    | sends ReserveStock to "inventory", which cannot be reached | the ReserveStock command, as decided                   |
+      | policy    | sends the order a ShipOrder command, which it refuses with NotPaid | the ShipOrder command, and the refusal NotPaid in place of recorded events |
       | policy    | sends nothing                                              | an empty result                                        |
       | reactor   | books a shipment and sends the order a ShipmentBooked fact | that it acted, and the fact with the event it recorded |
       | reactor   | finds the shipment already booked                          | that it was already done, and no message               |

@@ -128,7 +128,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     exception that nobody caught is a crash. A call that hangs in the
     application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
     is a permanent failure. If the logic ends the whole process, no dead letter
-    can be saved, and the next start brings the event again: C-1715.
+    can be saved, and the stream's next event brings the event again: C-1715.
     A target stream that is over gives an answer, not a failure:
     BUS-ORDER-003.
 
@@ -181,12 +181,12 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1715
-  Scenario: An event whose logic ends the whole process is met again at every start, until a corrected release
+  Scenario: An event whose logic ends the whole process is met again whenever its stream is looked at, until a corrected release
     Given a projector "OrderSummary" of aggregate "order", in the application's own process, whose logic ends that process at the OrderPlaced event of order "order-1"
-    When order "order-1" records OrderPlaced, and the application is started again each time it ends
-    Then each start hands "OrderSummary" that event, with no later event needed, and no dead letter is written
-    When a corrected release is started
-    Then "OrderSummary" projects OrderPlaced, once
+    When order "order-1" records OrderPlaced, the application is started again, and the order records OrderConfirmed
+    Then "OrderSummary" is handed OrderPlaced each time, and no dead letter is written
+    When a corrected release is started, and the order records OrderShipped
+    Then "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, each once
 
   @handler_failure
   @C-1538
@@ -265,6 +265,15 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     BUS-STUCK-002. A store that cannot be written: STORE-FAIL-001.
 
   @readiness
+  @C-2288
+  Scenario: While the store is away, no event has failed
+    Given a projector "OrderSummary" of aggregate "order", which has yet to handle an event of each of three orders
+    And the store, which was there when the application started, does not answer
+    When "OrderSummary" is due to be given these events
+    Then it is handed none of them, no dead letter is written, and an alert is raised at each try that fails, once the few quick ones are spent
+    And once the store is back, "OrderSummary" projects all three, with no later event needed
+
+  @readiness
   @parked
   @C-1540
   Scenario Outline: While what every event needs is away, no event has failed
@@ -291,11 +300,11 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @parked
   @C-1506
-  Scenario: Events that a broker cannot be sent leave no dead letter, and are sent in order when it is back, through an orderly stop
+  Scenario: Events that a broker cannot be sent leave no dead letter, and are sent in order when it is back
     Given a runtime that publishes its events to a broker, which is away
     When an order records three events
     Then an alert is raised at every try to connect that fails, once the few quick ones are spent, and no dead letter is written
-    When the runtime is stopped in order and started, and the broker comes back
+    When the broker comes back
     Then the broker is sent the order's three events, once each, in sequence order
 
   @BUS-STUCK-005
@@ -389,15 +398,15 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1718
-  Scenario Outline: Only a resume ends it, and the streams that failed are tried first
-    # Proposed: the number is looked at again only when those were tried.
-    Given a projector "OrderSummary" of aggregate "order", suspended because it failed INTERNAL on the OrderPlaced events of 128 orders
-    And order "order-900" recorded OrderPlaced meanwhile
+  Scenario Outline: Only a resume ends it, and a handler that goes on failing is suspended again
+    # Proposed: the number is looked at again only when an event fails.
+    Given a projector "OrderSummary" of aggregate "order", suspended because it failed INTERNAL on the OrderPlaced events of 128 orders, "order-1" among them
     And <release>
-    When an operator resumes "OrderSummary"
-    Then it is handed the 128 failed events first, and <outcome>
+    When an operator resumes "OrderSummary", and order "order-1" records OrderConfirmed
+    Then it is handed the OrderPlaced event of "order-1" first, and <outcome>
+    And it is handed nothing of the other 127
 
     Examples:
-      | release                                   | outcome                                                                                     |
-      | a corrected release runs                  | projects each, the dead letters have left the DLQ, and it then projects that of "order-900" |
-      | the release that fails on them still runs | is suspended again, with an alert, each dead letter counting one failure more               |
+      | release                                   | outcome                                                                                    |
+      | a corrected release runs                  | projects it and then OrderConfirmed, and that dead letter has left the DLQ                  |
+      | the release that fails on them still runs | is suspended again, with an alert, that dead letter counting one failure more               |

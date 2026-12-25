@@ -76,10 +76,10 @@ Feature: Handler suspension - what holds a handler back until an operator resume
       | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
   @MANAGE-RESUME-001
-  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on each stream, in order
+  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on a stream, in order, when that stream next has an event or an operator asks for it
 
-    angzarr cannot know whether the cause is gone. When it suspends a
-    handler, and that the streams that failed come first after the resume:
+    angzarr cannot know whether the cause is gone. A resume searches for
+    nothing, as a start does (BUS-RUN-001). When it suspends a handler:
     BUS-STUCK-006.
 
   @handler_suspension
@@ -99,14 +99,28 @@ Feature: Handler suspension - what holds a handler back until an operator resume
 
   @handler_suspension
   @C-1906
-  Scenario: One resume frees the whole handler, and it takes up each stream where it stopped
+  Scenario Outline: One resume frees the whole handler, and it takes up a stream where it stopped
     Given a projector "OrderSummary" of aggregates "order" and "payment", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1" and had handled the PaymentTaken event of payment "pay-1"
     And order "order-1" then recorded OrderConfirmed, and payment "pay-1" PaymentSettled
     And a corrected release of "OrderSummary" runs
-    When an operator resumes "OrderSummary"
-    Then it projects OrderPlaced and OrderConfirmed of order "order-1", in that order, each once
-    And it projects PaymentSettled of payment "pay-1" once
-    And no later event was needed
+    When an operator resumes "OrderSummary", and then <what happens>
+    Then it is handed <events>, in that order, each once, and nothing else
+
+    Examples:
+      | what happens                                                  | events                                                          |
+      | order "order-1" records OrderShipped                          | OrderPlaced, OrderConfirmed and OrderShipped of order "order-1" |
+      | the operator puts back the dead letter of order "order-1"     | OrderPlaced and OrderConfirmed of order "order-1"               |
+      | the operator asks for it to be caught up on payment "pay-1"   | PaymentSettled of payment "pay-1"                               |
+
+  @handler_suspension
+  @C-2287
+  Scenario: A resume leaves a quiet stream alone
+    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1"
+    And order "order-2" recorded OrderPlaced while it was suspended
+    And a corrected release of "OrderSummary" runs
+    When an operator resumes "OrderSummary", and neither order records an event
+    Then "OrderSummary" is not suspended, and is handed nothing
+    And the dead letter of order "order-1" is as it was
 
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited, in order; a caller waiting for it is told at once
@@ -117,12 +131,12 @@ Feature: Handler suspension - what holds a handler back until an operator resume
   @handler_suspension
   @parked
   @C-1178
-  Scenario Outline: Events from before and during a suspension wait, and run in order after its resume
+  Scenario Outline: Events from before and during a suspension wait, and run in order after its resume, at the next event
     Given a projector "OrderSummary" of aggregate "order"
     And order "order-1" recorded OrderPlaced and OrderConfirmed, <where they stand>
     When an operator suspends "OrderSummary" at <scope>, order "order-1" records OrderShipped, and the runtime is restarted
     Then "OrderSummary" is handed none of the three events while the suspension holds
-    And after an operator resumes that suspension, "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, with no later event needed
+    And after an operator resumes that suspension, and order "order-1" records OrderDelivered, "OrderSummary" projects OrderPlaced, OrderConfirmed, OrderShipped and OrderDelivered, in that order
 
     Examples:
       | where they stand                                                                                      | scope             |

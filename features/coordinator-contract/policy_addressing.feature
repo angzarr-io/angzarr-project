@@ -14,7 +14,7 @@ Feature: What a handler sends, and what angzarr adds to it
     Business logic knows whom it means; how a message gets there must not
     differ from one handler to the next. angzarr also measures how deep a
     chain of reactions has become, and stops none. When a message is sent
-    again, and in what order, is the bus's.
+    again is the bus's.
 
   @policy_addressing
   @C-0656
@@ -125,7 +125,7 @@ Feature: What a handler sends, and what angzarr adds to it
   @policy_facts
   @C-1167
   Scenario Outline: A message its target rejects as the sender's own fault is not sent again
-    Given a policy "OrderToInventory" whose business code answers OrderPlaced with a ReserveStock command for "inventory" "inv-8" and then <message> for "inventory" "inv-7"
+    Given a policy "OrderToInventory" whose business code answers OrderPlaced with a ReserveStock command for "inventory" "inv-8" and <message> for "inventory" "inv-7"
     And "inventory" "inv-8" takes its command, and the other message is answered <rejection>
     When order "order-1" records OrderPlaced
     Then that message is not sent again, nothing is recorded in "inventory" "inv-7", and the refusal callback of "OrderToInventory" is not called
@@ -142,16 +142,18 @@ Feature: What a handler sends, and what angzarr adds to it
       | RecordStockHoldRequest, a fact there, sent as a command | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE                     |
 
   @HANDLER-DELETE-002
-  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is saved and taken; a build that cannot delete does not send it, and logs that
+  Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is taken; a build that cannot delete does not send it, and logs that
 
     A delete of the stream it answers would otherwise take the rest of that
-    answer with it.
+    answer with it. It is sent directly, as every message is, and nothing is
+    saved before. The event counts as handled once the delete is answered too:
+    BUS-ORDER-003.
 
   @purge_meta_event
   @C-1437
-  Scenario Outline: A handler's delete is sent when everything else of its answer is saved and taken
+  Scenario Outline: A handler's delete is sent last, whatever stream it names
     Given the application is a delete build
-    And <handler>, which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of <target> and then <also>
+    And <handler>, which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of <target> and <also>
     When customer "cust-1" records "ContractExpired"
     Then <outcome>
 
@@ -159,7 +161,8 @@ Feature: What a handler sends, and what angzarr adds to it
       | handler                    | target             | also                                 | outcome                                                                                                                                                                      |
       | a reactor "CustomerCloser" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete     |
       | a policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete    |
-      | a policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and, though "CustomerClosure" crashes before the delete is sent, once it is started again order "order-1" is deleted, and no other stream is |
+      | a policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is |
+      | a policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again and the customer records another event, order "order-1" is deleted, and "billing" has handled CloseAccount once |
 
   @purge_meta_event
   @C-1724
@@ -182,13 +185,13 @@ Feature: What a handler sends, and what angzarr adds to it
   @purge_meta_event
   @C-1713
   Scenario Outline: A handler is not told what became of the delete it sent
-    Given a policy "CustomerClosure" answered a customer's "ContractExpired" with a delete of order "order-1", and <state>
-    When the delete reaches order "order-1"
+    Given a policy "CustomerClosure" answers a customer's "ContractExpired" with a delete of order "order-1", and <state>
+    When customer "cust-1" records "ContractExpired"
     Then <outcome>
-    And the business code of "CustomerClosure" is not called about it, and its position is past "ContractExpired"
+    And the business code of "CustomerClosure" is not called about the delete
 
     Examples:
       | state                                          | outcome                                                                              |
-      | there is no such order                         | nothing is dead-lettered                                                             |
-      | the order was deleted before                   | nothing is dead-lettered                                                             |
-      | the process that holds the order cannot delete | one dead letter holds the delete, an alert is raised, and the order keeps its events |
+      | there is no such order                         | the event counts as handled, and nothing is dead-lettered |
+      | the order was deleted before                   | the event counts as handled, and nothing is dead-lettered |
+      | the process that holds the order cannot delete | one dead letter holds the "ContractExpired" event, an alert is raised, and the order keeps its events |

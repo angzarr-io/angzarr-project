@@ -62,6 +62,21 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | a ReserveStock command with an empty sku to the stream that "SKU-42" names                      | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type ReserveStock and key ""            |
       | a RecordStockCount fact for one bin to the stream of another                                    | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type RecordStockCount and the bin sent  |
 
+  @C-2291
+  Scenario Outline: A message that names an edition is refused, since no edition is known
+    # Editions are planned; until they are built, none exists.
+    Given order "order-1" holds events
+    When a client sends <message> whose stream is order "order-1" in the edition "what-if"
+    Then the call fails INVALID_ARGUMENT, naming the edition field, and saying that the edition is unknown
+    And nothing is recorded, and no event is answered
+
+    Examples:
+      | message                        |
+      | an AddItem command             |
+      | a RecordShipmentDispatch fact  |
+      | a query for events             |
+      | a subscription                 |
+
   @C-0682
   Scenario Outline: A message of a type the aggregate does not take is answered as its sender's mistake
     Given the "order" upcaster turns AddLine into AddLineItem, which "order" does not take
@@ -123,7 +138,7 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | trouble                                           | message                       | error                                                                       |
       | the business process of "order" cannot be reached | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                  |
       | the business process of "order" cannot be reached | a RecordShipmentDispatch fact | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE                  |
-      | the upcaster of "order" cannot be reached         | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming "order" |
+      | the upcaster of "order" cannot be reached         | an AddItem command            | UNAVAILABLE with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, naming component "order" |
 
   @C-1714
   Scenario Outline: A crash is alerted each time, though sending the same again may help

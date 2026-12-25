@@ -22,19 +22,19 @@ Feature: A refused command comes back to the handler that sent it
   @policy_refusal
   @C-0979
   Scenario Outline: A refusal comes back whole to the handler that sent the command, and its answer is sent as new messages
-    Given <handler> answers BuyInStarted with a HoldFunds command of 100 for wallet "p-1" and then one of 500
+    Given <handler> answers BuyInStarted with a HoldFunds command of 100 for wallet "p-2" and one of 500 for wallet "p-1"
     And its refusal callback answers InsufficientFunds with <answer>
-    And wallet "p-1" has 220 available
+    And each of the two wallets has 220 available
     When "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records BuyInStarted under correlation "0192a6b0-0000-7000-8000-000000000021"
-    Then wallet "p-1" records the hold of 100 and nothing of the 500
-    And <handler>'s refusal callback is called once, with the BuyInStarted event, the HoldFunds command of 500 as it was sent, and an InsufficientFunds with available 120 and requested 500, and no text
+    Then wallet "p-2" records the hold of 100, and wallet "p-1" nothing of the 500
+    And <handler>'s refusal callback is called once, with the BuyInStarted event, the HoldFunds command of 500 as it was sent, and an InsufficientFunds with available 220 and requested 500, and no text
     And <recorded> once, its provenance produced, naming the BuyInStarted event and <handler>, under that correlation, and no other stream records anything because of the refusal
     And neither HoldFunds command is sent again or dead-lettered
 
     Examples:
       | handler                      | answer                                                                 | recorded                                                                                                                                           |
       | the policy "BuyInToWallet"   | the RecordHoldDecline fact for the trigger's root                      | "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline                                                                     |
-      | the policy "BuyInToWallet"   | the "wallet" fact ReleaseHold for wallet "p-1"                         | wallet "p-1" records ReleaseHold, delivery APPLIED, not taken for a repeat of the first HoldFunds                                                  |
+      | the policy "BuyInToWallet"   | the "wallet" fact ReleaseHold for wallet "p-1"                         | wallet "p-1" records ReleaseHold, delivery APPLIED, not taken for a repeat of the refused HoldFunds                                                  |
       | the reactor "BuyInDesk"      | a FreeSeat command for "table" "t-1", and a new entry                                   | "table" "t-1" handles FreeSeat, and its entry for the stream is replaced                                                                                                                     |
 
   @policy_refusal
@@ -42,7 +42,7 @@ Feature: A refused command comes back to the handler that sent it
   Scenario: After a crash a refusal is told again, and its answer is still recorded once
     Given a policy "BuyInToWallet" that answers BuyInStarted with a HoldFunds command, which wallet "p-1" refuses with InsufficientFunds
     And its refusal callback answered with the RecordHoldDecline fact for the buy-in, which recorded it, and the coordinator crashed before the BuyInStarted event was saved as handled
-    When the coordinator starts again
+    When the coordinator starts again, and the buy-in records another event
     Then HoldFunds is sent again under the same id and refused again, and the refusal callback is called again
     And the buy-in holds one RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
 
@@ -63,7 +63,8 @@ Feature: A refused command comes back to the handler that sent it
   @policy_refusal @expected_sequence
   @C-1489
   Scenario Outline: A command that expected a sequence its target has moved past comes back to the handler that sent it
-    # A handler knows a number for the stream whose event it reacts to.
+    # A handler knows a number for the stream whose event it reacts to. There
+    # is no limit to how often it may answer a moved target with a new command.
     Given wallet "p-1" records FundsDeposited at sequence 3, and <handler> answers it with a HoldFunds for wallet "p-1", expecting it to be at sequence 4
     And wallet "p-1"'s HoldFunds takes a stale expected sequence as a mismatch
     And wallet "p-1" is at sequence 6 by then, and <meanwhile>
@@ -76,7 +77,7 @@ Feature: A refused command comes back to the handler that sent it
       | handler                  | meanwhile                                                  | outcome                                                                                                                                                                                                                                                                                                               |
       | a policy "HoldOnDeposit" | records nothing more                                       | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                                               |
       | a reactor "BuyInDesk"    | records nothing more                                       | it is told that once, and what the callback answers is sent as an answer to any refusal                                                                                                                                                                                                                               |
-      | a reactor "BuyInDesk"    | records another event before each new HoldFunds reaches it | it is told so of each new HoldFunds, at most as often as the race re-run cap allows, and then one dead letter holds the FundsDeposited event and an alert is raised; and once wallet "p-1" is quiet and the dead letter is put back, "BuyInDesk" is handed that event again and wallet "p-1" decides on its HoldFunds |
+      | a reactor "BuyInDesk"    | records another event before each of the first 200 HoldFunds reaches it | it is told so of each of the 200, and answers each with a new HoldFunds, which is sent; wallet "p-1" then decides on the next one, and no dead letter was written |
 
   @policy_refusal
   @C-1521
@@ -87,10 +88,10 @@ Feature: A refused command comes back to the handler that sent it
     And the "inventory" aggregate refuses ReserveStock with StockShort, and <handler>'s refusal callback <failure>
     When order "order-1" records OrderPlaced
     Then the OrderPlaced event is dead-lettered for <handler>, and an alert is raised
-    And NotifyWarehouse is not sent, nothing is recorded for ReserveStock, and <handler>'s position does not pass the OrderPlaced event
+    And NotifyWarehouse is recorded once at its destination, nothing is recorded for ReserveStock, and <handler>'s position does not pass the OrderPlaced event
     When <handler>'s refusal callback is mended and the dead letter is put back
     Then <handler> handles the OrderPlaced event again, and is handed the refusal of ReserveStock
-    And NotifyWarehouse is recorded once at its destination
+    And NotifyWarehouse, sent again under the same id, is still recorded once
     And <handler>'s position passes the OrderPlaced event, and the dead letter has left the DLQ
 
     Examples:

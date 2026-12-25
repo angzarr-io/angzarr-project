@@ -1,7 +1,7 @@
 Feature: Admin - the admin application forwards an operator's call; embedded's platform calls the admin in process
   An operator inspects and mends a running application through each
-  component's admin surface: its dead letters, its readiness, the streams
-  it is behind on and their catch-up, and suspensions
+  component's admin surface: its dead letters, its readiness, its catch-up,
+  and suspensions
   (decision 14.167). In a distributed deployment one admin application
   stands in front of every component: each component registers its admin
   address with it at its start and keeps the registration alive on a

@@ -90,7 +90,7 @@ Feature: Wire versioning - a package per break, and a store that another release
       | whose tables something other than angzarr has changed                                         | the store's code angzarr-ports-store-wire-unrecognised                                                             |
       | of an earlier release, holding something that this release has no place for                   | ANGZARR_REASON_STORE_CONTENT_UNPLACED, naming that                                                                 |
       | of an earlier release, its platform wanting a backup first, which cannot be made              | that the backup cannot be made                                                                                     |
-      | written before the first release, and before a breaking change                                | ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE, and that it has to be moved by an export and an import, or begun afresh |
+      | written before the first release, and before a breaking change                                | ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE, and that only a new store can be begun                                 |
 
   @wire-versioning
   @C-1808

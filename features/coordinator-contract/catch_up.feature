@@ -1,8 +1,7 @@
 Feature: Catch-up - an event receiver catches a stream up when an event of it arrives
-  The coordinator that keeps the receiver's positions answers, when asked,
-  which streams are behind and by how much, and catches them up on
-  request; neither runs on its own. See docs/design/cross-process-delivery.md
-  §4 and docs/design/readiness-admin.md §5 and §6.
+  The coordinator that keeps the receiver's positions also catches streams up
+  on request, never on its own. See docs/design/cross-process-delivery.md §4
+  and docs/design/readiness-admin.md §5.
 
   Background:
     Given a projector "OrderSummary" of aggregate "order"
@@ -13,65 +12,20 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   # ---------------------------------------------------------------
 
   # C-1262 C-1263 C-1264 (a start reading a saved place in a feed of changes)
-  # are retired: there is no such feed; a start goes on with the streams its
-  # coordinator has saved as unfinished.
+  # are retired: there is no such feed, and a start searches for nothing (C-1478).
 
-  @MANAGE-SEE-003
-  Rule: An operator can ask which handlers are behind, on which streams and by how many of the stream's events, and how many streams they never began; angzarr looks for what a handler missed only then, or when an event of that stream reaches it
-
-    The look compares every stream of an aggregate with the handler's
-    positions, so it runs only when asked. It reads no event. That a start
-    does not look: C-1478.
-
-  @catch_up @catch_up_admin
-  @C-1214
-  Scenario: The diagnostic answers the streams behind and omits those the handler is level with
-    Given order "0192a6b0-0000-7000-8000-0000000000b1" holds events at sequences 0 to 2
-    And order "0192a6b0-0000-7000-8000-0000000000b2" holds events at sequences 0 to 6
-    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5, order "0192a6b0-0000-7000-8000-0000000000b1" to next_sequence 1, and nothing of order "0192a6b0-0000-7000-8000-0000000000b2"
-    When the operator asks which streams "OrderSummary" is behind on
-    Then the answer holds order "0192a6b0-0000-7000-8000-0000000000b1" at position 1, head 3, 2 events behind
-    And the answer holds order "0192a6b0-0000-7000-8000-0000000000b2" with no position, head 7, 7 events behind
-    And the answer holds nothing of order "0192a6b0-0000-7000-8000-000000000090"
-    And no event was read to answer it
-
-  @catch_up @catch_up_admin
-  @C-2275
-  Scenario: A stream that a handler never began is told apart, whatever it holds for that handler
-    # Its events are not read, so none of them is held against the start time.
-    Given "OrderSummary" has a start time, and has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
-    And order "0192a6b0-0000-7000-8000-0000000000b1" recorded its last event before that time, and order "0192a6b0-0000-7000-8000-0000000000b2" after it, and "OrderSummary" began neither
-    When the operator asks which streams "OrderSummary" is behind on
-    Then the answer holds these two orders, each with no position, so the operator can count the streams never begun
-    And no event was read to answer it
-
-  @catch_up @catch_up_admin
-  @C-2283
-  Scenario: A stream that was deleted while the handler was away is found
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 5
-    And the saving of unfinished streams was turned off, and the coordinator crashed after that order was deleted and before telling "OrderSummary"
-    When the coordinator has started again, and the operator asks which streams "OrderSummary" is behind on
-    Then the answer holds order "0192a6b0-0000-7000-8000-000000000090" at position 5, head 6, 1 event behind
-    And a listing of the streams of "order" does not hold it
-
-  @catch_up @catch_up_admin
-  @C-1219
-  Scenario Outline: An operator who asks what is behind of something unknown is told so
-    When the operator <asks>
-    Then the call fails <status> with reason <reason>
-    And "OrderSummary" is handed nothing
-
-    Examples:
-      | asks                                                                  | status              | reason                               |
-      | asks which streams "Shipping" is behind on                            | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND   |
-      | asks which streams "OrderSummary" is behind on in aggregate "payment" | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD |
+  # C-1214, C-1219, C-2275 and C-2283 (asking which streams a handler is behind
+  # on) are retired: no call answers that. An operator has the streams caught
+  # up: C-1216. What C-1219 showed of an unknown handler or aggregate: C-2274.
+  # A stream deleted before a crash: C-1548.
 
   @MANAGE-BACKFILL-001
   Rule: An operator can have a handler given everything it is behind on, for one stream or for all; a failure on one stream does not stop the others, and the operator is told how each one ended
 
     A stream that gets no further event stays behind until someone asks. A
-    handler that sends or acts does so for every old event since its start
-    time, so an operator first asks what is behind: MANAGE-SEE-003.
+    handler that sends or acts does so for every old event, or for every one
+    since its start time, if its platform gave it one. angzarr sets no time
+    limit on this work.
 
   @catch_up @catch_up_admin
   @C-1215
@@ -91,7 +45,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When the operator asks for "OrderSummary" to be caught up on every stream it is behind on
     Then "OrderSummary" is handed the events at sequences 3 and 4 of order "0192a6b0-0000-7000-8000-000000000090" and 0 and 1 of order "0192a6b0-0000-7000-8000-0000000000b4", each stream in sequence order
     And the answer reports each of the two streams caught up, numbered 1 of 2 and 2 of 2 in the order they ended
-    And the diagnostic then answers no stream behind for "OrderSummary"
+    And the position of "OrderSummary" on each of the two is past its last event
 
   @catch_up @catch_up_admin
   @C-1217
@@ -128,6 +82,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     Examples:
       | asks                                                                                  | status              | reason                                     |
+      | asks for "Shipping", which does not run here, to be caught up                         | NOT_FOUND           | ANGZARR_REASON_COMPONENT_NOT_FOUND         |
+      | asks for "OrderSummary" to be caught up on the aggregate "payment"                    | FAILED_PRECONDITION | ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD       |
       | asks for the aggregate "order" to be caught up on every stream it is behind on        | FAILED_PRECONDITION | ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER |
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
@@ -146,7 +102,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Given <handler>
     When an OrderNoted event, which it does not list, and then an OrderPlaced event are recorded for order "order-1", a ReturnReceived event for returns "ret-1" and a PaymentReceived event for payment "pay-1"
     Then it is given <events>, and nothing else
-    And it is behind on none of the aggregates it names
+    And its position is past every event of the aggregates it names
 
     Examples:
       | handler                                                                             | events                                             |
@@ -277,44 +233,40 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | a policy "OrderToInventory" translating from "order" to "inventory"  | the bus delivers the same event a second time              |
 
   @BUS-RUN-001
-  Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: it goes on with the streams saved as unfinished, and any other waits for its next event or an operator
+  Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: each stream waits for its next event, or for an operator
 
     A search would load everything at the moment everything restarts. What a
-    broker still holds is already on its way, and is delivered. A delete that
-    a handler sent and that is still saved goes out (C-1437). That a start goes on with what was saved is
-    shown by C-1504 and C-1541.
+    broker still holds is already on its way, and is delivered: C-1532. What a
+    crash cut off: BUS-RUN-005.
 
   @catch_up
   @C-1478
-  Scenario: A start looks at no stream but those saved as unfinished
+  Scenario: A start hands a handler nothing by itself
     Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", all of whose events were recorded before "OrderSummary" was added
     And it failed on order "0192a6b0-0000-7000-8000-0000000000b6" and left a dead letter, and its cause has passed
     And a crash cut off its work on order "0192a6b0-0000-7000-8000-0000000000b5"
     When the coordinator starts again
-    Then "OrderSummary" is handed the events of order "0192a6b0-0000-7000-8000-0000000000b5" it had not handled, and nothing of the other two
+    Then "OrderSummary" is handed nothing of the three orders
     And the start listed no stream
 
   @catch_up @waiting_mark
   @C-1479
-  Scenario Outline: A stream that is not saved as unfinished waits for its next event or an operator
+  Scenario Outline: A stream that a handler is behind on waits for its next event or an operator
     Given "OrderSummary" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
     And <missed>
-    When the coordinator restarts
-    Then "OrderSummary" is handed nothing
-    And the operator who asks which streams "OrderSummary" is behind on is answered that order, <behind>
-    When <later>
-    Then "OrderSummary" is handed every event of it that it had not handled, in order
+    When the coordinator starts again, and <later>
+    Then "OrderSummary" is handed every event of it that it had not handled, each once, in sequence order
 
     Examples:
-      | processed                      | missed                                                                                                                                            | behind          | later                                                      |
-      | the events at sequences 0 to 3 | the saving of unfinished streams was turned off, and the coordinator crashed after the event at sequence 4 was committed and before handing it on | 1 event behind  | the operator asks for "OrderSummary" to be caught up on it |
-      | nothing                        | it was added after all of the events were committed                                                                                               | 5 events behind | the event at sequence 5 of it is committed here            |
+      | processed                      | missed                                                                                                    | later                                                      |
+      | the events at sequences 0 to 3 | the coordinator crashed after the event at sequence 4 was committed and before handing it on              | the operator asks for "OrderSummary" to be caught up on it |
+      | nothing                        | it was added after all of the events were committed                                                       | the event at sequence 5 of it is committed here            |
 
   @catch_up @remote_source
   @parked
   @C-1518
-  Scenario Outline: Where unfinished streams are not saved, a handler in another process is told nothing, on connecting, of what was committed while it was away
-    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order", whose platform has turned the saving of unfinished streams off
+  Scenario Outline: A handler in another process is told nothing, on connecting, of what was committed while it was away
+    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
     And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while the stream was lost
     When the stream is restored
     Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive", and the connection listed no stream

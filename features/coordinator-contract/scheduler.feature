@@ -135,15 +135,18 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
   @scheduler
   @C-1928
   Scenario Outline: An alarm that is found due twice is recorded once by its target
+    # A crash before the target is given the fact is not among these: the
+    # fact then waits for that target's next alarm, or an operator (BUS-RUN-005).
     Given the alarm "pay" of order "order-1" is set for 10:15
     When 10:15 is reached, and <why twice>
     Then every RecordAlarm fact that order "order-1" is given for it has the same id
     And order "order-1" records it once
 
     Examples:
-      | why twice                                                                        |
-      | two copies of the application both find the alarm due                            |
-      | the application crashes just after the alarm has fired, and is started again     |
+      | why twice                                                                                                                                          |
+      | two copies of the application both find the alarm due                                                                                              |
+      | the scheduler finds it due again, its own list being behind                                                                                        |
+      | the application crashes just after the fact was given and before that is saved, is started again, and another alarm of order "order-1" fires       |
 
   @SCHED-FIRE-003
   Rule: When alarms came due while the scheduler was not running, each fires once after the next start

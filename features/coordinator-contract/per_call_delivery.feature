@@ -1,7 +1,7 @@
 Feature: What a handler is told when a stream is deleted or ended
   A delete and an end are each an event, which every handler of the
-  stream is handed whether or not its code names it. A handler whose code
-  names no arm for a delete or an end answers nothing. A delete is handed at
+  stream is handed whether or not its author wrote anything for it. One whose
+  author wrote nothing fails on it: GEN-ANSWER-003. A delete is handed at
   the sequence that the stream's next event would have had. See docs/design/event-receivers.md section 2.2
   and docs/design/bus-interface.md section 7.
 
@@ -25,9 +25,7 @@ Feature: What a handler is told when a stream is deleted or ended
 
     Examples:
       | handler                                                             | answer                                                                                  |
-      | a policy "OrderWatcher", whose code names no arm for it,            | answers nothing                                                                         |
-      | a projector "OrderSummary", whose code names no arm for it,         | answers nothing                                                                         |
-      | a reactor "OrderWatcher", whose code names no arm for it,           | answers nothing                                                                         |
+      | a policy "OrderWatcher", which has nothing to do then,              | answers nothing                                                                         |
       | a projector "OrderSummary", which deletes the order's row,          | deletes the row                                                                         |
       | a reactor "OrderArchiver", which deletes an order's outside record, | is asked for its verdict first, answers DELIVER, and deletes the order's outside record |
 
@@ -43,12 +41,12 @@ Feature: What a handler is told when a stream is deleted or ended
 
   @meta_events
   @C-0772
-  Scenario Outline: A delete waits for no handler, and one that could not be told is told when it next runs the stream
+  Scenario Outline: A delete waits for no handler, and one that could not be told is told when an operator asks
     Given order "order-1" holds events at sequences 0 to 4
     And a projector "OrderSummary" of aggregate "order", its position kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
     When order "order-1" is deleted
     Then its events are gone at once, and only a mark says that it was deleted
-    And when <it runs again>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 3 and 4
+    And when <it runs again> and an operator asks for it to be caught up, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 3 and 4
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
@@ -72,11 +70,11 @@ Feature: What a handler is told when a stream is deleted or ended
   @meta_events @entry
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
-    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry, an unsent delete and a dead letter, and an entry for order "order-2"
+    Given a reactor "ShipmentBooker", run <where>, whose coordinator holds, for order "order-1", an entry and a dead letter, and an entry for order "order-2"
     And angzarr has suspended "ShipmentBooker"
     When order "order-1" is deleted <reached>
-    Then none of the three for order "order-1" remains, nothing of them is sent, and the entry for order "order-2" is as it was
-    And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed
+    Then neither of the two for order "order-1" remains, and the entry for order "order-2" is as it was
+    And "ShipmentBooker" is handed the delete, with no entry, only once it is resumed and an operator asks for it to be caught up
 
     Examples:
       | where                                | reached                     |
@@ -109,7 +107,7 @@ Feature: What a handler is told when a stream is deleted or ended
   @C-1053
   Scenario Outline: Every handler of an ended stream is handed its StreamEnded after its other events
     Given order "order-1" recorded OrderPlaced, OrderAmended and OrderShipped
-    And <kind> "OrderWatcher" following "order" events, whose code names no arm for StreamEnded, has handled the first of them
+    And <kind> "OrderWatcher" following "order" events, which has nothing to do at an end, has handled the first of them
     When an operator ends order "order-1"
     Then "OrderWatcher" is handed OrderAmended and OrderShipped, and then the StreamEnded, and answers nothing to that
     And "OrderWatcher" is past it, and nothing kept for "OrderWatcher" about the stream is cleared

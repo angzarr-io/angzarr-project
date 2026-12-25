@@ -32,17 +32,17 @@ Feature: Projectors - what they keep, what they publish, and how they are read
   @projector_delivery
   @cloudevents
   @C-0841
-  Scenario Outline: What a projector publishes is read as CloudEvents only if it is exactly the framework's CloudEventsResponse type
+  Scenario Outline: What a projector publishes is read as a CloudEvent only if it is exactly of the CloudEvents project's own type
     Given "OrderSummary" keeps no entry, and answers with a message to publish whose type URL is "<type_url>"
     When the coordinator delivers the event at sequence 4 to "OrderSummary"
     Then the platform's publisher is given <published>
 
     Examples:
-      | type_url                                                                    | published                                                       |
-      | type.googleapis.com/io.angzarr.transport.distributed.v1.CloudEventsResponse | each of its CloudEvents, the attributes left empty filled in    |
-      | /io.angzarr.transport.distributed.v1.CloudEventsResponse                    | each of its CloudEvents, the attributes left empty filled in    |
-      | type.googleapis.com/CloudEventsResponse                                     | that message as it is                                           |
-      | type.googleapis.com/orders.v1.CloudEventsResponse                           | that message as it is                                           |
+      | type_url                                         | published                                    |
+      | type.googleapis.com/io.cloudevents.v1.CloudEvent | that CloudEvent, its empty attributes filled in |
+      | /io.cloudevents.v1.CloudEvent                    | that CloudEvent, its empty attributes filled in |
+      | type.googleapis.com/CloudEvent                   | that message as it is                        |
+      | type.googleapis.com/orders.v1.CloudEvent         | that message as it is                        |
 
   @projector_delivery
   @cloudevents
@@ -65,7 +65,7 @@ Feature: Projectors - what they keep, what they publish, and how they are read
   Scenario: After a crash the last event can be published twice, under the same id
     Given "OrderSummary" keeps no entry, and answered the event at sequence 4 with one CloudEvent to publish
     And the CloudEvent was published, and the coordinator crashed before that was saved
-    When the coordinator starts again
+    When the coordinator starts again, and the order records the event at sequence 5
     Then "OrderSummary" is handed the event at sequence 4 again, and its CloudEvent is published again
     And both carry the same id
 
@@ -130,17 +130,17 @@ Feature: Projectors - what they keep, what they publish, and how they are read
 
   @alias
   @C-1705
-  Scenario Outline: Before moving an alias, a person is told how far the new projector is behind, and decides
+  Scenario Outline: Before moving an alias, a person has the new projector caught up, is told how that ended, and decides
     Given the alias "orders" stands for "OrderSummary", and three orders hold events
-    And "OrderSummary2" <progress>
-    When a person asks how far "OrderSummary2" is behind
-    Then the person is told that it is behind on <behind>
+    And "OrderSummary2" has handled every event of one of them, and <can>
+    When a person has "OrderSummary2" caught up on every order
+    Then the person is told <told>
     And "orders" stands for "OrderSummary" until the person moves it, which is refused in neither case
 
     Examples:
-      | progress                                                                            | behind       |
-      | has handled every event of the three                                                | no stream    |
-      | has handled every event of one, some events of the second and none of the third     | two streams  |
+      | can                               | told                                                                    |
+      | can handle those of the others    | that two orders were caught up, and that none failed                    |
+      | fails on an event of one other    | that one order was caught up, and that one failed, and at which event   |
 
   @alias
   @C-2278
