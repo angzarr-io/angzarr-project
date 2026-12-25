@@ -77,7 +77,7 @@ Feature: What a handler sends, and what angzarr adds to it
     And nothing is dead-lettered for the chain's depth
 
   @HANDLER-SEND-002
-  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's error, and leaves a dead letter at once
+  Rule: A message, a delete included, that its handler did not declare, or that its target cannot read or does not know, is the handler's error, and leaves a dead letter at once; only a fact that any aggregate may take is passed over, with an alert, where its target does not take it
 
     Sending it again changes nothing. It is not a refusal, which is an
     answer to a message that was understood. The whole answer is checked

@@ -28,7 +28,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
     Then the result carries no snapshot and events 0 to 7
 
   @AGG-STATE-002
-  Rule: A snapshot saves reading and changes no decision; it is recorded with its events or not at all, and one that cannot be made to fit the present business logic is not used
+  Rule: A snapshot saves reading and changes no decision; it is recorded with its events or not at all, and one made under another version of the business logic is not used
 
     It can always be made again from the events. Writing it later could put an
     old one over a newer one. Any new release, a patch included, may work

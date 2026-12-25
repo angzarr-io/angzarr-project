@@ -256,6 +256,48 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | ReserveStock command        | answers every ReserveStock command with an event its emits does not list                            |
       | ReserveStock command        | answers every ReserveStock command with more than its store takes                                   |
 
+  @BUS-AWAY-001
+  Rule: While something that every event needs is away, such as the store or the handler's business logic, no event has failed: the streams wait, nothing goes on the DLQ, an operator is alerted, and the work goes on by itself once it is back
+
+    What sends events to a broker needs the broker. What only some events need,
+    such as the coordinator that recorded them, holds up only those, and what
+    follows them in their streams. The target of a message is not such a thing:
+    BUS-STUCK-002. A store that cannot be written: STORE-FAIL-001.
+
+  @readiness
+  @parked
+  @C-1540
+  Scenario Outline: While what every event needs is away, no event has failed
+    Given a projector "OrderSummary" of aggregate "order", and <away>
+    When three orders each record an event
+    Then "OrderSummary" is handed none of them, no dead letter is written, and an alert is raised at each try to connect that fails, once the few quick ones are spent
+    And once it is back, "OrderSummary" projects all three, with no later event needed
+
+    Examples:
+      | away                                                        |
+      | its business process cannot be reached                      |
+      | it runs in a process with a store of its own, which is away |
+
+  @readiness
+  @parked
+  @C-1549
+  Scenario: While the coordinator that recorded an event is away, a handler that has to read there waits
+    # Proposed.
+    Given a projector "OrderSummary" of aggregate "order" fed by a broker, which has yet to handle two events of order "order-1"
+    And the coordinator that holds "order" is away
+    When the broker brings the second of them
+    Then "OrderSummary" is handed nothing of order "order-1", an alert is raised and no dead letter is written
+    And once that coordinator is back, it projects both events, in that order
+
+  @parked
+  @C-1506
+  Scenario: Events that a broker cannot be sent leave no dead letter, and are sent in order when it is back, through an orderly stop
+    Given a runtime that publishes its events to a broker, which is away
+    When an order records three events
+    Then an alert is raised at every try to connect that fails, once the few quick ones are spent, and no dead letter is written
+    When the runtime is stopped in order and started, and the broker comes back
+    Then the broker is sent the order's three events, once each, in sequence order
+
   @BUS-STUCK-005
   Rule: If its platform sets an age, the dead letter of a failure that can pass is put back by itself once its last failure is that old, again and again until it is handled; that of a permanent failure never is
 

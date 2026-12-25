@@ -10,7 +10,7 @@ Feature: When an event counts as handled, for the messages a policy answers
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
 
   @BUS-ORDER-003
-  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target; only a delete counts once it is saved for sending
+  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or its target's stream is over; only a delete counts once it is saved for sending
 
     Otherwise a later event's message could arrive before an earlier one's. A
     stream that was deleted or ended can never accept, so its answer is final:

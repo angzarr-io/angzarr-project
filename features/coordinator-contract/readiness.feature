@@ -109,28 +109,3 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | cannot be made for a while    |
       | a projector "OrderSummary" of aggregate "order" fed by a broker                                                | cannot be made for a while    |
       | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | is refused for its credential |
-
-  @readiness
-  @parked
-  @C-1540
-  Scenario Outline: While what every event needs is away, no event has failed
-    Given a projector "OrderSummary" of aggregate "order", and <away>
-    When three orders each record an event
-    Then "OrderSummary" is handed none of them, no dead letter is written, and an alert is raised at each try to connect that fails, once the few quick ones are spent
-    And once it is back, "OrderSummary" projects all three, with no later event needed
-
-    Examples:
-      | away                                                        |
-      | its business process cannot be reached                      |
-      | it runs in a process with a store of its own, which is away |
-
-  @readiness
-  @parked
-  @C-1549
-  Scenario: While the coordinator that recorded an event is away, a handler that has to read there waits
-    # Proposed.
-    Given a projector "OrderSummary" of aggregate "order" fed by a broker, which has yet to handle two events of order "order-1"
-    And the coordinator that holds "order" is away
-    When the broker brings the second of them
-    Then "OrderSummary" is handed nothing of order "order-1", an alert is raised and no dead letter is written
-    And once that coordinator is back, it projects both events, in that order

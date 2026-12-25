@@ -325,12 +325,3 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while "OrderSummary" was away and held by the broker
     When "OrderSummary" connects again
     Then it is handed the events at sequences 3 and 4 of it, each once, in sequence order, with no later event committed
-
-  @parked
-  @C-1506
-  Scenario: Events that a broker cannot be sent leave no dead letter, and are sent in order when it is back, through an orderly stop
-    Given a runtime that publishes its events to a broker, which is away
-    When an order records three events
-    Then an alert is raised at every try to connect that fails, once the few quick ones are spent, and no dead letter is written
-    When the runtime is stopped in order and started, and the broker comes back
-    Then the broker is sent the order's three events, once each, in sequence order
