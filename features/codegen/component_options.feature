@@ -184,6 +184,11 @@ Feature: Component declarations - lint warnings and errors
       | an aggregate "order.CartAggregate" that takes "order.AddItem", which "order.OrderAggregate" takes | order.CartAggregate    | order.AddItem                |
       | a projector "order.OrderView" whose Keeps names "order.OrderRow", and "order.OrderTotals" besides | order.OrderView        | order.OrderTotals            |
 
+    # A reactor's kept state is not built (decision 14.222).
+    Examples:
+      | declaration                                                                                      | message                | type                         |
+      | a reactor "order.ShipmentBooker" that has a Keeps                                                 | order.ShipmentBooker   | order.ShipmentBooker.Keeps   |
+
   @C-0626
   Scenario: A refuses type from another aggregate fails generation
     # Another aggregate's message is in another package (decision 14.154),
