@@ -65,7 +65,7 @@ Feature: What a handler is told when a stream is deleted or ended
     Given a policy "OrderFulfillment" is reacting to an event of order "order-1" it was handed
     When order "order-1" is deleted before "OrderFulfillment" answers, and it then answers with "ReserveStock"
     # The event did happen; the answer to the delete can undo what it led to.
-    Then "ReserveStock" is sent, and "OrderFulfillment" keeps no position or dead letter of order "order-1"
+    Then "ReserveStock" is sent, and nothing else of that answer is saved
     And "OrderFulfillment" is handed the delete of order "order-1"
 
   @meta_events @entry

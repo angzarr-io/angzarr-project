@@ -109,7 +109,7 @@ Feature: Handler suspension - what holds a handler back until an operator resume
     Examples:
       | what happens                                                  | events                                                          |
       | order "order-1" records OrderShipped                          | OrderPlaced, OrderConfirmed and OrderShipped of order "order-1" |
-      | the operator puts back the dead letter of order "order-1"     | OrderPlaced and OrderConfirmed of order "order-1"               |
+      | the operator puts back the dead letter of order "order-1"     | OrderPlaced of order "order-1"                                  |
       | the operator asks for it to be caught up on payment "pay-1"   | PaymentSettled of payment "pay-1"                               |
 
   @handler_suspension

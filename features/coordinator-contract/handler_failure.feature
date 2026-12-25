@@ -130,7 +130,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     is a permanent failure. If the logic ends the whole process, no dead letter
     can be saved, and the stream's next event brings the event again: C-1715.
     A target stream that is over gives an answer, not a failure:
-    BUS-ORDER-003.
+    BUS-ORDER-003. A broker is asked to bring the event again: BUS-FEED-003.
 
   @handler_failure
   @C-2251

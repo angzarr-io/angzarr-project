@@ -1183,15 +1183,14 @@ injected, each local or remote on its own:
 | Role | What it is | Local | Remote |
 |---|---|---|---|
 | **event reads** | a gap: a stream's range in bounded batches | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`) |
-| **positions** | each subscription's record per stream: read and written, with a delete that is still to be sent | the store | wherever the coordinator keeps its checkpoints: its own store |
+| **positions** | each subscription's record per stream: read and written | the store | wherever the coordinator keeps its checkpoints: its own store |
 | **listing and heads** | for the diagnostic of behind streams and a triggered catch-up, on request only (decision 14.166) | the store | `EventQueryService.ListStreams`, each stream with its last sequence (`StreamHead`), answered without reading events |
 | **what says there is an event** | §4 | the commit | the transport: a broker, or another coordinator's event stream (§16.10) |
 
 Valid combinations: **embedded**, all local; **the distributed
 coordinator**, reads over gRPC, positions in its own store, a broker as its
 word; **a broker beside a local store** (a coordinator co-located with its
-event store). A delete to be sent is kept in the store that holds the
-positions, since the two are one write (§5).
+event store).
 
 The remote reads' statuses:
 

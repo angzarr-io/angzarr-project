@@ -88,5 +88,5 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     Given a policy "OrderToInventory" translating from "order" to "inventory", its events carried by a broker
     And the OrderPlaced event of order "order-1" is stored whole, and the broker's copy of it does not decode
     When the broker delivers it
-    Then "OrderToInventory" is handed the OrderPlaced event as it is stored
-    And nothing is dead-lettered
+    Then "OrderToInventory" is handed nothing, and the broker is asked to deliver the event again
+    And once order "order-1" records another event, "OrderToInventory" is handed the OrderPlaced event as it is stored, and then the other
