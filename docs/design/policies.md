@@ -146,7 +146,7 @@ the components' sends and subscriptions
 
 A destination refuses a policy's command the way it refuses any command:
 an OK answer in the refused arm, carrying a TYPED refusal of its own
-aggregate (one of the command's CommandOptions.refuses types; e.g.
+aggregate (one of the messages the command's Refuses names; e.g.
 InsufficientFunds { available, requested }), and it records NOTHING
 (decision 14.124). The refusal then comes back to the policy, which
 answers it with outputs (decision 14.140).

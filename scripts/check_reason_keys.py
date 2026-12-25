@@ -121,7 +121,6 @@ MISCONFIGURATION_KEYS = {
     "ANGZARR_REASON_ROOT_FIELD_UNUSABLE": ["message", "field"],
     "ANGZARR_REASON_COMPONENT_NAME_INVALID": ["message", "component_name"],
     "ANGZARR_REASON_EVENT_HANDLER_NO_EVENT": ["component", "component_kind"],
-    "ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT": ["event_type", "component", "aggregate"],
     "ANGZARR_REASON_EVENT_FOLDED_TWICE": ["event_type", "first", "second"],
     "ANGZARR_REASON_EVENT_SOURCE_UNKNOWN": ["component", "event_type"],
     "ANGZARR_REASON_COMMAND_AND_FACT": ["message"],

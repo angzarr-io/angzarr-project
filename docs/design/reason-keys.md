@@ -1224,12 +1224,10 @@ implementation's code (decision 14.157).
 
 ### 13.1 `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`
 
-A declaration on `message` naming a type (`type_name`) that the
-descriptor set does not declare as what the declaration takes: an
-input's component that is no component (§6), an emitted event or a
-refusal that is no message (§2, §11). An (event) entry's component
-outside the generation is a reference, skipped with a warning, never
-this (§8). C-0627.
+The declaration of `message` holds or names a message (`type_name`) that it does
+not take there (§2): a nested message that is none of its words, a misspelled
+one among them; in Takes, a message that is neither a command nor a fact, or a
+command that another aggregate takes; in Keeps, a second field. C-2284, C-2286.
 
 ### 13.2 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`
 
@@ -1241,36 +1239,29 @@ C-1102.
 
 ### 13.3 `ANGZARR_REASON_COMPONENT_NAME_INVALID`
 
-A component anchored on `message` whose component_name
+A component declared by `message` whose component_name
 (`component_name`) is empty or ill-formed: lower-case ASCII letters,
 digits and "-", starting with a letter (§3; decision 14.87). C-0859.
 
 ### 13.4 `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT`
 
 An event handler (`component`; `component_kind`, a policy, a projector or
-a reactor) whose (event) entries name no event: its sources are
-derived from the events it names, so it would handle nothing (§4;
+a reactor) that follows no event: its sources are
+derived from the events it follows, so it would handle nothing (§4;
 decision 14.78). Not ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14), a
 descriptor's empty sources, which is a policy's or a projector's only.
 C-0855.
 
-### 13.5 `ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT`
-
-An (event) entry of `component` overriding the source aggregate
-(`aggregate`) of an event (`event_type`) whose owner is in the descriptor
-set: the override is for an owner outside it only (§8; decision 14.78).
-C-0857.
-
 ### 13.6 `ANGZARR_REASON_EVENT_FOLDED_TWICE`
 
-An event (`event_type`) folded by two aggregates (`first`, `second`). An
-event has one owner (§4). C-1037.
+An event (`event_type`) that the commands or facts of two aggregates (`first`,
+`second`) emit. An event belongs to one (§4). C-1037.
 
 ### 13.7 `ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`
 
-An event (`event_type`) that a policy or projector (`component`) names,
-with no owner in the descriptor set and no aggregate override on its
-entry: its source is unknown (§4). C-0879.
+An event (`event_type`) that an event handler (`component`) follows, and that no
+command or fact emits, though its file is among those that are generated (§4).
+One whose aggregate is generated elsewhere is a warning. C-0879, C-0516.
 
 ### 13.10 `ANGZARR_REASON_COMMAND_AND_FACT`
 
@@ -1279,7 +1270,7 @@ command or a fact, never both (§7; decision 14.91). C-0865.
 
 ### 13.11 `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE`
 
-A command, a fact or a refusal (`message`) declared in a package
+A command, a refusal, or a fact that names what it emits (`message`), declared in a package
 (`package`) other than its aggregate's (`aggregate_package`): an
 aggregate's inputs and refusals are its own contract, generated in its
 own package (§6, §7, §11; decision 14.154). A refusal of another

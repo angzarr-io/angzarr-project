@@ -97,13 +97,12 @@ ANGZARR_REASON_INPUT_AGGREGATE_ABSENT = policy "{ $component }" reads the events
 ## Raised by the generator for the protos' own declarations (decision
 ## 14.157): docs/design/component-options.md §14.
 
-ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED = a declaration on { $message } names { $type_name }, which the protos do not declare as what that declaration takes
+ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED = the declaration of { $message } holds or names { $type_name }, which it does not take there: check its spelling and its kind
 ANGZARR_REASON_ROOT_FIELD_UNUSABLE = field { $field } of { $message } is marked (root), but no root derives from it: mark one string or io.angzarr.v1.UUID field, singular and outside any oneof, of a command or a fact
-ANGZARR_REASON_COMPONENT_NAME_INVALID = the component anchored on { $message } has component_name "{ $component_name }": a name is lower-case ASCII letters, digits and "-", starting with a letter
-ANGZARR_REASON_EVENT_HANDLER_NO_EVENT = { $component_kind } "{ $component }" names no event, so it would handle nothing: name the events it handles
-ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT = the (event) entry for { $event_type } on "{ $component }" overrides its source with aggregate "{ $aggregate }", but its owner is in the protos: remove the override
-ANGZARR_REASON_EVENT_FOLDED_TWICE = event { $event_type } is folded by both "{ $first }" and "{ $second }": an event has one owner
-ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = "{ $component }" names event { $event_type }, which no component of the protos folds and no aggregate override sources
+ANGZARR_REASON_COMPONENT_NAME_INVALID = the component declared by { $message } has component_name "{ $component_name }": a name is lower-case ASCII letters, digits and "-", starting with a letter
+ANGZARR_REASON_EVENT_HANDLER_NO_EVENT = { $component_kind } "{ $component }" follows no event, so it would handle nothing: name the events in its Follows
+ANGZARR_REASON_EVENT_FOLDED_TWICE = event { $event_type } is emitted by both "{ $first }" and "{ $second }": an event belongs to one aggregate
+ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = "{ $component }" follows event { $event_type }, which no command or fact of the protos emits
 ANGZARR_REASON_COMMAND_AND_FACT = { $message } is declared both a command and a fact: declare it one or the other
 ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE = { $message } is declared in package { $package }, not in its aggregate's package { $aggregate_package }
 ANGZARR_REASON_SENDS_NOT_INPUT = "{ $component }" lists { $output_type } in its sends, which is no command or fact it may send

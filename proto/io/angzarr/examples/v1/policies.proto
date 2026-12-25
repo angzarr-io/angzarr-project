@@ -1,6 +1,10 @@
 syntax = "proto3";
 package io.angzarr.examples.v1;
 
+import "io/angzarr/examples/v1/buy_in.proto";
+import "io/angzarr/examples/v1/player.proto";
+import "io/angzarr/examples/v1/table.proto";
+import "io/angzarr/examples/v1/wallet.proto";
 import "io/angzarr/v1/options.proto";
 
 option csharp_namespace = "Angzarr.Examples";
@@ -14,8 +18,8 @@ option ruby_package = "Angzarr::Examples";
 // player
 // =============================================================================
 //
-// A policy has no state, so each is declared on an empty marker message. Its
-// reactions are wired by the (event) entries on the events it consumes.
+// A policy keeps nothing. Its marker message names the events that it follows
+// and what it may send.
 // There is one policy per (source aggregate, destination aggregate) pair (decision
 // 14.23). Every policy names its target root from a field of the source
 // event, never from a lookup, for every target (decision 14.36, as
@@ -48,6 +52,13 @@ message TableWalletPolicy {
     component_name: "policy-table-wallet"
     policy: {}
   };
+  message Follows {
+    RoundSettled round_settled = 1;
+  }
+  message Sends {
+    RecordRoundResult record_round_result = 1;
+    AwardLoyaltyPoints award_loyalty_points = 2;
+  }
 }
 
 // policy-table-player (Rust): the one policy for the table -> player pair
@@ -62,6 +73,12 @@ message TablePlayerPolicy {
     component_name: "policy-table-player"
     policy: {}
   };
+  message Follows {
+    TurnStarted turn_started = 1;
+  }
+  message Sends {
+    DecideMove decide_move = 1;
+  }
 }
 
 // policy-player-table (Rust): the one policy for the player -> table pair
@@ -77,6 +94,15 @@ message PlayerTablePolicy {
     component_name: "policy-player-table"
     policy: {}
   };
+  message Follows {
+    MoveDecided move_decided = 1;
+  }
+  message Sends {
+    Hit hit = 1;
+    Stand stand = 2;
+    DoubleDown double_down = 3;
+    RecordMoveRefused record_move_refused = 4;
+  }
 }
 
 // policy-table-buy-in: feeds the buy-in from the table. Root = buy_in_id.
@@ -86,11 +112,16 @@ message PlayerTablePolicy {
 message TableBuyInPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-table-buy-in"
-    policy: {
-      sends: "io.angzarr.examples.v1.RecordSeatHeld"
-      sends: "io.angzarr.examples.v1.RecordPlayerSeated"
-    }
+    policy: {}
   };
+  message Follows {
+    SeatHeld seat_held = 1;
+    PlayerSeated player_seated = 2;
+  }
+  message Sends {
+    RecordSeatHeld record_seat_held = 1;
+    RecordPlayerSeated record_player_seated = 2;
+  }
 }
 
 // policy-wallet-buy-in: feeds the buy-in from the wallet. Root = hold_id,
@@ -100,11 +131,16 @@ message TableBuyInPolicy {
 message WalletBuyInPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-wallet-buy-in"
-    policy: {
-      sends: "io.angzarr.examples.v1.RecordFundsHeld"
-      sends: "io.angzarr.examples.v1.RecordFundsCaptured"
-    }
+    policy: {}
   };
+  message Follows {
+    FundsHeld funds_held = 1;
+    FundsCaptured funds_captured = 2;
+  }
+  message Sends {
+    RecordFundsHeld record_funds_held = 1;
+    RecordFundsCaptured record_funds_captured = 2;
+  }
 }
 
 // policy-buy-in-wallet: asks the wallet for the buy-in. Root = player_root.
@@ -115,13 +151,20 @@ message WalletBuyInPolicy {
 message BuyInWalletPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-buy-in-wallet"
-    policy: {
-      sends: "io.angzarr.examples.v1.HoldFunds"
-      sends: "io.angzarr.examples.v1.CaptureFunds"
-      sends: "io.angzarr.examples.v1.ReleaseHold"
-      sends: "io.angzarr.examples.v1.RecordFundsRefused"
-    }
+    policy: {}
   };
+  message Follows {
+    BuyInStarted buy_in_started = 1;
+    BuyInLateFundsHeld buy_in_late_funds_held = 2;
+    BuyInSeated buy_in_seated = 3;
+    BuyInSeatLost buy_in_seat_lost = 4;
+  }
+  message Sends {
+    HoldFunds hold_funds = 1;
+    CaptureFunds capture_funds = 2;
+    ReleaseHold release_hold = 3;
+    RecordFundsRefused record_funds_refused = 4;
+  }
 }
 
 // policy-buy-in-table: asks the table for the buy-in. Root = table_root.
@@ -131,10 +174,17 @@ message BuyInWalletPolicy {
 message BuyInTablePolicy {
   option (io.angzarr.v1.component) = {
     component_name: "policy-buy-in-table"
-    policy: {
-      sends: "io.angzarr.examples.v1.ConfirmSeat"
-      sends: "io.angzarr.examples.v1.ReleaseSeat"
-      sends: "io.angzarr.examples.v1.RecordSeatRefused"
-    }
+    policy: {}
   };
+  message Follows {
+    BuyInFundsHeld buy_in_funds_held = 1;
+    BuyInFailed buy_in_failed = 2;
+    BuyInSeatLost buy_in_seat_lost = 3;
+    BuyInLateSeat buy_in_late_seat = 4;
+  }
+  message Sends {
+    ConfirmSeat confirm_seat = 1;
+    ReleaseSeat release_seat = 2;
+    RecordSeatRefused record_seat_refused = 3;
+  }
 }

@@ -23,16 +23,18 @@ outside and runs none.
 
 ## 1. Declaration and descriptor
 
-An ingester is declared on an empty marker message
+An ingester is declared by a marker message
 ([component-options.md](component-options.md) §1 and §3):
 
 ```text
+message PaymentsIngester {
   option (io.angzarr.v1.component) = {
-    component_name: "ingester-payments"
-    ingester: { sends: "examples.v1.PaymentSettled" } };
+    component_name: "ingester-payments" ingester: {} };
+  message Sends { RecordPaymentSettled record_payment_settled = 1; }
+}
 ```
 
-It names no events, so it has no sources; an (event) entry naming it
+It follows no events, so it has no sources; a Follows in its marker
 fails generation. Its sends are the facts it may record, of any
 aggregate, the coordinator stamping each fact's aggregate from its type's
 declaration (§2); a command

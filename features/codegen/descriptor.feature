@@ -49,8 +49,7 @@ Feature: The generated component descriptor
   @descriptor
   @C-1261
   Scenario: An aggregate declaring no state has no state type in its descriptor
-    # State is declared to opt in to snapshots; one declaring none is never
-    # snapshotted, and its descriptor says so by carrying no state
+    # One declaring none is never snapshotted, and its descriptor says so by carrying no state
     # (decision 14.170).
     Given an aggregate component "order" owning aggregate "order" that declares no state
     When the component's descriptor is generated
@@ -58,8 +57,8 @@ Feature: The generated component descriptor
 
   @descriptor
   @C-1257
-  Scenario: An aggregate anchored on a marker takes its state from another package
-    # The marker anchors the aggregate and its inputs; the state it names
+  Scenario: An aggregate's state may stand in another package than its marker
+    # Its commands and facts stand in the marker's package; the state it names
     # may be versioned in a package of its own whenever its fold changes,
     # without versioning the inputs (decision 14.170).
     Given an aggregate component "Wallet" owning aggregate "wallet" in package "wallet.v1" whose state is "wallet.state.v1.WalletState"
@@ -72,8 +71,8 @@ Feature: The generated component descriptor
   Scenario: A policy's descriptor names its derived input aggregate and what it sends
     # Sends is declared (decision 14.126); a policy declares no output aggregate
     # (decision 14.180).
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And a policy "to-inventory" whose (event) entries name "order.OrderPlaced"
+    Given an aggregate component "OrderAggregate" owning aggregate "order" that emits "order.OrderPlaced"
+    And a policy "to-inventory" that follows "order.OrderPlaced"
     And its sends lists "inventory.ReserveStock" and the delete "io.angzarr.v1.DeleteStreamRequest"
     When the component's descriptor is generated
     Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock" and "io.angzarr.v1.DeleteStreamRequest"
@@ -84,7 +83,7 @@ Feature: The generated component descriptor
   Scenario Outline: Each kind's descriptor carries only what its arm has
     # The kind is a oneof (decision 14.78): nothing can be set on a kind
     # that may not have it. A projector names at least one event (C-0855),
-    # here "order.OrderPlaced", which the order aggregate folds, so its
+    # here "order.OrderPlaced", which the order aggregate emits, so its
     # input_aggregates is "order". A state is carried only when declared
     # (decision 14.170; C-0535, C-1261).
     Given <kind> component "<name>" <names>
@@ -95,8 +94,8 @@ Feature: The generated component descriptor
     Examples:
       | kind              | name                 | names                                          | arm             | carries                          |
       | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
-      | a projector       | projector-order-view | whose (event) entries name "order.OrderPlaced" | projector       | input_aggregates only               |
-      | a reactor         | shipment-booker      | whose (event) entries name "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
+      | a projector       | projector-order-view | that follows "order.OrderPlaced" | projector       | input_aggregates only               |
+      | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
 
   @descriptor
   @C-1035
@@ -104,10 +103,10 @@ Feature: The generated component descriptor
     # The coordinator judges a stale command and checks every answer from
     # these (decisions 14.122, 14.124, 14.146). One event of a commuting
     # pair declares it for both.
-    Given an aggregate component "OrderState" owning aggregate "order"
-    And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded", naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
-    And a command "order.CloseOrder" for "OrderState" emitting "order.OrderClosedOut", naming no conflict mode
-    And the event "order.ItemAdded", folded by "OrderState", declaring it commutes with "order.OrderNoteAdded", which declares nothing of the kind
+    Given an aggregate component "OrderAggregate" owning aggregate "order"
+    And a command "order.AddItem" of "OrderAggregate" emitting "order.ItemAdded", naming conflict mode COMMUTATIVE and refuses "order.OrderClosed"
+    And a command "order.CloseOrder" of "OrderAggregate" emitting "order.OrderClosedOut", naming no conflict mode
+    And the event "order.ItemAdded" declaring it commutes with "order.OrderNoteAdded", which declares nothing of the kind
     When the component's descriptor is generated
     Then its aggregate arm lists command "order.AddItem" with emits "order.ItemAdded", conflict mode COMMUTATIVE and refuses "order.OrderClosed"
     And command "order.CloseOrder" with emits "order.OrderClosedOut", conflict mode STRICT and no refuses
@@ -117,13 +116,12 @@ Feature: The generated component descriptor
   @C-1094
   Scenario: An aggregate's descriptor names each fact's emits and every one of its events
     # The run-time checks need the whole set (decision 14.146): an
-    # aggregate's events are those it folds and those its commands and
-    # facts emit, each listed once, commuting or not; an empty emits is
+    # aggregate's events are those its commands and facts emit, each listed once, commuting or not; an empty emits is
     # carried as empty, meaning none.
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.ItemAdded" and "order.PaymentRecorded"
-    And a command "order.AddItem" for "OrderState" emitting "order.ItemAdded" and "order.OrderAudited"
-    And a command "order.NoteSeen" for "OrderState" emitting nothing
-    And a fact "order.RecordPayment" for "OrderState" emitting "order.PaymentRecorded"
+    Given an aggregate component "OrderAggregate" owning aggregate "order"
+    And a command "order.AddItem" of "OrderAggregate" emitting "order.ItemAdded" and "order.OrderAudited"
+    And a command "order.NoteSeen" of "OrderAggregate" emitting nothing
+    And a fact "order.RecordPayment" of "OrderAggregate" emitting "order.PaymentRecorded"
     When the component's descriptor is generated
     Then its aggregate arm lists fact "order.RecordPayment" with emits "order.PaymentRecorded"
     And command "order.NoteSeen" with no emits
@@ -134,9 +132,9 @@ Feature: The generated component descriptor
   Scenario: A projector's descriptor lists each aggregate whose events it names
     # Derived from the events it names (decision 14.78); no wildcard aggregate
     # (decision 14.53).
-    Given an aggregate component "OrderState" owning aggregate "order" that folds "order.OrderPlaced"
-    And an aggregate component "PaymentState" owning aggregate "payment" that folds "payment.PaymentCaptured"
-    And a projector "projector-billing" whose (event) entries name "order.OrderPlaced" and "payment.PaymentCaptured"
+    Given an aggregate component "OrderAggregate" owning aggregate "order" that emits "order.OrderPlaced"
+    And an aggregate component "PaymentAggregate" owning aggregate "payment" that emits "payment.PaymentCaptured"
+    And a projector "projector-billing" that follows "order.OrderPlaced" and "payment.PaymentCaptured"
     When the component's descriptor is generated
     Then its projector arm lists input_aggregates "order" and "payment"
 
@@ -146,7 +144,7 @@ Feature: The generated component descriptor
     # The coordinator is business-blind: it reads the root field from the
     # payload by its number, and derives the root by its kind (decision
     # 14.150).
-    Given an aggregate component "InventoryState" owning aggregate "inventory"
+    Given an aggregate component "InventoryAggregate" owning aggregate "inventory"
     And a command "inventory.ReserveStock" whose string field "sku", number 1, is marked (root)
     And a fact "inventory.RecordStockCount" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root), and whose fields "count_id", number 1, and "line", number 4, are marked as the parts of its id
     And a command "inventory.ReleaseStock" marking no root field

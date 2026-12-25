@@ -166,9 +166,8 @@ Each command names how a stale expected sequence is judged, in its
   again.
 - **COMMUTATIVE**: your handler is called once, at the head. The answer is
   accepted when every pair of a window event's type and an answered
-  event's type is declared commuting, by `(io.angzarr.v1.commutes_with)`
-  on both events of the pair (the generator refuses a pair declared on one
-  side only, naming the line to add); otherwise the caller is answered the
+  event's type is declared commuting, by the `CommutesWith` of either event of
+  the pair; otherwise the caller is answered the
   mismatch (§4) and nothing is written.
 
 **The example: a lobby profile.** `proto/io/angzarr/examples/v1/lobby.proto`
@@ -198,10 +197,10 @@ decide whether A and B COMMUTE: folding A then B gives the same state as
 B then A, AND a command that emitted B without having seen A loses no
 information A wrote. A blind set of a field never commutes with another
 write of that field. If unsure, answer no.
-Output, for each event, the option lines
-  option (io.angzarr.v1.commutes_with) = "<fully-qualified event name>";
-naming every event it commutes with, declaring every pair on BOTH of its
-events, and one line of reason per pair.
+Output, for each event, the nested message
+  message CommutesWith { <OtherEvent> <other_event> = 1; ... }
+naming every event it commutes with, each pair on ONE of its events, and one
+line of reason per pair.
 ```
 
 Review the answer as you would a colleague's: a pair wrongly declared
@@ -232,8 +231,8 @@ To do the same in your aggregate:
    question**: which states make it wrong? Usually it is the same question
    as validation, asked of the current state.
 2. Declare one refusal message per reason, and list it in the command's
-   `refuses` (`docs/design/component-options.md` §11). A command whose
-   `refuses` is empty cannot refuse, and the generator asks whether it
+   `Refuses` (`docs/design/component-options.md` §11). A command that has no
+   `Refuses` cannot refuse, and the generator asks whether it
    should be a fact.
 3. In the handler, check the state and return the refusal or the events.
    A refusal is an **answer**, not an error: the caller is answered OK
@@ -294,7 +293,7 @@ next snapshot is written under the new version.
 
 Your component's descriptor names the state type
 (`StateDescriptor.type_name`, the fully-qualified message name, no type
-URL prefix), generated from your state message's `(component)` anchor
+URL prefix), generated from your aggregate's `Keeps`
 (`docs/design/component-descriptors.md` §3). Do not write it by hand.
 
 ## 8. Versioning commands

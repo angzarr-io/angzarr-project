@@ -39,29 +39,32 @@ reactor's: a reactor is woken by angzarr events only
 
 ## 1. Declaration and descriptor
 
-A reactor is declared on an empty marker message, as a policy is
+A reactor is declared by a marker message, as a policy is
 ([component-options.md](component-options.md) §1 and §3):
 
 ```text
+message OrderShippingReactor {
   option (io.angzarr.v1.component) = {
-    component_name: "reactor-order-shipping"
-    reactor: { sends: "examples.v1.ShipmentBooked" idempotent: true } };
+    component_name: "reactor-order-shipping" reactor: { idempotent: true } };
+  message Follows { OrderPlaced order_placed = 1; }
+  message Sends   { RecordShipmentBooked record_shipment_booked = 1; }
+}
 ```
 
-Its sources are derived from the events it names, as every event
+Its sources are derived from the events it follows, as every event
 handler's ([component-options.md](component-options.md) §4). It declares:
 
 ```text
-  sends       the commands and facts it may send, of any aggregate; the
+  Sends       the commands and facts it may send, of any aggregate; the
               coordinator stamps each output's aggregate from its type's
               declaration (§4)
   idempotent  every effect it runs tolerates running again (§3)
-  state       its kept state message, if it keeps one: handed with each
+  Keeps       its kept state message, if it keeps one: handed with each
               call and returned with each answer, one per source stream
               (§6; decision 14.181)
 ```
 
-Its descriptor (ReactorDescriptor) copies all three, the state as a
+Its descriptor (ReactorDescriptor) carries all three, the state as a
 StateDescriptor, with its input_aggregates
 ([component-descriptors.md](component-descriptors.md) §3).
 
@@ -259,7 +262,7 @@ never called on it.
 
 **Kept state is declared** (decision 14.181). A reactor that keeps state
 between calls names its state message in its declaration
-(`ReactorDecl.state`, as an aggregate's `state`;
+(`Keeps`, as an aggregate's;
 [component-options.md](component-options.md) §3), and its descriptor
 carries it (`ReactorDescriptor.state`). One that names none keeps no
 state of angzarr's.

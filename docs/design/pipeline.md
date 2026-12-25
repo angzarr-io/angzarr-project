@@ -204,7 +204,7 @@ set it on ([policies.md](policies.md) §2), and judged by the same rules
   COMMUTATIVE        Handle is called once at the head, with the head's
                      state. Accepted when every pair of a window event's
                      type and an answered event's type is declared
-                     commuting ((commutes_with) on both events); otherwise
+                     commuting (CommutesWith, on either event); otherwise
                      answered as STRICT is, nothing persisted. Losing the
                      race: re-run at the new head and the pairs checked
                      again, under the race re-run cap.

@@ -26,10 +26,9 @@ dead letters (its rule bug is its component's;
 
 Generated, then validated (decisions 14.42 and 14.146). angzarr-cli
 generates the whole descriptor at build time from the component's protos
-(its (component) declaration, its (command), (fact) and (event) entries
-and its (state) message), with rules_version the build's baked-in
+(its marker, and the commands, facts, events and state that it names), with rules_version the build's baked-in
 version, and a policy's and a projector's sources derived from the events
-they name ([component-options.md](component-options.md) §4; decision
+they follow ([component-options.md](component-options.md) §4; decision
 14.78). The proto is the only place a declaration lives, so the
 descriptor is always the generated one: business code never writes its
 own. Code written by hand in place of generated handlers registers
@@ -52,17 +51,17 @@ state's type_name), never a type URL
 - **Aggregate.** The aggregate of the stream it owns is copied from its
   declaration (AggregateDecl.aggregate). Required: after the one component
   name (F8) the name no longer implies the aggregate (decision 14.101,
-  ruled 2026-11-02). Its state type is the message its declaration names
-  (AggregateDecl.state); one declaring none has no StateDescriptor, and is
+  ruled 2026-11-02). Its state type is the message its declaration's Keeps
+  names; one declaring none has no StateDescriptor, and is
   never snapshotted (decision 14.170). Its commands (CommandDescriptor:
   each command's type name, emits, conflict mode, refuses and root
   field), its facts and those of others that it takes (FactDescriptor: each
   fact's type name, emits, root field and the numbers of the fields that make
   its id) and every one of its
   events (EventDescriptor: each event's type name and the events it
-  commutes with) are copied from their options
+  commutes with) are copied from their declarations
   ([component-options.md](component-options.md) §6, §7, §11 and §13). Its
-  events are those it folds and those its commands and facts emit, each
+  events are those that its commands and facts emit, each
   listed once, commuting or not. The coordinator judges a stale command
   by them ([pipeline.md](pipeline.md) §5) and checks every answer against
   them (§4). A RootField is an input's (root) field by its number and
@@ -93,7 +92,7 @@ state's type_name), never a type URL
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it
   ([reactors.md](reactors.md) §3). Its state, a StateDescriptor, is its
-  kept state's type as ReactorDecl.state names it, absent for one that
+  kept state's type as its Keeps names it, absent for one that
   keeps none (decision 14.181; [reactors.md](reactors.md) §6).
 - **Ingester** (on hold, not normative; decision 14.173; [ingesters.md](ingesters.md)): woken by
   an outside feed, so it has no sources. Its sends are the facts it may
@@ -110,7 +109,7 @@ A StateDescriptor is a component's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
 message an aggregate's, a projector's or a reactor's declaration names
-as its state (`state`, which may be an aggregate's anchor; decision 14.181 for a reactor's), and is absent for one that names none,
+as its state (`Keeps`; decision 14.181 for a reactor's), and is absent for one that names none,
 which is never snapshotted (decision 14.170;
 [component-options.md](component-options.md) §3).
 

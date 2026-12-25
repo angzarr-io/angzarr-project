@@ -19,7 +19,7 @@ option ruby_package = "Angzarr::Component";
 // the coordinator asks Verdict; a reactor declared idempotent
 // (ReactorDecl.idempotent) serves no Verdict, and its coordinator answers
 // DELIVER in Verdict's place, with no call. A reactor that declares a state
-// (ReactorDecl.state) is handed it with every call and returns it with
+// (its marker's Keeps) is handed it with every call and returns it with
 // React's and HandleRefusal's answers (decision 14.181; docs/design/reactors.md
 // §6).
 service ReactorService {

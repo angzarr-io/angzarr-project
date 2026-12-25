@@ -79,11 +79,11 @@ option ruby_package = "Angzarr::Examples";
 // The table holds a seat: starts the buy-in, or is too late for one that is
 // over (BuyInLateSeat). From policy-table-buy-in, on SeatHeld.
 message RecordSeatHeld {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-    emits: "io.angzarr.examples.v1.BuyInStarted"
-    emits: "io.angzarr.examples.v1.BuyInLateSeat"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    BuyInStarted buy_in_started = 1;
+    BuyInLateSeat buy_in_late_seat = 2;
+  }
   bytes buy_in_id = 1;
   bytes player_root = 2;
   bytes table_root = 3;
@@ -93,42 +93,42 @@ message RecordSeatHeld {
 
 // The wallet holds the funds. From policy-wallet-buy-in, on FundsHeld.
 message RecordFundsHeld {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-    emits: "io.angzarr.examples.v1.BuyInFundsHeld"
-    emits: "io.angzarr.examples.v1.BuyInLateFundsHeld"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    BuyInFundsHeld buy_in_funds_held = 1;
+    BuyInLateFundsHeld buy_in_late_funds_held = 2;
+  }
   bytes buy_in_id = 1;
 }
 
 // The table seated the player. A failed buy-in records it as BuyInLateSeat.
 // From policy-table-buy-in, on PlayerSeated.
 message RecordPlayerSeated {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-    emits: "io.angzarr.examples.v1.BuyInSeated"
-    emits: "io.angzarr.examples.v1.BuyInLateSeat"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    BuyInSeated buy_in_seated = 1;
+    BuyInLateSeat buy_in_late_seat = 2;
+  }
   bytes buy_in_id = 1;
   int64 stack = 2;
 }
 
 // The wallet spent the hold. From policy-wallet-buy-in, on FundsCaptured.
 message RecordFundsCaptured {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-    emits: "io.angzarr.examples.v1.BuyInCompleted"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    BuyInCompleted buy_in_completed = 1;
+  }
   bytes buy_in_id = 1;
 }
 
 // The wallet refused HoldFunds. From policy-buy-in-wallet, when it is told of
 // the refusal.
 message RecordFundsRefused {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-    emits: "io.angzarr.examples.v1.BuyInFailed"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    BuyInFailed buy_in_failed = 1;
+  }
   bytes buy_in_id = 1;
   int64 available = 2; // From the wallet's InsufficientFunds
   int64 requested = 3; // From the wallet's InsufficientFunds
@@ -137,10 +137,10 @@ message RecordFundsRefused {
 // The table refused ConfirmSeat. From policy-buy-in-table, when it is told of
 // the refusal.
 message RecordSeatRefused {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.BuyInState"
-    emits: "io.angzarr.examples.v1.BuyInSeatLost"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    BuyInSeatLost buy_in_seat_lost = 1;
+  }
   bytes buy_in_id = 1;
   string reason = 2; // From the table's SeatNotConfirmable
 }
@@ -153,8 +153,6 @@ message RecordSeatRefused {
 // The buy-in began: the seat is held. policy-buy-in-wallet sends
 // HoldFunds{hold_id = buy_in_id, table_root, amount} to player_root.
 message BuyInStarted {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
   bytes buy_in_id = 1;
   bytes player_root = 2;
   bytes table_root = 3;
@@ -165,8 +163,6 @@ message BuyInStarted {
 // The funds are held. policy-buy-in-table sends ConfirmSeat{buy_in_id} to
 // table_root.
 message BuyInFundsHeld {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes table_root = 2;
   bytes player_root = 3; // Whose funds are held
@@ -175,8 +171,6 @@ message BuyInFundsHeld {
 // The wallet held the funds after the buy-in had failed. policy-buy-in-wallet
 // sends ReleaseHold to player_root; the table is not asked.
 message BuyInLateFundsHeld {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
   bytes buy_in_id = 1;
   bytes player_root = 2; // Whose hold is released
 }
@@ -184,8 +178,6 @@ message BuyInLateFundsHeld {
 // The player is seated. policy-buy-in-wallet sends
 // CaptureFunds{hold_id = buy_in_id} to player_root.
 message BuyInSeated {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
   bytes buy_in_id = 1;
   int64 stack = 2;
   bytes player_root = 3;
@@ -193,15 +185,12 @@ message BuyInSeated {
 
 // The funds are spent: the buy-in is done.
 message BuyInCompleted {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
   bytes buy_in_id = 1;
 }
 
 // The buy-in failed: the wallet could not fund it. policy-buy-in-table sends
 // ReleaseSeat to table_root.
 message BuyInFailed {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes table_root = 2; // The table of the held seat
   string reason = 3; // INSUFFICIENT_AVAILABLE_FUNDS
@@ -213,9 +202,6 @@ message BuyInFailed {
 // policy-buy-in-wallet sends ReleaseHold to player_root, and
 // policy-buy-in-table sends ReleaseSeat to table_root.
 message BuyInSeatLost {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInWalletPolicy"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes player_root = 2; // The player whose funds were held
   string reason = 3; // The refusal's reason, e.g. SEAT_HOLD_NOT_FOUND
@@ -226,10 +212,31 @@ message BuyInSeatLost {
 // policy-buy-in-table sends ReleaseSeat to table_root. It is the table of that
 // seat, which need not be the table that the buy-in began at.
 message BuyInLateSeat {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInState"};
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.BuyInTablePolicy"};
   bytes buy_in_id = 1;
   bytes table_root = 2;
+}
+
+// -----------------------------------------------------------------------------
+// The aggregate
+// -----------------------------------------------------------------------------
+
+// One buy-in. What it takes, and what it keeps.
+message BuyInAggregate {
+  option (io.angzarr.v1.component) = {
+    component_name: "buy-in"
+    aggregate: { aggregate: "buy-in" }
+  };
+  message Takes {
+    RecordSeatHeld record_seat_held = 1;
+    RecordFundsHeld record_funds_held = 2;
+    RecordPlayerSeated record_player_seated = 3;
+    RecordFundsCaptured record_funds_captured = 4;
+    RecordFundsRefused record_funds_refused = 5;
+    RecordSeatRefused record_seat_refused = 6;
+  }
+  message Keeps {
+    BuyInState state = 1;
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -237,10 +244,6 @@ message BuyInLateSeat {
 // -----------------------------------------------------------------------------
 
 message BuyInState {
-  option (io.angzarr.v1.component) = {
-    component_name: "buy-in"
-    aggregate: { aggregate: "buy-in" }
-  };
   enum Phase {
     PHASE_UNSPECIFIED = 0; // Not started
     PHASE_AWAITING_HOLD = 1;

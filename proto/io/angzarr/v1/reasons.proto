@@ -526,9 +526,9 @@ enum AngzarrReason {
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
   // to generate.
-  // A declaration on `message` naming a type (`type_name`) the descriptor
-  // set does not declare as one the declaration takes: a component, an
-  // emitted event, a refusal. docs/design/reason-keys.md §13.1.
+  // The declaration of `message` holds or names a message (`type_name`) that it
+  // does not take there: a nested message that is none of its words, or a field
+  // of one whose type that word does not take. docs/design/reason-keys.md §13.1.
   ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED = 62 [(reason) = {
     args: ["message", "type_name"]
     grpc_status: INTERNAL
@@ -545,7 +545,7 @@ enum AngzarrReason {
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
   // to generate.
-  // A component anchored on `message` whose component_name
+  // A component declared by `message` whose component_name
   // (`component_name`) is empty or ill-formed.
   // docs/design/reason-keys.md §13.3.
   ANGZARR_REASON_COMPONENT_NAME_INVALID = 64 [(reason) = {
@@ -554,35 +554,26 @@ enum AngzarrReason {
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
   // to generate.
-  // An event handler (`component`, a `component_kind`) whose declarations
-  // name no event. docs/design/reason-keys.md §13.4.
+  // An event handler (`component`, a `component_kind`) that follows no
+  // event. docs/design/reason-keys.md §13.4.
   ANGZARR_REASON_EVENT_HANDLER_NO_EVENT = 65 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
   // to generate.
-  // An (event) entry of `component` overriding the source aggregate
-  // (`aggregate`) of an event (`event_type`) whose owner is in the set.
-  // docs/design/reason-keys.md §13.5.
-  ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT = 66 [(reason) = {
-    args: ["event_type", "component", "aggregate"]
-    grpc_status: INTERNAL
-  }];
-  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
-  // to generate.
-  // An event (`event_type`) folded by two stateful components (`first`,
-  // `second`). docs/design/reason-keys.md §13.6.
-  ANGZARR_REASON_EVENT_FOLDED_TWICE = 67 [(reason) = {
+  // An event (`event_type`) that the commands or facts of two aggregates
+  // (`first`, `second`) emit. docs/design/reason-keys.md §13.6.
+  ANGZARR_REASON_EVENT_FOLDED_TWICE = 66 [(reason) = {
     args: ["event_type", "first", "second"]
     grpc_status: INTERNAL
   }];
   // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
   // to generate.
-  // An event (`event_type`) a policy or projector (`component`) names, with
-  // no owner in the set and no aggregate override.
+  // An event (`event_type`) that an event handler (`component`) follows, and
+  // that nothing emits.
   // docs/design/reason-keys.md §13.7.
-  ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = 68 [(reason) = {
+  ANGZARR_REASON_EVENT_SOURCE_UNKNOWN = 67 [(reason) = {
     args: ["component", "event_type"]
     grpc_status: INTERNAL
   }];
@@ -590,7 +581,7 @@ enum AngzarrReason {
   // to generate.
   // A message (`message`) declared both a command and a fact.
   // docs/design/reason-keys.md §13.10.
-  ANGZARR_REASON_COMMAND_AND_FACT = 69 [(reason) = {
+  ANGZARR_REASON_COMMAND_AND_FACT = 68 [(reason) = {
     args: ["message"]
     grpc_status: INTERNAL
   }];
@@ -599,7 +590,7 @@ enum AngzarrReason {
   // A command, a fact or a refusal (`message`) declared in a package
   // (`package`) other than its aggregate's (`aggregate_package`).
   // docs/design/reason-keys.md §13.11.
-  ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE = 70 [(reason) = {
+  ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE = 69 [(reason) = {
     args: ["message", "package", "aggregate_package"]
     grpc_status: INTERNAL
   }];
@@ -608,7 +599,7 @@ enum AngzarrReason {
   // An event handler (`component`) whose sends lists a type (`output_type`)
   // that is no command or fact it may send.
   // docs/design/reason-keys.md §13.12.
-  ANGZARR_REASON_SENDS_NOT_INPUT = 71 [(reason) = {
+  ANGZARR_REASON_SENDS_NOT_INPUT = 70 [(reason) = {
     args: ["component", "output_type"]
     grpc_status: INTERNAL
   }];
@@ -616,7 +607,7 @@ enum AngzarrReason {
   // to generate.
   // An event (`event_type`) declared to commute with a type (`other_type`)
   // that is no event of its own aggregate. docs/design/reason-keys.md §13.13.
-  ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT = 72 [(reason) = {
+  ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT = 71 [(reason) = {
     args: ["event_type", "other_type"]
     grpc_status: INTERNAL
   }];
@@ -627,7 +618,7 @@ enum AngzarrReason {
   // another (a oneof's choice, an id type, a command's refusal choice, a
   // component's interface), or two policies' generated items.
   // docs/design/reason-keys.md §13.16.
-  ANGZARR_REASON_GENERATED_NAME_TAKEN = 73 [(reason) = {
+  ANGZARR_REASON_GENERATED_NAME_TAKEN = 72 [(reason) = {
     args: ["name", "first", "second"]
     grpc_status: INTERNAL
   }];
@@ -636,7 +627,7 @@ enum AngzarrReason {
   // A message or enum (`message`) whose generated name (`name`) is one the
   // generated code gives the runtime's own types.
   // docs/design/reason-keys.md §13.17.
-  ANGZARR_REASON_NAME_RESERVED = 74 [(reason) = {
+  ANGZARR_REASON_NAME_RESERVED = 73 [(reason) = {
     args: ["message", "name"]
     grpc_status: INTERNAL
   }];
@@ -646,7 +637,7 @@ enum AngzarrReason {
   // parent's JSON object, that is not a singular message field written as
   // an object.
   // docs/design/reason-keys.md §13.18.
-  ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE = 75 [(reason) = {
+  ANGZARR_REASON_FLATTEN_FIELD_UNUSABLE = 74 [(reason) = {
     args: ["message", "field"]
     grpc_status: INTERNAL
   }];
@@ -655,7 +646,7 @@ enum AngzarrReason {
   // A field (`field`) of `message` of a well-known type (`type_name`) the
   // generated code does not map.
   // docs/design/reason-keys.md §13.19.
-  ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED = 76 [(reason) = {
+  ANGZARR_REASON_WELL_KNOWN_TYPE_UNMAPPED = 75 [(reason) = {
     args: ["message", "field", "type_name"]
     grpc_status: INTERNAL
   }];
@@ -664,7 +655,7 @@ enum AngzarrReason {
   // An enum (`enum_name`) whose zero value (`value`) is not named
   // *_UNSPECIFIED.
   // docs/design/reason-keys.md §13.20.
-  ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED = 77 [(reason) = {
+  ANGZARR_REASON_ENUM_ZERO_NOT_UNSPECIFIED = 76 [(reason) = {
     args: ["enum_name", "value"]
     grpc_status: INTERNAL
   }];
@@ -673,7 +664,7 @@ enum AngzarrReason {
   // An aggregate's state message (`message`) whose
   // name does not end in State; `suggested_name` is the name to give it.
   // docs/design/reason-keys.md §13.21.
-  ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX = 78 [(reason) = {
+  ANGZARR_REASON_STATE_NAME_WITHOUT_SUFFIX = 77 [(reason) = {
     args: ["message", "suggested_name"]
     grpc_status: INTERNAL
   }];
@@ -682,7 +673,7 @@ enum AngzarrReason {
   // A handler of a message (`message`; its `input_kind`, command or fact)
   // routed as the other kind's handler (`handler_kind`).
   // docs/design/reason-keys.md §13.22.
-  ANGZARR_REASON_HANDLER_KIND_MISMATCH = 79 [(reason) = {
+  ANGZARR_REASON_HANDLER_KIND_MISMATCH = 78 [(reason) = {
     args: ["message", "input_kind", "handler_kind"]
     grpc_status: INTERNAL
   }];
@@ -690,7 +681,7 @@ enum AngzarrReason {
   // succeeds. No running component is its handler (`component`, of
   // `component_kind`): nothing is tried, and it stays as it was.
   // docs/design/reason-keys.md §10.59.
-  ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = 80 [(reason) = {
+  ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN = 79 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -698,20 +689,20 @@ enum AngzarrReason {
   // GetComponentReadiness given a component
   // (`component`) the runtime does not run.
   // docs/design/reason-keys.md §10.60.
-  ANGZARR_REASON_COMPONENT_NOT_FOUND = 81 [(reason) = {
+  ANGZARR_REASON_COMPONENT_NOT_FOUND = 80 [(reason) = {
     args: ["component"]
     grpc_status: NOT_FOUND
   }];
   // Raised by the readiness admin.
   // ListComponentReadiness given a page token that does not parse.
   // docs/design/reason-keys.md §10.61.
-  ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = 82 [(reason) = {
+  ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID = 81 [(reason) = {
     grpc_status: INVALID_ARGUMENT
   }];
   // Raised by the runtime's admin operations.
   // A resume of a suspension that is not in place: for `component`, of the whole `aggregate` or of one `stream`
   // (empty: the whole aggregate). docs/design/reason-keys.md §10.62.
-  ANGZARR_REASON_SUSPENSION_NOT_FOUND = 83 [(reason) = {
+  ANGZARR_REASON_SUSPENSION_NOT_FOUND = 82 [(reason) = {
     args: ["component", "aggregate", "stream"]
     grpc_status: NOT_FOUND
   }];
@@ -719,21 +710,21 @@ enum AngzarrReason {
   // A suspension of an aggregate (`aggregate`) that the handler
   // (`component`) does not read.
   // docs/design/reason-keys.md §10.63.
-  ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = 84 [(reason) = {
+  ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD = 83 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the coordinator.
   // The event store's connection is lost for good (`cause`): only a restart
   // of the runtime mends it. docs/design/reason-keys.md §10.64.
-  ANGZARR_REASON_STORE_LOST = 85 [(reason) = {
+  ANGZARR_REASON_STORE_LOST = 84 [(reason) = {
     args: ["cause"]
     grpc_status: UNAVAILABLE
   }];
   // Raised by the coordinator.
   // The event store is damaged (`cause`): a corrupt page, a file that is
   // not a store. docs/design/reason-keys.md §10.65.
-  ANGZARR_REASON_STORE_DAMAGED = 86 [(reason) = {
+  ANGZARR_REASON_STORE_DAMAGED = 85 [(reason) = {
     args: ["cause"]
     grpc_status: DATA_LOSS
   }];
@@ -741,14 +732,14 @@ enum AngzarrReason {
   // ListBehindStreams or CatchUp given a component
   // (`component`, of `component_kind`) that receives no events: an aggregate
   // holds no positions. docs/design/reason-keys.md §10.66.
-  ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = 87 [(reason) = {
+  ANGZARR_REASON_COMPONENT_NOT_EVENT_HANDLER = 86 [(reason) = {
     args: ["component", "component_kind"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the readiness admin.
   // ListBehindStreams or CatchUp given an aggregate (`aggregate`) the
   // receiver (`component`) does not read. docs/design/reason-keys.md §10.67.
-  ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = 88 [(reason) = {
+  ANGZARR_REASON_CATCH_UP_SCOPE_UNREAD = 87 [(reason) = {
     args: ["component", "aggregate"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -756,7 +747,7 @@ enum AngzarrReason {
   // ListBehindStreams or CatchUp given a request field (`field`) that is
   // missing or malformed: no component, no scope, a stream with no
   // aggregate or a root not 16 bytes. docs/design/reason-keys.md §10.68.
-  ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = 89 [(reason) = {
+  ANGZARR_REASON_CATCH_UP_REQUEST_INVALID = 88 [(reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
@@ -765,7 +756,7 @@ enum AngzarrReason {
   // field (`field`) that is missing or malformed: no aggregate, a stream
   // with no root, a root not 16 bytes, a component set empty.
   // docs/design/reason-keys.md §10.69.
-  ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = 90 [(reason) = {
+  ANGZARR_REASON_SUSPENSION_REQUEST_INVALID = 89 [(reason) = {
     args: ["field"]
     grpc_status: INVALID_ARGUMENT
   }];
@@ -775,7 +766,7 @@ enum AngzarrReason {
   // failed, its own failure the `cause`. Nothing is read of its feeds until it
   // answers; never read as "never read".
   // docs/design/reason-keys.md §10.73.
-  ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = 91 [(reason) = {
+  ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED = 90 [(reason) = {
     args: ["component", "cause"]
     grpc_status: UNAVAILABLE
   }];
@@ -784,7 +775,7 @@ enum AngzarrReason {
   // one place (`expected`) found it at another (`actual`): another instance
   // moved it, or the ask would move it backwards. The coordinator reads it
   // again. docs/design/reason-keys.md §10.74.
-  ANGZARR_REASON_POSITION_MOVED = 92 [(reason) = {
+  ANGZARR_REASON_POSITION_MOVED = 91 [(reason) = {
     args: ["component", "stream", "expected", "actual"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -795,7 +786,7 @@ enum AngzarrReason {
   // bug: nothing is guessed, no effect is run, and its trigger follows its
   // failure setting. docs/design/reason-keys.md §10.77;
   // docs/design/reactors.md §3 (decisions 14.173 and 14.174).
-  ANGZARR_REASON_REACTOR_VERDICT_INVALID = 93 [(reason) = {
+  ANGZARR_REASON_REACTOR_VERDICT_INVALID = 92 [(reason) = {
     args: ["component", "verdict"]
     grpc_status: INTERNAL
   }];
@@ -804,7 +795,7 @@ enum AngzarrReason {
   // or a fact) with an event after a terminal
   // meta-event (`event_type`), which must be its answer's last: malformed,
   // a bug. docs/design/reason-keys.md §10.78 (decision 14.177).
-  ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = 94 [(reason) = {
+  ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST = 93 [(reason) = {
     args: ["component", "input_type", "event_type"]
     grpc_status: INTERNAL
   }];
@@ -813,7 +804,7 @@ enum AngzarrReason {
   // expected sequence or without: checked before the expected sequence
   // (decision 14.174). docs/design/reason-keys.md §10.79;
   // docs/design/bus-interface.md §7.
-  ANGZARR_REASON_STREAM_PURGED = 95 [(reason) = {
+  ANGZARR_REASON_STREAM_PURGED = 94 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -822,7 +813,7 @@ enum AngzarrReason {
   // that cannot delete: nothing is removed. A caller is answered it; a
   // handler's delete is not sent, and that is logged under it.
   // docs/design/reason-keys.md §10.80; docs/design/bus-interface.md §7.1.
-  ANGZARR_REASON_PURGE_NOT_ENABLED = 96 [(reason) = {
+  ANGZARR_REASON_PURGE_NOT_ENABLED = 95 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -833,7 +824,7 @@ enum AngzarrReason {
   // stands, and its trigger follows its failure setting.
   // docs/design/reason-keys.md §10.81; docs/design/reactors.md §6
   // (decision 14.181).
-  ANGZARR_REASON_REACTOR_STATE_UNSET = 97 [(reason) = {
+  ANGZARR_REASON_REACTOR_STATE_UNSET = 96 [(reason) = {
     args: ["component", "stream", "registered"]
     grpc_status: INTERNAL
   }];
@@ -844,7 +835,7 @@ enum AngzarrReason {
   // type is what differs). Its failure: no effect is run, and its trigger
   // follows its failure setting. docs/design/reason-keys.md §10.82;
   // docs/design/reactors.md §6 (decision 14.181).
-  ANGZARR_REASON_REACTOR_STATE_UNREADABLE = 98 [(reason) = {
+  ANGZARR_REASON_REACTOR_STATE_UNREADABLE = 97 [(reason) = {
     args: ["component", "stream", "registered", "state_type", "ext_err_txt"]
     grpc_status: INTERNAL
   }];
@@ -853,7 +844,7 @@ enum AngzarrReason {
   // own code), made of what a component (`component`) answered: its bug,
   // and the write is never retried. docs/design/reason-keys.md §10.84;
   // docs/design/health.md §5 (decision 14.189).
-  ANGZARR_REASON_WRITE_TOO_LARGE = 99 [(reason) = {
+  ANGZARR_REASON_WRITE_TOO_LARGE = 98 [(reason) = {
     args: ["component", "stream", "cause"]
     grpc_status: INTERNAL
   }];
@@ -862,14 +853,14 @@ enum AngzarrReason {
   // is loaded, before business code (decision 14.177).
   // docs/design/reason-keys.md §10.29;
   // docs/design/identity-and-streams.md §9.
-  ANGZARR_REASON_STREAM_ENDED = 100 [(reason) = {
+  ANGZARR_REASON_STREAM_ENDED = 99 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the runtime's host, as a refusal to start.
   // An aggregate (`aggregate`) for which the platform handed in no store.
   // docs/design/reason-keys.md §10.86.
-  ANGZARR_REASON_AGGREGATE_NO_STORE = 101 [(reason) = {
+  ANGZARR_REASON_AGGREGATE_NO_STORE = 100 [(reason) = {
     args: ["aggregate"]
     grpc_status: INTERNAL
   }];
@@ -877,35 +868,35 @@ enum AngzarrReason {
   // A store of an earlier release holds tables (`tables`, their names) that this
   // release has no place for: updating it would lose what they hold. It is left
   // as it was. docs/design/reason-keys.md §10.87.
-  ANGZARR_REASON_STORE_CONTENT_UNPLACED = 102 [(reason) = {
+  ANGZARR_REASON_STORE_CONTENT_UNPLACED = 101 [(reason) = {
     args: ["tables"]
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the store, as a refusal to open.
   // A store of an earlier release whose platform keeps updates for a step of its
   // own: that step has to run first. docs/design/reason-keys.md §10.88.
-  ANGZARR_REASON_STORE_UPDATE_NEEDED = 103 [(reason) = {
+  ANGZARR_REASON_STORE_UPDATE_NEEDED = 102 [(reason) = {
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the store, as a refusal to open.
   // A store written before the first release, and before a breaking change:
   // this release cannot read it, so it has to be moved by an export and an
   // import, or begun afresh. docs/design/reason-keys.md §10.89.
-  ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE = 104 [(reason) = {
+  ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE = 103 [(reason) = {
     grpc_status: FAILED_PRECONDITION
   }];
   // Raised by the coordinator.
   // Another release changed the store's format while this program ran: nothing
   // is written, and the program stops and has to be restarted. A message may be
   // sent again once it is. docs/design/reason-keys.md §10.90.
-  ANGZARR_REASON_STORE_FORMAT_CHANGED = 105 [(reason) = {
+  ANGZARR_REASON_STORE_FORMAT_CHANGED = 104 [(reason) = {
     grpc_status: UNAVAILABLE
   }];
   // Raised by an export.
   // The store cannot be exported now. `check` names what forbids it:
   // "unsent-delete", a delete that is still unsent and that both stores would
   // send. No export is left behind. docs/design/reason-keys.md §10.91.
-  ANGZARR_REASON_EXPORT_REFUSED = 106 [(reason) = {
+  ANGZARR_REASON_EXPORT_REFUSED = 105 [(reason) = {
     args: ["check"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -913,7 +904,7 @@ enum AngzarrReason {
   // The import could not give the whole store. `check` names why:
   // "store-not-empty", "export-incomplete" or "export-format-unknown". The store
   // holds what it held before. docs/design/reason-keys.md §10.92.
-  ANGZARR_REASON_IMPORT_REFUSED = 107 [(reason) = {
+  ANGZARR_REASON_IMPORT_REFUSED = 106 [(reason) = {
     args: ["check"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -922,7 +913,7 @@ enum AngzarrReason {
   // A command or a fact (`message`) whose field marked (root) (`field`) is
   // empty: every empty key would name one and the same stream. Nothing is sent.
   // docs/design/reason-keys.md §13.23.
-  ANGZARR_REASON_ROOT_FIELD_EMPTY = 108 [(reason) = {
+  ANGZARR_REASON_ROOT_FIELD_EMPTY = 107 [(reason) = {
     args: ["message", "field"]
     grpc_status: INVALID_ARGUMENT
   }];
@@ -931,7 +922,7 @@ enum AngzarrReason {
   // A policy or a reactor (`component`, a `component_kind`) whose events come
   // from two aggregates (`first`, `second`): what joins several is an aggregate
   // of its own. docs/design/reason-keys.md §13.24.
-  ANGZARR_REASON_TWO_INPUT_AGGREGATES = 109 [(reason) = {
+  ANGZARR_REASON_TWO_INPUT_AGGREGATES = 108 [(reason) = {
     args: ["component", "component_kind", "first", "second"]
     grpc_status: INTERNAL
   }];

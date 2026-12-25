@@ -10,7 +10,7 @@ snapshotted here: a projector owns its own. State must be a protobuf
 Message to serialize into Any.
 
 Only a component that declares its state is snapshotted: an aggregate's
-or a reactor's declaration names its state message (`state`,
+or a reactor's declaration names its state message (`Keeps`,
 [component-options.md](component-options.md) §3; decision 14.170), which
 is the type it is snapshotted as. One that declares none is never
 snapshotted: its descriptor carries no StateDescriptor, its answers carry
@@ -118,7 +118,7 @@ offers that stream's own snapshot, the one its aggregate wrote.
 
 ## 6. A reactor's kept state
 
-A reactor that declares a state (`ReactorDecl.state`;
+A reactor that declares a state (`Keeps`;
 [reactors.md](reactors.md) §6) keeps one state per source stream, and
 the coordinator stores it as a Snapshot, apart from the snapshots of aggregates (decision 14.181):
 

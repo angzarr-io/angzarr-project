@@ -9,7 +9,7 @@ angzarr-router's own `conformance/`, which this replaces.
 - [`counter.proto`](counter.proto): the CounterAggregate (component
   `counter`, aggregate `counter`, state `CounterState.count`), the OrderPolicy
   (component `order-policy`, destination `inventory`; its source, `counter`,
-  derived from the event it names, decision 14.78) and the CounterProjector
+  derived from the event it follows, decision 14.78) and the CounterProjector
   (component `counter-projector`), over one `Increased` event, declared to
   options.proto (decisions 14.78, 14.87, 14.91 and 14.95). It compiles
   against `proto/`: `protoc -I proto -I features/handler-contract/fixture

@@ -1,458 +1,313 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.99, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174, 14.180 and 14.181; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/options.proto`'s comments (decision 14.109). The options are that file's: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), `(io.angzarr.v1.event)` (EventConsumer), `(io.angzarr.v1.commutes_with)` and the field option `(io.angzarr.v1.root)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.98, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174, 14.180 and 14.181; 14.24 dropped by 14.180). The options are `proto/io/angzarr/v1/options.proto`'s: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), and the field options `(io.angzarr.v1.root)` and `(io.angzarr.v1.id_part)`.
 
-What the component options declare, and the rules angzarr-cli's code
-generator holds a descriptor set to. The refusal path at run time is
-`docs/design/policies.md` §3; an aggregate that joins others is
-`docs/design/integration-aggregates.md`; how a stale command is judged is
-`docs/design/pipeline.md` §5.
+What a declaration says, and the rules that angzarr-cli's code generator holds
+it to. The refusal path at run time is [policies.md](policies.md) §3; an
+aggregate that joins others is
+[integration-aggregates.md](integration-aggregates.md); how a stale command is
+judged is [pipeline.md](pipeline.md) §5.
 
-## 1. The annotations are the declaration
+## 1. The messages are the declaration
 
-A component (aggregate, policy, projector, reactor, ingester) is declared by
-annotating a MESSAGE — its state message or a marker for an aggregate, a marker message for the policy, reactor and ingester —
-with
-(io.angzarr.v1.component). Its
-commands, facts and events are other messages carrying
-(io.angzarr.v1.command), (io.angzarr.v1.fact) or (io.angzarr.v1.event)
-that point back at the anchor. There are no services and no rpcs: the
-annotations ARE the declaration. Code generators read these from
-descriptors and emit a strict per-component handler interface plus a
-local dispatch table; they do NOT emit gRPC service code — transport stays
-on the generic component services and the Any envelope so the coordinator
-remains business-blind.
+A component is declared by a MARKER: a message that carries
+`(io.angzarr.v1.component)`. A command carries `(io.angzarr.v1.command)`, and a
+fact `(io.angzarr.v1.fact)`. An event carries no mark. There are no services and
+no rpcs. The generator reads the descriptors and writes, for each component, a
+strict handler interface and a dispatch table; transport stays on the generic
+component services and the Any envelope, so the coordinator knows no business
+type.
 
-The annotated message is the component's anchor: for an aggregate
-the message its identity hangs on, for a projector its
-per-delivery projection message, and for the stateless policy an empty
-marker message naming the policy. Every (command), (fact) and (event)
-option names the anchor, and an aggregate's inputs are declared in its
-package (§6).
+What belongs to a declaration is named by the fields of messages nested in it:
 
-An aggregate names its state, the message its events
-fold into and that it is snapshotted as, by its declaration's `state`
-(decision 14.170). The state may be the anchor itself, or a message of any
-package, the anchor then an empty marker. Declared apart, the state's
-package can be versioned whenever its fold changes (a snapshot of another
-state type is not offered; [snapshots.md](snapshots.md) §3) while the
-inputs, refusals and events, and every option naming the anchor, stay as
-they are. A component naming no state folds its events into its anchor
-and is never snapshotted: state is declared to opt in to snapshots, an
-optimisation, and nothing else changes with it. A reactor names its kept
-state the same way (`ReactorDecl.state`, decision 14.181): its anchor
-stays a marker, and the state, one per source stream, is handed with
-each call, returned with each answer and stored as a snapshot beside its
-position ([reactors.md](reactors.md) §6); naming none, it keeps no state
-of angzarr's.
+```proto
+message PlayerTablePolicy {
+  option (io.angzarr.v1.component) = { component_name: "policy-player-table" policy: {} };
+  message Follows { MoveDecided move_decided = 1; }
+  message Sends   { Hit hit = 1; Stand stand = 2; }
+}
 
-```text
-  option (io.angzarr.v1.component) = {
-    component_name: "table" aggregate: { aggregate: "table" } };
-  option (io.angzarr.v1.component) = {
-    component_name: "wallet"
-    aggregate: { aggregate: "wallet" state: "examples.wallet.state.v1.WalletState" } };
-  option (io.angzarr.v1.component) = {
-    component_name: "policy-table-wallet"
-    policy: { sends: "examples.v1.HoldFunds" } };
-  option (io.angzarr.v1.component) = {
-    component_name: "projector-table-ledger" projector: {} };
+message PlayerAggregate {
+  option (io.angzarr.v1.component) = { component_name: "player" aggregate: { aggregate: "player" } };
+  message Takes { DecideMove decide_move = 1; RecordAlarm record_alarm = 2; }
+  message Keeps { PlayerState state = 1; }
+}
+
+message DecideMove {
+  option (io.angzarr.v1.command) = {};
+  message Emits   { MoveDecided move_decided = 1; }
+  message Refuses { NotSeated not_seated = 1; }
+}
+
+message ItemAdded {
+  message CommutesWith { ItemAdded item_added = 1; }
+}
 ```
 
-## 2. Type references are strings
+Only the types of these fields mean something. Their names and numbers are
+written because Protobuf asks for them, and these messages are never sent.
+Generated code is named after the marker.
 
-Type references are strings, deliberately (decision 14.99):
-protobuf options cannot hold a type reference, so an option names a
-message by its fully-qualified name (component, an aggregate's state,
-emits, refuses, an (event) entry's component, sends, commutes_with).
-Generation resolves every one against the descriptor set and fails on a
-name that names no message (an (event) entry's out-of-set component
-excepted: a reference, warned; §8).
+## 2. The words
+
+```text
+  in                      word           names
+  an aggregate's marker   Takes          the commands and facts that it takes
+                          Keeps          its state
+  a policy's marker       Follows        the events that it is told of
+                          Sends          what it may send (§10)
+  a projector's marker    Follows        the events that it is told of
+                          Keeps          its entry, if angzarr keeps it
+  a reactor's marker      Follows        the events that it is told of
+                          Sends          what it may send (§10)
+                          Keeps          its entry, if it keeps one
+  an ingester's marker    Sends          the facts that it may record
+  a command               Emits          the events that it may record
+                          Refuses        the refusals that it may be answered with
+  a fact                  Emits          the events that it may record
+  an event                CommutesWith   the events that it commutes with (§13)
+```
+
+A word that is left out names nothing. `Keeps` has one field.
+
+A name that no message has does not compile, whatever the language, and an
+editor finds it as it is typed. That is why the names are fields: an option
+cannot hold a type.
+
+A misspelled word would be passed over in silence, so the generator refuses it
+(`ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`): in a marker, a nested message that
+is no word of its kind; in a command, a fact or an event, one that is none of
+its words and that no field uses. Any other nested message is the author's own.
+
+**Files.** Protobuf lets no two files import each other. A marker imports the
+files of what it names, and a command's file those of its events and refusals; no
+event needs its command, and no message its component. So one file may hold a
+whole aggregate, its marker included; a policy's or a projector's marker, which
+names the messages of other components, stands in a file of its own.
 
 ## 3. Kinds and the component name
 
-The kind is a oneof (decision 14.78, from the owner's ruling #2): each arm
-holds exactly what that kind declares, so nothing can be set on a kind
-that may not have it, and there is no per-kind validity table.
+The kind is a oneof (decision 14.78): each arm holds only what that kind
+declares beside its words.
 
 ```text
-  aggregate        its aggregate: the stream it OWNS (writes its events to);
-                   its state; the facts of others that it takes (takes, §7)
-  policy           what it sends, of any aggregate
-  projector        nothing more: angzarr keeps its position
-  reactor          what it sends, to any aggregate; whether every effect
-                   it runs is idempotent (idempotent, decision 14.173;
-                   reactors.md §3);
-                   its kept state, if any (state, decision 14.181;
-                   reactors.md §6)
-  ingester         the facts it records, to any aggregate (decision
-                   14.173; on hold, ingesters.md); no events, so no
-                   sources
+  aggregate   aggregate: the stream that it OWNS and writes its events to.
+              Required. ASCII letters, digits, "-" and "_", starting with a
+              letter. Its angzarr.io/aggregate label carries it.
+  policy      nothing more
+  projector   nothing more
+  reactor     idempotent: every effect it runs tolerates running again
+              (decision 14.173; reactors.md §3)
+  ingester    nothing more (on hold, ingesters.md)
 ```
 
-What each kind may emit, and what its coordinator checks of it:
+A reactor that is `idempotent` has no verdict function, and its coordinator
+answers DELIVER in its place. Any other must have one, called before every
+effect.
+
+**Keeps.** An aggregate's names the message that its events fold into, and that
+it is snapshotted as; one without it declares no state, and is never snapshotted
+([snapshots.md](snapshots.md) §1). A projector's or a reactor's names its entry,
+one for each stream that it follows ([projectors.md](projectors.md) §4;
+[reactors.md](reactors.md) §6). The message may stand in any package. In one of
+its own it can be given a new version whenever the fold changes (a snapshot of
+another state type is not offered; [snapshots.md](snapshots.md) §3), while the
+commands, facts, refusals and events stay as they are.
+
+**component_name** is the component's ONE name (decision 14.87): the host
+configuration's [[component]] entry, the generated registration, the derived
+reaction ids and Produced.component all use it. Required, with no default:
+lower-case ASCII letters, digits and "-", starting with a letter. Two components
+of one descriptor set may not share one (decision 14.132), since it seeds derived
+ids and routing.
+
+What each kind may answer, and what its coordinator checks of it:
 
 ```text
-  kind             emits                          the coordinator checks
-  aggregate        its events                     emits, refuses (§6, §7)
-  policy           commands and facts, its        sends; causes in the
-                   sends                          book
-  projector        nothing (a projection)         nothing sent
-  reactor          commands and facts, its sends, sends; causes in the
-                   to any aggregate               book; the verdict
-  ingester         facts only, its sends, to any  sends, facts only; the
-                   aggregate, keyed by the        record's id (external_id)
-                   outside record's id
+  kind        answers                          the coordinator checks
+  aggregate   its events                       Emits, Refuses (§6, §7)
+  policy      commands and facts, its Sends    Sends; causes in the book
+  projector   its entry, or what it publishes  its entry's type
+  reactor     commands and facts, its Sends;   Sends; causes in the book;
+              its entry                        the verdict; its entry's type
+  ingester    facts only, its Sends            Sends; the record's id
 ```
 
-A reactor's `idempotent` (ReactorDecl): set, every effect it runs
-tolerates running again, it implements no verdict capability (no Verdict
-method, trait or interface), and its coordinator answers DELIVER in
-ReactorService.Verdict's place, with no call; unset, the default, its
-generated handler requires its verdict, called before every effect. An
-ingester's sends naming a command fail generation, and an (event) entry
-naming an ingester fails generation: nothing of angzarr's wakes it.
+## 4. Which aggregate an event belongs to
 
-The component's ONE name, ComponentOptions.component_name (decision
-14.87; the owner's ruling F8 of 2026-11-02, amending 14.50), is what
-the host config's [[component]] entry, the generated registration,
-hand-written code, the derived reaction ids (an event handler's name
-seeds them) and Produced.component call it. REQUIRED: a declaration with
-an empty one fails generation. There is no default and no per-kind
-formula. A name is lower-case ASCII letters, digits and "-", starting
-with a letter; anything else fails generation. Two components of one
-descriptor set with one name fail generation (decision 14.132), since the
-name seeds derived ids and routing; `angzarr lint app` holds an
-application's components to the same rule. Generated code is named after
-the anchor message.
-
-Each kind's required field:
-
-```text
-  AggregateDecl.aggregate             the aggregate of the event stream it owns.
-                                   Required. Deployment discovery
-                                   advertises it: an aggregate's
-                                   angzarr.io/aggregate label carries it.
-  AggregateDecl.state              its state message, in any package, the
-                                   anchor or another (§1; decision
-                                   14.170): what its events fold into and
-                                   it is snapshotted as, the descriptor's
-                                   StateDescriptor. Optional: unset, its
-                                   events fold into the anchor and it is
-                                   never snapshotted. One naming no message
-                                   fails generation.
-  AggregateDecl.takes                 the facts of others that it takes: those
-                                   that any aggregate may take (§7), as the
-                                   scheduler's RecordAlarm. Optional.
-  ReactorDecl.state                   its kept state message, as above:
-                                   one per source stream, handed with
-                                   each call and stored as a snapshot
-                                   (decision 14.181; reactors.md §6).
-                                   Optional: unset, it keeps none.
-  ```
-
-## 4. Sources are derived from the events named
-
-An event handler's (a policy's, a projector's, a reactor's)
-SOURCES are never declared: they are derived from the events it names
-(decision 14.78, from the owner's ruling #3), and are one aggregate for a policy or
-a reactor, one or several for a projector. The owner of an event is the one aggregate in the descriptor set that folds it, and the event's aggregate is
-its owner's aggregate. An aggregate's (event) entry always folds; an event
-handler's makes the event a trigger it handles. An event whose owner is outside the descriptor set names its
-aggregate on the consumer's entry (EventConsumer.aggregate, an override for that
-case alone; §8).
+An event names no aggregate. It belongs to the one aggregate whose commands and
+facts emit it: those that the aggregate `Takes`, and that name it in their
+`Emits`. From that the generator works out the aggregates that a handler follows
+(decision 14.78): one for a policy or a reactor, one or several for a projector.
+Nothing else says it, so no two statements can disagree.
 
 Generation fails for:
 
 ```text
-  - an event handler naming no event (one strict check, whether reached
-    from the lint, the descriptor path or the build entry point);
-  - a consumed event with no owner in the set and no override;
-  - an override on an event that has an owner in the set (a folding
-    entry included);
-  - an event folded by two aggregates;
-  - a policy or a reactor naming events of two aggregates (C-1730).
+  - an event emitted by commands or facts of two aggregates;
+  - an event handler that follows no event;
+  - an event handler that follows an event which nothing in the set emits;
+  - a policy or a reactor that follows events of two aggregates (C-1730).
 ```
 
-An aggregate that joins several others names none of their events: policies
-feed it with facts ([integration-aggregates.md](integration-aggregates.md) §2).
-To be handed another aggregate's event as a fact, with no policy of the
-author's, is designed and not built (its §6).
+**An event whose aggregate is generated elsewhere.** The event's own file is then
+imported, and not among those that are generated. Generation warns, naming the
+handler and the event. The generator learns the aggregate's name from its
+marker, so a handler that is to run needs the marker's file in the descriptor
+set, imported or listed; without it the description names no aggregate for that
+event.
+
+An aggregate that joins several others names none of their events: policies feed
+it with facts ([integration-aggregates.md](integration-aggregates.md) §2).
 
 ## 5. Streams, subscriptions and the policy pair
 
-An aggregate owns its streams, subscribes to nothing and takes
-commands and facts. Event handlers (policies, projectors, reactors) own no
-stream.
+An aggregate owns its streams, subscribes to nothing, and takes commands and
+facts. Event handlers (policies, projectors, reactors) own no stream.
 
-Each declaration is one component, served by its own business process
-behind its own coordinator
-([component-registration.md](component-registration.md) §1). A policy
-translates the events of its sources into the commands and facts its
-sends lists. It declares no destination: the coordinator stamps each
-output's aggregate from its type's declaration, or from its Cover where
-the type has none in this process (decisions 14.179, 14.180 and 14.187). Guidance, not enforced: a policy should be single-target, with
-one policy per target type. The rest of a policy's outputs is
-`docs/design/policies.md` §2.
+Each marker is one component, served by its own business process behind its own
+coordinator ([component-registration.md](component-registration.md) §1). A
+policy names no destination: the coordinator stamps each output's aggregate
+from the aggregate that takes its type, or from its Cover where none in this
+process does (decisions 14.179, 14.180 and 14.187). Guidance, not enforced: one
+policy per target aggregate. The rest is [policies.md](policies.md) §2.
 
-A projector's one handler serves all its sources, dispatching each event by its type and receiving its
-source aggregate with it (decision 14.50). Each stream arrives independently,
-in any order across streams: there is no cross-stream order.
+A projector's one handler serves all that it follows, dispatching each event by
+its type and given its source aggregate with it (decision 14.50). There is no
+order across streams.
 
-There are no compensation declarations (decision 14.74). A refusal of an event
-handler's command is a rejection plus a fact: the target refuses and
-records nothing, and the event handler's one refusal callback answers it
-with outputs, as it answers events (decisions 2.2 and 14.140; §12).
+There are no compensation declarations (decision 14.74): a refused command comes
+back to the handler that sent it (§12).
 
 ## 6. Commands
 
-(io.angzarr.v1.command) marks a message as a COMMAND: a request its
-aggregate decides and may refuse (decision 14.91, amending 14.34).
-It generates one strict handler method on the aggregate that owns it,
-taking the typed message as input (the scaffold writes #[handles_cmd];
-decision 14.110) and returning `Result<Emit<S>, Refuses<..>>`. It is owned
-by exactly one aggregate. A FACT is declared by
-its own option, (io.angzarr.v1.fact) (§7): a message carries one of the
-two, never both (generation fails on both).
+`(io.angzarr.v1.command)` marks a request that its aggregate decides and may
+refuse (decision 14.91). One aggregate `Takes` it, in the marker's own package:
+commands, facts and refusals are the aggregate's contract, and the state's
+package may be another (decisions 14.154 and 14.170). It generates one strict
+handler, given the typed message, which answers its events or one of its
+refusals.
 
-CommandOptions.component, the anchor message of the aggregate that
-handles the command, is resolved against the compiled descriptor set;
-generation fails on an unknown or ambiguous reference. A command is
-declared in its aggregate's own package, the anchor's, which is the
-marker's where the aggregate declares its state apart, never the state's
-(decision 14.170): generation fails on one declared in any other (decision
-14.154).
+**Emits.** The whole set of events that the command may record. None: it records
+no events (decision 14.146). A handling answers a list of them, empty, one or
+many (decision 14.75). The coordinator checks every answer: an event that the
+command does not name is a bug, `ANGZARR_REASON_UNDECLARED_EVENT`
+([component-descriptors.md](component-descriptors.md) §4). A handler answers
+payloads only: the coordinator uses the command's cover, and stamps sequences and
+EventMeta.
 
-emits. The whole set of events the command may record, required as
-refuses and sends are: an empty emits means the command records no events
-(decision 14.146). A handling returns a list of these events, empty, one
-or many (decision 14.75; the generated list is typed by them, or by the
-aggregate's event choice where a language types a list by one type). The
-coordinator checks every answer against the descriptor's copy, always: an
-answered event the command does not list is a bug, answered
-ANGZARR_REASON_UNDECLARED_EVENT ([component-descriptors.md](component-descriptors.md)
-§4). Business output is payloads, plus the post-command state the
-client library adds to every answer, nothing more: the framework builds
-the EventBook, uses the command's cover, and stamps sequences and
-EventMeta. A handler answers payloads only
-(io.angzarr.component.v1.Accepted), so it cannot choose a cover, a
-sequence or meta.
+**Refuses.** The typed refusals that it may be answered with (§11). The generator
+warns of a command with none: "never refused: should this be a fact?" (decision
+14.126). A warning only, since a command that states the sequence it expects and
+sets a value is legitimate (decision 14.132).
 
-refuses. The typed REFUSAL messages the command's handler may refuse with
-(§11). The generator warns of a command with an empty refuses: "never
-refused: should this be a fact?" (decision 14.126). A warning, not an
-error: a command with an explicit expected sequence that sets a value is
-legitimate (decision 14.132).
-
-conflict. How the coordinator judges a client's command whose expected
-sequence is not the stream's head (§13).
+**conflict.** How a command whose expected sequence is not the head is judged
+(§13).
 
 ## 7. Facts
 
-(io.angzarr.v1.fact) marks a message as a FACT: something that already
-happened, which its aggregate records and cannot refuse (decision 14.91,
-ruled 2026-11-02, replacing CommandOptions.fact; decision 14.34). It
-generates one handler on the aggregate that owns it, under its own
-attribute, #[handles_fact] (decision 14.110), returning
-`Result<FactEmit<S>, Bug>`: a fact's handling cannot refuse, because `Bug`
-holds no refusal. Converting a message between (command) and (fact)
-changes its option, its attribute and its signature, and the generator
-writes the attribute and signature that the option calls for; a (fact)
-message handled by #[handles_cmd], or a (command) message handled by
-#[handles_fact], fails generation. A fact is recorded by CommandHandlerService.Record
-(`docs/design/handler-contract.md` §3). An event handler sends what its
-destination declares (decision 14.69): a fact for a type carrying (fact),
-a command for one carrying (command), so its fact is never refused, and
-only its commands have a refusal path (`docs/design/policies.md` §2).
+`(io.angzarr.v1.fact)` marks something that already happened, which its aggregate
+records and cannot refuse (decision 14.91). Its generated handler has no way to
+refuse. A message is a command or a fact, never both. A hand-written handler that
+is routed as the other kind fails generation (decision 14.110). An event handler
+sends each type as it is marked, so only its commands can come back refused
+(decision 14.69; [policies.md](policies.md) §2).
 
-FactOptions.component and FactOptions.emits mean what CommandOptions'
-do (§6): an empty emits means the fact records no events, and an answered
-event the fact does not list is ANGZARR_REASON_UNDECLARED_EVENT. A fact, like a command, is declared in its aggregate's own package, its
-anchor's (decisions 14.154 and 14.170).
+`Emits` means what a command's does (§6).
 
-**A fact that any aggregate may take** names no component: FactOptions.component
-is empty, as in the scheduler's RecordAlarm. It belongs to whoever tells it, and
-is declared in that package. An aggregate that takes it lists it in its own
-declaration, and generates a handler for it as for a fact of its own:
+**A fact that any aggregate may take** is one that no aggregate of its own
+package takes, such as the scheduler's RecordAlarm. It belongs to whoever tells
+it. Each aggregate that wants it names it in its `Takes`, like a fact of its own.
+Who declares the fact cannot know what events it leads to, so it has no `Emits`,
+and an aggregate may answer it with any event that is its own already (§4). The
+descriptor then lists every event of the aggregate for it. Its sender names the
+aggregate as well as the root, since the type names neither.
 
-```text
-  option (io.angzarr.v1.component) = {
-    component_name: "table"
-    aggregate: {
-      aggregate: "table"
-      state: "examples.v1.TableState"
-      takes: "io.angzarr.scheduler.v1.RecordAlarm"
-    }
-  };
-```
+Two options, not one with a kind: a command alone has a conflict mode.
 
-Its descriptor lists the fact with its own. It may answer the fact with any event
-of its own: who declares the fact cannot know them, so `emits` stays empty there,
-and the descriptor lists every event of the aggregate. A sender names the aggregate as well
-as the root, since the type names neither.
+## 8. Events
 
-Why its own option, not one message with a kind (a oneof of
-CommandOptions and FactOptions under one extension): the two share only
-`component` and `emits`, and a command alone has `refuses` and
-`conflict`. Separate options put each field only where it means
-something, and read as the declaration they are:
-`option (io.angzarr.v1.command) = {...}` or
-`option (io.angzarr.v1.fact) = {...}`.
-
-## 8. Event consumers
-
-(io.angzarr.v1.event) marks a message as an EVENT consumed by ONE
-component. The extension is repeated, so an event consumed by several
-components (e.g. folded into its aggregate AND triggering a policy)
-carries one (event) entry per consumer. An entry that folds (§4)
-generates a state applier, run during rebuild; any other entry generates
-an event handler's handler.
-
-EventConsumer.component, the consumer's anchor message: a component
-outside the descriptor set being generated is a REFERENCE, not an error
-(decision 14.50): the generator skips the entry, so one aggregate's protos
-generate alone. But it WARNS for each skipped entry, by the component's
-name (decision 14.99): "consumer <component> of <event> is outside
-this generation and was skipped; cross-aggregate references, which generally
-should not exist, are flagged this way: check it". `angzarr lint app`
-reports a consumer an application lists but does not have.
-A policy whose end is outside the generation is generated where both
-ends are references (decision 14.153).
-
-EventConsumer.aggregate is an OVERRIDE ONLY (decision 14.78): the event's
-source aggregate, for an event whose owner is outside the descriptor set (a
-contract-only proto, a remote aggregate's events). A consumer's sources are
-otherwise derived from the owner's aggregate (§4). Set on an event that has
-an owner in the set (a folding entry included), generation fails.
+An event is a message that a command or a fact names in its `Emits`. The
+aggregate folds it into its state, if it keeps one, and any number of handlers
+may follow it. None of them is named on the event, so an aggregate's files
+generate alone, and a new handler changes no file of the aggregate.
 
 ## 10. Sends
 
-Each component that sends (a policy, a reactor, an ingester) declares the commands
-and facts it may send: PolicyDecl.sends, ReactorDecl.sends and IngesterDecl.sends
-(decisions 14.126 and 14.173). A projector sends nothing; an ingester
-sends facts only. A policy or a reactor that has streams deleted lists the
-delete in its sends too; one that sends a delete without listing it is in
-error (HANDLER-SEND-002).
+A policy, a reactor or an ingester names in `Sends` the messages that it may send
+(decisions 14.126 and 14.173). Each is one of:
 
-```text
-  option (io.angzarr.v1.component) = {
-    component_name: "policy-order-inventory"
-    policy: {
-      sends: "examples.v1.ReserveStock"
-      sends: "examples.v1.RecordStockHoldRequest"
-    }
-  };
-```
+- a command or a fact that an aggregate takes, its own source's among them
+  (decisions 14.140 and 14.180);
+- a fact that any aggregate may take (§7);
+- `io.angzarr.v1.DeleteStreamRequest`, a delete. A handler that sends one
+  without naming it is in error (HANDLER-SEND-002).
 
-- Each entry must be a command or fact of an aggregate, a fact that any aggregate
-  may take (§7), or `io.angzarr.v1.DeleteStreamRequest`, a delete. A policy's React
-  and its refusal callback may each send any entry, a compensation fact
-  of its source among them (decisions 14.140 and 14.180).
-- A generated reaction returns a list of a choice of exactly the sends
-  types: another output does not compile. A delete, where it is listed,
-  names its stream by an aggregate and a root of it. A handler not generated that
-  answers an unlisted output is a bug, refused at run time
-  ANGZARR_REASON_UNDECLARED_OUTPUT.
-- The sends narrow the one refusal callback to the refusals of the sent
-  commands (§12).
-- The generator builds the component graph from the sends and the
-  subscriptions, and WARNS on each cycle it finds, naming it (a warning,
-  not an error: a game loop is a legitimate cycle). There is no run-time
-  cycle detection: a runaway shows as the causation depth metric
-  (`docs/design/identity-and-streams.md` §6.3).
+An ingester names facts only.
 
-The descriptors carry the sends (PolicyDescriptor.sends), so a coordinator can hold an answer to
-them.
+A generated reaction answers a list of a choice of exactly these types, and so
+does the refusal callback: another output does not compile. A delete names its
+stream by an aggregate and a root of it. A handler that was not generated and
+answers another output is refused at run time, `ANGZARR_REASON_UNDECLARED_OUTPUT`.
+
+The generator draws the graph of what is sent and followed, and WARNS of each
+cycle, naming it; a game loop is a legitimate one. Nothing looks for cycles at
+run time: a runaway shows as the causation depth
+([identity-and-streams.md](identity-and-streams.md) §6.3).
 
 ## 11. Refusals: the refusing side
 
-A command's handler refuses with a TYPED refusal of its own aggregate (typed
-only; decision 14.95), named by the command's annotation, exactly as
-emits names its events (the owner's ruling, for consistency):
+A command is refused with one of the messages that its `Refuses` names, each of
+its own aggregate, in its package (decisions 14.95 and 14.154). One message per
+reason, its details its fields, named by every command that refuses with it
+(decision 14.82):
 
-```text
-  message HoldFunds {
-    option (io.angzarr.v1.command) = {
-      component: "examples.v1.WalletState"
-      refuses: "examples.v1.InsufficientFunds"
-    };
-    ...
-  }
-```
-
-A refusal is an ANSWER, never an error status (decision 14.124): the
-coordinator answers it OK, the refusal message packed in the answer's
-`refused` arm. Its type is its key: there is no wire key, no declared
-status and no nested code enum. A refusal reaches the sending event
-handler's refusal callback (§12) or, for a client, the client's answer.
-The refusing aggregate records nothing.
-
-The generated handler returns its events (a list, decision 14.75) or one
-of the refuses types (a typed choice the generator builds in each
-language), and the generator emits, per command, a client answer that is
-accepted or refused with a choice of exactly its refuses types, so a
-client matches it exhaustively (decision 14.132). An answer refusing with
-a type the command does not list is a bug, answered
-ANGZARR_REASON_UNDECLARED_REFUSAL.
-
-Generator diagnostics, mirroring emits': a refuses type that does not
-resolve, or that is not a message of the command's own aggregate,
-declared in its package, its anchor's (decisions 14.154 and 14.170),
-fails generation. A command may name several refuses types (decision 14.50).
-One message per refusal (decision 14.82; the owner's ruling F3 of
-2026-11-02, amending 14.50). An aggregate whose commands refuse for several
-reasons declares one message per reason, its args its fields, and names
-each in the refuses of every command that refuses with it:
-
-```text
+```proto
   message PlaceBet {
-    option (io.angzarr.v1.command) = {
-      component: "examples.v1.TableState"
-      refuses: "examples.v1.AlreadyBet"
-      refuses: "examples.v1.BetNotEven"
-    };
+    option (io.angzarr.v1.command) = {};
+    message Refuses {
+      AlreadyBet already_bet = 1;
+      BetNotEven bet_not_even = 2;
+    }
     ...
   }
   message AlreadyBet { int32 seat = 1; }
 ```
 
-A fact has no refuses: a fact cannot be refused. An empty refuses means
-the command cannot refuse, so every command an event handler sends has a
-refusal path by construction: its refusals, or none (decision 14.99).
+A refusal is an ANSWER, never an error status (decision 14.124): the coordinator
+answers OK, the refusal in the answer's `refused` arm. Its type is its key. The
+aggregate records nothing. The generated client's answer is accepted, or refused
+with a choice of exactly these types, so a caller matches it exhaustively
+(decision 14.132). A refusal that the command does not name is a bug,
+`ANGZARR_REASON_UNDECLARED_REFUSAL`.
 
 ## 12. Refusals: the event handler's side
 
-The event handler's side is ONE path, specified in
-`docs/design/policies.md` §3: when a command an event handler sent is
-refused, its coordinator calls the handler's ONE refusal callback
-(PolicyService.HandleRefusal for a policy; decisions 14.89 and 14.126),
+When a command that an event handler sent is refused, its coordinator calls the
+handler's ONE refusal callback ([policies.md](policies.md) §3; decisions 14.89
+and 14.126):
 
 ```text
     refused(command, refusal, ctx)
-      -> outputs, or a Bug,
+      -> outputs, or a Bug
 ```
 
-which takes the refused command, a choice of exactly the commands in its sends
-that can come back, and the answer, a choice of exactly those commands'
-refuses types and "the target has moved" (decision 14.196), so matching is exhaustive with no hand-written bug
-branch. It answers outputs (zero or more commands and facts of its sends, to
-any aggregate they name; a policy's and a reactor's HandleRefusalResponse, a
-reactor's with its kept state, decision 14.181) or a Bug, and cannot decline.
-A policy or a reactor that sends a command has the callback, since the target
-may have moved past a sequence it stated ([policies.md](policies.md) §2); one
-whose commands name no refuses has "the target has moved" as its only choice.
-One that sends facts alone has none. Where there is a
-callback it is required in every language the generator writes (a missing one
-does not compile in Rust, and is an abstract method of the Python base class).
-A policy written by hand whose router has no refusal callback answers
-ANGZARR_REASON_NO_REFUSAL_HANDLER (`docs/design/reason-keys.md` §8.8).
+It is given the refused command, a choice of exactly the commands in its `Sends`,
+and what came back, a choice of exactly their refusals and "the target has moved"
+(decision 14.196). It answers outputs of its `Sends`, possibly none, or a Bug (a
+reactor's with its entry, decision 14.181), and cannot decline.
+
+A policy or a reactor that sends a command must have it, since the target may
+have moved past a sequence that it stated ([policies.md](policies.md) §2). One
+that sends facts alone has none. A policy written by hand whose router has none
+answers `ANGZARR_REASON_NO_REFUSAL_HANDLER` ([reason-keys.md](reason-keys.md)
+§8.8).
 
 ## 13. Conflict modes and commuting events
 
 CommandOptions.conflict names how the coordinator judges a command whose
 expected sequence is behind the head, a client's or an event handler's
-(decisions 14.122 and 14.196; `docs/design/pipeline.md` §5). Only an
-aggregate's commands have one.
+(decisions 14.122 and 14.196; [pipeline.md](pipeline.md) §5):
 
 ```text
   CONFLICT_MODE_UNSPECIFIED        STRICT, the default: anything but the
@@ -464,121 +319,79 @@ aggregate's commands have one.
                                    event and an answered event commutes.
 ```
 
-An AGGREGATE_HANDLES command's generated handler takes the window and can
-answer only through the window's resolve, so forgetting it does not
-compile; the handlers of commands naming another mode take no window.
+An AGGREGATE_HANDLES command's generated handler takes the window and can answer
+only through the window's resolve; the handlers of commands naming another mode
+take no window.
 
-(io.angzarr.v1.commutes_with), on an aggregate's event message, lists the
-events of the same aggregate it commutes with. One event of a pair declares
-it for both. Generation fails for an entry that is not an event of the same
-aggregate.
-The generator copies each command's mode and refuses, and each event's
-commuting events, into the AggregateDescriptor (its commands and events).
+An event's `CommutesWith` names the events of the same aggregate that it commutes
+with. One event of a pair declares it for both.
 
 ## 14. Generation failures, warnings and lints
 
-Every rule above that the generator or `angzarr lint app` enforces,
-gathered; each is stated in its section.
+Protobuf's own compiler refuses a name that no message has. The generator refuses
+the rest, each under a reason key ([reason-keys.md](reason-keys.md) §13; decision
+14.157):
 
 ```text
-  Generation fails:
-    - a type reference that names no message (§2), an (event) entry's
-      out-of-set component excepted, an aggregate's state included (§3);
-    - an empty or ill-formed component_name; two components with one
-      name (§3);
-    - an event handler naming no event; a consumed event with no owner in
-      the set and no override; an override on an event with an owner in
-      the set; an event folded by two aggregates; a policy or a reactor
-      naming events of two aggregates (§4, §8);
-    - a message carrying both (command) and (fact) (§6, §7);
-    - a command's component unknown or ambiguous (§6);
-    - a command, a fact or a refusal declared outside its aggregate's own
-      package, its anchor's, whatever package its state is in (§6, §7,
-      §11);
-    - a refuses type that does not resolve, or is not a message of the
-      command's own aggregate (§11);
-    
-    - a sends entry that is neither a command or fact of an aggregate nor a
-      delete (§10);
-    - a commutes_with entry that is not an event of the same aggregate
-      (§13);
-    - a (root) mark on a message that is neither a command nor a fact,
-      on a field that is not a string or an io.angzarr.v1.UUID, on a
-      repeated or map field or a oneof member, or on two fields of one
-      message (§15);
-    - in a generation of policies alone, a policy whose source no
-      aggregate of the descriptor set owns (§8).
-  The order in which several applicable errors are reported is
-  unspecified: a test must not depend on which of them is reported first
-  when more than one applies.
-  The generator warns:
-    - for each (event) entry skipped as out of this generation (§8);
-    
-    - for each cycle in the graph of sends and subscriptions (§10);
-    - for a command with an empty refuses (§6).
-  `angzarr lint app` reports:
-    - two components of one application with one name (§3);
-    - a consumer an application lists but does not have (§8).
+  Generation fails for                                      ANGZARR_REASON_
+    a nested message that is no word of the declaration it  TYPE_REFERENCE_UNRESOLVED
+      stands in (§2); one that names what its word does
+      not take: in Takes, no command or fact, or a command
+      that another aggregate takes; in Keeps, a second
+      field
+    an empty or ill-formed component_name (§3)              COMPONENT_NAME_INVALID
+    two components with one name (§3)                       DUPLICATE_COMPONENT
+    a component with no kind (§3)                           DESCRIPTOR_NO_KIND
+    a handler that follows no event (§4)                    EVENT_HANDLER_NO_EVENT
+    a handler that follows an event which nothing in the    EVENT_SOURCE_UNKNOWN
+      set emits (§4)
+    an event emitted by two aggregates (§4)                 EVENT_FOLDED_TWICE
+    a policy or a reactor that follows two aggregates (§4)  TWO_INPUT_AGGREGATES
+    a message that is both a command and a fact (§7)        COMMAND_AND_FACT
+    a command, a refusal, or a fact with Emits, outside     OUTSIDE_AGGREGATE_PACKAGE
+      its aggregate's package (§6, §7, §11)
+    in Sends, what §10 does not allow                       SENDS_NOT_INPUT
+    in CommutesWith, no event of the same aggregate (§13)   COMMUTING_NOT_OWN_EVENT
+    a (root) mark that no root derives from (§15)           ROOT_FIELD_UNUSABLE
+    in a generation of policies alone, a source that no     INPUT_AGGREGATE_ABSENT
+      aggregate of the set owns
+    a handler routed as the other kind (§7)                 HANDLER_KIND_MISMATCH
+  The generator warns of
+    a handler that follows an event whose aggregate is generated elsewhere (§4)
+    a cycle in the graph of what is sent and followed (§10)
+    a command with no Refuses (§6)
 ```
 
-Each generation failure is refused under a reason key, the protos being
-a component's declarations (decision 14.157;
-[reason-keys.md](reason-keys.md) §13): a type reference that names no
-message, an aggregate's state among them, or a command's component that
-is no component, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; an empty or ill-formed
-component_name, `ANGZARR_REASON_COMPONENT_NAME_INVALID`; two components
-with one name, `ANGZARR_REASON_DUPLICATE_COMPONENT`; a component with no
-kind arm, `ANGZARR_REASON_DESCRIPTOR_NO_KIND`; an event
-handler naming no event, `ANGZARR_REASON_EVENT_HANDLER_NO_EVENT`; a
-consumed event with no owner and no override,
-`ANGZARR_REASON_EVENT_SOURCE_UNKNOWN`; an override on an owned event,
-`ANGZARR_REASON_OVERRIDE_ON_OWNED_EVENT`; an event folded twice,
-`ANGZARR_REASON_EVENT_FOLDED_TWICE`; both (command) and (fact),
-`ANGZARR_REASON_COMMAND_AND_FACT`; a command, fact or
-refusal outside its aggregate's package, a refusal of another aggregate
-included, `ANGZARR_REASON_OUTSIDE_AGGREGATE_PACKAGE`; an unresolved
-refuses type, `ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`; a sends entry it may not send, `ANGZARR_REASON_SENDS_NOT_INPUT`; a
-commuting event that is not its aggregate's own,
-`ANGZARR_REASON_COMMUTING_NOT_OWN_EVENT`; a (root) mark no root derives from,
-`ANGZARR_REASON_ROOT_FIELD_UNUSABLE`; in a generation of policies alone,
-a source no component owns,
-`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; and a hand-written handler
-routed as the other kind than its message's option (§7; decision
-14.110), `ANGZARR_REASON_HANDLER_KIND_MISMATCH`. The names and types the
-generated code derives from the protos are refused under keys too
-([reason-keys.md](reason-keys.md) §13.16 to §13.22).
+An empty or ill-formed aggregate name (§3), and an (id_part) mark on a message
+that is no fact (§15), fail generation too. Which of several mistakes is
+reported first is unspecified. The names and types that the generated code
+derives are refused under keys of their own ([reason-keys.md](reason-keys.md)
+§13.16 to §13.22).
 
-`angzarr lint app` answers each lint under the reason key a runtime's
-host answers for the same condition at start (decision 14.157;
-[reason-keys.md](reason-keys.md) §10): a component the configuration
-lists that the protos do not declare,
-`ANGZARR_REASON_COMPONENT_NOT_DECLARED`; one name listed twice,
-`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate the protos declare that the configuration does not list,
-`ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is not an
-aggregate, `ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input
-aggregate no listed component has,
-`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; a configuration that does not
-load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch and none
-given, `EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
+`angzarr lint app` answers each lint of an application's configuration under the
+key that a runtime's host answers for the same condition at start
+([reason-keys.md](reason-keys.md) §10): a component listed that the protos do not
+declare, `ANGZARR_REASON_COMPONENT_NOT_DECLARED`; one name listed twice,
+`ANGZARR_REASON_DUPLICATE_COMPONENT`; an aggregate declared and not listed,
+`ANGZARR_REASON_REGISTERED_NOT_CONFIGURED`; an `expose` on what is no aggregate,
+`ANGZARR_REASON_EXPOSED_NOT_AGGREGATE`; a policy whose input aggregate no listed
+component has, `ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`; a configuration that does
+not load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch,
+`EMBEDDED_REASON_NO_LAUNCH`; a launch with no program,
 `EMBEDDED_REASON_LAUNCH_EMPTY`.
 
 ## 15. Root fields
 
-(io.angzarr.v1.root) marks the ONE field of a command or fact message
-that names its stream's root (the owner's ruling R9, 2026-12-10; decision
-14.150). The Cover addresses the input (decision 14.179); the root field
-has two roles (decision 14.180): generated code fills the Cover's root
-from it, and the coordinator checks that the payload agrees with the
-stamped Cover. The proto is the only place a declaration lives, so this
-is the declaration a natural-key root check needs; no language's code
-carries its own.
+`(io.angzarr.v1.root)` marks the ONE field of a command or a fact that names its
+stream's root (decision 14.150). Generated code fills the Cover's root from it,
+and the coordinator checks that the payload agrees with the stamped Cover
+(decisions 14.179 and 14.180).
 
-```text
+```proto
   message ReserveStock {
-    option (io.angzarr.v1.command) = {
-      component: "examples.v1.InventoryState"
-      emits: "examples.v1.StockReserved"
-    };
+    option (io.angzarr.v1.command) = {};
+    message Emits { StockReserved stock_reserved = 1; }
+
     string sku = 1 [(io.angzarr.v1.root) = true];
     int32 quantity = 2;
   }
@@ -588,27 +401,24 @@ The field's type says how it names the stream:
 
 ```text
   string                a natural key: the root is compute_root(the
-                        type's aggregate, the key)
+                        aggregate that takes the type, the key)
                         (identity-and-streams.md §3.1). ReserveStock with
                         sku "SKU-42" lands on the inventory stream rooted
                         at compute_root("inventory", "SKU-42").
   io.angzarr.v1.UUID    the root itself.
 ```
 
-Any other type, a repeated or map field, a oneof member, a second marked
-field, or a mark on a message that is neither a command nor a fact fails
-generation (§14). A command or fact may mark none: its sender names the
-root.
+Any other type, a repeated or map field, a oneof member, a second marked field,
+or a mark on a message that is neither a command nor a fact fails generation.
 
-Typed roots. The generator gives every sender of a command or fact (an
-event handler's output, a client's builder) a root it cannot get wrong:
+Generated senders (a handler's output, a client's builder) cannot get the root
+wrong:
 
 ```text
   - a type marking a root field is sent with no root: the generated code
-    derives it from the field, so its output always lands on the stream
-    its own field names. An empty field is refused before anything is sent,
-    ANGZARR_REASON_ROOT_FIELD_EMPTY: every empty key would name one and the
-    same stream;
+    derives it from the field. An empty field is refused before anything is
+    sent, ANGZARR_REASON_ROOT_FIELD_EMPTY: every empty key would name one and
+    the same stream;
   - a type marking none takes a typed root of its aggregate, one root
     type per aggregate, built from a UUID or from a natural key under
     that aggregate. Another aggregate's root, or raw bytes, does not
@@ -616,20 +426,21 @@ event handler's output, a client's builder) a root it cannot get wrong:
     generated sender).
 ```
 
-Generated code fills the root of Output.cover (and a client's
-Cover.root) from the field, so the wire carries a root as before. The
-descriptor copies the field by number and kind (RootField;
-[component-descriptors.md](component-descriptors.md) §3), and the
-coordinator, business-blind, reads it from the upcast payload by number
-and checks that it agrees with the stamped Cover the input carries,
-refusing an input of a rooted type whose field names another root,
-whoever sent it: INVALID_ARGUMENT ANGZARR_REASON_NOT_ITS_STREAM
-([pipeline.md](pipeline.md) §2 and §3).
+The descriptor copies the field by number and kind (RootField;
+[component-descriptors.md](component-descriptors.md) §3). The coordinator, which
+knows no business type, reads it from the upcast payload by number, and refuses
+an input whose field names another stream than its Cover, whoever sent it:
+INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM` ([pipeline.md](pipeline.md) §2
+and §3).
+
+`(io.angzarr.v1.id_part)` marks the fields of a fact that together say which fact
+it is, when its sender gives no external_id. On any other message it fails
+generation.
 
 ## 16. What a call hands an event handler
 
 Every call hands an event handler (a policy, a projector, a reactor) one event
 (BUS-ORDER-001; [event-receivers.md](event-receivers.md) §2.1), and nothing
-declares otherwise. The request carries it as a book of one, whose pages stay
-repeated on the wire. The generated handler takes one typed event, and the
-generated adapter names that event as the cause of every output.
+declares otherwise. The request carries it as a book of one. The generated
+handler takes one typed event, and the generated adapter names that event as the
+cause of every output.

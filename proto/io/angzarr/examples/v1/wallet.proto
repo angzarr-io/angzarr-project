@@ -59,13 +59,15 @@ option ruby_package = "Angzarr::Examples";
 // sends this command by tag (its type URL changed with the rename to
 // RegisterWallet, decision 14.38).
 message RegisterWallet {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.WalletRegistered"
-    refuses: "io.angzarr.examples.v1.WalletAlreadyExists"
-    refuses: "io.angzarr.examples.v1.DisplayNameRequired"
-    refuses: "io.angzarr.examples.v1.EmailRequired"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    WalletRegistered wallet_registered = 1;
+  }
+  message Refuses {
+    WalletAlreadyExists wallet_already_exists = 1;
+    DisplayNameRequired display_name_required = 2;
+    EmailRequired email_required = 3;
+  }
   string display_name = 1;
   string email = 2;
 }
@@ -73,13 +75,15 @@ message RegisterWallet {
 // Admin migration of a wallet from a legacy system: identity only, no
 // balance.
 message ImportWallet {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.WalletImported"
-    refuses: "io.angzarr.examples.v1.WalletAlreadyExists"
-    refuses: "io.angzarr.examples.v1.DisplayNameRequired"
-    refuses: "io.angzarr.examples.v1.EmailRequired"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    WalletImported wallet_imported = 1;
+  }
+  message Refuses {
+    WalletAlreadyExists wallet_already_exists = 1;
+    DisplayNameRequired display_name_required = 2;
+    EmailRequired email_required = 3;
+  }
   string display_name = 1;
   string email = 2;
   string legacy_id = 3; // Identifier in the system being migrated from
@@ -88,43 +92,51 @@ message ImportWallet {
 // Rename the wallet's owner. Touches only display_name, so it commutes with money
 // movements.
 message UpdateProfile {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.ProfileUpdated"
-    refuses: "io.angzarr.examples.v1.WalletNotFound"
-    refuses: "io.angzarr.examples.v1.DisplayNameRequired"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    ProfileUpdated profile_updated = 1;
+  }
+  message Refuses {
+    WalletNotFound wallet_not_found = 1;
+    DisplayNameRequired display_name_required = 2;
+  }
   string display_name = 1;
 }
 
 message DepositFunds {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.FundsDeposited"
-    refuses: "io.angzarr.examples.v1.WalletNotFound"
-    refuses: "io.angzarr.examples.v1.AmountNotPositive"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    FundsDeposited funds_deposited = 1;
+  }
+  message Refuses {
+    WalletNotFound wallet_not_found = 1;
+    AmountNotPositive amount_not_positive = 2;
+  }
   int64 amount = 1;
 }
 
 // Withdraw from the available balance (bankroll minus open holds).
 message WithdrawFunds {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.FundsWithdrawn"
-    refuses: "io.angzarr.examples.v1.WalletNotFound"
-    refuses: "io.angzarr.examples.v1.AmountNotPositive"
-    refuses: "io.angzarr.examples.v1.InsufficientAvailableFunds"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    FundsWithdrawn funds_withdrawn = 1;
+  }
+  message Refuses {
+    WalletNotFound wallet_not_found = 1;
+    AmountNotPositive amount_not_positive = 2;
+    InsufficientAvailableFunds insufficient_available_funds = 3;
+  }
   int64 amount = 1;
 }
 
 message EnrollLoyalty {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.LoyaltyEnrolled"
-    refuses: "io.angzarr.examples.v1.WalletNotFound"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    LoyaltyEnrolled loyalty_enrolled = 1;
+  }
+  message Refuses {
+    WalletNotFound wallet_not_found = 1;
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -140,11 +152,13 @@ message EnrollLoyalty {
 // for another amount (HOLD_CONFLICT) is the buy-in's bug; whether it is a
 // refusal instead is still the buy-in refusal ruling (R2).
 message HoldFunds {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.FundsHeld"
-    refuses: "io.angzarr.examples.v1.InsufficientFunds"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    FundsHeld funds_held = 1;
+  }
+  message Refuses {
+    InsufficientFunds insufficient_funds = 1;
+  }
   bytes hold_id = 1;
   bytes table_root = 2;
   int64 amount = 3;
@@ -196,10 +210,10 @@ message InsufficientFunds {
 // records it and never refuses it. A hold that is not open (already
 // captured or released, or never placed) records nothing (decision 14.75).
 message CaptureFunds {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.FundsCaptured"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    FundsCaptured funds_captured = 1;
+  }
   bytes hold_id = 1;
 }
 
@@ -208,10 +222,10 @@ message CaptureFunds {
 // never refuses. policy-buy-in-wallet sends it when the buy-in has failed, or
 // at once for a late hold (buy_in.proto). A hold that is not open records nothing (decision 14.75).
 message ReleaseHold {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.HoldReleased"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    HoldReleased hold_released = 1;
+  }
   bytes hold_id = 1;
   string reason = 2;
 }
@@ -224,10 +238,10 @@ message ReleaseHold {
 // a round that is already settled. Recording the same (table_root, round)
 // twice records nothing (decision 14.75).
 message RecordRoundResult {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.RoundResultRecorded"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    RoundResultRecorded round_result_recorded = 1;
+  }
   bytes table_root = 1;
   uint32 round = 2;
   int64 wager = 3;
@@ -240,10 +254,10 @@ message RecordRoundResult {
 // be refused (it was refused with LOYALTY_NOT_ENROLLED): the wallet flags
 // it with an event, as a fact handler flags input it cannot use.
 message AwardLoyaltyPoints {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.WalletState"
-    emits: "io.angzarr.examples.v1.LoyaltyPointsAwarded"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    LoyaltyPointsAwarded loyalty_points_awarded = 1;
+  }
   bytes table_root = 1;
   uint32 round = 2;
   int64 points = 3;
@@ -254,38 +268,22 @@ message AwardLoyaltyPoints {
 // -----------------------------------------------------------------------------
 
 message WalletRegistered {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   string display_name = 1;
   string email = 2;
 }
 
 // Identity migrated from a legacy system; the wallet starts empty.
 message WalletImported {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   string display_name = 1;
   string email = 2;
   string legacy_id = 3;
 }
 
 message ProfileUpdated {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   string display_name = 1;
 }
 
 message FundsDeposited {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   int64 amount = 1;
 }
 
@@ -299,22 +297,11 @@ message FundsDepositedV1 {
 }
 
 message FundsWithdrawn {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   int64 amount = 1;
 }
 
 // A buy-in hold was opened.
 message FundsHeld {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletBuyInPolicy"
-  };
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   bytes hold_id = 1;
   bytes table_root = 2;
   int64 amount = 3;
@@ -322,13 +309,6 @@ message FundsHeld {
 
 // A buy-in hold was spent: the chips now belong to the table.
 message FundsCaptured {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletBuyInPolicy"
-  };
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   bytes hold_id = 1;
   bytes table_root = 2;
   int64 amount = 3;
@@ -336,27 +316,15 @@ message FundsCaptured {
 
 // A hold was closed without spending it.
 message HoldReleased {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   bytes hold_id = 1;
   int64 amount = 2;
   string reason = 3;
 }
 
 message LoyaltyEnrolled {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
 }
 
 message RoundResultRecorded {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   bytes table_root = 1;
   uint32 round = 2;
   int64 wager = 3;
@@ -364,13 +332,37 @@ message RoundResultRecorded {
 }
 
 message LoyaltyPointsAwarded {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.WalletState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.WalletLedgerProjection"
-  };
   bytes table_root = 1;
   uint32 round = 2;
   int64 points = 3;
+}
+
+// -----------------------------------------------------------------------------
+// The aggregate
+// -----------------------------------------------------------------------------
+
+// A person's wallet. What it takes, and what it keeps.
+message WalletAggregate {
+  option (io.angzarr.v1.component) = {
+    component_name: "wallet"
+    aggregate: { aggregate: "wallet" }
+  };
+  message Takes {
+    RegisterWallet register_wallet = 1;
+    ImportWallet import_wallet = 2;
+    UpdateProfile update_profile = 3;
+    DepositFunds deposit_funds = 4;
+    WithdrawFunds withdraw_funds = 5;
+    EnrollLoyalty enroll_loyalty = 6;
+    HoldFunds hold_funds = 7;
+    CaptureFunds capture_funds = 8;
+    ReleaseHold release_hold = 9;
+    RecordRoundResult record_round_result = 10;
+    AwardLoyaltyPoints award_loyalty_points = 11;
+  }
+  message Keeps {
+    WalletState state = 1;
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -401,12 +393,8 @@ message RoundResult {
   int64 net = 4;
 }
 
-// The WalletAggregate.
+// What the wallet keeps.
 message WalletState {
-  option (io.angzarr.v1.component) = {
-    component_name: "wallet"
-    aggregate: { aggregate: "wallet" }
-  };
   string display_name = 1;
   string email = 2;
   bool registered = 3; // True after WalletRegistered or WalletImported

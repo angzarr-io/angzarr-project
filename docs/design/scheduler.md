@@ -57,7 +57,7 @@ fired or been cancelled, is passed over. Otherwise the scheduler records
 target `RecordAlarm`.
 
 `RecordAlarm` is a fact that any aggregate may take; one that does lists it in
-its declaration's `takes` ([component-options.md](component-options.md) §7). It
+its declaration's `Takes` ([component-options.md](component-options.md) §7). It
 is never refused. A cancel or a new time can cross it, so the target compares it
 with its own state, by the time it names, and records nothing for an alarm that
 it no longer waits for. A target whose aggregate does not take alarms raises an

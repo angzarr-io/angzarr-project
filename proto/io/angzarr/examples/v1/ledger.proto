@@ -1,6 +1,8 @@
 syntax = "proto3";
 package io.angzarr.examples.v1;
 
+import "io/angzarr/examples/v1/table.proto";
+import "io/angzarr/examples/v1/wallet.proto";
 import "io/angzarr/v1/options.proto";
 
 option csharp_namespace = "Angzarr.Examples";
@@ -67,24 +69,44 @@ message TableLedgerTotals {
   int64 house_result = 3;
 }
 
-// Anchor of the wallet ledger: wallet events only.
-message WalletLedgerProjection {
+// The wallet ledger's projector: wallet events only. It keeps its rows and totals in
+// a store of its own, so it declares no entry.
+message WalletLedgerProjector {
   option (io.angzarr.v1.component) = {
     component_name: "projector-wallet-ledger"
     projector: {}
   };
-  map<string, WalletLedgerRow> wallets = 1; // key = hex(player_root)
-  WalletLedgerTotals totals = 2;
+  message Follows {
+    WalletRegistered wallet_registered = 1;
+    WalletImported wallet_imported = 2;
+    ProfileUpdated profile_updated = 3;
+    FundsDeposited funds_deposited = 4;
+    FundsWithdrawn funds_withdrawn = 5;
+    FundsHeld funds_held = 6;
+    FundsCaptured funds_captured = 7;
+    HoldReleased hold_released = 8;
+    LoyaltyEnrolled loyalty_enrolled = 9;
+    RoundResultRecorded round_result_recorded = 10;
+    LoyaltyPointsAwarded loyalty_points_awarded = 11;
+  }
 }
 
-// Anchor of the table ledger: table events only.
-message TableLedgerProjection {
+// The table ledger's projector: table events only. It keeps its rows and totals in
+// a store of its own, so it declares no entry.
+message TableLedgerProjector {
   option (io.angzarr.v1.component) = {
     component_name: "projector-table-ledger"
     projector: {}
   };
-  map<string, TableLedgerRow> tables = 1; // key = hex(table_root)
-  TableLedgerTotals totals = 2;
+  message Follows {
+    TableCreated table_created = 1;
+    SeatReleased seat_released = 2;
+    PlayerSeated player_seated = 3;
+    PlayerCashedOut player_cashed_out = 4;
+    BetPlaced bet_placed = 5;
+    HandDoubled hand_doubled = 6;
+    RoundSettled round_settled = 7;
+  }
 }
 
 // Example read API over the wallet ledger, served by its projector process

@@ -37,7 +37,7 @@ option ruby_package = "Angzarr::Examples";
 // aggregate decides on an empty stream as on any other), so nothing has to
 // open it before it is seated.
 //
-// Rejections: a player always decides, so DecideMove names no refuses type
+// Rejections: a player always decides, so DecideMove names no refusal
 // and cannot be refused (decision 14.99: DecideMoveRefused existed
 // only to satisfy 14.76's dropped rule). The table's refusal of the move a player decided
 // comes back as the player's RecordMoveRefused fact, translated by
@@ -53,10 +53,10 @@ option ruby_package = "Angzarr::Examples";
 // dealer's up-card and what doubling needs. Built from the table's
 // TurnStarted, field for field (the policy looks nothing up).
 message DecideMove {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.PlayerState"
-    emits: "io.angzarr.examples.v1.MoveDecided"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    MoveDecided move_decided = 1;
+  }
   bytes table_root = 1; // The table asking (TurnStarted's own stream root)
   uint32 round = 2;
   int32 seat = 3;
@@ -78,10 +78,10 @@ message DecideMove {
 // refusal (decision 14.76), so the player hears of it without the
 // table's protos. The player records MoveRefused.
 message RecordMoveRefused {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.PlayerState"
-    emits: "io.angzarr.examples.v1.MoveRefused"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    MoveRefused move_refused = 1;
+  }
   int32 seat = 1; // The refused move's seat
   MoveAction action = 2; // The refused move
   string reason = 3; // The table's refusal, by its type's name, e.g. NotYourTurn
@@ -106,10 +106,6 @@ enum MoveAction {
 // two-card hand) and each event is a self-describing (state, action) row.
 // Owner ruling, 2026-10-29 (decision 14.38, amended).
 message MoveDecided {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.PlayerState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.PlayerTablePolicy"
-  };
   bytes table_root = 1; // The policy's target root (a policy never looks one up)
   uint32 round = 2;
   int32 seat = 3;
@@ -122,24 +118,38 @@ message MoveDecided {
 
 // The table refused a move this player decided (RecordMoveRefused).
 message MoveRefused {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.PlayerState"};
   int32 seat = 1;
   MoveAction action = 2;
   string reason = 3;
 }
 
 // -----------------------------------------------------------------------------
-// State
+// The aggregate
 // -----------------------------------------------------------------------------
 
-// The PlayerAggregate. Minimal for now; a model's inputs (the hands seen and
-// their outcomes, a view of the bankroll) are added as fields when the model
-// needs them.
-message PlayerState {
+// The bot that plays a seat. What it takes, and what it keeps.
+message PlayerAggregate {
   option (io.angzarr.v1.component) = {
     component_name: "player"
     aggregate: { aggregate: "player" }
   };
+  message Takes {
+    DecideMove decide_move = 1;
+    RecordMoveRefused record_move_refused = 2;
+  }
+  message Keeps {
+    PlayerState state = 1;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// State
+// -----------------------------------------------------------------------------
+
+// What the player keeps. Minimal for now; a model's inputs (the hands seen and
+// their outcomes, a view of the bankroll) are added as fields when the model
+// needs them.
+message PlayerState {
   uint64 decisions = 1; // MoveDecided events recorded
   uint64 hands_seen = 2; // Decisions taken on a two-card hand: one per hand played
 }

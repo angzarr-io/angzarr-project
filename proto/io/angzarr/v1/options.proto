@@ -9,24 +9,20 @@ option java_multiple_files = true;
 option java_package = "io.angzarr";
 option ruby_package = "Angzarr";
 
-// Custom options declaring dispatch components (aggregate, policy,
-// projector, reactor) on messages: the annotations are the declaration, and
-// there are no services or rpcs. Type references are fully-qualified message
-// names, as strings (decision 14.99). What the options declare and
-// the generator's rules: docs/design/component-options.md.
+// The options that make a message a component, a command or a fact. What
+// belongs to a declaration is named by the fields of messages nested in it, so
+// protoc checks every name:
+//   a component's marker   Takes, Keeps, Follows, Sends
+//   a command, a fact      Emits, Refuses
+//   an event               CommutesWith
+// Only the types of their fields mean something. The words, and what the
+// generator refuses: docs/design/component-options.md.
 
-// Component declaration carried on a message, its anchor: the state message
-// of an aggregate, or a marker naming its state (its
-// declaration's `state`; decision 14.170), a projector's
-// projection message, a policy's empty marker message
-// (docs/design/component-options.md §1). The
-// kind is a oneof, one arm per kind (decision 14.78; §3). Sources are never
-// declared: they are derived from the events named (§4). Streams and the
-// one-policy-per-pair rule: §5.
+// Makes a message the marker of a component. The kind is a oneof, one arm for
+// each kind (docs/design/component-options.md §3).
 message ComponentOptions {
   // The component's ONE name (decision 14.87). Required: lower-case
-  // ASCII letters, digits and "-", starting with a letter. Rules:
-  // docs/design/component-options.md §3.
+  // ASCII letters, digits and "-", starting with a letter.
   string component_name = 1;
   oneof kind {
     AggregateDecl aggregate = 2;
@@ -37,87 +33,48 @@ message ComponentOptions {
   }
 }
 
-// An aggregate's declaration.
+// An aggregate. Its marker's Takes names the commands and facts that it takes,
+// and Keeps its state.
 message AggregateDecl {
   // The aggregate of the event stream it owns. Required; carried by the
   // aggregate's angzarr.io/aggregate label.
   string aggregate = 1;
-  // The fully-qualified name of its state message, in any package: what its
-  // events fold into and what it is snapshotted as; it may name the anchor.
-  // Unset: its events fold into the anchor and it is never snapshotted
-  // (decision 14.170). docs/design/component-options.md §1 and §3.
-  string state = 2;
-  // The fully-qualified names of the facts of others that it takes: facts
-  // that any aggregate may take, whose own declaration names no component. It
-  // may answer one with any event of its own.
-  repeated string takes = 3;
 }
 
-// A policy's declaration. Its sources are derived from the events it names
-// (docs/design/component-options.md §4); it declares no destination
-// aggregate: each output's is its type's (decision 14.180).
-message PolicyDecl {
-  // The fully-qualified names of the commands and facts it may send, of
-  // any aggregate, and io.angzarr.v1.DeleteStreamRequest if it has streams
-  // deleted. docs/design/component-options.md §10.
-  repeated string sends = 1;
-}
+// A policy. Its marker's Follows names the events that it is told of, and Sends
+// the messages that it may send.
+message PolicyDecl {}
 
-// A projector's declaration. Its sources are derived from the events it
-// names; one handler serves them all, with no cross-stream order
-// (docs/design/component-options.md §4 and §5). It declares nothing more.
+// A projector. Its marker's Follows names the events that it is told of, and
+// Keeps its entry, if angzarr keeps it.
 message ProjectorDecl {}
 
-// A reactor's declaration (decision 14.173). Its sources are derived from
-// the events it names (docs/design/component-options.md §4).
+// A reactor (decision 14.173). Its marker has Follows and Sends, as a policy's,
+// and Keeps, as a projector's.
 message ReactorDecl {
-  // The fully-qualified names of the commands and facts it may send, to
-  // any aggregate, and io.angzarr.v1.DeleteStreamRequest if it has streams
-  // deleted. docs/design/component-options.md §10.
-  repeated string sends = 1;
   // Whether every effect it runs tolerates running again (an idempotency
   // key passed to the outside system, say). Set, it implements no verdict
   // capability: its coordinator answers DELIVER in Verdict's place, with
   // no call, and every delivery, a redelivery included, runs the effect.
   // Unset, the default, it answers ReactorService.Verdict before every
   // effect. docs/design/reactors.md §3.
-  bool idempotent = 2;
-  // The fully-qualified name of its kept state message, in any package, as
-  // AggregateDecl.state: handed to it with every call and returned with
-  // React's and HandleRefusal's answers, one per source stream, stored as
-  // a snapshot beside its position on that stream (decision 14.181).
-  // Unset: it keeps no state. docs/design/reactors.md §6.
-  string state = 3;
+  bool idempotent = 1;
 }
 
-// An ingester's declaration (decision 14.173; on hold, not normative). It names no events: an
-// outside feed wakes it (docs/design/ingesters.md).
-message IngesterDecl {
-  // The fully-qualified names of the facts it may record, to any aggregate;
-  // a command fails generation. docs/design/component-options.md §10.
-  repeated string sends = 1;
-}
+// An ingester (decision 14.173; on hold, not normative). Its marker's Sends
+// names the facts that it may record; it follows nothing, since an outside feed
+// wakes it (docs/design/ingesters.md).
+message IngesterDecl {}
 
 // Marks a message as a COMMAND: a request its aggregate decides and may
-// refuse (decision 14.91). Owned by exactly one aggregate. A message
-// carries (command) or (fact), never both.
+// refuse (decision 14.91). One aggregate takes it. A message carries (command)
+// or (fact), never both. Its Emits names the events that it may record, and its
+// Refuses the refusals that it may be answered with.
 // docs/design/component-options.md §6.
 message CommandOptions {
-  // The anchor message of the component that handles this command.
-  string component = 1;
-  // Fully-qualified event type(s) this command emits: the whole set its
-  // handler may answer. Required as refuses is: empty means it records no
-  // events. An answered event it does not list is a bug
-  // (ANGZARR_REASON_UNDECLARED_EVENT). docs/design/component-options.md §6.
-  repeated string emits = 2;
-  // Fully-qualified type(s) of the typed REFUSAL messages, of the
-  // command's own aggregate, its handler may refuse with; empty means it
-  // cannot refuse (decision 14.95), which the generator warns of.
-  // docs/design/component-options.md §6 and §11.
-  repeated string refuses = 3;
   // How a stale expected sequence is judged; unset is STRICT (decision
   // 14.122). docs/design/pipeline.md §5.
-  ConflictMode conflict = 4;
+  ConflictMode conflict = 1;
 }
 
 // How the coordinator judges a command whose expected sequence is not the
@@ -132,59 +89,25 @@ enum ConflictMode {
 }
 
 // Marks a message as a FACT: something that already happened, which its
-// aggregate records and cannot refuse (decision 14.91). Why its own
-// option: docs/design/component-options.md §7.
-message FactOptions {
-  // The anchor message of the component that records this fact, as
-  // CommandOptions.component. Empty: any aggregate may take the fact, and
-  // each one that does lists it in its AggregateDecl.takes.
-  string component = 1;
-  // Fully-qualified event type(s) this fact records, as
-  // CommandOptions.emits: empty means it records no events. A fact that any
-  // aggregate may take leaves it empty: each may answer it with any event of
-  // its own.
-  repeated string emits = 2;
-}
-
-// Marks a message as an EVENT consumed by ONE component: a state applier
-// for the aggregate that owns it, a handler for an event handler (a
-// policy, a reactor, a projector). Repeated, one entry per consumer.
-// docs/design/component-options.md §8.
-message EventConsumer {
-  // The anchor message of the component that consumes this event. One
-  // outside the descriptor set is a reference, skipped and warned
-  // (docs/design/component-options.md §8).
-  string component = 1;
-  // OVERRIDE ONLY (decision 14.78): the event's source aggregate, for an
-  // event whose owner is outside the descriptor set
-  // (docs/design/component-options.md §8).
-  string aggregate = 2;
-}
+// aggregate records and cannot refuse (decision 14.91). Its Emits names the
+// events that it may record. docs/design/component-options.md §7.
+message FactOptions {}
 
 extend google.protobuf.MessageOptions {
   // angzarr's extension range is 50100-50199, its numbers contiguous from
-  // 50100 across every extended options message (MessageOptions here and
-  // below, EnumValueOptions in reasons.proto, FileOptions in the child
-  // protocol): component 50100, command 50101, fact 50102, event 50103,
-  // commutes_with 50104, reason 50105, child_protocol 50106. angzarr-build
+  // 50100 across every extended options message (MessageOptions and
+  // FieldOptions here, EnumValueOptions in reasons.proto, FileOptions in the
+  // child protocol): component 50100, command 50101, fact 50102, root 50103,
+  // id_part 50104, reason 50105, child_protocol 50106. angzarr-build
   // holds the next five, in package io.angzarr.codegen.v1 (its
   // crates/angzarr-codegen/proto/io/angzarr/codegen/v1/codegen.proto):
   // field 50107 (FieldOptions), message 50108 (MessageOptions), value 50109
   // (EnumValueOptions), enumeration 50110 (EnumOptions), choice 50111
-  // (OneofOptions). root 50112 (FieldOptions) is below.
+  // (OneofOptions).
   ComponentOptions component = 50100;
   CommandOptions command = 50101;
-  // A fact's declaration (decision 14.91).
   FactOptions fact = 50102;
-  // Repeated: one entry per consuming component.
-  repeated EventConsumer event = 50103;
-  // On an aggregate's event: the fully-qualified names of the events of the
-  // same aggregate it commutes with, for COMMUTATIVE commands. One event of
-  // a pair declares it for both.
-  // docs/design/component-options.md §13.
-  repeated string commutes_with = 50104;
 }
-
 
 extend google.protobuf.FieldOptions {
   // On ONE field of a (command) or (fact) message: the field that names its
@@ -201,18 +124,18 @@ extend google.protobuf.FieldOptions {
   // payload disagrees with its Cover (ANGZARR_REASON_NOT_ITS_STREAM). Unmarked, a sender names the
   // root itself, as a typed root of the aggregate.
   // docs/design/component-options.md §15.
-  bool root = 50112;
+  bool root = 50103;
   // On fields of a (fact) message: together they say which fact it is, when
   // its sender gives no external_id. The coordinator derives the fact_id from
   // the stream, the fact's type and these fields alone, so what may rightly
   // be reported twice must differ in one of them. A mark on a message that is
   // not a fact fails generation.
-  bool id_part = 50113;
+  bool id_part = 50104;
 }
 
 // region refusals
 // Refusals (decisions 14.82 and 14.124): a command names its typed refusal
-// messages in CommandOptions.refuses, one message per refusal. A refusal is
+// messages in its Refuses, one message per refusal. A refusal is
 // an OK answer in the refused arm, never a status; one the command does not
 // list is a bug (ANGZARR_REASON_UNDECLARED_REFUSAL). A refused command an
 // event handler sent comes back to its one refusal callback, HandleRefusal.

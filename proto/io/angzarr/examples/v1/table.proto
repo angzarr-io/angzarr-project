@@ -76,13 +76,15 @@ option ruby_package = "Angzarr::Examples";
 // 0 < min_bet <= max_bet with both even, 0 < min_buy_in <= max_buy_in,
 // min_bet <= min_buy_in.
 message CreateTable {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.TableCreated"
-    emits: "io.angzarr.examples.v1.ShoeShuffled"
-    refuses: "io.angzarr.examples.v1.TableAlreadyExists"
-    refuses: "io.angzarr.examples.v1.InvalidTableConfig"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    TableCreated table_created = 1;
+    ShoeShuffled shoe_shuffled = 2;
+  }
+  message Refuses {
+    TableAlreadyExists table_already_exists = 1;
+    InvalidTableConfig invalid_table_config = 2;
+  }
   string name = 1;
   int64 min_bet = 2;
   int64 max_bet = 3;
@@ -99,15 +101,17 @@ message CreateTable {
 // [min_buy_in, max_buy_in]. A player may have buy-ins pending for several
 // seats; only the first to be confirmed seats them.
 message RequestSeat {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.SeatHeld"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.SeatTaken"
-    refuses: "io.angzarr.examples.v1.PlayerAlreadySeated"
-    refuses: "io.angzarr.examples.v1.SeatOutOfRange"
-    refuses: "io.angzarr.examples.v1.BuyInOutOfRange"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    SeatHeld seat_held = 1;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    SeatTaken seat_taken = 2;
+    PlayerAlreadySeated player_already_seated = 3;
+    SeatOutOfRange seat_out_of_range = 4;
+    BuyInOutOfRange buy_in_out_of_range = 5;
+  }
   bytes player_root = 1;
   int32 seat = 2;
   int64 amount = 3;
@@ -117,29 +121,33 @@ message RequestSeat {
 // Cash out the whole stack and free the seat (PlayerCashedOut). Refused while
 // the seat has a wager in the current round.
 message LeaveTable {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.PlayerCashedOut"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.NotSeated"
-    refuses: "io.angzarr.examples.v1.WagerInPlay"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    PlayerCashedOut player_cashed_out = 1;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    NotSeated not_seated = 2;
+    WagerInPlay wager_in_play = 3;
+  }
   int32 seat = 1;
 }
 
 // Wager on the next round (AHR-5).
 message PlaceBet {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.BetPlaced"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.NotSeated"
-    refuses: "io.angzarr.examples.v1.RoundInProgress"
-    refuses: "io.angzarr.examples.v1.AlreadyBet"
-    refuses: "io.angzarr.examples.v1.InsufficientStack"
-    refuses: "io.angzarr.examples.v1.BetOutOfRange"
-    refuses: "io.angzarr.examples.v1.BetNotEven"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    BetPlaced bet_placed = 1;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    NotSeated not_seated = 2;
+    RoundInProgress round_in_progress = 3;
+    AlreadyBet already_bet = 4;
+    InsufficientStack insufficient_stack = 5;
+    BetOutOfRange bet_out_of_range = 6;
+    BetNotEven bet_not_even = 7;
+  }
   int32 seat = 1;
   int64 amount = 2;
 }
@@ -149,18 +157,20 @@ message PlaceBet {
 // RoundSettled when no seat can act (dealer blackjack, or every wagered
 // hand is a blackjack).
 message DealRound {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.ShoeShuffled"
-    emits: "io.angzarr.examples.v1.RoundDealt"
-    emits: "io.angzarr.examples.v1.TurnStarted"
-    emits: "io.angzarr.examples.v1.DealerPlayed"
-    emits: "io.angzarr.examples.v1.RoundSettled"
-    emits: "io.angzarr.examples.v1.SeatReleased"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.RoundInProgress"
-    refuses: "io.angzarr.examples.v1.NoBets"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    ShoeShuffled shoe_shuffled = 1;
+    RoundDealt round_dealt = 2;
+    TurnStarted turn_started = 3;
+    DealerPlayed dealer_played = 4;
+    RoundSettled round_settled = 5;
+    SeatReleased seat_released = 6;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    RoundInProgress round_in_progress = 2;
+    NoBets no_bets = 3;
+  }
 }
 
 // Player turn actions (AHR-9, AHR-10). Only the seat on turn may act. An
@@ -174,49 +184,55 @@ message DealRound {
 // the player's RecordMoveRefused (decision 14.76), so the player hears of
 // it.
 message Hit {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.CardDealt"
-    emits: "io.angzarr.examples.v1.TurnStarted"
-    emits: "io.angzarr.examples.v1.DealerPlayed"
-    emits: "io.angzarr.examples.v1.RoundSettled"
-    emits: "io.angzarr.examples.v1.SeatReleased"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.NoRoundInProgress"
-    refuses: "io.angzarr.examples.v1.NotYourTurn"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    CardDealt card_dealt = 1;
+    TurnStarted turn_started = 2;
+    DealerPlayed dealer_played = 3;
+    RoundSettled round_settled = 4;
+    SeatReleased seat_released = 5;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    NoRoundInProgress no_round_in_progress = 2;
+    NotYourTurn not_your_turn = 3;
+  }
   int32 seat = 1;
 }
 
 message Stand {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.HandStood"
-    emits: "io.angzarr.examples.v1.TurnStarted"
-    emits: "io.angzarr.examples.v1.DealerPlayed"
-    emits: "io.angzarr.examples.v1.RoundSettled"
-    emits: "io.angzarr.examples.v1.SeatReleased"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.NoRoundInProgress"
-    refuses: "io.angzarr.examples.v1.NotYourTurn"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    HandStood hand_stood = 1;
+    TurnStarted turn_started = 2;
+    DealerPlayed dealer_played = 3;
+    RoundSettled round_settled = 4;
+    SeatReleased seat_released = 5;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    NoRoundInProgress no_round_in_progress = 2;
+    NotYourTurn not_your_turn = 3;
+  }
   int32 seat = 1;
 }
 
 message DoubleDown {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.HandDoubled"
-    emits: "io.angzarr.examples.v1.TurnStarted"
-    emits: "io.angzarr.examples.v1.DealerPlayed"
-    emits: "io.angzarr.examples.v1.RoundSettled"
-    emits: "io.angzarr.examples.v1.SeatReleased"
-    refuses: "io.angzarr.examples.v1.TableNotFound"
-    refuses: "io.angzarr.examples.v1.NoRoundInProgress"
-    refuses: "io.angzarr.examples.v1.NotYourTurn"
-    refuses: "io.angzarr.examples.v1.DoubleNotAllowed"
-    refuses: "io.angzarr.examples.v1.InsufficientStack"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    HandDoubled hand_doubled = 1;
+    TurnStarted turn_started = 2;
+    DealerPlayed dealer_played = 3;
+    RoundSettled round_settled = 4;
+    SeatReleased seat_released = 5;
+  }
+  message Refuses {
+    TableNotFound table_not_found = 1;
+    NoRoundInProgress no_round_in_progress = 2;
+    NotYourTurn not_your_turn = 3;
+    DoubleNotAllowed double_not_allowed = 4;
+    InsufficientStack insufficient_stack = 5;
+  }
   int32 seat = 1;
 }
 
@@ -232,11 +248,13 @@ message DoubleDown {
 // 14.151), which tells the buy-in (buy_in.proto). Which of these refusals are
 // business refusals is still the buy-in refusal ruling (R2).
 message ConfirmSeat {
-  option (io.angzarr.v1.command) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.PlayerSeated"
-    refuses: "io.angzarr.examples.v1.SeatNotConfirmable"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    PlayerSeated player_seated = 1;
+  }
+  message Refuses {
+    SeatNotConfirmable seat_not_confirmable = 1;
+  }
   bytes buy_in_id = 1;
 }
 
@@ -259,11 +277,11 @@ message SeatNotConfirmable {
 // policy-buy-in-table sends it when the buy-in has failed, or is told of a seat
 // once it is over.
 message ReleaseSeat {
-  option (io.angzarr.v1.fact) = {
-    component: "io.angzarr.examples.v1.TableState"
-    emits: "io.angzarr.examples.v1.SeatReleased"
-    emits: "io.angzarr.examples.v1.SeatReleaseDue"
-  };
+  option (io.angzarr.v1.fact) = {};
+  message Emits {
+    SeatReleased seat_released = 1;
+    SeatReleaseDue seat_release_due = 2;
+  }
   bytes buy_in_id = 1;
   string reason = 2;
 }
@@ -366,10 +384,6 @@ message WagerInPlay {
 // -----------------------------------------------------------------------------
 
 message TableCreated {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   string name = 1;
   int64 min_bet = 2;
   int64 max_bet = 3;
@@ -384,7 +398,6 @@ message TableCreated {
 // (cards.proto). Emitted by CreateTable, and by DealRound before RoundDealt
 // when fewer than 11 * (wagered seats + 1) cards remain (AHR-4).
 message ShoeShuffled {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   uint32 shoe_number = 1;
   uint64 seed = 2;
   int32 decks = 3;
@@ -394,10 +407,6 @@ message ShoeShuffled {
 // A seat is held for a buy-in: the event that starts the buy-in (see
 // buy_in.proto).
 message SeatHeld {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableBuyInPolicy"
-  };
   bytes buy_in_id = 1;
   bytes player_root = 2;
   int32 seat = 3;
@@ -408,10 +417,6 @@ message SeatHeld {
 // leaves the table: chips_in falls by chips_taken_back, and house_delta goes to
 // the house result, so L2 holds. For a held seat both are 0.
 message SeatReleased {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   bytes buy_in_id = 1;
   bytes player_root = 2;
   int32 seat = 3;
@@ -423,7 +428,6 @@ message SeatReleased {
 // The seat is to be released when the current round is settled: the player has a
 // wager in it.
 message SeatReleaseDue {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   bytes buy_in_id = 1;
   int32 seat = 2;
   string reason = 3;
@@ -431,13 +435,6 @@ message SeatReleaseDue {
 
 // The buy-in chips arrived: the player sits with `stack`.
 message PlayerSeated {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableBuyInPolicy"
-  };
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   bytes buy_in_id = 1;
   bytes player_root = 2;
   int32 seat = 3;
@@ -450,10 +447,6 @@ message PlayerSeated {
 // name = "cashout/" + decimal sequence of this event), as 16 bytes, so replay
 // and redelivery always produce the same id.
 message PlayerCashedOut {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   bytes cashout_id = 1;
   bytes player_root = 2;
   int32 seat = 3;
@@ -461,10 +454,6 @@ message PlayerCashedOut {
 }
 
 message BetPlaced {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   uint32 round = 1;
   int32 seat = 2;
   bytes player_root = 3;
@@ -485,7 +474,6 @@ message SeatHand {
 // each seat again, the dealer's hole card. dealer_hole is recorded for replay
 // and is not shown to players until DealerPlayed.
 message RoundDealt {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   uint32 round = 1;
   repeated SeatHand hands = 2;
   Card dealer_up = 3;
@@ -511,10 +499,6 @@ message RoundDealt {
 // holds. TurnStarted carries exactly what a player may see: never the
 // dealer's hole card or the shoe (R8).
 message TurnStarted {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TablePlayerPolicy"
-  };
   uint32 round = 1;
   int32 seat = 2;
   bytes player_root = 3; // The seat's player: the policy's target root
@@ -527,7 +511,6 @@ message TurnStarted {
 
 // A Hit drew `card` for `seat`.
 message CardDealt {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   int32 seat = 1;
   Card card = 2;
   uint32 total = 3;
@@ -537,7 +520,6 @@ message CardDealt {
 }
 
 message HandStood {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   int32 seat = 1;
   uint32 total = 2;
   int32 next_turn = 3;
@@ -546,10 +528,6 @@ message HandStood {
 // The wager was doubled (`added` moved from stack to wager) and exactly one
 // card drawn; the hand is finished.
 message HandDoubled {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   int32 seat = 1;
   int64 added = 2;
   Card card = 3;
@@ -561,7 +539,6 @@ message HandDoubled {
 
 // The dealer revealed the hole card and drew (AHR-7, AHR-11).
 message DealerPlayed {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
   uint32 round = 1;
   Card hole = 2;
   repeated Card drawn = 3;
@@ -593,17 +570,37 @@ message SeatOutcome {
 // several consumers: the table folds it, policy-table-wallet reacts to it,
 // and the table ledger projects it.
 message RoundSettled {
-  option (io.angzarr.v1.event) = {component: "io.angzarr.examples.v1.TableState"};
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableWalletPolicy"
-  };
-  option (io.angzarr.v1.event) = {
-    component: "io.angzarr.examples.v1.TableLedgerProjection"
-  };
   uint32 round = 1;
   repeated SeatOutcome outcomes = 2; // Ascending by seat
   int64 house_delta = 3;
   int64 house_result_after = 4;
+}
+
+// -----------------------------------------------------------------------------
+// The aggregate
+// -----------------------------------------------------------------------------
+
+// One table. What it takes, and what it keeps.
+message TableAggregate {
+  option (io.angzarr.v1.component) = {
+    component_name: "table"
+    aggregate: { aggregate: "table" }
+  };
+  message Takes {
+    CreateTable create_table = 1;
+    RequestSeat request_seat = 2;
+    LeaveTable leave_table = 3;
+    PlaceBet place_bet = 4;
+    DealRound deal_round = 5;
+    Hit hit = 6;
+    Stand stand = 7;
+    DoubleDown double_down = 8;
+    ConfirmSeat confirm_seat = 9;
+    ReleaseSeat release_seat = 10;
+  }
+  message Keeps {
+    TableState state = 1;
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -628,12 +625,8 @@ message TableSeatHold {
   int64 amount = 3;
 }
 
-// The TableAggregate.
+// What the table keeps.
 message TableState {
-  option (io.angzarr.v1.component) = {
-    component_name: "table"
-    aggregate: { aggregate: "table" }
-  };
   enum Phase {
     PHASE_UNSPECIFIED = 0; // Table not created
     PHASE_IDLE = 1; // No wager placed for the next round

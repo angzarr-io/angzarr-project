@@ -623,21 +623,21 @@ message AggregateDescriptor {
   // The aggregate of the stream it owns, copied from its declaration
   // (AggregateDecl.aggregate). Required (decision 14.101).
   string aggregate = 1;
-  // Its state type (see StateDescriptor), as its declaration's `state` names
+  // Its state type (see StateDescriptor), as its declaration's Keeps names
   // it. Unset: it is never snapshotted and answers with no state (decision
   // 14.170).
   StateDescriptor state = 2;
-  // Its commands, copied from their (command) options: what the coordinator
+  // The commands that its declaration's Takes names: what the coordinator
   // judges a stale command and checks an answer by (decisions 14.122,
   // 14.124, 14.146).
   repeated CommandDescriptor commands = 3;
-  // EVERY one of its events, each once: those it folds and those its
-  // commands and facts emit, each with the events it commutes with, copied
-  // from their (commutes_with) options (empty when none).
+  // EVERY one of its events, each once: those that its commands and facts
+  // emit, each with the events it commutes with, as their CommutesWith name
+  // them (empty when none).
   // docs/design/component-descriptors.md §3.
   repeated EventDescriptor events = 4;
-  // Its facts, copied from their (fact) options, and those of others that it
-  // takes (AggregateDecl.takes): what the coordinator checks a fact's answer
+  // The facts that its declaration's Takes names, those that any aggregate may
+  // take among them: what the coordinator checks a fact's answer
   // by (decision 14.146).
   repeated FactDescriptor facts = 5;
 }
@@ -658,7 +658,7 @@ message CommandDescriptor {
 message FactDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
   // Its emits, as CommandDescriptor.emits. For a fact that any aggregate may
-  // take (AggregateDecl.takes): every event of this aggregate.
+  // take: every event of this aggregate.
   repeated string emits = 2;
   // Its (root) field, as CommandDescriptor.root.
   RootField root = 3;
@@ -732,7 +732,7 @@ message ReactorDescriptor {
   // (docs/design/reactors.md §3).
   bool idempotent = 3;
   // Its kept state's type, as AggregateDescriptor.state; absent for one
-  // that keeps none (ReactorDecl.state; decision 14.181).
+  // that keeps none (decision 14.181).
   StateDescriptor state = 4;
 }
 

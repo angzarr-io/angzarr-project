@@ -6,13 +6,12 @@ import "io/angzarr/v1/options.proto";
 
 // Conformance fixtures, declared as message annotations (unit 6 codegen input):
 // the generated clients must pass the SAME behavior suite as the hand-written
-// harness. Three components are declared here over one event so the
-// multi-consumer model is exercised hard — Increased folds into the aggregate,
-// folds the projector, AND triggers the policy. The declarations follow options.proto (decisions 14.78, 14.87,
-// 14.91 and 14.95): one required component_name, the kind a oneof, sources
-// derived from the events named (so Increased's owner, the aggregate, makes
-// "counter" the policy's and the projector's source), and every refusal a
-// typed message declaring its status.
+// harness. Three components are declared here over one event: Increased folds
+// into the aggregate, and both the projector and the policy follow it. The
+// declarations follow options.proto: one required component_name, the kind a
+// oneof, and what a component takes, keeps, follows and sends named by the
+// fields of nested messages. IncreaseBy emits Increased, and the aggregate takes
+// IncreaseBy, so "counter" is what the policy and the projector follow.
 //
 // CounterAggregate is the smallest aggregate exercising every load-bearing
 // dispatch mechanism (per-page appliers, a handler with framework context in
@@ -22,15 +21,9 @@ import "io/angzarr/v1/options.proto";
 
 // --- event ---
 
-// Increased folds into the aggregate (count += 1), folds the projector, and
-// triggers the policy.
-// One (event) entry per consuming component (multiple subscribers are modelled
-// as multiple components).
-message Increased {
-  option (io.angzarr.v1.event) = {component: "test.counter.CounterState"};
-  option (io.angzarr.v1.event) = {component: "test.counter.OrderPolicy"};
-  option (io.angzarr.v1.event) = {component: "test.counter.CounterProjectorState"};
-}
+// Increased folds into the aggregate (count += 1) and into the projector's
+// entry, and triggers the policy.
+message Increased {}
 
 // --- commands ---
 
@@ -38,11 +31,13 @@ message Increased {
 // typed refusal ValueNotPositive (the typed-emit and typed-refusal paths;
 // decision 14.95: refusals are typed only).
 message IncreaseBy {
-  option (io.angzarr.v1.command) = {
-    component: "test.counter.CounterState"
-    emits: "test.counter.Increased"
-    refuses: "test.counter.ValueNotPositive"
-  };
+  option (io.angzarr.v1.command) = {};
+  message Emits {
+    Increased increased = 1;
+  }
+  message Refuses {
+    ValueNotPositive value_not_positive = 1;
+  }
   uint32 n = 1;
 }
 
@@ -53,49 +48,69 @@ message ValueNotPositive {
 }
 
 // FailHard returns a plain (unclassified) error -> ANGZARR_REASON_UNHANDLED_HANDLER_ERROR. It
-// declares no emits, so it records no events, and no refuses, so it cannot
+// has no Emits, so it records no events, and no Refuses, so it cannot
 // refuse.
 message FailHard {
-  option (io.angzarr.v1.command) = {component: "test.counter.CounterState"};
+  option (io.angzarr.v1.command) = {};
 }
 
 // Reserve is never handled by the aggregate; it is the command the policy emits
-// for "inventory", whose declaration is outside this fixture.
+// for "inventory", whose declaration is outside this fixture, so the policy's
+// marker has no Sends that names it.
 message Reserve {}
 
 // --- aggregate ---
 
 // CounterAggregate (aggregate "counter").
-message CounterState {
+message CounterAggregate {
   option (io.angzarr.v1.component) = {
     component_name: "counter"
     aggregate: {aggregate: "counter"}
   };
+  message Takes {
+    IncreaseBy increase_by = 1;
+    FailHard fail_hard = 2;
+  }
+  message Keeps {
+    CounterState state = 1;
+  }
+}
+
+message CounterState {
   uint32 count = 1;
 }
 
 // --- policy ---
 
-// OrderPolicy translates each Increased source event into one Reserve
-// command for "inventory". A stateless policy has no state message, so it is
-// declared on this marker. Its source, "counter", is derived from the event
-// it names (decision 14.78).
+// OrderPolicy translates each Increased event into one Reserve command for
+// "inventory".
 message OrderPolicy {
   option (io.angzarr.v1.component) = {
     component_name: "order-policy"
     policy: {}
   };
+  message Follows {
+    Increased increased = 1;
+  }
 }
 
 // --- projector ---
 
-// CounterProjector folds each Increased over the "counter" aggregate (its source,
-// derived from the event it names) into a count and answers a projection
-// carrying that count.
-message CounterProjectorState {
+// CounterProjector counts each Increased of a "counter" stream in the entry that
+// it keeps for that stream.
+message CounterProjector {
   option (io.angzarr.v1.component) = {
     component_name: "counter-projector"
     projector: {}
   };
+  message Follows {
+    Increased increased = 1;
+  }
+  message Keeps {
+    CounterProjectorState entry = 1;
+  }
+}
+
+message CounterProjectorState {
   uint32 count = 1;
 }
