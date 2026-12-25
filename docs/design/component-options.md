@@ -306,8 +306,8 @@ and 14.126):
       -> outputs, or a Bug
 ```
 
-It is given the refused command, a choice of exactly the commands in its `Sends`,
-and its refusal, a choice of exactly their refusals. It translates the refusal and
+It is given the refused command, a choice of exactly the commands in its `Sends`
+that declare a refusal, and its refusal, a choice of exactly their refusals. It translates the refusal and
 decides nothing (decision 14.220). It answers outputs of its `Sends`, possibly none, or a Bug (a
 reactor's with its entry, decision 14.181), and cannot decline.
 

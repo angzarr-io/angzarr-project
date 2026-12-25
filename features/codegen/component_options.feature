@@ -527,21 +527,21 @@ Feature: Component declarations - lint warnings and errors
     Then that fails, naming the component and <missing>
 
     Examples:
-      | component                                                              | language | missing                                    | tries     |
-      | an aggregate "order" that takes the command AddItem                    | Rust     | AddItem                                    | builds it |
-      | an aggregate "order" that takes the fact RecordItemDelivery            | Rust     | RecordItemDelivery                         | builds it |
-      | an aggregate "order" whose AddItem lists ItemAdded in its emits        | Rust     | bringing its state up to date by ItemAdded | builds it |
-      | a projector "OrderSummary" that names the event OrderPlaced            | Rust     | OrderPlaced                                | builds it |
-      | a policy "OrderToInventory" whose sends lists the command ReserveStock | Rust     | a refused command                          | builds it |
-      | a reactor "ShipmentBooker" that is not declared idempotent             | Rust     | whether its act was already done           | builds it |
+      | component                                                                                    | language | missing                                    | tries     |
+      | an aggregate "order" that takes the command AddItem                                          | Rust     | AddItem                                    | builds it |
+      | an aggregate "order" that takes the fact RecordItemDelivery                                  | Rust     | RecordItemDelivery                         | builds it |
+      | an aggregate "order" whose AddItem lists ItemAdded in its emits                              | Rust     | bringing its state up to date by ItemAdded | builds it |
+      | a projector "OrderSummary" that names the event OrderPlaced                                  | Rust     | OrderPlaced                                | builds it |
+      | a policy "OrderToInventory" whose sends lists the command ReserveStock, which can be refused | Rust     | a refused command                          | builds it |
+      | a reactor "ShipmentBooker" that is not declared idempotent                                   | Rust     | whether its act was already done           | builds it |
 
     @parked
     Examples:
-      | component                                                              | language | missing                                    | tries     |
-      | an aggregate "order" that takes the command AddItem                    | Python   | AddItem                                    | starts it |
-      | an aggregate "order" whose AddItem lists ItemAdded in its emits        | Python   | bringing its state up to date by ItemAdded | starts it |
-      | a policy "OrderToInventory" whose sends lists the command ReserveStock | Python   | a refused command                          | starts it |
-      | a reactor "ShipmentBooker" that is not declared idempotent             | Python   | whether its act was already done           | starts it |
+      | component                                                                                    | language | missing                                    | tries     |
+      | an aggregate "order" that takes the command AddItem                                          | Python   | AddItem                                    | starts it |
+      | an aggregate "order" whose AddItem lists ItemAdded in its emits                              | Python   | bringing its state up to date by ItemAdded | starts it |
+      | a policy "OrderToInventory" whose sends lists the command ReserveStock, which can be refused | Python   | a refused command                          | starts it |
+      | a reactor "ShipmentBooker" that is not declared idempotent                                   | Python   | whether its act was already done           | starts it |
 
   @C-2142
   Scenario Outline: A component is not asked for a function that nothing would call
