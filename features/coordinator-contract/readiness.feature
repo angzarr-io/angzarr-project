@@ -15,7 +15,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
 
     "Nothing fails silently" holds only if someone can find what failed. A
     dead letter is its handler's, also where the target of a message it sent
-    is at fault. What a dead letter holds: BUS-STUCK-003. Listing and watching
+    is at fault. What a dead letter holds: BUS-STUCK-003. Listing
     how handlers stand: readiness_admin.feature.
 
   @readiness

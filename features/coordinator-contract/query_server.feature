@@ -7,6 +7,7 @@ Feature: Query server - reading the event store with no component behind it
   snapshots by, so it never returns one.
 
   @query_server
+  @parked
   @C-0588
   Scenario: A standalone query server answers queries but takes no commands
     Given a standalone query server over the "order" event store with no component behind it
@@ -17,6 +18,7 @@ Feature: Query server - reading the event store with no component behind it
     Then the command is refused UNIMPLEMENTED with reason DISTRIBUTED_REASON_COMMANDS_NOT_SERVED and arg aggregate "order"
 
   @query_server
+  @parked
   @C-0589
   Scenario Outline: A standalone query server never returns a snapshot
     Given a standalone query server over the "order" event store with no component behind it

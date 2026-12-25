@@ -162,8 +162,8 @@ that hold, and for each one a failure set, that failure (`RuntimeFailure`: the
 condition and the last failure seen that set or kept it, as a Diagnostic, and
 for a condition judged per store the store, one failure per store, §4). The
 runtime hands its host its `RuntimeReadiness` now and woken at a change, as it
-hands each component's `ComponentReadiness`, and ReadinessAdminService gets and
-watches it ([readiness-admin.md](readiness-admin.md) §4).
+hands each component's `ComponentReadiness`, and ReadinessAdminService gets
+it ([readiness-admin.md](readiness-admin.md) §4).
 
 | Condition | Holds while | Restart me | Send me no calls |
 |---|---|---|---|

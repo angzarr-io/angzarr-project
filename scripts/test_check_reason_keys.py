@@ -467,12 +467,9 @@ class CheckReasonKeysTest(unittest.TestCase):
                 ["component", "aggregate"],
             ),
             "ANGZARR_REASON_CATCH_UP_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
-            # 14.167: the suspension and republish RPCs given a malformed
-            # request, or a republish of an aggregate the runtime does not
-            # own; the admin application's forwarding and registration
+            # 14.167: the suspension RPCs given a malformed request; the
+            # admin application's forwarding and registration
             "ANGZARR_REASON_SUSPENSION_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
-            "ANGZARR_REASON_REPUBLISH_REQUEST_INVALID": ("INVALID_ARGUMENT", ["field"]),
-            "ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED": ("FAILED_PRECONDITION", ["aggregate"]),
             # an ingester that does not say where it is: held, its feed never
             # started again
             "ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED": (

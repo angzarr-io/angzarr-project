@@ -1,10 +1,10 @@
-// Readiness admin service: lists, gets and watches the second status of
+// Readiness admin service: lists and gets the second status of
 // the components a runtime runs, core's ComponentReadiness (decision
-// 14.162), and gets and watches the runtime's own, core's RuntimeReadiness
+// 14.162), and gets the runtime's own, core's RuntimeReadiness
 // (decision 14.164; the messages are core's, the RPCs the transport's,
 // decision 14.64). It also answers which streams of a receiver's sources
 // are behind its positions, and catches a receiver up on request
-// (decision 14.166). Failures and their keys, paging and the watch:
+// (decision 14.166). Failures and their keys, and paging:
 // docs/design/readiness-admin.md.
 
 syntax = "proto3";
@@ -46,24 +46,10 @@ message GetComponentReadinessRequest {
   string component = 1;
 }
 
-// ----- WatchComponentReadiness ------------------------------------------
-
-// The component to watch, by its registered name; empty watches every
-// component the runtime runs (docs/design/readiness-admin.md §3).
-message WatchComponentReadinessRequest {
-  string component = 1;
-}
-
 // ----- GetRuntimeReadiness ----------------------------------------------
 
 // The runtime's own readiness; it takes nothing (docs/design/readiness-admin.md §4).
 message GetRuntimeReadinessRequest {}
-
-// ----- WatchRuntimeReadiness --------------------------------------------
-
-// The runtime's own readiness, watched; it takes nothing
-// (docs/design/readiness-admin.md §4).
-message WatchRuntimeReadinessRequest {}
 
 // ----- ListBehindStreams ------------------------------------------------
 
@@ -157,24 +143,10 @@ service ReadinessAdminService {
     option (google.api.http) = {get: "/v1/admin/readiness/{component}"};
   }
 
-  // grpc.health.v1.Health/Watch's semantics: each watched component's
-  // current readiness first, then its readiness at each change, the
-  // latest always sent (docs/design/readiness-admin.md §3).
-  rpc WatchComponentReadiness(WatchComponentReadinessRequest) returns (stream io.angzarr.v1.ComponentReadiness) {
-    option (google.api.http) = {get: "/v1/admin/readiness:watch"};
-  }
-
   // The runtime's own readiness: the process's conditions, beside its
   // components' (decision 14.164).
   rpc GetRuntimeReadiness(GetRuntimeReadinessRequest) returns (io.angzarr.v1.RuntimeReadiness) {
     option (google.api.http) = {get: "/v1/admin/runtime-readiness"};
-  }
-
-  // grpc.health.v1.Health/Watch's semantics: the runtime's current
-  // readiness first, then its readiness at each change, the latest always
-  // sent (docs/design/readiness-admin.md §4).
-  rpc WatchRuntimeReadiness(WatchRuntimeReadinessRequest) returns (stream io.angzarr.v1.RuntimeReadiness) {
-    option (google.api.http) = {get: "/v1/admin/runtime-readiness:watch"};
   }
 
   // A diagnostic, run only when asked: the coordinator lists its receiver's

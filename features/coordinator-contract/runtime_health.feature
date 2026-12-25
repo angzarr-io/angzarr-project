@@ -55,13 +55,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     Then its liveness, its readiness and its overall status are serving
     And its runtime readiness reports the upcaster unavailable
 
-  @C-1200
-  Scenario: The runtime's own readiness is read and watched through the readiness admin
-    Given a started runtime that reports no condition
-    And a watch of its runtime readiness
-    When a command's write fails for the store's medium
-    Then GetRuntimeReadiness answers unwritable
-    And the watch has sent no condition first, then unwritable
+  # C-1200 (the runtime's own readiness, asked for and watched) is retired: no
+  # call watches a readiness. It is asked for: C-1186.
 
   @BUS-RUN-002
   Rule: When its platform stops it, the bus works for the time given, cuts off what still runs, and names every stream left, for the next start to go on with

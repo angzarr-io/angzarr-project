@@ -9,9 +9,9 @@ What a handler failed on is on the DLQ, which the bus lists and puts back
 ([dead-letters.md](dead-letters.md)). Suspending a scope and resuming it are admin
 operations of their own, `SuspensionAdminService`'s
 ([bus-interface.md](bus-interface.md) §6.1; [admin.md](admin.md) §4). The
-service lists how all components stand, gets one, and watches them, so an
-operations console reads the same answer in every runtime. It also gets and
-watches the runtime's own readiness, `RuntimeReadiness`, the conditions of the
+service lists how all components stand, and gets one, so an
+operations console reads the same answer in every runtime. It also gets
+the runtime's own readiness, `RuntimeReadiness`, the conditions of the
 process and its stores ([health.md](health.md) §3; decision 14.164), beside its
 components'. And, only when asked, it answers which streams of an event
 receiver's sources are behind its positions (§5), and catches a receiver up (§6)
@@ -26,7 +26,7 @@ deployment, and the host calls them in process in angzarr-embedded.
 ## 1. The service and its failures
 
 ReadinessAdminService is defined in the distributed transport's package,
-beside StreamAdminService (decision 14.64: admin
+beside the other admin services (decision 14.64: admin
 RPCs live in the transport package, and core holds the messages). Every
 runtime that reports readiness provides it, angzarr-embedded included: a distributed coordinator serves it on its admin address, for
 the admin application to forward to (decision 14.167; [admin.md](admin.md)
@@ -46,7 +46,7 @@ gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
 ```text
   NOT_FOUND          ANGZARR_REASON_COMPONENT_NOT_FOUND
                      a component the runtime does not run
-                     (GetComponentReadiness, WatchComponentReadiness)
+                     (GetComponentReadiness)
   INVALID_ARGUMENT   ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
                      a page token that does not parse
                      (ListComponentReadiness)
@@ -71,9 +71,8 @@ gRPC status with a google.rpc.ErrorInfo key (decision 14.37):
 angzarr does not check who asks: that is the host's ([admin.md](admin.md) §2.6).
 
 The HTTP paths (google.api.http) sit under `/v1/admin/`, as every admin
-service's do: `GET /v1/admin/readiness` lists, `GET
-/v1/admin/readiness/{component}` gets, and `GET
-/v1/admin/readiness:watch` watches, its component a query parameter. An
+service's do: `GET /v1/admin/readiness` lists, and `GET
+/v1/admin/readiness/{component}` gets. An
 HTTP gateway may map gRPC statuses to `application/problem+json`
 (RFC 9457) at the edge; that is the gateway's concern.
 
@@ -98,40 +97,17 @@ There is no list of streams here: which events a handler failed on is the
 DLQ's to say, by pages ([dead-letters.md](dead-letters.md) §6), and which streams it
 is behind on, with a dead letter or without, is asked (§5).
 
-## 3. Watching
+## 3. No watching
 
-WatchComponentReadiness has grpc.health.v1.Health/Watch's semantics: the
-stream first sends the current readiness, then sends the readiness again
-each time it changes, until the caller cancels it or the server stops.
-
-- **One component, or every one.** A named component is watched alone;
-  one the runtime does not run fails the call NOT_FOUND
-  ANGZARR_REASON_COMPONENT_NOT_FOUND before anything is sent (not
-  Health/Watch's SERVICE_UNKNOWN, which has no readiness counterpart: the
-  components a runtime runs are fixed when it starts). An empty
-  component watches every component the runtime runs: the stream first
-  sends each one's current readiness, once each, then each one's
-  readiness at each of its changes. Each message is one component's
-  whole ComponentReadiness, its `component` saying whose.
-- **What a change is.** Any difference in a component's
-  ComponentReadiness: a suspension was made or ended, its connection dropped
-  or came back.
-- **The latest, never a backlog.** As Health/Watch does, the server may
-  coalesce changes a slow reader has not taken: it may skip an
-  intermediate value, never the latest, so a watcher always ends on the
-  component's current readiness and never holds the server's memory.
-  The watch is never dropped for reading slowly.
+No call watches a readiness: an operator asks again.
 
 ## 4. The runtime's own readiness
 
 GetRuntimeReadiness answers the runtime's `RuntimeReadiness`
 ([health.md](health.md) §3): the set of its `RuntimeCondition`s,
 and for each condition a failure set, that failure.
-WatchRuntimeReadiness has Health/Watch's semantics, as
-WatchComponentReadiness has (§3): its current readiness first, then its
-readiness at each change, the latest never skipped. Both take nothing:
-a runtime has one readiness. Their HTTP paths are `GET
-/v1/admin/runtime-readiness` and `GET /v1/admin/runtime-readiness:watch`.
+It takes nothing: a runtime has one readiness. Its HTTP path is `GET
+/v1/admin/runtime-readiness`.
 
 `RuntimeReadiness` is the detail behind the runtime's readiness status,
 grpc.health service `angzarr-readiness`: [health.md](health.md) §3 says which

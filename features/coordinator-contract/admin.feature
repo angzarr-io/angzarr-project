@@ -1,7 +1,7 @@
 Feature: Admin - the admin application forwards an operator's call; embedded's platform calls the admin in process
   An operator inspects and mends a running application through each
   component's admin surface: its dead letters, its readiness, the streams
-  it is behind on and their catch-up, suspensions and republishing
+  it is behind on and their catch-up, and suspensions
   (decision 14.167). In a distributed deployment one admin application
   stands in front of every component: each component registers its admin
   address with it at its start and keeps the registration alive on a
@@ -92,16 +92,5 @@ Feature: Admin - the admin application forwards an operator's call; embedded's p
     Then the event is handed to "OrderSummary" as any event is, and the platform is told that it was handled
     And the dead letter has left the DLQ
 
-  @admin_purge_reach
-  @C-1473
-  Scenario Outline: Asking what a purge reached with a request that names no stream is refused
-    # Decision 14.200: a stream never purged answers nothing, which is an
-    # answer; a request that names none is the caller's mistake.
-    When an operator asks what a purge reached of <request>
-    Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID and arg field "<field>"
-
-    Examples:
-      | request                                        | field            |
-      | a stream with no aggregate                     | stream.aggregate |
-      | an "order" stream whose root is unset          | stream.root      |
-      | an "order" stream whose root is not 16 bytes   | stream.root      |
+  # C-1473 (asking what a purge reached, of no stream) is retired: nothing
+  # follows what a delete caused afterwards.

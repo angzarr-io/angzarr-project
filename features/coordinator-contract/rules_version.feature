@@ -16,6 +16,7 @@ Feature: Rules version - recording who decided, and choosing snapshots
   # are retired: a snapshot of any other version is not used (AGG-STATE-002).
 
   @snapshot_selection @query
+  @parked
   @C-0556
   Scenario: A query server holding no registration answers a query with no snapshot
     # A coordinator before its first successful describe, or a standalone

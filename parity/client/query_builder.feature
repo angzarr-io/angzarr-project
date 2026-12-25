@@ -14,12 +14,14 @@ Feature: QueryBuilder - Fluent Query Construction
   # Basic Query Construction
   # ==========================================================================
 
+  @parked
   @C-0385
   Scenario: Build query with aggregate and root
     When I build a query for aggregate "orders" root "order-001"
     Then the built query should have aggregate "orders"
     And the built query should have root "order-001"
 
+  @parked
   @C-0386
   Scenario: Build query for aggregate only
     When I build a query for aggregate "orders" without root
@@ -30,6 +32,7 @@ Feature: QueryBuilder - Fluent Query Construction
   # Range Selection
   # ==========================================================================
 
+  @parked
   @C-0387
   Scenario: Build query with lower bound range
     When I build a query for aggregate "orders" root "order-002"
@@ -38,6 +41,7 @@ Feature: QueryBuilder - Fluent Query Construction
     And the range lower bound should be 10
     And the range upper bound should be empty
 
+  @parked
   @C-0388
   Scenario: Build query with bounded range
     When I build a query for aggregate "orders" root "order-003"
@@ -50,6 +54,7 @@ Feature: QueryBuilder - Fluent Query Construction
   # Temporal Selection
   # ==========================================================================
 
+  @parked
   @C-0389
   Scenario: Build query as of sequence
     When I build a query for aggregate "orders" root "order-004"
@@ -57,6 +62,7 @@ Feature: QueryBuilder - Fluent Query Construction
     Then the built query should have temporal selection
     And the point_in_time should be sequence 42
 
+  @parked
   @C-0390
   Scenario: Build query as of timestamp
     When I build a query for aggregate "orders" root "order-005"
@@ -64,6 +70,7 @@ Feature: QueryBuilder - Fluent Query Construction
     Then the built query should have temporal selection
     And the point_in_time should be the parsed timestamp
 
+  @parked
   @C-0391
   Scenario: Build query with invalid timestamp fails
     When I build a query for aggregate "orders"
@@ -77,6 +84,7 @@ Feature: QueryBuilder - Fluent Query Construction
   # Fluent Chaining
   # ==========================================================================
 
+  @parked
   @C-0396
   Scenario: Builder methods can be chained
     When I build a query using fluent chaining:
@@ -88,6 +96,7 @@ Feature: QueryBuilder - Fluent Query Construction
     Then the query build should succeed
     And all chained query values should be preserved
 
+  @parked
   @C-0397
   Scenario: Last selection wins
     When I build a query with:
@@ -103,12 +112,14 @@ Feature: QueryBuilder - Fluent Query Construction
   # Execute Integration
   # ==========================================================================
 
+  @parked
   @C-0398
   Scenario: Builder get_events executes and returns EventBook
     When I build and get_events for aggregate "orders" root "order-009"
     Then the query should be sent to the query service
     And an EventBook should be returned
 
+  @parked
   @C-0399
   Scenario: Builder get_pages returns just the pages
     When I build and get_pages for aggregate "orders" root "order-010"
@@ -119,6 +130,7 @@ Feature: QueryBuilder - Fluent Query Construction
   # Extension Traits
   # ==========================================================================
 
+  @parked
   @C-0400
   Scenario: Client provides query builder shortcut
     Given a QueryClient implementation

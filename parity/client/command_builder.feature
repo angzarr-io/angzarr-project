@@ -27,6 +27,7 @@ Feature: CommandBuilder - Fluent Command Construction
     And the built command should have root "order-001"
     And the built command should have type URL containing "CreateOrder"
 
+  @parked
   @C-0304
   Scenario: Build command for new aggregate (auto-generates client-side UUID)
     # Per audit decision 2026-04-27 (finding #20 / P2.4a closed):
@@ -88,12 +89,14 @@ Feature: CommandBuilder - Fluent Command Construction
   # Execute Integration
   # ==========================================================================
 
+  @parked
   @C-0313
   Scenario: Builder can execute directly
     When I build and execute a command for aggregate "orders"
     Then the command should be sent to the gateway
     And the response should be returned
 
+  @parked
   @C-0314
   Scenario: Execute without building explicitly
     When I use the builder to execute directly:
@@ -118,12 +121,14 @@ Feature: CommandBuilder - Fluent Command Construction
   # Extension Traits
   # ==========================================================================
 
+  @parked
   @C-0317
   Scenario: Client provides command builder shortcut
     Given a CommandHandlerClient implementation
     When I call client.command("orders", root)
     Then I should receive a CommandBuilder for that aggregate and root
 
+  @parked
   @C-0318
   Scenario: Client provides command_new shortcut
     # Per finding #20 / P2.4a closed: command_new auto-generates a

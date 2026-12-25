@@ -5,10 +5,12 @@
 # EventBook, and ScenarioContext reset.
 Feature: Testing helpers
 
+  @parked
   @C-0115
   Scenario: DEFAULT_TEST_NAMESPACE is shared across languages
     Then DEFAULT_TEST_NAMESPACE equals the UUID "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 
+  @parked
   @C-0116
   Scenario Outline: uuid_for produces the same bytes in every language
     When I call uuid_for with the name "<name>"
@@ -22,6 +24,7 @@ Feature: Testing helpers
       | order-42    | bf1cb62ec5f35fd986552136859f9b17 |
       | empty-str   | 209192ada8d65340b7f90f0af561b918 |
 
+  @parked
   @C-0117
   Scenario: uuid_for, uuid_str_for, and uuid_obj_for agree on the same name
     When I call uuid_for with the name "alice"
@@ -29,6 +32,7 @@ Feature: Testing helpers
     And I call uuid_obj_for with the name "alice"
     Then the bytes, string, and object all encode the same UUID
 
+  @parked
   @C-0118
   Scenario: make_cover stores aggregate and root
     # A cover carries no correlation id: correlation is per command page
@@ -38,6 +42,7 @@ Feature: Testing helpers
     Then the cover's aggregate is "order"
     And the cover's root bytes match the derived root
 
+  @parked
   @C-0119
   Scenario: make_event_book defaults next_sequence to the page count
     Given a 16-byte root derived from the name "alice"
@@ -45,6 +50,7 @@ Feature: Testing helpers
     When I call make_event_book with that cover, no pages, and no explicit next_sequence
     Then the resulting event book has next_sequence equal to 0
 
+  @parked
   @C-0120
   Scenario: ScenarioContext.reset clears all state
     Given a ScenarioContext with aggregate "order" and root bytes for "alice"

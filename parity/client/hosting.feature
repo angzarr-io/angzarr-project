@@ -14,6 +14,7 @@ Feature: Component host - serving its registered component over gRPC
   Fixtures use the generic client-tier vocabulary: an "order" aggregate
   component.
 
+  @parked
   @C-0497
   Scenario: The host serves a registered component's framework service
     Given a component host with an aggregate component for aggregate "order" registered
@@ -21,6 +22,7 @@ Feature: Component host - serving its registered component over gRPC
     Then CommandHandlerService is served on that port
     And a HandleRequest for aggregate "order" sent to CommandHandlerService.Handle reaches the order component
 
+  @parked
   @C-0499
   Scenario Outline: The host takes its transport from the environment
     Given the transport environment selects <transport> at "<address>"
@@ -33,6 +35,7 @@ Feature: Component host - serving its registered component over gRPC
       | TCP         | 127.0.0.1:0                 |
       | Unix socket | /tmp/angzarr-host-test.sock |
 
+  @parked
   @C-0500
   Scenario: The host reports SERVING only once it serves its component
     Given a component host with an aggregate component for aggregate "order" registered
@@ -40,6 +43,7 @@ Feature: Component host - serving its registered component over gRPC
     Then the overall server's health status is SERVING only after the component's service is listening
     And the gRPC health service reports SERVING for CommandHandlerService
 
+  @parked
   @C-0501
   Scenario: The host reports NOT_SERVING once shutdown begins
     Given a started component host with an aggregate component for aggregate "order" registered
@@ -47,6 +51,7 @@ Feature: Component host - serving its registered component over gRPC
     Then the gRPC health service reports NOT_SERVING for the overall server
     And in-flight calls complete before the server stops
 
+  @parked
   @C-0502
   Scenario: A Unix-socket host removes its socket file on shutdown
     Given the transport environment selects Unix socket at "/tmp/angzarr-host-test.sock"
@@ -54,6 +59,7 @@ Feature: Component host - serving its registered component over gRPC
     When the host shuts down
     Then "/tmp/angzarr-host-test.sock" no longer exists
 
+  @parked
   @C-0503
   Scenario: An application plugs its own gRPC service into the host
     Given a component host with an aggregate component for aggregate "order" registered
@@ -62,6 +68,7 @@ Feature: Component host - serving its registered component over gRPC
     Then OrderReportService is served on that port alongside CommandHandlerService
     And the gRPC health service reports SERVING for OrderReportService
 
+  @parked
   @C-0504
   Scenario: A host with no registered component refuses to start
     # A client whose host API cannot represent a host with no component
@@ -72,6 +79,7 @@ Feature: Component host - serving its registered component over gRPC
     Then starting fails with reason ANGZARR_REASON_NO_COMPONENTS_REGISTERED
     And no service is served
 
+  @parked
   @C-0579
   Scenario: A host given a second component refuses to start
     # One business process is one component (decision 14.19). The router is

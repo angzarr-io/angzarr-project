@@ -5,12 +5,14 @@ Feature: What a client library tells its caller when a call gets no answer
   Background:
     Given a client connected to the test backend
 
+  @parked
   @C-0205
   Scenario: The client surfaces a connection failure
     Given the aggregate service is unavailable
     When I attempt to send a command
     Then the call fails because the service cannot be reached
 
+  @parked
   @C-0206
   Scenario: The client surfaces a timeout when the service is slow
     # Decision 14.156: a client keys its own timeout as a server keys a

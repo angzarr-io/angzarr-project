@@ -3,9 +3,8 @@ Feature: Handler suspension - what holds a handler back until an operator resume
   tag for parked work. angzarr's own suspension of a whole handler
   (BUS-STUCK-006), and its resume, are built.
 
-  SuspendStream and SuspendAggregate suspend one event handler, or every
-  handler reading the scope, at one stream, or a whole aggregate, lifted only
-  by its explicit ResumeSuspension. A step already in flight finishes,
+  SuspendStream and SuspendAggregate suspend one event handler at one stream,
+  or a whole aggregate, lifted only by its explicit ResumeSuspension. A step already in flight finishes,
   atomically. A suspension writes no dead letter. It is kept in
   the runtime's operational store, beside its positions, so a restart keeps it
   and an export and import carry it (decision 14.165). See
@@ -59,16 +58,8 @@ Feature: Handler suspension - what holds a handler back until an operator resume
     Then the operator is told that "OrderSummary" is suspended, and the dead letter is as it was
     And "OrderSummary" is handed nothing, and is still suspended at order "order-1"
 
-  @handler_suspension
-  @parked
-  @C-1182
-  Scenario: A suspension for every handler covers each handler reading the scope
-    # One command freezes a domain for all its readers, without listing them.
-    Given a projector "OrderSummary" and a policy "OrderToInventory", each reading aggregate "order"
-    And an operator suspended every event handler at aggregate "order"
-    When order "order-1" records OrderPlaced
-    Then the OrderPlaced event is handed to neither "OrderSummary" nor "OrderToInventory"
-    And both report suspended, naming aggregate "order"
+  # C-1182 (one suspension for every handler of an aggregate) is retired: a
+  # suspension names one handler.
 
   @handler_suspension
   @parked

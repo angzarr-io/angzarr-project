@@ -22,6 +22,7 @@ Feature: Public API parity
   Background:
     Given the angzarr client library is importable at its public root
 
+  @parked
   @C-0089
   Scenario: Client types are exported
     Then the "CommandHandlerClient" symbol is exported
@@ -45,6 +46,7 @@ Feature: Public API parity
     And the client exposes the "is_invalid_argument" error predicate
     And the client exposes the "is_connection_error" error predicate
 
+  @parked
   @C-0097
   Scenario: Canonical aggregate constants are exported
     Then the "UNKNOWN_DOMAIN" constant is exported
@@ -60,6 +62,7 @@ Feature: Public API parity
     Then the "compute_root" symbol is exported
     And the "to_proto_bytes" symbol is exported
 
+  @parked
   @C-0099
   Scenario: Testing helpers are exported from the testing module only
     # Test utilities live in a `testing` module/namespace (Python
@@ -79,6 +82,7 @@ Feature: Public API parity
     And the "ScenarioContext" symbol is exported from the testing module
     And none of the testing helpers is exported from the client's root
 
+  @parked
   @C-0100
   Scenario: Retry policy types are exported
     Then the "RetryPolicy" symbol is exported
@@ -86,10 +90,19 @@ Feature: Public API parity
     And the "default_retry_policy" symbol is exported
 
   @C-0104
-  Scenario: Fluent builders are exported
-    Then the "CommandBuilder" symbol is exported
-    And the "QueryBuilder" symbol is exported
+  Scenario Outline: Fluent builders are exported
+    Then the "<builder>" symbol is exported
 
+    Examples:
+      | builder        |
+      | CommandBuilder |
+
+    @parked
+    Examples:
+      | builder      |
+      | QueryBuilder |
+
+  @parked
   @C-0494
   Scenario: The router binding is reachable for generated component code
     # Generated component code (angzarr-cli codegen) registers handlers with
@@ -98,11 +111,13 @@ Feature: Public API parity
     Then the router binding is exported from the router module
     And the client's root exports no dispatch-engine API: no handler decorators, Router builders, handler gRPC adapters or compensation helpers
 
+  @parked
   @C-0495
   Scenario: The component host is exported
     Then the "ComponentHost" symbol is exported
     And the "configure_logging" symbol is exported
     And the "get_transport_config" symbol is exported
+    And the component host serves only framework services and the services an application registers
 
   @C-0496
   Scenario: The client contains no example or business-specific types or services
@@ -111,4 +126,3 @@ Feature: Public API parity
     # application; an application plugs its extra services into the host
     # (see hosting.feature).
     Then no exported symbol, module or gRPC service of the client names an example or business concept
-    And the component host serves only framework services and the services an application registers

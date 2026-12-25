@@ -1,10 +1,10 @@
 # The distributed transport: entry points, coordinators, the bus and dead letters
 
-**Status:** normative (decisions 14.37, 14.64, 14.105, 14.107, 14.119, 14.121). The services are `CommandHandlerCoordinatorService`, `PolicyCoordinatorService` and `ProjectorCoordinatorService`; the messages are `bus.proto`'s (`BusEnvelope`, `ClaimCheck`, `PayloadReference`), all in `io.angzarr.transport.distributed.v1`.
+**Status:** normative (decisions 14.37, 14.64, 14.105, 14.107, 14.119, 14.121). The service is `CommandHandlerCoordinatorService`; the messages are `bus.proto`'s (`BusEnvelope`, `ClaimCheck`, `PayloadReference`), all in `io.angzarr.transport.distributed.v1`.
 
 What only the distributed transport adds around the core books: who may
-call which coordinator RPC, what the policy and projector coordinators do
-per call, how the message bus carries books (and oversized payloads), and
+call which coordinator RPC, what the coordinators of policies and projectors do
+with an event, how the message bus carries books (and oversized payloads), and
 whose the dead letters behind a broker are. The command RPCs' per-RPC
 behaviour is docs/design/command-handling.md §10; queries and
 subscriptions are docs/design/queries-and-subscriptions.md; the DLQ of
@@ -33,20 +33,14 @@ interceptor.
 A framework component (an event handler's coordinator, a coordinator delivering triggers, the
 admin application)
 authenticates with its mTLS identity, issued to framework components
-only. Only such a caller may call PolicyCoordinatorService.Execute, with a
-caller-supplied trigger EventBook. A client call to a trigger entry point
-is refused PERMISSION_DENIED: the request is well formed, but the caller
-is not allowed to make it (INVALID_ARGUMENT would wrongly tell the caller
-to fix the message). Deployments may still expose the trigger routes over
-HTTP; the gateway forwards the caller's identity, so a client reaching
-them is refused the same way.
+only.
 
 Who called, framework or client, goes to the security log, never into
 the data ([identity-and-streams.md](identity-and-streams.md) §8).
 
-## 2. The policy coordinator: Execute
+## 2. A policy's coordinator
 
-PolicyCoordinatorService orchestrates policy execution. It hands the policy's
+Nothing calls it: it is fed by the bus alone. It hands the policy's
 PolicyService.React one source stream's book at a time, checks each answer's
 outputs (a listed type, a root, a routable destination; [policies.md](policies.md) §2), and addresses and stamps each one:
 the Cover's aggregate from its type's declaration, kept where the type has none
@@ -60,33 +54,16 @@ not taken one is [command-handling.md](command-handling.md) §3. On a refusal it
 calls PolicyService.HandleRefusal and checks, stamps and sends the outputs it
 answers as React's (the one refusal path, [policies.md](policies.md) §3).
 
-Execute executes the policy over a source book: React, then send the
-stamped outputs to their destinations, the one way above. It is a trigger
-entry point: callers authenticated as framework components only; a client
-is refused PERMISSION_DENIED (§1).
-
-Execute answers the outputs as the coordinator addressed and stamped
-them, in the policy's order (ExecuteResponse, never persisted).
-
 Credit (docs/design/bus-interface.md §2). The coordinator serves each policy
 subscription at a credit of its instances: at most that many React calls at
 once, and one book of a stream at a time, since its checkpoint moves once
 their outputs are taken, in order. A policy scales by streams.
 
-## 3. The projector coordinator
+## 3. A projector's coordinator
 
-ProjectorCoordinatorService orchestrates projection processing.
-
-- HandleSync: synchronous processing: project the events, handed from
-  the projector's position through the one delivery path, and return the
-  projection ([command-handling.md](command-handling.md) §10). "Sync" is in the name; the request is the EventBook itself,
-  with no mode wrapper. The command coordinator's HandleSync (SIMPLE)
-  calls this for each projector its caller named; an error status here
-  is given to the caller beside the other handlers' results, as UNAVAILABLE
-  ANGZARR_REASON_SYNC_HANDLER_FAILED, this status's key its cause
-  (BUS-CALL-002).
-- HandleAsync: asynchronous processing: accept the events for projection
-  and return without waiting (fire and forget).
+It is fed by the bus alone, through the one delivery path. A caller that wants
+a projection with its answer names the projector in the command coordinator's
+HandleSync ([command-handling.md](command-handling.md) §10).
 
 A projector subscription is served at its credit, its runs' positions
 recorded only after the affirmative answer (docs/design/projectors.md §4).

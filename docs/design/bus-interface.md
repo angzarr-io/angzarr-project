@@ -448,12 +448,10 @@ INVALID_ARGUMENT `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID`.
 
 **SuspendStream and SuspendAggregate** are not built now. They put a suspension in place: one
 stream, named by its Cover, or a whole aggregate, a filter (every stream of
-the domain), for one event handler, named, or, with no
-component, for every event handler that reads it (in a distributed
-coordinator, which runs one, its own). A handler is
+the domain), for one event handler, named. A handler is
 suspended on a stream while any suspension covers it. A suspension
 already in place is answered success, unchanged. An aggregate the
-handler (or, with no component, any event handler) does not read:
+handler does not read:
 FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 (`component`, `aggregate`).
 
@@ -498,7 +496,7 @@ nothing (decisions 14.68, 14.174 and 14.191). It is unconditional: no
 handler, message, suspension or dead letter holds it, there is no
 unfinished purge, no repeat that finishes one, and nothing of it to do at
 a start. An operator who wants to know first what is still undelivered
-asks ([admin.md](admin.md) §6); whether to go on is then the operator's,
+looks ([admin.md](admin.md) §5); whether to go on is then the operator's,
 and asking them to confirm is their tool's.
 
 **The write.** It erases:
@@ -1216,7 +1214,7 @@ injected, each local or remote on its own:
 
 | Role | What it is | Local | Remote |
 |---|---|---|---|
-| **event reads** | a stream's range in bounded batches, and the event at a sequence, for references | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`; `GetEventBook` with a `SequenceSet`) |
+| **event reads** | a stream's range in bounded batches, and the event at a sequence, for references | the event store | `EventQueryService` (`GetEvents` with a `SequenceRange`; `GetEventBook` with a `SequenceSet`, which is not built now) |
 | **positions** | each subscription's record per stream: read and written, with a delete that is still to be sent | the store | wherever the coordinator keeps its checkpoints: its own store |
 | **listing and heads** | for the diagnostic of behind streams and a triggered catch-up, on request only (decision 14.166) | the store | `EventQueryService.ListStreams`, each stream with its last sequence (`StreamHead`), answered without reading events |
 | **what says there is an event** | §4 | the commit | the transport: a broker, or another coordinator's event stream (§16.10) |
@@ -1257,11 +1255,7 @@ of its own). A single page over the gRPC message limit is the claim check's
 ([distributed-transport.md](distributed-transport.md) §4): the read yields
 either the page or a reference to it. Nothing is chunked below a page.
 
-### 16.10 Direct send, and republishing from a point
-
-Two more ways for missing events to reach a hub. Both are specification;
-the direct send's proto is in the Backlog (below), the republish's is
-`stream_admin.proto` (decision 14.167).
+### 16.10 Fed by another coordinator's stream, and direct send
 
 **A hub may be fed by another coordinator's stream** (decision 14.186).
 There is one feed path for every handler, local or remote: a handler
@@ -1290,8 +1284,7 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
   the first time or again, it is told no position and lists no stream, and the
   hub reads no stream because it connected. A stream whose last event was
   committed while the runner was away waits for its next event, or for
-  management's backfill ([readiness-admin.md](readiness-admin.md) §6;
-  [admin.md](admin.md) §5). Why: asking for every stream at each connection is
+  management's backfill ([readiness-admin.md](readiness-admin.md) §6). Why: asking for every stream at each connection is
   a full replay's load when everything reconnects at once.
 - **Gaps only.** The hub reads the other coordinator (`GetEvents`, §16.7) only
   for the events between its position and one that arrived. An arrived event
@@ -1310,38 +1303,17 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 What client-facing use of `Subscribe` keeps is a Backlog question,
 answered from what uses it.
 
-**1. Direct send (a send the source starts).** For a source to push to a hub
+**Direct send (a send the source starts).** For a source to push to a hub
 that did not ask (an operator's repair, a coordinator sending a late consumer
 what it missed), the consumer's coordinator would need an intake that takes a
-stream of events for a named subscription and answers each one;
-`ProjectorCoordinatorService.HandleAsync` and
-`PolicyCoordinatorService.Execute` take books but answer none. Its pages would
+stream of events for a named subscription and answers each one. Its pages would
 enter the hub as arrived deliveries of a push transport, so the fill applies
 them in order, drops what is below the position, recovers what lies before them,
 and stops at a miss. Spec; its proto is Backlog.
 
-**2. Republish from a point, to all consumers: decided (a), on the
-aggregate's coordinator.** An operation of the aggregate's coordinator
-(the aggregate's owner), generalising its post-persist publish (what it
-publishes after each append) to a range: re-publish stream X (a set of
-streams, or an aggregate) from sequence `s` (to `t`, or the head)
-onto the bus, so every subscription receives those events again as
-ordinary deliveries. Safe by construction: each hub settles what is below
-its position without its handler and fills what it was missing. For an
-operator's repair after a broker lost messages, a consumer joining late on
-a broker with short retention, or a restored store. Streamed a stream at a
-time through the reads engine, within the bus's publish credit, its
-progress reported per stream so a cancelled republish resumes; operator
-or framework identity only, audited. Its RPC is
-`StreamAdminService.Republish` (decision 14.167; [admin.md](admin.md)
-§5), served by the aggregate's coordinator on its admin address beside
-the other admin services, never on `CommandHandlerCoordinatorService`'s
-address beside commands.
-
-**angzarr-embedded's twin** is its internal admin API's republish
-([admin.md](admin.md) §3 and §5), telling each subscription of the stored
-events again from `from`; in process it is a no-op unless a position was lost
-or rewound. Not built.
+Nothing puts a stream's stored events on the bus again. A handler that missed
+some is brought up to date by CatchUp ([readiness-admin.md](readiness-admin.md)
+§6), and by itself at the stream's next event.
 
 ## 17. Positions are a subscription's choice: durable, or ephemeral
 
@@ -1451,8 +1423,6 @@ Parked by the owner; no further design here.
   (a hub may be fed by it, 16.10); decided from what uses it.
 - **Client-facing and internal gRPC, split**: the existing inventory
   stands as is, not extended.
-- **`HandleAsync`'s wording**, as a nudge (enqueue and return), not a
-  delivery with a settlement.
-- **The direct-send intake's proto** (16.10, 1).
+- **The direct-send intake's proto** (16.10).
 - **The gRPC `EventRead` adapter** over `EventQueryServiceClient` (16.7) and
   **the broker adapters** (Kafka, AMQP, JetStream, SQS, Pub/Sub: §14, §15.10).

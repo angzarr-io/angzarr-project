@@ -1,12 +1,11 @@
-Feature: Readiness administration - list, get and watch each component's readiness
+Feature: Readiness administration - list and get each component's readiness
   ReadinessAdminService (docs/design/readiness-admin.md; decision 14.162)
   answers the second status of each component a runtime runs, core's
   ComponentReadiness: whether it is suspended, and where, and whether it is
   disconnected (decision 14.159). Every runtime
   that reports readiness serves it, so an operator reads one status in
   every runtime. List answers every component, paged; Get one by its
-  registered name; Watch, as grpc.health.v1.Health/Watch does, sends the
-  current readiness first and then each change. A component the runtime
+  registered name. A component the runtime
   does not run is NOT_FOUND ANGZARR_REASON_COMPONENT_NOT_FOUND (arg
   component).
 
@@ -34,22 +33,11 @@ Feature: Readiness administration - list, get and watch each component's readine
     When the operator lists the components' readiness with the page token "garbage"
     Then the call fails INVALID_ARGUMENT with reason ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID
 
-  @readiness
-  @C-1151
-  Scenario: Watching a component sends its current readiness, then its readiness once it changes
-    Given the operator is watching the readiness of "OrderSummary"
-    When the operator resumes "OrderSummary" at that order
-    Then the watch has sent "OrderSummary" suspended at that order, then "OrderSummary" with no condition
-    And the watch is still open
+  # C-1151 (a watch of a component's readiness) is retired: an operator asks,
+  # and is answered how the component stands then (C-1150).
 
   @readiness
   @C-1152
-  Scenario Outline: A component the runtime does not run is NOT_FOUND, naming it
-    When the operator <action> the readiness of "Shipping"
+  Scenario: A component the runtime does not run is NOT_FOUND, naming it
+    When the operator gets the readiness of "Shipping"
     Then the call fails NOT_FOUND with reason ANGZARR_REASON_COMPONENT_NOT_FOUND and arg component "Shipping"
-    And nothing is sent
-
-    Examples:
-      | action   |
-      | gets     |
-      | watches  |

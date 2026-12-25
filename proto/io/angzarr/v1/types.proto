@@ -883,14 +883,13 @@ message RuntimeReadiness {
   repeated RuntimeFailure failures = 2;
 }
 
-// A suspension of event handlers: an operator's, at one stream or a whole
+// A suspension of one event handler: an operator's, at one stream or a whole
 // aggregate, or angzarr's own, of one whole handler that too many failures
 // have stopped (docs/design/bus-interface.md §6.1), as SuspensionAdminService answers it (decision 14.167). Kept as the
 // runtime's operational state, never an aggregate's event (decision
 // 14.165).
 message Suspension {
-  // The event handler suspended, by its registered name; empty: every
-  // event handler that reads the aggregate suspended.
+  // The event handler suspended, by its registered name.
   string component = 1;
   // The aggregate suspended whole; set only when `stream` is unset. With
   // neither, the whole handler is suspended, which only angzarr does.

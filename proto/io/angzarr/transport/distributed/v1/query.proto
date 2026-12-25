@@ -12,8 +12,9 @@ option java_package = "io.angzarr.transport.distributed";
 option ruby_package = "Angzarr::Transport::Distributed";
 
 // EventQueryService: the read-only query interface for retrieving events,
-// served by a coordinator for its own aggregate or standalone (decision
-// 14.51). Snapshots, upcasting and editions on query:
+// served by a coordinator for its own aggregate, or standalone (decision
+// 14.51); a standalone server, which reads a store with no aggregate behind
+// it, is not built now. Snapshots, upcasting and editions on query:
 // docs/design/queries-and-subscriptions.md §1.
 service EventQueryService {
   // Get a single EventBook (unary) - use for explicit queries with gRPC tooling
@@ -46,7 +47,7 @@ message SequenceRange {
   io.angzarr.v1.Sequence upper = 2; // If not set, query to latest
 }
 
-// An explicit set of sequences.
+// An explicit set of sequences. Not built now.
 message SequenceSet {
   repeated io.angzarr.v1.Sequence values = 1;
 }
@@ -68,7 +69,7 @@ message Query {
   io.angzarr.v1.Cover cover = 1;
   oneof selection {
     SequenceRange range = 2;
-    SequenceSet sequences = 3;
+    SequenceSet sequences = 3; // Not built now
     TemporalQuery temporal = 4;
     google.protobuf.Timestamp from_time = 5; // Events recorded at this time or later, to the latest
   }

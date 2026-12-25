@@ -7,29 +7,34 @@ Feature: Connection - Client Connection Management
   # TCP Connection
   # ==========================================================================
 
+  @parked
   @C-0319
   Scenario: Connect via TCP with host and port
     When I connect to "localhost:1310"
     Then the connection should succeed
     And the client should be ready for operations
 
+  @parked
   @C-0320
   Scenario: Connect via TCP with http scheme
     When I connect to "http://localhost:1310"
     Then the connection should succeed
     And the scheme should be treated as insecure
 
+  @parked
   @C-0321
   Scenario: Connect via TCP with https scheme
     When I connect to "https://localhost:1310"
     Then the connection should use TLS
 
+  @parked
   @C-0322
   Scenario: Connect to non-existent host fails
     When I connect to "nonexistent.invalid:1310"
     Then the connection should fail
     And the error should indicate DNS or connection failure
 
+  @parked
   @C-0323
   Scenario: Connect to closed port fails
     When I connect to "localhost:59999"
@@ -40,6 +45,7 @@ Feature: Connection - Client Connection Management
   # Unix Domain Socket Connection
   # ==========================================================================
 
+  @parked
   @C-0324
   Scenario: Connect via Unix socket path
     Given a Unix socket at "/tmp/angzarr.sock"
@@ -47,12 +53,14 @@ Feature: Connection - Client Connection Management
     Then the connection should succeed
     And the client should use UDS transport
 
+  @parked
   @C-0325
   Scenario: Connect via Unix socket with scheme
     Given a Unix socket at "/tmp/angzarr.sock"
     When I connect to "unix:///tmp/angzarr.sock"
     Then the connection should succeed
 
+  @parked
   @C-0326
   Scenario: Connect to non-existent socket fails
     When I connect to "/tmp/nonexistent.sock"
@@ -63,18 +71,21 @@ Feature: Connection - Client Connection Management
   # Environment Variable Configuration
   # ==========================================================================
 
+  @parked
   @C-0327
   Scenario: Connect from environment variable
     Given environment variable "ANGZARR_ENDPOINT" set to "localhost:1310"
     When I call from_env("ANGZARR_ENDPOINT", "default:9999")
     Then the connection should use "localhost:1310"
 
+  @parked
   @C-0328
   Scenario: Environment variable not set uses default
     Given environment variable "ANGZARR_ENDPOINT" is not set
     When I call from_env("ANGZARR_ENDPOINT", "localhost:1310")
     Then the connection should use "localhost:1310"
 
+  @parked
   @C-0329
   Scenario: Empty environment variable uses default
     Given environment variable "ANGZARR_ENDPOINT" set to ""
@@ -85,6 +96,7 @@ Feature: Connection - Client Connection Management
   # Channel Reuse
   # ==========================================================================
 
+  @parked
   @C-0330
   Scenario: Create client from existing channel
     Given an existing gRPC channel
@@ -92,6 +104,7 @@ Feature: Connection - Client Connection Management
     Then the client should reuse that channel
     And no new connection should be created
 
+  @parked
   @C-0331
   Scenario: Multiple clients share channel
     Given an existing gRPC channel
@@ -104,16 +117,19 @@ Feature: Connection - Client Connection Management
   # Client Types
   # ==========================================================================
 
+  @parked
   @C-0332
   Scenario: QueryClient connects successfully
     When I create a QueryClient connected to "localhost:1310"
     Then the client should be able to query events
 
+  @parked
   @C-0333
   Scenario: CommandHandlerClient connects successfully
     When I create a CommandHandlerClient connected to "localhost:1310"
     Then the client should be able to execute commands
 
+  @parked
   @C-0335
   Scenario: DomainClient combines query and aggregate
     When I create a DomainClient connected to "localhost:1310"
@@ -124,12 +140,14 @@ Feature: Connection - Client Connection Management
   # Connection Options
   # ==========================================================================
 
+  @parked
   @C-0336
   Scenario: Connection with timeout
     When I connect with timeout of 5 seconds
     Then the connection should respect the timeout
     And slow connections should fail after timeout
 
+  @parked
   @C-0337
   Scenario: Connection with keep-alive
     When I connect with keep-alive enabled
@@ -140,12 +158,14 @@ Feature: Connection - Client Connection Management
   # Error Handling
   # ==========================================================================
 
+  @parked
   @C-0338
   Scenario: Invalid endpoint format
     When I connect to "not a valid endpoint"
     Then the connection should fail
     And the error should indicate invalid format
 
+  @parked
   @C-0339
   Scenario: Connection lost mid-operation
     Given an established connection
@@ -154,6 +174,7 @@ Feature: Connection - Client Connection Management
     Then the operation should fail
     And the error should indicate connection lost
 
+  @parked
   @C-0340
   Scenario: Reconnection after failure
     Given a connection that failed

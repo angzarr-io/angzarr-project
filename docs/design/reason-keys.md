@@ -792,9 +792,8 @@ Decision 14.162.
 
 ### 10.60 `ANGZARR_REASON_COMPONENT_NOT_FOUND`
 
-GetComponentReadiness, WatchComponentReadiness, ListBehindStreams or CatchUp given a component (`component`, the name asked
-for) the runtime does not run ([readiness-admin.md](readiness-admin.md) §2 and
-§3). NOT_FOUND. Core's, since every runtime that reports readiness serves the
+GetComponentReadiness, ListBehindStreams or CatchUp given a component (`component`, the name asked
+for) the runtime does not run ([readiness-admin.md](readiness-admin.md) §2). NOT_FOUND. Core's, since every runtime that reports readiness serves the
 readiness admin. Never a dead letter's reason. Decision 14.162.
 
 ### 10.61 `ANGZARR_REASON_READINESS_PAGE_TOKEN_INVALID`
@@ -806,15 +805,14 @@ Decision 14.162.
 
 ### 10.62 `ANGZARR_REASON_SUSPENSION_NOT_FOUND`
 
-ResumeSuspension given a suspension not in place: for `component`
-(empty: every event handler), of the whole `aggregate` or of one
+ResumeSuspension given a suspension not in place: for `component`, of the whole `aggregate` or of one
 `stream` (empty: the whole aggregate; decision 14.180) ([bus-interface.md](bus-interface.md) §6.1). NOT_FOUND.
 Never a dead letter's reason. Decision 14.163.
 
 ### 10.63 `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 
 SuspendStream or SuspendAggregate given an aggregate (`aggregate`) the
-handler (`component`; empty: every event handler) does not read, so
+handler (`component`) does not read, so
 there is nothing to suspend ([bus-interface.md](bus-interface.md) §6.1).
 FAILED_PRECONDITION. Never a dead letter's reason. Decision 14.163.
 
@@ -874,24 +872,6 @@ field (`field`, its name) missing or malformed: no aggregate, a
 SuspendStream with no stream, a stream's root unset or not 16 bytes, a component set but
 empty ([admin.md](admin.md) §4). INVALID_ARGUMENT. Never a dead
 letter's reason. Decision 14.167.
-
-### 10.70 `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
-
-Republish given a request field (`field`, its name) missing or
-malformed: no scope, no aggregate, no `from_sequence`, a stream's root
-unset or not 16 bytes, a `to_sequence` below
-`from_sequence`
-([admin.md](admin.md) §5). INVALID_ARGUMENT. Never a dead letter's
-reason. Decision 14.167.
-
-### 10.71 `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED`
-
-Republish of an aggregate (`aggregate`) whose events the runtime does
-not own: a distributed coordinator of another aggregate, or an
-aggregate angzarr-embedded's application does not register
-([admin.md](admin.md) §5). FAILED_PRECONDITION: republish at the
-aggregate's own coordinator. Never a dead letter's reason. Decision
-14.167.
 
 ### 10.73 `ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED`
 
@@ -1000,12 +980,6 @@ its sender's dead letter at once, as after any bug of the destination's
 ([command-handling.md](command-handling.md) §3; decision 14.207). Not
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component answered: what
 it answered is what is refused. C-0965.
-
-### 10.85 `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID`
-
-GetPurgeReach given a request field (`field`) that is missing or malformed: no
-stream, a stream with no aggregate or no root, a root not 16 bytes ([admin.md](admin.md) §6). INVALID_ARGUMENT. Raised by the admin
-application, and by a runtime that serves the walk in process. C-1473.
 
 ### 10.86 `ANGZARR_REASON_AGGREGATE_NO_STORE`
 
@@ -1154,7 +1128,8 @@ UNAVAILABLE, bug, retryable. (Decision 14.51.)
 ### 12.2 `DISTRIBUTED_REASON_COMMANDS_NOT_SERVED`
 
 A command or fact sent to a standalone query server for `aggregate`'s event
-store, which has no component behind it and takes no commands
+store, which has no component behind it and takes no commands. Such a server is
+not built now
 (query_server.feature, C-0588). Bug, retryable (decision 14.37): a
 misroute or a stale deployment, which the caller's resend to the right
 address, or a corrected deployment, can clear. Never a dead letter's

@@ -25,7 +25,8 @@ enum DistributedReason {
     grpc_status: UNAVAILABLE
   }];
   // Raised by a distributed coordinator.
-  // A command or fact sent to a standalone query server for `aggregate`.
+  // A command or fact sent to a standalone query server for `aggregate`. Such
+  // a server is not built now.
   // docs/design/reason-keys.md §12.2.
   DISTRIBUTED_REASON_COMMANDS_NOT_SERVED = 2 [(io.angzarr.v1.reason) = {
     args: ["aggregate"]

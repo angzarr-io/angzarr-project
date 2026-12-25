@@ -1,6 +1,6 @@
 # The admin surface: the admin application and the internal admin API
 
-**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream and a republished one named by its Cover, decision 14.180; what a purge reached, served by the admin application, decision 14.182). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`), and its own query of what a purge reached `PurgeAdminService` (`purge_admin.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the republish RPC and the end of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `StreamAdminService` (`stream_admin.proto`), beside `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
+**Status:** normative (decision 14.167, the owner's rulings, 2026-12-16; a suspended stream named by its Cover, decision 14.180). The admin application's registry is `io.angzarr.transport.distributed.v1.AdminRegistryService` (`transport/distributed/v1/admin_registry.proto`); the suspension RPCs are `SuspensionAdminService` (`suspension_admin.proto`), the end and the delete of a stream ([identity-and-streams.md](identity-and-streams.md) §9) `EditionAdminService` (`meta.proto`), beside `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md)). The suspension resource is core's `Suspension` (`io/angzarr/v1/types.proto`).
 
 What an operator does to a running application, and how the call reaches the
 component that does it. The operations are the same in every runtime (§1). A
@@ -19,55 +19,34 @@ doc's; this table names them.
   service                 method
   ReadinessAdminService   ListComponentReadiness
                           GetComponentReadiness
-                          WatchComponentReadiness
                           GetRuntimeReadiness
-                          WatchRuntimeReadiness
                           ListBehindStreams
                           CatchUp
   SuspensionAdminService  SuspendStream
                           SuspendAggregate
                           ResumeSuspension
-  StreamAdminService      Republish
-                          EndStream
+  EditionAdminService     EndStream
+                          DeleteStream
   grpc.health.v1.Health   Check, Watch
   AdminRegistryService    ListAdminRegistrations
-  PurgeAdminService       GetPurgeReach
 ```
 
 - **The DLQ is the bus's own.** angzarr's own bus lists it and puts dead letters
   back, `DeadLetterQueueService` ([dead-letters.md](dead-letters.md)); a broker's
   is managed with the broker's tools. The admin application forwards a call of it
   like any other here.
-- **Acts that have a rule of their own.** To move an alias to another projector (HANDLER-NAME-001), and to ask for a
-  purge or retire a component that is gone, are operations of this surface too.
+- **Acts that have a rule of their own.** To move an alias to another projector (HANDLER-NAME-001), and to
+  retire a component that is gone, are operations of this surface too.
 - **Looking changes nothing** (MANAGE-SEE-002). Every act is answered with what
   it did, and logged; one that is mistaken changes nothing and says why.
 - **What each component serves.** Every runtime that reports readiness provides
   the readiness admin (decision 14.162). The suspension admin is
-  provided by every runtime that runs an event handler; the stream admin
-  by the runtime that owns an aggregate's events (a distributed
+  provided by every runtime that runs an event handler; the end and
+  the delete of a stream by the runtime that owns an aggregate's events (a distributed
   aggregate's coordinator; angzarr-embedded for every aggregate it
   registers).
 - **angzarr does not check who asks.** Whoever runs the application puts that
   check in front (§2.6).
-- **What an event reached** (decision 14.174). The admin surface answers
-  "everything caused by event E": the events whose input's produced provenance names
-  E, and the dead letters of what E led to,
-  each component answering from its own store by its causation index
-  ([identity-and-streams.md](identity-and-streams.md) §7). It is how an
-  operator learns what a purge reached: no propagation log and no recipient
-  list is kept, since causation already holds it. After a purge its reach is a
-  cause-linked chain (decision 14.174): the query starts from the purged
-  stream's `StreamDeleted` and is followed recursively, each thing found asked
-  in turn. A downstream `StreamDeleted` it meets is a stream that was purged
-  too, by a delete that an event handler sent
-  ([bus-interface.md](bus-interface.md) §7.1), its meta's causation naming the
-  upstream purge, and the walk goes on from it. Pointers run from downstream to upstream, as
-  causation does. Accepted cost: answering needs the causation index in every
-  store along the chain, and the walk stops at a store that is gone or
-  offline. It is served by the admin application,
-  `PurgeAdminService.GetPurgeReach` (§6; decision 14.182), not by
-  `EventQueryService`, which is a query service, not the admin surface.
 - **Who called** is the host's to log, never in the data
   ([identity-and-streams.md](identity-and-streams.md) §8): not in a
   dead letter, a suspension or a registration.
@@ -90,7 +69,7 @@ keys in that package's `DistributedReason`, because the admin
 application exists only in the distributed transport: angzarr-embedded
 has none (§3), so nothing of it belongs in core, and it sits beside the
 admin services it forwards. Not a package of its own, because it adds
-two services (its registry and its purge query, §6) and six keys and
+one service, its registry, and six keys and
 imports nothing the transport package does not (decision 14.64: each
 transport imports only component and core).
 
@@ -193,7 +172,7 @@ only that the instance stopped renewing.
 ### 2.5 Forwarding an operator's call
 
 The admin application serves, to operators, every service it learned (§2.3)
-and its own `ListAdminRegistrations` and `GetPurgeReach` (§6), and
+and its own `ListAdminRegistrations`, and
 forwards each call to a learned service unchanged:
 the same method, the same request bytes, the deadline and cancellation,
 a streaming call as a stream.
@@ -304,21 +283,15 @@ operations, their semantics and keys unchanged:
   built now. angzarr suspends a whole handler by itself (BUS-STUCK-006), and
   ResumeSuspension ends that.
 - **The answer.** SuspendStream and SuspendAggregate answer the
-  suspension in place, core's `Suspension` (its component, empty for
-  every handler; its stream, a Cover, or, unset, its
+  suspension in place, core's `Suspension` (its component; its stream, a Cover, or, unset, its
   aggregate, suspended whole), the same whether it was put in place now or was already.
   They answer once no step of the scope is in flight (§6.1). Every
   method answers its plain result (decision 14.106).
-- **An unset component.** In angzarr-embedded, every event handler the
-  application runs that reads the aggregate. A distributed coordinator
-  runs one component, so an unset component is its own, and a
-  suspension of every handler in a distributed deployment is one call
-  per handler, each forwarded to that handler's coordinator. A set
-  component the runtime does not run is NOT_FOUND
+- **One handler.** A suspension names one event handler, by its registered
+  name. A component the runtime does not run is NOT_FOUND
   `ANGZARR_REASON_COMPONENT_NOT_FOUND`.
 - **A malformed request.** A missing aggregate, a SuspendStream with no
-  stream or its stream's root unset or not 16 bytes, a component set but
-  empty: INVALID_ARGUMENT
+  stream or its stream's root unset or not 16 bytes, an empty component: INVALID_ARGUMENT
   `ANGZARR_REASON_SUSPENSION_REQUEST_INVALID` (`field`).
 - **Other failures**, as §6.1 has them:
   `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`,
@@ -328,87 +301,19 @@ operations, their semantics and keys unchanged:
   are in its `ComponentReadiness` (`suspended_streams`,
   `suspended_aggregates`); there is no list method of its own.
 
-## 5. Republish
+## 5. Looking before a delete
 
-`StreamAdminService.Republish` is bus-interface.md §16.10's republish from a
-point (2), decided on the aggregate's coordinator: it republishes an aggregate's
-stored events onto the bus, so every subscription receives them again as
-ordinary deliveries. Its path is `POST /v1/admin/streams:republish`.
+Not built now, and no call of the protos asks for it. A delete waits for
+nothing and erases what is not yet sent ([bus-interface.md](bus-interface.md)
+§7), so an operator looks first: at the handlers that are behind on the stream
+and by how much, at the deletes that its events led to and that are not yet
+sent, and at its events' dead letters. Looking changes nothing and holds
+nothing: more may be recorded before the delete runs. Whether to go on is the
+operator's.
 
-- **What.** Its scope is a oneof (decision 14.180): one stream, named by
-  its Cover (`stream`), or every stream of an aggregate (`filter`, an
-  `AggregateFilter`), from `from_sequence` to before `to_sequence`
-  (unset: each stream's head, read when that stream's republish starts).
-  A stream at or past its end publishes nothing and is answered with
-  `published` 0.
-- **How.** A stream at a time, its events read through the reads engine
-  and published within the bus's publish credit, each as the
-  aggregate's post-persist publish would publish it. One
-  `StreamRepublish` is streamed as each stream ends: its cover, the
-  first sequence published, the sequence after the last
-  (`next_sequence`, where a cancelled republish starts again), the count
-  published, and the progress, `done` of `total`.
-- **Safe by construction.** Each subscription settles what is below its
-  mark without its handler and fills what it was missing; a republish
-  hands no handler an event it already handled.
-- **Cancelling** ends the call after the event in hand; the answers
-  already streamed say where each stream stopped.
-- **Failures.** A missing or malformed field (no scope, no aggregate, no
-  `from_sequence`, a stream's root unset or not 16 bytes, a `to_sequence` below
-  `from_sequence`): INVALID_ARGUMENT `ANGZARR_REASON_REPUBLISH_REQUEST_INVALID`
-  (`field`). An aggregate whose events the runtime does not own:
-  FAILED_PRECONDITION `ANGZARR_REASON_REPUBLISH_AGGREGATE_NOT_OWNED`
-  (`aggregate`). The read service or the store not answering: UNAVAILABLE
-  `ANGZARR_REASON_STORE_UNAVAILABLE`.
-- **In angzarr-embedded** it is the internal API's `republish` (§3), as §16.10
-  describes its twin: each subscription is told of the scope's stored events
-  again from `from_sequence`, and drops what is below its mark.
+Until then the handlers behind are ListBehindStreams' answer
+([readiness-admin.md](readiness-admin.md) §5), and the dead letters the DLQ's
+([dead-letters.md](dead-letters.md)).
 
-## 6. What a purge reached
-
-`PurgeAdminService.GetPurgeReach` answers what a purge reached, or, asked before
-the purge, what it would leave undelivered (§1; decisions 14.174 and 14.191), as
-the admin application's own RPC (decision 14.182): it is served by the admin
-application, never forwarded to one component, because its answer runs through
-many components' stores. Its path is `POST /v1/admin/purges:reach`.
-
-- **Before a purge.** A purge waits for nothing and erases what is not yet
-  sent ([bus-interface.md](bus-interface.md) §7), so an operator can look
-  first. Asked of a stream not purged, the answer leaves `purge_event` unset
-  and lists in `reached` what the stream's events caused that is still
-  undelivered: each kept dead letter. No list of messages still to be sent
-  exists ([policies.md](policies.md) §5): an output not yet taken is made
-  again from its event, which its handler is behind on. Asking changes nothing
-  and holds nothing: more may be recorded before the purge runs. Whether to go
-  on, and asking the operator to confirm, is the operator's tool's. Handlers
-  behind on the stream, with a dead letter or without, are ListBehindStreams' answer
-  ([readiness-admin.md](readiness-admin.md) §5).
-- **After it: what.** The request names the purged stream by its Cover. The answer (`PurgeReach`) is the chain as found: the
-  purge event, the stream's `StreamDeleted` (`purge_event`),
-  and each thing found (`PurgeReached`): its cause, the component whose store
-  answered it, and what it is, a stored event, or a kept dead letter by its id in that component's store.
-  The order is the order found, each after its cause.
-- **How.** From the purge event, each store is asked by its causation
-  index what it holds caused by the event in hand
-  ([identity-and-streams.md](identity-and-streams.md) §7), and every
-  event found is asked in turn. A downstream `StreamDeleted` found is a
-  stream purged too, and the walk goes on from it: it is what its own effects
-  name as their cause.
-  Which call the admin application makes of another process's store is
-  OPEN until the distributed runtime resumes (decisions 14.182 and
-  14.191): no admin service of a component answers by causation yet. Until
-  one does, every such component is listed in `unanswered`.
-- **Where it stops.** A component whose store does not answer is listed
-  in `unanswered`, and nothing beyond it is followed: the accepted cost
-  of keeping no propagation log (§1).
-- **What it proves.** It answers what is still linked, not that nothing
-  else exists: a thing whose record of its cause was itself erased, a
-  component in `unanswered`, and an effect outside angzarr are not in it.
-  It is no proof that an erasure is complete.
-- **A stream not purged with nothing undelivered** answers nothing, and
-  that is an answer, not an error, so a mistyped root looks the same.
-- **Failures.** A malformed request (a stream with no aggregate, or a root unset
-  or not 16 bytes): INVALID_ARGUMENT
-  `ANGZARR_REASON_PURGE_REACH_REQUEST_INVALID` (`field`; decision 14.200).
-- **In angzarr-embedded** it is an operation of the internal admin API
-  (§3), walking the runtime's own stores, with the same answer.
+Nothing follows what a delete caused afterwards. Each event holds its cause
+([identity-and-streams.md](identity-and-streams.md) §7).

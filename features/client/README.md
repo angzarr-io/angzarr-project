@@ -17,6 +17,15 @@ contract the conformance suite binds by ID (the rules version and state
 it reports, unknown types, typed refusals as gRPC statuses) is written in
 [`../handler-contract/`](../handler-contract/).
 
+## What is built now
+
+An angzarr program written in Rust, with everything in one process, needs a
+stream's root computed from its aggregate and a key, a typed command built with
+an id of its caller's, typed messages decoded, and an error's code and
+arguments read. The scenarios that show those are built. Every other one here
+and in `../../parity/client/` carries `@parked`
+([STEP_VOCABULARY.md §19](../STEP_VOCABULARY.md)).
+
 ## What lives here
 
 Scenarios about what a client itself provides:

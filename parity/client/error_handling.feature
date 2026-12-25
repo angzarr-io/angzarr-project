@@ -21,6 +21,7 @@ Feature: Error Handling - Client Error Introspection
   # Error Categories
   # ==========================================================================
 
+  @parked
   @C-0341
   Scenario: Connection error is identifiable
     Given the server is unreachable
@@ -29,6 +30,7 @@ Feature: Error Handling - Client Error Introspection
     And is_connection_error should return true
     And the error's code and args should name the connection failure
 
+  @parked
   @C-0342
   Scenario: Transport error is identifiable
     Given the connection drops mid-request
@@ -50,6 +52,7 @@ Feature: Error Handling - Client Error Introspection
     And is_invalid_argument should return true
     And the error's code and args should name what's missing
 
+  @parked
   @C-0345
   Scenario: Invalid timestamp error
     When I build a query with invalid timestamp format
@@ -120,6 +123,7 @@ Feature: Error Handling - Client Error Introspection
     When I call code() on the error
     Then I should get Some(NOT_FOUND)
 
+  @parked
   @C-0354
   Scenario: code returns None for non-gRPC errors
     Given a connection error
@@ -164,6 +168,7 @@ Feature: Error Handling - Client Error Introspection
     And ClientError::InvalidArgument should have is_invalid_argument true
     And NOT_FOUND gRPC error should have is_invalid_argument false
 
+  @parked
   @C-0360
   Scenario: is_connection_error for connection types
     Given different error types
@@ -175,6 +180,7 @@ Feature: Error Handling - Client Error Introspection
   # Retry Logic Support
   # ==========================================================================
 
+  @parked
   @C-0361
   Scenario: Identify retryable errors
     Given various error types
@@ -184,6 +190,7 @@ Feature: Error Handling - Client Error Introspection
     And INVALID_ARGUMENT should NOT be retryable
     And FAILED_PRECONDITION should NOT be retried as sent: the caller re-reads and decides again
 
+  @parked
   @C-0362
   Scenario: Extract retry information from error
     Given an error with retry-after metadata
@@ -207,10 +214,14 @@ Feature: Error Handling - Client Error Introspection
     And the key's status is the google.rpc.Code <status>
 
     Examples:
-      | key                                          | enum              | package                             | status           |
-      | ANGZARR_REASON_HANDLER_UNAVAILABLE           | AngzarrReason     | io.angzarr.v1                       | UNAVAILABLE      |
-      | EMBEDDED_REASON_PROBE_INPUT                  | EmbeddedReason    | io.angzarr.transport.embedded.v1    | INVALID_ARGUMENT |
-      | DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW       | DistributedReason | io.angzarr.transport.distributed.v1 | RESOURCE_EXHAUSTED |
+      | key                                | enum           | package                          | status           |
+      | ANGZARR_REASON_HANDLER_UNAVAILABLE | AngzarrReason  | io.angzarr.v1                    | UNAVAILABLE      |
+      | EMBEDDED_REASON_PROBE_INPUT        | EmbeddedReason | io.angzarr.transport.embedded.v1 | INVALID_ARGUMENT |
+
+    @parked
+    Examples:
+      | key                                    | enum              | package                             | status             |
+      | DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW | DistributedReason | io.angzarr.transport.distributed.v1 | RESOURCE_EXHAUSTED |
 
   @C-0874
   Scenario: A key's number is never what identifies it

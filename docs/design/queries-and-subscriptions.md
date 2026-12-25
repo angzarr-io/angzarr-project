@@ -9,7 +9,7 @@ EventStreamService.Subscribe sends none of it (§4).
 ## 1. EventQueryService
 
 EventQueryService is a separate, read-only interface, independent of
-CommandHandlerCoordinatorService. An aggregate's coordinator serves it for its own component's aggregate. It may also run
+CommandHandlerCoordinatorService. An aggregate's coordinator serves it for its own component's aggregate. Not built now: it may also run
 standalone, as a read-only query server for downstream readers with no
 component behind it; such a server serves no command RPCs: a command or
 fact sent to it is answered UNIMPLEMENTED
@@ -53,7 +53,7 @@ receiver lists streams at its start (decision 14.166).
 
 A Query selects events of one stream: cover.aggregate and cover.root are
 required. The selection (a SequenceRange, a SequenceSet, a TemporalQuery or a `from_time`),
-when set, says which of its events. A SequenceRange with no upper queries to
+when set, says which of its events; a SequenceSet is not built now. A SequenceRange with no upper queries to
 the latest, and `from_time` gives the events recorded at that time or later.
 
 No query selects by correlation, neither within an aggregate nor across them.
@@ -99,8 +99,7 @@ the worst moment, when everything reconnects at once.
 
 **The consequence.** A stream whose last event was committed while nobody was
 connected waits: for its next event, or for management's backfill (an
-operator's catch-up, [readiness-admin.md](readiness-admin.md) §6, or a
-republish, [admin.md](admin.md) §5). Nothing tells a subscriber on connecting
+operator's catch-up, [readiness-admin.md](readiness-admin.md) §6). Nothing tells a subscriber on connecting
 that it missed one. The system is eventually consistent, and this is the
 accepted cost.
 

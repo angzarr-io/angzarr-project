@@ -23,10 +23,8 @@ option ruby_package = "Angzarr::Transport::Distributed";
 // One stream, named by its Cover: exactly that stream, in its edition
 // (unset: main) (decision 14.180).
 message SuspendStreamRequest {
-  // The event handler, by its registered name. Unset: every event handler
-  // the runtime runs that reads the stream's aggregate (a distributed
-  // coordinator runs one, its own).
-  optional string component = 1;
+  // The event handler, by its registered name.
+  string component = 1;
   io.angzarr.v1.Cover stream = 2;
 }
 
@@ -34,8 +32,8 @@ message SuspendStreamRequest {
 
 // A whole aggregate: every stream of the domain.
 message SuspendAggregateRequest {
-  // As SuspendStreamRequest.component.
-  optional string component = 1;
+  // The event handler, by its registered name.
+  string component = 1;
   string aggregate = 2;
 }
 
@@ -43,8 +41,8 @@ message SuspendAggregateRequest {
 
 // Exactly the suspension to lift, named as it was put in place.
 message ResumeSuspensionRequest {
-  // As SuspendStreamRequest.component; required for a whole handler.
-  optional string component = 1;
+  // The event handler, by its registered name.
+  string component = 1;
   // The suspended aggregate, whole: read only when `stream` is unset.
   string aggregate = 2;
   // The suspended stream, in its edition (unset: main); unset: the

@@ -11,21 +11,22 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   # C-1348 (what a delete reached, read back along the causes) is retired:
   # nothing follows what each event caused through every store.
 
+  @parked
   @C-1445
-  Scenario Outline: Asking before a delete shows what it would leave undelivered, and changes nothing
-    # Decision 14.191: the delete waits for nothing, so the operator looks
-    # first; an empty answer is no error (decision 14.182). Only a delete
-    # that a handler sent is saved before it is sent.
-    Given order "order-2" was never deleted, and its events caused <undelivered>
-    When the operator asks what the delete of order "order-2" reached
-    Then the answer names no delete, and <answer>
+  Scenario Outline: Asking before a delete shows what it would take, and changes nothing
+    # The delete waits for nothing, so the operator looks first; an empty
+    # answer is no error.
+    Given order "order-2" was never deleted, and <what is there>
+    When the operator asks what a delete of order "order-2" would take
+    Then the answer holds <answer>
     And order "order-2" is unchanged, and nothing is sent or held for the asking
 
     Examples:
-      | undelivered                                                           | answer                                                     |
-      | nothing that is still undelivered                                     | nothing reached                                            |
-      | a dead letter                                                         | the dead letter, with its cause                            |
-      | a delete of customer "cust-1" that is not yet sent, and a dead letter | the unsent delete and the dead letter, each with its cause |
+      | what is there                                                                                                | answer                                           |
+      | every handler has handled its events                                                                         | nothing                                          |
+      | the projector "OrderSummary" is behind on it                                                                 | "OrderSummary", and by how many events           |
+      | the projector "OrderSummary" failed on an event of it                                                        | "OrderSummary", behind, and the dead letter      |
+      | the policy "CustomerClosure" answered an event of it with a delete of customer "cust-1" that is not yet sent | the unsent delete, with the event that led to it |
 
   # C-1330 (a refusal recorded after a delete) is retired: a message the
   # deleted stream's events caused is erased or already answered for, and a

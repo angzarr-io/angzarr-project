@@ -458,14 +458,11 @@ index on (stream, id) for that lookup; it is not unique, since one input may
 produce several events. Every backend also answers, by causation, what an
 event caused: the events whose recorded causation names it or an event of a
 given stream after a given sequence (the produced
-provenance of a CommandCause or a FactCause), and the dead letters that hold it. It serves the admin query of what an event reached ([admin.md](admin.md) §1 and §6). A
+provenance of a CommandCause or a FactCause), and the dead letters that hold it. A
 purge removes the index's entries for the purged stream's own events and keeps
 the entry of the `StreamDeleted` it leaves, whose meta keeps the purge's
 causation; entries in other streams naming the purged stream's events are
-those streams' and stay. So a purge's reach is read after it from the
-`StreamDeleted`: the events and entries it caused, followed recursively, a
-downstream `StreamDeleted` among them, of a delete that an event handler sent
-([bus-interface.md](bus-interface.md) §7.1), naming the upstream purge as its cause. Pointers run from downstream to
+those streams' and stay. Pointers run from downstream to
 upstream, as causation does; no recipient list is stored. How it is indexed is
 the backend's. On a hit the coordinator does not run business code: it answers
 with those events, in sequence order, and delivery DUPLICATE (DeliveryOutcome;
@@ -608,8 +605,7 @@ and takes no event after it.
 
 ### 9.3 EndStream
 
-`StreamAdminService.EndStream`, `POST /v1/admin/streams:end`, permission
-`end-stream` ([admin.md](admin.md) §1). It appends one `StreamEnded` at the
+`EditionAdminService.EndStream`, `POST /v1/admin/streams:end` ([admin.md](admin.md) §1). It appends one `StreamEnded` at the
 stream's next sequence and answers its EventRef. A stream already ended is
 answered OK with the EventRef of the end it has, and nothing is written. One
 that does not exist is answered `no_such_stream`, as a delete of it is, and
@@ -619,7 +615,6 @@ calls no handler itself: each is handed the event through its own delivery path.
 ```text
   INVALID_ARGUMENT     the cover names no aggregate or root;
   FAILED_PRECONDITION  the root was purged (ANGZARR_REASON_STREAM_PURGED);
-  PERMISSION_DENIED    the host does not allow the caller to;
   UNAVAILABLE          the append failed (ANGZARR_REASON_STORE_UNAVAILABLE):
                        call again.
 ```

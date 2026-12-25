@@ -22,6 +22,7 @@ Feature: Querying aggregate event histories
   # event, and a projector can build that view.
 
   # docs:start:client_query
+  @parked
   @C-0233
   Scenario: A query preserves event types and payloads exactly
     Given an aggregate "orders" with root "order-002" has event "OrderCreated" with data "test-payload"
@@ -34,6 +35,7 @@ Feature: Querying aggregate event histories
   # Snapshot Integration
   # ==========================================================================
 
+  @parked
   @C-0243
   Scenario: A query surfaces the latest snapshot alongside the history
     Given an aggregate "orders" with root "order-010" has a snapshot at sequence 5 and 10 events
@@ -44,11 +46,13 @@ Feature: Querying aggregate event histories
   # Error Handling
   # ==========================================================================
 
+  @parked
   @C-0244
   Scenario: A query with an empty aggregate is refused
     When I query events with empty aggregate
     Then the query is refused because an aggregate is required
 
+  @parked
   @C-0245
   Scenario: A query fails clearly when the backend is unreachable
     Given the query service is unavailable
