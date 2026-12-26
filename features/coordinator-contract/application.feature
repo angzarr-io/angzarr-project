@@ -27,7 +27,7 @@ Feature: An application - what it is given, where its parts run, and how it star
     # The process that holds the target may be one that nobody can call: it
     # listens nowhere, and has itself opened the connection.
     Given a policy "OrderToInventory" of this process, answering OrderPlaced with <message> for "inventory" "inv-7"
-    And another process holds "inventory" "inv-7", and the platform supplies a connection to it that <opened>
+    And another process holds "inventory" "inv-7", and the platform supplies a way to it that <opened>
     When order "order-1" records OrderPlaced
     Then "inventory" "inv-7" records what it decided on that message, once
     And the position of "OrderToInventory" on order "order-1" passes the OrderPlaced event
@@ -39,6 +39,12 @@ Feature: An application - what it is given, where its parts run, and how it star
       | a ReserveStock command        | the other process opened, which itself listens on no address |
       | a RecordStockHoldRequest fact | the other process opened, which itself listens on no address |
 
+    @command_bus
+    Examples:
+      | message                       | opened                                                                                  |
+      | a ReserveStock command        | both joined: the "inventory" command bus over NATS, neither listening on an address |
+      | a RecordStockHoldRequest fact | both joined: the "inventory" command bus over NATS, neither listening on an address |
+
   @C-2102
   Scenario: Where several processes each hold some streams of one aggregate, the platform's connection leads to the one that holds the stream
     Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7" and one for "inventory" "inv-8"
@@ -46,6 +52,53 @@ Feature: An application - what it is given, where its parts run, and how it star
     And the platform says for each stream which connection leads to it
     When order "order-1" records OrderPlaced
     Then "inventory" "inv-7" and "inventory" "inv-8" each record their own reservation, once, each in the process that holds it
+
+  # The command bus over NATS is request-reply with a queue group: it carries a
+  # message and its answer, and keeps neither.
+
+  @command_bus
+  @C-2300
+  Scenario Outline: What a target answers over a command bus is what it would answer over a call
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and takes from its command bus over NATS
+    And <case>
+    When order "order-1" records OrderPlaced
+    Then <outcome>
+
+    Examples:
+      | case                                                                                       | outcome                                                                                                                                                         |
+      | "inventory" "inv-7" refuses it with OutOfStock                                             | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"                                    |
+      | no process listens for "inventory" "inv-7"                                                 | after three tries the event leaves a dead letter with an alert, and once a process listens and the dead letter is put back, "inv-7" records it once               |
+      | "inventory" "inv-7" records it, and its answer is lost                                     | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event                                  |
+      | the command is larger than NATS carries                                                    | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                                                    |
+      | the answer to it is larger than NATS carries                                               | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                                               |
+
+  @command_bus
+  @C-2301
+  Scenario: A command bus goes on once NATS is back
+    Given two processes that send each other commands over command buses on one NATS server, and the server went away and came back
+    When each process records an event whose policy sends the other a command
+    Then each command is recorded once by its target, and neither process was started again
+
+  @command_bus
+  @C-2302
+  Scenario: Each of several processes takes from a command bus only the streams it holds
+    Given one process takes "inventory" "inv-7" from the command bus over NATS, and another "inventory" "inv-8"
+    When a command is sent to each of the two streams
+    Then each is recorded once, in the process that holds the stream, and neither process saw the other's
+
+  @command_bus
+  @C-2303
+  Scenario: A command that takes long holds up no other stream of its command bus
+    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", taken from its command bus over NATS
+    When a ReserveStock command for "inventory" "inv-8" is sent over the same command bus
+    Then "inv-8" records it, and its sender is answered, while the first still waits
+
+  @command_bus
+  @C-2304
+  Scenario: A process that stops answers the commands it has taken from its command bus
+    Given a process has taken a ReserveStock command for "inventory" "inv-7" from its command bus over NATS, and has not answered it
+    When that process is asked to stop
+    Then it takes no further command from the bus, "inv-7" records the reservation, and the sender is told so before the process ends
 
   @PLATFORM-PLACE-001
   Rule: Whether a component's business logic runs in the same process, in a child process or across a network, and which bus and store it uses, is its platform's choice, and changes nothing in the business logic

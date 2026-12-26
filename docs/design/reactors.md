@@ -174,7 +174,7 @@ declaration's:
 
 ## 4. Outputs
 
-What React, HandleRefusal and a SKIP verdict answer are `Output`s, as a
+What React and a SKIP verdict answer are `Output`s, as a
 policy's ([policies.md](policies.md) §2), a `DeleteStreamRequest` among them ([bus-interface.md](bus-interface.md) §7.1;
 decision 14.174), each a Cover naming its root and a payload in the arm its
 type declares; the trigger is the cause of each. The coordinator addresses and stamps them as a policy's
@@ -186,8 +186,8 @@ cause and the reactor. The id
 is the reaction id: for React's outputs, and a SKIP verdict's on a
 trigger, from the cause
 ([identity-and-streams.md](identity-and-streams.md) §3.2); for
-HandleRefusal's, and a SKIP verdict's on a refusal, from the refused
-command (§3.3; [policies.md](policies.md) §2). So a resend, a
+a compensation, HandleRefusal's or the one that a SKIP verdict on a refusal
+brings, from the refused command (§3.3; [policies.md](policies.md) §2). So a resend, a
 redelivery's SKIP or a second DELIVER of an idempotent effect, sends the
 same ids, which their destinations answer DUPLICATE.
 
@@ -215,7 +215,7 @@ root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
 **The trigger's own stream is a destination like any other** (decision
 14.184): a reactor reports what happened outside, and the stream that asked is
 the usual one to report to (a run's stop requested, then its exit). So every
-output, React's, HandleRefusal's and a SKIP verdict's, a command or a fact, may name it, as a policy's may. Nothing refuses a reactor's self-loop at
+output, React's and a SKIP verdict's, a command or a fact, may name it, as a policy's may. Nothing refuses a reactor's self-loop at
 run time: the generator warns on a cycle of sends and subscriptions
 ([component-options.md](component-options.md) §10), and the causation depth
 metric shows a runaway (decision 14.126). A reactor should not subscribe to
@@ -250,8 +250,12 @@ form with no index netstring). It is an effect: the verdict is taken first, as
 for React. The refusal is the aggregate's decision; the reactor's part is what
 follows it outside (a refund for a refused booking, say), which is why the
 callback may do I/O and is verdicted. It answers HandleRefusalResponse, a
-policy's and a reactor's one answer: outputs and, for a reactor that declares
-one, its state (§6). The refusal is handled in the step that
+policy's and a reactor's one answer: a compensation, one fact for the trigger's
+stream or none, and, for a reactor that declares one, its state (§6). A SKIP
+verdict on a refusal brings no more than that. Once the compensation is
+recorded, the command is not sent again ([policies.md](policies.md) §5); an act
+outside whose compensation was not recorded does not stop that, so the
+callback's verdict must be able to find the act. The refusal is handled in the step that
 sent the command, handed the state that step has so far, and one write saves
 the lot, so a callback that fails there fails the event's step and its dead letter
 is the event's ([policies.md](policies.md) §5; decision 14.204). A reactor none of whose

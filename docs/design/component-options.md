@@ -303,13 +303,14 @@ and 14.126):
 
 ```text
     refused(command, refusal, ctx)
-      -> outputs, or a Bug
+      -> one fact, or nothing, or a Bug
 ```
 
 It is given the refused command, a choice of exactly the commands in its `Sends`
 that declare a refusal, and its refusal, a choice of exactly their refusals. It translates the refusal and
-decides nothing (decision 14.220). It answers outputs of its `Sends`, possibly none, or a Bug (a
-reactor's with its entry, decision 14.181), and cannot decline.
+decides nothing (decision 14.220). It answers a compensation: one fact of the
+aggregate that it follows, a choice of those in its `Sends`, or nothing; it names
+no target. Or a Bug (a reactor's with its entry, decision 14.181), and cannot decline.
 
 A policy or a reactor must have it if a command that it sends declares a refusal.
 One that sends only facts, or commands that declare none, has no refusal callback

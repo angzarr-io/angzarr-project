@@ -131,7 +131,7 @@ an OK answer in the refused arm, carrying a TYPED refusal of its own
 aggregate (one of the messages the command's Refuses names; e.g.
 InsufficientFunds { available, requested }), and it records NOTHING
 (decision 14.124). The refusal then comes back to the policy, which
-answers it with outputs (decision 14.140). The callback translates the refusal, as React translates an
+answers it with a compensation (decision 14.140). The callback translates the refusal, as React translates an
 event; it decides nothing.
 
 ```text
@@ -140,18 +140,17 @@ event; it decides nothing.
     refusal (RefusedCommand, core's; decision 14.151). The policy's ONE
     refusal callback (decision 14.89),
       refused(command, refusal, ctx)
-        -> outputs, or a Bug,
+        -> one fact, or nothing, or a Bug,
     takes the refused command (a choice of the commands the policy sends)
     and the refusal as a choice of exactly those commands' refusals
-    (codegen narrows it from the sends; decision 14.126), so matching is exhaustive. It answers HandleRefusalResponse: zero
-    or more outputs, each a Cover naming its root and a payload in the
-    arm its type declares, to any aggregate whose commands or facts
-    its sends lists. The response's state is a reactor's; a policy leaves
+    (codegen narrows it from the sends; decision 14.126), so matching is exhaustive. It answers HandleRefusalResponse: one
+    fact of the source aggregate, or none, which must be in the policy's
+    sends. It names no target: the coordinator addresses it to the
+    trigger's stream. The response's state is a reactor's; a policy leaves
     it unset.
-  - Compensation back to the source is an output like any other: a fact
-    of the source aggregate, addressed to the trigger's root, so the
-    source's fact must be in the policy's sends. Nothing is sent to the
-    source unless the callback answers it.
+  - One fact only: between two messages a crash could lose the second, and a
+    command could be refused in turn, without end. Who else must know hears
+    it from the event that the source aggregate records.
   - A policy generated from its declaration has that one callback, required when a
     command that it sends can be refused, and none otherwise
     ([component-options.md](component-options.md) §12; C-0861). A policy written by
@@ -166,22 +165,20 @@ event; it decides nothing.
 ## 4. Mechanics
 
 ```text
-  - The coordinator checks, addresses and stamps HandleRefusal's outputs
-    as React's (§2): the aggregate its type's declaration names over the
-    Cover's, but for a fact that any aggregate may take the Cover's; the
-    trigger's correlation, and produced provenance naming the triggering
-    event and the policy. The id alone differs: it is derived from the
-    refused command's id in place of the trigger (identity-and-streams.md
-    §3.3), so an output never shares an id with React's.
+  - The coordinator checks the compensation, addresses it to the trigger's
+    stream, and stamps it as React's outputs (§2): the trigger's
+    correlation, and produced provenance naming the triggering event and the
+    policy. The id alone differs: it is derived from the refused command's id
+    in place of the trigger (identity-and-streams.md §3.3), so it never
+    shares an id with an output of React's, and the refused command leads to
+    it (§5).
   - The refusal is answered in the step that sent the command (§5): the
     destination's answer is there, HandleRefusal is called there and then,
-    its outputs are sent, and nothing is written until every
+    its compensation is recorded, and the position is not written until every
     message of the event is answered.
-  - A fact never loops: it is never refused. A command a HandleRefusal
-    answer sends may itself be refused, and
-    comes back the same way. Only business code ends such a round: there is no
-    limit, and no dead letter for it. The accepted cost: a handler with a mistake
-    can keep its stream waiting for ever, and nothing shows it.
+  - If the trigger is the delete or the end of its stream, or the stream was
+    deleted or ended meanwhile, it records no fact: that is logged and
+    alerted, and the event is handled.
   - Only a refusal reaches HandleRefusal. Any
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
@@ -212,7 +209,7 @@ coordinator sends each message to its destination's coordinator, wherever that i
 They have no order among them: each is sent whatever becomes of the others, only
 one that failed is tried again, and what depends on something having happened
 follows the event that records it. Only a delete goes last (§1). An event is handled when each
-message the policy answered for it, HandleRefusal's included, has been
+message the policy answered for it, its compensations included, has been
 accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
 the delivery read (event-receivers.md §4). If a message is not answered after a
@@ -226,7 +223,7 @@ between a delivery and the write, or a message that its target did not take, has
 policy run again for the whole event. During the few tries of a message the
 policy is not asked (BUS-ORDER-002). Its messages carry the same ids (§2), so
 what was already delivered is answered DUPLICATE. Two things can be left
-standing, all accepted and documented:
+standing, both accepted and documented:
 
 - a policy that answers DIFFERENTLY the second time does not take back the
   first answer: what was sent stands, and what the second answer adds stands
@@ -234,16 +231,18 @@ standing, all accepted and documented:
   rank, is taken for the first and dropped, whatever it holds. A policy's React and
   HandleRefusal should answer the same for the same input. A policy decides on
   the saved event alone, so only a new release of it answers differently;
-- a command was refused, its compensation delivered, and the crash or another
-  message's dead letter came before the write. The command is sent
-  again, and a target that has changed meanwhile may now accept it: the
-  command and its compensation both stand.
+- a copy of a refused command that was delayed on its way is decided when it
+  arrives, and may be accepted (C-1492).
 
-So an aggregate that decided on a refusal must have an answer to a late
-acceptance: it records an event for it, and a policy undoes what was accepted
-([integration-aggregates.md](integration-aggregates.md) §3). Whoever sends a
-compensation, the target's own rules can help: they may refuse the command once
-the compensation is recorded.
+**The trigger's stream is the saga log.** A refused command that is sent again
+could be accepted by then, and stand beside its compensation. So when an event
+is handled again, its coordinator looks, before it sends a command, in the
+trigger's stream for the compensation of that command, by the id derived from
+the command's (§4). If it is there, the command counts as answered: it is not
+sent, and the callback is not called. If not, nobody has acted on a refusal,
+and the command is sent. An event handled for the first time looks up nothing.
+A compensation for which the aggregate recorded no event cannot be found; the
+command is then decided afresh.
 
 One target that is away holds back the source stream: its later events are not
 handed until the message is answered or an operator acts. Other streams go on.
@@ -257,8 +256,9 @@ unfinished as the refusal.
 So the dead letter is a dead letter of the EVENT, `rejected_events` with the trigger's
 book, its reason the callback's failure, exactly as if React had failed. When
 the event is handed again the whole step runs: React, its messages under
-the same ids, the refusal if the command is refused again, and the callback.
-What was delivered is answered DUPLICATE; the two cases above hold as for any
+the same ids, the refusal if the command is refused again, and the callback, but for a
+command that was compensated (above).
+What was delivered is answered DUPLICATE; what is said above holds as for any
 second run. The cost: the dead letter does not
 show the refusal; the log and the alert do. Not a dead letter of the refusal,
 because clearing it would pass an event whose step was never finished.
@@ -293,9 +293,9 @@ ANGZARR_REASON_NOT_ITS_STREAM, the policy's bad output. What the coordinator sta
 checks is §2.
 
 **HandleRefusal.** HandleRefusal answers one refusal of the policy's command
-with outputs (§3). It is called by the policy's
+with a compensation (§3). It is called by the policy's
 coordinator only, for every refusal of one of its commands, and for nothing else. The business process runs the policy's
-one refusal callback and answers its outputs (HandleRefusalResponse). An error
+one refusal callback and answers its fact, or none (HandleRefusalResponse). An error
 status is a policy bug, dead-lettered and alerted (§4).
 
 HandleRefusal is handed a book of the source stream holding the event that

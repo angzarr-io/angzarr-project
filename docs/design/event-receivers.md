@@ -262,7 +262,7 @@ is "handled" or a failure; its position is recorded after it
 PolicyService.React with the book (§2.1); its outputs, checked, addressed and
 stamped, are sent, and once each is answered the write moves its
 position past the trigger. A refusal of one of its commands is handed to
-HandleRefusal, whose outputs are taken the same way
+HandleRefusal, whose compensation is recorded in the trigger's stream
 ([policies.md](policies.md) §4 and §5).
 
 ### 6.3 A reactor

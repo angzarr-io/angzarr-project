@@ -69,8 +69,8 @@ more policy than if the aggregate sent for itself.
 
 - **A refused command** comes back to the policy that sent it
   ([policies.md](policies.md) §3). That policy knows the event that caused the
-  command, and answers with a fact for the integration aggregate, which
-  decides what to undo.
+  command, and compensates with a fact for its own aggregate. Where that is the
+  integration aggregate, it decides what to undo.
 - **A delete or an end** of a stream that it joins is handed to every
   handler of that stream ([event-receivers.md](event-receivers.md) §2.2), so
   to the policy that feeds it. The policy may answer with a fact. What the
@@ -87,12 +87,12 @@ A stream of the integration aggregate can itself end or be deleted. A fact
 that arrives later is logged, and a command raises an alert
 ([command-handling.md](command-handling.md) §3).
 
-**A command that was refused can still be accepted.** After a crash, or a
-dead letter, the policy sends its commands again, and a target that has changed
-since may now accept one that it refused before ([policies.md](policies.md)
-§5). The integration aggregate may by then have given up. So it must have an
-answer to a late acceptance: it records an event for it, and a policy undoes
-it. The same holds for any news that comes once its work is over.
+**News may come once its work is over.** A copy of a command that was delayed on
+its way can be accepted after an earlier copy was refused (C-1492). A command
+whose refusal the aggregate recorded is not sent again
+([policies.md](policies.md) §5). So it must have an answer to an acceptance that
+comes late: it records an event for it, and a policy undoes it. The same holds
+for any other late news.
 
 **A fact that led to no event may be judged again.** The id of a fact is known
 from the events that it led to. A fact that led to none leaves nothing to know

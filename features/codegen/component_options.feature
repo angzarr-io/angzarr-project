@@ -426,17 +426,18 @@ Feature: Component declarations - lint warnings and errors
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
     And an aggregate component "OrderAggregate" owning aggregate "order" with fact "order.RecordStockUnavailable"
     And a <kind> "OrderToInventory" that follows "order.OrderPlaced"
-    And its sends lists "inventory.ReserveStock" only
+    And its sends lists <sends>
     When the handler interfaces are generated
     Then "OrderToInventory" must implement one refusal callback taking the refused command and what came back
     And the refused command is a choice of exactly "inventory.ReserveStock"
     And what came back is a choice of exactly <choice>
-    And the callback answers a list of a choice of exactly its sends types, or a Bug, and cannot decline
+    And the callback answers <compensation>, or a Bug, and cannot decline
 
     Examples:
-      | kind    | choice                                           |
-      | policy  | "inventory.OutOfStock" and "inventory.SkuUnknown" |
-      | reactor | "inventory.OutOfStock" and "inventory.SkuUnknown" |
+      | kind    | sends                                                         | choice                                            | compensation                                 |
+      | policy  | "inventory.ReserveStock" only                                 | "inventory.OutOfStock" and "inventory.SkuUnknown" | nothing                                      |
+      | reactor | "inventory.ReserveStock" only                                 | "inventory.OutOfStock" and "inventory.SkuUnknown" | nothing                                      |
+      | policy  | "inventory.ReserveStock" and "order.RecordStockUnavailable"   | "inventory.OutOfStock" and "inventory.SkuUnknown" | one "order.RecordStockUnavailable" or nothing |
 
   @C-0861
   Scenario Outline: A handler whose commands cannot be refused has no refusal callback
@@ -471,19 +472,18 @@ Feature: Component declarations - lint warnings and errors
       | "inventory.ReserveStock" and a delete  | "inventory.ReserveStock" and a delete, whose stream is named by its aggregate and a root | "inventory.RecordStockHoldRequest"                       |
 
   @C-1078
-  Scenario: A policy's sends may list its source's fact, which its reaction and its refusal callback may each answer
-    # A policy's HandleRefusal answers as React does, to any aggregate its
-    # sends lists (decision 14.140): a compensation back to the source is
-    # an output, so the source's fact is in the sends. A policy declares no
-    # destination (decision 14.180), so React may send any of its sends
-    # too.
+  Scenario: A policy's sends may list its source's facts, which its reaction may answer, and to which its compensation is narrowed
+    # A compensation goes to the stream whose event caused the command, so it
+    # is a fact of the source aggregate, and the source's fact is in the
+    # sends. A policy declares no destination (decision 14.180), so React may
+    # send any of its sends too.
     Given an aggregate component "InventoryAggregate" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock"
     And an aggregate component "OrderAggregate" owning aggregate "order" with fact "order.RecordStockUnavailable"
     And a policy "OrderToInventory" that follows "order.OrderPlaced" and whose sends lists "inventory.ReserveStock" and "order.RecordStockUnavailable"
     When the handler interfaces are generated
     Then the reaction of "OrderToInventory" returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
-    And its refusal callback returns a list of a choice of exactly "inventory.ReserveStock" and "order.RecordStockUnavailable"
+    And its refusal callback returns one "order.RecordStockUnavailable", or nothing, or a Bug, and names no target
 
   @C-0794
   Scenario Outline: A policy's generated code sends each output in the arm its destination declares

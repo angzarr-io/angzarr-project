@@ -51,8 +51,8 @@ depth). It sends each through the destination's coordinator, a command as a
 CommandBook through Handle and a fact as a ReferenceBook through Record,
 directly ([policies.md](policies.md) §5); what follows when its destination has
 not taken one is [command-handling.md](command-handling.md) §3. On a refusal it
-calls PolicyService.HandleRefusal and checks, stamps and sends the outputs it
-answers as React's (the one refusal path, [policies.md](policies.md) §3).
+calls PolicyService.HandleRefusal, and checks, addresses, stamps and sends the
+compensation it answers (the one refusal path, [policies.md](policies.md) §3).
 
 Credit (docs/design/bus-interface.md §2). The coordinator serves each policy
 subscription at a credit of its instances: at most that many React calls at

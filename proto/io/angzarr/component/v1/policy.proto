@@ -39,9 +39,13 @@ message ReactResponse {
 }
 
 // What HandleRefusal answers, a policy's and a reactor's alike (decision
-// 14.196): the outputs, as React's, and a reactor's new kept state.
+// 14.196): its compensation, and a reactor's new kept state.
 message HandleRefusalResponse {
-  repeated Output outputs = 1;
+  // One fact for the stream whose event caused the refused command; absent:
+  // none. The coordinator addresses it. A payload that is no fact of that
+  // aggregate, or that the handler's sends do not list, is the handler's bug.
+  // docs/design/policies.md §3.
+  google.protobuf.Any compensation = 1;
   // A reactor's new kept state, as ReactorResponse.state. A policy keeps no
   // state and leaves it unset. docs/design/reactors.md §6.
   google.protobuf.Any state = 2;

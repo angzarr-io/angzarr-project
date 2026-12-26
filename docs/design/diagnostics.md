@@ -238,7 +238,7 @@ as the handler answered it ([handler-contract.md](handler-contract.md) §6), so
 a client that wants an error in its own language can raise exactly that
 object, matched exhaustively against the command's refusal union. Inside
 angzarr it stays data: the event handler that sent the command reacts to it
-through its refusal callback (a policy's or a reactor's HandleRefusal), with outputs.
+through its refusal callback (a policy's or a reactor's HandleRefusal), with a compensation.
 
 Only an aggregate refuses, because only it decides on current state. A policy
 translates; a projector records what has

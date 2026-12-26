@@ -96,7 +96,7 @@ Feature: What a handler is told when a stream is deleted or ended
     Examples:
       | answers                      | outcome                                                                                                                                              |
       | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too |
-      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had                    |
+      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had; what it compensates with is not recorded, which is logged and alerted |
 
   @HANDLER-END-001
   Rule: When a stream is ended, each of its handlers is told after its last event

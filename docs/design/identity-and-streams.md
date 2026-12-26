@@ -161,9 +161,9 @@ A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
 (decision 14.69).
 
-An output a refusal callback (a policy's or a reactor's
+The compensation that a refusal callback (a policy's or a reactor's
 HandleRefusal) answers takes its id from the REFUSED COMMAND, not from
-its cause. An output answering the refusal of command C has
+its cause. The one for the refusal of command C has
 
 ```text
   id = UUIDv5(ANGZARR_COMMAND_NAMESPACE, name)
@@ -173,9 +173,9 @@ its cause. An output answering the refusal of command C has
          ns(type) ns(place in decimal)
 ```
 
-with each part as in §3.2, place counting among this answer's outputs. Not
+with each part as in §3.2, place being 0. Not
 the trigger, because the
-callback's outputs share the trigger with React's: one of the same type to
+compensation shares the trigger with React's outputs: one of the same type to
 the same stream would have one id with React's, be answered DUPLICATE and
 never be recorded (decision 14.145). The refused
 command's id is itself derived (§3.2), so a re-run reproduces these ids

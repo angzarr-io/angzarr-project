@@ -1,8 +1,8 @@
 Feature: A refused command comes back to the handler that sent it
   A target refuses a command with an OK answer that carries a typed refusal
   of its own, and records nothing. The sender's coordinator hands the
-  refusal to its one refusal callback, whose answer is sent as its answer
-  to an event is.
+  refusal to its one refusal callback, whose answer is a compensation: one
+  fact, or none, for the stream whose event caused the command.
   See docs/design/policies.md sections 3 and 4.
 
   Background:
@@ -12,51 +12,36 @@ Feature: A refused command comes back to the handler that sent it
     And "BuyInToWallet"'s one refusal callback answers an InsufficientFunds refusal of HoldFunds with the RecordHoldDecline fact for the trigger's root
 
   @HANDLER-REFUSED-001
-  Rule: A handler whose command was refused is told so, and may answer with other messages
+  Rule: A handler whose command was refused is told so, and may compensate with one fact for the stream whose event caused the command
 
     Its callback translates the refusal, as it translates an event; it
-    decides nothing. After a crash a command is sent
-    again, and a refusal can be told twice.
+    decides nothing. Its aggregate decides what follows, and who else must
+    know hears it from that aggregate's event.
 
   @policy_refusal
   @C-0979
-  Scenario Outline: A refusal comes back whole to the handler that sent the command, and its answer is sent as new messages
+  Scenario Outline: A refusal comes back whole to the handler that sent the command, and its compensation is recorded by the stream whose event caused the command
     Given <handler> answers BuyInStarted with a HoldFunds command of 100 for wallet "p-2" and one of 500 for wallet "p-1"
-    And its refusal callback answers InsufficientFunds with <answer>
+    And its refusal callback compensates InsufficientFunds with the RecordHoldDecline fact, naming no target
     And each of the two wallets has 220 available
     When "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records BuyInStarted under correlation "0192a6b0-0000-7000-8000-000000000021"
     Then wallet "p-2" records the hold of 100, and wallet "p-1" nothing of the 500
     And <handler>'s refusal callback is called once, with the BuyInStarted event, the HoldFunds command of 500 as it was sent, and an InsufficientFunds with available 220 and requested 500, and no text
-    And <recorded> once, its provenance produced, naming the BuyInStarted event and <handler>, under that correlation, and no other stream records anything because of the refusal
+    And "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline once, its provenance produced, naming the BuyInStarted event and <handler>, under that correlation, and no other stream records anything because of the refusal
     And neither HoldFunds command is sent again or dead-lettered
 
     Examples:
-      | handler                    | answer                                            | recorded                                                                                            |
-      | the policy "BuyInToWallet" | the RecordHoldDecline fact for the trigger's root | "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline                      |
-      | the policy "BuyInToWallet" | the "wallet" fact ReleaseHold for wallet "p-1"    | wallet "p-1" records ReleaseHold, delivery APPLIED, not taken for a repeat of the refused HoldFunds |
-      | the reactor "BuyInDesk"    | a FreeSeat command for "table" "t-1"              | "table" "t-1" handles FreeSeat                                                                      |
-
-    @parked
-    Examples:
-      | handler                 | answer                                                | recorded                                                                 |
-      | the reactor "BuyInDesk" | a FreeSeat command for "table" "t-1", and a new entry | "table" "t-1" handles FreeSeat, and its entry for the stream is replaced |
-
-  @policy_refusal
-  @C-2252
-  Scenario: After a crash a refusal is told again, and its answer is still recorded once
-    Given a policy "BuyInToWallet" that answers BuyInStarted with a HoldFunds command, which wallet "p-1" refuses with InsufficientFunds
-    And its refusal callback answered with the RecordHoldDecline fact for the buy-in, which recorded it, and the coordinator crashed before the BuyInStarted event was saved as handled
-    When the coordinator starts again, and the buy-in records another event
-    Then HoldFunds is sent again under the same id and refused again, and the refusal callback is called again
-    And the buy-in holds one RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
+      | handler                    |
+      | the policy "BuyInToWallet" |
+      | the reactor "BuyInDesk"    |
 
   @policy_refusal
   @C-2298
   Scenario: A refusal is told even if the stream of the event was deleted meanwhile
     Given "BuyInToWallet" answered a BuyInStarted event with a HoldFunds command, and the buy-in was then deleted
     When wallet "p-1" refuses HoldFunds with InsufficientFunds
-    Then "BuyInToWallet"'s refusal callback is called with that refusal, and its RecordHoldDecline fact is sent
-    And the deleted buy-in records nothing, which is logged, and no dead letter is written
+    Then "BuyInToWallet"'s refusal callback is called with that refusal, and compensates with its RecordHoldDecline fact
+    And the deleted buy-in records nothing, which is logged and alerted, and no dead letter is written
 
   @policy_refusal
   @C-0981
@@ -92,3 +77,43 @@ Feature: A refused command comes back to the handler that sent it
       | the policy "OrderToInventory"     | fails with INTERNAL                       |
       | the policy "OrderToInventory"     | answers a fact with no payload            |
       | the reactor "ShipmentBooker"      | fails with INTERNAL                       |
+
+  @HANDLER-REFUSED-002
+  Rule: A command whose refusal was compensated is not sent again
+
+    A target records nothing when it refuses, and could accept the same
+    command later: then the command and its compensation would both stand.
+    So the stream whose event caused the command serves as the saga log: its
+    events say what was compensated.
+
+  @policy_refusal
+  @C-2252
+  Scenario Outline: A command whose refusal was compensated is not sent again when its event is handled again
+    Given a policy "BuyInToWallet" that answers BuyInStarted with a HoldFunds command, which wallet "p-1" refused with InsufficientFunds
+    And its refusal callback compensated with the RecordHoldDecline fact, which the buy-in recorded, and <before>
+    And wallet "p-1" has since recorded a deposit that would cover the hold
+    When <again>
+    Then HoldFunds is not sent again, and the refusal callback is not called again
+    And wallet "p-1" holds nothing for it, the buy-in holds one RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
+
+    Examples:
+      | before                                                                                                    | again                                                               |
+      | the coordinator crashed before the BuyInStarted event was saved as handled                                | the coordinator starts again, and the buy-in records another event  |
+      | the BuyInStarted event left a dead letter, since another message that answers it could not be delivered   | that message can be delivered, and the dead letter is put back      |
+
+  @policy_refusal
+  @C-2299
+  Scenario Outline: A command whose refusal was not compensated is decided afresh
+    # Nobody has acted on the refusal, so nothing contradicts an acceptance.
+    Given a policy "BuyInToWallet" that answers BuyInStarted with a HoldFunds command, which wallet "p-1" refused with InsufficientFunds
+    And <before>, and the coordinator crashed before the BuyInStarted event was saved as handled
+    And wallet "p-1" has since recorded a deposit that covers the hold
+    When the coordinator starts again, and the buy-in records another event
+    Then HoldFunds is sent again under the same id, and wallet "p-1" records the hold once
+    And the buy-in holds no RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
+
+    Examples:
+      | before                                                                |
+      | its refusal callback had not answered yet                             |
+      | its refusal callback had compensated with nothing                     |
+      | its compensation had not been recorded yet                            |
