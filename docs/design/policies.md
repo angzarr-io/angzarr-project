@@ -242,7 +242,8 @@ is handled again, its coordinator looks, before it sends a command, in the
 trigger's stream for the compensation of that command, by the id derived from
 the command's (§4). If it is there, the command counts as answered: it is not
 sent, and the callback is not called. If not, nobody has acted on a refusal,
-and the command is sent. An event handled for the first time looks up nothing.
+and the command is sent. An event that came with its message, and
+was not handed over before, looks up nothing.
 A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.
 

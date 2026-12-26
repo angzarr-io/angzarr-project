@@ -158,7 +158,7 @@ absent correlation is its command id; §6.2). Example: external_id
 "pi_1234" = 917f26ae-ea2e-58af-86de-77013a69617e.
 
 An external fact without an external_id takes its fact_id from the parts that its
-type marks ([component-options.md](component-options.md) §15) `[proposed]`:
+type marks ([component-options.md](component-options.md) §15):
 
 ```text
   UUIDv5(ANGZARR_FACT_CORRELATION_NAMESPACE, name)
@@ -174,6 +174,13 @@ holds it. A list, a map, and a message that holds either cannot be a part, and a
 build refuses the mark: the bytes of a list do not say where one element ends,
 and the order of a map is not fixed. None set: the fact has no id, and is
 refused (§6.5).
+
+The derivation is fixed for good: another one would give a repeated fact another
+id, and it would be recorded twice. For the same reason a type that is renamed, or
+a marked field that is given another number, gives other ids: a repeat of a fact
+from before is then not recognised. A field that is zero or empty is not on the
+wire and so is not set, unless it is declared `optional`; a fact whose marked
+fields are all so has no id.
 
 A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
