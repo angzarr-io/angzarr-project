@@ -158,9 +158,20 @@ absent correlation is its command id; §6.2). Example: external_id
 "pi_1234" = 917f26ae-ea2e-58af-86de-77013a69617e.
 
 An external fact without an external_id takes its fact_id from the parts that its
-type marks ([component-options.md](component-options.md) §15): a UUIDv5 whose name
-is made of the stream, the fact's type and the marked fields. Not built yet, and
-the name's exact encoding is not settled.
+type marks ([component-options.md](component-options.md) §15) `[proposed]`:
+
+```text
+  UUIDv5(ANGZARR_FACT_CORRELATION_NAMESPACE, name)
+  name = ns(aggregate) ns(root as canonical lowercase text) ns(type)
+         and, for each marked field that is set, by ascending number:
+         ns(field number in decimal) ns(value)
+```
+
+The coordinator knows no business type, so it reads each value from the payload's
+bytes by the field's number: a varint or a fixed-width number as its unsigned
+value in decimal, anything else as its bytes, those of a repeated field one
+after the other. A map cannot be a part: its order is not fixed. None set: the
+fact has no id, and is refused (§6.5).
 
 A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
