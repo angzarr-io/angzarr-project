@@ -42,8 +42,8 @@ Feature: An application - what it is given, where its parts run, and how it star
     @command_bus
     Examples:
       | message                       | opened                                                                                  |
-      | a ReserveStock command        | both joined: the "inventory" command bus over NATS, neither listening on an address |
-      | a RecordStockHoldRequest fact | both joined: the "inventory" command bus over NATS, neither listening on an address |
+      | a ReserveStock command        | both joined: the "inventory" command bus, neither listening on an address |
+      | a RecordStockHoldRequest fact | both joined: the "inventory" command bus, neither listening on an address |
 
   @C-2102
   Scenario: Where several processes each hold some streams of one aggregate, the platform's connection leads to the one that holds the stream
@@ -53,13 +53,14 @@ Feature: An application - what it is given, where its parts run, and how it star
     When order "order-1" records OrderPlaced
     Then "inventory" "inv-7" and "inventory" "inv-8" each record their own reservation, once, each in the process that holds it
 
-  # The command bus over NATS is request-reply with a queue group: it carries a
-  # message and its answer, and keeps neither.
+  # A command bus is request-reply with a queue group: it carries a message and
+  # its answer, and keeps neither. These scenarios are run on every kind of
+  # command bus; NATS is the first.
 
   @command_bus
   @C-2300
   Scenario Outline: What a target answers over a command bus is what it would answer over a call
-    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and takes from its command bus over NATS
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and takes from its command bus
     And <case>
     When order "order-1" records OrderPlaced
     Then <outcome>
@@ -69,34 +70,34 @@ Feature: An application - what it is given, where its parts run, and how it star
       | "inventory" "inv-7" refuses it with OutOfStock                                             | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"                                    |
       | no process listens for "inventory" "inv-7"                                                 | after three tries the event leaves a dead letter with an alert, and once a process listens and the dead letter is put back, "inv-7" records it once               |
       | "inventory" "inv-7" records it, and its answer is lost                                     | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event                                  |
-      | the command is larger than NATS carries                                                    | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                                                    |
-      | the answer to it is larger than NATS carries                                               | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                                               |
+      | the command is larger than the command bus is set to carry                                                    | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                                                    |
+      | the answer to it is larger than the command bus is set to carry                                               | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                                               |
 
   @command_bus
   @C-2301
-  Scenario: A command bus goes on once NATS is back
-    Given two processes that send each other commands over command buses on one NATS server, and the server went away and came back
+  Scenario: A command bus goes on once its server is back
+    Given two processes that send each other commands over command buses on one server, and that server went away and came back
     When each process records an event whose policy sends the other a command
     Then each command is recorded once by its target, and neither process was started again
 
   @command_bus
   @C-2302
   Scenario: Each of several processes takes from a command bus only the streams it holds
-    Given one process takes "inventory" "inv-7" from the command bus over NATS, and another "inventory" "inv-8"
+    Given one process takes "inventory" "inv-7" from the command bus, and another "inventory" "inv-8"
     When a command is sent to each of the two streams
     Then each is recorded once, in the process that holds the stream, and neither process saw the other's
 
   @command_bus
   @C-2303
   Scenario: A command that takes long holds up no other stream of its command bus
-    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", taken from its command bus over NATS
+    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", taken from its command bus
     When a ReserveStock command for "inventory" "inv-8" is sent over the same command bus
     Then "inv-8" records it, and its sender is answered, while the first still waits
 
   @command_bus
   @C-2304
   Scenario: A process that stops answers the commands it has taken from its command bus
-    Given a process has taken a ReserveStock command for "inventory" "inv-7" from its command bus over NATS, and has not answered it
+    Given a process has taken a ReserveStock command for "inventory" "inv-7" from its command bus, and has not answered it
     When that process is asked to stop
     Then it takes no further command from the bus, "inv-7" records the reservation, and the sender is told so before the process ends
 
