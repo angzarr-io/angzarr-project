@@ -44,12 +44,17 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     that was away is told: C-0772.
 
   @C-0880
-  Scenario: Of a deleted stream only a mark is left
-    Given order "order-1" holds events at sequences 0 to 2 and a snapshot, and a projector "OrderSummary" of aggregate "order" has handled them
+  Scenario Outline: Of a deleted stream only a mark is left
+    Given an application whose store is <store>
+    And order "order-1" holds events at sequences 0 to 2 and a snapshot, and a projector "OrderSummary" of aggregate "order" has handled them
     When order "order-1" is deleted
     Then order "order-1" holds no event and no snapshot
     And whoever reads it is told that it was deleted, at sequence 3
     And "OrderSummary" is handed the delete once, at sequence 3
+
+    Examples:
+      | store  |
+      | SQLite |
 
   @C-0881
   Scenario: A stream deleted again changes nothing, and no handler is told twice
@@ -59,11 +64,16 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     And no handler of order "order-1" is handed anything
 
   @C-1811
-  Scenario: A delete that a crash cut off has removed nothing
-    Given order "order-1" holds events and a snapshot, and the store holds an entry and a dead letter for it
+  Scenario Outline: A delete that a crash cut off has removed nothing
+    Given an application whose store is <store>
+    And order "order-1" holds events and a snapshot, and the store holds an entry and a dead letter for it
     When the application crashes while the delete of order "order-1" is being saved, and starts again
     Then the events, the snapshot, the entry and the dead letter are all there
     And no handler is told of a delete, and order "order-1" takes the next command
+
+    Examples:
+      | store  |
+      | SQLite |
 
   @C-1347
   Scenario: A stream that a handler is stopped on is deleted all the same, and its dead letter with it
@@ -91,7 +101,7 @@ Feature: Deleting a stream - what goes, what stays, and which build can
 
   @C-1812
   Scenario Outline: What a delete removed cannot be found any more, but in a copy made before
-    Given a store kept in a file, in which order "order-1" recorded an OrderPlaced event for "Ada Lovelace", an export of that store, and a backup copy of its file
+    Given a store, <store>, kept in a file, in which order "order-1" recorded an OrderPlaced event for "Ada Lovelace", an export of that store, and a backup copy of its file
     And <others>
     When order "order-1" is deleted
     Then whoever begins to read order "order-1" after that is given no event of it
@@ -99,9 +109,9 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     And the export and the backup copy still hold the OrderPlaced event
 
     Examples:
-      | others                                                 | when                                                          |
-      | nobody else is reading the store                       | as soon as the delete is answered                             |
-      | another reader is in the middle of a read of the store | at the latest once the last connection to the store is closed |
+      | store  | others                                                 | when                                                          |
+      | SQLite | nobody else is reading the store                       | as soon as the delete is answered                             |
+      | SQLite | another reader is in the middle of a read of the store | at the latest once the last connection to the store is closed |
 
   @STORE-DELETE-003
   Rule: Only a delete build can remove events; any other answers that deleting is not enabled and removes nothing

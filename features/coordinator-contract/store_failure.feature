@@ -14,7 +14,7 @@ Feature: When the store fails
 
   @C-1187
   Scenario Outline: A store that cannot be written stops only what must write to it
-    Given a started application that keeps "order" in one store and "payment" in another
+    Given a started application that keeps "order" in one store and "payment" in another, each <store>
     And <trouble>
     When a client sends a command that records an event on order "order-1"
     Then it is answered UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE, and nothing is recorded
@@ -23,61 +23,81 @@ Feature: When the store fails
     And <reading>
 
     Examples:
-      | trouble                                  | reading                           |
-      | the disk of the store of "order" is full | order "order-1" can still be read |
+      | store  | trouble                                  | reading                           |
+      | SQLite | the disk of the store of "order" is full | order "order-1" can still be read |
 
     @parked
     Examples:
-      | trouble                                    | reading                           |
-      | the server of the store of "order" is away | payment "pay-1" can still be read |
+      | store             | trouble                                    | reading                           |
+      | a database server | the server of the store of "order" is away | payment "pay-1" can still be read |
 
   @C-1189
-  Scenario: A store that is only busy raises no alert
-    Given a started application whose store another writer keeps busy
+  Scenario Outline: A store that is only busy raises no alert
+    Given a started application whose store, <store>, another writer keeps busy
     When a command's write fails because the store is busy
     Then the caller is answered UNAVAILABLE ANGZARR_REASON_STORE_UNAVAILABLE
     And no alert is raised, and the application reports no condition and is ready
 
+    Examples:
+      | store  |
+      | SQLite |
+
   @C-2268
   Scenario Outline: A write that hangs is reported, and a restart is asked for only if it helps
-    Given a started application, a write of which has hung because <cause>
+    Given a started application whose store is <store>, a write of which has hung because <cause>
     When it has hung for longer than the application allows
     Then an alert is raised that names the store and says that <cause>
     And <restart>
 
     Examples:
-      | cause                                      | restart                 |
-      | another process holds the store            | no restart is asked for |
-      | another write of this application holds it | a restart is asked for  |
+      | store  | cause                                      | restart                 |
+      | SQLite | another process holds the store            | no restart is asked for |
+      | SQLite | another write of this application holds it | a restart is asked for  |
 
   @C-1190
-  Scenario: While the store cannot be written, its handlers are given nothing new
-    Given a projector "OrderSummary" of aggregate "order", which handled an event of order "order-1" that could not be saved as handled, the store's disk being full
+  Scenario Outline: While the store cannot be written, its handlers are given nothing new
+    Given a projector "OrderSummary" of aggregate "order", which handled an event of order "order-1" that could not be saved as handled, the disk of the store, <store>, being full
     And an event of order "order-2" that was recorded before, and that "OrderSummary" had not been handed
     When the disk stays full
     Then "OrderSummary" is not handed the event of order "order-2", and no dead letter is written
     And once the disk has room, "OrderSummary" handles both events, with no later event needed
 
+    Examples:
+      | store  |
+      | SQLite |
+
   @C-1188
-  Scenario: The application finds out by itself when it can go on
-    Given an application whose store's disk is full, an event of order "order-1" waiting for the projector "OrderSummary", and a client's command that failed for it
+  Scenario Outline: The application finds out by itself when it can go on
+    Given an application whose store, <store>, has a full disk, an event of order "order-1" waiting for the projector "OrderSummary", and a client's command that failed for it
     When the disk has room again, and nobody calls the application
     Then "OrderSummary" handles that event, and the application reports no condition
     And the command has written nothing until its client sends it again
 
+    Examples:
+      | store  |
+      | SQLite |
+
   @C-2269
-  Scenario: The first write that succeeds sets all the waiting work going, whoever makes it
-    Given an application whose store's disk was full, and an event of order "order-1" waiting for the projector "OrderSummary", its next try a minute away
+  Scenario Outline: The first write that succeeds sets all the waiting work going, whoever makes it
+    Given an application whose store, <store>, had a full disk, and an event of order "order-1" waiting for the projector "OrderSummary", its next try a minute away
     And the disk has room again
     When a client sends order "order-2" a command, and its event is recorded
     Then "OrderSummary" is handed the waiting event at once, before that minute is over
 
+    Examples:
+      | store  |
+      | SQLite |
+
   @C-1503
-  Scenario: The pauses between the tries grow while the store still cannot be written
-    Given an application whose store's disk is full, and an event of order "order-1" waiting for the projector "OrderSummary"
+  Scenario Outline: The pauses between the tries grow while the store still cannot be written
+    Given an application whose store, <store>, has a full disk, and an event of order "order-1" waiting for the projector "OrderSummary"
     When that work has been tried again several times, and could not be saved
     Then the pauses grew, up to a limit, and none after that was longer
     And an alert was raised at each try that failed
+
+    Examples:
+      | store  |
+      | SQLite |
 
   @STORE-FAIL-002
   Rule: When a store is damaged, or lost until a restart, an operator is alerted and told which of a repair or a restart is needed, and no handler or command is blamed; the application stays ready
@@ -88,26 +108,34 @@ Feature: When the store fails
 
   @C-1191
   Scenario Outline: A command that meets a damaged or lost store is told so, and an operator is told what is needed
-    Given a started application
+    Given a started application whose store is <store>
     When a command finds the store <state>
     Then the caller is answered <status> <key>
     And an alert is raised that names the store, its failure, and that <needed> is needed
 
     Examples:
-      | state                | status      | key                          | needed    |
-      | damaged              | DATA_LOSS   | ANGZARR_REASON_STORE_DAMAGED | a repair  |
-      | lost until a restart | UNAVAILABLE | ANGZARR_REASON_STORE_LOST    | a restart |
+      | store  | state                | status      | key                          | needed    |
+      | SQLite | damaged              | DATA_LOSS   | ANGZARR_REASON_STORE_DAMAGED | a repair  |
+      | SQLite | lost until a restart | UNAVAILABLE | ANGZARR_REASON_STORE_LOST    | a restart |
 
   @C-1192
-  Scenario: Damage that a handler meets is not the handler's fault
-    Given a projector "OrderSummary" of aggregate "order", and a store in which the events of order "order-1" are damaged
+  Scenario Outline: Damage that a handler meets is not the handler's fault
+    Given a projector "OrderSummary" of aggregate "order", and a store, <store>, in which the events of order "order-1" are damaged
     When "OrderSummary" is to be handed the next event of order "order-1"
     Then an alert is raised that names the store, its failure, and that a repair is needed
     And no dead letter is written, "OrderSummary" is not suspended, and its position on order "order-1" is as it was
 
+    Examples:
+      | store  |
+      | SQLite |
+
   @C-1193
-  Scenario: A store lost while a handler works leaves its event as a crash leaves it
-    Given a projector "OrderSummary" of aggregate "order"
+  Scenario Outline: A store lost while a handler works leaves its event as a crash leaves it
+    Given a projector "OrderSummary" of aggregate "order", and a store, <store>
     When the store is lost while "OrderSummary" is handling an event
     Then an alert is raised that says that a restart is needed, and no dead letter is written for that event
     And once the application has restarted and that stream records its next event, "OrderSummary" is handed the event again, and then the new one
+
+    Examples:
+      | store  |
+      | SQLite |

@@ -24,6 +24,52 @@ layout.
 Shared vocabulary conventions across all tiers and all languages:
 [`STEP_VOCABULARY.md`](STEP_VOCABULARY.md). Advisory; not CI-enforced.
 
+## Exchangeable parts
+
+A platform chooses the parts an application runs on. A scenario that turns on
+such a part names it `<part>`, sets it in a Given step, or in the When step
+that sends over it, and lists in Examples every kind it must hold for, even if
+there is only one. Nothing is read from the environment. The names are these,
+everywhere:
+
+| Placeholder | The part | Kinds |
+|---|---|---|
+| `<event bus>` | what brings events to handlers | the in-process bus; NATS |
+| `<command path>` | how a message reaches the component it is for | in process; gRPC; NATS |
+| `<command bus>` | a `<command path>` that is a bus, in scenarios about nothing else | NATS |
+| `<store>` | where streams, positions and entries are kept | SQLite; a database server |
+| `<logic runs>` | where business logic runs | in the application's own process; in a child process, which the application launched; across a network, over a connection that the platform hands in |
+| `<upcaster runs>` | where an upcaster runs | as `<logic runs>` |
+| `<handler runs>` | where a handler and its coordinator run | beside the store; in another process, with a store of its own |
+| `<handler>` | the kind of handler, before its name | the policy "..."; the projector "..."; the reactor "..." |
+| `<language>` | what a component is written in | Rust; Python |
+
+NATS as an event bus is a broker: it keeps an event until it is told that the
+event is done. Over the in-process bus, a handler in another process is sent
+the events over gRPC by the process that owns the store. A scenario that moves
+from one kind to another calls the second `<new store>`, `<new event bus>`,
+and so on. A database server is not designed yet: no kind of it is named, and
+its rows are parked.
+
+**When a scenario has a column.** When another kind would need the scenario
+checked for its own nature: what it keeps, how it fails, crashes and comes
+back, its sizes, order, repeats and addresses. Every other scenario runs on
+some store and bus without turning on them. It has no column; the whole suite
+is run again on each kind.
+
+- Kinds that differ in outcome have rows of their own that show the outcome.
+  A kind that the scenario cannot be true of has no row.
+- For `<handler>`, a kind has a row where the same steps are true of it. It
+  need not repeat every case.
+- What is not built now goes into Examples tagged `@parked`. No tag says which
+  kind a row is for.
+
+**Adding a kind.** Add its name to the table, then go through the scenarios
+that have the column and add its rows. No step changes. Rows are cited by
+number, counted across all the tables of a scenario (C-1465#2), so new rows
+go at the end of the last table that has their tags, and in a new table after
+the last if that would move others.
+
 ## Scenario IDs
 
 Every scenario carries exactly one tag `@<tier-code>-NNNN`, unique across

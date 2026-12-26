@@ -49,17 +49,18 @@ Feature: Concurrency - a repeated message, and one that others overtook
 
   @C-1125
   Scenario Outline: A call cut short once its write has begun completes its step, and a resend finds it
-    Given a caller's AddItem command for order "order-1", with its own command_id, whose write has begun
+    Given an application whose store is <store>
+    And a caller's AddItem command for order "order-1", with its own command_id, whose write has begun
     When <cut>
     Then the AddItem command's ItemAdded event is persisted at sequence 3
     And the caller is not answered the decision, nor told that nothing was recorded
     And a resend of it with the same command_id is answered accepted, holding the same ItemAdded event with delivery DUPLICATE
 
     Examples:
-      | cut                          |
-      | the caller's deadline passes |
-      | the caller drops the call    |
-      | the store takes the write, and its connection breaks before it says so |
+      | store  | cut                                                                    |
+      | SQLite | the caller's deadline passes                                           |
+      | SQLite | the caller drops the call                                              |
+      | SQLite | the store takes the write, and its connection breaks before it says so |
 
   @expected_sequence
   @C-1492

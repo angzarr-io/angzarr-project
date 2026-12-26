@@ -24,6 +24,11 @@ Feature: Blackjack on a deployed cluster
   the framework and is excluded from required runs until the fix lands; the
   fix removes the tag.
 
+  These scenarios wait on the real clock, each up to the limit that its step
+  names. No clock can be handed to a deployed cluster, and what they check is
+  what its users see. The limit is only the longest wait before the scenario
+  fails: a step ends as soon as what it waits for is there.
+
   How to run: deploy the example, export PLAYER_URL, TABLE_URL,
   WALLET_LEDGER_URL and TABLE_LEDGER_URL,
   then run the example repository's acceptance runner.

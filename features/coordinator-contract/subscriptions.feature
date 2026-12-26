@@ -156,12 +156,16 @@ Feature: Subscriptions - what commits from the moment a subscription is open
 
   @subscribe
   @C-2120
-  Scenario: What another process writes to the same store is not sent
+  Scenario Outline: What another process writes to the same store is not sent
     # A client that must miss nothing also reads now and then.
-    Given a client subscribed to order "order-1" at one process, and a second process that shares its store
+    Given a client subscribed to order "order-1" at one process, and a second process that shares its store, <store>
     When the second process commits the event at sequence 5 to order "order-1", and then the first the event at sequence 6
     Then the client receives the page at sequence 6 and no other
     And a query of order "order-1" answers both events
+
+    Examples:
+      | store  |
+      | SQLite |
 
   @subscribe @refusal
   @C-0830

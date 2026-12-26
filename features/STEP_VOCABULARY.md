@@ -173,3 +173,15 @@ own, with the tag above it.
     | over a broker |
   ```
 - Bad: `@parked` on a whole outline because one row needs a broker
+
+## 20. An exchangeable part is a `<placeholder>`, with its kinds in Examples
+
+The parts, their placeholders and the names of their kinds are in
+[`README.md`](README.md#exchangeable-parts). Use those names and no others.
+
+**Rationale:** a scenario that names one kind says nothing of the next one, and
+adding a kind should add rows, not steps.
+
+- Good: `Given a projector "OrderSummary", fed over <event bus>`, with
+  `| event bus |` and `| the in-process bus |` in Examples
+- Bad: `Given a projector "OrderSummary", fed in process`

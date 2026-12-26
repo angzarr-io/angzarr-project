@@ -102,16 +102,17 @@ Feature: Rules version - recording who decided, and choosing snapshots
   @snapshot_source
   @C-1435
   Scenario Outline: A snapshot that cannot be made or saved is left out and logged, and the command stands
-    Given a snapshot of order "order-1" is due with its next events, and <fault>
+    Given an application whose store is <store>
+    And a snapshot of order "order-1" is due with its next events, and <fault>
     When a client sends an AddItem command to order "order-1"
     Then the command is accepted, and its event is recorded
     And the snapshot stored before is as it was, and the log names order "order-1" and why the new one failed
     And once that has passed, the next command to order "order-1" records its event and a snapshot with it
 
     Examples:
-      | fault                                 |
-      | its state cannot be turned into bytes |
-      | it is larger than the store takes     |
+      | store  | fault                                 |
+      | SQLite | its state cannot be turned into bytes |
+      | SQLite | it is larger than the store takes     |
 
   @snapshot_selection
   @C-1603
