@@ -84,7 +84,9 @@ message CommandSyncResult {
 // delivery of it; also what Record answers. Never persisted.
 message Accepted {
   // The input's events: new (APPLIED) or re-read from the stream
-  // (DUPLICATE).
+  // (DUPLICATE). A book without pages: nothing was recorded. No book: the
+  // events were left out on the way, as where the transport cannot carry an
+  // answer so large; whoever forwards such an answer leaves them out too.
   io.angzarr.v1.EventBook events = 1;
   io.angzarr.v1.DeliveryOutcome delivery = 2;
 }
