@@ -63,15 +63,17 @@ Feature: What a handler is told when a stream is deleted or ended
   @C-1464
   Scenario Outline: An answer to an event whose stream is deleted meanwhile is still sent, and its handler is told of the delete
     Given <handler> of aggregate "order" is reacting to an event of order "order-1" it was handed
-    When order "order-1" is deleted before <handler> answers, and it then answers with "ReserveStock"
+    When order "order-1" is deleted before <handler> answers, and it then answers with <answer>
     # The event did happen; the answer to the delete can undo what it led to.
-    Then "ReserveStock" is sent, and nothing else of that answer is saved
+    Then "ReserveStock" is sent, and nothing else of that answer is <done>
     And <handler> is handed the delete of order "order-1"
 
     Examples:
-      | handler                       |
-      | the policy "OrderFulfillment" |
-      | the reactor "ShipmentBooker"  |
+      | handler                       | answer                                         | done                                        |
+      | the policy "OrderFulfillment" | "ReserveStock"                                 | saved                                       |
+      | the reactor "ShipmentBooker"  | "ReserveStock"                                 | saved                                       |
+      | the policy "OrderFulfillment" | "ReserveStock" and a delete of order "order-2" | saved or sent, and "order-2" is not deleted |
+      | the reactor "ShipmentBooker"  | "ReserveStock" and a delete of order "order-2" | saved or sent, and "order-2" is not deleted |
 
   @meta_events @entry
   @C-1466

@@ -73,9 +73,10 @@ Feature: The generated component descriptor
     # (decision 14.180).
     Given an aggregate component "OrderAggregate" owning aggregate "order" that emits "order.OrderPlaced"
     And a policy "to-inventory" that follows "order.OrderPlaced"
-    And its sends lists "inventory.ReserveStock" and the delete "io.angzarr.v1.DeleteStreamRequest"
+    And its sends lists "inventory.ReserveStock", the delete "io.angzarr.v1.DeleteStreamRequest", and "scheduler.RecordAlarm", a fact that any aggregate may take
     When the component's descriptor is generated
-    Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock" and "io.angzarr.v1.DeleteStreamRequest"
+    Then the descriptor's policy arm carries input_aggregates "order" and sends "inventory.ReserveStock", "io.angzarr.v1.DeleteStreamRequest" and "scheduler.RecordAlarm"
+    And its shared_facts name "scheduler.RecordAlarm" alone
     And the descriptor has no aggregate or projector arm
 
   @descriptor

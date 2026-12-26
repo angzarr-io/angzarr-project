@@ -186,7 +186,7 @@ Feature: An application - what it is given, where its parts run, and how it star
       | each in a process of its own | "OrderSummary" hangs on every event of order "order-1"                      | "OrderSummary" projects nothing of order "order-1"                | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
 
   @C-2105
-  Scenario Outline: Each stream whose call hangs in the application's own process keeps one thread, however much is sent to it
+  Scenario Outline: Each call that hangs in the application's own process keeps a thread, and business logic is given nothing more of its stream until it has ended
     Given the business logic of "order", running <logic runs>, has hung on a command for each of the orders "order-1", "order-2" and "order-3", past the time that the platform allows
     When a client sends each of these three orders two more AddItem commands, and order "order-4" one
     Then order "order-4" accepts its command
@@ -198,6 +198,55 @@ Feature: An application - what it is given, where its parts run, and how it star
     Examples:
       | logic runs                       |
       | in the application's own process |
+
+  @C-2306
+  Scenario Outline: The platform sets how long business logic may take, for the application and for one component, or sets no limit
+    Given aggregates "order" and "payment", whose business logic runs <logic runs> and answers a command after <takes>
+    And the platform allows business logic 2 seconds, and for "payment" <its own limit>
+    When a client sends order "order-1" a command, and another client sends payment "pay-1" one
+    Then the first client is answered, once 2 seconds have passed, UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE
+    And the second client is answered <answer>
+
+    Examples:
+      | logic runs                       | takes      | its own limit | answer                                                                                 |
+      | in the application's own process | 3 seconds  | 5 seconds     | accepted, after 3 seconds                                                              |
+      | in the application's own process | 10 seconds | 5 seconds     | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE, once 5 seconds have passed |
+      | in the application's own process | 10 minutes | no limit      | accepted, after 10 minutes                                                             |
+
+    @parked
+    Examples:
+      | logic runs         | takes     | its own limit | answer                    |
+      | in a child process | 3 seconds | 5 seconds     | accepted, after 3 seconds |
+      | across a network   | 3 seconds | 5 seconds     | accepted, after 3 seconds |
+
+  @C-2307
+  Scenario Outline: Business logic is given up after 30 seconds where the platform says nothing of it
+    Given an aggregate "order", whose business logic answers a command after <takes>, and a platform that says nothing of how long that may take
+    When a client sends order "order-1" a command
+    Then the client is answered <answer>
+
+    Examples:
+      | takes      | answer                                                                                  |
+      | 29 seconds | accepted, after 29 seconds                                                              |
+      | 31 seconds | UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE, once 30 seconds have passed |
+
+  @C-2308
+  Scenario Outline: A coordinator in another process that does not answer is given up after 30 seconds, or after what the platform sets for it
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory", whose coordinator runs in another process and is reached over <command path>
+    And the platform <sets> how long that coordinator may take, and the coordinator does not answer
+    When order "order-1" records OrderPlaced
+    Then the command is given up once <limit> have passed, and is sent again under the same id, as after any failure that may pass
+
+    Examples:
+      | command path | sets              | limit      |
+      | gRPC         | says nothing of   | 30 seconds |
+      | gRPC         | sets at 5 seconds | 5 seconds  |
+
+    @command_bus
+    Examples:
+      | command path | sets              | limit      |
+      | NATS         | says nothing of   | 30 seconds |
+      | NATS         | sets at 5 seconds | 5 seconds  |
 
   @PLATFORM-START-001
   Rule: An application whose parts do not fit together, or whose store is refused, does not start; one whose store was away and is refused when it comes stops; its platform is told why; a store or a component that is only away does not keep it from starting

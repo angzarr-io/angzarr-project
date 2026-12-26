@@ -25,6 +25,21 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
     Then order "order-1" is given one RecordAlarm fact, which names "pay" and 10:15
     And no other stream is given one
 
+  @scheduler
+  @C-2309
+  Scenario Outline: An alarm that lacks its time, its name or its target is not set, and its sender's operator hears of it
+    Given the alarm "pay" of order "order-1" is set for 10:15
+    And a policy "PaymentDeadline" from "order" answers OrderPlaced with an alarm <lacking>
+    When order "order-1" records OrderPlaced
+    Then "PaymentDeadline" has a dead letter for that event at once, and an alert is raised
+    And the scheduler records nothing for it, and "pay" still fires at 10:15
+
+    Examples:
+      | lacking                                         |
+      | "remind" for order "order-1" that names no time |
+      | for order "order-1" and 10:30 that has no name  |
+      | "remind" for 10:30 whose target names no stream |
+
   @SCHED-SET-002
   Rule: When an alarm is set again before it fires, only the new time counts
 

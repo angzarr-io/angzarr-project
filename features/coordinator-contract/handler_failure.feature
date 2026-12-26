@@ -237,7 +237,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   @handler_failure
   @C-1538
   Scenario Outline: Logic that hangs in the application's own process is not called again until its call has ended
-    Given a projector "OrderSummary" of aggregate "order", running <logic runs>, whose call for the OrderPlaced event of order "order-1" runs on past its deadline
+    Given a projector "OrderSummary" of aggregate "order" that takes the events of several streams at once, running <logic runs>, whose call for the OrderPlaced event of order "order-1" runs on past its deadline
     Then a dead letter says so at once, an alert is raised, and "OrderSummary" is not called a second time
     When order "order-1" records OrderConfirmed while that call runs
     Then "OrderSummary" is handed nothing of order "order-1", and the dead letter is as it was
@@ -372,6 +372,22 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Examples:
       | event bus |
       | NATS      |
+
+  @readiness
+  @parked
+  @C-2305
+  Scenario Outline: While its upcaster is away, a handler waits only where an event is in an old form
+    Given a projector "OrderSummary" of aggregate "order", whose upcaster runs <upcaster runs> and cannot be reached
+    And "OrderSummary" has yet to handle an event of order "order-1" in an old form, and after it one in the current form
+    When order "order-2", all of whose events are in the current form, records an event
+    Then "OrderSummary" projects the event of order "order-2", and is handed nothing of order "order-1"
+    And an alert is raised, and no dead letter is written
+    And once the upcaster is back, "OrderSummary" projects both events of order "order-1", in that order, with no later event needed
+
+    Examples:
+      | upcaster runs      |
+      | in a child process |
+      | across a network   |
 
   @BUS-STUCK-005
   Rule: If its platform sets an age, the dead letter of a failure that can pass is put back by itself once its last failure is that old, again and again until it is handled; that of a permanent failure never is

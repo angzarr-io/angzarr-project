@@ -253,7 +253,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
   @C-1550
   Scenario: A caller is told that the stream was deleted before a named handler had the call's events
-    # Proposed.
     Given the application is a delete build
     And a CreateOrder command for order "order-1" was sent through HandleSync naming "OrderSummary", and its events are recorded
     When order "order-1" is deleted, and "OrderSummary"'s coordinator hears of that before it hands them over

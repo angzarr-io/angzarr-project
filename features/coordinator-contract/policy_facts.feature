@@ -18,7 +18,8 @@ Feature: When an event counts as handled, for the messages a policy answers
     delete goes last (HANDLER-DELETE-002). What depends on something having
     happened follows the event that records it. A
     stream that was deleted or ended can never accept, so its answer is final:
-    a command to it raises an alert, a fact to it is only logged, and the
+    a command to it raises an alert, a fact to it is only logged (for a
+    compensation an alert is raised too: HANDLER-REFUSED-002), and the
     event counts as handled. So nothing is left that could still be handled,
     and nothing goes on the DLQ.
 

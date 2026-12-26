@@ -543,24 +543,32 @@ Feature: Component declarations - lint warnings and errors
 
     @parked
     Examples:
-      | component                                                                                    | language | missing                                    | tries     |
-      | an aggregate "order" that takes the command AddItem                                          | Python   | AddItem                                    | starts it |
-      | an aggregate "order" whose AddItem lists ItemAdded in its emits                              | Python   | bringing its state up to date by ItemAdded | starts it |
-      | a policy "OrderToInventory" whose sends lists the command ReserveStock, which can be refused | Python   | a refused command                          | starts it |
-      | a reactor "ShipmentBooker" that is not declared idempotent                                   | Python   | whether its act was already done           | starts it |
-      | an aggregate "order" that takes the fact RecordItemDelivery                                  | Python   | RecordItemDelivery                         | starts it |
-      | a projector "OrderSummary" that names the event OrderPlaced                                  | Python   | OrderPlaced                                | starts it |
+      | component                                                                                       | language | missing                                          | tries     |
+      | an aggregate "order" that takes the command AddItem                                             | Python   | AddItem                                          | starts it |
+      | an aggregate "order" whose AddItem lists ItemAdded in its emits                                 | Python   | bringing its state up to date by ItemAdded       | starts it |
+      | a policy "OrderToInventory" whose sends lists the command ReserveStock, which can be refused    | Python   | a refused command                                | starts it |
+      | a reactor "ShipmentBooker" that is not declared idempotent                                      | Python   | whether its act was already done                 | starts it |
+      | an aggregate "order" that takes the fact RecordItemDelivery                                     | Python   | RecordItemDelivery                               | starts it |
+      | a projector "OrderSummary" that names the event OrderPlaced                                     | Python   | OrderPlaced                                      | starts it |
+      | a reactor "ShipmentBooker" that follows OrderPlaced and OrderConfirmed, not declared idempotent | Python   | whether its act for OrderPlaced was already done | starts it |
+
+    Examples:
+      | component                                                                                       | language | missing                                                | tries     |
+      | a reactor "ShipmentBooker" that follows OrderPlaced and OrderConfirmed, not declared idempotent | Rust     | whether its act for OrderPlaced was already done       | builds it |
+      | a reactor "ShipmentBooker" whose command can be refused, not declared idempotent                | Rust     | whether its act for a refused command was already done | builds it |
 
   @C-2142
-  Scenario Outline: A component is not asked for a function that nothing would call
+  Scenario Outline: A component is not asked for a function that nothing would call, or that its author may leave out
     Given <component>, whose author wrote no function for <function>
     When its author builds it
     Then it builds
 
     Examples:
-      | component                                                                  | function                         |
-      | a policy "OrderToInventory" whose sends lists only the fact RecordStockHoldRequest | a refused command         |
-      | a reactor "ShipmentBooker" that is declared idempotent                     | whether its act was already done |
+      | component                                                                          | function                                      |
+      | a policy "OrderToInventory" whose sends lists only the fact RecordStockHoldRequest | a refused command                             |
+      | a reactor "ShipmentBooker" that is declared idempotent                             | whether its act was already done              |
+      | a reactor "ShipmentBooker" that is not declared idempotent                         | whether its act for a delete was already done |
+      | a reactor "ShipmentBooker" that is not declared idempotent                         | whether its act for an end was already done   |
 
   @GEN-ANSWER-003
   Rule: An unwritten answer to a delete or an end fails as unimplemented, and leaves a dead letter until it is written

@@ -120,14 +120,15 @@ Feature: When the store fails
 
   @C-1192
   Scenario Outline: Damage that a handler meets is not the handler's fault
-    Given a projector "OrderSummary" of aggregate "order", and a store, <store>, in which the events of order "order-1" are damaged
+    Given a projector "OrderSummary" of aggregate "order", and a store, <store>, in which <damage>
     When "OrderSummary" is to be handed the next event of order "order-1"
     Then an alert is raised that names the store, its failure, and that a repair is needed
     And no dead letter is written, "OrderSummary" is not suspended, and its position on order "order-1" is as it was
 
     Examples:
-      | store  |
-      | SQLite |
+      | store  | damage                                                                                                   |
+      | SQLite | the events of order "order-1" are damaged                                                                |
+      | SQLite | an event of order "order-1" that "OrderSummary" has yet to handle is absent, though a later one is there |
 
   @C-1193
   Scenario Outline: A store lost while a handler works leaves its event as a crash leaves it
