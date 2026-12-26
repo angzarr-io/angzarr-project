@@ -168,11 +168,11 @@ event; it decides nothing.
 ```text
   - The coordinator checks, addresses and stamps HandleRefusal's outputs
     as React's (§2): the aggregate its type's declaration names over the
-    Cover's, the trigger's correlation, and produced provenance naming the
-    triggering event and the policy. The id alone differs: it is derived from
-    the refused command's id in place of the trigger
-    (identity-and-streams.md §3.3), so an output never shares an id with
-    React's.
+    Cover's, but for a fact that any aggregate may take the Cover's; the
+    trigger's correlation, and produced provenance naming the triggering
+    event and the policy. The id alone differs: it is derived from the
+    refused command's id in place of the trigger (identity-and-streams.md
+    §3.3), so an output never shares an id with React's.
   - The refusal is answered in the step that sent the command (§5): the
     destination's answer is there, HandleRefusal is called there and then,
     its outputs are sent, and nothing is written until every

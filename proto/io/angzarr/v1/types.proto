@@ -674,6 +674,11 @@ message PolicyDescriptor {
   // sends (decision 14.126); any other output is
   // ANGZARR_REASON_UNDECLARED_OUTPUT.
   repeated string sends = 2;
+  // Those of its sends that any aggregate may take: facts whose type names no
+  // events of its own. Filled by the generator; an author declares nothing.
+  // Such a fact goes to the aggregate that its Cover names, and one that does
+  // not take it is passed over with an alert.
+  repeated string shared_facts = 3;
 }
 
 // A projector's descriptor: its sources, and the entry it keeps.
@@ -705,6 +710,8 @@ message ReactorDescriptor {
   // Its kept state's type, as AggregateDescriptor.state; absent for one
   // that keeps none (decision 14.181).
   StateDescriptor state = 4;
+  // As PolicyDescriptor.shared_facts.
+  repeated string shared_facts = 5;
 }
 
 // An ingester's descriptor: what it records (decision 14.173, on hold;

@@ -208,7 +208,9 @@ enum AngzarrReason {
     grpc_status: INTERNAL
   }];
   // Raised by the coordinator.
-  // The business process that handles `aggregate` could not be reached.
+  // The business logic of `aggregate` gave no answer: its process could not be
+  // reached, or its call ran past its limit, or an earlier call for `stream`
+  // that did still runs. `cause` says which.
   // docs/design/reason-keys.md §10.8.
   ANGZARR_REASON_HANDLER_UNAVAILABLE = 21 [(reason) = {
     args: ["stream", "aggregate", "cause"]
@@ -376,8 +378,8 @@ enum AngzarrReason {
     readiness: {}
   }];
   // Raised by the coordinator.
-  // A call that found the inbox of `component` full: shed at once, never
-  // queued or blocked; nothing ran. docs/design/reason-keys.md §10.37.
+  // A call to `component`, which has as many under way as it has room for:
+  // turned away at once; nothing ran. docs/design/reason-keys.md §10.37.
   ANGZARR_REASON_COMPONENT_BUSY = 43 [(reason) = {
     args: ["component"]
     grpc_status: UNAVAILABLE
