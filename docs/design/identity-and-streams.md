@@ -169,9 +169,11 @@ type marks ([component-options.md](component-options.md) §15) `[proposed]`:
 
 The coordinator knows no business type, so it reads each value from the payload's
 bytes by the field's number: a varint or a fixed-width number as its unsigned
-value in decimal, anything else as its bytes, those of a repeated field one
-after the other. A map cannot be a part: its order is not fixed. None set: the
-fact has no id, and is refused (§6.5).
+value in decimal, anything else as its bytes. A field is set if the payload
+holds it. A list, a map, and a message that holds either cannot be a part, and a
+build refuses the mark: the bytes of a list do not say where one element ends,
+and the order of a map is not fixed. None set: the fact has no id, and is
+refused (§6.5).
 
 A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
