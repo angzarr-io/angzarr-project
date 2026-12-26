@@ -32,6 +32,39 @@ message SchedulerAggregate {
   }
 }
 
+// The list of alarms that are set, sorted by time, which the clock reads. Its
+// name and AlarmDeliveryPolicy's are part of the contract: every language's
+// scheduler uses them. docs/design/scheduler.md.
+message AlarmListProjector {
+  option (io.angzarr.v1.component) = {
+    component_name: "projector-scheduler-list"
+    projector: {}
+  };
+
+  message Follows {
+    AlarmArmed alarm_armed = 1;
+    AlarmFired alarm_fired = 2;
+    AlarmCancelled alarm_cancelled = 3;
+  }
+}
+
+// Tells an alarm's target that its time was reached: one policy for all
+// targets. Its name goes into the id of every RecordAlarm, so under another
+// name a target would record one alarm twice.
+message AlarmDeliveryPolicy {
+  option (io.angzarr.v1.component) = {
+    component_name: "policy-scheduler-delivery"
+    policy: {}
+  };
+
+  message Follows {
+    AlarmFired alarm_fired = 1;
+  }
+  message Sends {
+    RecordAlarm record_alarm = 1; // To the target that the event names
+  }
+}
+
 // Asks for an alarm: `target` is sent RecordAlarm once `at` is reached.
 // Addressed to the scheduler's stream for `target`. Setting an alarm again
 // before it fires moves it: docs/design/scheduler.md §4.

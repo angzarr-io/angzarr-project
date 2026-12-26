@@ -89,7 +89,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
     Examples:
       | event bus          | time               | finished                                   |
-      | the in-process bus | within ten seconds | has handled both events of order "order-1" |
+      | the in-process bus | within ten seconds | has handled the event of order "order-1" in hand |
       | the in-process bus | at once            | has handled none of these events           |
 
   @BUS-RUN-005

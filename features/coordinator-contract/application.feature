@@ -157,7 +157,7 @@ Feature: An application - what it is given, where its parts run, and how it star
       | in the application's own process                                               | the in-process bus | a database server |
 
   @PLATFORM-COORD-001
-  Rule: Each component has a coordinator of its own, in one process as across many, so a component that fails, hangs or is away holds up only the streams it was working on, and what waits for its answer; in the application's own process, each stream whose call hangs also keeps one thread, and nothing more of it is given to the logic until that call has ended
+  Rule: Each component has a coordinator of its own, in one process as across many, so a component that fails, hangs or is away holds up only the streams it was working on, and what waits for its answer; in the application's own process, each call that hangs also keeps a thread, and nothing more of its stream is given to the logic until it has ended
 
     Components that shared a coordinator would share its troubles. A crash of
     a process that several share still ends them all, and enough calls that
