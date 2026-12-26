@@ -4,8 +4,8 @@
 
 What only the distributed transport adds around the core books: who may
 call which coordinator RPC, what the coordinators of policies and projectors do
-with an event, how the message bus carries books (and oversized payloads), and
-whose the dead letters behind a broker are. The command RPCs' per-RPC
+with an event, how the event bus carries books (and oversized payloads), how a
+command bus carries commands and facts, and whose the dead letters behind a broker are. The command RPCs' per-RPC
 behaviour is docs/design/command-handling.md §10; queries and
 subscriptions are docs/design/queries-and-subscriptions.md; the DLQ of
 angzarr's own bus is docs/design/dead-letters.md, the readiness admin service
@@ -70,10 +70,10 @@ recorded only after the affirmative answer (docs/design/projectors.md §4).
 
 ## 4. The bus envelope and the claim check
 
-The message bus's envelope (BusEnvelope), and its claim check (decision
+The event bus's envelope (BusEnvelope), and its claim check (decision
 14.64), are what the distributed transport carries between its
 coordinators, wrapping a book of events unchanged: commands and facts do not
-travel by the bus. Nothing here is ever
+travel by the event bus (§4.1). Nothing here is ever
 part of a persisted page: EventPage, CommandPage and FactPage payloads are always a
 plain google.protobuf.Any, and the event store records the resolved
 payload. The angzarr-embedded kernel never sees an envelope: it hosts a
@@ -99,6 +99,24 @@ ruled 2026-11-02: there is no separate storage type), for example:
   gs://bucket/prefix/{hash}.bin
   s3://bucket/prefix/{hash}.bin
 ```
+
+### 4.1 The command bus
+
+Not built yet. A command or a fact for an aggregate in another process goes by a
+gRPC call, or over a command bus, NATS, as the platform chooses. Business logic
+is told no difference (C-2300).
+
+It is request-reply with a queue group. The subject names the stream. One of the
+processes that hold the stream takes the message and calls its coordinator's
+Handle or Record, and the answer comes back the same way.
+
+- **It keeps nothing.** If nobody listens, the sender is told so at once. The
+  sender's tries and the event's dead letter are as for a call.
+- **Too large.** A message larger than the bus is set to carry is not sent, and
+  is its sender's error. If the answer is too large, the command stands, and the
+  sender is told that it was recorded.
+
+The scenarios are C-2300 to C-2304 (`application.feature`).
 
 ## 5. Dead letters behind a broker
 

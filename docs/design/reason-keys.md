@@ -192,14 +192,16 @@ its destination declares a fact is one case (`docs/design/policies.md`
 ### 8.7 `ANGZARR_REASON_NO_FACT_HANDLER`
 
 No handler takes the fact type. Relayed as
-ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is (§8.6). Class: by its status,
+ANGZARR_REASON_UNKNOWN_COMMAND_TYPE is (§8.6), but for a fact that any aggregate
+may take: that is passed over with an alert
+([command-handling.md](command-handling.md) §3). Class: by its status,
 INTERNAL, bug, fatal.
 
 ### 8.8 `ANGZARR_REASON_NO_REFUSAL_HANDLER`
 
 An event handler's router handed what its target answered for a command of
 type `command_type` it sent, a refusal
-(PolicyService.HandleRefusal, for a policy), with no refusal callback for it:
+(PolicyService.HandleRefusal or ReactorService.HandleRefusal), with no refusal callback for it:
 a handler written by hand, outside Rust (a generated one has its one callback
 for every refusal that can come back, decisions 14.76 and 14.89, and a
 Rust one fails to compile without it; `docs/design/component-options.md`
@@ -367,11 +369,11 @@ or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 The upcaster sidecar that the coordinator of `component` upcasts through (decision
 14.39) is configured but could not be reached, or answered under a
 retryable status (`cause`): the coordinator delivers nothing it would have
-to upcast and reports its readiness NOT_SERVING
-(`RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`; `docs/design/upcasting.md` §5;
+to upcast, stays ready, and reports
+`RUNTIME_CONDITION_UPCASTER_UNAVAILABLE` (`docs/design/upcasting.md` §5;
 decision 14.164). A
-waiting caller and a query are answered this key, to resend; queued and
-reaction deliveries stay queued until the sidecar is back, so it is never
+waiting caller and a query are answered this key, to resend; an event
+handler's event waits until the sidecar is back (BUS-AWAY-001), so it is never
 a dead letter's reason. A rule that fails (an error status from Upcast) is
 a handler bug, never this. Class: by its status, UNAVAILABLE, bug,
 retryable. (Decision 14.51.)
@@ -501,7 +503,7 @@ input, but a delete, to a stream (`stream`) that was ended
 ([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
 before business code. FAILED_PRECONDITION. A client is answered it; an event
 handler's command so answered raises an alert that names it and the stream, and an
-event handler's fact is logged; neither is sent again nor dead-lettered: a ruled
+event handler's fact is logged, a compensation alerted too; none is sent again nor dead-lettered: a ruled
 exception ([command-handling.md](command-handling.md) §3).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
@@ -923,7 +925,7 @@ load, before business code and before the expected sequence, which plays
 no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
 (§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; an event
 handler's command so answered raises an alert, and an event
-handler's fact is logged, as for
+handler's fact is logged, a compensation alerted too, as for
 ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 §3).
 
@@ -1240,7 +1242,7 @@ An event handler (`component`; `component_kind`, a policy, a projector or
 a reactor) that follows no event: its sources are
 derived from the events it follows, so it would handle nothing (§4;
 decision 14.78). Not ANGZARR_REASON_NO_INPUT_AGGREGATE (§10.14), a
-descriptor's empty sources, which is a policy's or a projector's only.
+descriptor's empty sources.
 C-0855.
 
 ### 13.6 `ANGZARR_REASON_EVENT_FOLDED_TWICE`

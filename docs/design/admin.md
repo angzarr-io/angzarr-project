@@ -35,9 +35,9 @@ doc's; this table names them.
   back, `DeadLetterQueueService` ([dead-letters.md](dead-letters.md)); a broker's
   is managed with the broker's tools. The admin application forwards a call of it
   like any other here.
-- **Acts that have a rule of their own.** To move an alias to another projector
-  (`AliasService`; HANDLER-NAME-001), and to retire a component that is gone, are
-  operations of this surface too.
+- **An act that has a rule of its own.** To move an alias to another projector
+  (`AliasService`; HANDLER-NAME-001) is an operation of this surface too. To retire
+  a component that is gone is not built yet.
 - **Looking changes nothing** (MANAGE-SEE-002). Every act is answered with what
   it did, and logged; one that is mistaken changes nothing and says why.
 - **What each component serves.** Every runtime that reports readiness provides

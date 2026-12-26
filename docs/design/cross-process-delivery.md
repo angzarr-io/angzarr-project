@@ -19,14 +19,13 @@ of running it, each component on tasks of its own which the host supplies
 - **in process**: the store's own commits hand the bus their events. It needs no
   broker.
 - **over a broker**: NATS (JetStream), in one process or across several
-  (decisions 14.134 and 14.135).
+  (decisions 14.134 and 14.135). Not built now.
 
 They differ by one host configuration call, the transport it names. Handlers,
 their registration and what they may assume are the same in both: a call
 returns with its own events stored, its reactions still to run, and what is
 tried again and what leaves a dead letter is the bus's. So switching between them is
-as easy as the host can make it, and the in-process bus and NATS are its
-demonstration.
+as easy as the host can make it.
 
 A component in another process is attached to either: over gRPC, by
 `EventStreamService.Subscribe`, to the in-process bus of the process that

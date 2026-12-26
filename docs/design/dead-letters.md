@@ -32,7 +32,7 @@ Never on the DLQ:
   the event that led to it is what failed, and the handler, given that event
   again, sends it again. What was recorded before is known by its id;
 - a message for a stream that is over (a command raises an alert that names it
-  and the stream, a fact is logged), or an alarm for a target that takes none
+  and the stream, a fact is logged, a compensation alerted too), or an alarm for a target that takes none
   (`@BUS-ORDER-003`, `@SCHED-FIRE-006`): the event counts as handled, so nothing
   is left to try;
 - a decision. A stale command is answered to its sender, and is no failure.

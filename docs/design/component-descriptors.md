@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179, 14.180 and 14.181; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `ProcessManagerDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179, 14.180 and 14.181; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -79,7 +79,9 @@ state's type_name), never a type URL
   process (decisions 14.179, 14.180 and 14.187). Its
   sends are the commands and facts it may send (decision 14.126);
   the coordinator answers an output of
-  another type ANGZARR_REASON_UNDECLARED_OUTPUT.
+  another type ANGZARR_REASON_UNDECLARED_OUTPUT. Its shared_facts are those of
+  its sends that any aggregate may take, filled by the generator
+  ([component-options.md](component-options.md) §7).
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
@@ -87,7 +89,7 @@ state's type_name), never a type URL
   no entry in angzarr.
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
-  events it names, as a projector's. Its sends are as a policy's: commands and facts, each output's aggregate stamped by the
+  events it names, as a projector's. Its sends and shared_facts are as a policy's: commands and facts, each output's aggregate stamped by the
   coordinator from its type's declaration. idempotent is copied from ReactorDecl.idempotent:
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it
@@ -99,8 +101,8 @@ state's type_name), never a type URL
   record, facts only, each fact's aggregate stamped by the coordinator
   from its type's declaration.
 - **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
-  process's. It names the component it belongs to, of any kind; its rules are each the type it takes and the types it may
-  produce. Built from the rules registered with the upcaster, not
+  process's. It names the component it belongs to, of any kind; its rules are each the type it takes and the one type it
+  makes. Built from the rules registered with the upcaster, not
   generated from protos: an upcaster's rules are code, and no option
   declares them. Its checks and the routing it drives:
   [upcasting.md](upcasting.md) §8.

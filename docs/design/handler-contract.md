@@ -73,9 +73,9 @@ Its business ends when it has answered. The bus routes it to the appropriate han
 learns which handler, process or transport that is, and never tracks the
 delivery.
 
-**A refusal comes straight back, never through the bus** (decision
-14.193), so its sender handles it as soon as it is known. It is the answer
-to the destination's `Handle`, and what delivered the command hands it to
+**A refusal comes back as the answer to the command**, by the bus that brought
+the command if that can carry an answer, else by gRPC, so its sender handles it as
+soon as it is known. What delivered the command hands it to
 the sender by its `HandleRefusal` call
 ([policies.md](policies.md) §3). In one process the same two
 calls are made without gRPC. It is no event: nothing subscribes to it, and

@@ -74,7 +74,7 @@ reaction deliveries stay queued. Meanwhile the coordinator reports
 
 A descriptor that fails the coordinator's validation (see
 [component-descriptors.md](component-descriptors.md) §4: an empty
-rules_version, no kind, an aggregate with no state, a
+rules_version, no kind, a
 policy with no input aggregate, COMPONENT_KIND_UPCASTER) is refused. The coordinator
 does not hold it, delivers nothing, logs an error naming the business
 process and the component, and raises an alert.

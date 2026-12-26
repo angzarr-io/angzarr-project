@@ -163,6 +163,7 @@ may mend answers a retryable status, any other INTERNAL. A business refusal is n
 | Aggregate, a command an event handler sent | accepted, or refused: a refusal goes to that handler's refusal callback | a status | by its sender's bus | the event that led to it: at once for a permanent failure, after a few tries for what may pass; for a stream that is over nothing is, and an alert is raised |
 | Aggregate, a fact (Record, RecordSync) | accepted only: a fact is never refused | a status: the fact was not recorded | a client's by the client; an event handler's by the bus, a few times | a client's never; for an event handler's the event that led to it, at once for a bug, after a few tries for what may pass |
 | Policy (React, HandleRefusal) | outputs only: it translates, never refuses or decides | every failure is the policy's bug, a failed check of its answer included | a retryable bug, a few times | the event, for React and for HandleRefusal, at once for a fatal bug, after a few tries for the others |
+| Reactor (Verdict, React, HandleRefusal) | outputs only: whether one is accepted is its target's | every failure is the reactor's bug, a verdict that fails or is not usable included | a retryable bug, a few times | the event, at once for a fatal bug, after a few tries for the others |
 | Projector | a projection only; never refuses | every failure is the projector's bug | a retryable bug, a few times | the event |
 
 There is no saga: the stateless translator is a policy (decision 14.33).
@@ -178,7 +179,8 @@ The rows, in full:
   [handler-contract.md](handler-contract.md) §3 (Record answers accepted only;
   decision 14.121). A fact that is itself bad (malformed, or one no handler
   takes) is never dead-lettered: an event handler that sent it produced bad
-  output, and its trigger is dead-lettered.
+  output, and its trigger is dead-lettered, but for a fact that any aggregate may
+  take ([command-handling.md](command-handling.md) §3).
 - **A policy**: [policies.md](policies.md) §2 to §4; a failing refusal
   callback, decision 14.151.
 - **After the dead letter** nothing tries by itself but a broker, which is asked to
@@ -206,7 +208,8 @@ answered or reported instead, each by decision:
 
 - a message to a stream that is over (FAILED_PRECONDITION
   ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED) is neither retried
-  nor dead-lettered: a command raises an alert, a fact is logged
+  nor dead-lettered: a command raises an alert, a fact is logged,
+  a compensation both
   ([command-handling.md](command-handling.md) §3);
 - a handler that a caller waits for and that fails after the decision
   commits is reported to the caller beside the others' results, UNAVAILABLE

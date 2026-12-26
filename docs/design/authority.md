@@ -61,7 +61,7 @@ destination, and nothing checks how many aggregates its sends name
 
 | Concern | Who decides | Where |
 |---|---|---|
-| command_id, fact_id | the client library, when a client's command is built, unless the caller sets one; the coordinator: minted for a client's command that arrives with none, derived for a produced output and an external fact | identity-and-streams.md §3.2, §3.3, §4 and §6.1 |
+| command_id, fact_id | a client's command: its caller, and without one it is refused; the coordinator: derived for a produced output and an external fact | identity-and-streams.md §3.2, §3.3, §4 and §6.1 |
 | correlation_id | the coordinator when absent; a produced output takes its cause's; a client may supply its own | identity-and-streams.md §6.2 |
 | causation | the coordinator stamps produced provenance and every event's EventMeta | identity-and-streams.md §6.3; handler-contract.md §7 |
 | sequence | the coordinator, at the head it loaded, when the event is persisted | identity-and-streams.md §5.2; handler-contract.md §7 |
@@ -83,7 +83,7 @@ destination, and nothing checks how many aggregates its sends name
 | Delivery | the coordinator: one delivery path for every event handler, the books it forms | event-receivers.md §2 and §2.1 |
 | Retries | the bus, a few times, as many as the host sets for the application; the coordinator, a lost race to the race re-run cap | command-handling.md §3; bus-interface.md §2.2; pipeline.md §4 |
 | Dead letters | the bus puts what failed on its DLQ and alerts, and takes it off once it is handled; an operator may have it put back; an event is never skipped | dead-letters.md |
-| Suspension | an operator | bus-interface.md §6.1 |
+| Suspension | angzarr, for a handler stopped on too many streams (BUS-STUCK-006); an operator's own is not built yet | bus-interface.md §6.1 |
 
 ## 6. Concurrency
 

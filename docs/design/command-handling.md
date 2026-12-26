@@ -62,11 +62,9 @@ offending field.
 Deduplication is the same in every mode
 ([identity-and-streams.md](identity-and-streams.md) §7): it happens before
 business code runs; a duplicate is answered from the stored events. A
-client library gives each command its command_id when it is built, unless the
-caller sets one, so sending the same command again is deduplicated; a command
-built anew is a new one, unless the caller gives it the same id. A command that
-arrives without one, from a client without the library, gets a minted UUIDv7,
-and its resend is not recognised. A fact's fact_id is always derived, so its resend is always deduplicated.
+client's command brings its caller's command_id, and is refused without one
+([identity-and-streams.md](identity-and-streams.md) §6.1); a command built anew
+under the same id is the same command. A fact's fact_id is always derived, so its resend is always deduplicated.
 
 ## 3. Status codes
 
@@ -109,7 +107,10 @@ status alone decides an error's class, one of four (decision 14.37):
               retries nothing). A client's message is not
               retried on its behalf (AGG-FAIL-001). An event handler's own
               step, and a command or fact it sent, are tried a few times,
-              and then the event is dead-lettered (below). Every
+              and then the event is dead-lettered (below). An event
+              handler's event that has to wait for an upcaster that is
+              away has not failed, and leaves no dead letter
+              (BUS-AWAY-001). Every
               retryable failure carries a key
               ([reason-keys.md](reason-keys.md) §7; decision 14.51), so
               whoever gives up when the retries are spent reports it: the dead
@@ -151,8 +152,9 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
                       checked before any expected sequence, or
                       ANGZARR_REASON_STREAM_ENDED: a fact is logged,
-                      and a command raises an alert that names it and
-                      the stream. Neither is sent again nor
+                      a compensation raises an alert too (policies.md
+                      §4), and a command raises an alert that names it
+                      and the stream. None is sent again nor
                       dead-lettered: the answer is final, the event
                       counts as handled, and the sender goes on.
   The sender's bug    malformed, of a type no handler takes, not
@@ -182,6 +184,11 @@ same bytes would fail the same way. The handler that sent it produced bad
 output: its step fails as the handler's bug, and its trigger is
 dead-lettered as rejected_events with the destination's reason (C-0992,
 C-1167).
+
+**One exception:** a fact that any aggregate may take
+([component-options.md](component-options.md) §7), sent to an aggregate that does
+not take it. An alert is raised, there is no dead letter, and the event counts as
+handled (HANDLER-SEND-002, SCHED-FIRE-006).
 
 Whose failure an output's is decides what its sender does. The sender's
 own failures: a status of the caller's
@@ -222,8 +229,7 @@ delivery mode (decision 14.120):
     dead-lettered (§3).
 ```
 
-The cap is for an aggregate's own re-runs only. A handler may answer each
-refusal with a new command as often as it likes ([policies.md](policies.md) §4).
+The cap is for an aggregate's own re-runs only.
 
 There is no opt-out: the coordinator owns race re-runs (decision 14.84).
 A STRICT command with an expected sequence is never re-run: a lost race goes

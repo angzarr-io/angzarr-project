@@ -103,7 +103,7 @@ message VerdictResponse {
   // With a SKIP only: the outputs the verdict finds for the applied effect, sent
   // under their usual reaction ids. They may differ from those the effect first
   // fed back; whatever is already recorded is answered DUPLICATE (decision
-  // 14.173 Q6). With a DELIVER they are the reactor's bug
+  // 14.173 Q6). On a refusal: one compensation and no more. With a DELIVER they are the reactor's bug
   // (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
   repeated Output outputs = 2;
   // Its new kept state, optional, with a SKIP only. Reactors deal with

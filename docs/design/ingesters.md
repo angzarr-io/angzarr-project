@@ -96,7 +96,8 @@ with another source's prefixes them.
 **What the coordinator checks**, each the ingester's bug, under its
 failure setting (§4): a fact its sends does not list
 (ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a root (unset, or a root not 16 bytes), an
-empty external_id (INVALID_ARGUMENT, identity-and-streams.md §6.5), a
+empty external_id where no marked part holds anything (INVALID_ARGUMENT,
+identity-and-streams.md §6.4), a
 fact its destination cannot decode or has no handler for.
 
 ## 3. Its own position

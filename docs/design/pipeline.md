@@ -43,8 +43,9 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
 
 ```text
   1. validate      the malformed list (§3); refuse before anything is
-                   minted, looked up or stored;
-  2. assign ids    mint or derive command_id or fact_id, and set an
+                   derived, looked up or stored;
+  2. assign ids    derive the id of a fact or of a handler's output,
+                   and set an
                    absent correlation_id (identity-and-streams.md §6);
   3. deduplicate,  read the stream's head FIRST, then look up (stream,
      then load     id); a hit is answered DUPLICATE with the stored
@@ -101,6 +102,9 @@ malformed, refused at step 1, before deduplication or business code:
 
 - a page with no provenance arm, a command's or a fact's alike
   (INVALID_ARGUMENT; the owner's ruling Q10);
+- a client's command with no command_id;
+- an external fact with neither an external_id nor a marked part that holds
+  something ([identity-and-streams.md](identity-and-streams.md) §6.4);
 - an event handler's output whose Cover lacks a root, whatever its target
   (INTERNAL `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and
   command_type; decision 14.36), refused by the handler's coordinator;
@@ -131,8 +135,6 @@ malformed output is that handler's bug: its trigger is dead-lettered and
 alerted, and the output never delivered; a command or fact its destination
 rejects as malformed is the same handler's bug
 ([command-handling.md](command-handling.md) §3).
-
-A command refused at validation has no minted id.
 
 ## 4. Concurrency
 

@@ -4,7 +4,7 @@
 
 Policies: stateless translation from source events to the commands and
 facts their destination declares. The rules are HANDLER-SEND-001 and -002
-(`policy_addressing.feature`) and HANDLER-REFUSED-001
+(`policy_addressing.feature`), and HANDLER-REFUSED-001 and -002
 (`policy_refusal.feature`). What follows is every runtime's (decision 14.64).
 
 A policy translates events of its source aggregate into commands and facts
@@ -96,8 +96,9 @@ and a re-run across the change is answered DUPLICATE.
     (BUS-STUCK-002). One to a stream that is over does neither: for a
     command answered ANGZARR_REASON_STREAM_ENDED or
     ANGZARR_REASON_STREAM_PURGED an alert names the command and the stream,
-    a fact so answered is logged, and either way the event counts as handled
-    and the policy moves on. One rejected as
+    a fact so answered is logged (a compensation raises an alert too, §4),
+    and either way the event counts as handled and the policy moves on. One
+    rejected as
     malformed, as one no handler takes, or as one its destination cannot
     decode is the policy's bug (§4).
   - A command or fact of a type the destination does not declare (a type
@@ -105,7 +106,9 @@ and a re-run across the change is answered DUPLICATE.
     of a command type, a command of a fact type: deployed versions skewed)
     is a bug, answered INTERNAL by the destination's router
     (ANGZARR_REASON_NO_FACT_HANDLER, ANGZARR_REASON_UNKNOWN_COMMAND_TYPE):
-    the policy's (§4).
+    the policy's (§4). Not so a fact that any aggregate may take, sent to one
+    that does not take it: an alert is raised, there is no dead letter, and the
+    event counts as handled (command-handling.md §3).
   - What the coordinator checks of an answer, each a bug of the policy:
     an output its sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT,
     args component and output_type), one with no payload among them; an
@@ -120,9 +123,8 @@ and a re-run across the change is answered DUPLICATE.
 ```
 
 The coordinator measures every output's causation depth (decision 14.126): a
-runaway chain of events shows there; cycles are found by the generator from
-the components' sends and subscriptions
-([component-options.md](component-options.md)).
+runaway chain of events shows there. Nothing looks for cycles at run time
+([component-options.md](component-options.md) §10).
 
 ## 3. Refusals: one path
 
@@ -324,9 +326,8 @@ acceptance recorded and undone (§5).
 
 A fact is never refused by business code, so no
 compensation can stand beside it, and a copy of a recorded fact is dropped
-by its id. What remains is order. If an operator has the
-event skipped while a fact of it is unanswered, a delayed copy can still be
-recorded, after later messages. An aggregate that records facts must not
+by its id. What remains is order between senders: facts that different source
+streams caused arrive in any order. An aggregate that records facts must not
 assume they arrive in the order they happened.
 
 A fact is known by its id only if it led to an event, since the id is on the

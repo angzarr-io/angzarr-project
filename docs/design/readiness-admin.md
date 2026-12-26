@@ -120,8 +120,7 @@ handles the event ([cross-process-delivery.md](cross-process-delivery.md) §4;
 new event: one that failed and stays quiet; one that got an event just before a
 crash, a purge or the end of a stream above all, since nothing comes
 after either ([bus-interface.md](bus-interface.md) §7); a receiver added over
-history; a projection held in memory, which its host asks for at each start
-(bus-interface.md §17; decision 14.201). It is not a second normal path, and
+history. It is not a second normal path, and
 it runs only when asked, never on its own.
 
 CatchUp names the receiver and a scope: one stream (`stream`, a cover of an

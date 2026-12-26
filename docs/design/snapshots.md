@@ -19,10 +19,8 @@ for its streams, and every load folds its stream from the first event.
 
 An aggregate's snapshots are a framework
 optimisation, never business data (a reactor's kept state is the one
-copy of it, §6). How often
-they are taken and how many are kept is framework/storage policy,
-configured per aggregate;
-the default keeps the newest snapshot only. Business milestones are
+copy of it, §6). One is kept, the newest (STORE-KEEP-005); how often one is
+taken is configured per aggregate. Business milestones are
 domain events, never retained snapshots.
 
 ## 2. Where snapshots come from
@@ -32,7 +30,7 @@ the post-command state on EVERY answer
 (io.angzarr.component.v1.Accepted.state); business code never decides when. For
 one that declares none it returns no state, and the coordinator writes no
 snapshot. The
-coordinator persists it per the component's storage policy (default: keep the newest only), setting sequence (the last event folded in) and
+coordinator persists it in place of the one before, setting sequence (the last event folded in) and
 rules_version (the response's, in full, stamped by the coordinator, never
 by business code), and offers the stored bytes, unchanged, with the next
 delivery to that stream, subject to the validity checks (§3).

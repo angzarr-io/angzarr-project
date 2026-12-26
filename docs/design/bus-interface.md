@@ -20,20 +20,15 @@ so the in-process bus over the event store and the distributed bus stand in
 for each other: an application written against the trait runs on either, and
 its host picks which, and what wraps it, by composition (§8).
 
-What this document fixes, for every implementation: the two handler kinds
+What this document fixes, for every implementation: the handler kinds
 (§1), the subscription (§2) and what it reports (§2.3), positions (§3), delivery
 (§4), the taking of a handler's outputs (§5), failures (§6), purged streams
 (§7), and what a host attaches and wraps (§8).
 
-## 1. Two handler kinds
+## 1. The handler kinds
 
 - **A projector subscription** serves a sink. Its answer is "handled" or
-  a failure, nothing else: the bus routes nothing. Its instances may have
-  side effects, recording through a runtime (angzarr-embedded's
-  `Kernel::handle`) among them, each with its own identity: a runner that
-  records one fact per run of a work item, each fact's external id
-  derived from its cause, so a redelivery records nothing twice. The bus
-  neither sees nor routes what a sink records.
+  a failure, nothing else: it sends nothing, so the bus routes nothing.
 - **A policy subscription** serves a policy (`PolicyService`: React, and
   HandleRefusal for its refused commands). Its answer is outputs, commands or
   facts addressed to target streams, and the bus routes them: it addresses,
@@ -43,10 +38,12 @@ What this document fixes, for every implementation: the two handler kinds
   `ids::policy_command_id`, the one copy), the policy coordinator distributed,
   sending through the destination's `Handle` or `Record`
   (docs/design/distributed-transport.md §2).
+- **A reactor** is subscribed as a policy is, and its outputs are taken the
+  same way. Before each effect its verdict is asked
+  ([reactors.md](reactors.md) §3).
 
-Policies move work across aggregates; anything that does work and reports
-what it found is a projector that records facts. A policy is never a
-worker pool.
+Policies move work across aggregates; what does work outside and reports what it
+found is a reactor. A policy is never a worker pool.
 
 The handler types are the implementation's (the trait's associated types
 `Projector` and `Policy`): angzarr core cannot name angzarr-router's
@@ -112,8 +109,8 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   handled one at a time, in order, for projectors and policies alike.
   Subscriptions scale by streams, not by events of one stream; work items that
   should run side by side are streams of their own (§12 says why).
-- **Positions** are kept where the subscription says (§17): the hub's
-  store by default, memory for an ephemeral projector.
+- **Positions** are always saved, in the coordinator's own store (§3;
+  HANDLER-ENTRY-002).
 - **Acknowledgement** is the handler's answer: the bus records the
   position only after it (projectors.md §4: "never mark as done until
   business logic responds with an affirmative").
@@ -286,7 +283,11 @@ after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. What
 waits stays with the bus (§2), and goes on when it is back.
 
-**A predecessor the authoritative store lacks is a loss**, not a delay
+**What only some events need is away**: the coordinator that keeps them, or the
+upcaster, for an event in an old form. Only those events wait, with what follows
+them in their streams, and no dead letter is written (BUS-AWAY-001).
+
+**A predecessor the authoritative store lacks is damage**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
 is the miss.
 
@@ -683,17 +684,35 @@ its answer depends on which (§16.8):
                   while it was away is delivered when it returns.
 ```
 
+Not built now: events over a broker, NATS included, and a handler in another
+process. Commands and facts to an aggregate in another process are
+[distributed-transport.md](distributed-transport.md) §4's.
+
 So there are two configurations of a runtime: in process, and over a
 broker. There is no other path for a component in another process: a
 remote one is a component attached over gRPC or over NATS (§16.10), its
 commands and facts sent to the coordinators that own their aggregates.
+
+**The host's time.** One `Time`, handed in when the runtime is built and never
+defaulted, gives three things: what time it is, which follows the computer's
+clock, also when that is set or the computer slept; a second reading that never
+jumps, for how long something took; and a wait. What is recorded reads the first,
+and whatever measures how long something took, such as the wedge bound of
+[health.md](health.md) §4, reads the second. Nothing of angzarr's reads another clock.
+
+**How long a call may take.** Business logic is given up after 30 seconds unless
+the host sets another limit, for the application or for one component, or
+switches it off. A coordinator elsewhere is given up after 30 seconds unless the
+host sets another for it. Either is a failure that may pass (PLATFORM-FAIL-001).
+The scenarios are C-2306 to C-2308.
 
 **A NATS consumer's life** is the host's (decision 14.198): it names the
 consumer (the component and its instance), removes it when it will not return,
 and the broker removes one that has been idle for the time the host set.
 Messages are kept by limits of age and size, never until every consumer has
 them, because one consumer that never returned would fill the stream and stop
-its publisher for everyone. There is no redelivery limit, and the number of
+its publisher for everyone. How often it brings one event again is its own limit, which the
+host sets; what follows past it is the broker's matter (§2). The number of
 messages outstanding is a plain window, 1,000 by default. Older gaps are
 filled from the store, as any (§16.4). Two instances under one name would each
 be handed part of a stream: one at a time is the host's to ensure.
@@ -864,9 +883,6 @@ What we do differently, and why:
 
 ## 12. Divergences of angzarr-embedded from the distributed design
 
-(Ephemeral subscriptions, §17, are not a divergence: the same trait, the
-same semantics, and a broker mapping for each, on both.)
-
 The rule: angzarr-embedded and the distributed system diverge only where
 they must, so an application prototyped on angzarr-embedded moves to the
 distributed system unchanged. The distributed design (§9,
@@ -896,8 +912,7 @@ instances).
 rebuild, a store to append to and purge, and adapters from the suite's
 scripted sink and policy to the implementation's handler types; each
 check is a `pub async fn` over a harness, `bus_contract!` stamps a test
-per check. The checks below are the bus's own; the positions' and the
-ephemeral subscription's are §17's. The checks:
+per check. The checks:
 
 - a crash hands again exactly what the stored position does not cover,
   skipping nothing;
@@ -1048,7 +1063,7 @@ What the bus does above a transport is the same for every one:
 | done | commit the partition's offset up to the lowest one unanswered | `basic.ack` | `ack` | `DeleteMessage` |
 | again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, or a delay exchange | `nak` with the delay | `ChangeMessageVisibility` |
 | the window | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | `MaxAckPending`, 1,000 by default | the receive batch |
-| a delivery limit | none | none set | none set (`MaxDeliver` unlimited) | above any count an outage can reach |
+| the broker's own limit, set by the host (§2) | none | the queue's delivery limit | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
 
 - **"Again later"** (§2). The transport carries the event again no earlier than the delay asked
   (a broker that counts in whole seconds rounds up), and order is not kept
@@ -1093,10 +1108,11 @@ dead letter.
 A predecessor the store does not return (fewer events than asked, or one
 missing in the range) is a miss, not a
 delay: per-stream sequences are dense, assigned under the store's
-optimistic append, so what is missing was lost. The turn ends at it with a
-dead letter at once (`predecessor-missing`), as for a bug (BUS-STUCK-002)
-`[proposed]`. A store may be restored: then the stream's next event, or a
-catch-up, brings the handler up to date.
+optimistic append, so what is missing was lost. That is damage to the store, and
+no failure of the handler (STORE-FAIL-002): the turn ends, an alert says that a
+repair is needed, no dead letter is written, and the position stays. Once the
+store is repaired, the stream's next event, or a catch-up, brings the handler up
+to date.
 
 A read that FAILS (`UNAVAILABLE`, a dropped connection) is no miss: the store is
 away (§2.2).
@@ -1170,9 +1186,7 @@ that carried it, without duplicates.
    What a stop or a crash left behind waits for its stream's next event, or for an
    operator who has it caught up ([readiness-admin.md](readiness-admin.md) §5). Not a saved list of
    recent changes, because that is a second record of what the store already
-   holds, written on every commit to serve a crash. The one exception is a
-   projection held in memory, which its host may ask to have built from the
-   beginning at a start (§17).
+   holds, written on every commit to serve a crash.
 
 ### 16.7 The hub's stores, by role, local or remote
 
@@ -1196,7 +1210,7 @@ The remote reads' statuses:
 | `GetEvents` answer | Means | The hub |
 |---|---|---|
 | `OK`, every sequence asked | recovered | handed in order |
-| `OK`, fewer than asked, or a sequence absent inside the range | a miss at the first absent sequence | a dead letter (§15.5) |
+| `OK`, fewer than asked, or a sequence absent inside the range | a miss at the first absent sequence | an alert, no dead letter (§15.5) |
 | `NOT_FOUND` (a stream that does not exist) | a definite miss | as above |
 | `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, a dropped stream or connection | not known: the source is away | tried again (§2.2); never counted as a miss, never a skip |
 | `INVALID_ARGUMENT`, `PERMISSION_DENIED`, any other | the deployment's or the client's bug | a dead letter at once |
@@ -1258,8 +1272,9 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 - **An event the other coordinator cannot upcast** arrives as a book with the
   stream's cover and `next_sequence` and no pages (decision 14.202). The hub
   takes it as word of an event: it reads the stream from its position to there,
-  that read fails, and that one stream has its dead letter (§16.7). The connection
-  and every other stream go on.
+  and that read fails. If the upcaster is away, that one stream waits (§2.2); if
+  the upcaster failed, it has its dead letter (§16.7). The connection and every
+  other stream go on.
 - **A handler whose host gives it no stream** from the coordinator that
   holds its source is refused at registration, ANGZARR_REASON_REMOTE_SOURCE
   ([reason-keys.md](reason-keys.md) §9.5).
@@ -1280,106 +1295,6 @@ and stops at a miss. Spec; its proto is Backlog.
 Nothing puts a stream's stored events on the bus again. A handler that missed
 some is brought up to date by CatchUp ([readiness-admin.md](readiness-admin.md)
 §5), and by itself at the stream's next event.
-
-## 17. Positions are a subscription's choice: durable, or ephemeral
-
-A subscription's **position** (the record of what its handler has handled:
-one position per stream, every sequence below it handled; the receipt the bus
-keeps for each handled event) lives where the subscription says. The hub
-asks a tracker for three things: a stream's position on its first delivery
-(`load`), the position after a handler answers (`record`), and whether the
-position can be committed in the same write as a policy's outputs
-(`atomic_with_outputs`).
-
-```rust
-pub trait Positions: MaybeSend + MaybeSync {
-    fn atomic_with_outputs(&self) -> bool;  // a policy may be served only if true
-    fn resumes(&self) -> bool;              // outlives the serve, in the store the transport reads
-    fn begin(&self) {}                      // a serve begins: a tracker that does not outlive it empties
-    fn load<'a>(&'a self, name: &'a str, stream: &'a Cover) -> BoxFuture<'a, Result<u64, StoreError>>;
-    fn record<'a>(&'a self, name: &'a str, stream: &'a Cover, position: u64) -> BoxFuture<'a, Result<(), StoreError>>;
-}
-
-impl<P> Subscription<P, Q> {
-    pub fn positions(self, tracker: Arc<dyn Positions>) -> Self;  // its own tracker
-    pub fn ephemeral(self) -> Self;                               // MemoryPositions
-}
-```
-
-- **Chosen per subscription, at run time.** A subscription with no tracker
-  of its own uses the hub's store (`DurablePositions`, the store's
-  `PositionStore`/`Processed`: today's behaviour); `Subscription::ephemeral()`
-  gives it `MemoryPositions`. One `Bus` serves both side by side.
-- **Dispatch: a trait object** (`Arc<dyn Positions>`), not a type parameter
-  of the hub (which would fix one kind for the whole bus) and not an enum
-  of known kinds (which would need the hub changed for each new one). Its
-  futures are boxed: one allocation per first delivery of a stream and per
-  handled event. A coordinator-
-  held durable tracker, a remote one, or a broker's committed offsets
-  implement the trait and change nothing in the hub.
-- **Durable** (`DurablePositions`): position records in the coordinator's own store, under
-  the subscription's name, outliving the process; `resumes` and
-  `atomic_with_outputs` are true. The coordinator's `Processed` is the same
-  record (decision 14.68): its tracker is `DurablePositions` over the
-  coordinator's store.
-- **Ephemeral** (`MemoryPositions`): in the process, empty at the start of
-  every serve. Nothing is written to any store (no `Write::positions`, no row
-  under the name), and the transport is told not to resume (`Opening::resume`
-  false). A stream is handed from sequence 0 when an event of it is first
-  heard of, even if rows exist under the name; as at any start, no stream is
-  listed or looked for (§16.4, item 8). Everything else is a durable
-  projector's: one position per stream, the fill, dedup, credit, tries and
-  dead letters.
-- **Built from the beginning when its host asks** (decision 14.201). A
-  projection held in memory is empty when its process starts, so its host may
-  have it catch up every stream it reads before it is used: a catch-up of what
-  is behind ([readiness-admin.md](readiness-admin.md) §5), which for a
-  projector with no positions is everything. Without it, a stream with no new
-  event is missing from the view. It is the one exception to a start that
-  looks for nothing (§16.4, item 8), and it is a subscription like any other:
-  nothing beside the bus feeds an in-memory view.
-- **Projectors only.** A policy's position must commit atomically with what
-  its step saves (§5), which a position in memory cannot: `subscribe` refuses a
-  policy whose tracker is not `atomic_with_outputs`
-  (`Dispatch::non_atomic_policy`), and the runtime is not started with it.
-- **Delivery is at least once, and each stream's whole history again after a
-  restart**, so an ephemeral projector's handler must be idempotent. Its use:
-  a read model rebuilt in memory by every process (ctxloom's `PendingModel`),
-  which a shared durable name would starve (a second process marks an event
-  handled before the first sees it) and a per-process durable name would
-  litter (`PositionStore` has no delete).
-- **From a stream's start, not its head.** An ephemeral subscription is handed
-  each stream from sequence 0, which is what a rebuilt read model needs;
-  starting at the head (only what is committed from now on) is a different
-  subscription (Kafka `auto.offset.reset=latest`, JetStream `DeliverNew`),
-  recommended only for a handler that wants no history, and not built here.
-
-**Distributed parity.** The semantics are a broker's own, so this is not an
-embedded-only feature:
-
-| Broker | An ephemeral subscription is |
-|---|---|
-| Kafka | a consumer with no committed offsets (`enable.auto.commit=false`, `auto.offset.reset=earliest`), a group id per instance; the hub's position is the only position |
-| NATS JetStream | an ephemeral consumer (no durable name), `DeliverAll`, removed by the server when its subscriber goes |
-| AMQP | an exclusive auto-delete queue, declared per serve, replaying from the store (the hub's recovery fills it from the start) |
-| the coordinator | `MemoryPositions` in the coordinator, a projector subscribed ephemeral |
-
-A transport whose broker holds the cursor (Kafka offsets, a JetStream
-durable) reads it only when the tracker `resumes`; an ephemeral
-subscription's `Opening::resume` is false, so it starts at the beginning
-whatever the broker holds.
-
-**Conformance.** `contract::positions` (`positions_contract!`) holds any
-tracker to: a stream starts at 0 and holds what is recorded; positions are per
-subscription and per stream; 0 forgets; a restart resumes where `resumes`
-says and starts over where it does not; `begin` empties a tracker that does
-not outlive the serve; only a tracker in the store is atomic with outputs.
-The bus suite adds, for an ephemeral projector: it starts at 0 each serve
-and stores no row (and a new bus is handed the history again), an ephemeral
-policy is refused, out-of-order deliveries are recovered, failures leave
-dead letters as a durable one's, and one bus serves a durable and an
-ephemeral projector side by side. The existing checks run unchanged against
-the durable path.
 
 ## Backlog (distributed)
 

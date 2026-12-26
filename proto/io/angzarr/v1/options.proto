@@ -77,8 +77,8 @@ message CommandOptions {
   ConflictMode conflict = 1;
 }
 
-// How the coordinator judges a command whose expected sequence is not the
-// head, a client's or an event handler's alike (decision 14.122). docs/design/pipeline.md §5.
+// How the coordinator judges a client's command whose expected sequence is not
+// the head (decision 14.122); an event handler's command states none. docs/design/pipeline.md §5.
 enum ConflictMode {
   // STRICT: anything but the head is ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH.
   CONFLICT_MODE_UNSPECIFIED = 0;

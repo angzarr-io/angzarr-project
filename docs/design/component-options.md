@@ -102,8 +102,9 @@ declares beside its words.
 ```
 
 A reactor that is `idempotent` has no verdict function, and its coordinator
-answers DELIVER in its place. Any other must have one, called before every
-effect.
+answers DELIVER in its place. Any other must have one for each event that it
+follows, and one for a refusal, called before the effect. For a delete and an end
+it is optional ([reactors.md](reactors.md) §3).
 
 **Keeps.** An aggregate's names the message that its events fold into, and that
 it is snapshotted as; one without it declares no state, and is never snapshotted
@@ -259,15 +260,15 @@ A policy, a reactor or an ingester names in `Sends` the messages that it may sen
 
 An ingester names facts only.
 
-A generated reaction answers a list of a choice of exactly these types, and so
-does the refusal callback: another output does not compile. A delete names its
+A generated reaction answers a list of a choice of exactly these types: another
+output does not compile. What the refusal callback answers is §12's. A delete names its
 stream by an aggregate and a root of it. A handler that was not generated and
 answers another output is refused at run time, `ANGZARR_REASON_UNDECLARED_OUTPUT`.
 
-The generator draws the graph of what is sent and followed, and WARNS of each
-cycle, naming it; a game loop is a legitimate one. Nothing looks for cycles at
-run time: a runaway shows as the causation depth
-([identity-and-streams.md](identity-and-streams.md) §6.3).
+Nothing looks for cycles at run time: a runaway shows as the causation depth
+([identity-and-streams.md](identity-and-streams.md) §6.3). Not built yet: the
+generator draws the graph of what is sent and followed, and warns of each cycle,
+naming it; a game loop is a legitimate one.
 
 ## 11. Refusals: the refusing side
 
@@ -371,7 +372,7 @@ the rest, each under a reason key ([reason-keys.md](reason-keys.md) §13; decisi
     in a generation of policies alone, a source that no     INPUT_AGGREGATE_ABSENT
       aggregate of the set owns
     a handler routed as the other kind (§7)                 HANDLER_KIND_MISMATCH
-  The generator warns of
+  Not built yet: the generator warns of
     a handler that follows an event whose aggregate is generated elsewhere (§4)
     a cycle in the graph of what is sent and followed (§10)
     a command with no Refuses (§6)

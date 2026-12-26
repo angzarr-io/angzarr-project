@@ -1,6 +1,6 @@
 # Health: liveness, readiness and the runtime's conditions
 
-**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; no BEHIND, decision 14.166; a start that goes on with the streams left waiting, decision 14.199; the oversized write, decision 14.200). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
+**Status:** normative (decision 14.164, the owner's ruling, 2026-12-15; no BEHIND, decision 14.166; a start that lists no stream, decision 14.199; the oversized write, decision 14.200). The statuses are `grpc.health.v1.Health`'s; the runtime's conditions are core's `RuntimeReadiness` (`io/angzarr/v1/types.proto`, the readiness region), answered by `ReadinessAdminService` ([readiness-admin.md](readiness-admin.md) §4); the two service names are `ChildProtocol.liveness_service` and `readiness_service` (`proto/io/angzarr/transport/embedded/v1/child_protocol.proto`). Scenarios: `features/coordinator-contract/runtime_health.feature` and `parity/host/supervision.feature`.
 
 What a runtime (an angzarr-embedded application, a distributed
 coordinator, a child) tells whoever probes it: whether to restart it,
@@ -124,8 +124,7 @@ no catch-up and no resume: a start lists no stream and goes on with none
   NOT_SERVING is still an outage for its callers; it avoids only the
   restart loop.
 
-**Bind early, bound what comes first; a start goes on only with what a stop
-left.** A runtime binds and registers its names as early as its host lets it,
+**Bind early, bound what comes first.** A runtime binds and registers its names as early as its host lets it,
 before its start, which then runs with readiness NOT_SERVING and liveness
 SERVING. Whatever a host does before it binds (the store's open, its migration
 check, its lock) is each bound by a deadline of the host's, so it fails rather
@@ -141,8 +140,8 @@ condition, and not what a startup probe waits for.
 **Shutdown.** Readiness goes NOT_SERVING first (`RUNTIME_CONDITION_STOPPING`),
 and `""` with it, before the runtime refuses a call, so gRPC clients and proxies
 that watch health stop routing to it; then what is in flight and queued finishes
-within the time the host gives, and what is left is saved by name and the host
-warned of it (bus-interface.md §2.1). Liveness stays SERVING through the drain
+within the time the host gives. Nothing is saved of what is left: it waits for its
+stream's next event, or for an operator to ask (bus-interface.md §2.1). Liveness stays SERVING through the drain
 (a supervisor ignores it during a stop it started, §8) and goes NOT_SERVING as
 the server stops. Kubernetes already counts a terminating pod's endpoints not
 ready ("Terminating endpoints always have their `ready` status as `false`", [Pod
@@ -356,7 +355,7 @@ Meanwhile:
 - every handler the serve served reports DISCONNECTED
   (bus-interface.md §2.3; C-1523): what it is owed
   waits in the transport or the store, and the rejoined serve goes on with the
-  streams noted in memory; any other stream is caught up when an event
+  events that the bus still holds; any other stream is caught up when an event
   of it arrives (bus-interface.md §2.1 and §16.4);
 - the runtime's readiness is unchanged: commands, queries and every
   other serve go on, and the broker coming back, not a drain or a

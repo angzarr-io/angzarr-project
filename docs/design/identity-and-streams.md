@@ -73,8 +73,8 @@ aggregate and that field ([component-options.md](component-options.md)
 §15). Example:
 
 ```text
-  compute_root("player", "alice@example.com")
-    = cfe936c0-2912-5ca9-96e6-f37c0b441759
+  compute_root("inventory", "SKU-42")
+    = 370bee4f-60c8-57cc-b2fa-316ae8135346
 ```
 
 ### 3.2 Reaction ids
@@ -157,6 +157,11 @@ is unset gets the same value as its correlation (as a client command's
 absent correlation is its command id; §6.2). Example: external_id
 "pi_1234" = 917f26ae-ea2e-58af-86de-77013a69617e.
 
+An external fact without an external_id takes its fact_id from the parts that its
+type marks ([component-options.md](component-options.md) §15): a UUIDv5 whose name
+is made of the stream, the fact's type and the marked fields. Not built yet, and
+the name's exact encoding is not settled.
+
 A produced fact takes the reaction id (§3.2), not this derivation, so a
 type its destination turns from a command into a fact keeps its id
 (decision 14.69).
@@ -213,14 +218,9 @@ Every identifier the framework mints is a UUIDv7 (RFC 9562):
 time-ordered, so minted ids sort by creation time and index well, with 74
 random bits. This holds in angzarr (coordinator and client libraries) and
 in angzarr-embedded alike. On the wire a minted id is a UUID message (16
-bytes). Today the framework mints:
-
-- CommandPage.command_id of a client's command that arrives without one;
-- correlation, only indirectly: an absent correlation on a client's
-  command is its command id verbatim (§6.2), which may be a minted one;
-- ids the client library mints on its caller's behalf (a new aggregate root,
-  and the command_id of each command, when it is built, unless the caller set
-  one); these count as client-supplied.
+bytes). It mints no id of a message: a client's command brings its caller's
+(§6.1), and every other is derived (§3). What the client library mints on its
+caller's behalf, a new aggregate root, counts as client-supplied.
 
 Client-supplied identifiers are never inspected beyond their shape: a
 command_id, correlation_id or root is any 16 bytes (§2); an external_id
@@ -359,11 +359,10 @@ One per input, a UUID, assigned before deduplication:
 
 ```text
   client command  the caller's CommandPage.command_id (any UUID version,
-                  reused verbatim on every retry of that command). The
-                  client library mints one when the command is built, so
-                  sending the same command again is safe, gRPC's retry
-                  included. For a command that arrives with none the
-                  coordinator mints one (§4). A caller that sends
+                  reused verbatim on every retry of that command, so
+                  sending it again is safe, gRPC's retry included). A
+                  command that arrives with none is refused as
+                  malformed, INVALID_ARGUMENT. A caller that sends
                   several commands uses one command id per command and
                   may group them by a shared correlation_id it sets
                   itself.
@@ -376,19 +375,20 @@ One per input, a UUID, assigned before deduplication:
                   id for the cause, §3.3. Stamped by the
                   handler's coordinator, never by the handler.
   external fact   derived, UUIDv5(ANGZARR_FACT_CORRELATION_NAMESPACE,
-                  FactOrigin.external_id) (§3.3).
+                  FactOrigin.external_id), or from the parts that its
+                  type marks (§3.3).
 ```
 
 A sender may set a derived id only to its derivation (an SDK may compute
 it); any other value is malformed. Every event the input produces records
-it in its causation. Unset on a client's command means "mint one".
+it in its causation.
 
 ### 6.2 correlation_id
 
 The workflow. The caller's when supplied (verbatim; a UUID of any
 version). When absent, the coordinator sets it, before business code: a
-client's command's correlation is its command_id (client or minted), so
-every retry of a client-keyed command lands in one correlation; an
+client's command's correlation is its command_id, so
+every retry of a command lands in one correlation; an
 external fact's is its derived fact_id. A produced input's is its cause's
 correlation, stamped by the coordinator: an event handler's answer has no
 correlation to set. An output a refusal callback answers takes its
@@ -419,8 +419,7 @@ and fact the handler sends (decision 14.119):
 ```
 
 The coordinator measures depth as a metric, which is how a runaway chain
-shows; cycles are found by the generator from the components' sends and
-subscriptions. Provenance carries no data hash, and there is no run-time
+shows ([component-options.md](component-options.md) §10). Provenance carries no data hash, and there is no run-time
 repeat detection.
 
 Produced is accepted from any caller of Handle or Record: who may claim it
@@ -436,7 +435,8 @@ happened outside the system (a webhook, an integration), kept for audit
 and copied onto every event the fact produces (FactCause).
 
 Its external_id is the external system's id for the fact (e.g. "pi_1234"
-from Stripe). It is required: an empty one is INVALID_ARGUMENT. It is a
+from Stripe). It may be empty only if the fact's type marks the parts of its id
+and at least one of them holds something; else the fact is INVALID_ARGUMENT. It is a
 string, not a UUID: it is the external system's id, in that system's
 format. The fact's fact_id is derived from it (§3.3), so redeliveries of
 one external_id to one stream are deduplicated; a redelivery with a
@@ -450,8 +450,9 @@ audit only, not part of the derivation.
 ### 6.5 Validation of identity
 
 Refused before deduplication (the full list is [pipeline.md](pipeline.md)
-§3): a page with no provenance arm; an external fact with an empty
-external_id; a set id that is not its derivation (a produced input's, an
+§3): a page with no provenance arm; a client's command with no command_id; an
+external fact with neither an external_id nor a marked part that holds
+something; a set id that is not its derivation (a produced input's, an
 external fact's).
 
 A caller's malformed input is answered INVALID_ARGUMENT; an event
@@ -531,7 +532,7 @@ Accepted costs (decision 12.2):
   decision produces, possibly none).
 - An id reused for a DIFFERENT input goes undetected: it is answered
   DUPLICATE with the first input's events. Payloads are not
-  fingerprinted. A client must mint a new id for every new command. The
+  fingerprinted. A client must give every new command a new id. The
   same holds for a handler re-run whose new code answers other content in the
   same type to the same stream (§7.4).
 - Deduplication lasts as long as the stream's history: an id that applied
@@ -588,7 +589,8 @@ Every later input but a purge is refused FAILED_PRECONDITION
 `ANGZARR_REASON_STREAM_ENDED` (arg `stream`), checked when it is loaded, before
 business code. A client is answered it; for an event handler's command an alert is
 raised that names it and the stream, and an event handler's fact so answered is
-logged, a ruled exception to facts not being dropped. Either way the sender goes on
+logged, a ruled exception to facts not being dropped; for a compensation an alert is
+raised too ([policies.md](policies.md) §4). Either way the sender goes on
 ([command-handling.md](command-handling.md) §3). Whether a stream has ended is
 asked of the store, never told from the pages loaded: a snapshot may cover the
 end.

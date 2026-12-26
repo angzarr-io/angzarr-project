@@ -20,8 +20,8 @@ service PolicyService {
   // docs/design/policies.md §1 and §6.
   rpc React(ReactRequest) returns (ReactResponse);
 
-  // Handle one refusal of the policy's command: outputs to any aggregate its
-  // sends lists, a compensation back to the source among them.
+  // Handle one refusal of the policy's command: one fact for the stream whose
+  // event caused the command, or none.
   // docs/design/policies.md §3.
   rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
@@ -74,9 +74,8 @@ message Output {
     google.protobuf.Any fact = 3;
   }
   // The handed event that caused it, by its sequence in the handed book's
-  // stream: what its produced provenance names, and, for React's outputs, what
-  // its derived id names (a HandleRefusal output's id derives from the refused
-  // command: docs/design/identity-and-streams.md §3.3). Required, and a page of
+  // stream: what its produced provenance names, and what its derived id
+  // names (docs/design/identity-and-streams.md §3.2). Required, and a page of
   // the handed book: anything else is the handler's error.
   io.angzarr.v1.Sequence cause = 4;
 }

@@ -50,6 +50,10 @@ the same time (SCHED-SET-004).
 cancelled already) is accepted and records nothing. A cancel that names no alarm
 is its sender's error (SCHED-CANCEL-004).
 
+So is an `ArmAlarm` without an instant or a name, or whose target names no
+stream: a permanent failure, so nothing is set, and the event that led to it leaves
+a dead letter, with an alert (C-2309).
+
 ## 5. Firing
 
 **The list.** A projector of the scheduler's keeps the alarms that are set, in

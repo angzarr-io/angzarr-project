@@ -28,8 +28,8 @@ Beside the other event handlers ([event-receivers.md](event-receivers.md)):
                    facts
 ```
 
-Aggregates, policies and projectors may not do I/O (an aggregate may
-read an outside system, never write it); a reactor may. "Event handler"
+Aggregates and policies do no I/O; a projector writes its projection and nothing
+else; a reactor may do any. "Event handler"
 is the umbrella term for every kind events wake; "reactor" names this
 kind alone.
 
@@ -84,7 +84,8 @@ takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
 Delivery is at least once. The coordinator writes nothing before the effect:
 no "started" mark, no claim. The bus takes the outputs after the effect, and
 then comes the step's one write (event-receivers.md §2, step 7): the position
-past the trigger, the kept state, and a delete that the answer asked for. A crash between the effect and that write
+past the trigger and the kept state. A delete that the answer asked for was sent
+last of its outputs (§4). A crash between the effect and that write
 hands the trigger again, and the verdict
 is asked again. A reactor's kept state is in that write too (§6), so the
 redelivery is handed the state as it was before the trigger. What the interrupted step delivered is answered DUPLICATE when the verdict or
@@ -134,6 +135,12 @@ answers one of two values:
 The verdict is no business decision: it says whether the effect is
 applied, nothing of whether what it found is to be accepted, which is the
 destination aggregate's.
+
+The author writes one verdict function for each event that the reactor follows,
+`<event>_verdict`, and one for a refusal, `refused_verdict`. Each answers
+`Deliver`, or `Skip` with the messages that are still owed. For a delete and an
+end it is optional: unwritten, the answer is `Deliver`. The cost, accepted: after a
+crash, what the reactor does on a delete or an end may be done twice.
 
 There is no third value. "Cannot tell" is the author's choice: DELIVER
 when the effect tolerates running again (an idempotency key passed to
@@ -216,8 +223,7 @@ root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
 14.184): a reactor reports what happened outside, and the stream that asked is
 the usual one to report to (a run's stop requested, then its exit). So every
 output, React's and a SKIP verdict's, a command or a fact, may name it, as a policy's may. Nothing refuses a reactor's self-loop at
-run time: the generator warns on a cycle of sends and subscriptions
-([component-options.md](component-options.md) §10), and the causation depth
+run time ([component-options.md](component-options.md) §10); the causation depth
 metric shows a runaway (decision 14.126). A reactor should not subscribe to
 the types it reports to the same stream.
 

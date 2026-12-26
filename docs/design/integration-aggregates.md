@@ -84,7 +84,8 @@ took part in. So give the aggregate a root that comes from the source stream
 (§2) if it must hear of these.
 
 A stream of the integration aggregate can itself end or be deleted. A fact
-that arrives later is logged, and a command raises an alert
+that arrives later is logged, a compensation raises an alert too, and a command
+raises an alert
 ([command-handling.md](command-handling.md) §3).
 
 **News may come once its work is over.** A copy of a command that was delayed on
