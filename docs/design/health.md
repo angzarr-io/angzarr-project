@@ -179,7 +179,7 @@ from the last two columns. A store on a server that is away is UNWRITABLE as a
 full one is.
 
 (Each is `RUNTIME_CONDITION_` and its name.) `STORE_DAMAGED` is alerted
-when it is set and clears only when the store is repaired, or restored,
+at each call that meets the damage, and clears only when the store is repaired, or restored,
 which needs a restart if the file was replaced; every other condition clears by itself, as
 the table says. A condition never fails a call by itself: a call that
 comes while one holds is attempted, and its own failure is its answer.
