@@ -96,15 +96,15 @@ Feature: Component declarations - lint warnings and errors
     # What joins several aggregates is an aggregate of its own, fed with facts.
     Given an aggregate component "OrderAggregate" owning aggregate "order" that emits "order.OrderPlaced"
     And an aggregate component "PaymentAggregate" owning aggregate "payment" that emits "payment.PaymentCaptured"
-    And <kind> "Fulfillment" that follows "order.OrderPlaced" and "payment.PaymentCaptured"
+    And <handler> that follows "order.OrderPlaced" and "payment.PaymentCaptured"
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_TWO_INPUT_AGGREGATES naming "Fulfillment" and both aggregates "order" and "payment"
     And lint exits with a non-zero status
 
     Examples:
-      | kind      |
-      | a policy  |
-      | a reactor |
+      | handler                   |
+      | the policy "Fulfillment"  |
+      | the reactor "Fulfillment" |
 
   @C-0879
   Scenario: A policy that follows an event which nothing emits fails generation
@@ -205,15 +205,16 @@ Feature: Component declarations - lint warnings and errors
   Scenario Outline: An event handler that follows no event fails generation
     # Its sources are derived from the events it names (decision 14.78), so
     # one naming none would react to nothing.
-    Given <kind> "Idle" that follows no event
+    Given <handler> that follows no event
     When the protos are linted
     Then lint reports an error with reason ANGZARR_REASON_EVENT_HANDLER_NO_EVENT naming "Idle"
     And lint exits with a non-zero status
 
     Examples:
-      | kind                                             |
-      | a policy                                         |
-      | a projector                                      |
+      | handler              |
+      | the policy "Idle"    |
+      | the projector "Idle" |
+      | the reactor "Idle"   |
 
   @C-1049
   Scenario Outline: A commuting event that is not one of its aggregate's own events fails generation
@@ -425,7 +426,7 @@ Feature: Component declarations - lint warnings and errors
     And "inventory.ReserveStock" refuses with "inventory.OutOfStock" and "inventory.SkuUnknown"
     And "inventory.ReleaseStock" refuses with "inventory.StockNotHeld"
     And an aggregate component "OrderAggregate" owning aggregate "order" with fact "order.RecordStockUnavailable"
-    And a <kind> "OrderToInventory" that follows "order.OrderPlaced"
+    And <handler> that follows "order.OrderPlaced"
     And its sends lists <sends>
     When the handler interfaces are generated
     Then "OrderToInventory" must implement one refusal callback taking the refused command and what came back
@@ -434,10 +435,10 @@ Feature: Component declarations - lint warnings and errors
     And the callback answers <compensation>, or a Bug, and cannot decline
 
     Examples:
-      | kind    | sends                                                         | choice                                            | compensation                                 |
-      | policy  | "inventory.ReserveStock" only                                 | "inventory.OutOfStock" and "inventory.SkuUnknown" | nothing                                      |
-      | reactor | "inventory.ReserveStock" only                                 | "inventory.OutOfStock" and "inventory.SkuUnknown" | nothing                                      |
-      | policy  | "inventory.ReserveStock" and "order.RecordStockUnavailable"   | "inventory.OutOfStock" and "inventory.SkuUnknown" | one "order.RecordStockUnavailable" or nothing |
+      | handler                        | sends                                                       | choice                                            | compensation                                  |
+      | the policy "OrderToInventory"  | "inventory.ReserveStock" only                               | "inventory.OutOfStock" and "inventory.SkuUnknown" | nothing                                       |
+      | the reactor "OrderToInventory" | "inventory.ReserveStock" only                               | "inventory.OutOfStock" and "inventory.SkuUnknown" | nothing                                       |
+      | the policy "OrderToInventory"  | "inventory.ReserveStock" and "order.RecordStockUnavailable" | "inventory.OutOfStock" and "inventory.SkuUnknown" | one "order.RecordStockUnavailable" or nothing |
 
   @C-0861
   Scenario Outline: A handler whose commands cannot be refused has no refusal callback
@@ -445,15 +446,15 @@ Feature: Component declarations - lint warnings and errors
     Given an aggregate component "InventoryAggregate" owning aggregate "inventory" with command "inventory.ReserveStock"
     And "inventory.ReserveStock" declares no refuses
     And an aggregate component "OrderAggregate" owning aggregate "order" that takes no fact
-    And a <kind> "OrderToInventory" that follows "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
+    And <handler> that follows "order.OrderPlaced" and whose sends lists "inventory.ReserveStock"
     When the protos are linted
     Then lint reports no error for "OrderToInventory"
     And "OrderToInventory" is generated without a refusal callback
 
     Examples:
-      | kind    |
-      | policy  |
-      | reactor |
+      | handler                        |
+      | the policy "OrderToInventory"  |
+      | the reactor "OrderToInventory" |
 
   @C-1044
   Scenario Outline: A generated reaction can return only what the handler sends
@@ -507,17 +508,17 @@ Feature: Component declarations - lint warnings and errors
   @parked
   @C-2143
   Scenario Outline: In a language that is not checked before it runs, a wrong answer is the component's error when it is given
-    Given a component written in Python, <component>
+    Given a component written in <language>, <component>
     When it is given <message>, and its business logic <answer>
     Then that is the component's error, a permanent failure, and names the component and what is wrong with the answer
     And nothing is recorded or sent for it
 
     Examples:
-      | component                                                                 | message                    | answer                                          |
-      | an aggregate "order", whose AddItem lists ItemAdded in its emits          | an AddItem command         | answers an OrderClosed event                    |
-      | an aggregate "order", whose AddItem lists ItemAdded in its emits          | an AddItem command         | ends without giving an answer                   |
-      | an aggregate "order", which takes the fact RecordItemDelivery             | a RecordItemDelivery fact  | answers with a refusal                          |
-      | a policy "OrderToInventory", whose sends lists "inventory.ReserveStock"   | an OrderPlaced event       | answers with an "inventory.ReleaseStock" command |
+      | language | component                                                               | message                   | answer                                           |
+      | Python   | an aggregate "order", whose AddItem lists ItemAdded in its emits        | an AddItem command        | answers an OrderClosed event                     |
+      | Python   | an aggregate "order", whose AddItem lists ItemAdded in its emits        | an AddItem command        | ends without giving an answer                    |
+      | Python   | an aggregate "order", which takes the fact RecordItemDelivery           | a RecordItemDelivery fact | answers with a refusal                           |
+      | Python   | a policy "OrderToInventory", whose sends lists "inventory.ReserveStock" | an OrderPlaced event      | answers with an "inventory.ReleaseStock" command |
 
   @GEN-ANSWER-002
   Rule: A component without a function for each message it is declared to take, for each event that it records, for a refusal of a command it sends, or, in a reactor not declared idempotent, for "is this already done?" does not build, or, in a language not checked before it runs, does not start
@@ -547,6 +548,8 @@ Feature: Component declarations - lint warnings and errors
       | an aggregate "order" whose AddItem lists ItemAdded in its emits                              | Python   | bringing its state up to date by ItemAdded | starts it |
       | a policy "OrderToInventory" whose sends lists the command ReserveStock, which can be refused | Python   | a refused command                          | starts it |
       | a reactor "ShipmentBooker" that is not declared idempotent                                   | Python   | whether its act was already done           | starts it |
+      | an aggregate "order" that takes the fact RecordItemDelivery                                  | Python   | RecordItemDelivery                         | starts it |
+      | a projector "OrderSummary" that names the event OrderPlaced                                  | Python   | OrderPlaced                                | starts it |
 
   @C-2142
   Scenario Outline: A component is not asked for a function that nothing would call
@@ -632,10 +635,11 @@ Feature: Component declarations - lint warnings and errors
     And nothing is recorded on any stream of "inventory"
 
     Examples:
-      | type               | sender                                              | refused                                                                                                                 |
-      | string             | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                      |
-      | io.angzarr.v1.UUID | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                      |
-      | string             | a policy "OrderToInventory", answering OrderPlaced, | that is the policy's error, under reason ANGZARR_REASON_ROOT_FIELD_EMPTY, and a dead letter holds the OrderPlaced event |
+      | type               | sender                                              | refused                                                                                                                  |
+      | string             | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                       |
+      | io.angzarr.v1.UUID | a caller of the generated client                    | the caller is refused INVALID_ARGUMENT with reason ANGZARR_REASON_ROOT_FIELD_EMPTY                                       |
+      | string             | a policy "OrderToInventory", answering OrderPlaced, | that is the policy's error, under reason ANGZARR_REASON_ROOT_FIELD_EMPTY, and a dead letter holds the OrderPlaced event  |
+      | string             | a reactor "ShipmentBooker", answering OrderPlaced,  | that is the reactor's error, under reason ANGZARR_REASON_ROOT_FIELD_EMPTY, and a dead letter holds the OrderPlaced event |
 
   @root_field
   @C-2146
@@ -651,13 +655,13 @@ Feature: Component declarations - lint warnings and errors
   @parked
   @C-2147
   Scenario Outline: In a language that is not checked before it runs, a root of another aggregate is refused when it is given
-    Given an aggregate "inventory" whose command ReleaseStock marks no root field, and <sender>, written in Python
+    Given an aggregate "inventory" whose command ReleaseStock marks no root field, and <sender>, written in <language>
     When it gives a ReleaseStock <root>
     Then that is refused there and then, naming ReleaseStock and the aggregate "inventory"
     And nothing is sent
 
     Examples:
-      | sender                            | root                            |
-      | a policy whose sends lists it     | a root of the aggregate "order" |
-      | a caller of the generated client  | a root of the aggregate "order" |
-      | a caller of the generated client  | no root                         |
+      | language | sender                           | root                            |
+      | Python   | a policy whose sends lists it    | a root of the aggregate "order" |
+      | Python   | a caller of the generated client | a root of the aggregate "order" |
+      | Python   | a caller of the generated client | no root                         |

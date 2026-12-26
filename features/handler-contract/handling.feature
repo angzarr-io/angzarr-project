@@ -24,10 +24,11 @@ Feature: Handling a delivered command or fact - what the client library's router
     And the business process describes only the "order" aggregate
 
     Examples:
-      | kind            | name              |
-      | aggregate       | payment           |
-      | policy          | order-fulfillment |
-      | projector       | order-summary     |
+      | kind      | name              |
+      | aggregate | payment           |
+      | policy    | order-fulfillment |
+      | projector | order-summary     |
+      | reactor   | shipment-booker   |
 
   # ===========================================================================
   # Errors are a key and an argument map, never English (decision 14.37)

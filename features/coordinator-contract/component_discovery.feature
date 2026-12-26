@@ -107,13 +107,14 @@ Feature: Component discovery - the coordinator asks the business process what it
     And an alert is raised
 
     Examples:
-      | fault                                                  | reason                                 |
-      | has an empty rules version                             | ANGZARR_REASON_MISSING_RULES_VERSION   |
-      | sets no kind arm                                       | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
-      | is an aggregate naming no aggregate                      | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE    |
-      | is a policy with no input aggregate                       | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
-      | is a projector with no input aggregates                   | ANGZARR_REASON_NO_INPUT_AGGREGATE         |
-      | is of COMPONENT_KIND_UPCASTER, which only a sidecar answers | ANGZARR_REASON_DESCRIPTOR_NO_KIND         |
+      | fault                                                       | reason                                 |
+      | has an empty rules version                                  | ANGZARR_REASON_MISSING_RULES_VERSION   |
+      | sets no kind arm                                            | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
+      | is an aggregate naming no aggregate                         | ANGZARR_REASON_DESCRIPTOR_NO_AGGREGATE |
+      | is a policy with no input aggregate                         | ANGZARR_REASON_NO_INPUT_AGGREGATE      |
+      | is a projector with no input aggregates                     | ANGZARR_REASON_NO_INPUT_AGGREGATE      |
+      | is of COMPONENT_KIND_UPCASTER, which only a sidecar answers | ANGZARR_REASON_DESCRIPTOR_NO_KIND      |
+      | is a reactor with no input aggregates                       | ANGZARR_REASON_NO_INPUT_AGGREGATE      |
 
   @discovery
   @parked
