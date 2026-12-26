@@ -85,17 +85,19 @@ Feature: Handler suspension - what holds a handler back until an operator resume
   @handler_suspension
   @C-1905
   Scenario Outline: Nothing but a resume lets a handler go on that angzarr suspended
-    Given a projector "OrderSummary" of aggregate "order", its platform setting three, which angzarr suspended because it failed INTERNAL on the OrderPlaced events of orders "order-1", "order-2" and "order-3"
-    And a corrected release of "OrderSummary" runs
+    Given <handler> of aggregate "order", its platform setting three, which angzarr suspended because it failed INTERNAL on the OrderPlaced events of orders "order-1", "order-2" and "order-3"
+    And a corrected release of <handler> runs
     When <what happens>
-    Then "OrderSummary" is handed nothing, and is still suspended
+    Then <handler> is handed nothing, and is still suspended
 
     Examples:
-      | what happens                                                                |
-      | order "order-1" and order "order-4" each record an event                    |
-      | an operator puts back the dead letter of order "order-1"                    |
-      | order "order-1" is deleted, so that fewer than three orders have stopped it |
-      | the application is started again                                            |
+      | handler                       | what happens                                                                |
+      | the projector "OrderSummary"  | order "order-1" and order "order-4" each record an event                    |
+      | the projector "OrderSummary"  | an operator puts back the dead letter of order "order-1"                    |
+      | the projector "OrderSummary"  | order "order-1" is deleted, so that fewer than three orders have stopped it |
+      | the projector "OrderSummary"  | the application is started again                                            |
+      | the policy "OrderToInventory" | order "order-1" and order "order-4" each record an event                    |
+      | the reactor "ShipmentBooker"  | order "order-1" and order "order-4" each record an event                    |
 
   @handler_suspension
   @C-1906
@@ -114,13 +116,19 @@ Feature: Handler suspension - what holds a handler back until an operator resume
 
   @handler_suspension
   @C-2287
-  Scenario: A resume leaves a quiet stream alone
-    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1"
+  Scenario Outline: A resume leaves a quiet stream alone
+    Given <handler> of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1"
     And order "order-2" recorded OrderPlaced while it was suspended
-    And a corrected release of "OrderSummary" runs
-    When an operator resumes "OrderSummary", and neither order records an event
-    Then "OrderSummary" is not suspended, and is handed nothing
+    And a corrected release of <handler> runs
+    When an operator resumes <handler>, and neither order records an event
+    Then <handler> is not suspended, and is handed nothing
     And the dead letter of order "order-1" is as it was
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event; a caller waiting for it is told at once

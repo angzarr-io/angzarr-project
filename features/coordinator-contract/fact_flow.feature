@@ -166,13 +166,17 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | the client drops the call    | the client is answered nothing                                                                                                                |
 
   @C-1530
-  Scenario: An error too long for the answer that carries it keeps its key, its longest argument shortened
+  Scenario Outline: An error too long for the answer that carries it keeps its key, its longest argument shortened
     # An answer past what the transport carries would lose its key, or arrive
     # as a failure to be tried again.
     Given the store of the "order" aggregate fails with an error of another library whose text is longer than an answer may carry
-    When an AddItem command for order "order-1" is sent awaiting the decision
+    When an AddItem command for order "order-1" is sent over <command path>, awaiting the decision
     Then the caller is answered with the status and the reason that failure always has, every arg named, the library's text shortened
     And the coordinator's log holds that text whole
+
+    Examples:
+      | command path |
+      | gRPC         |
 
   @AGG-RECORD-001
   Rule: Every event names what caused it, where that came from, and the version of the business logic that decided it

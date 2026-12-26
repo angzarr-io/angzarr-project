@@ -24,14 +24,14 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
   @C-1031
   Scenario Outline: While the store of the handler's records is away, its dead letters are neither shown nor put back
-    Given the store that keeps the records of "OrderSummary" cannot be reached
+    Given the store, <store>, that keeps the records of "OrderSummary" cannot be reached
     When the operator <asks>
     Then the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
 
     Examples:
-      | asks                                     |
-      | lists the dead letters of "OrderSummary" |
-      | puts back dead letter 8                  |
+      | store  | asks                                     |
+      | SQLite | lists the dead letters of "OrderSummary" |
+      | SQLite | puts back dead letter 8                  |
 
   # C-1154 (a caller not allowed to manage the DLQ, refused) is retired:
   # angzarr does not check who asks. Whoever runs the application puts that
@@ -48,15 +48,17 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
   @C-0802
   Scenario Outline: A dead letter holds exactly what failed
-    Given the policy "OrderToInventory" <failure>
+    Given <handler> <failure>
     When the operator lists the DLQ
-    Then one dead letter of "OrderToInventory" holds <what>
+    Then one dead letter of <handler> holds <what>
 
     Examples:
-      | failure                                                            | what                                                               |
-      | failed on the OrderPlaced event at sequence 4 of order "order-1"   | that event as it was recorded, with order "order-1" and sequence 4 |
-      | failed on the delete of order "order-2", at sequence 3             | that delete as it was recorded, with order "order-2" and sequence 3 |
-      | sent, for the OrderCancelled event at sequence 5 of order "order-1", a delete of "inventory" "inv-8", whose process cannot delete | that OrderCancelled event, with order "order-1" and sequence 5 |
+      | handler                       | failure                                                                                                                           | what                                                                |
+      | the policy "OrderToInventory" | failed on the OrderPlaced event at sequence 4 of order "order-1"                                                                  | that event as it was recorded, with order "order-1" and sequence 4  |
+      | the policy "OrderToInventory" | failed on the delete of order "order-2", at sequence 3                                                                            | that delete as it was recorded, with order "order-2" and sequence 3 |
+      | the policy "OrderToInventory" | sent, for the OrderCancelled event at sequence 5 of order "order-1", a delete of "inventory" "inv-8", whose process cannot delete | that OrderCancelled event, with order "order-1" and sequence 5      |
+      | the projector "OrderSummary"  | failed on the OrderPlaced event at sequence 4 of order "order-1"                                                                  | that event as it was recorded, with order "order-1" and sequence 4  |
+      | the reactor "ShipmentBooker"  | failed on the OrderPlaced event at sequence 4 of order "order-1"                                                                  | that event as it was recorded, with order "order-1" and sequence 4  |
 
   @C-0673
   Scenario: A dead letter gives the logic's own code and args as the reason, never rendered text
@@ -68,28 +70,36 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     And no field of the dead letter carries the text "inventory service down"
 
   @C-1155
-  Scenario: The same event failing again counts on the same dead letter, which says why it failed first and last
-    Given dead letter 11 holds an event on which the projector "OrderSummary" failed once, for good, with its own code LEDGER_MISMATCH
-    And "OrderSummary" now fails on that event for good with its own code LEDGER_CLOSED
+  Scenario Outline: The same event failing again counts on the same dead letter, which says why it failed first and last
+    Given dead letter 11 holds an event on which <handler> failed once, for good, with its own code LEDGER_MISMATCH
+    And <handler> now fails on that event for good with its own code LEDGER_CLOSED
     When the operator puts back dead letter 11
     Then the operator is told that it failed again, with reason LEDGER_CLOSED, and an alert is raised
     And dead letter 11 says that it failed twice, first for LEDGER_MISMATCH and latest for LEDGER_CLOSED, and when each was
     And no other dead letter holds that event
 
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
+
   @catch_up @event_receiver
   @C-1477
   Scenario Outline: A restart keeps a dead letter, and tries nothing by itself
-    Given a projector "OrderSummary" of aggregate "order" has handled the events at sequences 0 to 2 of order "order-2"
+    Given <handler> of aggregate "order" has handled the events at sequences 0 to 2 of order "order-2"
     And it failed on the event at sequence 3 with its own code <code>, <kind>, and a dead letter was saved
     When the coordinator crashes and restarts
-    Then "OrderSummary" is handed nothing of that order, and the dead letter still holds the event and its reason <code>
-    When "OrderSummary" can project it, and that order records an event at sequence 4
-    Then "OrderSummary" is handed the events at sequences 3 and 4 of it, in that order, and the dead letter has left the DLQ
+    Then <handler> is handed nothing of that order, and the dead letter still holds the event and its reason <code>
+    When <handler> can handle it, and that order records an event at sequence 4
+    Then <handler> is handed the events at sequences 3 and 4 of it, in that order, and the dead letter has left the DLQ
 
     Examples:
-      | code            | kind                |
-      | LEDGER_OFFLINE  | which may pass      |
-      | LEDGER_MISMATCH | a permanent failure |
+      | handler                       | code            | kind                |
+      | the projector "OrderSummary"  | LEDGER_OFFLINE  | which may pass      |
+      | the projector "OrderSummary"  | LEDGER_MISMATCH | a permanent failure |
+      | the policy "OrderToInventory" | LEDGER_OFFLINE  | which may pass      |
+      | the reactor "ShipmentBooker"  | LEDGER_OFFLINE  | which may pass      |
 
   @MANAGE-REPLAY-001
   Rule: An operator can have one dead letter, or all those of one handler or of one stream, put back on the bus: the handler is given the event once more, and the operator is told what became of it

@@ -24,11 +24,18 @@ Feature: When an event counts as handled, for the messages a policy answers
 
   @policy_facts @order
   @C-1494
-  Scenario: One handler's messages reach a destination in the order of the events that caused them
-    Given a policy "OrderToInventory" translating from "order" to "inventory" whose business code answers each event with a fact for "inventory" "inv-7"
-    And "inventory" "inv-7" cannot be reached when order "order-1" records OrderPlaced and then OrderConfirmed
+  Scenario Outline: One handler's messages reach a destination in the order of the events that caused them
+    Given <handler> of aggregate "order", whose business code answers each event with a fact for "inventory" "inv-7"
+    And "inventory" "inv-7", which its messages reach over <command path>, cannot be reached when order "order-1" records OrderPlaced and then OrderConfirmed
     When "inventory" "inv-7" can be reached again, and order "order-1" records OrderShipped
     Then "inventory" "inv-7" records the facts that OrderPlaced, OrderConfirmed and OrderShipped caused, in that order, once each
+
+    Examples:
+      | handler                       | command path |
+      | the policy "OrderToInventory" | in process   |
+      | the policy "OrderToInventory" | gRPC         |
+      | the policy "OrderToInventory" | NATS         |
+      | the reactor "ShipmentBooker"  | in process   |
 
   @policy_facts
   @C-2289

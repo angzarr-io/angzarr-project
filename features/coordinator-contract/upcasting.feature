@@ -28,16 +28,23 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   @upcasting
   @C-0586
   Scenario Outline: A subscriber reading stored history receives current shapes
-    Given a projector "OrderSummary" subscribed to "order"
+    Given a projector "OrderSummary" subscribed to "order", whose upcaster runs <upcaster runs>
     When the projector <reads> order "order-1"'s stored history from sequence 0
     Then the projector receives an OrderPlaced event at sequence 0
     And the projector is never given an OrderPlacedV1 event
 
     Examples:
-      | reads                     |
-      | catches up on             |
-      | fills a gap in            |
-      | is rebuilt from           |
+      | upcaster runs                    | reads           |
+      | in the application's own process | catches up on   |
+      | in the application's own process | fills a gap in  |
+      | in the application's own process | is rebuilt from |
+
+    @parked
+    Examples:
+      | upcaster runs      | reads           |
+      | in a child process | catches up on   |
+      | in a child process | fills a gap in  |
+      | in a child process | is rebuilt from |
 
   @upcasting @sidecar_down
   @parked

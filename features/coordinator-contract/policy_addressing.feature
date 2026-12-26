@@ -96,15 +96,15 @@ Feature: What a handler sends, and what angzarr adds to it
     And the handler's position on order "order-1" does not pass the OrderPlaced event
 
     Examples:
-      | handler                                                           | fault                                                                      | why                                                                                                        |
-      | a policy "OrderToInventory"                                       | a ReleaseStock command, which its sends does not list                      | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and output_type ReleaseStock |
-      | a reactor "ShipmentBooker", which finds the effect already done,  | an InvoiceIssued fact, which its sends does not list                       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker" and output_type InvoiceIssued  |
-      | a reactor "ShipmentBooker", which finds the effect already done,  | a delete of order "order-2", without declaring that it sends deletes       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker"                                |
-      | a policy "OrderToInventory", which declares that it sends deletes | a delete whose request names order "order-2", addressed to order "order-3" | the dead letter naming the fault                                                                           |
-      | a policy "OrderToInventory"                                       | a fact with no payload                                                     | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type     |
-      | a policy "OrderToInventory"                                       | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock  |
-      | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that states an expected sequence               | the dead letter naming the fault                                                                           |
-      | a policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that names "OrderSummary" to be waited for     | the dead letter naming the fault                                                                           |
+      | handler                                                             | fault                                                                      | why                                                                                                        |
+      | the policy "OrderToInventory"                                       | a ReleaseStock command, which its sends does not list                      | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and output_type ReleaseStock |
+      | the reactor "ShipmentBooker", which finds the effect already done,  | an InvoiceIssued fact, which its sends does not list                       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker" and output_type InvoiceIssued  |
+      | the reactor "ShipmentBooker", which finds the effect already done,  | a delete of order "order-2", without declaring that it sends deletes       | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "ShipmentBooker"                                |
+      | the policy "OrderToInventory", which declares that it sends deletes | a delete whose request names order "order-2", addressed to order "order-3" | the dead letter naming the fault                                                                           |
+      | the policy "OrderToInventory"                                       | a fact with no payload                                                     | INTERNAL ANGZARR_REASON_UNDECLARED_OUTPUT naming component "OrderToInventory" and an empty output_type     |
+      | the policy "OrderToInventory"                                       | a second ReserveStock command, which names no root                         | INTERNAL ANGZARR_REASON_POLICY_COMMAND_NO_ROOT naming aggregate "inventory" and command_type ReserveStock  |
+      | the policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that states an expected sequence               | the dead letter naming the fault                                                                           |
+      | the policy "OrderToInventory", which declares that it sends deletes | a delete of order "order-2" that names "OrderSummary" to be waited for     | the dead letter naming the fault                                                                           |
 
   @policy_addressing @scheduler
   @C-2264
@@ -156,11 +156,11 @@ Feature: What a handler sends, and what angzarr adds to it
     Then <outcome>
 
     Examples:
-      | handler                    | target             | also                                 | outcome                                                                                                                                                                      |
-      | a reactor "CustomerCloser" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete     |
-      | a policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete    |
-      | a policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is |
-      | a policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again and the customer records another event, order "order-1" is deleted, and "billing" has handled CloseAccount once |
+      | handler                      | target             | also                                 | outcome                                                                                                                                                                                                                         |
+      | the reactor "CustomerCloser" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete                                                        |
+      | the policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                                                       |
+      | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is                                                                                                                                     |
+      | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again and the customer records another event, order "order-1" is deleted, and "billing" has handled CloseAccount once |
 
   @purge_meta_event
   @C-1724

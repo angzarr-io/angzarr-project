@@ -24,10 +24,10 @@ Feature: What a handler is told when a stream is deleted or ended
     And a late copy of an event of the stream delivered to it afterwards is not handed to it
 
     Examples:
-      | handler                                                             | answer                                                                                  |
-      | a policy "OrderWatcher", which has nothing to do then,              | answers nothing                                                                         |
-      | a projector "OrderSummary", which deletes the order's row,          | deletes the row                                                                         |
-      | a reactor "OrderArchiver", which deletes an order's outside record, | is asked for its verdict first, answers DELIVER, and deletes the order's outside record |
+      | handler                                                               | answer                                                                                  |
+      | the policy "OrderWatcher", which has nothing to do then,              | answers nothing                                                                         |
+      | the projector "OrderSummary", which deletes the order's row,          | deletes the row                                                                         |
+      | the reactor "OrderArchiver", which deletes an order's outside record, | is asked for its verdict first, answers DELIVER, and deletes the order's outside record |
 
   @meta_events @integration_aggregate
   @C-1728
@@ -61,42 +61,49 @@ Feature: What a handler is told when a stream is deleted or ended
 
   @meta_events
   @C-1464
-  Scenario: An answer to an event whose stream is deleted meanwhile is still sent, and its handler is told of the delete
-    Given a policy "OrderFulfillment" is reacting to an event of order "order-1" it was handed
-    When order "order-1" is deleted before "OrderFulfillment" answers, and it then answers with "ReserveStock"
+  Scenario Outline: An answer to an event whose stream is deleted meanwhile is still sent, and its handler is told of the delete
+    Given <handler> of aggregate "order" is reacting to an event of order "order-1" it was handed
+    When order "order-1" is deleted before <handler> answers, and it then answers with "ReserveStock"
     # The event did happen; the answer to the delete can undo what it led to.
     Then "ReserveStock" is sent, and nothing else of that answer is saved
-    And "OrderFulfillment" is handed the delete of order "order-1"
+    And <handler> is handed the delete of order "order-1"
+
+    Examples:
+      | handler                       |
+      | the policy "OrderFulfillment" |
+      | the reactor "ShipmentBooker"  |
 
   @meta_events @entry
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
-    Given a projector "OrderSummary", run <where>, whose coordinator holds, for order "order-1", an entry and a dead letter, and an entry for order "order-2"
+    Given a projector "OrderSummary", running <handler runs>, whose coordinator holds, for order "order-1", an entry and a dead letter, and an entry for order "order-2"
     And angzarr has suspended "OrderSummary"
     When order "order-1" is deleted <reached>
     Then neither of the two for order "order-1" remains, and the entry for order "order-2" is as it was
     And "OrderSummary" is handed the delete, with no entry, only once it is resumed and an operator asks for it to be caught up
 
     Examples:
-      | where                                | reached                     |
-      | in the process that holds the stream | and nothing further arrives |
+      | handler runs     | reached                     |
+      | beside the store | and nothing further arrives |
 
     @parked
     Examples:
-      | where                                      | reached                                 |
-      | by another process with a store of its own | and the news of it reaches that process |
+      | handler runs       | reached                                 |
+      | in another process | and the news of it reaches that process |
 
   @meta_events
   @C-1465
   Scenario Outline: What a handler sends because of a delete is sent and answered as any message
-    Given a policy "OrderFulfillment" translating from "order" to "inventory" that answers an order's delete with a "ReleaseReservation" command for inventory "sku-1"
+    Given <handler> of aggregate "order" that answers an order's delete with a "ReleaseReservation" command for inventory "sku-1"
     When order "order-1" is deleted under a request's correlation, and inventory "sku-1" <answers>
     Then <outcome>
 
     Examples:
-      | answers                      | outcome                                                                                                                                              |
-      | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too |
-      | refuses "ReleaseReservation" | "OrderFulfillment"'s refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had; what it compensates with is not recorded, which is logged and alerted |
+      | handler                       | answers                      | outcome                                                                                                                                                                                       |
+      | the policy "OrderFulfillment" | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too                                       |
+      | the policy "OrderFulfillment" | refuses "ReleaseReservation" | the handler's refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had; what it compensates with is not recorded, which is logged and alerted |
+      | the reactor "ShipmentBooker"  | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too                                       |
+      | the reactor "ShipmentBooker"  | refuses "ReleaseReservation" | the handler's refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had; what it compensates with is not recorded, which is logged and alerted |
 
   @HANDLER-END-001
   Rule: When a stream is ended, each of its handlers is told after its last event
@@ -108,14 +115,14 @@ Feature: What a handler is told when a stream is deleted or ended
   @C-1053
   Scenario Outline: Every handler of an ended stream is handed its StreamEnded after its other events
     Given order "order-1" recorded OrderPlaced, OrderAmended and OrderShipped
-    And <kind> "OrderWatcher" following "order" events, which has nothing to do at an end, has handled the first of them
+    And <handler> following "order" events, which has nothing to do at an end, has handled the first of them
     When an operator ends order "order-1"
-    Then "OrderWatcher" is handed OrderAmended and OrderShipped, and then the StreamEnded, and answers nothing to that
-    And "OrderWatcher" is past it, and nothing kept for "OrderWatcher" about the stream is cleared
+    Then <handler> is handed OrderAmended and OrderShipped, and then the StreamEnded, and answers nothing to that
+    And <handler> is past it, and nothing kept for <handler> about the stream is cleared
     And no aggregate is handed the StreamEnded
 
     Examples:
-      | kind        |
-      | a policy    |
-      | a projector |
-      | a reactor   |
+      | handler                      |
+      | the policy "OrderWatcher"    |
+      | the projector "OrderWatcher" |
+      | the reactor "OrderWatcher"   |

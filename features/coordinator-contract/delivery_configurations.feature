@@ -31,62 +31,67 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @C-1265
   Scenario Outline: A handler registered once is handed the same events in every configuration
     Given the application's components were registered once, unchanged
-    And the application runs <configuration>
+    And the application's event bus is <event bus>, and its handlers run <handler runs>
     When a CreateOrder command is handled
     Then "OrderSummary" is handed the OrderCreated event once, as the same request in every configuration
     And "OrderFulfillment" is handed the OrderCreated event once, as the same request in every configuration
 
     Examples:
-      | configuration |
-      | in process    |
+      | event bus          | handler runs     |
+      | the in-process bus | beside the store |
 
     @parked
     Examples:
-      | configuration                                                                              |
-      | over a broker                                                                              |
-      | with its handlers in another process, following the bus of the process that owns the store |
+      | event bus          | handler runs       |
+      | NATS               | beside the store   |
+      | the in-process bus | in another process |
+      | NATS               | in another process |
 
   @delivery_configurations
   @parked
   @C-1266
   Scenario Outline: A handler moved to another configuration keeps its place
-    Given "OrderSummary" has processed the first of an order's three events, running <from>
-    And the application now runs <to>
+    Given "OrderSummary" has processed the first of an order's three events, running <handler runs>, over <event bus>
+    And it now runs <new handler runs>, over <new event bus>
     When the order's next event is committed
     Then "OrderSummary" is handed each of the order's events from its position on, exactly once, in sequence order
     And it is handed no event below its position
 
     Examples:
-      | from          | to                                                                                         |
-      | in process    | over a broker                                                                              |
-      | over a broker | in process                                                                                 |
-      | in process    | with its handlers in another process, following the bus of the process that owns the store |
+      | handler runs     | event bus          | new handler runs   | new event bus      |
+      | beside the store | the in-process bus | beside the store   | NATS               |
+      | beside the store | NATS               | beside the store   | the in-process bus |
+      | beside the store | the in-process bus | in another process | the in-process bus |
 
   @delivery_configurations
   @C-1475
   Scenario Outline: A handler in another process keeps the same rules as one beside the store
-    Given a projector "OrderArchive" of aggregate "order", attached <attachment>
+    Given a projector "OrderArchive" of aggregate "order", running <handler runs>, its events carried by <event bus>
     And "OrderArchive" fails INTERNAL on an OrderCreated event of one order
     When that order and another each record an OrderCreated event and a later one
     Then no later event of the first order is handed to "OrderArchive", and its dead letter is kept
     And "OrderArchive" is handed both events of the other order, once each, in sequence order
 
     Examples:
-      | attachment                         |
-      | in the process that owns the store |
+      | handler runs     | event bus          |
+      | beside the store | the in-process bus |
 
     @parked
     Examples:
-      | attachment                                             |
-      | in another process, following the owning process's bus |
-      | in another process, over a broker                      |
+      | handler runs       | event bus          |
+      | in another process | the in-process bus |
+      | in another process | NATS               |
 
   @handler_failure
   @parked
   @C-1483
-  Scenario: Bytes a broker damaged are not taken for the event's own
-    Given a policy "OrderToInventory" translating from "order" to "inventory", its events carried by a broker
+  Scenario Outline: Bytes a broker damaged are not taken for the event's own
+    Given a policy "OrderToInventory" translating from "order" to "inventory", its events carried by <event bus>, a broker
     And the OrderPlaced event of order "order-1" is stored whole, and the broker's copy of it does not decode
     When the broker delivers it
     Then "OrderToInventory" is handed nothing, and the broker is asked to deliver the event again
     And once order "order-1" records another event, "OrderToInventory" is handed the OrderPlaced event as it is stored, and then the other
+
+    Examples:
+      | event bus |
+      | NATS      |

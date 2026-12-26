@@ -13,8 +13,8 @@ Feature: An application - what it is given, where its parts run, and how it star
     not a new one.
 
   @C-2100
-  Scenario: An application uses what it was handed, and nothing else that its process could reach
-    Given a platform hands an application a store, a connection to a component in another process, a clock that reads "2026-10-28T12:00:00Z", a random source that always gives the same numbers, and tasks to run on
+  Scenario Outline: An application uses what it was handed, and nothing else that its process could reach
+    Given a platform hands an application a store that is <store>, a connection to a component in another process, a clock that reads "2026-10-28T12:00:00Z", a random source that always gives the same numbers, and tasks to run on
     And the environment names another store and another address, and the machine's own clock reads another time
     When the application is started, handles a CreateOrder command whose OrderCreated event the projector "OrderSummary" projects, and is stopped
     Then the OrderCreated event is in the store that was handed in, recorded at "2026-10-28T12:00:00Z"
@@ -22,84 +22,111 @@ Feature: An application - what it is given, where its parts run, and how it star
     And the application opened no file or connection, started no thread or process, and listened on no address, beyond what it was handed
     And it read no setting from the environment, and left the store and the address named there alone
 
+    Examples:
+      | store  |
+      | SQLite |
+
   @C-2101
   Scenario Outline: A target in another process is reached over the connection that the platform supplies
     # The process that holds the target may be one that nobody can call: it
     # listens nowhere, and has itself opened the connection.
     Given a policy "OrderToInventory" of this process, answering OrderPlaced with <message> for "inventory" "inv-7"
-    And another process holds "inventory" "inv-7", and the platform supplies a way to it that <opened>
+    And another process holds "inventory" "inv-7", and messages reach it over <command path>, by a way that the platform supplies and that <opened>
     When order "order-1" records OrderPlaced
     Then "inventory" "inv-7" records what it decided on that message, once
     And the position of "OrderToInventory" on order "order-1" passes the OrderPlaced event
     And neither process opened another connection for it
 
     Examples:
-      | message                       | opened                                                      |
-      | a ReserveStock command        | this process opened                                         |
-      | a ReserveStock command        | the other process opened, which itself listens on no address |
-      | a RecordStockHoldRequest fact | the other process opened, which itself listens on no address |
+      | command path | message                       | opened                                                       |
+      | gRPC         | a ReserveStock command        | this process opened                                          |
+      | gRPC         | a ReserveStock command        | the other process opened, which itself listens on no address |
+      | gRPC         | a RecordStockHoldRequest fact | the other process opened, which itself listens on no address |
 
     @command_bus
     Examples:
-      | message                       | opened                                                                                  |
-      | a ReserveStock command        | both joined: the "inventory" command bus, neither listening on an address |
-      | a RecordStockHoldRequest fact | both joined: the "inventory" command bus, neither listening on an address |
+      | command path | message                       | opened                                                                    |
+      | NATS         | a ReserveStock command        | both joined: the "inventory" command bus, neither listening on an address |
+      | NATS         | a RecordStockHoldRequest fact | both joined: the "inventory" command bus, neither listening on an address |
+
+    Examples:
+      | command path | message                       | opened              |
+      | gRPC         | a RecordStockHoldRequest fact | this process opened |
 
   @C-2102
-  Scenario: Where several processes each hold some streams of one aggregate, the platform's connection leads to the one that holds the stream
+  Scenario Outline: Where several processes each hold some streams of one aggregate, the platform's connection leads to the one that holds the stream
     Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7" and one for "inventory" "inv-8"
-    And one process holds "inventory" "inv-7" and another "inventory" "inv-8", each over a connection that it opened to this process
+    And one process holds "inventory" "inv-7" and another "inventory" "inv-8", each reached over <command path>, by a connection that it opened to this process
     And the platform says for each stream which connection leads to it
     When order "order-1" records OrderPlaced
     Then "inventory" "inv-7" and "inventory" "inv-8" each record their own reservation, once, each in the process that holds it
 
+    Examples:
+      | command path |
+      | gRPC         |
+
   # A command bus is request-reply with a queue group: it carries a message and
-  # its answer, and keeps neither. These scenarios are run on every kind of
-  # command bus; NATS is the first.
+  # its answer, and keeps neither.
 
   @command_bus
   @C-2300
   Scenario Outline: What a target answers over a command bus is what it would answer over a call
-    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and takes from its command bus
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which another process holds and takes from its command bus, <command bus>
     And <case>
     When order "order-1" records OrderPlaced
     Then <outcome>
 
     Examples:
-      | case                                                                                       | outcome                                                                                                                                                         |
-      | "inventory" "inv-7" refuses it with OutOfStock                                             | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"                                    |
-      | no process listens for "inventory" "inv-7"                                                 | after three tries the event leaves a dead letter with an alert, and once a process listens and the dead letter is put back, "inv-7" records it once               |
-      | "inventory" "inv-7" records it, and its answer is lost                                     | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event                                  |
-      | the command is larger than the command bus is set to carry                                                    | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                                                    |
-      | the answer to it is larger than the command bus is set to carry                                               | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                                               |
+      | command bus | case                                                            | outcome                                                                                                                                             |
+      | NATS        | "inventory" "inv-7" refuses it with OutOfStock                  | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"                         |
+      | NATS        | no process listens for "inventory" "inv-7"                      | after three tries the event leaves a dead letter with an alert, and once a process listens and the dead letter is put back, "inv-7" records it once |
+      | NATS        | "inventory" "inv-7" records it, and its answer is lost          | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event                    |
+      | NATS        | the command is larger than the command bus is set to carry      | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                                        |
+      | NATS        | the answer to it is larger than the command bus is set to carry | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                                   |
 
   @command_bus
   @C-2301
-  Scenario: A command bus goes on once its server is back
-    Given two processes that send each other commands over command buses on one server, and that server went away and came back
+  Scenario Outline: A command bus goes on once its server is back
+    Given two processes that send each other commands over command buses on one server, <command bus>, and that server went away and came back
     When each process records an event whose policy sends the other a command
     Then each command is recorded once by its target, and neither process was started again
 
+    Examples:
+      | command bus |
+      | NATS        |
+
   @command_bus
   @C-2302
-  Scenario: Each of several processes takes from a command bus only the streams it holds
-    Given one process takes "inventory" "inv-7" from the command bus, and another "inventory" "inv-8"
+  Scenario Outline: Each of several processes takes from a command bus only the streams it holds
+    Given one process takes "inventory" "inv-7" from the command bus, <command bus>, and another "inventory" "inv-8"
     When a command is sent to each of the two streams
     Then each is recorded once, in the process that holds the stream, and neither process saw the other's
 
+    Examples:
+      | command bus |
+      | NATS        |
+
   @command_bus
   @C-2303
-  Scenario: A command that takes long holds up no other stream of its command bus
-    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", taken from its command bus
+  Scenario Outline: A command that takes long holds up no other stream of its command bus
+    Given the business code of "inventory" has not answered a ReserveStock command for "inv-7", taken from its command bus, <command bus>
     When a ReserveStock command for "inventory" "inv-8" is sent over the same command bus
     Then "inv-8" records it, and its sender is answered, while the first still waits
 
+    Examples:
+      | command bus |
+      | NATS        |
+
   @command_bus
   @C-2304
-  Scenario: A process that stops answers the commands it has taken from its command bus
-    Given a process has taken a ReserveStock command for "inventory" "inv-7" from its command bus, and has not answered it
+  Scenario Outline: A process that stops answers the commands it has taken from its command bus
+    Given a process has taken a ReserveStock command for "inventory" "inv-7" from its command bus, <command bus>, and has not answered it
     When that process is asked to stop
     Then it takes no further command from the bus, "inv-7" records the reservation, and the sender is told so before the process ends
+
+    Examples:
+      | command bus |
+      | NATS        |
 
   @PLATFORM-PLACE-001
   Rule: Whether a component's business logic runs in the same process, in a child process or across a network, and which bus and store it uses, is its platform's choice, and changes nothing in the business logic
@@ -110,24 +137,24 @@ Feature: An application - what it is given, where its parts run, and how it star
   @C-2103
   Scenario Outline: The same business logic gives the same record wherever it runs
     Given the business logic of an "order" aggregate, a policy "OrderToInventory" and an "inventory" aggregate, the same in every row
-    And the platform runs it <where>, over <bus and store>
+    And the platform runs it <logic runs>, with <event bus> and a store that is <store>
     When a client sends order "order-1" a CreateOrder command, an AddItem command that it refuses, and a RecordShipmentDispatch fact
     Then the client is answered accepted, refused, and accepted
     And order "order-1" holds the OrderCreated and ShipmentDispatched events, and "inventory" what the policy's command for OrderCreated led to
     And each piece of business logic was given the same requests as in every other row
 
     Examples:
-      | where                            | bus and store                                |
-      | in the application's own process | the bus in the process and a store in a file |
+      | logic runs                       | event bus          | store  |
+      | in the application's own process | the in-process bus | SQLite |
 
     @parked
     Examples:
-      | where                                                                          | bus and store                                  |
-      | in child processes that the application launched                               | the bus in the process and a store in a file   |
-      | in processes across a network, over connections that it hands in               | the bus in the process and a store in a file   |
-      | the aggregates in the application's own process, the policy in a child process | the bus in the process and a store in a file   |
-      | in the application's own process                                               | a broker and a store in a file                 |
-      | in the application's own process                                               | the bus in the process and a store on a server |
+      | logic runs                                                                     | event bus          | store             |
+      | in a child process                                                             | the in-process bus | SQLite            |
+      | across a network                                                               | the in-process bus | SQLite            |
+      | the aggregates in the application's own process, the policy in a child process | the in-process bus | SQLite            |
+      | in the application's own process                                               | NATS               | SQLite            |
+      | in the application's own process                                               | the in-process bus | a database server |
 
   @PLATFORM-COORD-001
   Rule: Each component has a coordinator of its own, in one process as across many, so a component that fails, hangs or is away holds up only the streams it was working on, and what waits for its answer; in the application's own process, each stream whose call hangs also keeps one thread, and nothing more of it is given to the logic until that call has ended
@@ -159,14 +186,18 @@ Feature: An application - what it is given, where its parts run, and how it star
       | each in a process of its own | "OrderSummary" hangs on every event of order "order-1"                      | "OrderSummary" projects nothing of order "order-1"                | all three commands are accepted, "OrderSummary" projects order "order-2", and "OrderAudit" projects both orders |
 
   @C-2105
-  Scenario: Each stream whose call hangs in the application's own process keeps one thread, however much is sent to it
-    Given the business logic of "order", in the application's own process, has hung on a command for each of the orders "order-1", "order-2" and "order-3", past the time that the platform allows
+  Scenario Outline: Each stream whose call hangs in the application's own process keeps one thread, however much is sent to it
+    Given the business logic of "order", running <logic runs>, has hung on a command for each of the orders "order-1", "order-2" and "order-3", past the time that the platform allows
     When a client sends each of these three orders two more AddItem commands, and order "order-4" one
     Then order "order-4" accepts its command
     And the other six are each answered UNAVAILABLE with reason ANGZARR_REASON_HANDLER_UNAVAILABLE, which tells the client that sending the same again may help, and business logic is not given them
     And three of the threads that the platform gave are taken by calls that hang, and no more
     When these three calls have ended, and the client sends the six commands again
     Then each is accepted, and no thread is still taken
+
+    Examples:
+      | logic runs                       |
+      | in the application's own process |
 
   @PLATFORM-START-001
   Rule: An application whose parts do not fit together, or whose store is refused, does not start; one whose store was away and is refused when it comes stops; its platform is told why; a store or a component that is only away does not keep it from starting
@@ -213,11 +244,15 @@ Feature: An application - what it is given, where its parts run, and how it star
 
   @parked
   @C-2108
-  Scenario: A store that was away and is refused when it comes stops the application
-    Given an application that started while the server that holds its store could not be reached
+  Scenario Outline: A store that was away and is refused when it comes stops the application
+    Given an application whose store is <store>, and that started while the server that holds it could not be reached
     When the server can be reached, and the store on it is one that this release refuses
     Then the application stops, and its platform is told which store was refused, and why
     And the store is as it was
+
+    Examples:
+      | store             |
+      | a database server |
 
   @PLATFORM-OBJECT-001
   Rule: Between Rust components inside one program a message is handed over as the object it is; an event is encoded once, to be stored, and decoded once for each reading from the store

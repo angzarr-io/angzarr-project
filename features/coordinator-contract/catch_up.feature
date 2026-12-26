@@ -24,13 +24,19 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up @catch_up_admin
   @C-1215
-  Scenario: A catch-up asked for one stream hands that stream up to its head, and nothing else
+  Scenario Outline: A catch-up asked for one stream hands that stream up to its head, and nothing else
     Given order "0192a6b0-0000-7000-8000-0000000000b3" holds events at sequences 0 to 3
-    And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2 and nothing of order "0192a6b0-0000-7000-8000-0000000000b3"
-    When the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
-    Then "OrderSummary" is handed the events at sequences 2 to 4 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+    And <handler> of aggregate "order" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2 and nothing of order "0192a6b0-0000-7000-8000-0000000000b3"
+    When the operator asks for <handler> to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
+    Then <handler> is handed the events at sequences 2 to 4 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
     And it is handed nothing of order "0192a6b0-0000-7000-8000-0000000000b3"
     And the answer reports order "0192a6b0-0000-7000-8000-000000000090" caught up from position 2 to 5, 1 of 1
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @catch_up @catch_up_admin
   @C-1216
@@ -44,12 +50,18 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up @catch_up_admin
   @C-1217
-  Scenario: A catch-up that meets a failing event stops there
-    Given "OrderSummary" has processed nothing
-    And "OrderSummary" fails on the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090"
-    When the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
+  Scenario Outline: A catch-up that meets a failing event stops there
+    Given <handler> of aggregate "order" has processed nothing
+    And <handler> fails on the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090"
+    When the operator asks for <handler> to be caught up on order "0192a6b0-0000-7000-8000-000000000090"
     Then the event at sequence 2 of order "0192a6b0-0000-7000-8000-000000000090" is dead-lettered
     And the answer reports order "0192a6b0-0000-7000-8000-000000000090" failed at position 2
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @catch_up @catch_up_admin
   @C-2276
@@ -112,31 +124,39 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     And its position is past every event of the aggregates it names
 
     Examples:
-      | handler                                                                             | events                                             |
-      | a policy "OrderToInventory" translating from "order" to "inventory"                 | the OrderPlaced event                              |
-      | a reactor "ShipmentBooker" of aggregate "order"                                     | the OrderPlaced event                              |
-      | a projector "OrderSummary" of aggregates "order" and "returns"                      | the OrderPlaced event and the ReturnReceived event |
+      | handler                                                               | events                                             |
+      | the policy "OrderToInventory" translating from "order" to "inventory" | the OrderPlaced event                              |
+      | the reactor "ShipmentBooker" of aggregate "order"                     | the OrderPlaced event                              |
+      | the projector "OrderSummary" of aggregates "order" and "returns"      | the OrderPlaced event and the ReturnReceived event |
 
   @catch_up @start_time
   @C-1449
   Scenario Outline: A handler given a start time is handed nothing recorded before it
     Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", that at 3 at that very instant, and that at 4 after it
-    And "OrderSummary" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
+    And <handler> of aggregate "order" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
     When <asked>
-    Then "OrderSummary" is handed the events at sequences 3 to <last> of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+    Then <handler> is handed the events at sequences 3 to <last> of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
 
     Examples:
-      | asked                                                                                                | last |
-      | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"   | 5    |
-      | the operator asks for "OrderSummary" to be caught up on order "0192a6b0-0000-7000-8000-000000000090" | 4    |
+      | handler                       | asked                                                                                             | last |
+      | the projector "OrderSummary"  | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for the handler   | 5    |
+      | the projector "OrderSummary"  | the operator asks for the handler to be caught up on order "0192a6b0-0000-7000-8000-000000000090" | 4    |
+      | the policy "OrderToInventory" | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for the handler   | 5    |
+      | the reactor "ShipmentBooker"  | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for the handler   | 5    |
 
   @catch_up @start_time
   @C-1450
-  Scenario: A start time passes nothing of a stream the handler has already begun
-    Given "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
-    And "OrderSummary"'s start time is later than the event at sequence 4 of it was recorded
-    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for "OrderSummary"
-    Then "OrderSummary" is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+  Scenario Outline: A start time passes nothing of a stream the handler has already begun
+    Given <handler> of aggregate "order" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 2
+    And <handler>'s start time is later than the event at sequence 4 of it was recorded
+    When the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for <handler>
+    Then <handler> is handed the events at sequences 2 to 5 of order "0192a6b0-0000-7000-8000-000000000090", in sequence order
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
 
   @BUS-FEED-003
   Rule: A broker is told an event is done only once the event is handled; otherwise it is asked to bring the event again
@@ -151,41 +171,45 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @parked
   @C-1476
   Scenario Outline: A broker is not told that an event is done while its handler may not have it
-    Given events reach "OrderSummary" over a broker
+    Given events reach "OrderSummary" over <event bus>, a broker
     And "OrderSummary" <state>
     When the order's OrderConfirmed event, recorded after its OrderCreated, is delivered
     Then the broker is asked to deliver it again
     And once <mended> and the broker delivers it again, "OrderSummary" is handed OrderCreated and OrderConfirmed, in that order, and the broker is told that OrderConfirmed is done
 
     Examples:
-      | state                                                      | mended                  |
-      | failed on the order's OrderCreated event, and still does   | it can project them     |
-      | is suspended on the order, before its OrderCreated event   | the operator resumes it |
+      | event bus | state                                                    | mended                  |
+      | NATS      | failed on the order's OrderCreated event, and still does | it can project them     |
+      | NATS      | is suspended on the order, before its OrderCreated event | the operator resumes it |
 
   @catch_up @waiting_mark
   @parked
   @C-1510
   Scenario Outline: An event whose outcome cannot be saved is brought again by whatever carried it
-    Given events reach "OrderSummary" over a broker
+    Given events reach "OrderSummary" over <event bus>, a broker
     And "OrderSummary" <outcome> the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090", and the store that keeps what it has handled cannot be written
     When the broker delivers that event
     Then the broker is asked to deliver it again later, and is never told that it is done with
     And once the store can be written, the event counts as handled, with no later event of the order needed
 
     Examples:
-      | outcome                                 |
-      | handles                                 |
-      | fails, for a cause that then passes, on |
+      | event bus | outcome                                 |
+      | NATS      | handles                                 |
+      | NATS      | fails, for a cause that then passes, on |
 
   @catch_up @waiting_mark
   @parked
   @C-1511
-  Scenario: An event that arrives while its stream is being handled is not done with until that handling ends
-    Given events reach "OrderSummary" over a broker
+  Scenario Outline: An event that arrives while its stream is being handled is not done with until that handling ends
+    Given events reach "OrderSummary" over <event bus>, a broker
     And "OrderSummary" is handling the event at sequence 4 of order "0192a6b0-0000-7000-8000-000000000090", on which it never failed
     When the broker delivers the event at sequence 5 of it
     Then the broker is not told that the event is done with while "OrderSummary" is still handling the one before
     And it is told so once "OrderSummary" has handled the event at sequence 5
+
+    Examples:
+      | event bus |
+      | NATS      |
 
   @BUS-FEED-004
   Rule: A handler is given the event that its message brought; the event store is read only for events that are missing before it
@@ -199,35 +223,47 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up
   @C-2295
   Scenario Outline: Only missing events are read from the event store
-    Given a projector "OrderSummary" has handled the events of order "order-1" up to sequence 4
+    Given <handler> of aggregate "order" has handled the events of order "order-1" up to sequence 4
     When <what arrives>
     Then it is given <given>, each once and in that order
     And <read> was read from the event store
 
     Examples:
-      | what arrives                                                                         | given                             | read                              |
-      | the event at sequence 5 arrives                                                      | the event at sequence 5           | nothing                           |
-      | the event at sequence 5 arrives, and those at 6 and 7 while it is still busy with it | the events at sequences 5, 6 and 7 | nothing                           |
-      | the event at sequence 7 arrives, those at 5 and 6 never having come                  | the events at sequences 5, 6 and 7 | the events at sequences 5 and 6 alone |
-      | the event at sequence 4 arrives once more                                            | nothing                           | nothing                           |
+      | handler                       | what arrives                                                                         | given                              | read                                  |
+      | the projector "OrderSummary"  | the event at sequence 5 arrives                                                      | the event at sequence 5            | nothing                               |
+      | the projector "OrderSummary"  | the event at sequence 5 arrives, and those at 6 and 7 while it is still busy with it | the events at sequences 5, 6 and 7 | nothing                               |
+      | the projector "OrderSummary"  | the event at sequence 7 arrives, those at 5 and 6 never having come                  | the events at sequences 5, 6 and 7 | the events at sequences 5 and 6 alone |
+      | the projector "OrderSummary"  | the event at sequence 4 arrives once more                                            | nothing                            | nothing                               |
+      | the policy "OrderToInventory" | the event at sequence 7 arrives, those at 5 and 6 never having come                  | the events at sequences 5, 6 and 7 | the events at sequences 5 and 6 alone |
+      | the reactor "ShipmentBooker"  | the event at sequence 7 arrives, those at 5 and 6 never having come                  | the events at sequences 5, 6 and 7 | the events at sequences 5 and 6 alone |
 
   @catch_up @handler_failure
   @C-2296
-  Scenario: What waited behind a failed event is read once the stream's next event comes
-    Given a projector "OrderSummary" has handled the events of order "order-1" up to sequence 4
-    And the events at sequences 6 and 7 of it arrived while "OrderSummary" was busy with the one at 5, which then failed for good and is a dead letter
-    When "OrderSummary" can handle it, and the event at sequence 8 arrives
+  Scenario Outline: What waited behind a failed event is read once the stream's next event comes
+    Given <handler> of aggregate "order" has handled the events of order "order-1" up to sequence 4
+    And the events at sequences 6 and 7 of it arrived while <handler> was busy with the one at 5, which then failed for good and is a dead letter
+    When <handler> can handle it, and the event at sequence 8 arrives
     Then it is given the events at sequences 5, 6, 7 and 8, each once and in that order
     And the events at sequences 5, 6 and 7 alone were read from the event store
 
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
+
   @catch_up
   @C-2297
-  Scenario: What the bus cannot hold in memory is read from the event store
-    Given a projector "OrderSummary" is busy with an event of order "order-1"
-    And more events of that order arrive meanwhile than the bus in this program may hold in memory
+  Scenario Outline: What the bus cannot hold in memory is read from the event store
+    Given a projector "OrderSummary" is busy with an event of order "order-1" that <event bus> brought it
+    And more events of that order arrive meanwhile than that bus may hold in memory
     When "OrderSummary" is done with the first
     Then it is given all the others, each once and in sequence order
     And only those that the bus did not hold were read from the event store
+
+    Examples:
+      | event bus          |
+      | the in-process bus |
 
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
@@ -240,17 +276,17 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up
   @C-0958
   Scenario Outline: A handler behind on a stream is given what it missed and then the event that arrived, one in each call
-    Given a <kind> "OrderWatcher" of aggregate "order" has processed <processed> of <stream>
-    When the event at sequence 5 of that stream arrives for "OrderWatcher"
-    Then "OrderWatcher" is handed that stream's events at sequences <first> to 5, each exactly once and in a call of its own, in sequence order, and nothing of any other stream
+    Given <handler> of aggregate "order" has processed <processed> of <stream>
+    When the event at sequence 5 of that stream arrives for <handler>
+    Then <handler> is handed that stream's events at sequences <first> to 5, each exactly once and in a call of its own, in sequence order, and nothing of any other stream
     And nothing in a call tells an event that was stored from the one that arrived
-    And "OrderWatcher" reports no condition
+    And <handler> reports no condition
 
     Examples:
-      | kind            | stream                                       | processed                       | first |
-      | projector       | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
-      | policy          | order "0192a6b0-0000-7000-8000-000000000090" | the events at sequences 0 and 1 | 2     |
-      | reactor         | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
+      | handler                      | stream                                       | processed                       | first |
+      | the projector "OrderWatcher" | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
+      | the policy "OrderWatcher"    | order "0192a6b0-0000-7000-8000-000000000090" | the events at sequences 0 and 1 | 2     |
+      | the reactor "OrderWatcher"   | order "0192a6b0-0000-7000-8000-000000000090" | nothing                         | 0     |
 
   @catch_up
   @C-0961
@@ -272,14 +308,20 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up
   @C-1218
   Scenario Outline: Two causes to look at one stream at once hand each event once, in order
-    Given <handler> has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 1
+    Given <handler> of aggregate "order", fed over <event bus>, has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 1
     When the event at sequence 5 of it arrives for <handler> while <other cause>
     Then <handler> is handed the events at sequences 1 to 5 of it, each exactly once, in sequence order
 
     Examples:
-      | handler                                                              | other cause                                                |
-      | "OrderSummary"                                                       | the operator asks for "OrderSummary" to be caught up on it |
-      | a policy "OrderToInventory" translating from "order" to "inventory"  | the bus delivers the same event a second time              |
+      | handler                       | event bus          | other cause                                    |
+      | the projector "OrderSummary"  | the in-process bus | the operator asks for it to be caught up on it |
+      | the policy "OrderToInventory" | the in-process bus | the bus delivers the same event a second time  |
+      | the reactor "ShipmentBooker"  | the in-process bus | the bus delivers the same event a second time  |
+
+    @parked
+    Examples:
+      | handler                       | event bus | other cause                                   |
+      | the policy "OrderToInventory" | NATS      | the bus delivers the same event a second time |
 
   @BUS-RUN-001
   Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: each stream waits for its next event, or for an operator
@@ -290,32 +332,36 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up
   @C-1478
-  Scenario: A start hands a handler nothing by itself
-    Given "OrderSummary" is behind on order "0192a6b0-0000-7000-8000-000000000090", all of whose events were recorded before "OrderSummary" was added
+  Scenario Outline: A start hands a handler nothing by itself
+    Given "OrderSummary", fed over <event bus>, is behind on order "0192a6b0-0000-7000-8000-000000000090", all of whose events were recorded before "OrderSummary" was added
     And it failed on order "0192a6b0-0000-7000-8000-0000000000b6" and left a dead letter, and its cause has passed
     And a crash cut off its work on order "0192a6b0-0000-7000-8000-0000000000b5"
     When the coordinator starts again
     Then "OrderSummary" is handed nothing of the three orders
     And the start listed no stream
 
+    Examples:
+      | event bus          |
+      | the in-process bus |
+
   @catch_up @waiting_mark
   @C-1479
   Scenario Outline: A stream that a handler is behind on waits for its next event or an operator
-    Given "OrderSummary" has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
+    Given "OrderSummary", fed over <event bus>, has processed <processed> of order "0192a6b0-0000-7000-8000-000000000090"
     And <missed>
     When the coordinator starts again, and <later>
     Then "OrderSummary" is handed every event of it that it had not handled, each once, in sequence order
 
     Examples:
-      | processed                      | missed                                                                                                    | later                                                      |
-      | the events at sequences 0 to 3 | the coordinator crashed after the event at sequence 4 was committed and before handing it on              | the operator asks for "OrderSummary" to be caught up on it |
-      | nothing                        | it was added after all of the events were committed                                                       | the event at sequence 5 of it is committed here            |
+      | event bus          | processed                      | missed                                                                                       | later                                                      |
+      | the in-process bus | the events at sequences 0 to 3 | the coordinator crashed after the event at sequence 4 was committed and before handing it on | the operator asks for "OrderSummary" to be caught up on it |
+      | the in-process bus | nothing                        | it was added after all of the events were committed                                          | the event at sequence 5 of it is committed here            |
 
   @catch_up @remote_source
   @parked
   @C-1518
   Scenario Outline: A handler in another process is told nothing, on connecting, of what was committed while it was away
-    Given a projector "OrderArchive" of aggregate "order" run by another process, fed by the stream of the coordinator that holds "order"
+    Given a projector "OrderArchive" of aggregate "order" running <handler runs>, fed over <event bus> by the coordinator that holds "order"
     And "OrderArchive" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while the stream was lost
     When the stream is restored
     Then no event of order "0192a6b0-0000-7000-8000-000000000090" is handed to "OrderArchive", and the connection listed no stream
@@ -323,15 +369,19 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderArchive" is handed the events of order "0192a6b0-0000-7000-8000-000000000090" from sequence 3 on, each once, in sequence order
 
     Examples:
-      | later                                                                        |
-      | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5 |
-      | an operator asks for "OrderArchive" to be caught up on that order            |
+      | handler runs       | event bus          | later                                                                        |
+      | in another process | the in-process bus | order "0192a6b0-0000-7000-8000-000000000090" records the event at sequence 5 |
+      | in another process | the in-process bus | an operator asks for "OrderArchive" to be caught up on that order            |
 
   @catch_up
   @parked
   @C-1532
-  Scenario: A handler that comes back is given the events its broker still holds
-    Given events reach "OrderSummary" over a broker
+  Scenario Outline: A handler that comes back is given the events its broker still holds
+    Given events reach "OrderSummary" over <event bus>, a broker
     And "OrderSummary" has processed order "0192a6b0-0000-7000-8000-000000000090" to next_sequence 3, its events at sequences 3 and 4 committed while "OrderSummary" was away and held by the broker
     When "OrderSummary" connects again
     Then it is handed the events at sequences 3 and 4 of it, each once, in sequence order, with no later event committed
+
+    Examples:
+      | event bus |
+      | NATS      |

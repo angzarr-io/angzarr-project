@@ -28,21 +28,23 @@ Feature: Event receiver - one coordinator for every event handler
   @event_receiver @already_handled
   @C-1238
   Scenario Outline: An event a receiver has already handled is never handed to it again, whatever its kind
-    Given <receiver> has handled the OrderPlaced event at sequence 0 of order "order-1"
-    When that OrderPlaced event is delivered to <receiver> again, <how>
-    Then <receiver> is not handed it
-    And nothing is written, sent or dead-lettered for it, and the position of <receiver> is unchanged
+    Given <handler> has handled the OrderPlaced event at sequence 0 of order "order-1"
+    When that OrderPlaced event is delivered to <handler> again, by <event bus>
+    Then <handler> is not handed it
+    And nothing is written, sent or dead-lettered for it, and the position of <handler> is unchanged
 
     Examples:
-      | receiver                     | how        |
-      | "OrderSummary"               | in process |
-      | "OrderToInventory"           | in process |
-      | the reactor "ShipmentBooker" | in process |
+      | handler                       | event bus          |
+      | the projector "OrderSummary"  | the in-process bus |
+      | the policy "OrderToInventory" | the in-process bus |
+      | the reactor "ShipmentBooker"  | the in-process bus |
 
     @parked
     Examples:
-      | receiver       | how           |
-      | "OrderSummary" | over a broker |
+      | handler                       | event bus |
+      | the projector "OrderSummary"  | NATS      |
+      | the policy "OrderToInventory" | NATS      |
+      | the reactor "ShipmentBooker"  | NATS      |
 
   @event_receiver @already_handled
   @C-0838

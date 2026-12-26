@@ -20,7 +20,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
   @readiness
   @C-1138
   Scenario Outline: Whatever failed, the handler has one dead letter that says why
-    Given a <handler> that has handled everything else it was given
+    Given <handler> of aggregate "order" that has handled everything else it was given
     And <failure>, for an event of order "0192a6b0-0000-7000-8000-000000000096"
     When an operator lists the DLQ, and asks how that handler stands
     Then there is one dead letter, which names the handler, holds the event, and gives the reason <reason>
@@ -28,13 +28,14 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
     And the process is still ready
 
     Examples:
-      | handler                                               | failure                                                                      | reason                                 |
-      | projector "OrderSummary" of aggregate "order"         | every one of the few tries failed UNAVAILABLE                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | projector "OrderSummary" of aggregate "order"         | the event could not be decoded                                               | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
-      | policy "OrderToInventory" from "order" to "inventory" | it answered with a message it does not declare, which is a permanent failure | ANGZARR_REASON_UNDECLARED_OUTPUT       |
-      | policy "OrderToInventory" from "order" to "inventory" | it failed on the refusal of a command it sent                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
-      | policy "OrderToInventory" from "order" to "inventory" | the target of its command stayed away for the few tries                      | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
-      | policy "OrderToInventory" from "order" to "inventory" | the target of its command failed on it for good                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | handler                       | failure                                                                      | reason                                 |
+      | the projector "OrderSummary"  | every one of the few tries failed UNAVAILABLE                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the projector "OrderSummary"  | the event could not be decoded                                               | ANGZARR_REASON_PAYLOAD_UNDECODABLE     |
+      | the policy "OrderToInventory" | it answered with a message it does not declare, which is a permanent failure | ANGZARR_REASON_UNDECLARED_OUTPUT       |
+      | the policy "OrderToInventory" | it failed on the refusal of a command it sent                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the policy "OrderToInventory" | the target of its command stayed away for the few tries                      | ANGZARR_REASON_HANDLER_UNAVAILABLE     |
+      | the policy "OrderToInventory" | the target of its command failed on it for good                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
+      | the reactor "ShipmentBooker"  | every one of the few tries failed UNAVAILABLE                                | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @readiness
   @C-2290
@@ -102,7 +103,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
   @parked
   @C-1523
   Scenario Outline: A dropped connection is made again, and is reported until it is
-    Given <handler>, connected
+    Given <handler> of aggregate "order", running <handler runs>, fed over <event bus>, and connected
     When the connection drops, and <trouble>
     Then its runtime tries again with a growing delay, its platform doing nothing, an alert raised at every try that fails once the few quick ones are spent
     And it reports disconnected, and no dead letter is written
@@ -110,7 +111,7 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
     Then the handler is connected, reports no condition, and is handed the next event recorded for an order
 
     Examples:
-      | handler                                                                                                        | trouble                       |
-      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | cannot be made for a while    |
-      | a projector "OrderSummary" of aggregate "order" fed by a broker                                                | cannot be made for a while    |
-      | a projector "OrderArchive" of aggregate "order" run by another process than the coordinator that holds "order" | is refused for its credential |
+      | handler                      | handler runs       | event bus          | trouble                       |
+      | the projector "OrderArchive" | in another process | the in-process bus | cannot be made for a while    |
+      | the projector "OrderSummary" | beside the store   | NATS               | cannot be made for a while    |
+      | the projector "OrderArchive" | in another process | the in-process bus | is refused for its credential |

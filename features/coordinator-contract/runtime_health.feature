@@ -29,15 +29,15 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-2294
   Scenario Outline: A store in trouble never makes the runtime unready
-    Given a started runtime whose store <trouble>
+    Given a started runtime whose store, <store>, <trouble>
     When its health is asked
     Then its readiness is serving, and its liveness is <liveness>
 
     Examples:
-      | trouble                    | liveness    |
-      | is full                    | serving     |
-      | is damaged                 | serving     |
-      | is lost until a restart    | not serving |
+      | store  | trouble                 | liveness    |
+      | SQLite | is full                 | serving     |
+      | SQLite | is damaged              | serving     |
+      | SQLite | is lost until a restart | not serving |
 
   @parked
   @C-1195
@@ -78,7 +78,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @C-1504
   Scenario Outline: A stop ends on time, and what it cut off is done at the stream's next event
-    Given a runtime whose projector "OrderSummary", fed in process, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it does not finish though its deadline is an hour away, and has events of fifty thousand others still waiting
+    Given a runtime whose projector "OrderSummary", fed over <event bus>, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it does not finish though its deadline is an hour away, and has events of fifty thousand others still waiting
     When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds
@@ -88,9 +88,9 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
     And it is not handed again an event it had handled
 
     Examples:
-      | time               | finished                                   |
-      | within ten seconds | has handled both events of order "order-1" |
-      | at once            | has handled none of these events           |
+      | event bus          | time               | finished                                   |
+      | the in-process bus | within ten seconds | has handled both events of order "order-1" |
+      | the in-process bus | at once            | has handled none of these events           |
 
   @BUS-RUN-005
   Rule: What a stop or a crash cuts off is still in the store, and waits for its stream's next event, or for an operator
@@ -103,20 +103,20 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @runtime_health
   @C-1541
   Scenario Outline: After a crash between an event and its listener, the stream's next event brings both
-    Given <listener>
+    Given a runtime whose event bus is <event bus>, and <listener>
     And the runtime crashed at the very moment that order "order-1" had recorded OrderPlaced, before it did anything more
     When the runtime starts again, and order "order-1" records OrderConfirmed
     Then <outcome> OrderPlaced and then OrderConfirmed, each once
 
     Examples:
-      | listener                                                                      | outcome                  |
-      | a projector "OrderSummary" of aggregate "order", in the runtime's own process | "OrderSummary" is handed |
+      | event bus          | listener                                                          | outcome                  |
+      | the in-process bus | a projector "OrderSummary" of aggregate "order", beside the store | "OrderSummary" is handed |
 
     @parked
     Examples:
-      | listener                                                                                       | outcome                  |
-      | a projector "OrderArchive" of aggregate "order", in another process, fed by the runtime itself | "OrderArchive" is handed |
-      | a broker to which the runtime publishes its events                                             | the broker is sent       |
+      | event bus          | listener                                                            | outcome                  |
+      | the in-process bus | a projector "OrderArchive" of aggregate "order", in another process | "OrderArchive" is handed |
+      | NATS               | that bus, a broker, is itself the listener                          | that broker is sent      |
 
   @runtime_health
   @C-1548

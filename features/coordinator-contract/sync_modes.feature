@@ -36,12 +36,17 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | the "inventory" stream that the sku "SKU-42" names | 0    | a ReserveStock command whose content names it by sku "SKU-42" | one StockReserved event                       |
 
   @C-0204
-  Scenario: A command whose events cannot all be recorded records none of them
-    Given order "order-1" holds 3 events
+  Scenario Outline: A command whose events cannot all be recorded records none of them
+    Given an application whose store is <store>
+    And order "order-1" holds 3 events
     And the store fails while it records the second of a command's three events
     When a client sends that command to order "order-1" through Handle
     Then the call fails UNAVAILABLE with reason ANGZARR_REASON_STORE_UNAVAILABLE
     And order "order-1" holds the same 3 events, and no handler is ever given one of the command's
+
+    Examples:
+      | store  |
+      | SQLite |
 
   @C-0986
   Scenario Outline: A refused command is answered, not failed, with the refusal its business logic gave
@@ -62,20 +67,20 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   Scenario Outline: A call is answered with its own events, whatever others do with them
     # An application must not learn to rely, in one process, on a reaction
     # having run when the call returns: between processes, it has not.
-    Given the application runs <configuration>
+    Given the application's event bus is <event bus>
     And neither "OrderSummary" nor "OrderFulfillment" can finish its work on any OrderCreated event
     When a CreateOrder command is sent through Handle
     Then the answer is accepted, holding the OrderCreated event with delivery APPLIED and no results
     And it was returned before either "OrderSummary" or "OrderFulfillment" had finished
 
     Examples:
-      | configuration |
-      | in process    |
+      | event bus          |
+      | the in-process bus |
 
     @parked
     Examples:
-      | configuration |
-      | over a broker |
+      | event bus |
+      | NATS      |
 
   @BUS-CALL-001
   Rule: A caller that waits for handlers, of any kind, is served before the streams nobody waits for, and is answered with what each made of the events recorded on that stream because of its call; a message to another stream is not waited for; a repeated call that finds the events already handled is told so, without the result
@@ -88,7 +93,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
   @C-1522
   Scenario Outline: A synchronous call does not wait behind other streams
-    Given events reach "OrderSummary" <by>, it handles one stream at a time, and thousands of other orders each have events waiting for it, one of them a hundred thousand
+    Given events reach "OrderSummary", running <handler runs>, over <event bus>, it handles one stream at a time, and thousands of other orders each have events waiting for it, one of them a hundred thousand
     And "OrderSummary" has not yet projected the first two events of order "order-1", which wait behind them
     When a command that records a third is sent through HandleSync naming the projector "OrderSummary"
     Then the next stream "OrderSummary" is handed is order "order-1"'s: the first two events and then the third, each once
@@ -96,13 +101,13 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     And those events are then projected, each once
 
     Examples:
-      | by         |
-      | in process |
+      | handler runs     | event bus          |
+      | beside the store | the in-process bus |
 
     @parked
     Examples:
-      | by                                     |
-      | over a broker, in a process of its own |
+      | handler runs       | event bus |
+      | in another process | NATS      |
 
   @C-1457
   Scenario Outline: A named projector behind on the stream is caught up before the call's events
@@ -141,33 +146,34 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   @error_keys
   @C-0811
   Scenario Outline: A synchronous command sent again is answered as already applied, and waits only for a handler still to handle it
-    Given a CreateOrder command sent through HandleSync naming "<handler>" recorded its OrderCreated event, and <ended>
-    When the caller sends the command again with the same command_id through HandleSync naming "<handler>"
+    Given a CreateOrder command sent through HandleSync naming <handler> recorded its OrderCreated event, and <ended>
+    When the caller sends the command again with the same command_id through HandleSync naming <handler>
     Then business code is not invoked, and nothing is recorded
-    And the answer is accepted, holding that event with delivery DUPLICATE, and for "<handler>" <result>
-    And "<handler>" handled the event once in all
+    And the answer is accepted, holding that event with delivery DUPLICATE, and for <handler> <result>
+    And <handler> handled the event once in all
 
     Examples:
-      | handler        | ended                                                                                                                    | result                                             |
-      | OrderSummary   | the call answered its error ANGZARR_REASON_SYNC_HANDLER_FAILED, for a cause that passes while the repeated call waits | what it answered once it had handled the event     |
-      | OrderSummary   | it has handled the event                                                                                                 | that it had already handled it, without its result |
-      | ShipmentBooker | it has handled the event                                                                                                 | that it had already handled it, without its result |
+      | handler                       | ended                                                                                                                 | result                                             |
+      | the projector "OrderSummary"  | the call answered its error ANGZARR_REASON_SYNC_HANDLER_FAILED, for a cause that passes while the repeated call waits | what it answered once it had handled the event     |
+      | the projector "OrderSummary"  | it has handled the event                                                                                              | that it had already handled it, without its result |
+      | the reactor "ShipmentBooker"  | it has handled the event                                                                                              | that it had already handled it, without its result |
+      | the policy "OrderToInventory" | it has handled the event                                                                                              | that it had already handled it, without its result |
 
   @C-1534
   Scenario Outline: Each kind of handler answers a caller with what it made of the event
-    Given a <kind> "OrderWatcher" following "order", which on OrderCreated <does>
-    When a CreateOrder command is sent through HandleSync naming "OrderWatcher"
-    Then the answer is accepted, holding the OrderCreated event, and for "OrderWatcher" <result>
+    Given <handler> following "order", which on OrderCreated <does>
+    When a CreateOrder command is sent through HandleSync naming <handler>
+    Then the answer is accepted, holding the OrderCreated event, and for <handler> <result>
 
     Examples:
-      | kind      | does                                                       | result                                                 |
-      | policy    | sends ReserveStock to "inventory", which cannot be reached | the ReserveStock command, as decided                   |
-      | policy    | sends the order a ShipOrder command, which it refuses with NotPaid | the ShipOrder command, and the refusal NotPaid in place of recorded events |
-      | policy    | sends nothing                                              | an empty result                                        |
-      | reactor   | books a shipment and sends the order a ShipmentBooked fact | that it acted, and the fact with the event it recorded |
-      | reactor   | finds the shipment already booked                          | that it was already done, and no message               |
-      | projector | keeps an entry for each order                              | its entry for the order, made of that event            |
-      | projector | writes the order's row in a database of its own            | that it is done, and nothing else                      |
+      | handler                      | does                                                               | result                                                                     |
+      | the policy "OrderWatcher"    | sends ReserveStock to "inventory", which cannot be reached         | the ReserveStock command, as decided                                       |
+      | the policy "OrderWatcher"    | sends the order a ShipOrder command, which it refuses with NotPaid | the ShipOrder command, and the refusal NotPaid in place of recorded events |
+      | the policy "OrderWatcher"    | sends nothing                                                      | an empty result                                                            |
+      | the reactor "OrderWatcher"   | books a shipment and sends the order a ShipmentBooked fact         | that it acted, and the fact with the event it recorded                     |
+      | the reactor "OrderWatcher"   | finds the shipment already booked                                  | that it was already done, and no message                                   |
+      | the projector "OrderWatcher" | keeps an entry for each order                                      | its entry for the order, made of that event                                |
+      | the projector "OrderWatcher" | writes the order's row in a database of its own                    | that it is done, and nothing else                                          |
 
   @C-1535
   Scenario: The wait follows what comes back to the same stream, and no other
@@ -205,20 +211,20 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
   @C-1458
   Scenario Outline: A named handler that cannot be handed the call's events is not waited for, and the others answer
     Given <state>
-    When a command to order "order-1" is sent through HandleSync naming "<handler>" and "OrderAudit"
+    When a command to order "order-1" is sent through HandleSync naming <handler> and "OrderAudit"
     Then the answer is accepted, holding the command's events, with the result of "OrderAudit"
-    And for "<handler>" it holds at once the error UNAVAILABLE with reason ANGZARR_REASON_SYNC_HANDLER_FAILED and arg handler "<handler>"
+    And for <handler> it holds at once the error UNAVAILABLE with reason ANGZARR_REASON_SYNC_HANDLER_FAILED and an arg handler that names it
     And the command's events stay persisted
-    And "<handler>" is handed none of the command's events
+    And <handler> is handed none of the command's events
 
     Examples:
-      | handler      | state                                |
-      | OrderSummary | angzarr has suspended "OrderSummary" |
+      | handler                      | state                                |
+      | the projector "OrderSummary" | angzarr has suspended "OrderSummary" |
 
     @parked
     Examples:
-      | handler        | state                                            |
-      | ShipmentBooker | the business process of "ShipmentBooker" is away |
+      | handler                      | state                                            |
+      | the reactor "ShipmentBooker" | the business process of "ShipmentBooker" is away |
 
   @error_keys
   @C-1536
