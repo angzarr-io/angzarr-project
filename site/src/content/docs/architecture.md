@@ -134,9 +134,11 @@ How much of a command's processing the caller waits for is a call-level choice, 
 | RPC | Mode | Handlers named | All others | Use Case |
 |-----|------|------------|----------|----------|
 | `Handle` | DECISION | None | Async | Accept or reject synchronously; returns the persisted events |
-| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Read-after-write: also waits for the projectors the call names (`HandleSyncRequest.projectors`, required) |
+| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Also waits for the handlers the call names (`HandleSyncRequest.handlers`, required): projectors, policies and reactors |
 
-No mode waits for reactions. Policies always run asynchronously, after the command's events are persisted, and the commands they send are separate commands with their own outcomes. Every mode publishes the persisted events downstream: there is no mode that writes silently. (Synchronous cascades were removed, decision 2.1: they coupled aggregates' availability and hid partial failure.)
+Waiting for a handler can be done and is sometimes warranted, but is strongly advised against for routine use. It gives up much of what the framework is for: the caller becomes as slow as the slowest handler it names, and the load on all of them rises.
+
+The wait does not leave the command's own stream. A message that a named handler sends back to it is waited for; one to another stream is not, and is answered as the handler decided it. Every policy and reactor runs after the command's events are persisted, and the messages they send have their own outcomes. Every mode publishes the persisted events downstream: there is no mode that writes silently. (Synchronous cascades were removed, decision 2.1: they coupled aggregates' availability and hid partial failure.)
 
 ### Event Streaming
 
