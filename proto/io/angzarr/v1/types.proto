@@ -433,7 +433,9 @@ message Produced {
   EventRef causation = 1;
   string component = 2; // The sending component's registered name
   // The causing input's depth + 1; a client's or an external fact's input
-  // is depth 0 (decision 14.126). Measured, never capped by the protocol.
+  // is depth 0 (decision 14.126). It is the message's hop count: a handler's
+  // coordinator sends none past its limit, 100 unless its platform sets
+  // another (HANDLER-SEND-003). docs/design/policies.md §2.
   uint32 depth = 3;
 }
 // endregion

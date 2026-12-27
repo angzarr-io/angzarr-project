@@ -198,14 +198,16 @@ assume a SKIP resends the original outputs byte for byte.
 The coordinator checks every answer as a policy's (policies.md §2), each
 failed check the reactor's bug: an output its
 sends does not list (ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a
-root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT).
+root (ANGZARR_REASON_POLICY_COMMAND_NO_ROOT), an output past the hop limit
+(ANGZARR_REASON_HOP_COUNT_EXCEEDED).
 
 **The trigger's own stream is a destination like any other** (decision
 14.184): a reactor reports what happened outside, and the stream that asked is
 the usual one to report to (a run's stop requested, then its exit). So every
 output, React's and a SKIP verdict's, a command or a fact, may name it, as a policy's may. Nothing refuses a reactor's self-loop at
-run time ([component-options.md](component-options.md) §10); the causation depth
-metric shows a runaway (decision 14.126). A reactor should not subscribe to
+run time ([component-options.md](component-options.md) §10), but a chain that goes
+on past the hop limit is stopped, as a policy's is ([policies.md](policies.md) §2):
+the effect for the last event has run by then, and only its outputs are not sent. A reactor should not subscribe to
 the types it reports to the same stream.
 
 **A delete is no exception** (HANDLER-DELETE-002). It is sent last, as a

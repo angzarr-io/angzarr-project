@@ -632,8 +632,9 @@ is what §7 calls a purge.
   it under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
 - **Costs, accepted.** Business code can destroy history. The target deletes for
   any sender whose message reaches it, recorded and not judged (decision
-  14.191). Nothing limits how many a handler that misfires sends: it shows in
-  the causation depth metric, and an operator suspends the handler (§6.1).
+  14.191). A chain of deletes ends at the hop limit as any other
+  ([policies.md](policies.md) §2). Nothing limits how many a handler that misfires
+  sends within it: an operator suspends the handler (§6.1).
 
 ## 8. One bus: how it runs, and what a host attaches to it
 

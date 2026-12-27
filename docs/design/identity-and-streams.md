@@ -438,8 +438,8 @@ and fact the handler sends (decision 14.119):
              external fact are depth 0 (decision 14.126).
 ```
 
-The coordinator measures depth as a metric, which is how a runaway chain
-shows ([component-options.md](component-options.md) §10). Provenance carries no data hash, and there is no run-time
+The depth is the message's hop count. The coordinator measures it, and sends
+none past a limit ([policies.md](policies.md) §2, HANDLER-SEND-003). Provenance carries no data hash, and there is no run-time
 repeat detection.
 
 Produced is accepted from any caller of Handle or Record: who may claim it
