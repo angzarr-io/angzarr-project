@@ -378,7 +378,8 @@ message SentMessage {
   // it is not known yet, or the target recorded nothing.
   repeated EventPage recorded = 3;
   // The refusal that the target answered in place of events, if that is known.
-  // Unset if it was not refused.
+  // Where the stream had ended or was deleted, it is angzarr's reason, an
+  // io.angzarr.v1.Diagnostic. Unset if it was not refused.
   google.protobuf.Any refused = 4;
 }
 
