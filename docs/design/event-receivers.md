@@ -56,6 +56,10 @@ coordinator's, the same for a policy and a reactor, local or remote
   recorded while it was down on every stream it has no position on, and
   an event whose first step failed. angzarr cannot tell the two apart, so
   it checks nothing.
+- **Given before the receiver first runs.** A WARNING, which nothing
+  enforces: given later, a stream whose very first event for that receiver
+  is on the DLQ, and older than the start time, counts as new, since it has
+  no position. That event is passed over, and is never handled.
 - **Nothing owed.** A stream whose events are all older owes the receiver
   nothing: a catch-up of it hands nothing.
 
