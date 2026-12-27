@@ -326,7 +326,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | RabbitMQ  | an event of order "order-1" is missing from the store      |
 
   @BUS-FEED-006
-  Rule: Behind a broker, a copy of a handler tries a stream that stopped once for each pause, however many of its events the broker brings; an event that is new, or one put back, causes a try at once
+  Rule: Behind a broker, a copy of a handler tries a stream that stopped once for each pause, however many of its events the broker brings; an event that is new, or one put back, causes a try at once, unless a reactor's act may still be going on
 
     Each event that waits behind a failed one comes again after each
     pause. If each caused a try, a stream with a thousand waiting would raise a

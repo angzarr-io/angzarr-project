@@ -100,7 +100,7 @@ Feature: A reactor asks before it acts
     And the order answers "ReceiptSent" DUPLICATE and holds it once
 
   @HANDLER-ACT-002
-  Rule: Of several copies of a reactor, one at a time is asked about an event and acts on it; the others are given the event again later, and one of them takes over once the first has failed or can no longer be at work; copies of one declared idempotent may act side by side
+  Rule: Of several copies of a reactor, one at a time is asked about an event and acts on it; the others are given the event again later, and one of them takes over once the first has answered that it failed, or can no longer be at work; copies of one declared idempotent may act side by side
 
     Two copies that asked at the same moment would both hear that
     nothing was done yet, and both would act. The one that takes over asks first, as
