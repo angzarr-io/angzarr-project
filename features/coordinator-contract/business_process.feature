@@ -10,14 +10,15 @@ Feature: Business logic in another process - given each thing in a call of its o
   C-2307.
 
   @PLATFORM-CALL-002
-  Rule: Business logic in another process has handled what it was given only if it answers and ends its call properly; a call that breaks off handled nothing, what it had been given of a history is discarded whole, and it is no failure of an event
+  Rule: Business logic in another process has handled what it was given only if it answers and ends its call properly; a call that breaks off counts as a crash, and what it had been given of a history is discarded whole
 
     Whether the process ended, the connection broke or the machine vanished,
     nobody can say how far the logic came. So the thing is given again: an
     event once the logic is back, a command when its sender sends it again.
-    What was done twice is known by its id, and a reactor is asked first. The
-    cost: an event whose logic ends its process each time is met again each
-    time the process is back, and no dead letter names it.
+    What was done twice is known by its id, and a reactor is asked first.
+    What a crash is, and what follows it: PLATFORM-FAIL-001, BUS-STUCK-002
+    and BUS-STUCK-006. Logic that could not be reached, so that nothing was
+    sent, is away, and no try is counted: C-1540.
 
   @parked
   @C-2360
@@ -58,11 +59,11 @@ Feature: Business logic in another process - given each thing in a call of its o
 
   @parked
   @C-2362
-  Scenario Outline: An event whose call breaks off has not failed, and is given again once the logic is back
-    Given <handler> of aggregate "order", its business logic running <logic runs>
+  Scenario Outline: An event whose call breaks off is given again, and that was one try
+    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three tries
     When order "order-1" records OrderPlaced, and the call that gives it to <handler> breaks off before it is answered
-    Then the position of <handler> does not pass the event, and no dead letter is written
-    And an operator is alerted if the logic stays away
+    Then that counts as one failed try, and the position of <handler> does not pass the event
+    And however long the logic then stays away, no further try is counted and no dead letter is written
     When the logic can be reached
     Then <again>, with no later event of the order needed
     And the position of <handler> is past the event
@@ -75,6 +76,23 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the projector "OrderSummary"  | across a network   | it is given the event again                                             |
       | the policy "OrderToInventory" | across a network   | it is given the event again                                             |
       | the reactor "ShipmentBooker"  | across a network   | it is asked for its verdict on the event, and acts only if that says so |
+
+  @parked
+  @C-2378
+  Scenario Outline: An event that ends its logic's process each time goes on the DLQ after the few tries
+    Given <handler> of aggregate "order", its business logic running <logic runs>, set to three tries, and started again whenever it ends
+    And its process ends each time it is given the OrderPlaced event of order "order-1"
+    When order "order-1" and order "order-2" each record OrderPlaced
+    Then <handler> is given the event of order "order-1" three times, each once its logic is back, and then no more
+    And one dead letter holds that event with the reason, counting three failures, and an alert is raised
+    And <handler> handles the OrderPlaced event of order "order-2"
+
+    Examples:
+      | handler                       | logic runs         |
+      | the projector "OrderSummary"  | in a child process |
+      | the policy "OrderToInventory" | in a child process |
+      | the reactor "ShipmentBooker"  | in a child process |
+      | the projector "OrderSummary"  | across a network   |
 
   @parked
   @C-2363

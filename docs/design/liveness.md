@@ -117,7 +117,7 @@ underneath is selected per use, by the host's configuration.
   `keepalive_time` of 45 s and a `keepalive_timeout` of 15 s `[proposed]`, so a
   machine that vanished is noticed after about a minute. The business process
   permits a ping every 30 s (`keepalive_min_time`) `[proposed]`. `lost` breaks the connection,
-  and what was being handled was not handled
+  and with it each call on it, which counts as a crash of the logic
   ([handler-contract.md](handler-contract.md) §9). A coordinator re-describes
   its business process whenever its channel comes
   back up ([component-registration.md](component-registration.md) §4).

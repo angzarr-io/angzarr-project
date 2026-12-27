@@ -273,39 +273,45 @@ thing was handled. There are three other ends:
   any other. It may come before everything was sent, as when a stored event
   cannot be folded: the coordinator then sends no more.
 - **The stream ends without a proper close**: the process ended, the connection
-  broke, or the transport failed. The thing was not handled. It is no failure of
-  an event, and leaves no dead letter. An event waits, and is given again, as
-  whenever the logic cannot be reached (BUS-AWAY-001). A command's or a fact's
-  sender is answered UNAVAILABLE `ANGZARR_REASON_HANDLER_UNAVAILABLE`, and may
-  send the same again. gRPC libraries make up a status for such an end, and
+  broke, or the transport failed. The thing was not handled, and that is a crash
+  of the logic: for an event ONE TRY (BUS-STUCK-002). After the platform's number
+  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. A
+  command's or a fact's sender is answered UNAVAILABLE
+  `ANGZARR_REASON_HANDLER_UNAVAILABLE`, and may send the same again. gRPC
+  libraries make up a status for such an end, and
   its code is not always UNAVAILABLE. So the coordinator goes by whether the
   logic sent the status, never by the code alone.
 - **The coordinator gives the call up**, at the platform's limit or because its
   own caller has gone: it cancels the stream, and the logic must stop. That the
   limit passed is a failure that may pass, as now (PLATFORM-FAIL-001).
 
+**Not sent is not a try.** Logic that cannot be reached, so that the thing was
+never sent, is away: an event waits, no try is counted, and no dead letter is
+written (BUS-AWAY-001). That holds between two tries as well, so an ordinary
+restart costs an event one try at most. The coordinator tells the two
+apart by its own side: once it has begun to send, the end of the stream is a
+crash, whether or not anything arrived.
+
 **A history that breaks off is discarded whole.** The command or fact comes
 last, and is what says that the history is complete. Logic that has not been
 sent it decides nothing and answers nothing.
 
-**A crash that an event causes** looks the same as any other end of the
-process: the coordinator cannot tell them apart. So an event whose logic ends
-its process each time is given again each time the process is back, with an
-alert at each failed try to connect, and no dead letter names it `[proposed]`.
+**An event that ends the logic's process each time** is given again each time
+the process is back, and is on the DLQ after the few tries.
 
 **A machine that vanished** closes nothing. gRPC's keepalive finds it: while a
 stream is open, the coordinator pings a connection on which nothing has come for
 45 seconds, and counts it as broken when no answer comes within 15, so after
 about a minute `[proposed]`. The platform can set both. The
 business process must permit pings that often, since some gRPC servers refuse
-more than one in five minutes unless told; the generated host does. A
-call that runs out of its own time first, 30 seconds unless the platform says
-otherwise, is tried again meanwhile, and the pings end that within the few tries.
-A platform that sets fewer tries, or a much shorter limit, can see a dead letter
-for a vanished machine. While nothing is handled no stream is open, and only the
+more than one in five minutes unless told; the generated host does. The
+call was sent, so its end is one try. Where the call runs out of its own time
+first, 30 seconds unless the platform says otherwise, that is a try too, so a
+vanished machine can cost an event more than one before the logic counts as
+away; with a much shorter limit, all of them. While nothing is handled no stream is open, and only the
 health service shows that the logic is gone ([liveness.md](liveness.md) §3).
 
 **The cost.** The history travels again with each command, and the logic keeps
 nothing between two.
 
-Scenarios: C-2360 to C-2364 (`business_process.feature`).
+Scenarios: C-2360 to C-2364 and C-2378 (`business_process.feature`).

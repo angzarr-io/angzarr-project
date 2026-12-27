@@ -340,9 +340,9 @@ backoff and jitter. Where an event handler's few tries end ([command-handling.md
 this key and its args, as last answered, as its dead letter's reason
 (transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
 for write races only (decision 14.48, amended), and alerted. That is so where
-the call ran out of its time, or the target of a message was away. A handler's own
-logic that cannot be reached, or whose stream broke, leaves no dead letter
-(BUS-AWAY-001). A business
+the call broke off or ran out of its time, or the target of a message was away. A
+handler's own logic that could not be reached, so that nothing was sent, leaves
+no dead letter (BUS-AWAY-001). A business
 process that is reached and answers a retryable bug of its own answers
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout here
 is the coordinator's own, on business code: a caller's own deadline that

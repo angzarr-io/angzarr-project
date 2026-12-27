@@ -113,8 +113,8 @@ and whatever carried an event is told that it is done only once it is handled
 
 Each call of a kind's step (§6) hands it a BOOK holding one event
 (BUS-ORDER-001), upcast. To business logic in another process each call is a stream
-of its own; one that ends without its proper close handled nothing, and the event
-is given again ([handler-contract.md](handler-contract.md) §9). One of a type that the
+of its own; one that ends without its proper close is a crash of the logic, one
+try ([handler-contract.md](handler-contract.md) §9). One of a type that the
 handler does not name, and that is not on the meta-event list (§2.2), is answered
 by the generated code: the author's functions are not called
 ([component-options.md](component-options.md) §4).

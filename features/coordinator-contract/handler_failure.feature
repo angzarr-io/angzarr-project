@@ -146,7 +146,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
     is a permanent failure. If the logic ends the whole process, no dead letter
     can be saved, and the stream's next event brings the event again: C-1715.
-    If it ends a process of its own, it counts as away: C-2362.
     A target stream that is over gives an answer, not a failure:
     BUS-ORDER-003. A broker is asked to bring the event again: BUS-FEED-003.
 

@@ -210,10 +210,11 @@ outcome the same way whichever it is.
   override), as often as it takes (C-2107). The delay starts afresh once the child
   has been healthy for the reset window (`unhealthy_reset_ms`), unbroken.
 - **In flight.** A call in flight on a child the host stops, or on one that
-  ended, broke off and handled nothing
+  ended, broke off, which is a crash of the logic
   ([handler-contract.md](handler-contract.md) §9). A command or fact fails
   retryably; the host never sends it again by itself, to that child or the
-  next. An event is given again once the logic can be reached.
+  next. An event is given again once the logic can be reached, and that was one
+  try.
 
 The interval, the deadline, the failure threshold (3 by default, at
 least 1), the grace, the restart backoff and the reset window
