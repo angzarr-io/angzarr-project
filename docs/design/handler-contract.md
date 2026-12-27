@@ -275,7 +275,9 @@ thing was handled. There are three other ends:
 - **The stream ends without a proper close**: the process ended, the connection
   broke, or the transport failed. The thing was not handled, and that is a crash
   of the logic: for an event ONE TRY (BUS-STUCK-002). After the platform's number
-  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. A
+  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. An
+  upcaster's broken stream counts as not reached instead `[proposed]`
+  ([upcasting.md](upcasting.md) §6). A
   command's or a fact's sender is answered UNAVAILABLE
   `ANGZARR_REASON_HANDLER_UNAVAILABLE`, and may send the same again. gRPC
   libraries make up a status for such an end, and

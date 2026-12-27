@@ -127,8 +127,8 @@ and closes its side. The upcaster answers each as soon as it has it, and closes
 with OK after the last. So however long the history, no message grows with it,
 and the coordinator must read answers while it still sends, or both sides wait
 for each other. A stream that ends without that close gave nothing: what
-had come back is discarded, and the upcaster counts as unreachable (§5;
-[handler-contract.md](handler-contract.md) §9). The upcaster belongs to one
+had come back is discarded, and the upcaster counts as unreachable (§5), not
+as crashed `[proposed]`, so no try is counted. The upcaster belongs to one
 component, so a request names none.
 
 It answers each payload with exactly one (§7), in its current shape, transformed where a rule

@@ -241,10 +241,23 @@ is handled again, its coordinator looks, before it sends a command, in the
 trigger's stream for the compensation of that command, by the id derived from
 the command's (§4). If it is there, the command counts as answered: it is not
 sent, and the callback is not called. If not, nobody has acted on a refusal,
-and the command is sent. An event that came with its message, and
-was not handed over before, looks up nothing. Each copy of a policy knows only what
-it was handed itself, so that does not hold between several copies: a known limit
-([event-receivers.md](event-receivers.md) §4.1).
+and the command is sent.
+
+When it looks depends on what brought the event:
+
+- **In process**, an event that came with its message, and was not handed over
+  before, looks up nothing.
+- **From a broker**, it always looks, whether or not it was handed the event
+  before: another copy of the policy may have been
+  ([event-receivers.md](event-receivers.md) §4.1). The cost is one read at the
+  source aggregate for each command sent.
+
+One gap remains between copies. Two of them work on the same event at the same
+moment, and the target refuses the first one's command. It then comes to accept
+that command, and is sent it by the second before the first one's compensation is
+saved. The command and its compensation then both stand, as with a late copy
+(C-1492).
+
 A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.
 

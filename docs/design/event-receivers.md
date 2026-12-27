@@ -255,16 +255,23 @@ What can happen twice, or late, and what an author does about it:
 | Policy | send a message again, or after those of a later event | nothing: the target knows a repeat by its id |
 | Reactor | act again outside | passes on the key that it is given ([reactors.md](reactors.md) §2) |
 
+**A refused command** leaves no trace at its target, and a copy cannot know that
+another was handed the event before. So for an event from a broker the coordinator
+always looks in the event's stream for the compensation before it sends a command,
+and does not send one that was compensated (HANDLER-REFUSED-002). The cost is one
+read at the source aggregate for each command sent.
+
 **Known limits.**
 
-- **A refused command.** It leaves no trace at its target. A copy cannot know that
-  another copy was handed the event before, so it may send a command again that
-  was refused and is by now compensated, and it may then be accepted
-  ([policies.md](policies.md) §5). No rule covers that yet.
+- **Two copies at the same moment.** The target may refuse the first copy's command,
+  then come to accept it, and be sent it by the second copy before the first one's
+  compensation is saved. Both then stand, as with a late copy of a command
+  ([policies.md](policies.md) §5; C-1492).
 - **Tries are counted in each copy.** Two copies may so try a failing event more
   often between them than one would.
 
-Scenarios: C-2365 to C-2369 (`event_receiver.feature`).
+Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
+(`policy_refusal.feature`).
 
 ## 5. What a failure leaves
 
