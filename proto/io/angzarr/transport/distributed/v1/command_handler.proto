@@ -73,6 +73,7 @@ message CommandResult {
     // The typed refusal, packed: one of the command's refuses types.
     google.protobuf.Any refused = 2;
   }
+  io.angzarr.v1.Serialization serialization = 3; // Of `refused`; an event carries its own
 }
 
 // What HandleSync answers, as CommandResult with the handlers' results.
@@ -81,6 +82,7 @@ message CommandSyncResult {
     AcceptedSync accepted = 1;
     google.protobuf.Any refused = 2;
   }
+  io.angzarr.v1.Serialization serialization = 3; // As CommandResult.serialization
 }
 
 // An accepted input: its events and what the coordinator did with this

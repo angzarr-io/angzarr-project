@@ -74,6 +74,7 @@ message IngestedFact {
   // The position past this record, so a fact that fails can be passed or
   // held alone. Unset: the batch's `through`.
   FeedCursor after = 4;
+  io.angzarr.v1.Serialization serialization = 5; // Of `fact`
 }
 
 // A position in an outside feed, opaque to angzarr: an offset, a

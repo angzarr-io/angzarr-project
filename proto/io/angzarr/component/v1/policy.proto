@@ -50,6 +50,7 @@ message HandleRefusalResponse {
   // aggregate, or that the handler's sends do not list, is the handler's bug.
   // docs/design/policies.md §3.
   google.protobuf.Any compensation = 1;
+  io.angzarr.v1.Serialization serialization = 2; // Of `compensation`
 }
 
 // One command or fact an event handler sends, a policy or a reactor: the
@@ -79,6 +80,7 @@ message Output {
   // names (docs/design/identity-and-streams.md §3.2). Required, and a page of
   // the handed book: anything else is the handler's error.
   io.angzarr.v1.Sequence cause = 4;
+  io.angzarr.v1.Serialization serialization = 5; // Of the command or fact
 }
 
 

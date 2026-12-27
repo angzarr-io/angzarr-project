@@ -36,4 +36,7 @@ message ProjectResponse {
   // the platform supplies. Of an io.cloudevents.v1.CloudEvent it fills in the
   // attributes left empty (docs/design/cloudevents.md).
   repeated google.protobuf.Any publish = 1;
+  // Of every business message in `publish`: one answer is written in one format.
+  // A CloudEvent there is always protobuf.
+  io.angzarr.v1.Serialization serialization = 2;
 }

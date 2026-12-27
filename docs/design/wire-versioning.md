@@ -42,7 +42,7 @@ version wrote a store.
 - **The stored set** is every message a store persists as a page or a
   snapshot, with the messages they contain: `EventPage` (`EventMeta`,
   `CommandCause`, `FactCause`, `RequestCause`, `FactOrigin`, `MetaEvent`,
-  `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters hold whole transient
+  `StreamEnded`, `UUID`, `Serialization`) and `Snapshot`. (Dead letters hold whole transient
   messages of a package and are not in it.) `google.protobuf.Any` payloads are the
   aggregate's own, opaque here, and versioned by upcasting (upcasting.md).
   A new package is a **complete copy of the stored set** with the change
@@ -62,7 +62,8 @@ version wrote a store.
   9999733 had it (§2's table), frozen at once. It is the *only* old shape a
   store can hold: nothing older was ever written to a store.
 - **The business message's format is another thing**: how the payload inside a page was turned into bytes. Its name
-  stands beside the bytes, and a payload that names none is protobuf
+  stands beside the bytes, in the page's or the snapshot's `serialization`, and a payload that names none is protobuf,
+  as every one from `v0` is
   (PLATFORM-FORMAT-001; [distributed-transport.md](distributed-transport.md)
   §4). The package is about the page.
 - Other layers (`handler`, `transport.*`, `component`) are transient RPC

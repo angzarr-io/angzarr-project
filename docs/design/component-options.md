@@ -443,7 +443,8 @@ The descriptor copies the field by number and kind (RootField;
 knows no business type, reads it from the upcast payload by number, and refuses
 an input whose field names another stream than its Cover, whoever sent it:
 INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM` ([pipeline.md](pipeline.md) §2
-and §3).
+and §3). This reads protobuf. How it is done for an input in another format is
+`[open]`.
 
 `(io.angzarr.v1.id_part)` marks the fields of a fact that together say which fact
 it is, when its sender gives no external_id. On any other message it fails

@@ -15,6 +15,18 @@ is the text after its last "/", so
 Matching compares full names exactly: "orders.OrderCreated" never matches
 "OrderCreated" or "orders.v2.OrderCreated".
 
+**What the bytes are.** An Any that holds a business message has a
+`Serialization` beside it, which names the format of the bytes in the Any's
+`value`. Where none is set, or its format is empty, they are protobuf, as
+[Any's own contract](https://protobuf.dev/reference/protobuf/google.protobuf/#any)
+has it. Where another format is named, `value` holds bytes of that format, which
+angzarr allows and that contract does not: a protobuf library's own unpacking, and its
+JSON form of an Any, then do not work on it. The type URL names the business type in either
+case. angzarr's own messages in an Any, and a CloudEvent, are always protobuf.
+Only the name travels, and no version: a business type's version stays in its type
+name, and a format that is ever written differently gets a new name
+([distributed-transport.md](distributed-transport.md) §4).
+
 ## 2. UUIDs
 
 A UUID is its 16 bytes, most significant first (RFC 9562 byte order). It
@@ -173,7 +185,8 @@ value in decimal, anything else as its bytes. A field is set if the payload
 holds it. A list, a map, and a message that holds either cannot be a part, and a
 build refuses the mark: the bytes of a list do not say where one element ends,
 and the order of a map is not fixed. None set: the fact has no id, and is
-refused (§6.5).
+refused (§6.5). This reads protobuf. How it is done for a fact in another format
+is `[open]`.
 
 The derivation is fixed for good: another one would give a repeated fact another
 id, and it would be recorded twice. For the same reason a type that is renamed, or

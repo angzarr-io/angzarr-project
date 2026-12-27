@@ -74,6 +74,9 @@ message HandleResponse {
   // component registered (ComponentDescriptor.rules_version). Filled by the
   // client library. docs/design/handler-contract.md §7.
   string rules_version = 3;
+  // Of every business message in this answer, its events, its state or its
+  // refusal: one answer is written in one format. Filled by the client library.
+  io.angzarr.v1.Serialization serialization = 4;
 }
 
 // One part of what Record is handed: a fact and the stream it addresses. As
@@ -96,6 +99,7 @@ message FactToRecord {
 message RecordResponse {
   Accepted accepted = 1;
   string rules_version = 2; // As HandleResponse.rules_version
+  io.angzarr.v1.Serialization serialization = 3; // As HandleResponse.serialization
 }
 
 // An accepted input: what business code decided, which is events only. What

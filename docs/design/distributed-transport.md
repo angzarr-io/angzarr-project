@@ -81,35 +81,28 @@ bus (the same `Bus` trait as the distributed one, bus-interface.md §12),
 but its bus hands the events of each commit to the handlers, with
 no BusEnvelope and no claim check.
 
-**Serialization.** Turning a business message (an event's payload) into bytes
-and back is a part of its own, the serializer, which the platform hands in.
-Protobuf is the default. What stands around the business message (sequence,
-cause, time, and the envelope with its claim checks) each driver, of a bus or of
-a store, writes for itself.
+**Serialization.** Turning a business message into bytes and back is a part of
+its own, the serializer, which the platform hands in. Protobuf is the default.
+The component library uses it, since it has the business types. A
+coordinator and a driver have none of them: they pass the bytes and the name of
+their format on, and never convert. What stands around the business message
+(sequence, cause, time, and the envelope with its claim checks) each driver, of a
+bus or of a store, writes for itself, in protobuf.
 
 - **Once.** A business message is turned into bytes once. The store writes those
   bytes, the bus sends the same ones, and every further try sends them again.
-- **Around the serializer.** A driver wraps it: it takes the bytes, checks them,
-  and may change what it writes, as for a claim check (the
-  [decorator pattern](https://en.wikipedia.org/wiki/Decorator_pattern)).
-- **The format's name goes with the bytes.** Each bus message has a header that
-  names the content type of its business message, `application/protobuf` for
-  protobuf `[proposed]`: what CloudEvents calls
-  [`datacontenttype`](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#datacontenttype).
-  Each stored event, too, names its format, and one that names none is protobuf.
-- **A receiver that does not have the format** treats the message as one it cannot
-  read: its handler is given nothing, the broker is asked for it again later
-  (BUS-FEED-003), and an alert is raised `[proposed]`.
-- **A stored event whose format a process does not have** `[proposed]` is like something that
-  is away (BUS-AWAY-001). Whatever needs the event waits, with an alert and no
-  dead letter, until a process that has the format runs. The sender of a command
-  whose decision needs it is told to send the same again.
-
-**Formats other than protobuf** `[open]`. How such a format is named on a gRPC
-link, in the answer of `GetEvents`, and beside a `google.protobuf.Any`, which is
-defined to hold protobuf, is not settled. A coordinator in a process of its own
-knows no business types, so it can only pass the bytes on: it can never convert
-them from one format to another.
+- **Drivers get ready bytes.** A driver checks them, and may change what it writes
+  around them, as for a claim check.
+- **The format's name goes with the bytes**, over gRPC, over the bus and into the
+  store: an `io.angzarr.v1.Serialization` beside each business message
+  ([identity-and-streams.md](identity-and-streams.md) §1). What names none is
+  protobuf. Each bus message has the same name in a header too, so that it can be seen
+  without reading the body.
+- **Logic that does not have the format** of an event is like something that is
+  away (BUS-AWAY-001) `[proposed]`. Whatever needs the event waits, with an alert
+  and no dead letter, until logic that has the format runs, and a broker is asked for
+  the event again later. The sender of a command whose decision needs it is told to
+  send the same again. By which reason the component library says so is `[open]`.
 
 The in-process bus carries objects. It has no serializer and no limit.
 

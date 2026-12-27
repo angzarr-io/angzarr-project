@@ -36,6 +36,7 @@ message UpcastRequest {
     // aggregate's snapshot: one of another version is dropped.
     google.protobuf.Any lone_payload = 2;
   }
+  io.angzarr.v1.Serialization serialization = 3; // Of `lone_payload`; an event carries its own
 }
 
 // One upcast payload in its current shape, keyed, never by position. The
@@ -48,6 +49,7 @@ message UpcastResponse {
     NoSequence no_sequence = 2;
   }
   google.protobuf.Any payload = 3; // In current shape
+  io.angzarr.v1.Serialization serialization = 4; // Of `payload`, which may be another than was sent
 }
 
 // A lone command or fact payload: neither is a page of a stream.

@@ -91,6 +91,20 @@ message Sequence {
 }
 // endregion
 
+// region serialization
+// How the bytes of a business message were made. It stands beside each
+// google.protobuf.Any that holds one, an event, a command, a fact, a refusal, a
+// state, wherever it goes: over gRPC, over a bus and into a store. Unset, or
+// with no format, is protobuf. The Any's type URL names the business type
+// whatever the format, and its `value` holds bytes of that format. A business
+// type's version stays in its type name, and a format that is ever written
+// differently gets a new name. angzarr's own messages in an Any are always
+// protobuf. docs/design/identity-and-streams.md §1.
+message Serialization {
+  string format = 1; // The format's name; empty is protobuf
+}
+// endregion
+
 // region event_page
 // One persisted event. An event has no business-time field (EventMeta.recorded_at is when it was
 // recorded). docs/design/identity-and-streams.md §5.2.
@@ -110,6 +124,7 @@ message EventPage {
   // The event's position in its stream (aggregate, edition, root), assigned
   // by the framework when the event is persisted. With the stream, the event's identity (EventRef).
   Sequence sequence = 3;
+  Serialization serialization = 5; // Of `event`
 }
 // endregion
 
@@ -325,6 +340,7 @@ message Snapshot {
   // stamped in full by the coordinator, never by business code
   // (docs/design/snapshots.md §3).
   string rules_version = 3;
+  Serialization serialization = 4; // Of `state`
 }
 // endregion
 
@@ -381,6 +397,8 @@ message SentMessage {
   // Where the stream had ended or was deleted, it is angzarr's reason, an
   // io.angzarr.v1.Diagnostic. Unset if it was not refused.
   google.protobuf.Any refused = 4;
+  Serialization serialization = 5; // Of `payload`
+  Serialization refused_serialization = 6; // Of `refused`, which another component made
 }
 
 message AlreadyHandled {}
@@ -418,6 +436,7 @@ message CommandPage {
   // The workflow correlation; set by the coordinator when absent, the
   // cause's for a produced command. Copied onto every event.
   UUID correlation_id = 5;
+  Serialization serialization = 6; // Of `payload`
 }
 
 // A client's command: how it asks to be treated.
@@ -455,6 +474,7 @@ message FactPage {
   UUID fact_id = 4;
   // As CommandPage.correlation_id.
   UUID correlation_id = 5;
+  Serialization serialization = 6; // Of `payload`
 }
 // endregion
 
@@ -531,6 +551,7 @@ message RefusedCommand {
   CommandBook command = 2;
   // The typed refusal that the destination answered, packed; always set.
   google.protobuf.Any refusal = 3;
+  Serialization serialization = 4; // Of `refusal`
 }
 // endregion
 

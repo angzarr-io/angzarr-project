@@ -196,8 +196,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
 
     Business logic sees messages and never bytes. Since the name stands beside
     them, a platform can change its choice and still read what it wrote before.
-    [open]: how a format other than protobuf is named on a gRPC link, in a read
-    of events, and beside an Any. See docs/design/distributed-transport.md §4.
+    What only carries a message passes the bytes and the name on, and never
+    converts. See docs/design/distributed-transport.md §4.
 
   @delivery_configurations
   @parked
@@ -218,13 +218,13 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @delivery_configurations
   @parked
   @C-2376
-  Scenario Outline: An event in a format that the receiver does not have is asked for again
+  Scenario Outline: An event in a format that the handler's logic does not have is asked for again
     # Proposed.
-    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker, on a platform that has only protobuf
+    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker, whose business logic has only protobuf
     When the broker delivers it an event that names another format
     Then "OrderSummary" is handed nothing, and an alert names the format that is missing
     And the broker is asked to deliver the event again later, and no dead letter is written
-    When the platform is given that format, and the broker delivers the event again
+    When the business logic is given that format, and the broker delivers the event again
     Then "OrderSummary" is handed the event
 
     Examples:
@@ -251,9 +251,9 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @delivery_configurations
   @parked
   @C-2380
-  Scenario Outline: While a process does not have the format of a stored event, whatever needs the event waits
+  Scenario Outline: While business logic does not have the format of a stored event, whatever needs the event waits
     # Proposed.
-    Given order "order-1" holds an event that <store> keeps in a format which this process does not have
+    Given order "order-1" holds an event that <store> keeps in a format which the application's business logic does not have
     And the projector "OrderSummary" has yet to handle that event
     When a client sends order "order-1" an AddItem command, and an operator asks for "OrderSummary" to be caught up on it
     Then the client is told that sending the same again may help, and nothing is recorded
