@@ -194,6 +194,15 @@ message DeleteStreamRequest {
   // one. An event handler leaves it unset: its coordinator puts the message's
   // correlation here, which is its trigger's, so what follows keeps it.
   UUID correlation_id = 5;
+  // Set for an event handler's delete only, by its coordinator, as on a command
+  // that the handler sends: the event it answers, the handler's name, and the
+  // delete's hop count. What the delete records then names them as its cause
+  // (CommandCause, with the request's id), so the hops are counted on from here
+  // (HANDLER-SEND-003). Unset, for a client's or a person's request: the cause is
+  // the request (RequestCause), and the hop count 0. One that names no event or no
+  // handler is refused INVALID_ARGUMENT. Who may set it is the deployment's to
+  // enforce, as for a command (Produced). An event handler leaves it unset.
+  Produced produced = 6;
 }
 // endregion
 
@@ -301,7 +310,8 @@ message FactCause {
   }
 }
 
-// The cause of an end or a delete that a caller asked for.
+// The cause of an end or a delete that a client or a person asked for. A delete
+// that an event handler sent has a command's (CommandCause).
 message RequestCause {
   // The id that the caller gave the request (EndStreamRequest.request_id,
   // DeleteStreamRequest.request_id).
@@ -433,7 +443,9 @@ message Produced {
   EventRef causation = 1;
   string component = 2; // The sending component's registered name
   // The causing input's depth + 1; a client's or an external fact's input
-  // is depth 0 (decision 14.126). Measured, never capped by the protocol.
+  // is depth 0 (decision 14.126). It is the message's hop count: a handler's
+  // coordinator sends none past its limit, 100 unless its platform sets
+  // another (HANDLER-SEND-003). docs/design/policies.md §2.
   uint32 depth = 3;
 }
 // endregion

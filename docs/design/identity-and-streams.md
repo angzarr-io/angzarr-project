@@ -313,8 +313,9 @@ handed.
 
 causation, correlation_id and recorded_at are always recorded. causation
 is the event's DIRECT cause (§6), one of three arms. An end or a delete that a
-caller asked for names that request (RequestCause: the id that the caller gave
-it), and no rules_version, since no business logic decided it. For an aggregate's
+client or a person asked for names that request (RequestCause: the id that the caller gave
+it); a delete that an event handler sent has a CommandCause, from another process too
+(DeleteStreamRequest.produced). Neither has a rules_version, since no business logic decided it. For an aggregate's
 event it is the producing input's kind, its id and its provenance
 (decisions 14.102 and 14.127): CommandCause (a command's command_id and
 its client or produced provenance, without Handling) or FactCause (a
@@ -438,15 +439,17 @@ and fact the handler sends (decision 14.119):
              external fact are depth 0 (decision 14.126).
 ```
 
-The coordinator measures depth as a metric, which is how a runaway chain
-shows ([component-options.md](component-options.md) §10). Provenance carries no data hash, and there is no run-time
+The depth is the message's hop count. The coordinator measures it, and sends
+none past a limit ([policies.md](policies.md) §2, HANDLER-SEND-003). Provenance carries no data hash, and there is no run-time
 repeat detection.
 
-Produced is accepted from any caller of Handle or Record: who may claim it
-is the deployment's to enforce. A forged one that reproduces a real
+Produced is accepted from any caller of Handle, Record or DeleteStream: who may claim it
+is the deployment's to enforce. The coordinator checks its form (§6.5), and
+believes and records what it says. A forged one that reproduces a real
 handler's derived id pre-empts that handler's output (its own send is
-answered DUPLICATE); [distributed-transport.md](distributed-transport.md)
-§1 names this risk.
+answered DUPLICATE); one that claims a depth near the limit has the handlers that
+answer its events stopped by a dead letter on that stream.
+[distributed-transport.md](distributed-transport.md) §1 names these risks.
 
 ### 6.4 External provenance: FactOrigin
 

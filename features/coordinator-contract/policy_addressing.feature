@@ -12,9 +12,9 @@ Feature: What a handler sends, and what angzarr adds to it
   Rule: A handler says what to send and to which root; angzarr does the rest of the addressing
 
     Business logic knows whom it means; how a message gets there must not
-    differ from one handler to the next. angzarr also measures how deep a
-    chain of reactions has become, and stops none. When a message is sent
-    again is the bus's.
+    differ from one handler to the next. angzarr also counts how deep a chain
+    of reactions has become; how deep it may become is HANDLER-SEND-003's. When
+    a message is sent again is the bus's.
 
   @policy_addressing
   @C-0656
@@ -68,7 +68,7 @@ Feature: What a handler sends, and what angzarr adds to it
 
   @policy_addressing
   @C-0993
-  Scenario: Each message is one step deeper than its cause, and no chain is stopped by its depth
+  Scenario: Each message is one step deeper than its cause
     Given a policy "OrderToOrder" whose business code answers each of the first nine ItemAdded events with an AddItem command for another order, a new one each time
     When a client's AddItem command for "order" "order-1" is handled
     Then the provenance of the first reaction names causation depth 1, and that of the ninth, sent like the first, depth 9
@@ -138,6 +138,54 @@ Feature: What a handler sends, and what angzarr adds to it
       | a RecordStockHoldRequest fact                           | DATA_LOSS with reason ANGZARR_REASON_PAYLOAD_UNDECODABLE and arg kind "fact" |
       | ReserveStock, a command there, sent as a fact           | INTERNAL with reason ANGZARR_REASON_NO_FACT_HANDLER                          |
       | RecordStockHoldRequest, a fact there, sent as a command | INTERNAL with reason ANGZARR_REASON_UNKNOWN_COMMAND_TYPE                     |
+
+  @HANDLER-SEND-003
+  Rule: A message is not sent if it would be more than 100 reactions away from the client's or outside message that began the chain, or more than the number its platform sets, nor is the rest of its answer; the event that led to it leaves a dead letter at once
+
+    Handlers whose messages lead back to each other would otherwise go on for
+    ever, and fill the store. The count is the message's causation depth, its hop
+    count: a client's command and an outside fact are at 0. An alarm that goes
+    off is told from outside, so one that sets itself again is never stopped. A
+    delete counts as any message, and so does what a handler answers to a refusal.
+    What the chain recorded before stands. What follows a permanent failure is
+    the bus's (BUS-STUCK-002).
+
+  @policy_addressing
+  @C-2311
+  Scenario Outline: A chain of reactions without end is stopped at the limit
+    Given <handler> of aggregate "order", its platform setting <limit>, which answers every event of an order with <message> for another order, a new one each time
+    When a client's AddItem command for "order" "order-1" is handled
+    Then <last> messages are sent, one at each causation depth from 1 to <last>
+    And a dead letter holds the event that the last of them recorded, INTERNAL ANGZARR_REASON_HOP_COUNT_EXCEEDED naming the handler, the message's type and the limit <last>, after one try, and an alert is raised
+    And the handler's position on that order does not pass the event
+
+    Examples:
+      | handler                   | message                | limit               | last |
+      | the policy "OrderToOrder" | an AddItem command     | no limit of its own | 100  |
+      | the reactor "OrderEcho"   | a RecordStockNote fact | no limit of its own | 100  |
+      | the policy "OrderToOrder" | an AddItem command     | a limit of 3        | 3    |
+      | the reactor "OrderEcho"   | a RecordStockNote fact | a limit of 3        | 3    |
+
+  @policy_addressing
+  @C-2312
+  Scenario Outline: A chain that ends exactly at the limit is sent whole
+    Given <handler> of aggregate "order", its platform setting <limit>, which answers each of the first <last> events of the chain with <message> for another order, a new one each time
+    When a client's AddItem command for "order" "order-1" is handled
+    Then <last> messages are sent, one at each causation depth from 1 to <last>
+    And the handler has handled the event that the last of them recorded, and nothing is dead-lettered
+
+    Examples:
+      | handler                   | message                | limit               | last |
+      | the policy "OrderToOrder" | an AddItem command     | no limit of its own | 100  |
+      | the reactor "OrderEcho"   | a RecordStockNote fact | a limit of 3        | 3    |
+
+  @policy_addressing
+  @C-2313
+  Scenario: A chain of reactions is counted on through a delete that comes from another process
+    Given the application is a delete build, and a policy "OrderClosure" follows "order"
+    When a handler in another process has order "order-1" deleted, by a message at causation depth 4
+    Then the delete names the event that led to it as its cause, and that handler
+    And what "OrderClosure" sends because of it is at causation depth 5
 
   @HANDLER-DELETE-002
   Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is answered; a build that cannot delete does not send it, and logs that

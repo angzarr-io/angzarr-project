@@ -261,8 +261,8 @@ output does not compile. What the refusal callback answers is §12's. A delete n
 stream by an aggregate and a root of it. A handler that was not generated and
 answers another output is refused at run time, `ANGZARR_REASON_UNDECLARED_OUTPUT`.
 
-Nothing looks for cycles at run time: a runaway shows as the causation depth
-([identity-and-streams.md](identity-and-streams.md) §6.3). Not built yet: the
+Nothing looks for cycles at run time, but a chain of reactions is stopped once
+its causation depth passes a limit ([policies.md](policies.md) §2). Not built yet: the
 generator draws the graph of what is sent and followed, and warns of each cycle,
 naming it; a game loop is a legitimate one.
 

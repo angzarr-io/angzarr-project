@@ -992,6 +992,15 @@ names why: `store-not-empty`, the store holds something already;
 `export-incomplete`, the export was cut short; `export-format-unknown`, it is in
 a format that this release does not read. FAILED_PRECONDITION. C-1816.
 
+### 10.93 `ANGZARR_REASON_HOP_COUNT_EXCEEDED`
+
+An event handler (`component`, a policy or a reactor) answered an output (the
+first one's type is `output_type`) whose causation depth would exceed the
+limit (`limit`): 100, unless the platform sets another for the whole application
+([policies.md](policies.md) §2). INTERNAL, fatal: nothing of the answer is sent,
+and the event is dead-lettered at once. It is mostly a chain of handlers that lead
+back to each other. HANDLER-SEND-003, C-2311.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

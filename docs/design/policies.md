@@ -3,7 +3,7 @@
 **Status:** normative (decisions 14.31, 14.42, 14.69, 14.71, 14.76, 14.89, 14.118, 14.119, 14.120, 14.126, 14.140, 14.141, 14.163, 14.168, 14.174, 14.179, 14.180, 14.187, 14.191, 14.194, 14.195, 14.196, 14.197, 14.217, 14.220, 14.221). The service is `io.angzarr.component.v1.PolicyService` (`proto/io/angzarr/component/v1/policy.proto`, its messages beside it).
 
 Policies: stateless translation from source events to the commands and
-facts their destination declares. The rules are HANDLER-SEND-001 and -002
+facts their destination declares. The rules are HANDLER-SEND-001 to -003
 (`policy_addressing.feature`), and HANDLER-REFUSED-001 and -002
 (`policy_refusal.feature`). What follows is every runtime's (decision 14.64).
 
@@ -122,9 +122,20 @@ and a re-run across the change is answered DUPLICATE.
     alerted (decisions 14.24, 14.36).
 ```
 
-The coordinator measures every output's causation depth (decision 14.126): a
-runaway chain of events shows there. Nothing looks for cycles at run time
-([component-options.md](component-options.md) §10).
+**The hop limit** (HANDLER-SEND-003). An output's causation depth, the cause's
+depth + 1, is its hop count. If it would exceed the limit, the answer is refused
+whole as the policy's error, like any failed check above: INTERNAL
+`ANGZARR_REASON_HOP_COUNT_EXCEEDED`, args component, output_type and limit. An answer
+without outputs passes. The limit is 100, or the one number that the platform sets for
+the whole application, and a message exactly at it is sent. It holds for a command, a fact and a delete,
+and for a refusal's compensation (§3). The coordinator also measures the depth
+of every input taken (decision 14.126). Nothing looks for cycles as such at run
+time ([component-options.md](component-options.md) §10).
+
+Costs, accepted: the event's stream waits for that handler until the logic is
+repaired or the limit raised; a chain that is meant to be longer needs a higher
+limit; and what a chain recorded before it was stopped stands. An alarm that goes
+off begins at depth 0, since the scheduler's clock is a client.
 
 ## 3. Refusals: one path
 

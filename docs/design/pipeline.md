@@ -111,6 +111,9 @@ malformed, refused at step 1, before deduplication or business code:
 - an event handler's output of a type its sends does not list (INTERNAL
   `ANGZARR_REASON_UNDECLARED_OUTPUT`, decision 14.126), refused by the
   handler's coordinator;
+- an event handler's output past the hop limit (INTERNAL
+  `ANGZARR_REASON_HOP_COUNT_EXCEEDED`, HANDLER-SEND-003), refused by the
+  handler's coordinator;
 - an answered event its input's emits does not list (INTERNAL `ANGZARR_REASON_UNDECLARED_EVENT`, decision
   14.146), refused by the component's coordinator;
 - a fact whose external provenance has an empty external_id, or whose

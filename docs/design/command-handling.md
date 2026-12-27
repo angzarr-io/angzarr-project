@@ -344,5 +344,5 @@ A named handler that fails, on an earlier event of the stream too, or takes too
 long gives its error, beside
 the results of the others, and what was recorded stands (BUS-CALL-002). The
 caller waits one time for the whole call. That time also ends the wait on an
-exchange with the same stream that never stops; the exchange itself goes on
-(C-1536).
+exchange with the same stream that is still going on; the exchange itself goes on
+(C-1536), to its hop limit at the most (C-2314).

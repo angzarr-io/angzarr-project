@@ -76,7 +76,8 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
 - An answer outside what the handler declares records the key of the check that it
   failed: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
-  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` and the others.
+  `ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE` and the others. One past the hop
+  limit records `ANGZARR_REASON_HOP_COUNT_EXCEEDED`.
 - A command that lost its write race at every try records
   `ANGZARR_REASON_RETRY_CAP_EXHAUSTED`, with args attempts and cap. That key is
   for write races only.

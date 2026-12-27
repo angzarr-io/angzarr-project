@@ -105,11 +105,12 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | asks for "OrderSummary" to be caught up on an order stream whose root is not 16 bytes | INVALID_ARGUMENT    | ANGZARR_REASON_CATCH_UP_REQUEST_INVALID    |
 
   @BUS-FEED-001
-  Rule: A handler is given the events it lists, of the aggregates it names, and passes over all others; a stream new to it begins when that stream next has an event, or when an operator asks for it, at its first event, or at the first one recorded at or after the start time its platform sets
+  Rule: A handler is given the events it lists, of the aggregates it names, and passes over all others; a stream new to it begins when that stream next has an event, or when an operator asks for it, at its first event, or, for a policy or a reactor that its platform gives a start time, at the first one recorded at or after it
 
-    A handler added late still gets the history, and one that must not see old
+    A handler added late still gets the history, and one that must not act on old
     events need not filter for itself. The start time is a fixed date, the
-    same at every start. An aggregate named here is a kind, not one instance.
+    same at every start, and each has its own. A projector has none: it needs the
+    whole history. An aggregate named here is a kind, not one instance.
     How many a handler may follow is the handlers' rule. For an event of a type
     that the handler does not list, its author's functions are not called and
     nothing is sent or kept; its position moves on.
@@ -131,7 +132,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
   @catch_up @start_time
   @C-1449
-  Scenario Outline: A handler given a start time is handed nothing recorded before it
+  Scenario Outline: A policy or a reactor given a start time is handed nothing recorded before it
     Given order "0192a6b0-0000-7000-8000-000000000090"'s events at sequences 0 to 2 were recorded before "2026-12-01T00:00:00Z", that at 3 at that very instant, and that at 4 after it
     And <handler> of aggregate "order" has processed nothing, and its start time is "2026-12-01T00:00:00Z"
     When <asked>
@@ -139,9 +140,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     Examples:
       | handler                       | asked                                                                                             | last |
-      | the projector "OrderSummary"  | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for the handler   | 5    |
-      | the projector "OrderSummary"  | the operator asks for the handler to be caught up on order "0192a6b0-0000-7000-8000-000000000090" | 4    |
       | the policy "OrderToInventory" | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for the handler   | 5    |
+      | the policy "OrderToInventory" | the operator asks for the handler to be caught up on order "0192a6b0-0000-7000-8000-000000000090" | 4    |
       | the reactor "ShipmentBooker"  | the event at sequence 5 of order "0192a6b0-0000-7000-8000-000000000090" arrives for the handler   | 5    |
 
   @catch_up @start_time
@@ -154,7 +154,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     Examples:
       | handler                       |
-      | the projector "OrderSummary"  |
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
 
