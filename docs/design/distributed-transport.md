@@ -19,13 +19,15 @@ docs/design/cloudevents.md.
 Clients and framework components alike use Handle and HandleSync for
 commands and Record and RecordSync for facts (decision 14.121). Each accepts either provenance, a
 client's or external one and a produced one; there is no framework-only input
-RPC.
+RPC. DeleteStream takes a produced one too, from a handler's coordinator, and none
+from anybody else.
 
 Who may claim produced provenance is the deployment's to enforce, not the
 coordinator's (decision 14.119). The risk a deployment must close: a
 caller that forges a produced provenance reproduces a real event
 handler's derived id, and its input then pre-empts that handler's output
-(the real one is answered DUPLICATE). A deployment that admits callers it
+(the real one is answered DUPLICATE). One with a depth near the hop limit has the
+handlers that answer its events stopped on that stream. A deployment that admits callers it
 does not trust restricts produced provenance to framework components,
 authenticated by their mTLS identity, at its gateway or in an
 interceptor.

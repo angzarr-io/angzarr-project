@@ -179,6 +179,14 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "OrderToOrder" | an AddItem command     | no limit of its own | 100  |
       | the reactor "OrderEcho"   | a RecordStockNote fact | a limit of 3        | 3    |
 
+  @policy_addressing
+  @C-2313
+  Scenario: A chain of reactions is counted on through a delete that comes from another process
+    Given the application is a delete build, and a policy "OrderClosure" follows "order"
+    When a handler in another process has order "order-1" deleted, by a message at causation depth 4
+    Then the delete names the event that led to it as its cause, and that handler
+    And what "OrderClosure" sends because of it is at causation depth 5
+
   @HANDLER-DELETE-002
   Rule: A handler can have a stream deleted, also the one it answers: the delete goes last, when all else of the answer is answered; a build that cannot delete does not send it, and logs that
 
