@@ -125,3 +125,47 @@ The scenarios are C-2300 to C-2304 (`application.feature`).
 A broker owns and manages its own DLQ, with its own tools. angzarr puts no
 envelope around what is on it, lists none of it and puts none of it back. The
 DLQ of angzarr's own bus is [dead-letters.md](dead-letters.md).
+
+## 6. The trace that goes beside a message
+
+Not built yet. One trace follows a request from program to program
+(MANAGE-TRACE-001, `tracing.feature`, C-2400 to C-2410). What an operator sees of it is
+Management's, in angzarr's design pages. Here stands what goes over the wire.
+
+**The headers** are those of [W3C Trace Context](https://www.w3.org/TR/trace-context/)
+(a Recommendation of 23 November 2021), under their own lowercase names:
+
+| Header | Holds |
+|---|---|
+| `traceparent` | which trace, which step led to this message, and whether the sender records it |
+| `tracestate` | what tracing systems add for themselves; passed on unread, as the standard demands `[proposed]` |
+
+**Where they stand.** Beside the message, never in a business message, a page or a
+cover:
+
+| Way | Place |
+|---|---|
+| a gRPC call: a command, a fact, a delete, or a call to business logic in another process | the call's metadata |
+| a NATS message, of the command bus or the event bus | the message's headers |
+| events sent over a subscription | beside each book in the answer, since one long call carries the events of many traces `[proposed]`; `SubscribeResponse` has no field for it yet |
+| in process | no header: the trace is handed on with the object |
+
+The standard is written for HTTP. That the same two names are used in gRPC's metadata
+and in NATS's headers is ours.
+
+- **A commit is of one command or fact**, so all events of one book are of one trace.
+- **None, or one not valid**, begins a new trace; a message is never refused for it.
+  The standard asks for that (C-2403).
+- **Nothing is stored.** A `traceparent` is in no `EventPage`, `EventMeta`, snapshot or
+  dead letter. An event read from the store is handled in a new trace, and
+  `EventMeta.correlation_id` joins it to the first (MANAGE-TRACE-002).
+- **What a broker gives again** has its headers still, and stays in its trace
+  `[proposed]` (C-2406).
+- **A platform that supplies nothing for traces** has angzarr read no such header and send
+  none `[proposed]`. angzarr's core does not know the format: the port that the
+  platform fills does (MANAGE-TRACE-004).
+- **Same trace, not a link.** OpenTelemetry's
+  [conventions for messaging](https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/)
+  (version 1.46.0, status Development) join the sender's step and the
+  receiver's by a link as a rule, and allow the sender's as the parent where
+  messages are processed one by one. angzarr hands over one event at a time, and uses the parent.

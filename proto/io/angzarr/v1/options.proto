@@ -121,6 +121,8 @@ extend google.protobuf.FieldOptions {
   // root from it (typed roots); the coordinator refuses an input whose
   // payload disagrees with its Cover (ANGZARR_REASON_NOT_ITS_STREAM). Unmarked, a sender names the
   // root itself, as a typed root of the aggregate.
+  // WARNING: a natural key must hold nothing personal: the root made from it
+  // is in every event for good, and in every log and trace, in clear.
   // docs/design/component-options.md §15.
   bool root = 50103;
   // On fields of a (fact) message: together they say which fact it is, when

@@ -420,6 +420,10 @@ The field's type says how it names the stream:
   io.angzarr.v1.UUID    the root itself.
 ```
 
+**Warning:** a natural key must hold nothing personal, since the root made from it points to
+its owner for good, in events and in traces
+([identity-and-streams.md](identity-and-streams.md) §5.1).
+
 Any other type, a repeated or map field, a oneof member, a second marked field,
 or a mark on a message that is neither a command nor a fact fails generation.
 

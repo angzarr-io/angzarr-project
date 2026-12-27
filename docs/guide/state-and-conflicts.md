@@ -395,6 +395,11 @@ Every event is named in the past tense for what happened, and carries:
 whole state, and never a private field (a hidden card, a field another
 component has no business reading).
 
+**Never put anything personal in a stream's root**, nor make one from a natural
+key that is personal, an email address for example. Leave it a random UUID, which is
+the default. The root stands in every event for good, in the log and in every trace, in clear, and
+nothing takes it out (`docs/design/identity-and-streams.md` §5.1).
+
 **Why.** Delivery is at least once, so every consumer is handed
 duplicates. A consumer that keeps state applies an event's result only if
 the event's stream sequence is newer than the one it holds: a duplicate
