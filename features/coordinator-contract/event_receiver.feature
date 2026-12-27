@@ -41,6 +41,9 @@ Feature: Event receiver - one coordinator for every event handler
       | the projector "OrderSummary"  | NATS      |
       | the policy "OrderToInventory" | NATS      |
       | the reactor "ShipmentBooker"  | NATS      |
+      | the projector "OrderSummary"  | RabbitMQ  |
+      | the policy "OrderToInventory" | RabbitMQ  |
+      | the reactor "ShipmentBooker"  | RabbitMQ  |
 
   @event_receiver @already_handled
   @C-0838
@@ -50,3 +53,96 @@ Feature: Event receiver - one coordinator for every event handler
     When the coordinator starts again, and the order records the event at sequence 5
     Then "OrderSummary" is handed the events at sequences 2 to 5, each carrying its stream and sequence
     And its record then holds the order at next_sequence 6
+
+  @BUS-ORDER-004
+  Rule: Several copies of a handler share its events; if two work on the same one, only what the first to finish did is saved, and the other drops its work and goes on from there
+
+    No stream belongs to a copy, and nothing is locked, so a copy that is slow
+    or has ended holds up nobody. A copy that is given a later event finds the
+    earlier one missing and handles that first, perhaps beside the copy that is
+    still at it. The cost: outside angzarr's own records an event may be acted
+    on twice, or late, so a projector writes on condition of the event's
+    sequence, and a reactor passes on the key that it is given.
+
+  @event_receiver
+  @parked
+  @C-2365
+  Scenario Outline: A copy given a later event first handles the one that another copy is still at, and what is saved stays in order
+    Given two copies of <handler>, competing for its events over <event bus>, and its position on order "order-1" is before the event at sequence 5
+    And the first copy is handling the event at sequence 5
+    When the second copy is given the event at sequence 6, and finishes before the first
+    Then the second copy was handed the events at sequences 5 and 6, in that order
+    And the position of <handler> passed 5 and then 6, each once
+    And what the first copy then answers is not saved, and the broker is told that both events are done
+
+    Examples:
+      | handler                       | event bus |
+      | the projector "OrderSummary"  | NATS      |
+      | the policy "OrderToInventory" | NATS      |
+      | the reactor "ShipmentBooker"  | NATS      |
+      | the projector "OrderSummary"  | RabbitMQ  |
+      | the policy "OrderToInventory" | RabbitMQ  |
+      | the reactor "ShipmentBooker"  | RabbitMQ  |
+
+  @event_receiver
+  @parked
+  @C-2366
+  Scenario Outline: What two copies did for one event has its effect once, where its receiver can tell a repeat
+    Given two copies of <handler>, competing for its events over <event bus>
+    When both handle the OrderPlaced event of order "order-1" at the same moment
+    Then <effect>
+
+    Examples:
+      | handler                       | event bus | effect                                                                                      |
+      | the projector "OrderSummary"  | NATS      | its read model counts the order once                                                        |
+      | the policy "OrderToInventory" | NATS      | "inventory" records its ReserveStock command once                                           |
+      | the reactor "ShipmentBooker"  | NATS      | each copy that acts gives the carrier the same key, by which the carrier books one shipment |
+      | the projector "OrderSummary"  | RabbitMQ  | its read model counts the order once                                                        |
+      | the policy "OrderToInventory" | RabbitMQ  | "inventory" records its ReserveStock command once                                           |
+      | the reactor "ShipmentBooker"  | RabbitMQ  | each copy that acts gives the carrier the same key, by which the carrier books one shipment |
+
+  @event_receiver
+  @parked
+  @C-2367
+  Scenario Outline: A slow copy does not put an older state over a newer one
+    Given two copies of the projector "OrderSummary", competing for its events over <event bus>
+    And the second copy has written its read model for the events of order "order-1" at sequences 5 and 6
+    When the first copy, slow, comes to write its read model for the event at sequence 5
+    Then the read model still shows order "order-1" as it is after the event at sequence 6
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @event_receiver
+  @parked
+  @C-2368
+  Scenario Outline: An event that failed in one copy and was handled by another leaves no dead letter
+    Given two copies of <handler>, competing for its events over <event bus>, both handling the event at sequence 5 of order "order-1"
+    When the second copy handles it, and the first then fails on it for good
+    Then no dead letter is kept for the event, and the position of <handler> is past it
+
+    Examples:
+      | handler                       | event bus |
+      | the projector "OrderSummary"  | NATS      |
+      | the policy "OrderToInventory" | NATS      |
+      | the reactor "ShipmentBooker"  | NATS      |
+      | the projector "OrderSummary"  | RabbitMQ  |
+
+  @event_receiver
+  @parked
+  @C-2369
+  Scenario Outline: What a copy had not finished when it ended is handled by another
+    Given two copies of <handler>, competing for its events over <event bus>
+    And the first copy is handling the event at sequence 5 of order "order-1"
+    When the first copy's process ends
+    Then the second copy is handed the event at sequence 5, with no later event of the order needed
+    And nobody had to tell the second copy that the first was gone
+
+    Examples:
+      | handler                       | event bus |
+      | the projector "OrderSummary"  | NATS      |
+      | the policy "OrderToInventory" | NATS      |
+      | the reactor "ShipmentBooker"  | NATS      |
+      | the projector "OrderSummary"  | RabbitMQ  |

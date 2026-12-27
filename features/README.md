@@ -34,7 +34,7 @@ everywhere:
 
 | Placeholder | The part | Kinds |
 |---|---|---|
-| `<event bus>` | what brings events to handlers | the in-process bus; NATS |
+| `<event bus>` | what brings events to handlers | the in-process bus; NATS; RabbitMQ |
 | `<command path>` | how a message reaches the component it is for | in process; gRPC; NATS |
 | `<command bus>` | a `<command path>` that is a bus, in scenarios about nothing else | NATS |
 | `<store>` | where streams, positions and dead letters are kept | SQLite; a database server |
@@ -44,8 +44,8 @@ everywhere:
 | `<handler>` | the kind of handler, before its name | the policy "..."; the projector "..."; the reactor "..." |
 | `<language>` | what a component is written in | Rust; Python |
 
-NATS as an event bus is a broker: it keeps an event until it is told that the
-event is done. Over the in-process bus, a handler in another process is sent
+NATS (its JetStream) and RabbitMQ as an event bus are brokers: they keep an
+event until they are told that the event is done. Over the in-process bus, a handler in another process is sent
 the events over gRPC by the process that owns the store. A scenario that moves
 from one kind to another calls the second `<new store>`, `<new event bus>`,
 and so on. A database server is not designed yet: no kind of it is named, and

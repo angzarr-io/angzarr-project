@@ -242,7 +242,9 @@ trigger's stream for the compensation of that command, by the id derived from
 the command's (§4). If it is there, the command counts as answered: it is not
 sent, and the callback is not called. If not, nobody has acted on a refusal,
 and the command is sent. An event that came with its message, and
-was not handed over before, looks up nothing.
+was not handed over before, looks up nothing. Each copy of a policy knows only what
+it was handed itself, so that does not hold between several copies: a known limit
+([event-receivers.md](event-receivers.md) §4.1).
 A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.
 

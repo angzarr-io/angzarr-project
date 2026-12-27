@@ -181,6 +181,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | event bus | state                                                    | mended                  |
       | NATS      | failed on the order's OrderCreated event, and still does | it can project them     |
       | NATS      | is suspended on the order, before its OrderCreated event | the operator resumes it |
+      | RabbitMQ  | failed on the order's OrderCreated event, and still does | it can project them     |
+      | RabbitMQ  | is suspended on the order, before its OrderCreated event | the operator resumes it |
 
   @catch_up @waiting_mark
   @parked
@@ -196,6 +198,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | event bus | outcome                                 |
       | NATS      | handles                                 |
       | NATS      | fails, for a cause that then passes, on |
+      | RabbitMQ  | handles                                 |
+      | RabbitMQ  | fails, for a cause that then passes, on |
 
   @catch_up @waiting_mark
   @parked
@@ -210,6 +214,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |
 
   @BUS-FEED-004
   Rule: A handler is given the event that its message brought; the event store is read only for events that are missing before it
@@ -322,6 +327,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | handler                       | event bus | other cause                                   |
       | the policy "OrderToInventory" | NATS      | the bus delivers the same event a second time |
+      | the policy "OrderToInventory" | RabbitMQ  | the bus delivers the same event a second time |
 
   @BUS-RUN-001
   Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: each stream waits for its next event, or for an operator
@@ -385,3 +391,4 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |

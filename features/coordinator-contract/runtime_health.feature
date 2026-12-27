@@ -117,6 +117,7 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | event bus          | listener                                                            | outcome                  |
       | the in-process bus | a projector "OrderArchive" of aggregate "order", in another process | "OrderArchive" is handed |
       | NATS               | that bus, a broker, is itself the listener                          | that broker is sent      |
+      | RabbitMQ           | that bus, a broker, is itself the listener                          | that broker is sent      |
 
   @runtime_health
   @C-1548

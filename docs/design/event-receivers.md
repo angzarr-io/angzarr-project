@@ -225,6 +225,47 @@ Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)
 §7), so a re-run of a step whose write did not land sends nothing twice.
 
+### 4.1 Several copies of one receiver
+
+A platform may run several copies of one policy, projector or reactor. They
+share one name and one position store, and compete for its events (the
+[competing consumers](https://www.enterpriseintegrationpatterns.com/patterns/messaging/CompetingConsumers.html)
+pattern). No stream belongs to a copy, no copy knows of another, and nothing is
+locked. The condition above, the position still what the copy read, decides
+between them (BUS-ORDER-004).
+
+- **Two copies on one event.** The first to write moves the position. The other's
+  write is refused, whether it holds an answer or a dead letter. That
+  copy drops its work, reads the position again and goes on from there. The event
+  is then one already handled, and its broker is told "done".
+- **One copy gets event 6 while another still handles 5.** It finds a gap,
+  reads 5 from the event store and handles 5, then 6, so it may work on 5 beside
+  the other copy. Whichever finishes 5 first saves it. What is saved stays whole
+  and in order; what the slower copy still does for 5 may happen after
+  the other has done 6.
+- **A copy that ends** leaves the events that it had not finished to the others: the
+  broker brings them again.
+
+What can happen twice, or late, and what an author does about it:
+
+| Kind | What a second copy may do | The author |
+|---|---|---|
+| Projector with a read model | write the rows of an event again, even after those of a later one | writes the rows on condition that the sequence it saved for the stream is lower than the event's, and saves the new one, in one transaction ([projectors.md](projectors.md) §4) |
+| Projector that publishes | publish a message again, or after a later one | nothing: a receiver knows a repeat by its id |
+| Policy | send a message again, or after those of a later event | nothing: the target knows a repeat by its id |
+| Reactor | act again outside | passes on the key that it is given ([reactors.md](reactors.md) §2) |
+
+**Known limits.**
+
+- **A refused command.** It leaves no trace at its target. A copy cannot know that
+  another copy was handed the event before, so it may send a command again that
+  was refused and is by now compensated, and it may then be accepted
+  ([policies.md](policies.md) §5). No rule covers that yet.
+- **Tries are counted in each copy.** Two copies may so try a failing event more
+  often between them than one would.
+
+Scenarios: C-2365 to C-2369 (`event_receiver.feature`).
+
 ## 5. What a failure leaves
 
 - **A dead letter**, which holds the event, and the position

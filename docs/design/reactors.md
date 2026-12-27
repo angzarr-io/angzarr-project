@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its outputs to its trigger's own stream, decision 14.184; one live copy the host's to ensure, decision 14.190; its answer to an event of a stream deleted meanwhile still sent, decision 14.221. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its outputs to its trigger's own stream, decision 14.184; several copies compete, §6; a reactor that must have one live copy, the host's to ensure, decision 14.190; its answer to an event of a stream deleted meanwhile still sent, decision 14.221. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -253,13 +253,16 @@ angzarr keeps a reactor's positions, dead letters and suspensions, and no state
 for it. A reactor that has to remember something reports it as a fact, so that it is
 recorded with the aggregate.
 
-**One live copy is the host's to ensure** (decision 14.190). Two live copies of
-one reactor, handed the same trigger, both take their verdict and both
-run the effect before either writes; one write is then refused, but both effects
-have happened. angzarr
-cannot take an effect back, and does not know that a second copy lives.
+**Several copies compete** (BUS-ORDER-004;
+[event-receivers.md](event-receivers.md) §4.1). Two copies of
+one reactor, handed the same trigger at the same time, may both be told by their
+verdict to go on, and both run the effect before either writes. One write is
+then refused, but both effects have happened, as after a crash. angzarr cannot
+take an effect back. So the effect passes on the key (§2), and the outside
+system does the act once.
 
-So a reactor that must have ONE live copy (it owns a process, a device, a
+**One live copy, where it must be one, is the host's to ensure** (decision
+14.190). A reactor that must have ONE live copy (it owns a process, a device, a
 connection with one permitted holder) relies on its host: **the hosting
 system MUST ensure that a second copy never starts while the first
 lives**, by holding a lock of its own before it starts the reactor and

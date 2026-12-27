@@ -28,6 +28,14 @@ store's own database or file, always as tables of its own; an export leaves them
 out (C-2267). The projector saves each event's sequence in the commit that writes
 its rows, so an event handed again changes nothing (C-1276).
 
+**The write is conditional.** In one transaction it moves the sequence saved for
+the stream to the event's, on condition that the saved one is lower, and writes
+the rows only if that condition held. Where it did not, the projector writes nothing
+and answers as if it had. Looking first and writing later in two transactions is
+not enough: several copies of a projector may work on one stream at the same
+time, and a slow one may come with event 5 when 6 is already in the rows
+([event-receivers.md](event-receivers.md) §4.1).
+
 The coordinator records the position ONLY after the projector's affirmative
 answer (decision 14.97); it alone keeps it. An event whose rows were written
 and whose position was not is handed again.

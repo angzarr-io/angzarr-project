@@ -46,6 +46,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | NATS               | beside the store   |
       | the in-process bus | in another process |
       | NATS               | in another process |
+      | RabbitMQ           | beside the store   |
+      | RabbitMQ           | in another process |
 
   @delivery_configurations
   @parked
@@ -62,6 +64,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | beside the store | the in-process bus | beside the store   | NATS               |
       | beside the store | NATS               | beside the store   | the in-process bus |
       | beside the store | the in-process bus | in another process | the in-process bus |
+      | beside the store | the in-process bus | beside the store   | RabbitMQ           |
+      | beside the store | RabbitMQ           | beside the store   | the in-process bus |
 
   @delivery_configurations
   @C-1475
@@ -81,6 +85,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | handler runs       | event bus          |
       | in another process | the in-process bus |
       | in another process | NATS               |
+      | in another process | RabbitMQ           |
 
   @handler_failure
   @parked
@@ -95,3 +100,4 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |

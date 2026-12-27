@@ -360,8 +360,12 @@ failed event, and a stream is behind for no other reason than its position.
   commit another process made over the same store tells this one nothing,
   and nothing polls for it: it is handled here at its stream's next event,
   or at an operator's catch-up (readiness-admin.md §5), an accepted cost
-  (decision 14.206). So one process owns a store's handlers, and the others
-  send it their commands. Over a broker: the message (§9).
+  (decision 14.206). So over the in-process bus one process has a store's
+  handlers, and the others send it their commands. Over a broker: the message
+  (§9), which goes to one of the handler's copies.
+- **Several copies of a handler compete** for its events (competing consumers;
+  BUS-ORDER-004). What each saves is on condition of the position it read
+  ([event-receivers.md](event-receivers.md) §4.1).
 - **Every meta-event** on the list is handed to every handler of its stream
   (event-receivers.md §2.2).
 
@@ -468,7 +472,9 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 - **A step in flight finishes, atomically.** A step already running when the
   suspension lands is not cancelled: its position and any dead letter land in its
   one write, or none of them does. The suspension's answer comes once no step
-  of its scope is in flight, so after it nothing of the scope runs.
+  of its scope is in flight, so after it nothing of the scope runs. That covers
+  the copy of the handler that is asked: another copy finishes the step it is
+  in, and starts none after, since each reads the suspension before a step.
 - **A replay there gives nothing.** The operator is told that the handler is
   suspended, and the dead letter stays as it was (C-1180).
 - **No dead letter, no alert, nothing saved but the suspension.** A broker is asked
@@ -711,8 +717,10 @@ them, because one consumer that never returned would fill the stream and stop
 its publisher for everyone. How often it brings one event again is its own limit, which the
 host sets; what follows past it is the broker's matter (§2). The number of
 messages outstanding is a plain window, 1,000 by default. Older gaps are
-filled from the store, as any (§16.4). Two instances under one name would each
-be handed part of a stream: one at a time is the host's to ensure.
+filled from the store, as any (§16.4). The copies of one handler use one
+consumer, under one name: each is handed part of the events, also of one
+stream, and what is missing before an event is read from the store
+([event-receivers.md](event-receivers.md) §4.1).
 
 **What a host wraps** is composition too, each wrapper passing on what it does
 not add (decision 14.194).
@@ -1163,8 +1171,10 @@ that carried it, without duplicates.
    handed on. At the position it is handed as it came, with no read of the event
    store. Above it there is a gap, from the position to `k`. An operator's
    catch-up has a gap to the stream's head.
-2. **One reader.** A stream already being handled is not started twice; what
-   arrives meanwhile stays with the bus (§2).
+2. **One reader** in each copy of a handler. A stream that a copy is already
+   handling is not started twice there; what arrives meanwhile stays with the bus
+   (§2). Another copy may be handling the same stream: the condition on the
+   position decides between them ([event-receivers.md](event-receivers.md) §4.1).
 3. **The reader walks the gap from the position**, reading a range at a time, and
    hands each book the same way, one call (§2). Then the event that arrived is
    handed as it came.
