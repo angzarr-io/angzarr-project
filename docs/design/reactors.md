@@ -93,7 +93,8 @@ verdict first, and it is the SKIP that must bring the message (C-1709).
 
 **An effect that is only slow** may run twice with no crash: a call that
 outlasts the host's time limit is given up, and the retry may ask for a verdict
-before the first effect shows outside. Give the effect a shorter limit of its
+before the first effect shows outside. Behind a broker the retry first waits until the
+start has run out (§6), which makes that rarer. Give the effect a shorter limit of its
 own, and pass the key.
 
 **The key.** `ReactorTrigger.key` is the trigger's stable key: UUIDv5
@@ -257,14 +258,15 @@ recorded with the aggregate.
 
 **Several copies compete** (BUS-ORDER-004;
 [event-receivers.md](event-receivers.md) §4.1), **and one of them acts**
-(HANDLER-ACT-002; ruling 640). Two copies handed the same trigger would both hear
+(HANDLER-ACT-002; rulings 640 and 641). Two copies handed the same trigger would both hear
 from their verdicts that nothing was done yet, and both would act. angzarr cannot
-take an effect back. So a copy records its START before it asks for the verdict: the
-write-ahead intent whose reconciliation is the verdict.
+take an effect back. So a copy records its START before it asks for the verdict. This is
+the standard pattern of write-ahead intent with reconciliation: the start is the intent, and
+the verdict reconciles it with the outside.
 
 A start lies beside the reactor's position on that stream, in the same store. It holds
 the event's sequence, a mark that tells this copy's try from every other, and until when it
-holds, by the store's own clock `[proposed]`. It is no message. It is no position either: a
+holds, by the store's own clock. It is no message. It is no position either: a
 stream that has only a start is still new to the reactor (event-receivers.md §1.1).
 
 ```text
@@ -273,11 +275,14 @@ stream that has only a start is still new to the reactor (event-receivers.md §1
            Then the verdict is asked, always (§3), and the effect run.
   renew    on condition that it is still this copy's: whenever it would run out while
            the copy is still at work, a refusal and its effect (§5) and the messages
-           included. A copy that finds itself replaced drops its work `[proposed]`.
+           included. That ends when a call is given up or breaks off. A copy that finds itself replaced drops its work.
   close    by the write that moves the position. Or on condition that it is still this
-           copy's, by whatever else ends the work: a try that failed, with its dead letter if
-           there is one; logic that could not be reached; a stream deleted meanwhile, when
-           nothing else of the step is written; a stop `[proposed]`.
+           copy's, by whatever else ends the work: a try that was answered with a failure,
+           with its dead letter if there is one; logic that could not be reached; a stream
+           deleted meanwhile, when nothing else of the step is written; a stop.
+  keep     where the effect gave no answer: its call was given up at its limit, cut off by a
+           stop, or broke off. The effect may still be going on, so its start stays until it
+           has run out, and no copy asks before that.
   replace  once it has run out, on condition that it is still the start that was
            read. Of two copies that try, one succeeds; the other finds a start that holds.
 ```
@@ -285,16 +290,24 @@ stream that has only a start is still new to the reactor (event-receivers.md §1
 - **A copy that finds a start that holds** asks for no verdict and runs nothing. The
   broker is told "again later" at once, with the pause of any other return
   ([bus-interface.md](bus-interface.md) §2.2), not the time that the start still has, since the other copy is
-  mostly done long before `[proposed]`. It is no try, no failure and no alert. An operator's
+  mostly done long before. It is no try, no failure and no alert. An operator's
   catch-up has no broker that brings the event again, so the operator is told that
-  another copy is at work on the stream, and asks again `[proposed]`.
-- **How long a start holds** `[proposed]`: the limits of the verdict and of the effect
+  another copy is at work on the stream, and asks again.
+- **An effect that gave no answer** is one failed try, as any (BUS-STUCK-002), but the next try,
+  this copy's own too, waits until the start has run out: up to 70 seconds. The event is given back
+  meanwhile, and the copy remembers in memory how many tries it has made `[proposed]`.
+  After the last try the dead letter is written at once, and the start stays beside it. So a
+  dead letter that is put back, or a new event of the stream, before the start has run out finds it: nothing
+  is asked, no try is counted, and the dead letter stays as it is. The broker brings the stream's events again, and once
+  the start has run out the verdict is asked, with nothing more for the operator to do.
+  A verdict without an answer changed nothing outside, so its start is closed `[proposed]`.
+- **How long a start holds**: the limits of the verdict and of the effect
   together, and 10 seconds for logic to stop when it is told to. With the 30 seconds that a call
   has by default that is 70 seconds. The copy that writes the start sets its end, so copies with
   other limits, as in a rolling release, need not agree. Where the platform has switched the limit
   off, it is 70 seconds too, and the renewal carries a long effect.
 - **A copy does not begin the effect once its start has run out** by its own steady clock,
-  counted from before it wrote the start `[proposed]`.
+  counted from before it wrote the start.
 
 A reactor that is declared idempotent records none. Nor does one that no broker
 feeds: it has one copy ([event-receivers.md](event-receivers.md) §4.1). One that a broker feeds
@@ -305,9 +318,8 @@ the verdict, and after a copy's death its event waits until the start has run ou
 
 - A copy that was held up, such as a machine that was paused, just after it looked at its
   clock, and goes on once another has replaced it.
-- An effect that goes on outside, or in another process, after its call was given up or
-  broke off. The try has failed and its start is closed, so the next verdict may be asked too early to see
-  the effect.
+- An effect that still goes on, outside or in another process, once its start has run out after its call was given up or
+  broke off. The next verdict may then be asked too early to see it.
 - A store that lost its last writes, as at a change to a replica that was behind, or whose
   clock was set forward. One whose clock was set back has the event wait longer by as much.
 

@@ -284,7 +284,7 @@ read at the source aggregate for each command sent.
   often between them than one would.
 
 Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
-(`policy_refusal.feature`), C-2420 to C-2429 (`reactor_delivery.feature`).
+(`policy_refusal.feature`), C-2420 to C-2429, C-2437 and C-2438 (`reactor_delivery.feature`).
 
 ## 5. What a failure leaves
 

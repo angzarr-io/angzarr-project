@@ -280,7 +280,8 @@ round of tries, the failed event would be tried a thousand times for every pause
 in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
 broker brings before that time, up to that event, is told "again later" at once, for the time that is
 left: no try, no alert, no dead letter written. A newer event, and a dead letter that is put back,
-cause a try at once. Each copy remembers for itself, so several copies try as often as they are many.
+cause a try at once, but for a reactor whose effect gave no answer: its start holds the
+stream until it has run out ([reactors.md](reactors.md) §6). Each copy remembers for itself, so several copies try as often as they are many.
 
 **What every event needs is away**: the store it is read from, the handler's
 own store or its business logic, or, for what sends to a broker, the broker. No
@@ -739,7 +740,7 @@ joins later too. An event holds its place until the broker has its answer.
 
 - **What cannot be handled now is answered at once**, never kept: an event of a stream that stopped, that waits for
   something that is away, or on which another copy of a reactor is at work. Else one such
-  stream with many events would hold every place, and all others would wait for it `[proposed]`.
+  stream with many events would hold every place, and all others would wait for it.
 - The accepted cost: while a copy's 256 all wait behind failing events, it takes nothing
   new until some of them have gone back.
 - It cannot lock up: a gap is read from the event store, never waited for from the broker.

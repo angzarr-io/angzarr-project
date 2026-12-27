@@ -289,7 +289,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @BUS-FEED-005
   Rule: One copy of a handler holds at most 256 of a broker's events that are not finished, or the number its platform sets for every broker alike; the rest is there for the other copies, and what cannot be handled now is given back at once
 
-    Proposed. A copy that took all that waits would keep it from one that joins
+    A copy that took all that waits would keep it from one that joins
     later, for as long as it lives. The cost: a copy whose events all wait behind
     failing ones takes nothing new until some have gone back.
 
@@ -297,7 +297,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @parked
   @C-2432
   Scenario Outline: What one copy cannot hold goes to another
-    # Proposed.
     Given <event bus>, a broker, holds an event of each of 600 orders for the projector "OrderSummary", whose platform <setting>
     And its first copy holds as many as it may, and finishes none of them
     When a second copy starts
@@ -314,7 +313,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @parked
   @C-2433
   Scenario Outline: One stream that waits does not hold up the others, however many events it has
-    # Proposed.
     Given <event bus>, a broker, holds 1500 events of order "order-1" for "OrderSummary", and after them one of order "order-2"
     And <why order "order-1" waits>
     When the broker brings these events
@@ -330,15 +328,15 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @BUS-FEED-006
   Rule: Behind a broker, a copy of a handler tries a stream that stopped once for each pause, however many of its events the broker brings; an event that is new, or one put back, causes a try at once
 
-    Proposed. Each event that waits behind a failed one comes again after each
+    Each event that waits behind a failed one comes again after each
     pause. If each caused a try, a stream with a thousand waiting would raise a
-    thousand alerts, and a reactor might act as often.
+    thousand alerts, and a reactor might act as often. A reactor whose act gave no
+    answer waits longer, for a new event too: HANDLER-ACT-002.
 
   @delivery_configurations
   @parked
   @C-2434
   Scenario Outline: However many events wait behind a failed one, it is tried once for each pause
-    # Proposed.
     Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and 1000 later events of the order wait
     When the broker brings them all again <when>
     Then the event at sequence 5 is tried <tries>
@@ -355,7 +353,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @parked
   @C-2435
   Scenario Outline: What is new does not wait for the pause to end
-    # Proposed.
     Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and can handle it now
     And its next try is not due yet
     When <something new>
