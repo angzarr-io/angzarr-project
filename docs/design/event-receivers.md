@@ -6,7 +6,7 @@ An event receiver is a projector, a policy or a reactor.
 Its coordinator is the runtime that hands it events: angzarr-embedded's bus,
 or a distributed coordinator. ONE coordinator design serves all three kinds, in
 every runtime; the kinds differ only in the step that runs for an event (§6).
-Nothing below is a kind's: a rule stated for one kind and not for the others
+Nothing below but the start time (§1.1) is a kind's: a rule stated for one kind and not for the others
 is a divergence to remove.
 
 ## 1. The position store
@@ -15,7 +15,7 @@ The coordinator keeps, per (receiver, stream), a POSITION in its position
 store, its operational store (decisions 14.164 and 14.165): the next sequence
 the receiver is to be handed on the stream. Every sequence below it is handled
 or passed, the position itself is not. Unset: the receiver has handled nothing
-of the stream, and begins at its start, or at the start time (§1.1). It says
+of the stream, and begins at its start, or at a policy's or a reactor's start time (§1.1). It says
 nothing of a failure: the dead letter does (§5).
 
 The store is the receiver's own: a policy's and a reactor's positions are written in the step's one write (step 6, §2), a
@@ -31,13 +31,15 @@ import. One that names a stream the store does not hold is kept as it is.
 ### 1.1 The start time
 
 Without one, a receiver is handed the whole history. That is the rule, and what
-a projector needs. A start time is an option for the exceptions, mostly a reactor
-that must not act for old events.
+a projector needs, so a projector has none. A start time is an option for a policy
+or a reactor that must not act for old events.
 
-A host may give a receiver's coordinator a START TIME (BUS-FEED-001): one
+A host may give the coordinator of a policy or a reactor a START TIME
+(BUS-FEED-001), to each its own: one
 instant, UTC, compared with EventMeta.recorded_at
-([identity-and-streams.md](identity-and-streams.md) §5). It is the
-coordinator's, the same for every kind, local or remote
+([identity-and-streams.md](identity-and-streams.md) §5). One given to any other
+component is refused at the start, naming it. It is the
+coordinator's, the same for a policy and a reactor, local or remote
 ([bus-interface.md](bus-interface.md) §16.10).
 
 - **Where it applies.** To a stream the receiver has no position on: the
@@ -54,6 +56,11 @@ coordinator's, the same for every kind, local or remote
   recorded while it was down on every stream it has no position on, and
   an event whose first step failed. angzarr cannot tell the two apart, so
   it checks nothing.
+- **Given before the receiver first runs.** A WARNING, which nothing
+  enforces: given later, a stream whose very first event for that receiver
+  is on the DLQ, and older than the start time, counts as new, since it has
+  no position. That event is passed over, and is never handled. Its dead letter
+  disappears once a later event of the stream is handled.
 - **Nothing owed.** A stream whose events are all older owes the receiver
   nothing: a catch-up of it hands nothing.
 
@@ -84,8 +91,8 @@ a replay), in order:
   3. handled    the event's sequence is below the position: already
                 handled, DROPPED (§4), and answered as handled.
   4. gap        the sequence is above the position: the stream's events
-                from the position up to it (from the start time, where the
-                stream has no position, §1.1) are read from the store and go
+                from the position up to it (from a policy's or a reactor's
+                start time, where the stream has no position, §1.1) are read from the store and go
                 through steps 5 and 6 first, in order (decision 14.166). So
                 an event the receiver failed on comes first. A deleted stream
                 holds none of them: its delete is handed in their

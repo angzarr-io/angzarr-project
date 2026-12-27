@@ -518,7 +518,7 @@ A component (`component`) answered an input (`input_type`: a command or a fact) 
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
-An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the component library that is handed the input, on the upcast payload, before the author's code: that does not run, and nothing is persisted `[proposed]`. The coordinator passes it on as answered. A caller is answered it; an event handler's has its event dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
+An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the component library that is handed the input, on the upcast payload, before the author's code: that does not run, and nothing is persisted. The coordinator passes it on as answered. A caller is answered it; an event handler's has its event dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
 
 ### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
 
@@ -998,7 +998,16 @@ names why: `store-not-empty`, the store holds something already;
 `export-incomplete`, the export was cut short; `export-format-unknown`, it is in
 a format that this release does not read. FAILED_PRECONDITION. C-1816.
 
-### 10.93 `ANGZARR_REASON_FORMAT_UNSUPPORTED`
+### 10.93 `ANGZARR_REASON_HOP_COUNT_EXCEEDED`
+
+An event handler (`component`, a policy or a reactor) answered an output (the
+first one's type is `output_type`) whose causation depth would exceed the
+limit (`limit`): 100, unless the platform sets another for the whole application
+([policies.md](policies.md) §2). INTERNAL, fatal: nothing of the answer is sent,
+and the event is dead-lettered at once. It is mostly a chain of handlers that lead
+back to each other. HANDLER-SEND-003, C-2311.
+
+### 10.94 `ANGZARR_REASON_FORMAT_UNSUPPORTED`
 
 A component library was handed a business message in a `format` that it has no
 serializer for (`type_url`, the message's type) `[proposed]`. It answers this before the

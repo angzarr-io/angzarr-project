@@ -110,6 +110,9 @@ malformed, refused at step 1, before deduplication or business code:
 - an event handler's output of a type its sends does not list (INTERNAL
   `ANGZARR_REASON_UNDECLARED_OUTPUT`, decision 14.126), refused by the
   handler's coordinator;
+- an event handler's output past the hop limit (INTERNAL
+  `ANGZARR_REASON_HOP_COUNT_EXCEEDED`, HANDLER-SEND-003), refused by the
+  handler's coordinator;
 - an answered event its input's emits does not list (INTERNAL `ANGZARR_REASON_UNDECLARED_EVENT`, decision
   14.146), refused by the component's coordinator;
 - a fact with an external_id whose fact_id is set and is not its derivation
@@ -128,7 +131,7 @@ refusal's: it purges an ended stream, and finds a spent root done, writing
 nothing ([bus-interface.md](bus-interface.md) §7.1). An input of a rooted type
 addressed to another stream than its root field names is malformed too,
 INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 5 by the
-component library, which reads the upcast payload `[proposed]`. An event handler's
+component library, which reads the upcast payload. An event handler's
 malformed output is that handler's bug: its trigger is dead-lettered and
 alerted, and the output never delivered; a command or fact its destination
 rejects as malformed is the same handler's bug

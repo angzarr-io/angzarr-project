@@ -635,15 +635,17 @@ is what §7 calls a purge.
   command_id, and finds a spent root done, writing nothing. The StreamDeleted it
   leaves holds the input's meta, and so names its cause. The host's own call
   deletes in the same way. To a target in another process the sender's coordinator
-  makes that same call, with the message's id as the `request_id` and the message's
-  correlation as the `correlation_id`, so what follows keeps the trigger's. That
-  the delete then names the event as its cause is not built.
+  makes that same call, with the message's id as the `request_id`, the message's
+  correlation as the `correlation_id`, so what follows keeps the trigger's, and its
+  provenance as `produced`. So the delete names the event as its cause there too, and
+  the hops are counted on (C-2313).
 - **In a build that cannot delete** the sender's coordinator holds it back, logs
   it under `ANGZARR_REASON_PURGE_NOT_ENABLED`, and goes on (C-1349).
 - **Costs, accepted.** Business code can destroy history. The target deletes for
   any sender whose message reaches it, recorded and not judged (decision
-  14.191). Nothing limits how many a handler that misfires sends: it shows in
-  the causation depth metric, and an operator suspends the handler (§6.1).
+  14.191). A chain of deletes ends at the hop limit as any other
+  ([policies.md](policies.md) §2). Nothing limits how many a handler that misfires
+  sends within it: an operator suspends the handler (§6.1).
 
 ## 8. One bus: how it runs, and what a host attaches to it
 
@@ -1212,8 +1214,8 @@ that carried it, without duplicates.
    tries (§2.2, §6).
 7. **The catch-up is this walk** (decision 14.166): a stream first heard of
    ahead of its position is walked from there; one with no position from
-   sequence 0 (from the start time where one is given, event-receivers.md §1
-   and §1.1).
+   sequence 0 (a policy or a reactor from its start time, where one is given,
+   event-receivers.md §1 and §1.1).
 8. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
    unhandled event (BUS-RUN-001).
    What a stop or a crash left behind waits for its stream's next event, or for an
@@ -1277,7 +1279,7 @@ whose source aggregates a coordinator elsewhere holds is run by a hub in
 its own process, whose transport is that coordinator's
 `EventStreamService.Subscribe`. Everything else is the hub's as for any
 transport: the delivery path of [event-receivers.md](event-receivers.md)
-§2, positions, failures, dead letters, the start time.
+§2, positions, failures, dead letters, a policy's or a reactor's start time.
 
 - **Whose what.** The runner's process owns the handler: its hub, its
   positions and its dead letters, in the runner's own store. It gets

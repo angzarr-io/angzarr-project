@@ -67,7 +67,6 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   @parked
   @C-2391
   Scenario Outline: A message to another stream than its own content names is refused in every format
-    # Proposed.
     Given <sent>, its business message written in <format>
     When it reaches the coordinator
     Then its sender is answered INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, which tells it not to send the same again

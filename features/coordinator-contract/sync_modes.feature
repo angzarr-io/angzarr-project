@@ -227,12 +227,23 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
 
   @error_keys
   @C-1536
-  Scenario: An endless exchange with the same stream ends the wait, and nothing else
+  Scenario: An exchange with the same stream that outlasts the wait ends the wait, and nothing else
     Given a reactor "OrderEcho" that answers every event of an order with a fact for that order, which records an event
+    And "OrderEcho", which has no time limit of its own, is still at work on the fourth of these events when the time the coordinator waits has passed
     When a CreateOrder command is sent through HandleSync naming "OrderEcho" and "OrderSummary"
     Then once the time the coordinator waits has passed, the answer is accepted, and for "OrderEcho" it holds the error with reason ANGZARR_REASON_SYNC_HANDLER_FAILED and arg cause naming ANGZARR_REASON_HANDLER_UNAVAILABLE
     And for "OrderSummary" it holds the result of what it had handled by then
-    And every event recorded stays persisted, and "OrderEcho" is handed the next one
+    And every event recorded stays persisted, and once "OrderEcho" is done with the fourth it is handed the next one
+
+  @error_keys
+  @C-2314
+  Scenario: A caller is told that a handler he waits for has reached the limit of its chain
+    Given a reactor "OrderEcho" that answers every event of an order with a fact for that order, which records an event
+    And its platform sets a limit of 3 reactions
+    When a CreateOrder command is sent through HandleSync naming "OrderEcho" and "OrderSummary"
+    Then before the time the coordinator waits has passed, the answer is accepted, and for "OrderEcho" it holds the error with reason ANGZARR_REASON_SYNC_HANDLER_FAILED and arg cause naming ANGZARR_REASON_HOP_COUNT_EXCEEDED
+    And for "OrderSummary" it holds the result of all 4 events
+    And the 4 events stay persisted: the command's, and one for each of the 3 facts
 
   @C-1537
   Scenario: Whoever asks for an end learns which handlers have heard

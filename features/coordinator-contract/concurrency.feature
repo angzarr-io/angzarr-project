@@ -121,7 +121,6 @@ Feature: Concurrency - a repeated message, and one that others overtook
   @parked
   @C-2390
   Scenario Outline: A fact without an id is the same fact in whatever format it is sent
-    # Proposed.
     Given RecordPriceSeen marks shop and day as the parts of its id
     And order "order-1" recorded a RecordPriceSeen fact without an id, for shop "north" and day 3, sent in <format>
     When a client sends another without an id, for shop "north" and day 3, in <new format>

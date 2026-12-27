@@ -54,21 +54,18 @@ state's type_name), never a type URL
   ruled 2026-11-02). Its state type is the message its declaration's Keeps
   names; one declaring none has no StateDescriptor, and is
   never snapshotted (decision 14.170). Its commands (CommandDescriptor:
-  each command's type name, emits, conflict mode, refuses and root
-  field), its facts and those of others that it takes (FactDescriptor: each
-  fact's type name, emits, root field and the numbers of the fields that make
-  its id) and every one of its
+  each command's type name, emits, conflict mode and refuses), its facts and
+  those of others that it takes (FactDescriptor: each
+  fact's type name and emits) and every one of its
   events (EventDescriptor: each event's type name and the events it
   commutes with) are copied from their declarations
   ([component-options.md](component-options.md) §6, §7, §11 and §13). Its
   events are those that its commands and facts emit, each
   listed once, commuting or not. The coordinator judges a stale command
   by them ([pipeline.md](pipeline.md) §5) and checks every answer against
-  them (§4). A RootField is an input's (root) field by its number and
-  kind, NATURAL_KEY for a string, UUID for an io.angzarr.v1.UUID
-  ([component-options.md](component-options.md) §15). Both tell
-  whoever reads the description; no coordinator uses them, since a component
-  library checks the one and makes ids from the other `[proposed]`.
+  them (§4). The fields that an
+  input marks (root) or (id_part) are not in it: the component library uses them,
+  and the coordinator reads no business message ([component-options.md](component-options.md) §15).
 - **Policy**: its source and what it sends. Its
   input_aggregates hold the one aggregate whose events it reacts to, derived by the
   generator from the events it names

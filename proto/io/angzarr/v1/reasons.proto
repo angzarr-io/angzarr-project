@@ -899,11 +899,20 @@ enum AngzarrReason {
     args: ["component", "component_kind", "first", "second"]
     grpc_status: INTERNAL
   }];
+  // Raised by the coordinator.
+  // An event handler (`component`) answered an output (of type `output_type`)
+  // that would be more reactions away from the message that began its chain
+  // than the coordinator's limit (`limit`) allows: a chain without end, or one
+  // longer than its platform reckoned with. docs/design/reason-keys.md §10.93.
+  ANGZARR_REASON_HOP_COUNT_EXCEEDED = 106 [(reason) = {
+    args: ["component", "output_type", "limit"]
+    grpc_status: INTERNAL
+  }];
   // Raised by the router.
   // A business message (`type_url`) came in a `format` that this component
   // library has no serializer for. The message is not at fault: what needs it
-  // waits, as for logic that is away. docs/design/reason-keys.md §10.93.
-  ANGZARR_REASON_FORMAT_UNSUPPORTED = 106 [(reason) = {
+  // waits, as for logic that is away. docs/design/reason-keys.md §10.94.
+  ANGZARR_REASON_FORMAT_UNSUPPORTED = 107 [(reason) = {
     args: ["format", "type_url"]
     grpc_status: UNAVAILABLE
   }];

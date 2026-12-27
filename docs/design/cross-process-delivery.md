@@ -86,8 +86,8 @@ bus's fill, [bus-interface.md](bus-interface.md) §16.4; `Recover`, over
 `GetEvents` or the store directly in process), hands those events in order,
 then hands the event as its message brought it. With no gap the event store is
 not read. A receiver with no position in the stream, one added
-over existing history, reads it from sequence 0, or from the start time its
-host gives ([event-receivers.md](event-receivers.md) §1 and §1.1). This is the
+over existing history, reads it from sequence 0, or a policy or a reactor from the start time its
+host gives it ([event-receivers.md](event-receivers.md) §1 and §1.1). This is the
 one catch-up, the same in every configuration, embedded and distributed.
 
 - **A start looks for nothing** (BUS-RUN-001), so it costs the same whatever the

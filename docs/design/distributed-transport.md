@@ -19,13 +19,15 @@ docs/design/cloudevents.md.
 Clients and framework components alike use Handle and HandleSync for
 commands and Record and RecordSync for facts (decision 14.121). Each accepts either provenance, a
 client's or external one and a produced one; there is no framework-only input
-RPC.
+RPC. DeleteStream takes a produced one too. Only a handler's coordinator should
+set it; angzarr does not check who did.
 
 Who may claim produced provenance is the deployment's to enforce, not the
 coordinator's (decision 14.119). The risk a deployment must close: a
 caller that forges a produced provenance reproduces a real event
 handler's derived id, and its input then pre-empts that handler's output
-(the real one is answered DUPLICATE). A deployment that admits callers it
+(the real one is answered DUPLICATE). One with a depth near the hop limit has the
+handlers that answer its events stopped on that stream. A deployment that admits callers it
 does not trust restricts produced provenance to framework components,
 authenticated by their mTLS identity, at its gateway or in an
 interceptor.
@@ -100,7 +102,7 @@ bus or of a store, writes for itself, in protobuf.
   without reading the body.
 - **Logic that does not have the format** of an event is like something that is
   away (BUS-AWAY-001) `[proposed]`. Its component library answers
-  `ANGZARR_REASON_FORMAT_UNSUPPORTED` ([reason-keys.md](reason-keys.md) §10.93).
+  `ANGZARR_REASON_FORMAT_UNSUPPORTED` ([reason-keys.md](reason-keys.md) §10.94).
   Whatever needs the event waits, with an alert
   and no dead letter, until logic that has the format runs, and a broker is asked for
   the event again later. The sender of a command whose decision needs it is told to
@@ -133,7 +135,7 @@ bus or of a store, writes for itself, in protobuf.
   `WIRE_JSON` of [buf's breaking-change check](https://buf.build/docs/breaking/rules/)
   find such a rename.
 
-**The coordinator reads no business message** `[proposed]`. Whoever has the types reads
+**The coordinator reads no business message**, without exception. Whoever has the types reads
 it, and hands over the value or makes the check:
 
 | What is needed | Who sees to it |
@@ -141,11 +143,7 @@ it, and hands over the value or makes the check:
 | The stream that a marked root field names | The sender's component library fills the Cover from it, the receiver's checks it ([component-options.md](component-options.md) §15) |
 | The id of a fact, from its marked parts | The sender's component library ([identity-and-streams.md](identity-and-streams.md) §3.3) |
 | An export as text | The export, which is given the types for `protobuf`; `json` is text already ([wire-versioning.md](wire-versioning.md) §7) |
-
-Marked sensitive values are to be the one exception, once they are built: that check is the last one before a value is
-stored for good, so it must not depend on the component that may have made the mistake.
-The coordinator then looks whether a marked field is filled in, in `protobuf` and in
-`json`, and refuses a message with marked fields in any other format.
+| That a field marked as sensitive is empty in the message, its value beside it (planned) | The component library, in every format. **Nothing stands behind it**: a faulty library, or logic written without ours, can store a sensitive value in the open. |
 
 The in-process bus carries objects. It has no serializer and no limit.
 
