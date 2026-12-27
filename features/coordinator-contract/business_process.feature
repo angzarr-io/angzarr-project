@@ -29,9 +29,9 @@ Feature: Business logic in another process - given each thing in a call of its o
     And the command is accepted
 
     Examples:
-      | component                                                 | logic runs         | needed                                                                      |
-      | the aggregate "order"                                     | in a child process | order "order-1" is sent an AddItem command                                  |
-      | the aggregate "order"                                     | across a network   | order "order-1" is sent an AddItem command                                  |
+      | component                                                 | logic runs         | needed                                                                         |
+      | the aggregate "order"                                     | in a child process | order "order-1" is sent an AddItem command                                     |
+      | the aggregate "order"                                     | across a network   | order "order-1" is sent an AddItem command                                     |
       | the upcaster of "order", all of these being of old forms, | in a child process | order "order-1" is sent an AddItem command, which needs them in their new form |
       | the upcaster of "order", all of these being of old forms, | across a network   | order "order-1" is sent an AddItem command, which needs them in their new form |
 
@@ -48,13 +48,13 @@ Feature: Business logic in another process - given each thing in a call of its o
     Then it is accepted, and recorded once
 
     Examples:
-      | logic runs         | message                       | when                                                         |
-      | in a child process | an AddItem command            | after it was given the events at sequences 0 to 2            |
-      | in a child process | an AddItem command            | after it was given everything, before it answered            |
+      | logic runs         | message                       | when                                                        |
+      | in a child process | an AddItem command            | after it was given the events at sequences 0 to 2           |
+      | in a child process | an AddItem command            | after it was given everything, before it answered           |
       | in a child process | an AddItem command            | after its answer had begun to arrive, before the call ended |
-      | in a child process | a RecordShipmentDispatch fact | after it was given the events at sequences 0 to 2            |
-      | across a network   | an AddItem command            | after it was given the events at sequences 0 to 2            |
-      | across a network   | a RecordShipmentDispatch fact | after it was given everything, before it answered            |
+      | in a child process | a RecordShipmentDispatch fact | after it was given the events at sequences 0 to 2           |
+      | across a network   | an AddItem command            | after it was given the events at sequences 0 to 2           |
+      | across a network   | a RecordShipmentDispatch fact | after it was given everything, before it answered           |
 
   @parked
   @C-2362
@@ -68,13 +68,13 @@ Feature: Business logic in another process - given each thing in a call of its o
     And the position of <handler> is past the event
 
     Examples:
-      | handler                       | logic runs         | again                                                                           |
-      | the projector "OrderSummary"  | in a child process | it is given the event again                                                     |
-      | the policy "OrderToInventory" | in a child process | it is given the event again                                                     |
-      | the reactor "ShipmentBooker"  | in a child process | it is asked for its verdict on the event, and acts only if that says so         |
-      | the projector "OrderSummary"  | across a network   | it is given the event again                                                     |
-      | the policy "OrderToInventory" | across a network   | it is given the event again                                                     |
-      | the reactor "ShipmentBooker"  | across a network   | it is asked for its verdict on the event, and acts only if that says so         |
+      | handler                       | logic runs         | again                                                                   |
+      | the projector "OrderSummary"  | in a child process | it is given the event again                                             |
+      | the policy "OrderToInventory" | in a child process | it is given the event again                                             |
+      | the reactor "ShipmentBooker"  | in a child process | it is asked for its verdict on the event, and acts only if that says so |
+      | the projector "OrderSummary"  | across a network   | it is given the event again                                             |
+      | the policy "OrderToInventory" | across a network   | it is given the event again                                             |
+      | the reactor "ShipmentBooker"  | across a network   | it is asked for its verdict on the event, and acts only if that says so |
 
   @parked
   @C-2363
@@ -100,7 +100,7 @@ Feature: Business logic in another process - given each thing in a call of its o
     And a call that the logic only takes long over, its machine being there, does not
 
     Examples:
-      | component                     | logic runs       | sets                | thing                | time       |
-      | the aggregate "order"         | across a network | says nothing of     | an AddItem command   | one minute |
-      | the projector "OrderSummary"  | across a network | says nothing of     | an OrderPlaced event | one minute |
-      | the projector "OrderSummary"  | across a network | sets at ten seconds | an OrderPlaced event | ten seconds |
+      | component                    | logic runs       | sets                | thing                | time        |
+      | the aggregate "order"        | across a network | says nothing of     | an AddItem command   | one minute  |
+      | the projector "OrderSummary" | across a network | says nothing of     | an OrderPlaced event | one minute  |
+      | the projector "OrderSummary" | across a network | sets at ten seconds | an OrderPlaced event | ten seconds |

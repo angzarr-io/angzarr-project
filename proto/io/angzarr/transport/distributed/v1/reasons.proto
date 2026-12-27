@@ -33,7 +33,8 @@ enum DistributedReason {
     grpc_status: UNIMPLEMENTED
   }];
   // Raised by a distributed coordinator.
-  // A claim-checked payload (at `uri`) that could not be retrieved.
+  // A claim-checked payload (at `uri`) that could not be read: its event
+  // waits, and leaves no dead letter.
   // docs/design/reason-keys.md §12.3.
   DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE = 3 [(io.angzarr.v1.reason) = {
     args: ["uri", "cause"]

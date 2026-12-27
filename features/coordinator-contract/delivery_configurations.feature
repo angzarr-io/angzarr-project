@@ -101,3 +101,145 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | event bus |
       | NATS      |
       | RabbitMQ  |
+
+  @BUS-SIZE-001
+  Rule: An event larger than its broker carries travels as a reference, and its handler is given the whole event all the same; while what the reference names cannot be read, the event waits
+
+    A handler's author, and a client, need not know what a broker carries. The
+    store always has the whole event, so the reference can name it there. The
+    cost: for each such event the handler's side has to reach the aggregate it
+    came from. A command over a bus has no such way: C-2300 and what follows it.
+
+  @delivery_configurations
+  @parked
+  @C-2370
+  Scenario Outline: An event larger than its broker carries reaches its handler whole
+    Given <handler> of aggregate "order", fed over <event bus>, a broker that is set to carry messages up to a limit
+    When order "order-1" records an event that is <size>
+    Then the broker was sent <sent>
+    And <handler> is handed the same event, whole, once
+    And order "order-1" holds the event with its whole payload
+
+    Examples:
+      | handler                       | event bus | size                       | sent                     |
+      | the projector "OrderSummary"  | NATS      | larger than the limit      | a reference to the event |
+      | the policy "OrderToInventory" | NATS      | larger than the limit      | a reference to the event |
+      | the reactor "ShipmentBooker"  | NATS      | larger than the limit      | a reference to the event |
+      | the projector "OrderSummary"  | NATS      | just as large as the limit | the event                |
+      | the projector "OrderSummary"  | RabbitMQ  | larger than the limit      | a reference to the event |
+      | the policy "OrderToInventory" | RabbitMQ  | larger than the limit      | a reference to the event |
+      | the reactor "ShipmentBooker"  | RabbitMQ  | larger than the limit      | a reference to the event |
+      | the projector "OrderSummary"  | RabbitMQ  | just as large as the limit | the event                |
+
+  @delivery_configurations
+  @parked
+  @C-2371
+  Scenario Outline: An event sent as a reference waits while its aggregate is away
+    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker
+    And the broker holds a reference to an event of order "order-1", too large for it, and the coordinator that holds "order" is away
+    When the broker delivers it
+    Then "OrderSummary" is handed nothing of order "order-1", no dead letter is written, and an alert is raised
+    And the broker is asked to deliver it again later
+    When that coordinator is back, and the broker delivers it again
+    Then "OrderSummary" is handed the event whole, with no later event of the order needed
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2372
+  Scenario Outline: A handler sent a reference to an event of a stream deleted meanwhile is given the delete
+    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker
+    And the broker holds a reference to an event of order "order-1", too large for it, and order "order-1" was deleted since
+    When the broker delivers it
+    Then "OrderSummary" is handed the delete of order "order-1", and no dead letter is written
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2373
+  Scenario Outline: Where no broker is between them, a handler is given an event of any size as it is
+    Given a projector "OrderArchive" of aggregate "order", running <handler runs>, its events carried by <event bus>
+    When order "order-1" records an event larger than any broker of the platform would carry
+    Then "OrderArchive" is handed the event whole, and no reference was made
+
+    Examples:
+      | handler runs       | event bus          |
+      | beside the store   | the in-process bus |
+      | in another process | the in-process bus |
+
+  @PLATFORM-FORMAT-001
+  Rule: The platform chooses how business messages are turned into bytes, protobuf if it says nothing; each is turned into bytes once, for the store, the bus and every further try, and the name of its format stands beside it wherever it is kept or sent
+
+    Business logic sees messages and never bytes. Since the name stands beside
+    them, a platform can change its choice and still read what it wrote before.
+
+  @delivery_configurations
+  @parked
+  @C-2374
+  Scenario Outline: An event is turned into bytes once, however often it is sent
+    Given a platform whose events are carried by <event bus>, a broker
+    When order "order-1" records an event that is <size>, and the broker takes it only at the third try
+    Then the event's business message was turned into bytes once, for the store and all three tries together
+
+    Examples:
+      | event bus | size                           |
+      | NATS      | small enough for the broker    |
+      | NATS      | larger than the broker carries |
+      | RabbitMQ  | small enough for the broker    |
+      | RabbitMQ  | larger than the broker carries |
+
+  @delivery_configurations
+  @parked
+  @C-2375
+  Scenario Outline: Business logic is told no difference between two ways to turn messages into bytes
+    Given an application whose platform hands in <serializer>, its events carried by <event bus>, a broker
+    When order "order-1" records an event, and then one that is larger than the broker carries
+    Then "OrderSummary" is handed both, the same as with every other serializer
+    And what the store keeps and the broker is sent names <format> for each of the two
+
+    Examples:
+      | serializer                | event bus | format                 |
+      | protobuf                  | NATS      | protobuf               |
+      | protobuf                  | RabbitMQ  | protobuf               |
+      | one of the platform's own | NATS      | that serializer's name |
+      | one of the platform's own | RabbitMQ  | that serializer's name |
+
+  @delivery_configurations
+  @parked
+  @C-2376
+  Scenario Outline: An event in a format that the receiver does not have is asked for again
+    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker, on a platform that has only protobuf
+    When the broker delivers it an event that names another format
+    Then "OrderSummary" is handed nothing, and an alert names the format that is missing
+    And the broker is asked to deliver the event again later, and no dead letter is written
+    When the platform is given that format, and the broker delivers the event again
+    Then "OrderSummary" is handed the event
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2377
+  Scenario Outline: What was stored in one format is still read after the platform changes to another
+    Given order "order-1" holds events that <store> keeps in protobuf, <named>
+    And the platform now writes in a format of its own, and still has protobuf
+    When order "order-1" is sent an AddItem command
+    Then business logic decides it on all of its earlier events
+    And the event that it records is kept in the new format, and the earlier ones as they were
+
+    Examples:
+      | store             | named                               |
+      | SQLite            | each naming that                    |
+      | SQLite            | written before any format was named |
+      | a database server | each naming that                    |

@@ -122,7 +122,7 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   decides who wants an event, holds the positions and each stream's order,
   drops repeats, reads a gap from the store, tries again, keeps its DLQ, and
   says how much runs at once. A transport is the bus's driver: it connects,
-  reads and writes bytes (their serialization included), and hands the bus what
+  reads and writes bytes (by the serializer it is given, [distributed-transport.md](distributed-transport.md) §4), and hands the bus what
   it carried. It is answered one of two things for each event, and decides
   nothing:
 
@@ -738,7 +738,7 @@ derived ids deduplicate anything in between.
 
 **Typed in process.** Events and outputs go from the commit to the
 handlers as typed messages, never encoded and decoded to be delivered.
-Bytes exist at the store and inside a transport alone; NATS encodes
+Bytes exist at the store and inside a transport alone; a broker's driver encodes
 and decodes inside its transport, whose surface is typed
 ([cross-process-delivery.md](cross-process-delivery.md) §2).
 
@@ -1057,7 +1057,7 @@ What the bus does above a transport is the same for every one:
 | the stream: aggregate, root | the position's key, the dead letter's stream, the ordering key |
 | the sequence | the position; repeats, by (stream, sequence) |
 | the ordering key | derived from the stream, never chosen by the producer: the partition (Kafka), the consistent-hash routing key (AMQP), the subject token (JetStream), the message group (SQS FIFO) |
-| the body: the event | what the handler is handed; a payload over the bus's size limit travels as a claim check ([distributed-transport.md](distributed-transport.md) §4) |
+| the body: the event | what the handler is handed; with a header that names the format of its business message; a payload over the bus's size limit travels as a claim check ([distributed-transport.md](distributed-transport.md) §4) |
 
 **The mappings.**
 
@@ -1237,9 +1237,10 @@ only thing that flows back.
 
 `GetEvents` chunks its books (at most 1000 pages and 3 MiB a book, under a
 transport's 4 MiB message; a page larger than that travels alone, in a book
-of its own). A single page over the gRPC message limit is the claim check's
-([distributed-transport.md](distributed-transport.md) §4): the read yields
-either the page or a reference to it. Nothing is chunked below a page.
+of its own). angzarr's own gRPC links carry any page that the store takes, so a
+page is never chunked, and a read never yields a reference. Only a broker has a
+limit of its own, and there the claim check is used
+([distributed-transport.md](distributed-transport.md) §4).
 
 ### 16.10 Fed by another coordinator's stream, and direct send
 

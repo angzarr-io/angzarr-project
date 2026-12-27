@@ -81,24 +81,76 @@ bus (the same `Bus` trait as the distributed one, bus-interface.md §12),
 but its bus hands the events of each commit to the handlers, with
 no BusEnvelope and no claim check.
 
-Claim check. A page whose payload exceeds the bus's size limit travels
-with its payload unset and a ClaimCheck naming it in its place; the
-receiving side resolves every claim check back into its page's payload
-(and checks its content_hash) before anything else sees the book. A
-payload that cannot be retrieved is a failure that may pass
-(DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE): it is tried a few times, and then
-leaves a dead letter (BUS-STUCK-002).
+**Serialization.** Turning a business message (an event's payload) into bytes
+and back is a part of its own, the serializer, which the platform hands in.
+Protobuf is the default. What stands around the business message (sequence,
+cause, time, and the envelope with its claim checks) each driver, of a bus or of
+a store, writes for itself.
 
-A PayloadReference (the claim check pattern's reference to an externally
-stored payload) is carried only by a bus envelope, never by a persisted
-page. Its URI's scheme names the storage backend (decision 14.107,
-ruled 2026-11-02: there is no separate storage type), for example:
+- **Once.** A business message is turned into bytes once. The store writes those
+  bytes, the bus sends the same ones, and every further try sends them again.
+- **Around the serializer.** A driver wraps it: it takes the bytes, checks them,
+  and may change what it writes, as for a claim check (the
+  [decorator pattern](https://en.wikipedia.org/wiki/Decorator_pattern)).
+- **The format's name goes with the bytes.** Each bus message has a header that
+  names the content type of its business message, `application/protobuf` for
+  protobuf: what CloudEvents calls
+  [`datacontenttype`](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#datacontenttype).
+  Each stored event, too, names its format, and one that names none is protobuf.
+- **A receiver that does not have the format** treats the message as one it cannot
+  read: its handler is given nothing, the broker is asked for it again later
+  (BUS-FEED-003), and an alert is raised.
+
+The in-process bus carries objects. It has no serializer and no limit.
+
+**The claim check** (the
+[claim check pattern](https://www.enterpriseintegrationpatterns.com/patterns/messaging/StoreInLibrary.html)).
+Every driver of a broker tells the largest message that its bus carries. The
+order is the same for all of them, and is written once, not in each driver:
+
+1. **To send:** take the bytes, and compare the size of the message with the
+   limit. Within it, send. Over it, leave the page's payload unset and put a
+   ClaimCheck in its place, then send that. The business message is not
+   serialized again.
+2. **On receipt:** resolve every claim check back into its page's payload before
+   anything else sees the event.
+
+An event is sent only after it was saved, and the store always has its whole
+payload. So a reference names something that is there, unless its stream was
+deleted since.
+
+**While it cannot be read** the event waits. The place that the reference names is
+away, as an aggregate whose coordinator is: the handler is given nothing, no
+dead letter is written, the broker is asked for the event again later, and an
+alert is raised with `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE` (BUS-AWAY-001). A
+payload whose `content_hash` does not fit is one that cannot be read. If the
+stream was deleted meanwhile, the handler is given the delete, as whenever the
+event store no longer has an event.
+
+**Where the payload lies.** A PayloadReference is carried only by a bus
+envelope, never by a persisted page. Its URI's scheme names the place (decision
+14.107, ruled 2026-11-02: there is no separate storage type).
+
+The first scheme names the event itself in the event store `[proposed]`, by its
+stream and sequence:
+
+```text
+  event:order/0192a6b0-0000-7000-8000-000000000090#17
+```
+
+It is read through the coordinator of its aggregate, as a missing event is, so
+no further storage is needed. It leaves `content_hash` and `stored_at` unset: the
+stream and sequence say which event it is, and the event may come back in a newer
+form. The cost is a call to that coordinator for each handler that is sent the
+event. File and object storage follow as further schemes, for example:
 
 ```text
   file:///var/angzarr/payloads/{hash}.bin
   gs://bucket/prefix/{hash}.bin
   s3://bucket/prefix/{hash}.bin
 ```
+
+Scenarios: C-2370 to C-2377 (`delivery_configurations.feature`).
 
 ### 4.1 The command bus
 
@@ -112,7 +164,8 @@ Handle or Record, and the answer comes back the same way.
 
 - **It keeps nothing.** If nobody listens, the sender is told so at once. The
   sender's tries and the event's dead letter are as for a call.
-- **Too large.** A message larger than the bus is set to carry is not sent, and
+- **Too large.** There is no claim check here, since a command is stored nowhere
+  that a reference could name. A message larger than the bus is set to carry is not sent, and
   is its sender's error. If the answer is too large, the command stands, and the
   sender is told that it was recorded.
 

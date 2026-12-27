@@ -42,6 +42,7 @@ everywhere:
 | `<upcaster runs>` | where an upcaster runs | as `<logic runs>` |
 | `<handler runs>` | where a handler and its coordinator run | beside the store; in another process, with a store of its own |
 | `<handler>` | the kind of handler, before its name | the policy "..."; the projector "..."; the reactor "..." |
+| `<serializer>` | what turns a business message into bytes and back | protobuf; one of the platform's own |
 | `<language>` | what a component is written in | Rust; Python |
 
 NATS (its JetStream) and RabbitMQ as an event bus are brokers: they keep an

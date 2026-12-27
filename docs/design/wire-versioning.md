@@ -61,6 +61,10 @@ version wrote a store.
   package `io.angzarr.v0`, holding the stored set exactly as angzarr-project
   9999733 had it (§2's table), frozen at once. It is the *only* old shape a
   store can hold: nothing older was ever written to a store.
+- **The business message's format is another thing**: how the payload inside a page was turned into bytes. Its name
+  stands beside the bytes, and a payload that names none is protobuf
+  (PLATFORM-FORMAT-001; [distributed-transport.md](distributed-transport.md)
+  §4). The package is about the page.
 - Other layers (`handler`, `transport.*`, `component`) are transient RPC
   surfaces, not stored, and keep their own `v1`; a break there is the same
   rule (new package) but needs no stamp or decoder.

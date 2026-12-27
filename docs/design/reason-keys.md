@@ -1104,9 +1104,11 @@ reason: a query server queues nothing. (Decision 14.51.)
 ### 12.3 `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`
 
 A claim-checked payload (PayloadReference, at `uri`) the coordinator could
-not retrieve from its payload store (`cause`, the store's failure, a
-third-party library's text as `cause.ext_err_txt`). Bug, retryable
-(decision 14.37): tried a few times, and then left as a dead letter (BUS-STUCK-002). (Decision 14.51.)
+not read from the place that the reference names (`cause`, that place's failure,
+a third-party library's text as `cause.ext_err_txt`). Bug, retryable (decision
+14.37): the event waits, the broker is asked for it again later, and the reason
+stands in the alert, never in a dead letter (BUS-AWAY-001;
+[distributed-transport.md](distributed-transport.md) §4). (Decision 14.51.)
 
 ### 12.4 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 
