@@ -308,7 +308,7 @@ sent it gives no business answer.
 [poison message](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/poison-message-handling))
 is given again each time the process is back, and is on the DLQ after the few tries.
 
-**Several events open when the process ends** `[proposed]` (BUS-STUCK-007; ruling 665). Which of them
+**Several events open when the process ends** (BUS-STUCK-007; rulings 665 and 668). Which of them
 ended it cannot be seen, so none loses a try, and an alert names them all. Once the logic is back, these are given
 again one by one, each while nothing else is open there:
 
@@ -329,7 +329,7 @@ again one by one, each while nothing else is open there:
   not give them back to the broker, since they would only move on to the next copy and never be alone. A broker
   is never told that one of them failed. A coordinator that ends itself forgets which they were.
 - **An aggregate's commands and facts** are not narrowed down, since nothing is counted there. Each caller hears
-  UNAVAILABLE and may send again. An upcaster's calls for events are treated as the handler's own.
+  UNAVAILABLE and may send again. A handler's event whose command was open there loses a try (ruling 669). An upcaster's calls for events are treated as the handler's own.
 
 The cost: until the culprit is found the handler does one event at a time, and each crash alone waits for the process to
 start again. An event that is alone when the process is ended from outside, by a release or for want of memory,

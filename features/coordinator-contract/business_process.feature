@@ -140,13 +140,14 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the projector "OrderSummary" | across a network | sets at ten seconds | an OrderPlaced event | ten seconds |
 
   @BUS-STUCK-007
-  Rule: When the process of business logic ends with several events open, none of them loses a try: they are given again one by one, and an event loses a try only for a crash in which it was the only thing open
+  Rule: When a program ends with several events open, none of them loses a try: they are given again one at a time, and only the event that was open alone counts as failed
 
-    Proposed. Nobody can see which of them ended the process, and an innocent one
+    Nobody can see which of them ended the process, and an innocent one
     would otherwise reach the DLQ beside the culprit. The cost: until each was
     handled or is on the DLQ, that handler does one event at a time, and all its
     others wait. A process that is ended from outside, while one event alone is
     open, costs that event a try. What a try is: BUS-STUCK-002.
+    Events whose commands were open at a target when its program ended each lose a try; this rule is not for them.
 
   @parked
   @C-2439
