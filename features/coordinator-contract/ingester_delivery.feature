@@ -5,8 +5,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
   woken by an outside feed, never by angzarr events, it turns the feed's
   records into facts, each keyed by the record's own id, so a record read
   again is a duplicate. It keeps its own position in the feed; angzarr
-  keeps none and asks it, with the contract of a projector that keeps its
-  own position (decision 14.172). See docs/design/ingesters.md.
+  keeps none and asks it. See docs/design/ingesters.md.
 
   Background:
     Given an ingester "PaymentFeed" that records each settled payment of feed "payments-0" as "PaymentSettled" on aggregate "payment"
@@ -40,7 +39,7 @@ Feature: An ingester - an outside feed's records, recorded as facts
   @ingester_delivery
   @C-1299
   Scenario: An ingester that cannot say where it is reads nothing, and never starts its feed again
-    # Decision 14.173: as for a projector that keeps its own position, an
+    # Decision 14.173: an
     # unanswered position is never read as "never read".
     Given "PaymentFeed" cannot open its own store
     When the coordinator starts

@@ -160,7 +160,7 @@ print(f"Balance at {yesterday}: {state.bankroll}")
 
 ### Snapshots
 
-Snapshots are the framework's optimisation, never business data: every handler answer carries its state, and the coordinator keeps it as a snapshot per the aggregate's storage policy (by default only the newest is kept). Which snapshot may be offered (the registered state type, a compatible rules version) and which may start a temporal query: `docs/design/snapshots.md`.
+Snapshots are the framework's optimisation, never business data: every answer of an aggregate carries its state, and the coordinator keeps it as a snapshot per the aggregate's storage policy (by default only the newest is kept). Which snapshot may be offered (the registered state type, a compatible rules version) and which may start a temporal query: `docs/design/snapshots.md`.
 
 ---
 

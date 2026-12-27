@@ -15,7 +15,7 @@ Feature: Event receiver - one coordinator for every event handler
     And a projector "OrderSummary" of aggregate "order"
 
   @BUS-ORDER-002
-  Rule: A handler is given an event again only if its handling was not saved as finished; a message that does not reach its target is sent again a few times without asking the handler, unless what it decided on has changed
+  Rule: A handler is given an event again only if its handling was not saved as finished; a message that does not reach its target is sent again a few times without asking the handler
 
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash may repeat. A replay that an operator asks for is not

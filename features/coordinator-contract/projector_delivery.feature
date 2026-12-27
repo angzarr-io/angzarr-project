@@ -8,7 +8,7 @@ Feature: Projectors - what they keep, and what they publish
     And order "0192a6b0-0000-7000-8000-000000000070" holds events at sequences 0 to 4
 
   @HANDLER-READ-001
-  Rule: An event given to a projector twice changes its read model once; a projector keeps a read model or publishes outside, never both
+  Rule: An event given to a projector twice changes its read model once; what a projector publishes can go out twice after a crash, under the same id
 
     After an interruption an event can come again. The projector alone keeps
     its read model, and answers its own readers. One that is made anew is made

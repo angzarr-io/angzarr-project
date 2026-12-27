@@ -35,7 +35,7 @@ Without: replay 100,000 events. With: replay 999 events.
 
 ### Snapshots Are the Framework's
 
-Business code never decides whether or when to snapshot. Every answer a handler gives carries the state with its events folded in (`HandleResponse.state`), filled by the client library, never by business code; the coordinator persists it as a snapshot per the aggregate's storage policy, stamped with the answer's rules version (`docs/design/handler-contract.md` §7). A snapshot is offered back only when its state type is the one the component registered and its rules version is compatible (`docs/design/snapshots.md` §3).
+Business code never decides whether or when to snapshot. Every answer an aggregate gives carries the state with its events folded in (`HandleResponse.state`), filled by the client library, never by business code; the coordinator persists it as a snapshot per the aggregate's storage policy, stamped with the answer's rules version (`docs/design/handler-contract.md` §7). A snapshot is offered back only when its state type is the one the component registered and its rules version is compatible (`docs/design/snapshots.md` §3).
 
 ### On Command Arrival
 

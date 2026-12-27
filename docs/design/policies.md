@@ -148,8 +148,7 @@ event; it decides nothing.
     (codegen narrows it from the sends; decision 14.126), so matching is exhaustive. It answers HandleRefusalResponse: one
     fact of the source aggregate, or none, which must be in the policy's
     sends. It names no target: the coordinator addresses it to the
-    trigger's stream. The response's state is a reactor's; a policy leaves
-    it unset.
+    trigger's stream.
   - One fact only: between two messages a crash could lose the second, and a
     command could be refused in turn, without end. Who else must know hears
     it from the event that the source aggregate records.
