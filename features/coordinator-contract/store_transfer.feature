@@ -24,6 +24,21 @@ Feature: Moving a store by export and import
       | SQLite | SQLite    | angzarr's suspension of the projector "OrderSummary", and an event of order "order-1" recorded since | "OrderSummary" is still suspended, and is not handed that event                                                                   |
       | SQLite | SQLite    | the mark that order "order-2" was deleted                                                            | a command to order "order-2" is refused with reason ANGZARR_REASON_STREAM_PURGED                                                  |
 
+  @parked
+  @C-2392
+  Scenario Outline: An event is exported and imported in the format that it was kept in
+    # Proposed.
+    Given a store, <store>, that holds an event of order "order-1" kept in <format>
+    When it is exported and imported into an empty one, <new store>
+    Then the export names <format>, and shows the event's content as <shown>
+    And in the new store the event has the same bytes, and names <format>
+
+    Examples:
+      | store  | new store | format                         | shown                             |
+      | SQLite | SQLite    | protobuf                       | text, by the names of its fields  |
+      | SQLite | SQLite    | json                           | the JSON that was kept, unchanged |
+      | SQLite | SQLite    | a format of the platform's own | its raw bytes                     |
+
   @C-1814
   Scenario Outline: An export made while the application writes shows one moment
     Given an export of a store, <store>, is under way

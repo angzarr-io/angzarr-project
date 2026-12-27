@@ -19,7 +19,7 @@ Matching compares full names exactly: "orders.OrderCreated" never matches
 `Serialization` beside it, which names the format of the bytes in the Any's
 `value`. Where none is set, or its format is empty, they are protobuf, as
 [Any's own contract](https://protobuf.dev/reference/protobuf/google.protobuf/#any)
-has it. Where another format is named, `value` holds bytes of that format, which
+has it. Where another format is named, JSON or one of the platform's own, `value` holds bytes of that format, which
 angzarr allows and that contract does not: a protobuf library's own unpacking, and its
 JSON form of an Any, then do not work on it. The type URL names the business type in either
 case. angzarr's own messages in an Any, and a CloudEvent, are always protobuf.
@@ -170,7 +170,8 @@ absent correlation is its command id; §6.2). Example: external_id
 "pi_1234" = 917f26ae-ea2e-58af-86de-77013a69617e.
 
 An external fact without an external_id takes its fact_id from the parts that its
-type marks ([component-options.md](component-options.md) §15):
+type marks ([component-options.md](component-options.md) §15). Its sender's
+component library makes the id and sets it in the page `[proposed]`:
 
 ```text
   UUIDv5(ANGZARR_FACT_CORRELATION_NAMESPACE, name)
@@ -179,14 +180,28 @@ type marks ([component-options.md](component-options.md) §15):
          ns(field number in decimal) ns(value)
 ```
 
-The coordinator knows no business type, so it reads each value from the payload's
-bytes by the field's number: a varint or a fixed-width number as its unsigned
-value in decimal, anything else as its bytes. A field is set if the payload
-holds it. A list, a map, and a message that holds either cannot be a part, and a
+The library has the message as an object, so the id does not depend on the format
+in which the fact is sent. A value is what protobuf writes for the field: a varint
+or a fixed-width number as its unsigned value in decimal, anything else as its
+bytes, a message's own fields by ascending number. A field is set if protobuf would write it. A list, a map, and a message that holds either cannot be a part, and a
 build refuses the mark: the bytes of a list do not say where one element ends,
-and the order of a map is not fixed. None set: the fact has no id, and is
-refused (§6.5). This reads protobuf. How it is done for a fact in another format
-is `[open]`.
+and the order of a map is not fixed. None set: the library sets no id, and the
+coordinator refuses the fact (§6.5). Example: a `shop.v1.RecordPriceSeen` with
+shop (field 1) "north" and day (field 2) 3, to {aggregate "order", root
+0192a6b0-0000-7000-8000-000000000001}, has the 95-byte name (one line, broken here)
+
+```text
+  5:order,36:0192a6b0-0000-7000-8000-000000000001,
+  23:shop.v1.RecordPriceSeen,1:1,5:north,1:2,1:3,
+```
+
+and the id 33ecc2df-174d-5372-8d49-102a75d4ef63.
+
+The coordinator takes such an id as it is `[proposed]`. It is needed before
+business logic is called, to find a repeat (§7), and the coordinator reads no
+business message. A wrong id does no more than a wrong external_id could: the fact counts as another
+one, or as a repeat. Who sends without a component library gives an external_id,
+or makes the id as above.
 
 The derivation is fixed for good: another one would give a repeated fact another
 id, and it would be recorded twice. For the same reason a type that is renamed, or
@@ -468,10 +483,10 @@ happened outside the system (a webhook, an integration), kept for audit
 and copied onto every event the fact produces (FactCause).
 
 Its external_id is the external system's id for the fact (e.g. "pi_1234"
-from Stripe). It may be empty only if the fact's type marks the parts of its id
-and at least one of them holds something; else the fact is INVALID_ARGUMENT. It is a
+from Stripe). It may be empty only if the page has a fact_id, which the sender's component
+library makes from the parts that the fact's type marks (§3.3); else the fact is INVALID_ARGUMENT. It is a
 string, not a UUID: it is the external system's id, in that system's
-format. The fact's fact_id is derived from it (§3.3), so redeliveries of
+format. Where it is given, the fact's fact_id is derived from it (§3.3), so redeliveries of
 one external_id to one stream are deduplicated; a redelivery with a
 different payload is NOT detected (it is answered DUPLICATE with the first
 delivery's events). external_id must be unique across all sources that
@@ -484,9 +499,8 @@ audit only, not part of the derivation.
 
 Refused before deduplication (the full list is [pipeline.md](pipeline.md)
 §3): a page with no provenance arm; a client's command with no command_id; an
-external fact with neither an external_id nor a marked part that holds
-something; a set id that is not its derivation (a produced input's, an
-external fact's).
+external fact with neither an external_id nor a fact_id; a set id that is not its
+derivation (a produced input's, or that of an external fact with an external_id).
 
 A caller's malformed input is answered INVALID_ARGUMENT; an event
 handler's has no caller to answer, so it is that handler's bug,

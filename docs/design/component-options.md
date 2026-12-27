@@ -395,8 +395,8 @@ not load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch,
 ## 15. Root fields
 
 `(io.angzarr.v1.root)` marks the ONE field of a command or a fact that names its
-stream's root (decision 14.150). Generated code fills the Cover's root from it,
-and the coordinator checks that the payload agrees with the stamped Cover
+stream's root (decision 14.150). The sender's generated code fills the Cover's root
+from it, and the receiver's checks that the payload agrees with the stamped Cover
 (decisions 14.179 and 14.180).
 
 ```proto
@@ -438,16 +438,18 @@ wrong:
     generated sender).
 ```
 
-The descriptor copies the field by number and kind (RootField;
-[component-descriptors.md](component-descriptors.md) §3). The coordinator, which
-knows no business type, reads it from the upcast payload by number, and refuses
-an input whose field names another stream than its Cover, whoever sent it:
-INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM` ([pipeline.md](pipeline.md) §2
-and §3). This reads protobuf. How it is done for an input in another format is
-`[open]`.
+**The receiver checks it too** `[proposed]`. The component library that is handed
+the input has it as an object, whatever its format. Before it calls the author's
+code it compares the field with the Cover, and refuses an input whose field names
+another stream, whoever sent it: INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`
+([pipeline.md](pipeline.md) §2 and §3). The coordinator passes that on as it is, and
+nothing is recorded. The coordinator does not look itself, since it reads no
+business message. The cost: a component written without a component library has no such
+check, unless it makes its own.
 
 `(io.angzarr.v1.id_part)` marks the fields of a fact that together say which fact
-it is, when its sender gives no external_id. On any other message it fails
+it is, when its sender gives no external_id. The sender's component library makes
+the fact's id from them ([identity-and-streams.md](identity-and-streams.md) §3.3). On any other message it fails
 generation.
 
 ## 16. What a call hands an event handler

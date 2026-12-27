@@ -142,9 +142,9 @@ Feature: The generated component descriptor
   @descriptor @root_field
   @C-1103
   Scenario: An aggregate's descriptor names each input's root field, by number and kind, and the fields that make a fact's id
-    # The coordinator is business-blind: it reads the root field from the
-    # payload by its number, and derives the root by its kind (decision
-    # 14.150).
+    # They tell whoever reads the description. The component library checks
+    # the one and makes ids from the others; the coordinator reads no
+    # business message (decision 14.150).
     Given an aggregate component "InventoryAggregate" owning aggregate "inventory"
     And a command "inventory.ReserveStock" whose string field "sku", number 1, is marked (root)
     And a fact "inventory.RecordStockCount" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root), and whose fields "count_id", number 1, and "line", number 4, are marked as the parts of its id

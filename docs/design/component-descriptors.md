@@ -66,10 +66,9 @@ state's type_name), never a type URL
   by them ([pipeline.md](pipeline.md) §5) and checks every answer against
   them (§4). A RootField is an input's (root) field by its number and
   kind, NATURAL_KEY for a string, UUID for an io.angzarr.v1.UUID
-  ([component-options.md](component-options.md) §15): the coordinator
-  reads the field from the upcast payload by number, with no schema, and
-  refuses an input addressed to any stream but the one it names
-  (ANGZARR_REASON_NOT_ITS_STREAM; decision 14.150).
+  ([component-options.md](component-options.md) §15). Both tell
+  whoever reads the description; no coordinator uses them, since a component
+  library checks the one and makes ids from the other `[proposed]`.
 - **Policy**: its source and what it sends. Its
   input_aggregates hold the one aggregate whose events it reacts to, derived by the
   generator from the events it names

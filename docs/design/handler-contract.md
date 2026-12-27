@@ -169,6 +169,11 @@ bug, never answered as sent:
   cause.status  the original status's name: INVALID_ARGUMENT or ABORTED
 ```
 
+One key is passed on as it was answered `[proposed]`: `ANGZARR_REASON_NOT_ITS_STREAM`.
+The component library answers it before the author's code is called, for an input
+that its sender got wrong ([component-options.md](component-options.md) §15), as it
+answers one that does not decode.
+
 INVALID_ARGUMENT from a destination means the sender's malformed output
 ([command-handling.md](command-handling.md) §3), so a handler answering
 it would blame its caller for its own decision; ABORTED means "re-read

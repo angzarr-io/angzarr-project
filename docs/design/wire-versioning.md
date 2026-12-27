@@ -300,3 +300,8 @@ store-...`), args and an en-US message, as every store error has:
 - `angzarr-store-transfer`'s export carries a `generation` header by which an
   importer picks its mapping. The six earliest export formats are refused,
   `ANGZARR_REASON_IMPORT_REFUSED`; an earlier release can still read them.
+- **A business message in an export** keeps the name of its format `[proposed]`. One in
+  `protobuf` is written as ProtoJSON, by the types that the export is given. One in `json`
+  goes out as it is, with nothing converted. One in another format, or one that could not
+  be brought back byte for byte in this way, goes out as its raw bytes. An import gives each the bytes
+  and the format that it had.

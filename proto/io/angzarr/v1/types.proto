@@ -92,7 +92,9 @@ message Sequence {
 // endregion
 
 // region serialization
-// How the bytes of a business message were made. It stands beside each
+// How the bytes of a business message were made: by protobuf, as ProtoJSON, or in a
+// format of the platform's own. The names are listed in
+// docs/design/distributed-transport.md §4. It stands beside each
 // google.protobuf.Any that holds one, an event, a command, a fact, a refusal, a
 // state, wherever it goes: over gRPC, over a bus and into a store. Unset, or
 // with no format, is protobuf. The Any's type URL names the business type
@@ -158,9 +160,9 @@ message EventRef {
 message FactOrigin {
   // The external system's id for this fact (e.g. "pi_1234" from Stripe),
   // in that system's format. The fact's fact_id is derived from it. May be
-  // empty if the fact's type marks the parts of its id (`id_part`) and at
-  // least one of them holds something: the fact_id is then derived from
-  // those. With neither, it is refused INVALID_ARGUMENT.
+  // empty if the page has a fact_id: the sender's component library makes it
+  // from the parts of its id that the fact's type marks (`id_part`). With
+  // neither, the fact is refused INVALID_ARGUMENT.
   // docs/design/identity-and-streams.md §6.4.
   string external_id = 1;
   string description = 2; // Human-readable origin (e.g. "Stripe webhook"); audit only, not part of the derivation
@@ -468,7 +470,9 @@ message FactPage {
     FactOrigin external = 2;
     Produced produced = 3;
   }
-  // The fact's id, derived from whichever arm is set
+  // The fact's id, derived from whichever arm is set, or, where the external
+  // one has no external_id, made by the sender's component library from the
+  // fact's marked parts
   // (docs/design/identity-and-streams.md §3.3); the deduplication key on
   // the events it records.
   UUID fact_id = 4;
@@ -651,14 +655,14 @@ message FactDescriptor {
   repeated string emits = 2;
   // Its (root) field, as CommandDescriptor.root.
   RootField root = 3;
-  // The numbers of its fields marked (id_part), in ascending order: what the
-  // coordinator derives the fact's id from when its sender gave none. Empty:
-  // it marks none.
+  // The numbers of its fields marked (id_part), in ascending order: what a
+  // sender's component library makes the fact's id from when no external_id is
+  // given. Empty: it marks none.
   repeated uint32 id_parts = 4;
 }
 
-// The field of a command or fact marked (root), as the business-blind
-// coordinator reads it from the upcast payload: by number, never by name
+// The field of a command or fact marked (root). The component library checks it
+// against the Cover; no coordinator reads it
 // (decision 14.150; docs/design/component-descriptors.md §3).
 message RootField {
   uint32 number = 1; // The field's number in the message

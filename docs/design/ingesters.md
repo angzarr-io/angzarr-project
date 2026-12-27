@@ -84,8 +84,9 @@ Cover's aggregate stamped over whatever the ingester set
   - root: the Cover's, the ingester's;
   - external provenance: FactOrigin, external_id the record's id,
     description the ingester's name;
-  - fact_id: derived from external_id (§3.3), so the record read again
-    is answered DUPLICATE;
+  - fact_id: derived from external_id (§3.3), or, where that is empty, the one
+    that the ingester's component library made from the fact's marked parts,
+    so the record read again is answered DUPLICATE;
   - correlation_id: the fact_id's value, as an external fact's.
 ```
 
@@ -96,7 +97,7 @@ with another source's prefixes them.
 **What the coordinator checks**, each the ingester's bug, under its
 failure setting (§4): a fact its sends does not list
 (ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a root (unset, or a root not 16 bytes), an
-empty external_id where no marked part holds anything (INVALID_ARGUMENT,
+empty external_id with no fact_id (INVALID_ARGUMENT,
 identity-and-streams.md §6.4), a
 fact its destination cannot decode or has no handler for.
 

@@ -99,10 +99,53 @@ bus or of a store, writes for itself, in protobuf.
   protobuf. Each bus message has the same name in a header too, so that it can be seen
   without reading the body.
 - **Logic that does not have the format** of an event is like something that is
-  away (BUS-AWAY-001) `[proposed]`. Whatever needs the event waits, with an alert
+  away (BUS-AWAY-001) `[proposed]`. Its component library answers
+  `ANGZARR_REASON_FORMAT_UNSUPPORTED` ([reason-keys.md](reason-keys.md) §10.93).
+  Whatever needs the event waits, with an alert
   and no dead letter, until logic that has the format runs, and a broker is asked for
   the event again later. The sender of a command whose decision needs it is told to
-  send the same again. By which reason the component library says so is `[open]`.
+  send the same again.
+
+**The formats** `[proposed]`. These are their names, and this is the one place that lists them:
+
+| Name | What it is |
+|---|---|
+| `protobuf`, or none | Protobuf's binary form. What is written if the platform says nothing. |
+| `json` | [ProtoJSON](https://protobuf.dev/programming-guides/json/), Protobuf's own JSON form, in UTF-8. The Protobuf libraries of most languages write and read it. |
+| any other | A serializer of the platform's own, under a name that it chooses. |
+
+- **What is read.** Every component library reads both `protobuf` and `json`, so a
+  sender need not know its receiver, and a component declares nothing. A format of the
+  platform's own has to be handed to each process that reads it.
+- **What is written** the platform chooses, once for each process, where it starts
+  the component library there. Two processes may write differently. There is no
+  choice for a single message or type.
+- **A field that the reader does not know is passed over in `json` too**, as in
+  protobuf, since an older release may be handed what a newer one wrote. ProtoJSON
+  refuses one by default, and lets a reader ignore it. An enum value that the reader
+  does not know then reads as if the field were not set.
+- **`json` is always ProtoJSON's own mapping.** Options by which generated code
+  writes a type's JSON differently (another key, a flattened field) do not apply to
+  it, since other languages would not read the result.
+- **The cost of `json`: names are kept.** ProtoJSON writes the names of fields and of
+  enum values, protobuf their numbers. So once a message was kept in `json`, renaming
+  a field makes its old value unreadable, and with it passed over in silence. The rules
+  `WIRE_JSON` of [buf's breaking-change check](https://buf.build/docs/breaking/rules/)
+  find such a rename.
+
+**The coordinator reads no business message** `[proposed]`. Whoever has the types reads
+it, and hands over the value or makes the check:
+
+| What is needed | Who sees to it |
+|---|---|
+| The stream that a marked root field names | The sender's component library fills the Cover from it, the receiver's checks it ([component-options.md](component-options.md) §15) |
+| The id of a fact, from its marked parts | The sender's component library ([identity-and-streams.md](identity-and-streams.md) §3.3) |
+| An export as text | The export, which is given the types for `protobuf`; `json` is text already ([wire-versioning.md](wire-versioning.md) §7) |
+
+Marked sensitive values are to be the one exception, once they are built: that check is the last one before a value is
+stored for good, so it must not depend on the component that may have made the mistake.
+The coordinator then looks whether a marked field is filled in, in `protobuf` and in
+`json`, and refuses a message with marked fields in any other format.
 
 The in-process bus carries objects. It has no serializer and no limit.
 
@@ -160,8 +203,9 @@ event. File and object storage follow as further schemes, for example:
   s3://bucket/prefix/{hash}.bin
 ```
 
-Scenarios: C-2370 to C-2373, C-2375 to C-2377, C-2379 and
-C-2380 (`delivery_configurations.feature`).
+Scenarios: C-2370 to C-2373, C-2375 to C-2377, C-2379, C-2380 and C-2383 to
+C-2389 (`delivery_configurations.feature`); C-2390 (`concurrency.feature`),
+C-2391 (`fact_flow.feature`) and C-2392 (`store_transfer.feature`).
 
 ### 4.1 The command bus
 

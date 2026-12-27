@@ -118,6 +118,21 @@ Feature: Concurrency - a repeated message, and one that others overtook
     When a client sends one with the id "seen-2", for shop "north" and day 3
     Then the answer is accepted, with delivery APPLIED, and order "order-1" holds two events of such facts
 
+  @parked
+  @C-2390
+  Scenario Outline: A fact without an id is the same fact in whatever format it is sent
+    # Proposed.
+    Given RecordPriceSeen marks shop and day as the parts of its id
+    And order "order-1" recorded a RecordPriceSeen fact without an id, for shop "north" and day 3, sent in <format>
+    When a client sends another without an id, for shop "north" and day 3, in <new format>
+    Then the answer is accepted, with delivery DUPLICATE, and order "order-1" holds one event of such facts
+
+    Examples:
+      | format   | new format |
+      | protobuf | json       |
+      | json     | protobuf   |
+      | json     | json       |
+
   @AGG-SEQ-001
   Rule: A command may state the sequence it expects; one ahead of the stream is always a sequence error; for one the stream has passed, the command's type says whether it is a sequence error, is for the business logic to settle, or is decided on the stream as it is because the changes do not conflict
 

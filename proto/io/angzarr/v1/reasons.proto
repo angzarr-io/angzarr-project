@@ -337,7 +337,7 @@ enum AngzarrReason {
     args: ["component", "input_type", "event_type"]
     grpc_status: INTERNAL
   }];
-  // Raised by the coordinator.
+  // Raised by the router.
   // An input of a type (`input_type`) that marks a (root) field whose
   // payload disagrees with its stamped Cover (`stream`): the field's value
   // (`key`, as text) names another root. Malformed. docs/design/reason-keys.md §10.32.
@@ -898,5 +898,13 @@ enum AngzarrReason {
   ANGZARR_REASON_TWO_INPUT_AGGREGATES = 105 [(reason) = {
     args: ["component", "component_kind", "first", "second"]
     grpc_status: INTERNAL
+  }];
+  // Raised by the router.
+  // A business message (`type_url`) came in a `format` that this component
+  // library has no serializer for. The message is not at fault: what needs it
+  // waits, as for logic that is away. docs/design/reason-keys.md §10.93.
+  ANGZARR_REASON_FORMAT_UNSUPPORTED = 106 [(reason) = {
+    args: ["format", "type_url"]
+    grpc_status: UNAVAILABLE
   }];
 }

@@ -111,20 +111,20 @@ extend google.protobuf.FieldOptions {
   // On ONE field of a (command) or (fact) message: the field that names its
   // stream's root (the owner's ruling R9, 2026-12-10; decision 14.150). The
   // Cover addresses the input (decision 14.179); this field fills the
-  // Cover's root in generated code and lets the coordinator check that the
-  // payload agrees with the stamped Cover (decision 14.180). Its type says how: a `string` field is a natural key, the root
+  // Cover's root in generated code and lets the receiving component library
+  // check that the payload agrees with the stamped Cover (decision 14.180). Its type says how: a `string` field is a natural key, the root
   // compute_root(the type's aggregate, the key)
   // (docs/design/identity-and-streams.md §3.1); an io.angzarr.v1.UUID
   // field is the root itself. Any other type, a repeated or map field, a
   // oneof member, two marked fields, or a mark on a message that is neither
   // a command nor a fact fails generation. Generated senders derive the
-  // root from it (typed roots); the coordinator refuses an input whose
+  // root from it (typed roots); the receiving component library refuses an input whose
   // payload disagrees with its Cover (ANGZARR_REASON_NOT_ITS_STREAM). Unmarked, a sender names the
   // root itself, as a typed root of the aggregate.
   // docs/design/component-options.md §15.
   bool root = 50103;
   // On fields of a (fact) message: together they say which fact it is, when
-  // its sender gives no external_id. The coordinator derives the fact_id from
+  // its sender gives no external_id. The sender's component library derives the fact_id from
   // the stream, the fact's type and these fields alone, so what may rightly
   // be reported twice must differ in one of them. A mark on a message that is
   // not a fact fails generation.

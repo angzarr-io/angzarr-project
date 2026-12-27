@@ -42,7 +42,7 @@ everywhere:
 | `<upcaster runs>` | where an upcaster runs | as `<logic runs>` |
 | `<handler runs>` | where a handler and its coordinator run | beside the store; in another process, with a store of its own |
 | `<handler>` | the kind of handler, before its name | the policy "..."; the projector "..."; the reactor "..." |
-| `<serializer>` | what turns a business message into bytes and back | protobuf; one of the platform's own |
+| `<format>` | the format in which a business message is sent and kept | protobuf; json; a format of the platform's own |
 | `<language>` | what a component is written in | Rust; Python |
 
 NATS (its JetStream) and RabbitMQ as an event bus are brokers: they keep an
@@ -56,7 +56,9 @@ network, PostgreSQL first. It is not built yet, so its rows are parked.
 checked for its own nature: what it keeps, how it fails, crashes and comes
 back, its sizes, order, repeats and addresses. Every other scenario runs on
 some store and bus without turning on them. It has no column; the whole suite
-is run again on each kind.
+is run again on each kind. So it is for the format: the suite is run a second
+time with every business message written in json. That is a setting of the test
+run, and no scenario says so.
 
 - Kinds that differ in outcome have rows of their own that show the outcome.
   A kind that the scenario cannot be true of has no row.

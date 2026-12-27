@@ -146,7 +146,8 @@ The coordinator answers it too for a component's own INVALID_ARGUMENT or
 ABORTED, statuses only the runtime answers (decision 14.163): INTERNAL,
 `cause` the component's key (the status's name when it carried none),
 its args `cause.<arg>`, and `cause.status` the original status's name
-(`docs/design/handler-contract.md` §6).
+(`docs/design/handler-contract.md` §6). ANGZARR_REASON_NOT_ITS_STREAM (§10.32), which
+the component library answers, is not such a case.
 
 ### 8.2 `ANGZARR_REASON_HANDLER_PANICKED`
 
@@ -169,7 +170,7 @@ its status, INTERNAL, bug, fatal.
 
 A payload does not decode (decision 14.160): `kind` says what it is (`event`
 or `snapshot`, stored; `command` or `fact`, an input), `type_url` its Any's type URL as held, `message_type` the type it was
-decoded as and `ext_err_txt` the protobuf library's text. Raised by the router
+decoded as and `ext_err_txt` the text of the library that read its format. Raised by the router
 for an input, a stored event or a snapshot it is handed, and by the
 coordinator for a stored event or a snapshot it reads. The key is named for what failed, never for where the payload sat.
 A snapshot's fails no input:
@@ -517,7 +518,7 @@ A component (`component`) answered an input (`input_type`: a command or a fact) 
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
-An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; an event handler's has its event dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
+An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the component library that is handed the input, on the upcast payload, before the author's code: that does not run, and nothing is persisted `[proposed]`. The coordinator passes it on as answered. A caller is answered it; an event handler's has its event dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
 
 ### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
 
@@ -996,6 +997,20 @@ An import that could not give the whole store. Nothing of it is saved. `check`
 names why: `store-not-empty`, the store holds something already;
 `export-incomplete`, the export was cut short; `export-format-unknown`, it is in
 a format that this release does not read. FAILED_PRECONDITION. C-1816.
+
+### 10.93 `ANGZARR_REASON_FORMAT_UNSUPPORTED`
+
+A component library was handed a business message in a `format` that it has no
+serializer for (`type_url`, the message's type) `[proposed]`. It answers this before the
+author's code is called. UNAVAILABLE, retryable: the message is not at fault, and a process
+that has the format reads it. The coordinator treats it as logic that is away
+(BUS-AWAY-001), whatever its status says of tries: an event waits, no try is counted and
+no dead letter is written, and an alert names the format. A client is answered it, and
+may send the same again. A handler's message whose target answers it met a target that is
+away (BUS-STUCK-002). A snapshot's fails no input: it is logged, and
+the events are read instead. Every library reads `protobuf` and `json`, so it is met
+with a format of the platform's own, or a library that does not have `json` yet
+([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.
 
 ## 11. The local-process transport's keys
 

@@ -140,3 +140,4 @@ ANGZARR_REASON_STORE_FORMAT_CHANGED = another release changed the store's format
 ANGZARR_REASON_IMPORT_REFUSED = the import could not give the whole store ({ $check }): the store holds what it held before
 ANGZARR_REASON_ROOT_FIELD_EMPTY = field { $field } of { $message } names its stream and is empty: give it a value
 ANGZARR_REASON_TWO_INPUT_AGGREGATES = { $component_kind } "{ $component }" names events of both "{ $first }" and "{ $second }": follow one, or join them in an aggregate of its own
+ANGZARR_REASON_FORMAT_UNSUPPORTED = a message { $type_url } is in the format "{ $format }", which this component cannot read: give it a serializer for that format

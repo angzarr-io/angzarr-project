@@ -203,26 +203,28 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @parked
   @C-2375
   Scenario Outline: Business logic is told no difference between two ways to turn messages into bytes
-    Given an application whose platform hands in <serializer>, its events carried by <event bus>, a broker
+    Given an application whose platform has business messages written in <format>, its events carried by <event bus>, a broker
     When order "order-1" records an event, and then one that is larger than the broker carries
-    Then "OrderSummary" is handed both, the same as with every other serializer
+    Then "OrderSummary" is handed both, the same as in every other format
     And what the store keeps and the broker is sent names <format> for each of the two
 
     Examples:
-      | serializer                | event bus | format                 |
-      | protobuf                  | NATS      | protobuf               |
-      | protobuf                  | RabbitMQ  | protobuf               |
-      | one of the platform's own | NATS      | that serializer's name |
-      | one of the platform's own | RabbitMQ  | that serializer's name |
+      | format                         | event bus |
+      | protobuf                       | NATS      |
+      | protobuf                       | RabbitMQ  |
+      | a format of the platform's own | NATS      |
+      | a format of the platform's own | RabbitMQ  |
+      | json                           | NATS      |
+      | json                           | RabbitMQ  |
 
   @delivery_configurations
   @parked
   @C-2376
   Scenario Outline: An event in a format that the handler's logic does not have is asked for again
     # Proposed.
-    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker, whose business logic has only protobuf
-    When the broker delivers it an event that names another format
-    Then "OrderSummary" is handed nothing, and an alert names the format that is missing
+    Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker, whose business logic was not given a format of the platform's own
+    When the broker delivers it an event that names that format
+    Then "OrderSummary" is handed nothing, and an alert with reason ANGZARR_REASON_FORMAT_UNSUPPORTED names the format that is missing
     And the broker is asked to deliver the event again later, and no dead letter is written
     When the business logic is given that format, and the broker delivers the event again
     Then "OrderSummary" is handed the event
@@ -236,17 +238,22 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @parked
   @C-2377
   Scenario Outline: What was stored in one format is still read after the platform changes to another
-    Given order "order-1" holds events that <store> keeps in protobuf, <named>
-    And the platform now writes in a format of its own, and still has protobuf
+    Given order "order-1" holds events that <store> keeps in <format>, <named>
+    And the platform now has business messages written in <new format>, and still has <format>
     When order "order-1" is sent an AddItem command
     Then business logic decides it on all of its earlier events
     And the event that it records is kept in the new format, and the earlier ones as they were
 
     Examples:
-      | store             | named                               |
-      | SQLite            | each naming that                    |
-      | SQLite            | written before any format was named |
-      | a database server | each naming that                    |
+      | store             | format   | named                               | new format                     |
+      | SQLite            | protobuf | each naming that                    | a format of the platform's own |
+      | SQLite            | protobuf | written before any format was named | a format of the platform's own |
+      | a database server | protobuf | each naming that                    | a format of the platform's own |
+      | SQLite            | protobuf | each naming that                    | json                           |
+      | SQLite            | protobuf | written before any format was named | json                           |
+      | SQLite            | json     | each naming that                    | protobuf                       |
+      | a database server | protobuf | each naming that                    | json                           |
+      | a database server | json     | each naming that                    | protobuf                       |
 
   @delivery_configurations
   @parked
@@ -256,7 +263,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     Given order "order-1" holds an event that <store> keeps in a format which the application's business logic does not have
     And the projector "OrderSummary" has yet to handle that event
     When a client sends order "order-1" an AddItem command, and an operator asks for "OrderSummary" to be caught up on it
-    Then the client is told that sending the same again may help, and nothing is recorded
+    Then the client is told, with reason ANGZARR_REASON_FORMAT_UNSUPPORTED, that sending the same again may help, and nothing is recorded
     And "OrderSummary" is handed nothing of the order, no dead letter is written, and an alert names the format that is missing
     When the application is started with that format, and both ask again
     Then the command is decided on all of the order's events, and "OrderSummary" is handed the event
@@ -265,3 +272,121 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | store             |
       | SQLite            |
       | a database server |
+
+  @delivery_configurations
+  @parked
+  @C-2383
+  Scenario Outline: A client's command and a fact are decided on the same content in every format
+    # Proposed.
+    Given an application whose platform has business messages written in <format>, its business logic running across a network
+    And order "order-1" holds events
+    When a client sends order "order-1" <message>
+    Then business logic is handed <message> with what the client put in it, and all of the order's earlier events
+    And what it records is kept in <format>, and names it
+
+    Examples:
+      | message                   | format   |
+      | an AddItem command        | protobuf |
+      | an AddItem command        | json     |
+      | a RecordItemDelivery fact | protobuf |
+      | a RecordItemDelivery fact | json     |
+
+  @delivery_configurations
+  @parked
+  @C-2384
+  Scenario Outline: Each kind of handler is handed an event with the content that was recorded, in every format
+    # Proposed.
+    Given an application whose platform has business messages written in <format>, its business logic running across a network
+    And <handler> of aggregate "order"
+    When order "order-1" records OrderPlaced
+    Then <handler> is handed OrderPlaced with the content that the order recorded
+
+    Examples:
+      | handler                       | format   |
+      | the projector "OrderSummary"  | protobuf |
+      | the projector "OrderSummary"  | json     |
+      | the policy "OrderToInventory" | protobuf |
+      | the policy "OrderToInventory" | json     |
+      | the reactor "ShipmentBooker"  | protobuf |
+      | the reactor "ShipmentBooker"  | json     |
+
+  @delivery_configurations
+  @parked
+  @C-2385
+  Scenario Outline: An event of an old type is brought up to date from every format
+    # Proposed.
+    Given order "order-1" holds an OrderPlacedV1 event kept in <format>, and the upcaster of "order" makes it an OrderPlaced, running <upcaster runs>
+    When a client sends order "order-1" an AddItem command
+    Then business logic decides it on an OrderPlaced event, with the content that the upcaster gave it
+    And the stored event is as it was, and still names <format>
+
+    Examples:
+      | upcaster runs                    | format   |
+      | in the application's own process | protobuf |
+      | in the application's own process | json     |
+      | across a network                 | protobuf |
+      | across a network                 | json     |
+
+  @delivery_configurations
+  @parked
+  @C-2386
+  Scenario Outline: A snapshot is used in the format that it was kept in, whatever is written now
+    # Proposed.
+    Given order "order-1" has a snapshot at its last event, its state kept in <format>
+    And the platform now has business messages written in <new format>
+    When a client sends order "order-1" an AddItem command
+    Then business logic decides it on that snapshot, and no event is read
+
+    Examples:
+      | format   | new format |
+      | protobuf | protobuf   |
+      | json     | json       |
+      | protobuf | json       |
+      | json     | protobuf   |
+
+  @delivery_configurations
+  @parked
+  @C-2387
+  Scenario Outline: A refusal comes back, and is compensated, in every format
+    # Proposed.
+    Given an application whose platform has business messages written in <format>, its business logic running across a network
+    And a policy "BuyInToWallet" that answered BuyInStarted with a HoldFunds command
+    When wallet "p-1" refuses the command with InsufficientFunds
+    Then "BuyInToWallet"'s refusal callback is handed the command as the policy sent it and the refusal as the wallet gave it
+    And the RecordHoldDecline fact that it compensates with is recorded by the buy-in, and kept in <format>
+
+    Examples:
+      | format   |
+      | protobuf |
+      | json     |
+
+  @delivery_configurations
+  @parked
+  @C-2388
+  Scenario Outline: An event sent as a reference reaches its handler whole in every format
+    # Proposed.
+    Given an application whose platform has business messages written in <format>, its events carried by <event bus>, a broker that is set to carry messages up to a limit
+    When order "order-1" records an event larger than that limit
+    Then the broker was sent a reference to the event, which names <format>
+    And the projector "OrderSummary" is handed the event with the content that the order recorded
+
+    Examples:
+      | event bus | format   |
+      | NATS      | protobuf |
+      | NATS      | json     |
+      | RabbitMQ  | protobuf |
+      | RabbitMQ  | json     |
+
+  @delivery_configurations
+  @parked
+  @C-2389
+  Scenario Outline: A handler of an earlier release reads an event that has a field it does not know
+    # Proposed.
+    Given a projector "OrderSummary" of an earlier release, whose OrderPlaced has no field "gift_note"
+    When order "order-1" of a newer release records an OrderPlaced with a gift note, in <format>
+    Then "OrderSummary" is handed OrderPlaced with every field that it knows, and no dead letter is written
+
+    Examples:
+      | format   |
+      | protobuf |
+      | json     |
