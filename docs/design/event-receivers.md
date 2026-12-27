@@ -59,7 +59,8 @@ coordinator's, the same for a policy and a reactor, local or remote
 - **Given before the receiver first runs.** A WARNING, which nothing
   enforces: given later, a stream whose very first event for that receiver
   is on the DLQ, and older than the start time, counts as new, since it has
-  no position. That event is passed over, and is never handled.
+  no position. That event is passed over, and is never handled. Its dead letter
+  disappears once a later event of the stream is handled.
 - **Nothing owed.** A stream whose events are all older owes the receiver
   nothing: a catch-up of it hands nothing.
 
