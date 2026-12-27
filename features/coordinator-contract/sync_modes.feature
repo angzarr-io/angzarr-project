@@ -172,7 +172,6 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
       | the policy "OrderWatcher"    | sends nothing                                                      | an empty result                                                            |
       | the reactor "OrderWatcher"   | books a shipment and sends the order a ShipmentBooked fact         | that it acted, and the fact with the event it recorded                     |
       | the reactor "OrderWatcher"   | finds the shipment already booked                                  | that it was already done, and no message                                   |
-      | the projector "OrderWatcher" | keeps an entry for each order                                      | its entry for the order, made of that event                                |
       | the projector "OrderWatcher" | writes the order's row in a database of its own                    | that it is done, and nothing else                                          |
 
   @C-1535

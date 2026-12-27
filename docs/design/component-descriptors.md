@@ -1,6 +1,6 @@
 # Component descriptors: self-description and the coordinator's checks
 
-**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179, 14.180 and 14.181; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
+**Status:** normative (decisions 14.24, 14.31, 14.41, 14.42, 14.53, 14.55; as amended by decisions 14.78, 14.91, 14.101, 14.102, 14.118, 14.122, 14.124, 14.126, 14.146, 14.155, 14.168, 14.170, 14.173, 14.174, 14.179 and 14.180; 14.24 dropped by 14.180). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a component descriptor is, how it is generated, its kinds, and the checks the coordinator makes of it and of every answer against it (decision 14.146). The messages are `types.proto`'s `ComponentKind`, `ComponentDescriptor`, `AggregateDescriptor`, `PolicyDescriptor`, `ProjectorDescriptor`, `ReactorDescriptor`, `IngesterDescriptor`, `UpcasterDescriptor`, `UpcastRule`, `StateDescriptor`, `CommandDescriptor`, `FactDescriptor` and `EventDescriptor`; the service is `component/v1/component.proto`'s `ComponentService`.
 
 ## 1. What a descriptor is
 
@@ -85,33 +85,29 @@ state's type_name), never a type URL
 - **Projector**: its sources, the aggregates whose events it projects,
   derived by angzarr-cli from the events it names
   ([component-options.md](component-options.md) §4; decision 14.78). There is no wildcard aggregate (decision 14.53).
-  Its state, a StateDescriptor, is its entry's type, absent for one that keeps
-  no entry in angzarr.
 - **Reactor** (decision 14.173; [reactors.md](reactors.md)): an event
   handler that may do I/O. Its input_aggregates are derived from the
   events it names, as a projector's. Its sends and shared_facts are as a policy's: commands and facts, each output's aggregate stamped by the
   coordinator from its type's declaration. idempotent is copied from ReactorDecl.idempotent:
   set, its coordinator answers the verdict DELIVER itself, in place of
   ReactorService.Verdict, and never calls it
-  ([reactors.md](reactors.md) §3). Its state, a StateDescriptor, is its
-  kept state's type as its Keeps names it, absent for one that
-  keeps none (decision 14.181; [reactors.md](reactors.md) §6).
+  ([reactors.md](reactors.md) §3).
 - **Ingester** (on hold, not normative; decision 14.173; [ingesters.md](ingesters.md)): woken by
   an outside feed, so it has no sources. Its sends are the facts it may
   record, facts only, each fact's aggregate stamped by the coordinator
   from its type's declaration.
 - **Upcaster** (decision 14.155): an upcaster sidecar's, never a business
-  process's. It names the component it belongs to, of any kind; its rules are each the type it takes and the one type it
+  process's. It names the aggregate it belongs to; its rules are each the type it takes and the one type it
   makes. Built from the rules registered with the upcaster, not
   generated from protos: an upcaster's rules are code, and no option
   declares them. Its checks and the routing it drives:
   [upcasting.md](upcasting.md) §8.
 
-A StateDescriptor is a component's state message, as the business-blind
+A StateDescriptor is an aggregate's state message, as the business-blind
 coordinator needs it: its type, which the snapshot rule checks
 ([snapshots.md](snapshots.md) §3). Nothing of its schema. It is the
-message an aggregate's, a projector's or a reactor's declaration names
-as its state (`Keeps`; decision 14.181 for a reactor's), and is absent for one that names none,
+message the aggregate's declaration names
+as its state (`Keeps`), and is absent for one that names none,
 which is never snapshotted (decision 14.170;
 [component-options.md](component-options.md) §3).
 
@@ -164,8 +160,8 @@ other version.
 
 An answer whose rules_version or state type is not the registered one is
 the coordinator's to refuse (`ANGZARR_REASON_RULES_VERSION_MISMATCH`,
-`ANGZARR_REASON_STATE_TYPE_MISMATCH`). The state type is checked only for a
-component that registered one; an answer's state from one that registered
+`ANGZARR_REASON_STATE_TYPE_MISMATCH`). The state type is checked only for an
+aggregate that registered one; an answer's state from one that registered
 none is not checked, and is neither written nor cached (decision 14.170).
 
 The coordinator checks EVERY answer against the registered descriptor's
@@ -181,8 +177,7 @@ off. The checks:
   - an output an event handler's or an ingester's sends does not list,
     or an ingester's output that is not a fact:
     ANGZARR_REASON_UNDECLARED_OUTPUT (component, output_type);
-  - a message to publish from a projector that declares an entry: the same;
-  - a reactor's verdict unset, or DELIVER with outputs or a state:
+  - a reactor's verdict unset, or DELIVER with outputs:
     ANGZARR_REASON_REACTOR_VERDICT_INVALID (component, verdict).
 ```
 

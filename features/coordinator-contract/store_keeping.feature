@@ -1,6 +1,6 @@
 Feature: What the store keeps, and what a reader sees of it
   The store holds the events, the only copy of what happened, and apart from
-  them what each handler has done and kept. What fails when it cannot be used:
+  them how far each handler has got. What fails when it cannot be used:
   store_failure.feature. What a delete removes: processed_state.feature.
 
   @STORE-KEEP-001
@@ -37,7 +37,7 @@ Feature: What the store keeps, and what a reader sees of it
       | SQLite | an operator deletes order "order-2"                                        |
 
   @STORE-KEEP-002
-  Rule: A step's events, position, entry and dead letters are saved in one write: all of them, or none; a due snapshot is saved with them, or left out and logged
+  Rule: A step's events, position and dead letters are saved in one write: all of them, or none; a due snapshot is saved with them, or left out and logged
 
     A half-saved step would lose a message or do something twice, and nobody
     could tell which. A step is the handling of one command or fact, or of
@@ -58,17 +58,12 @@ Feature: What the store keeps, and what a reader sees of it
       | SQLite | business logic accepted a client's AddItem command for order "order-1" with two events, a snapshot being due with them | order "order-1" holds neither event, and its snapshot is the one from before | when the client sends the command again, order "order-1" holds both events and the new snapshot                                                                                              |
       | SQLite | the projector "OrderSummary" failed for good on the event at sequence 3 of order "order-1"                             | no dead letter of "OrderSummary" is listed                                   | when the order records its next event, "OrderSummary" is handed the event at sequence 3 again, and when it fails again there is one dead letter, and its position is still before that event |
 
-    @parked
-    Examples:
-      | store  | step                                                                                                                         | nothing                          | again                                                                                                                                                                                           |
-      | SQLite | the reactor "ShipmentBooker" answered the event at sequence 3 of order "order-1" with a new entry and a ReserveStock command | the entry is the one from before | when the order records its next event, "ShipmentBooker" is handed the event at sequence 3 again, and once that is saved the entry is the new one, and the command's target has recorded it once |
-
   @STORE-KEEP-003
-  Rule: A write is refused, and saves nothing, if since they were read the stream it adds to has grown, the stream it answers was deleted, or the handler's position or entry has changed or gone, whichever process did it
+  Rule: A write is refused, and saves nothing, if since they were read the stream it adds to has grown, the stream it answers was deleted, or the handler's position has changed or gone, whichever process did it
 
     Nothing is locked while business logic decides, so whoever decided on an
     old view must not write over what it did not see. What is done next is
-    AGG-SEQ-002's, HANDLER-ENTRY-001's and HANDLER-DELETE-001's.
+    AGG-SEQ-002's, BUS-ORDER-002's and HANDLER-DELETE-001's.
 
   @C-1803
   Scenario Outline: An answer to what another process has changed meanwhile is not saved
@@ -78,16 +73,10 @@ Feature: What the store keeps, and what a reader sees of it
     And <next>
 
     Examples:
-      | store  | handling                                                                                                            | changes                                               | next                                                                                                                     |
-      | SQLite | business logic is deciding an AddItem command on the 3 events of order "order-1"                                    | records a fourth event on order "order-1"             | the command is decided again, on all 4 events                                                                            |
-      | SQLite | the projector "OrderSummary" is handling the event at sequence 3 of order "order-1"                                 | saves that "OrderSummary" has handled that event      | the entry of "OrderSummary" for order "order-1" counts that event once                                                   |
-      | SQLite | the policy "OrderToInventory" is handling the first event it was ever handed of order "order-1"                     | deletes order "order-1"                               | "OrderToInventory" is handed the delete of order "order-1"                                                               |
-      | SQLite | the projector "OrderSummary" is handling the event at sequence 3 of order "order-1", given its entry for that order | removes that entry, and leaves the position as it was | "OrderSummary" is handed the events at sequences 0 to 2 again, the first with no entry, and then the event at sequence 3 |
-
-    @parked
-    Examples:
-      | store  | handling                                                                                                            | changes                                                | next                                                                    |
-      | SQLite | the reactor "ShipmentBooker" is handling the event at sequence 3 of order "order-1", given its entry for that order | replaces that entry, and leaves the position as it was | "ShipmentBooker" is handed the event again, with the entry as it now is |
+      | store  | handling                                                                                        | changes                                          | next                                                             |
+      | SQLite | business logic is deciding an AddItem command on the 3 events of order "order-1"                | records a fourth event on order "order-1"        | the command is decided again, on all 4 events                    |
+      | SQLite | the projector "OrderSummary" is handling the event at sequence 3 of order "order-1"             | saves that "OrderSummary" has handled that event | "OrderSummary" is handed the event at sequence 4 as the next one |
+      | SQLite | the policy "OrderToInventory" is handling the first event it was ever handed of order "order-1" | deletes order "order-1"                          | "OrderToInventory" is handed the delete of order "order-1"       |
 
   @STORE-KEEP-004
   Rule: A handler's records are kept as they are given, and never checked against the events it was given, which may be in another store

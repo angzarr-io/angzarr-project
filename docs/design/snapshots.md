@@ -1,16 +1,14 @@
 # Snapshots: where they come from and when one is offered
 
-**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; snapshotted only when its state is declared, decision 14.170; a reactor's kept state, a Snapshot per source stream stored apart, decision 14.181; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
+**Status:** normative (decisions 14.40, 14.66; as amended by decision 14.104, reversing 14.88's refusal; snapshotted only when its state is declared, decision 14.170; a snapshot in the step's one write, decision 14.183). Moved from `proto/io/angzarr/v1/types.proto`'s comments (decision 14.109). Covers what a snapshot is for, how the coordinator writes and offers one, and the validity checks (state type and rules version) that decide whether it may be used. The message is `types.proto`'s `aggregate_snapshot` region (`Snapshot`); the registration it is checked against is `ComponentDescriptor` ([component-descriptors.md](component-descriptors.md)), and rules_version on events is [identity-and-streams.md](identity-and-streams.md) §5.4.
 
 ## 1. A framework optimisation
 
-A Snapshot is the state of an aggregate's stream at a given sequence number. A reactor's kept state for one source stream is
-the same message, stored apart (§6; decision 14.181). A projector's state is never
-snapshotted here: a projector owns its own. State must be a protobuf
+A Snapshot is the state of an aggregate's stream at a given sequence number. Only aggregates have one: a projector keeps its read
+model itself ([projectors.md](projectors.md) §4). State must be a protobuf
 Message to serialize into Any.
 
-Only a component that declares its state is snapshotted: an aggregate's
-or a reactor's declaration names its state message (`Keeps`,
+Only an aggregate that declares its state is snapshotted: its declaration names its state message (`Keeps`,
 [component-options.md](component-options.md) §3; decision 14.170), which
 is the type it is snapshotted as. One that declares none is never
 snapshotted: its descriptor carries no StateDescriptor, its answers carry
@@ -18,14 +16,13 @@ no state, nothing is written, offered or held in a runtime's state cache
 for its streams, and every load folds its stream from the first event.
 
 An aggregate's snapshots are a framework
-optimisation, never business data (a reactor's kept state is the one
-copy of it, §6). One is kept, the newest (STORE-KEEP-005); how often one is
+optimisation, never business data. One is kept, the newest (STORE-KEEP-005); how often one is
 taken is configured per aggregate. Business milestones are
 domain events, never retained snapshots.
 
 ## 2. Where snapshots come from
 
-For a component that declares its state (§1), the client library returns
+For an aggregate that declares its state (§1), the client library returns
 the post-command state on EVERY answer
 (io.angzarr.component.v1.Accepted.state); business code never decides when. For
 one that declares none it returns no state, and the coordinator writes no
@@ -110,53 +107,3 @@ its sequence (the last event folded into `state`) has
 EventMeta.recorded_at <= T, i.e. iff the snapshot lies within the prefix
 recorded by T ([queries-and-subscriptions.md](queries-and-subscriptions.md)
 §3).
-
-A query never answers a reactor's kept state (§6): a query of a stream
-offers that stream's own snapshot, the one its aggregate wrote.
-
-## 6. A reactor's kept state
-
-A reactor that declares a state (`Keeps`;
-[reactors.md](reactors.md) §6) keeps one state per source stream, and
-the coordinator stores it as a Snapshot, apart from the snapshots of aggregates (decision 14.181):
-
-- **The message.** A Snapshot: `state` what the reactor's last answer on
-  the stream returned (ReactorResponse.state, or VerdictResponse.state
-  where a SKIP returned one), `sequence` the last event
-  of the stream the reactor handled, `rules_version` that answer's,
-  stamped by the coordinator.
-- **Where it is stored.** Apart from the snapshots of §2, sharing the code
-  that encodes, writes and reads them, not their storage: one per reactor and
-  source stream, as its position is. So a reactor's state on an aggregate's
-  stream never displaces that aggregate's snapshot of it, nor another
-  reactor's state. The store contract is only that the position and the state commit atomically; where the state is kept, and
-  how that is achieved, is each storage engine's. SQLite keeps it in a table
-  of its own in the database file that holds the reactor's position, because a
-  transaction across attached files is not crash-atomic in WAL mode.
-- **When it is written.** On every answer of React and HandleRefusal, and of a
-  SKIP verdict that returns a state (decision 14.190), in the step's one write
-  with the reactor's position ([event-receivers.md](event-receivers.md) §2,
-  step 7): the storage policy does not apply, since no fold rebuilds the state
-  and a state written apart from its position would disagree with it after a
-  crash. A state the store refuses for its size is the reactor's bug, fatal
-  and not retried (decision 14.189): the step fails, as any
-  failure does. The newest is kept; nothing older is.
-- **What it replaces.** Only the version the step was handed: the store
-  keeps a counter beside each reactor's state, on no message, and refuses
-  the whole write if the state has been replaced since; the step is then
-  done again on the new one ([reactors.md](reactors.md) §6; decision
-  14.190).
-- **When it is offered.** With each call on the stream
-  (ReactorTrigger.state, ReactorRefusal.state), upcast as stored, whatever
-  rules version wrote it: check 2 of §3 does not apply, since it discards
-  state so that it is refolded, and there are no pages to refold this
-  from. One whose type, upcast, is not the registered one
-  (`ReactorDescriptor.state`), or that does not decode, is the reactor's
-  failure (ANGZARR_REASON_REACTOR_STATE_UNREADABLE), never handed as no
-  state ([reactors.md](reactors.md) §6; decision 14.181).
-- **The state cache** may hold it, per reactor and source stream, in
-  snapshot form ([pipeline.md](pipeline.md) §4).
-- **A purge takes it, and so does a reset.** Either deletes the kept state and
-  the counter beside it, so nothing is left behind
-  ([bus-interface.md](bus-interface.md) §7; decision 14.201). Its one accepted
-  cost, a rare overwrite, is [reactors.md](reactors.md) §6's.

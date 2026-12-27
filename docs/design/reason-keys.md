@@ -1,6 +1,6 @@
 # Reason keys: the framework's failure vocabulary
 
-**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164, 14.165, 14.170, 14.181, 14.184). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
+**Status:** normative (decisions 14.37, 14.42, 14.44, 14.46, 14.48, 14.49, 14.51, 14.56, 14.60, 14.62, 14.64, 14.65, 14.69, 14.71, 14.80; as amended by decisions 14.84, 14.85, 14.88, 14.91, 14.92, 14.94, 14.95 and 14.100 to 14.107, 14.116, 14.160, 14.162, 14.164, 14.165, 14.170, 14.184). Moved from the comments of `proto/io/angzarr/v1/reasons.proto`, `proto/io/angzarr/transport/embedded/v1/reasons.proto` and `proto/io/angzarr/transport/distributed/v1/reasons.proto` (decision 14.109). The enums are those files' AngzarrReason, EmbeddedReason and DistributedReason; the option is `reasons.proto`'s ReasonOptions (the reason region); the English is each file's `reasons.en-US.ftl`.
 
 Every key angzarr answers, once: how keys are named, what travels on the
 wire, what a key declares, and, per key, when it is raised, its class and
@@ -432,8 +432,8 @@ lists with no aggregate to upcast is refused this key too
 
 ### 10.17 `ANGZARR_REASON_STATE_TYPE_MISMATCH`
 
-A handler's answer whose state (`state_type`, the name its type URL ends
-in) is not the type the component registered (`registered`, its
+An aggregate's answer whose state (`state_type`, the name its type URL ends
+in) is not the type it registered (`registered`, its
 StateDescriptor.type_name): its snapshots would never be offered back to
 it. Bug, fatal (decision 14.37): refused, nothing persisted; a caller of
 Handle or HandleSync is answered it, any other delivery dead-lettered with
@@ -475,7 +475,7 @@ A command's handler answered refused with a refusal (`refusal_type`) that the co
 
 ### 10.22 `ANGZARR_REASON_UNDECLARED_OUTPUT`
 
-An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), a delete (`io.angzarr.v1.DeleteStreamRequest`) included, or a projector that declares an entry answered a message to publish: a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
+An event handler (`component`, a policy or a reactor) answered an output whose type (`output_type`) it does not list in its sends (decision 14.126), a delete (`io.angzarr.v1.DeleteStreamRequest`) included: a bug. INTERNAL, fatal: nothing is sent, nothing of the answer is recorded, and the events it was handed are dead-lettered.
 
 ### 10.24 `ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH`
 
@@ -890,8 +890,7 @@ backwards. FAILED_PRECONDITION. The coordinator reads the position again.
 ### 10.77 `ANGZARR_REASON_REACTOR_VERDICT_INVALID`
 
 A reactor (`component`) answered ReactorService.Verdict with its verdict
-unset (REACTOR_VERDICT_UNSPECIFIED), or with a DELIVER beside an output or a
-state, which only a SKIP brings (`verdict`, the value
+unset (REACTOR_VERDICT_UNSPECIFIED), or with a DELIVER beside an output, which only a SKIP brings (`verdict`, the value
 it answered, as text; [reactors.md](reactors.md) §3).
 INTERNAL: the reactor's bug. Nothing is guessed: no effect is run,
 and the trigger is dead-lettered and follows the reactor's failure
@@ -939,40 +938,13 @@ its coordinator logs it under this key, and nothing waits and nothing is
 dead-lettered (C-1349). A stream that is already deleted is answered as deleted
 in every build.
 
-### 10.81 `ANGZARR_REASON_REACTOR_STATE_UNSET`
-
-A reactor or a projector (`component`) that declares what it keeps
-(`registered`, its StateDescriptor.type_name) answered React, HandleRefusal or
-Project for an event of `stream` with its state unset
-([reactors.md](reactors.md) §6; [projectors.md](projectors.md) §1; decision
-14.181). INTERNAL, fatal: the component's bug. The whole answer is refused:
-nothing is sent or stored, the state it was handed stands, and the trigger is
-dead-lettered. An empty state
-message is not unset: it is how a reactor clears its state. Not
-ANGZARR_REASON_STATE_TYPE_MISMATCH (§10.17), because there is no state whose
-type could differ. C-1410.
-
-### 10.82 `ANGZARR_REASON_REACTOR_STATE_UNREADABLE`
-
-The kept state stored for a reactor (`component`) on `stream` cannot be handed
-to it: upcast as stored, its type (`state_type`, the name its type URL ends
-in) is not the one the reactor declares (`registered`), found by its
-coordinator, or it does not decode as it, found by its router (`ext_err_txt`,
-the protobuf library's text; empty when the type is what differs)
-([reactors.md](reactors.md) §6; decision 14.181). INTERNAL, fatal: the
-reactor's failure, since it must read what its older releases wrote or ship an
-upcaster for it. No effect is run, and the trigger is dead-lettered. Not ANGZARR_REASON_PAYLOAD_UNDECODABLE
-(§8.5), which names an input that does not decode: here the trigger is sound,
-and the kept state is what fails. C-1439.
-
 ### 10.84 `ANGZARR_REASON_WRITE_TOO_LARGE`
 
 A step's write to `stream` that is larger than the store takes, made of what a
 component (`component`) answered; `cause` is the store's own code
 ([health.md](health.md) §5; decision 14.189). INTERNAL, bug, fatal: the same
 write is refused every time, so it is never retried and nothing of it lands.
-An event handler's leaves a dead letter at once, carrying this key;
-an aggregate's is answered to its caller; a message an event handler sent leaves
+An aggregate's is answered to its caller; a message an event handler sent leaves
 its sender's dead letter at once, as after any bug of the destination's
 ([command-handling.md](command-handling.md) §3; decision 14.207). Not
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR, because the component answered: what

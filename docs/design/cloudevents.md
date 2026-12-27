@@ -7,8 +7,7 @@ by answering them in `ProjectResponse.publish`, each as a message of its own.
 
 ## 1. The exact type match
 
-A projector's messages for the outside stand in `publish`, apart from its entry,
-and the coordinator hands each to the publisher that the platform supplies. One
+A projector's messages for the outside stand in `publish`, and the coordinator hands each to the publisher that the platform supplies. One
 is read as a CloudEvent only when its type_url names exactly
 the message io.cloudevents.v1.CloudEvent: its
 full name after the last "/", as every type URL is read

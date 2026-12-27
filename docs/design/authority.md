@@ -1,7 +1,7 @@
 # Authority: what is in control of what
 
-**Status:** normative (decisions 14.179, 14.180, 14.181, 14.183, 14.184,
-14.193, 14.194, 14.201 and 14.220). An index of the spec's rules, by concern,
+**Status:** normative (decisions 14.179, 14.180, 14.183, 14.184,
+14.193, 14.194 and 14.220). An index of the spec's rules, by concern,
 naming who decides each; every line cites the section that holds the rule, and
 none is stated here alone.
 
@@ -30,8 +30,8 @@ Only what is business:
 | An aggregate | to end its own stream, by deciding `StreamEnded` as its answer's last event | identity-and-streams.md §9.2 |
 | An event handler (a policy, a reactor) | its outputs: each one's payload and its destination root, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; reactors.md §4 |
 | An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
-| A projector | its read model: what it folds and writes | projectors.md §1 and §3 |
-| A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its kept state's next value, which it returns with each answer | reactors.md §3; reactors.md §6 (its kept state and private caches) |
+| A projector | its read model: what it folds and writes | projectors.md §4 |
+| A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its private caches | reactors.md §3 and §6 |
 
 A projector and a reactor own their OUTSIDE effects, the read model and
 the outside I/O. The coordinator still owns their positions, their
@@ -72,7 +72,7 @@ destination, and nothing checks how many aggregates its sends name
 | Concern | Who decides | Where |
 |---|---|---|
 | Events | the coordinator appends an answer's events, wrapped as pages, at the head it loaded | pipeline.md §4; handler-contract.md §7 |
-| Snapshots | the coordinator, by the storage policy configured per aggregate, one that is due committing in the step's one write, or left out and logged if it fails; business code never decides whether or when. The declaration's `state` opts a component in. A reactor's kept state is written on every answer, with its position | snapshots.md §1, §2 and §6; handler-contract.md §7 |
+| Snapshots | the coordinator, by the storage policy configured per aggregate, one that is due committing in the step's one write, or left out and logged if it fails; business code never decides whether or when. The declaration's `state` opts an aggregate in | snapshots.md §1 and §2; handler-contract.md §7 |
 | State cache | the coordinator, bounded by its host's byte budget | pipeline.md §4 |
 | Positions | the coordinator's position store, written once a handler's outputs are taken, or after a projector's answer | event-receivers.md §1 |
 

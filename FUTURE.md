@@ -275,8 +275,8 @@ To solve first:
 
 - **Reactors act for real.** An imagined swap would rebook real passengers. The author of a reactor, or of
   a projector that publishes, must have to say what it does in an edition.
-- **Reading a stream that was not touched** must give it as of the split time, in queries, in entries that
-  angzarr keeps, and in a projector's own storage.
+- **Reading a stream that was not touched** must give it as of the split time, in queries and in a
+  projector's own storage.
 
 Settled by: an application that needs it, and the swap written as one scenario over several stores.
 

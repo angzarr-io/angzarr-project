@@ -254,8 +254,7 @@ A failure of the policy's own is found before the write, the position still at
 the trigger. It is dead-lettered and alerted, and the event is unhandled.
 
 **A refusal callback that fails** (decision 14.204) fails the event's step,
-none of which is written: its other messages and a reactor's state are as
-unfinished as the refusal.
+none of which is written: its other messages are as unfinished as the refusal.
 So the dead letter is a dead letter of the EVENT, `rejected_events` with the trigger's
 book, its reason the callback's failure, exactly as if React had failed. When
 the event is handed again the whole step runs: React, its messages under

@@ -85,8 +85,8 @@ Feature: The generated component descriptor
     # The kind is a oneof (decision 14.78): nothing can be set on a kind
     # that may not have it. A projector names at least one event (C-0855),
     # here "order.OrderPlaced", which the order aggregate emits, so its
-    # input_aggregates is "order". A state is carried only when declared
-    # (decision 14.170; C-0535, C-1261).
+    # input_aggregates is "order". Only an aggregate's has a state, and
+    # carries it only when declared (decision 14.170; C-0535, C-1261).
     Given <kind> component "<name>" <names>
     When the component's descriptor is generated
     Then the descriptor's <arm> arm is set, carrying <carries>
@@ -97,11 +97,6 @@ Feature: The generated component descriptor
       | an aggregate      | order                |                                                | aggregate       | aggregate name                      |
       | a projector       | projector-order-view | that follows "order.OrderPlaced" | projector       | input_aggregates "order", and nothing else |
       | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent and its sends listing "order.RecordBooking" | reactor | input_aggregates "order", sends "order.RecordBooking" and idempotent, and nothing else |
-
-    @parked
-    Examples:
-      | kind              | name                 | names                                          | arm             | carries                          |
-      | a reactor         | shipment-booker      | that follows "order.OrderPlaced", declared idempotent, its sends listing "order.RecordBooking" and its state "shipping.BookingState" | reactor | input_aggregates "order", sends "order.RecordBooking", idempotent, and state type_name "shipping.BookingState" |
 
   @descriptor
   @C-1035

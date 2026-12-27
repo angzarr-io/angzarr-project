@@ -37,7 +37,7 @@ everywhere:
 | `<event bus>` | what brings events to handlers | the in-process bus; NATS |
 | `<command path>` | how a message reaches the component it is for | in process; gRPC; NATS |
 | `<command bus>` | a `<command path>` that is a bus, in scenarios about nothing else | NATS |
-| `<store>` | where streams, positions and entries are kept | SQLite; a database server |
+| `<store>` | where streams, positions and dead letters are kept | SQLite; a database server |
 | `<logic runs>` | where business logic runs | in the application's own process; in a child process, which the application launched; across a network, over a connection that the platform hands in |
 | `<upcaster runs>` | where an upcaster runs | as `<logic runs>` |
 | `<handler runs>` | where a handler and its coordinator run | beside the store; in another process, with a store of its own |

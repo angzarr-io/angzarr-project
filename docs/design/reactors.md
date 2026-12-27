@@ -1,13 +1,13 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its kept state, declared, handed and returned with each call and stored as a snapshot beside its position, decision 14.181; its outputs to its trigger's own stream, decision 14.184; a SKIP's state, the check before a state is replaced, and one live copy the host's to ensure, decision 14.190; a delete erasing its kept state, decision 14.191; its answer to an event of a stream deleted meanwhile still sent, decision 14.221; its kept state not built yet, decision 14.222. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its outputs to its trigger's own stream, decision 14.184; one live copy the host's to ensure, decision 14.190; its answer to an event of a stream deleted meanwhile still sent, decision 14.221. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
 little business logic as it can and is as near a translator as it can
 be, but for one thing: it interacts with outside systems and their side
-effects, so it is impure, by intent. The rules are HANDLER-ACT-001, HANDLER-ENTRY-001 and HANDLER-ENTRY-002
-(`reactor_delivery.feature`). An entry is what they call its kept state.
+effects, so it is impure, by intent. The rule is HANDLER-ACT-001
+(`reactor_delivery.feature`).
 Everything below follows from that split: the effect is the reactor's, every decision on what it found is
 an aggregate's.
 
@@ -59,13 +59,9 @@ handler's ([component-options.md](component-options.md) §4). It declares:
               coordinator stamps each output's aggregate from its type's
               declaration (§4)
   idempotent  every effect it runs tolerates running again (§3)
-  Keeps       its kept state message, if it keeps one: handed with each
-              call and returned with each answer, one per source stream
-              (§6; decision 14.181)
 ```
 
-Its descriptor (ReactorDescriptor) carries all three, the state as a
-StateDescriptor, with its input_aggregates
+Its descriptor (ReactorDescriptor) carries both, with its input_aggregates
 ([component-descriptors.md](component-descriptors.md) §3).
 
 ## 2. Delivery
@@ -77,23 +73,20 @@ takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
 (event-receivers.md §6.3) differs from a policy's in two things:
 
 - **One effect per call.** As every event handler, a reactor is handed one
-  event, the TRIGGER below, as a `ReactorTrigger`: the event whole and its key. A reactor that declares a
-  state is handed its state for the stream with it (§6).
+  event, the TRIGGER below, as a `ReactorTrigger`: the event whole and its key.
 - **A verdict before every effect** (§3).
 
 Delivery is at least once. The coordinator writes nothing before the effect:
 no "started" mark, no claim. The bus takes the outputs after the effect, and
-then comes the step's one write (event-receivers.md §2, step 7): the position
-past the trigger and the kept state. A delete that the answer asked for was sent
+then comes the step's one write (event-receivers.md §2, step 6): the position
+past the trigger. A delete that the answer asked for was sent
 last of its outputs (§4). A crash between the effect and that write
 hands the trigger again, and the verdict
-is asked again. A reactor's kept state is in that write too (§6), so the
-redelivery is handed the state as it was before the trigger. What the interrupted step delivered is answered DUPLICATE when the verdict or
+is asked again. What the interrupted step delivered is answered DUPLICATE when the verdict or
 the effect answers it again; answers that differ the second time are §4's.
 
 So a reactor that finds its effect done must answer everything the effect owed,
-every message not yet delivered among them: what it leaves out, outputs and
-state, is lost and nothing reports it. A message its destination has not taken is
+every message not yet delivered among them: what it leaves out is lost and nothing reports it. A message its destination has not taken is
 sent again a few times without asking the reactor, for a verdict or an effect
 (BUS-ORDER-002, C-1166). After a dead letter the event comes back whole, its
 verdict first, and it is the SKIP that must bring the message (C-1709).
@@ -128,8 +121,7 @@ answers one of two values:
   DELIVER   run the effect: React (or HandleRefusal) is called with the
             trigger, and its outputs sent
   SKIP      the effect is already applied: it is not run; the event is
-            handled, the outputs VerdictResponse carries are sent with their usual keys (§4), and the state it
-            carries, if any, replaces the kept one (§6)
+            handled, the outputs VerdictResponse carries are sent with their usual keys (§4)
 ```
 
 The verdict is no business decision: it says whether the effect is
@@ -153,18 +145,7 @@ the outside system), SKIP for at most once. Nothing is guessed silently:
   bug: INTERNAL
   ANGZARR_REASON_REACTOR_VERDICT_INVALID, no effect run, the trigger
   dead-lettered.
-- A state returned with a DELIVER is the same bug: a state is what
-  a SKIP found, and React returns its own.
 - SKIP's outputs are checked, addressed and stamped as React's (§4).
-
-**A SKIP may return state** (`VerdictResponse.state`; decision 14.190).
-Reactors deal with nondeterministic external systems: what a verdict finds
-outside may be an error, or a change someone else made, that the reactor must
-remember although it runs no effect (a booking moved to another carrier, a
-charge already refunded). So a verdict that SKIPs may return the reactor's new
-kept state beside its outputs. It is optional, unlike React's: left unset, the
-kept state stays as it is, so a reactor that sends directly sets it wherever
-the applied effect would have changed it, its write not having landed (§2).
 
 **The verdict is one step, whoever answers it.** The delivery path has
 one verdict step and one path after it. Which answers the step is the
@@ -230,14 +211,13 @@ the types it reports to the same stream.
 **A delete is no exception** (HANDLER-DELETE-002). It is sent last, as a
 policy's ([policies.md](policies.md) §1). A reactor may have the stream that
 triggered it deleted. The delete ([bus-interface.md](bus-interface.md) §7) is
-then a trigger of the reactor's as any (§2), but handed with no kept state,
-which is gone, and a state returned for it is not kept. The reactor's request
+then a trigger of the reactor's as any (§2). The reactor's request
 comes after the rest of its answer, so a report sent beside it is not lost.
 Any other output to the stream arriving later is refused, and a second delete
 writes nothing. If the stream is deleted while the reactor is at work on an
 event of it, the rest of the answer is still sent, and the delete that the
 answer asked for is held back (C-1464; decision 14.221). The cost, accepted: a faulty reactor can destroy the stream
-that woke it, with its own kept state there.
+that woke it.
 
 A fact it sends is always accepted; a command may be refused (§5). Use a
 fact where the destination must record what the effect found, a command
@@ -257,111 +237,26 @@ for React. The refusal is the aggregate's decision; the reactor's part is what
 follows it outside (a refund for a refused booking, say), which is why the
 callback may do I/O and is verdicted. It answers HandleRefusalResponse, a
 policy's and a reactor's one answer: a compensation, one fact for the trigger's
-stream or none, and, for a reactor that declares one, its state (§6). A SKIP
+stream or none. A SKIP
 verdict on a refusal brings no more than that. Once the compensation is
 recorded, the command is not sent again ([policies.md](policies.md) §5); an act
 outside whose compensation was not recorded does not stop that, so the
 callback's verdict must be able to find the act. The refusal is handled in the step that
-sent the command, handed the state that step has so far, and one write saves
+sent the command, and one write saves
 the lot, so a callback that fails there fails the event's step and its dead letter
 is the event's ([policies.md](policies.md) §5; decision 14.204). A reactor none of whose
 commands can be refused has no refusal callback.
 
-## 6. Kept state, and private caches
+## 6. What a reactor remembers
 
-**Not built yet** (decision 14.222): until it is, a reactor that names a kept
-state is refused. What follows holds from then on.
+angzarr keeps a reactor's positions, dead letters and suspensions, and no state
+for it. A reactor that has to remember something reports it as a fact, so that it is
+recorded with the aggregate.
 
-**Kept state is declared** (decision 14.181). A reactor that keeps state
-between calls names its state message in its declaration
-(`Keeps`, as an aggregate's;
-[component-options.md](component-options.md) §3), and its descriptor
-carries it (`ReactorDescriptor.state`). One that names none keeps no
-state of angzarr's.
-
-- **State in, state out.** Every call hands the reactor its current state for
-  the trigger's stream with the trigger: React's `ReactorTrigger.state`;
-  HandleRefusal's `ReactorRefusal.state`, the state for the stream of the
-  refusal's trigger (`RefusedCommand.trigger`); and the verdict's, which is
-  handed the trigger or the refusal exactly as the effect would be (§3), so a
-  redelivery's SKIP or DELIVER may be judged from recorded state. React and
-  HandleRefusal return its new state with their outputs
-  (`ReactorResponse.state`, `HandleRefusalResponse.state`), filled by the
-  client library on every answer, as an aggregate's state is. There is no fold
-  step and no event stream of its own: the state is what the last answer
-  returned. Before its first answer on a stream it is handed none, and starts
-  from its state message's default.
-- **One state per source stream**, keyed by the reactor's name and the
-  trigger's Cover, beside its position on that stream.
-  Concurrency across streams is unchanged: two streams' states
-  are two keys, and one stream's state is never handed for another's
-  trigger. Within a stream, a refusal is handled in its trigger's
-  stream's turn, never at once with a delivery on that stream: each reads
-  and replaces the same state.
-- **Checked before it is replaced** (decision 14.190). The coordinator keeps a
-  counter with each kept state, raised by every write that replaces it, and a
-  step's write lands only if the state is still the version the step read;
-  otherwise it lands nothing, and the step is done again from the start on the
-  new state, its verdict first. The counter is
-  the store's: it is on no message, and the reactor never sees it. No effect
-  is undone by it (one live copy, below). A write so refused is answered by
-  the store under a code of its own, never as a position that moved.
-- **Always saved** (HANDLER-ENTRY-002; C-1411). It says what the reactor has done
-  outside, and nothing could make it again, so the host has no choice here. Only
-  a projector's entries may be kept in memory.
-- **Written with the position.** The coordinator writes the returned state in
-  the step's one write ([event-receivers.md](event-receivers.md) §2, step 7),
-  with the reactor's position past the trigger; the state that
-  HandleRefusal returned in the step is the one written. So a crash leaves the
-  state and the position as one step left them, and a trigger handed again is
-  handed the last state stored. A SKIP runs no effect, and its write moves
-  the position with the state the verdict returned, or, returning none, with
-  the kept one unchanged (§3).
-- **Stored as a Snapshot, apart from the aggregates' snapshots** ([snapshots.md](snapshots.md) §6): one per (reactor, source
-  stream), its sequence the last event of the stream the reactor handled and
-  its rules version the answer's; where it is kept is the storage engine's,
-  provided it commits with the position. It is
-  held, if at all, in the state cache in snapshot form
-  ([pipeline.md](pipeline.md) §4).
-- **Handed whatever rules version wrote it.** The rules-version check of
-  a snapshot ([snapshots.md](snapshots.md) §3) does not apply: it
-  discards state so that it is refolded, and nothing refolds this. The
-  state is upcast as stored ([upcasting.md](upcasting.md) §3.1). If its
-  type then is not the declared one, or it does not decode, the reactor
-  has failed, INTERNAL ANGZARR_REASON_REACTOR_STATE_UNREADABLE: no effect
-  is run. It is never handed
-  as no state. So a reactor must read the state its older releases wrote,
-  or ship an upcaster for it.
-- **Its answer's state is checked** as an aggregate's, a SKIP verdict's
-  included: of a type other
-  than the registered one, the reactor's bug
-  `ANGZARR_REASON_STATE_TYPE_MISMATCH`, nothing
-  written. An answer of React or HandleRefusal with its state unset, from
-  a reactor that declares one, is its bug too, INTERNAL
-  ANGZARR_REASON_REACTOR_STATE_UNSET: the whole answer is refused,
-  nothing is sent or stored, and the state it was handed stands. A reactor clears its state by
-  returning an empty state message. The client library fills the state in
-  on every answer, so only a hand-written reactor meets this. A state
-  answered by a reactor that declares none is not checked, and is neither
-  written nor cached (decision 14.170;
-  [component-descriptors.md](component-descriptors.md) §4).
-- **A delete takes it.** A delete erases every reactor's kept state for the
-  stream; one kept in a store its write does not reach is erased when the
-  delete reaches the reactor's coordinator
-  ([bus-interface.md](bus-interface.md) §7).
-- **A reset or a delete removes the state and its counter** (decision 14.201):
-  nothing is left behind, and the count starts again. The cost, accepted: a
-  writer that read the state before the reset or the delete and writes long
-  after it can find the new count equal to the one it read, by chance, and
-  overwrite in silence; after a delete that can put back state made from erased
-  events. It takes a step slow enough to outlive both the reset and as many
-  new writes as the state had. Everywhere else a stale write is refused.
-
-**One live copy is the host's to ensure** (decision 14.190). The check on
-the state protects the state, NOT the outside effect. Two live copies of
+**One live copy is the host's to ensure** (decision 14.190). Two live copies of
 one reactor, handed the same trigger, both take their verdict and both
-run the effect before either writes; one write is then refused, its state
-and outputs lost to the other's, but both effects have happened. angzarr
+run the effect before either writes; one write is then refused, but both effects
+have happened. angzarr
 cannot take an effect back, and does not know that a second copy lives.
 
 So a reactor that must have ONE live copy (it owns a process, a device, a
@@ -375,12 +270,12 @@ process and the outside system, and can fence both. A reactor whose
 effects tolerate running twice (an idempotency key passed outside, §2)
 needs no such lock.
 
-**Private caches.** Beside its kept state, a reactor may keep private
+**Private caches.** A reactor may keep private
 in-memory state (a cache, a connection's session). It is its own: never
 declared, never snapshotted, never handed to another component, and
 rebuildable. Rebuilding it NEVER re-runs I/O:
 the coordinator hands a reactor only triggers its position has not
-passed (event-receivers.md §4), so a restart, a rebuild of its state or
+passed (event-receivers.md §4), so a restart, a rebuild of its cache or
 a catch-up of another component hands it nothing it has handled. Only a
 new or redelivered trigger runs an effect, and a redelivered one is
 verdicted first.
@@ -393,12 +288,11 @@ status. A message its destination has not taken is a policy's (policies.md §4
 and §5).
 
 **After a dead letter** the event is handed again as any: the verdict is asked first, and on DELIVER the
-effect runs, handed the kept state as it is NOW, never as it was when the
-dead letter was written (C-1463). A reactor declared idempotent runs its effect
+effect runs. A reactor declared idempotent runs its effect
 again.
 
 Aligns with: Spatie's and Cratis Chronicle's reactors (side effects, no
-state of their own; a reactor here keeps state only by declaring it) and
+state of their own) and
 Propulsion's reactor; Temporal's activity for the effect's role. Chronicle's reactors are re-run and must be
 idempotent; Spatie's are never replayed. angzarr hands a reactor only
 what it has not handled, and asks before every effect.

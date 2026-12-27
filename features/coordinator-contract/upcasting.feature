@@ -7,9 +7,7 @@ Feature: Upcasting - readers and handlers only ever see current shapes
   publishing carries only newly appended events, already in the current
   shape, so old shapes reach subscribers through stored history.
   Policies, reactors and projectors reading another component's stream never
-  see an old shape. An old entry that angzarr keeps for a projector or a
-  reactor is brought up to date by that handler's own upcaster:
-  HANDLER-ENTRY-002.
+  see an old shape.
 
   What an aggregate is given: AGG-STATE-001 and AGG-STATE-002.
 

@@ -18,12 +18,12 @@ or passed, the position itself is not. Unset: the receiver has handled nothing
 of the stream, and begins at its start, or at the start time (§1.1). It says
 nothing of a failure: the dead letter does (§5).
 
-The store is the receiver's own: a policy's and a reactor's positions are written in the step's one write (step 7, §2), a
+The store is the receiver's own: a policy's and a reactor's positions are written in the step's one write (step 6, §2), a
 projector's after its answer, in its coordinator's store (decision 14.97). An
 export carries the positions and an import restores them.
 
-**A record is checked against nothing** (decision 14.202). A position and a
-reactor's kept state refer to a stream; the stream may be in another store. So
+**A position is checked against nothing** (decision 14.202). It refers to a
+stream; the stream may be in another store. So
 no store, in any configuration, refuses or changes one because its own events
 disagree: not when it is written, not when the store is opened, and not at an
 import. One that names a stream the store does not hold is kept as it is.
@@ -83,21 +83,18 @@ a replay), in order:
   2. read       the receiver's position on the event's stream.
   3. handled    the event's sequence is below the position: already
                 handled, DROPPED (§4), and answered as handled.
-  4. load       a projector's entry for the stream is missing: it is made
-                again first (projectors.md §4).
-  5. gap        the sequence is above the position: the stream's events
+  4. gap        the sequence is above the position: the stream's events
                 from the position up to it (from the start time, where the
                 stream has no position, §1.1) are read from the store and go
-                through steps 6 and 7 first, in order (decision 14.166). So
+                through steps 5 and 6 first, in order (decision 14.166). So
                 an event the receiver failed on comes first. A deleted stream
                 holds none of them: its delete is handed in their
                 place (bus-interface.md §7).
-  6. step       the kind's step (§6), tried a few times where its failure
+  5. step       the kind's step (§6), tried a few times where its failure
                 may pass. Its last act is giving its outputs to the bus,
                 which takes them or not (policies.md §5): one it does not
                 take leaves the event unhandled.
-  7. write      the step's one write: its position, and as the kind has
-                it a kept state. All of it lands, or none of it.
+  6. write      the step's one write: the receiver's position moves on.
 ```
 
 A dropped event is logged at debug and nothing else: it is no failure, no
@@ -107,9 +104,8 @@ Steps 1 to 3 read the coordinator's own local store, every time: not the event
 store, and never the receiver, which is never
 handed an event to decide whether it has seen it.
 
-The event that arrived is handed as its message brought it. Beside a projector's
-entry that is made again (step 4), the event store is read only for a gap
-(decision 14.221). While a step runs, the stream's later events stay with the bus,
+The event that arrived is handed as its message brought it. The event store is
+read only for a gap (decision 14.221). While a step runs, the stream's later events stay with the bus,
 and whatever carried an event is told that it is done only once it is handled
 ([bus-interface.md](bus-interface.md) §2).
 
@@ -202,7 +198,7 @@ refuses for its size is the component's own failure, fatal
 
 The coordinator never forwards an event its receiver has already handled.
 This is the coordinator's rule, once, for every kind; no receiver
-deduplicates what it is handed, but a projector with storage of its own
+deduplicates what it is handed, but a projector that keeps a read model
 ([projectors.md](projectors.md) §4). How "already handled" is known depends on
 how the delivery came:
 
@@ -268,12 +264,7 @@ HandleRefusal, whose compensation is recorded in the trigger's stream
 ### 6.3 A reactor
 
 The verdict on the event, then on DELIVER ReactorService.React with it and its
-key, or on SKIP the outputs the verdict carried. A reactor that declares a state is
-handed its kept state for the stream with every call, the verdict's included,
-and React returns its new state, as a verdict that SKIPs may, written in the
-step's write with the position, on condition that the state is
-still the version the step was handed ([reactors.md](reactors.md) §6; decision
-14.181). The verdict is one step: the coordinator answers it DELIVER itself
+key, or on SKIP the outputs the verdict carried. The verdict is one step: the coordinator answers it DELIVER itself
 in place of ReactorService.Verdict, for a reactor declared
 idempotent, and calls Verdict for any other. The outputs are checked,
 addressed and stamped as a policy's, and sent before the write that moves the

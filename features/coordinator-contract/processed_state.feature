@@ -66,9 +66,9 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   @C-1811
   Scenario Outline: A delete that a crash cut off has removed nothing
     Given an application whose store is <store>
-    And order "order-1" holds events and a snapshot, and the store holds an entry and a dead letter for it
+    And order "order-1" holds events and a snapshot, and the store holds a dead letter for it
     When the application crashes while the delete of order "order-1" is being saved, and starts again
-    Then the events, the snapshot, the entry and the dead letter are all there
+    Then the events, the snapshot and the dead letter are all there
     And no handler is told of a delete, and order "order-1" takes the next command
 
     Examples:

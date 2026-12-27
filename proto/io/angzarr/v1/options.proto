@@ -12,7 +12,7 @@ option ruby_package = "Angzarr";
 // The options that make a message a component, a command or a fact. What
 // belongs to a declaration is named by the fields of messages nested in it, so
 // protoc checks every name:
-//   a component's marker   Takes, Keeps, Follows, Sends
+//   a component's marker   Takes, Keeps (an aggregate's only), Follows, Sends
 //   a command, a fact      Emits, Refuses
 //   an event               CommutesWith
 // Only the types of their fields mean something. The words, and what the
@@ -45,12 +45,10 @@ message AggregateDecl {
 // the messages that it may send.
 message PolicyDecl {}
 
-// A projector. Its marker's Follows names the events that it is told of, and
-// Keeps its entry, if angzarr keeps it.
+// A projector. Its marker's Follows names the events that it is told of.
 message ProjectorDecl {}
 
-// A reactor (decision 14.173). Its marker has Follows and Sends, as a policy's,
-// and Keeps, as a projector's.
+// A reactor (decision 14.173). Its marker has Follows and Sends, as a policy's.
 message ReactorDecl {
   // Whether every effect it runs tolerates running again (an idempotency
   // key passed to the outside system, say). Set, it implements no verdict

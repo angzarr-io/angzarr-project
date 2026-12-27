@@ -21,8 +21,8 @@ import "io/angzarr/v1/options.proto";
 
 // --- event ---
 
-// Increased folds into the aggregate (count += 1) and into the projector's
-// entry, and triggers the policy.
+// Increased folds into the aggregate (count += 1), is given to the projector,
+// and triggers the policy.
 message Increased {}
 
 // --- commands ---
@@ -96,8 +96,7 @@ message OrderPolicy {
 
 // --- projector ---
 
-// CounterProjector counts each Increased of a "counter" stream in the entry that
-// it keeps for that stream.
+// CounterProjector follows each Increased of a "counter" stream.
 message CounterProjector {
   option (io.angzarr.v1.component) = {
     component_name: "counter-projector"
@@ -106,11 +105,4 @@ message CounterProjector {
   message Follows {
     Increased increased = 1;
   }
-  message Keeps {
-    CounterProjectorState entry = 1;
-  }
-}
-
-message CounterProjectorState {
-  uint32 count = 1;
 }

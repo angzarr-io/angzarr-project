@@ -1,6 +1,6 @@
 # Upcasting
 
-**Status:** normative (decisions 14.39, 14.96, 14.97, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164; §3.1, what a reactor keeps upcast by the same rules). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
+**Status:** normative (decisions 14.39, 14.96, 14.97, 14.155; §5 and §8's readiness, rather than liveness, decision 14.164). The service is `io.angzarr.component.v1.UpcasterService`, its messages beside it (`proto/io/angzarr/component/v1/upcaster.proto`); the sidecar describes its rules through `io.angzarr.component.v1.ComponentService.Describe`, the descriptor's upcaster arm (`io.angzarr.v1.UpcasterDescriptor`, `proto/io/angzarr/v1/types.proto`).
 
 The upcaster's service is the component contract's
 (io.angzarr.component.v1.UpcasterService,
@@ -8,7 +8,7 @@ io/angzarr/component/v1/upcaster.proto, its messages beside it);
 what follows is core's (decision 14.64). 
 
 UpcasterService: transforms old event versions to current versions.
-An upcaster is PART of the component whose streams it upcasts, never a
+An upcaster is PART of the aggregate whose streams it upcasts, never a
 component of its own: it has no coordinator, and its one caller is that
 component's coordinator. Its kind is COMPONENT_KIND_UPCASTER: it describes
 the rules it upcasts by, and its coordinator routes by them (§8; decision
@@ -43,8 +43,7 @@ rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
 stream (policies, projectors, reactors) therefore only ever
-see current event shapes and have no upcasters of their own for them; a
-reactor's or projector's upcasts what it keeps alone (§3.1). Stored events
+see current event shapes and have no upcasters of their own. Stored events
 are never rewritten: upcasting happens on the way out.
 
 ## 3. Commands and facts
@@ -66,23 +65,9 @@ sent and "upcast_type_url" the type URL the sidecar returned (the sent
 one when no rule applies). Commands are never stored, so a command
 upcaster only translates what an out-of-date client sends.
 
-### 3.1 What a handler keeps
-
 A snapshot of an aggregate is never upcast: one made
 under another version is dropped, and the events are read again
 ([snapshots.md](snapshots.md) §4).
-
-What a handler keeps for a stream, a reactor's state
-([reactors.md](reactors.md) §6; decision 14.181) or a projector's entry, is
-upcast, by the handler's own upcaster and through the same registry and
-call as an event, since nothing can refold it. When a described rule takes its
-type (§8), the coordinator sends the state as stored, the `Any`'s bytes
-unchanged, as the request's lone_payload, and takes the answer entry keyed
-no_sequence. It never decodes a state before the upcaster has it: decoding
-into the current type would drop a removed field, whose data the upcast may
-need. So a state type that drops a field an upcast must read is a new type.
-One that, upcast, is not of the declared type, or does not decode, is the
-handler's failure.
 
 ## 4. Prefer, in order
 
@@ -166,8 +151,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
 - **Describe.** The sidecar serves ComponentService beside
   UpcasterService, and answers Describe with a ComponentDescriptor whose
   kind is the upcaster arm (COMPONENT_KIND_UPCASTER), UpcasterDescriptor:
-  the name of the component it belongs to, an aggregate, or a projector or a
-  reactor whose old entries it upcasts; its own build's rules_version; and its
+  the name of the aggregate it belongs to; its own build's rules_version; and its
   rules.
   Each rule (UpcastRule) is a type it takes (from_type) and the one type it
   makes of it (to_type), each by its fully-qualified name (decision 14.101). What serves the upcaster (the
@@ -200,9 +184,8 @@ rpc, coordinator calls it on startup and then routes appropriately").
     or a chain that comes back to a type it has passed:
     `ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT`.
 
-  The component's current types are an aggregate's events, commands and
-  facts, and a projector's or a reactor's entry, as its registered descriptor
-  lists them ([component-descriptors.md](component-descriptors.md) §3).
+  The component's current types are the aggregate's events, commands and
+  facts, as its registered descriptor lists them ([component-descriptors.md](component-descriptors.md) §3).
   A business process that describes itself as an upcaster is refused
   `ANGZARR_REASON_DESCRIPTOR_NO_KIND`: a kind its coordinator does not take
   from a business process.

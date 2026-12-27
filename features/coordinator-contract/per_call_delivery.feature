@@ -11,8 +11,8 @@ Feature: What a handler is told when a stream is deleted or ended
     It has copies of its own to erase, and the events that it missed no
     longer exist. The events of other streams are a record of their own. Until the
     handler's coordinator hears of the delete, the handler may still be given
-    an older event. What angzarr keeps for it in another store than the
-    stream's goes then too.
+    an older event. Its dead letters in another store than the stream's go
+    then too.
 
   @meta_events
   @C-1317
@@ -75,14 +75,14 @@ Feature: What a handler is told when a stream is deleted or ended
       | the policy "OrderFulfillment" | "ReserveStock" and a delete of order "order-2" | saved or sent, and "order-2" is not deleted |
       | the reactor "ShipmentBooker"  | "ReserveStock" and a delete of order "order-2" | saved or sent, and "order-2" is not deleted |
 
-  @meta_events @entry
+  @meta_events
   @C-1466
   Scenario Outline: What angzarr keeps for a handler of a deleted stream is gone at once, though the handler is suspended
-    Given a projector "OrderSummary", running <handler runs>, whose coordinator holds, for order "order-1", an entry and a dead letter, and an entry for order "order-2"
+    Given a projector "OrderSummary", running <handler runs>, whose coordinator holds a dead letter for order "order-1" and one for order "order-2"
     And angzarr has suspended "OrderSummary"
     When order "order-1" is deleted <reached>
-    Then neither of the two for order "order-1" remains, and the entry for order "order-2" is as it was
-    And "OrderSummary" is handed the delete, with no entry, only once it is resumed and an operator asks for it to be caught up
+    Then the dead letter for order "order-1" is gone, and the one for order "order-2" is as it was
+    And "OrderSummary" is handed the delete only once it is resumed and an operator asks for it to be caught up
 
     Examples:
       | handler runs     | reached                     |

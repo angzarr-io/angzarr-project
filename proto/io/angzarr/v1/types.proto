@@ -316,9 +316,7 @@ message RequestCause {
 // docs/design/snapshots.md.
 message Snapshot {
   // Sequence of the last event folded into `state`
-  // (docs/design/snapshots.md §2, and §5 for a TemporalQuery); for a
-  // reactor's kept state, the last event of the source stream it handled
-  // (docs/design/snapshots.md §6; decision 14.181).
+  // (docs/design/snapshots.md §2, and §5 for a TemporalQuery).
   Sequence sequence = 1;
   // The folded state. The name its type URL ends in is the state type
   // recorded with the snapshot (docs/design/snapshots.md §3).
@@ -349,7 +347,7 @@ message EventBook {
 // what the handler decided, and is given once it has decided: what becomes of a
 // message to another stream is not waited for. Never persisted.
 message HandlerResult {
-  string handler = 1; // Its registered name, also where the call named an alias
+  string handler = 1; // Its registered name
   oneof outcome {
     HandlerAnswer answered = 2;
     // It had handled the events before this call; what it answered then is
@@ -362,15 +360,13 @@ message HandlerResult {
 }
 
 // What a handler answered. Empty: it had nothing to do, or it says only that it
-// is done, as a projector with storage of its own does.
+// is done, as a projector does.
 message HandlerAnswer {
-  // A projector's or a reactor's entry, if it keeps one.
-  google.protobuf.Any state = 1;
   // The messages it sent, a delete among them, as it decided them. They have
   // no order among them.
-  repeated SentMessage sent = 2;
+  repeated SentMessage sent = 1;
   // A reactor that found its act done, and did nothing outside.
-  bool already_done = 3;
+  bool already_done = 2;
 }
 
 // One message that a handler sent.
@@ -681,15 +677,12 @@ message PolicyDescriptor {
   repeated string shared_facts = 3;
 }
 
-// A projector's descriptor: its sources, and the entry it keeps.
+// A projector's descriptor: its sources.
 message ProjectorDescriptor {
   // The aggregates whose events it projects: derived by the generator from the
   // events it names (docs/design/component-options.md §4). No wildcard
   // aggregate (decision 14.53); empty is ANGZARR_REASON_NO_INPUT_AGGREGATE.
   repeated string input_aggregates = 1;
-  // Its entry's type, as AggregateDescriptor.state; absent for one that keeps
-  // no entry in angzarr.
-  StateDescriptor state = 2;
 }
 
 // A reactor's descriptor: an event handler that may do I/O (decision
@@ -707,11 +700,8 @@ message ReactorDescriptor {
   // DELIVER in ReactorService.Verdict's place and never calls it
   // (docs/design/reactors.md §3).
   bool idempotent = 3;
-  // Its kept state's type, as AggregateDescriptor.state; absent for one
-  // that keeps none (decision 14.181).
-  StateDescriptor state = 4;
   // As PolicyDescriptor.shared_facts.
-  repeated string shared_facts = 5;
+  repeated string shared_facts = 4;
 }
 
 // An ingester's descriptor: what it records (decision 14.173, on hold;
@@ -722,9 +712,9 @@ message IngesterDescriptor {
   repeated string sends = 1;
 }
 
-// A component's state message, as the business-blind coordinator needs it:
+// An aggregate's state message, as the business-blind coordinator needs it:
 // its type, which the snapshot rule checks. Nothing of its schema. Present
-// only for a component that declares a state (decision 14.170).
+// only for an aggregate that declares a state (decision 14.170).
 message StateDescriptor {
   // The state message's fully-qualified name ("examples.v1.TableState",
   // no type URL prefix; decision 14.101).
@@ -743,8 +733,7 @@ message StateDescriptor {
 // the type its rule produces: docs/design/upcasting.md §8.
 message UpcasterDescriptor {
   // The registered name of the component it belongs to: the aggregate whose
-  // streams, commands and facts it upcasts, or the projector or the reactor
-  // whose old entries. Required; none, or another, is
+  // streams, commands and facts it upcasts. Required; none, or another, is
   // ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT.
   string component = 1;
   // Its rules, one per type it takes. Type identity is a fully-qualified

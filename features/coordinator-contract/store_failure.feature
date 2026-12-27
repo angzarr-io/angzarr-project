@@ -1,7 +1,7 @@
 Feature: When the store fails
   What callers, handlers and an operator are told while a store cannot be
   used, and how the work goes on. What the business logic did wrong, a write
-  too large for the store included, is not the store's failure (C-1456). A
+  too large for the store included, is not the store's failure (C-0965). A
   store that is refused when it is opened: wire_versioning.feature.
 
   @STORE-FAIL-001

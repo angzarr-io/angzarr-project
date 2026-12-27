@@ -97,25 +97,20 @@ Projectors just project—they don't know or care about sync mode. The **caller*
 # Default: async, returns immediately
 send_command(DepositFunds(amount=1000))
 
-# Sync: framework waits for projectors, returns their results
+# Sync: framework waits for projectors, answers once they are done
 client.handle_sync(
     DepositFunds(amount=1000),
     projectors=["projector-wallet-ledger"],  # required, non-empty
 )
 ```
 
-The framework decides whether to return projection results to the caller. The projector code is identical either way.
+The answer says that each projector is done; its read model is then read from the projector's own storage. The projector code is identical either way.
 
 ---
 
 ## Rebuilding Projections
 
-Projections are disposable—in theory. Schema change? Bug fix? Rebuild:
-
-```bash title="illustrative - projection rebuild"
-# Clear and rebuild from event history
-angzarr projection rebuild --projector=projector-hand-history --from=0
-```
+Projections are disposable—in theory. Schema change? Bug fix? Give the corrected projector a new name. Under it, it begins every stream anew: an operator has it caught up beside the old one, and then the application points its readers to it.
 
 The event store is immutable. The projection is derived. You can always reconstruct.
 

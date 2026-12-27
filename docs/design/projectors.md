@@ -1,18 +1,14 @@
-# Projectors: delivery, entries and reading
+# Projectors: delivery, publishing and the read model
 
-**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168, 14.174). The rules are HANDLER-READ-001, HANDLER-READ-002, HANDLER-NAME-001, HANDLER-ENTRY-001 and HANDLER-ENTRY-002 (`projector_delivery.feature`, `reactor_delivery.feature`). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
+**Status:** normative (decisions 14.37, 14.41, 14.68, 14.96, 14.97, 14.105, 14.107, 14.118, 14.163, 14.165, 14.168, 14.174). The rule is HANDLER-READ-001 (`projector_delivery.feature`). The service is `io.angzarr.component.v1.ProjectorService`, its messages (`ProjectRequest`, `ProjectResponse`) beside it, under the component layer's rule ([handler-contract.md](handler-contract.md) §2).
 
 A projector is client logic that projects events to read models, or publishes
 them outside. Client logic does not care about sync: the coordinator decides.
 
 ## 1. What Project is handed
 
-Project is handed one event of one stream, upcast, and the projector's entry for
-that stream if it keeps one (`ProjectRequest.state`; §4). It answers its new
-entry (`ProjectResponse.state`), or what it publishes (`publish`), never both, or
-neither where it keeps a model of its own. One that declares an entry and answers
-none has a bug: INTERNAL `ANGZARR_REASON_REACTOR_STATE_UNSET`, its key shared with
-reactors, and its answer is refused.
+Project is handed one event of one stream, upcast. It answers what the projector
+publishes (`ProjectResponse.publish`), or nothing where it keeps a read model.
 
 ## 2. Per-stream projection: no cross-stream order
 
@@ -22,28 +18,15 @@ Within one stream the events are in sequence order.
 
 ## 3. Publishing
 
-One that publishes ([cloudevents.md](cloudevents.md)) keeps nothing. One that
-keeps an entry and publishes has a bug: its whole answer is refused,
-`ANGZARR_REASON_UNDECLARED_OUTPUT`.
+One that publishes ([cloudevents.md](cloudevents.md)) keeps no read model. A model
+made anew is made of old events, and those outside must not hear them again.
 
-## 4. The read model, and who keeps it
+## 4. The read model
 
-- **An entry**: one for each stream, kept by angzarr, handed over with each
-  event and replaced by the answer. The host chooses whether entries are
-  transient (in memory) or durable (in the store); the logic is the same. A
-  transient one is lost at a restart, or dropped for want of room, and is made
-  again by handing the stream from where it began, in the stream's own turn. The position stays until this
-  passes it. If it fails on the way, nothing of the load is kept. A
-  lookup that asked for it gets the error, with an alert. An event that needed
-  it has failed (BUS-STUCK-002): its dead letter's cause names the event the load
-  failed on. The next event, replay or lookup begins the load again (C-1711). A durable entry that no longer decodes or upcasts
-  to the declared type is made again too.
-- **Storage of its own**, a database say, for a model that lists, searches or
-  joins streams. It may stand in the event store's own database or file, always as
-  tables of its own; an export leaves them out (C-2267). angzarr keeps no entry
-  then, and hands none. The projector
-  saves each event's sequence in the commit that writes its rows, so an event
-  handed again changes nothing.
+The projector keeps it, in tables or files of its own. It may stand in the event
+store's own database or file, always as tables of its own; an export leaves them
+out (C-2267). The projector saves each event's sequence in the commit that writes
+its rows, so an event handed again changes nothing (C-1276).
 
 The coordinator records the position ONLY after the projector's affirmative
 answer (decision 14.97); it alone keeps it. An event whose rows were written
@@ -51,25 +34,16 @@ and whose position was not is handed again.
 
 ## 5. Reading
 
-**A lookup** (`EntryService.LookUp`) names a projector, or an alias, and a
-stream's cover. It is answered which projector answered, and the entry with the
-sequence it reaches; or that there is no such stream, said only after the event
-store was asked; that the stream was deleted; that it is older than the
-projector's start time; or why it cannot be loaded. It is one service, the same
-for every application. A projector with storage of its own answers its own
-readers.
+A projector answers its own readers.
 
-**A caller that waits** is answered what the projector made of its events, as a
-`HandlerResult`: the entry, if the projector keeps one, and else only that it is
-done (BUS-CALL-001).
+**A caller that waits** is answered, as a `HandlerResult`, only that the projector
+is done with its events (BUS-CALL-001).
 
-**An alias** is one saved record: a name, and the projector it stands for. It
-counts for lookups and for callers that wait. A person moves it, with one
-management call (`AliasService.MoveAlias`, which answers what the alias stood for
-before, and makes an alias that is not there yet), having first had the new
-projector caught up and been told how each stream ended
-([readiness-admin.md](readiness-admin.md) §5). Aliases are for projectors only: a handler that
-sends, under a new name, would send everything again under new ids.
+**A corrected projector** gets a new name, and so begins every stream anew
+([event-receivers.md](event-receivers.md) §1). A person has it caught up beside
+the old one, and is told how each stream ended
+([readiness-admin.md](readiness-admin.md) §5). Then the application points its
+readers to it.
 
 ## 6. Failures
 

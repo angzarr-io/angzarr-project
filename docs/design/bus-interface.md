@@ -109,8 +109,7 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   handled one at a time, in order, for projectors and policies alike.
   Subscriptions scale by streams, not by events of one stream; work items that
   should run side by side are streams of their own (§12 says why).
-- **Positions** are always saved, in the coordinator's own store (§3;
-  HANDLER-ENTRY-002).
+- **Positions** are always saved, in the coordinator's own store (§3).
 - **Acknowledgement** is the handler's answer: the bus records the
   position only after it (projectors.md §4: "never mark as done until
   business logic responds with an affirmative").
@@ -508,10 +507,9 @@ and asking them to confirm is their tool's.
 
 - every event of the stream, its snapshots, its state in any cache, and its
   command ids;
-- every handler's part for the stream that is kept in the same store, a
-  reactor's kept state with its counter (decisions 14.181 and 14.201), but not
-  its position and its suspensions, which stay;
 - the dead letters that hold an event of it (STORE-DELETE-001).
+
+Each handler's position and its suspensions stay.
 
 It leaves one `io.angzarr.v1.StreamDeleted`, the stream's only record. That is
 all or nothing: a purge that fails has erased nothing.
@@ -533,7 +531,7 @@ events it had not reached are gone, and their absence is not a gap or a
 miss (§16.4, item 5).
 
 - **How it is found.** By the paths that catch any stream up from the handler's
-  position (event-receivers.md §2, step 5): an arriving event (the purge is
+  position (event-receivers.md §2, step 4): an arriving event (the purge is
   one) and a catch-up an operator asks. A read from a position before it finds the
   StreamDeleted alone.
 - **After a crash.** A deleted stream has no next event to bring its handlers
@@ -541,7 +539,6 @@ miss (§16.4, item 5).
   an operator asks for (BUS-RUN-005; C-1548;
   [readiness-admin.md](readiness-admin.md) §5).
 - **A suspended handler** is handed it at a catch-up after its resume (C-0772).
-  The purge has erased its kept state on the stream all the same.
 - **A handler that had failed on the stream** is handed it like any other: the
   dead letters about its events are erased, and it goes on from the purge event.
 - **The stream's head stays one past its purge event**, so a catch-up compares a
@@ -560,10 +557,10 @@ stream it answers was deleted, and saves nothing; the handler is handed the
 purge event. An effect a reactor already ran outside is not undone; the purge event
 is its occasion to clean up.
 
-**What a handler still keeps when the purge event reaches it** is erased then,
-before it is handed the event: a reactor's kept state, and its dead letters about the stream. That is the whole of
+**A handler's dead letters about the stream** that still stand when the purge event reaches it are erased then,
+before it is handed the event. That is the whole of
 the erasure for a handler with a store of its own (a distributed coordinator's,
-a remote runner's), whose part the purge's write cannot reach. It is done when
+a remote runner's), whose dead letters the purge's write cannot reach. It is done when
 the event reaches its coordinator, suspended or not: a suspension holds the
 handing, never the erasure. Doing it again changes nothing.
 
@@ -571,9 +568,7 @@ handing, never the erasure. Doing it again changes nothing.
 answer to it, a reactor's report). None of it is an
 event of the erased stream's, so the purge erases none of it. A refusal of
 one reaches its sender's refusal callback with the purge event as its
-trigger. A reactor is handed the purge event with no kept state, that
-being erased, and a state it returns for it is not kept: the stream is
-over.
+trigger.
 
 **A message already sent** when the purge lands is its destination's. A
 refusal of it is told to the handler that sent it, as any refusal is (C-2298).
@@ -938,8 +933,7 @@ per check. The checks:
 - a stop ends within its time and writes nothing about what is left; a new bus
   over the same state hands nothing by itself, and hands what was left at its
   stream's next event, or at a catch-up;
-- nothing is written in ordinary work but positions, kept states and dead
-  letters;
+- nothing is written in ordinary work but positions and dead letters;
 - every meta-event on the list (event-receivers.md §2.2) is handed to
   every handler of its stream, a projector and a policy alike, whether or
   not its code names it, then what follows, each position moving past each
@@ -1246,7 +1240,7 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 §2, positions, failures, dead letters, the start time.
 
 - **Whose what.** The runner's process owns the handler: its hub, its
-  positions, its dead letters, and a reactor's kept state, in the runner's own store. It gets
+  positions and its dead letters, in the runner's own store. It gets
   events from the bus as any other component does, and sends its outputs back
   to the source's coordinator, or any other destination's, as facts and
   commands through Record and Handle.

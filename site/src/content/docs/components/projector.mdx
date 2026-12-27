@@ -69,7 +69,9 @@ One class per projector: state lives on the instance, handlers call into instanc
 
 ## Multi-Aggregate Projectors
 
-A projector may follow several aggregates. It receives each stream's events independently, in any order across streams, and keeps one entry for each stream. A model that joins aggregates belongs in the projector's own storage.
+A projector may follow several aggregates. It receives each stream's events independently, in any order across streams.
+
+It keeps its read model itself, in tables or files, saves each event's sequence with its rows so that an event given twice changes nothing, and answers its own readers.
 
 ---
 
@@ -80,13 +82,13 @@ A projector may follow several aggregates. It receives each stream's events inde
 | **Async** (default) | Analytics, search indexing | Fire-and-forget |
 | **Sync** | Read-after-write | Command waits for projector |
 
-Synchronous projections enable CQRS patterns where commands must return updated read models.
+The answer says that the projector is done; the caller then reads the projector's own read model, its write included.
 
 ---
 
 ## Position Tracking
 
-angzarr keeps a projector's position in each stream. When an event of a stream arrives and earlier ones are missing, these are read from the event store first; nothing is caught up at a restart. A lost or unreadable entry is made again from the stream (`docs/design/projectors.md` §4).
+angzarr keeps a projector's position in each stream. When an event of a stream arrives and earlier ones are missing, these are read from the event store first; nothing is caught up at a restart. See `docs/design/projectors.md` §4.
 
 ---
 

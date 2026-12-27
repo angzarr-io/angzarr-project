@@ -1,7 +1,6 @@
 syntax = "proto3";
 package io.angzarr.component.v1;
 
-import "google/protobuf/any.proto";
 import "io/angzarr/component/v1/policy.proto";
 import "io/angzarr/v1/types.proto";
 
@@ -18,10 +17,7 @@ option ruby_package = "Angzarr::Component";
 // which its coordinator sends keyed by their reaction ids. Before every effect
 // the coordinator asks Verdict; a reactor declared idempotent
 // (ReactorDecl.idempotent) serves no Verdict, and its coordinator answers
-// DELIVER in Verdict's place, with no call. A reactor that declares a state
-// (its marker's Keeps) is handed it with every call and returns it with
-// React's and HandleRefusal's answers (decision 14.181; docs/design/reactors.md
-// §6).
+// DELIVER in Verdict's place, with no call.
 service ReactorService {
   // Whether the effect for a trigger (or a refusal) is to run: DELIVER or SKIP.
   // Called before every React and HandleRefusal of a reactor not declared
@@ -49,12 +45,6 @@ message ReactorTrigger {
   // name), docs/design/identity-and-streams.md §3.2's name with no index
   // netstring. The same for every delivery of the event to this reactor.
   io.angzarr.v1.UUID key = 2;
-  // Its kept state for the book's stream, as last stored, upcast, whatever
-  // rules version wrote it (docs/design/reactors.md §6); unset for a
-  // reactor that declares none, and before its first answer on the stream.
-  // One that cannot be read is its failure,
-  // ANGZARR_REASON_REACTOR_STATE_UNREADABLE, never unset. Decision 14.181.
-  io.angzarr.v1.Snapshot state = 3;
 }
 
 // One refusal as a reactor is handed it: the refusal of a command it sent,
@@ -63,31 +53,16 @@ message ReactorTrigger {
 message ReactorRefusal {
   io.angzarr.v1.RefusedCommand refusal = 1;
   io.angzarr.v1.UUID key = 2;
-  // Its kept state for the stream of the refusal's trigger
-  // (RefusedCommand.trigger), as ReactorTrigger.state. Decision 14.181.
-  io.angzarr.v1.Snapshot state = 3;
 }
 
 // What React answers: the commands and facts the effect feeds back
-// (docs/design/reactors.md §4) and, for a reactor that declares a state, its
-// new state for the stream, which the coordinator stores in the write that
-// moves the position, only if the kept state is still the one the call was
-// handed (decisions 14.181 and 14.190; docs/design/reactors.md §6). Not
-// a policy's ReactResponse, because a policy keeps no state.
+// (docs/design/reactors.md §4).
 message ReactorResponse {
   repeated Output outputs = 1;
-  // Its new kept state, as the state the call was handed with this call's
-  // effect applied; filled by the client library for a reactor that
-  // declares a state, unset for one that declares none. An empty state
-  // message clears it; unset from one that declares a state is its bug,
-  // ANGZARR_REASON_REACTOR_STATE_UNSET. Of any type but the registered
-  // one, ANGZARR_REASON_STATE_TYPE_MISMATCH.
-  google.protobuf.Any state = 2;
 }
 
 // What Verdict asks about: the trigger or the refusal whose effect is next,
-// exactly as React or HandleRefusal would be handed it, its kept state
-// included, so a redelivery may be judged from recorded state.
+// exactly as React or HandleRefusal would be handed it.
 message VerdictRequest {
   oneof cause {
     ReactorTrigger trigger = 1;
@@ -106,15 +81,6 @@ message VerdictResponse {
   // 14.173 Q6). On a refusal: one compensation and no more. With a DELIVER they are the reactor's bug
   // (ANGZARR_REASON_REACTOR_VERDICT_INVALID).
   repeated Output outputs = 2;
-  // Its new kept state, optional, with a SKIP only. Reactors deal with
-  // nondeterministic external systems: a verdict that runs no effect may
-  // still find an error, or a change made outside, that the reactor must
-  // remember. Unset leaves the kept state as it is, and is no bug, unlike
-  // ReactorResponse.state's. Set, it is stored with the position. Set with a
-  // DELIVER, ANGZARR_REASON_REACTOR_VERDICT_INVALID; of any type but the registered
-  // one, ANGZARR_REASON_STATE_TYPE_MISMATCH; from a reactor that declares
-  // no state, ignored. docs/design/reactors.md §3 and §6 (decision 14.190).
-  google.protobuf.Any state = 3;
 }
 
 // A reactor's verdict on a trigger: two values, no third. "Cannot tell" is
@@ -127,7 +93,6 @@ enum ReactorVerdict {
   // The effect is not known to be applied: run it (React or HandleRefusal).
   REACTOR_VERDICT_DELIVER = 1;
   // The effect is already applied: do not run it; the event (or refusal)
-  // is handled, the VerdictResponse.outputs it causes are sent, and
-  // VerdictResponse.state, if set, replaces the kept state.
+  // is handled, and the VerdictResponse.outputs it causes are sent.
   REACTOR_VERDICT_SKIP = 2;
 }

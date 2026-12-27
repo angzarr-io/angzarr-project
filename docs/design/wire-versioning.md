@@ -1,8 +1,7 @@
 # Wire versioning: a package per break, a stamp per store
 
 Decision 14.113 (the legacy package is `v0` and the current stays `v1`; a
-per-row `wire` column, no eager re-encode), and 14.181 for a reactor's kept
-state. The rules are STORE-OPEN-001, STORE-OPEN-002 and STORE-FORMAT-001. This is the behaviour; the decision log
+per-row `wire` column, no eager re-encode). The rules are STORE-OPEN-001, STORE-OPEN-002 and STORE-FORMAT-001. This is the behaviour; the decision log
 has the ruling and its cost. Built: the frozen `proto/io/angzarr/v0`,
 `proto/FROZEN`, `scripts/check_frozen_protos.py`, `proto/WIRE_BASELINE` and
 their gates in this repository; `angzarr_proto::wire`, migration 0009 and the
@@ -40,9 +39,8 @@ version wrote a store.
   was, `ANGZARR_REASON_STORE_BEFORE_FIRST_RELEASE` (C-1194), such an export
   `ANGZARR_REASON_IMPORT_REFUSED` (C-1816), and only a new store helps. The
   baseline moves with a new dated draft (§5).
-- **The stored set** is every message a store persists as a page, a
-  snapshot or a reactor's kept state (a `Snapshot`;
-  [snapshots.md](snapshots.md) §6), with the messages they contain: `EventPage` (`EventMeta`,
+- **The stored set** is every message a store persists as a page or a
+  snapshot, with the messages they contain: `EventPage` (`EventMeta`,
   `CommandCause`, `FactCause`, `RequestCause`, `FactOrigin`, `MetaEvent`,
   `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters hold whole transient
   messages of a package and are not in it.) `google.protobuf.Any` payloads are the
@@ -128,8 +126,7 @@ In order, at the store's open and then per row:
    untouched (no migration, no write). This is checked before any row is
    read, and complements the migration ledger's own newer-than-build check
    (a build that knows migration 0009 but not `v2`).
-2. **The row.** Each `events` and `snapshots` row, and each row holding a
-   reactor's kept state (decision 14.181), carries `wire`, the ordinal
+2. **The row.** Each `events` and `snapshots` row carries `wire`, the ordinal
    of the package that wrote it. The decoder is that package's; an ordinal
    this build has no decoder for (and was not refused by 1, i.e. a store
    hand-edited) is `...wire-unknown-version{wire}`.
@@ -160,10 +157,6 @@ CREATE TABLE wire_stamp (
     wire   INTEGER NOT NULL
 ```
 
-- **A reactor's kept state is stamped as a snapshot is** (decision
-  14.181), because it is long-lived and cannot be rebuilt, so a later
-  format change must be able to tell and convert old rows. Its table is
-  created with the `wire` column by a migration of its own.
 - **Per row, not per store only**, because "write the new" over a legacy
   store makes a store of two versions, and one number per store cannot say which
   rows are which.
@@ -277,8 +270,7 @@ impl SqliteStore {
     /// Read-only; migrates nothing. None: no file, or no stamp.
     pub async fn wire_stamp_at(path: &Path) -> Result<Option<WireStamp>, StoreError>;
     pub async fn wire_stamp(&self) -> Result<WireStamp, StoreError>;
-    /// Optional. Re-encodes every old row (page, snapshot and reactor's
-    /// kept state) as the current
+    /// Optional. Re-encodes every old row (page and snapshot) as the current
     /// package in one transaction, then `oldest = CURRENT`. Not needed to
     /// read; needed only before a decoder is dropped.
     pub async fn rewrite_to_current(&self) -> Result<WireRewritten, StoreError>;

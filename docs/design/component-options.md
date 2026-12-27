@@ -1,6 +1,6 @@
 # Component options: declaring components, and the generator's rules
 
-**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.98, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174, 14.180 and 14.181; 14.24 dropped by 14.180). The options are `proto/io/angzarr/v1/options.proto`'s: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), and the field options `(io.angzarr.v1.root)` and `(io.angzarr.v1.id_part)`.
+**Status:** normative (decisions 2.2, 14.24, 14.31, 14.34, 14.37, 14.42, 14.50, 14.69, 14.74 to 14.76, 14.78; as amended by decisions 14.82, 14.87, 14.89, 14.91, 14.93 to 14.98, 14.118, 14.122, 14.124, 14.126, 14.132, 14.146, 14.150, 14.153, 14.154, 14.168, 14.170, 14.173, 14.174 and 14.180; 14.24 dropped by 14.180). The options are `proto/io/angzarr/v1/options.proto`'s: `(io.angzarr.v1.component)` (ComponentOptions and its kind arms), `(io.angzarr.v1.command)` (CommandOptions), `(io.angzarr.v1.fact)` (FactOptions), and the field options `(io.angzarr.v1.root)` and `(io.angzarr.v1.id_part)`.
 
 What a declaration says, and the rules that angzarr-cli's code generator holds
 it to. The refusal path at run time is [policies.md](policies.md) §3; an
@@ -57,10 +57,8 @@ Generated code is named after the marker.
   a policy's marker       Follows        the events that it is told of
                           Sends          what it may send (§10)
   a projector's marker    Follows        the events that it is told of
-                          Keeps          its entry, if angzarr keeps it
   a reactor's marker      Follows        the events that it is told of
                           Sends          what it may send (§10)
-                          Keeps          its entry, if it keeps one
   an ingester's marker    Sends          the facts that it may record
   a command               Emits          the events that it may record
                           Refuses        the refusals that it may be answered with
@@ -68,7 +66,8 @@ Generated code is named after the marker.
   an event                CommutesWith   the events that it commutes with (§13)
 ```
 
-A word that is left out names nothing. `Keeps` has one field.
+A word that is left out names nothing. `Keeps` has one field, and stands in an
+aggregate's marker only.
 
 A name that no message has does not compile, whatever the language, and an
 editor finds it as it is typed. That is why the names are fields: an option
@@ -106,11 +105,9 @@ answers DELIVER in its place. Any other must have one for each event that it
 follows, and one for a refusal, called before the effect. For a delete and an end
 it is optional ([reactors.md](reactors.md) §3).
 
-**Keeps.** An aggregate's names the message that its events fold into, and that
+**Keeps** names the message that an aggregate's events fold into, and that
 it is snapshotted as; one without it declares no state, and is never snapshotted
-([snapshots.md](snapshots.md) §1). A projector's or a reactor's names its entry,
-one for each stream that it follows ([projectors.md](projectors.md) §4;
-[reactors.md](reactors.md) §6). The message may stand in any package. In one of
+([snapshots.md](snapshots.md) §1). The message may stand in any package. In one of
 its own it can be given a new version whenever the fold changes (a snapshot of
 another state type is not offered; [snapshots.md](snapshots.md) §3), while the
 commands, facts, refusals and events stay as they are.
@@ -128,9 +125,9 @@ What each kind may answer, and what its coordinator checks of it:
   kind        answers                          the coordinator checks
   aggregate   its events                       Emits, Refuses (§6, §7)
   policy      commands and facts, its Sends    Sends; causes in the book
-  projector   its entry, or what it publishes  its entry's type
-  reactor     commands and facts, its Sends;   Sends; causes in the book;
-              its entry                        the verdict; its entry's type
+  projector   what it publishes, or nothing    nothing
+  reactor     commands and facts, its Sends    Sends; causes in the book;
+                                               the verdict
   ingester    facts only, its Sends            Sends; the record's id
 ```
 
@@ -164,8 +161,7 @@ it with facts ([integration-aggregates.md](integration-aggregates.md) §2).
 **Every other event of those aggregates.** The events that a handler names stand
 in its declaration only; its descriptor holds the aggregates. For an event of
 them that it does not name, the generated code answers by itself: the author's
-functions are not called, nothing is sent, what the handler keeps stays as it
-was, and its position moves on (C-0994). An event on the meta-event list
+functions are not called, nothing is sent, and its position moves on (C-0994). An event on the meta-event list
 ([event-receivers.md](event-receivers.md) §2.2) is no such event: the author
 answers it, named or not.
 
@@ -311,7 +307,7 @@ It is given the refused command, a choice of exactly the commands in its `Sends`
 that declare a refusal, and its refusal, a choice of exactly their refusals. It translates the refusal and
 decides nothing (decision 14.220). It answers a compensation: one fact of the
 aggregate that it follows, a choice of those in its `Sends`, or nothing; it names
-no target. Or a Bug (a reactor's with its entry, decision 14.181), and cannot decline.
+no target. Or a Bug, and cannot decline.
 
 A policy or a reactor must have it if a command that it sends declares a refusal.
 One that sends only facts, or commands that declare none, has no refusal callback

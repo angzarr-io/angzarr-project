@@ -5,7 +5,7 @@ Feature: Component declarations - lint warnings and errors
   A component is declared by a marker message carrying
   (io.angzarr.v1.component): its one required component_name and its kind. What
   it takes, keeps, follows and sends is named by the fields of messages nested in
-  the marker (Takes, Keeps, Follows, Sends), as a command's emits and refuses
+  the marker (Takes, Keeps, Follows, Sends; Keeps in an aggregate's only), as a command's emits and refuses
   and an event's commuting events are in theirs (Emits, Refuses, CommutesWith).
   An event names no aggregate: it belongs to the one whose commands and facts
   emit it (GEN-FOLLOW-001). A command carries (command), a fact (fact), never
@@ -178,16 +178,13 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with a non-zero status
 
     Examples:
-      | declaration                                                                                      | message                | type                         |
-      | a policy "order.OrderToInventory" that has a Keeps                                               | order.OrderToInventory | order.OrderToInventory.Keeps |
-      | an aggregate "order.OrderAggregate" whose Takes names the event "order.ItemAdded"                | order.OrderAggregate   | order.ItemAdded              |
-      | an aggregate "order.CartAggregate" that takes "order.AddItem", which "order.OrderAggregate" takes | order.CartAggregate    | order.AddItem                |
-      | a projector "order.OrderView" whose Keeps names "order.OrderRow", and "order.OrderTotals" besides | order.OrderView        | order.OrderTotals            |
-
-    # A reactor's kept state is not built (decision 14.222).
-    Examples:
-      | declaration                                                                                      | message                | type                         |
-      | a reactor "order.ShipmentBooker" that has a Keeps                                                 | order.ShipmentBooker   | order.ShipmentBooker.Keeps   |
+      | declaration                                                                                            | message                | type                         |
+      | a policy "order.OrderToInventory" that has a Keeps                                                     | order.OrderToInventory | order.OrderToInventory.Keeps |
+      | an aggregate "order.OrderAggregate" whose Takes names the event "order.ItemAdded"                      | order.OrderAggregate   | order.ItemAdded              |
+      | an aggregate "order.CartAggregate" that takes "order.AddItem", which "order.OrderAggregate" takes      | order.CartAggregate    | order.AddItem                |
+      | an aggregate "order.CartAggregate" whose Keeps names "order.CartState", and "order.CartTotals" besides | order.CartAggregate    | order.CartTotals             |
+      | a projector "order.OrderView" that has a Keeps                                                         | order.OrderView        | order.OrderView.Keeps        |
+      | a reactor "order.ShipmentBooker" that has a Keeps                                                      | order.ShipmentBooker   | order.ShipmentBooker.Keeps   |
 
   @C-0626
   Scenario: A refuses type from another aggregate fails generation

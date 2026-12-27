@@ -294,23 +294,21 @@ message CommandSyncResult {
 }
 ```
 
-`CommandSyncResult` enables request-response patterns where callers need immediate confirmation of state changes and of what the named handlers made of them—useful for APIs that must return updated read models.
+`CommandSyncResult` enables request-response patterns where callers need immediate confirmation of state changes and of what the named handlers made of them—useful for APIs whose callers read their own write next.
 
 ---
 
 ## Projections
 
-Unlike frameworks that treat projections as an afterthought, Angzarr provides first-class projection infrastructure. A projector is given each event with what it last kept for that stream, and answers what it keeps now, or what it publishes:
+Unlike frameworks that treat projections as an afterthought, Angzarr provides first-class projection infrastructure. A projector is given each event, and writes its own read model or answers with what it publishes:
 
 ```protobuf title="abridged from io/angzarr/component/v1/projector.proto"
 message ProjectRequest {
   EventBook events = 1;                      // One event of one stream
-  Snapshot state = 2;                        // What it last kept for this stream
 }
 
 message ProjectResponse {
-  google.protobuf.Any state = 1;             // What it keeps now
-  repeated google.protobuf.Any publish = 2;  // Or messages for the outside
+  repeated google.protobuf.Any publish = 1;  // Messages for the outside
 }
 
 service ProjectorService {             // your business logic
@@ -320,7 +318,7 @@ service ProjectorService {             // your business logic
 
 A projector receives each stream's run on its own, in sequence order within the stream and no order across streams; the coordinator records its position only after the projector's affirmative answer. A failed run is never marked: a retryable failure is tried a few times and then dead-lettered, a bug that is not retryable at once. The stream's next event, or a replay, has the failed event given first, and the projector's other streams go on (`docs/design/projectors.md` §4 and §6).
 
-Synchronous projections enable CQRS patterns where commands must return updated read models—the coordinator orchestrates the command → event → projection pipeline and returns results atomically.
+A caller may wait for a projector: it is answered once the projector is done with the events of its command, and then reads the projector's own read model.
 
 ---
 
@@ -373,7 +371,7 @@ Every command or fact a policy sends carries its trigger's `correlation_id` unch
 | Requirement | Handle | HandleSync | Event stream |
 |-------------|--------|------------|--------------|
 | Know the decision | Yes | Yes | Yes (as events) |
-| Return updated read model | No | Yes (this aggregate) | No (raw events) |
+| Read your own write in a named read model | No | Yes | No (raw events) |
 | See downstream effects | No | No | Yes (as they occur) |
 | Latency | + decision | + named handlers | Minimal |
 

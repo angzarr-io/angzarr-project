@@ -296,11 +296,10 @@ names, of any kind, to handle the persisted events. The accepted arm holds
 one result or one error for each. A refused command waits for nothing. A name
 listed twice is waited for once. What each kind answers (C-1534):
 
-- a projector: its entry after the last of the events, or, if it keeps none,
-  only that it is done;
+- a projector: only that it is done;
 - a policy: the messages it decided to send;
 - a reactor: whether it acted or found it already done, and the messages it
-  decided to send, and its entry, if it keeps one.
+  decided to send.
 
 Each message is answered with the events its target recorded, if they are known
 (`SentMessage.recorded`), or with the refusal it gave (`SentMessage.refused`). The

@@ -41,21 +41,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | across a network   | fails, and does not say that this may pass,   | will not help |
       | across a network   | answers with an event that it did not declare | will not help |
 
-  @handler_failure
-  @C-1456
-  Scenario Outline: A write the store refuses for its size is the component's error, not retried
-    # Decision 14.189: the same bytes are refused every time, so a retry
-    # would only delay the dead letter.
-    Given a projector "OrderSummary" of aggregate "order" whose new entry is larger than the store, <store>, takes
-    When order "order-1" records OrderPlaced
-    Then "OrderSummary" is handed the OrderPlaced event once, and nothing of its step is saved
-    And the OrderPlaced event is dead-lettered with reason ANGZARR_REASON_WRITE_TOO_LARGE, and an alert is raised
-    And the runtime reports its store writable
-
-    Examples:
-      | store  |
-      | SQLite |
-
   @handler_failure @runtime_statuses
   @C-1170
   Scenario Outline: An event handler's own INVALID_ARGUMENT or ABORTED is a permanent failure, never retried
