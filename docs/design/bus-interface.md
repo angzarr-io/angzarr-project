@@ -1173,8 +1173,8 @@ that carried it, without duplicates.
    tries (§2.2, §6).
 7. **The catch-up is this walk** (decision 14.166): a stream first heard of
    ahead of its position is walked from there; one with no position from
-   sequence 0 (from the start time where one is given, event-receivers.md §1
-   and §1.1).
+   sequence 0 (a policy or a reactor from its start time, where one is given,
+   event-receivers.md §1 and §1.1).
 8. **A start** (a serve, a rejoin, a restart) lists no stream and looks for no
    unhandled event (BUS-RUN-001).
    What a stop or a crash left behind waits for its stream's next event, or for an
@@ -1237,7 +1237,7 @@ whose source aggregates a coordinator elsewhere holds is run by a hub in
 its own process, whose transport is that coordinator's
 `EventStreamService.Subscribe`. Everything else is the hub's as for any
 transport: the delivery path of [event-receivers.md](event-receivers.md)
-§2, positions, failures, dead letters, the start time.
+§2, positions, failures, dead letters, a policy's or a reactor's start time.
 
 - **Whose what.** The runner's process owns the handler: its hub, its
   positions and its dead letters, in the runner's own store. It gets

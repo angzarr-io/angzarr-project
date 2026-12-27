@@ -131,10 +131,10 @@ streams (`EventQueryService.ListStreams`;
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and with the
 marks that deletes leave, which that listing leaves out. Its cost grows with the
 number of streams, never with their events. It never runs by itself: not at a
-start, a serve, a rejoin or a resume. A receiver with a start time is handed
+start, a serve, a rejoin or a resume. A policy or a reactor with a start time is handed
 nothing of a stream whose events are all older. Each
 stream is read from the receiver's position, from sequence 0 where it holds none
-(from the start time, where one is given), to the head read at the stream's
+(a policy or a reactor from its start time, where one is given), to the head read at the stream's
 start, and its events are handed in order, as an arriving event's catch-up hands
 them: the same call, the same positions, the same few tries. One `StreamCatchUp`
 is streamed as each stream's catch-up ends: its cover, the receiver's position
