@@ -19,8 +19,8 @@ docs/design/cloudevents.md.
 Clients and framework components alike use Handle and HandleSync for
 commands and Record and RecordSync for facts (decision 14.121). Each accepts either provenance, a
 client's or external one and a produced one; there is no framework-only input
-RPC. DeleteStream takes a produced one too, from a handler's coordinator, and none
-from anybody else.
+RPC. DeleteStream takes a produced one too. Only a handler's coordinator should
+set it; angzarr does not check who did.
 
 Who may claim produced provenance is the deployment's to enforce, not the
 coordinator's (decision 14.119). The risk a deployment must close: a
