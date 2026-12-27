@@ -129,7 +129,7 @@ DLQ of angzarr's own bus is [dead-letters.md](dead-letters.md).
 ## 6. The trace that goes beside a message
 
 Not built yet. One trace follows a request from program to program
-(MANAGE-TRACE-001, `tracing.feature`, C-2400 to C-2410). What an operator sees of it is
+(MANAGE-TRACE-001, `tracing.feature`, C-2400 to C-2413). What an operator sees of it is
 Management's, in angzarr's design pages. Here stands what goes over the wire.
 
 **The headers** are those of [W3C Trace Context](https://www.w3.org/TR/trace-context/)
@@ -147,18 +147,21 @@ cover:
 |---|---|
 | a gRPC call: a command, a fact, a delete, or a call to business logic in another process | the call's metadata |
 | a NATS message, of the command bus or the event bus | the message's headers |
-| events sent over a subscription | beside each book in the answer, since one long call carries the events of many traces `[proposed]`; `SubscribeResponse` has no field for it yet |
+| events sent over a subscription | beside each book in the answer, since one long call carries the events of many traces: `SubscribeResponse.trace`, a `TraceContext` with the same two values |
 | in process | no header: the trace is handed on with the object |
 
 The standard is written for HTTP. That the same two names are used in gRPC's metadata
 and in NATS's headers is ours.
 
-- **A commit is of one command or fact**, so all events of one book are of one trace.
+- **A commit is of one command or fact**, so a book sent live or by a bus is of one trace: each
+  commit goes out as a book of its own.
 - **None, or one not valid**, begins a new trace; a message is never refused for it.
   The standard asks for that (C-2403).
 - **Nothing is stored.** A `traceparent` is in no `EventPage`, `EventMeta`, snapshot or
-  dead letter. An event read from the store is handled in a new trace, and
-  `EventMeta.correlation_id` joins it to the first (MANAGE-TRACE-002).
+  dead letter. An event read from the store is handled in the trace of what caused it to be
+  read, or in a new one where nothing with a trace did, and `EventMeta.correlation_id`
+  joins it to its own request (MANAGE-TRACE-002). The call that reads it carries that same trace.
+- **What an operator searches by**, and the names of it, stand on Management's page, under *Traces*.
 - **What a broker gives again** has its headers still, and stays in its trace
   `[proposed]` (C-2406).
 - **A platform that supplies nothing for traces** has angzarr read no such header and send

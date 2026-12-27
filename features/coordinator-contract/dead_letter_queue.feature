@@ -140,7 +140,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
 
   @MANAGE-MEASURE-001
-  Rule: For each handler, angzarr reports through OpenTelemetry how many dead letters it has, and how old the oldest is
+  Rule: For each handler, angzarr reports through OpenTelemetry how many dead letters it has, how old the oldest is, and whether it is suspended
 
     A missed alert then still shows. The measures go out on the meter that
     the platform hands in.
@@ -156,6 +156,18 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
       | first     | second       | what happens                              | count          | age          |
       | two hours | half an hour | nothing changes                           | 2 dead letters | two hours    |
       | two hours | half an hour | the older of them is put back and handled | 1 dead letter  | half an hour |
+
+  @parked
+  @C-2411
+  Scenario Outline: The measures say whether a handler is suspended
+    Given angzarr suspended the projector "OrderBoard", and <since then>
+    When the measures are read
+    Then they say that "OrderBoard" is <standing>, and that "OrderTotals" is not suspended
+
+    Examples:
+      | since then                 | standing      |
+      | nobody has resumed it      | suspended     |
+      | an operator has resumed it | not suspended |
 
   @MANAGE-ANSWER-001
   Rule: Every act is answered with what it did, and logged; one that is mistaken, or finds nothing to act on, changes nothing and says why

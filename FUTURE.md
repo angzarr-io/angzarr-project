@@ -175,8 +175,8 @@ Other frameworks call this a gateway, a connector, or an integration event handl
 Expected shape: assembled from a reactor, with the external call keyed by the event's id
 so a retry stays idempotent. The external system's answer comes back in as a fact.
 
-A projector that publishes CloudEvents is designed (`docs/design/cloudevents.md`) and parked, until an
-application needs it or a broker is built. Until then, use a reactor.
+A projector that publishes CloudEvents is designed (`docs/design/cloudevents.md`) and parked, until
+somebody needs it. Until then, use a reactor.
 
 Settled by: a guide page and one example that sends and retries an external call without sending it twice,
 plus a decision on whether this needs a named component.

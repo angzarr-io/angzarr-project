@@ -276,7 +276,8 @@ others may use the correlation_id of their work as its root
 name, not an email address, nor a root computed from one: whoever has the address can
 work out the same root. A root stands in every event for
 good, in addresses, in the log and in every trace, always and in clear, and no shred
-or switch takes it out. Leave it a random UUID, which is the default. angzarr refuses
+or switch takes it out. Leave it a random UUID, which is the default: a UUIDv7
+(§4), which also shows when it was made. angzarr refuses
 nothing here: a root of your own choosing is allowed, and what it gives away is yours to
 answer for.
 
