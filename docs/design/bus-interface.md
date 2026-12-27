@@ -967,8 +967,8 @@ per check. The checks:
   handling or the deletion of its stream;
 - the same event failing again counts on the same dead letter, which is gone once
   the event is handled, by whatever way;
-- a replay hands over the one event of its dead letter; below the position it
-  hands nothing;
+- a replay hands over the event of its dead letter, and once that is handled the
+  stream goes on to its end; below the position it hands nothing;
 - a stop ends within its time and writes nothing about what is left; a new bus
   over the same state hands nothing by itself, and hands what was left at its
   stream's next event, or at a catch-up;

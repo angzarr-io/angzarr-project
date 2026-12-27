@@ -89,7 +89,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1159
-  Scenario Outline: Whatever has the failed event given again, it comes first, and the later ones follow with the stream's next event or a backfill
+  Scenario Outline: Whatever has the failed event given again, it comes first, and what waited behind it follows
     Given <handler> of aggregate "order" that failed on the OrderPlaced event of order "order-1", its dead letter kept
     And order "order-1" recorded OrderConfirmed after it
     And <handler>'s business code was fixed
@@ -99,7 +99,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
     Examples:
       | handler                       | cause                                                   | events                                       |
-      | the projector "OrderSummary"  | the dead letter is put back                             | OrderPlaced                                  |
+      | the projector "OrderSummary"  | the dead letter is put back                             | OrderPlaced and OrderConfirmed               |
       | the projector "OrderSummary"  | the operator asks for the handler to be caught up on it | OrderPlaced and OrderConfirmed               |
       | the projector "OrderSummary"  | order "order-1" records OrderShipped                    | OrderPlaced, OrderConfirmed and OrderShipped |
       | the policy "OrderToInventory" | order "order-1" records OrderShipped                    | OrderPlaced, OrderConfirmed and OrderShipped |
@@ -381,23 +381,25 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
     A quiet stream then mends without an operator; an alarm whose target was
     away is not left to one. The dead letter takes the ordinary way back, as when
-    an operator puts it back. It is off unless the platform sets an age, for after a
-    long outage many dead letters come back together.
+    an operator puts it back, and what waits behind it follows. It is off unless
+    the platform sets an age, for after a long outage many dead letters come back
+    together.
 
   @handler_failure
   @C-1547
   Scenario Outline: A dead letter is put back by itself once it is as old as its platform allows, unless a permanent failure left it
     Given <handler> of aggregate "order", its platform having failures that can pass put back after an hour
-    And <handler> <failure> on the OrderPlaced event of order "order-1", which left a dead letter, and can handle it now
+    And <handler> <failure> on the OrderPlaced event of order "order-1", which left a dead letter, and OrderConfirmed was recorded behind it
+    And <handler> can handle both now
     When an hour has passed since that failure, and order "order-1" records nothing more
     Then <outcome>
 
     Examples:
-      | handler                       | failure              | outcome                                                                            |
-      | the projector "OrderSummary"  | answered UNAVAILABLE | the handler handles OrderPlaced, and the dead letter has left the DLQ              |
-      | the projector "OrderSummary"  | failed INTERNAL      | the handler is handed nothing of order "order-1", and the dead letter is as it was |
-      | the policy "OrderToInventory" | answered UNAVAILABLE | the handler handles OrderPlaced, and the dead letter has left the DLQ              |
-      | the reactor "ShipmentBooker"  | answered UNAVAILABLE | the handler handles OrderPlaced, and the dead letter has left the DLQ              |
+      | handler                       | failure              | outcome                                                                                       |
+      | the projector "OrderSummary"  | answered UNAVAILABLE | the handler handles OrderPlaced and then OrderConfirmed, and the dead letter has left the DLQ |
+      | the projector "OrderSummary"  | failed INTERNAL      | the handler is handed nothing of order "order-1", and the dead letter is as it was            |
+      | the policy "OrderToInventory" | answered UNAVAILABLE | the handler handles OrderPlaced and then OrderConfirmed, and the dead letter has left the DLQ |
+      | the reactor "ShipmentBooker"  | answered UNAVAILABLE | the handler handles OrderPlaced and then OrderConfirmed, and the dead letter has left the DLQ |
 
   @handler_failure
   @C-1725

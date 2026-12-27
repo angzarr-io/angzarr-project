@@ -12256,6 +12256,8 @@ it is handled.** The owner's rulings, 2026-12-25. Amends 14.191, 14.197 and
   site's error-recovery, DLQ and broker pages. No wire change. Scenarios C-1159,
   C-1464, C-1476, C-1511 and C-1900 changed.
 
+> **Amended by the owner (ruled 2026-12-27):** once the event of a dead letter that is put back, by an operator or by its age, is handled, what the stream recorded after it follows in order up to the stream's end, with no further event of the stream (`dead-letters.md` §7; C-1159, C-1547, C-1726, C-1900, C-1906, C-2310). The operator is answered before that.
+
 **14.222 A reactor's kept state is not built yet, and its generated code speaks of
 a verdict.** The owner's rulings, 2026-12-25. Amends 14.181 and 14.190.
 - A reactor that names a kept state is refused, when its code is generated and
