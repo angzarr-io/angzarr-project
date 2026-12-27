@@ -125,11 +125,16 @@ The readiness admin says for each handler how it does otherwise
 
 `ReplayDeadLetters` puts back one dead letter, all of one handler, or all of one
 stream: those of the stream's events, whichever handler they are of. For each, the
-handler is given that one event once more ([bus-interface.md](bus-interface.md) §16.4).
-The stream's later events come right after it if they are still queued behind it,
-and otherwise with the stream's next event, or when an operator has the handler
-caught up (C-1159, C-1900). So a stream that gets no further event can stay behind. No other handler is given
-it. angzarr sets no time limit on the call.
+handler is given that event once more ([bus-interface.md](bus-interface.md) §16.4).
+No other handler is given it. angzarr sets no time limit on the call.
+
+What the stream recorded after it follows once it is handled, in order and up to
+the stream's end, with no further event of the stream (C-1159, C-1900). That is the
+bus's ordinary work and no part of the call: the call answers for the dead letter's
+event as soon as that is handled, goes on with the next dead letter, and may end or be
+cancelled meanwhile. If one of the later events fails, it is a dead letter of its own,
+and the first still counts as handled (C-2310). What a stop or a crash cuts off waits
+for the stream's next event, or for a catch-up, as always.
 
 The call answers each dead letter as it ends:
 
@@ -152,7 +157,8 @@ that keeps the handler's records is away, both calls answer UNAVAILABLE
 `ANGZARR_REASON_STORE_UNAVAILABLE`.
 
 angzarr also puts dead letters back by itself where the platform asks for it, once
-one has reached the age that the platform gives (`@BUS-STUCK-005`).
+one has reached the age that the platform gives (`@BUS-STUCK-005`). What waits behind
+it follows in the same way.
 
 ## 8. What is measured
 

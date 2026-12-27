@@ -106,10 +106,10 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
 
     Those of one stream are the dead letters of that stream's events, of
     whichever handler.
-    The stream's later events come when the bus delivers them: right after it,
-    if they are still queued behind it; otherwise with the stream's next event,
-    or when an operator has the handler caught up (C-1159). So a stream that
-    gets no further event can stay behind. What is told of one that fails again: C-1155; while
+    What the stream recorded after it waits behind it, and follows once it is
+    handled, with no further event of the stream (C-1159). The operator is
+    answered before that: a long stream holds up neither the answer nor the
+    next dead letter. What is told of one that fails again: C-1155; while
     its handler is suspended: C-1905.
 
   @C-1900
@@ -122,13 +122,22 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     And every one of these events can be handled now, but that of order "order-3"
     When the operator puts back <which>
     Then the operator is told that <told>
-    And each handler whose event was handled is given OrderConfirmed of that order once that order has its next event
+    And each handler whose event was handled is then given OrderConfirmed of that order, once, though that order records nothing more
     And no other dead letter is put back, and of these only those handled have left the DLQ
 
     Examples:
       | which                               | told                                              |
       | all dead letters of "OrderBoard"    | 21 was handled, and that 22 failed again, and why |
       | all dead letters of order "order-2" | 21 was handled, and that 23 was handled           |
+
+  @C-2310
+  Scenario: A dead letter counts as handled though the handler fails on what waited behind it
+    Given the projector "OrderBoard" failed on the OrderPlaced event of order "order-2", which left dead letter 21
+    And that order recorded OrderConfirmed and then OrderShipped after it
+    And "OrderBoard" can handle OrderPlaced now, but fails for good on OrderConfirmed
+    When the operator puts back dead letter 21
+    Then the operator is told that 21 was handled
+    And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
 
   @MANAGE-MEASURE-001
   Rule: For each handler, angzarr reports through OpenTelemetry how many dead letters it has, and how old the oldest is

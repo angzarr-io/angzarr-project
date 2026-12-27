@@ -212,7 +212,7 @@ how the delivery came:
                      projector's write is its own (§6.1).
   a refusal of a     part of the step that sent it, handled with its
   command sent       event (policies.md §4 and §5).
-  a replay of an     as an arriving event: a replay hands over that one
+  a replay of an     as an arriving event: a replay hands over that
   event's dead       event, and gives nothing if the position has passed
   letter             it.
   a delete sent      its target knows one that it has done by its id.
@@ -230,10 +230,8 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
   itself but a broker, which is asked to bring the event again (BUS-FEED-003).
 - **What brings the event back** is the stream's
   next event, a replay, a catch-up or a broker's redelivery. The failed event is
-  handed first, whole. A replay hands over that one event; the later ones come
-  right after it if they are still queued behind it, and otherwise with the stream's
-  next event or a catch-up (C-1159). If it fails again, the same
-  dead letter counts it, and the later events are not handed.
+  handed first, whole, and once it is handled the later ones follow (C-1159). If it
+  fails again, the same dead letter counts it, and the later events are not handed.
 - **The dead letter leaves the DLQ** in the write that moves the position past its
   event, by whatever way that came about (BUS-STUCK-003). Nobody can have the
   receiver skip the event.
