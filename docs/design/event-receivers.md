@@ -237,8 +237,8 @@ by their derived ids ([identity-and-streams.md](identity-and-streams.md)
 A platform may run several copies of one policy, projector or reactor. They
 share one name and one position store, and compete for its events (the
 [competing consumers](https://www.enterpriseintegrationpatterns.com/patterns/messaging/CompetingConsumers.html)
-pattern). No stream belongs to a copy, no copy knows of another, and nothing is
-locked. The condition above, the position still what the copy read, decides
+pattern). No stream belongs to a copy, and no copy knows of another. Nothing is
+locked, but that a reactor's copy records its start before it acts. The condition above, the position still what the copy read, decides
 between them (BUS-ORDER-004).
 
 That needs a broker, which gives each event to one of them, and one position
@@ -252,7 +252,7 @@ stream: every subscriber there is sent all of them.
   is then one already handled, and its broker is told "done".
 - **One copy gets event 6 while another still handles 5.** It finds a gap,
   reads 5 from the event store and handles 5, then 6, so it may work on 5 beside
-  the other copy. Whichever finishes 5 first saves it. What is saved stays whole
+  the other copy, unless it is a reactor. Whichever finishes 5 first saves it. What is saved stays whole
   and in order; what the slower copy still does for 5 may happen after
   the other has done 6.
 - **A copy that ends** leaves the events that it had not finished to the others: the
@@ -265,7 +265,8 @@ What can happen twice, or late, and what an author does about it:
 | Projector with a read model | write the rows of an event again, even after those of a later one | writes the rows on condition that the sequence it saved for the stream is lower than the event's, and saves the new one, in one transaction ([projectors.md](projectors.md) §4) |
 | Projector that publishes | publish a message again, or after a later one | nothing: a receiver knows a repeat by its id |
 | Policy | send a message again, or after those of a later event | nothing: the target knows a repeat by its id |
-| Reactor | act again outside | passes on the key that it is given ([reactors.md](reactors.md) §2) |
+| Reactor | nothing while the first is at work: it finds the other's start ([reactors.md](reactors.md) §6, HANDLER-ACT-002). The rare cases that stay are listed there | passes on the key that it is given ([reactors.md](reactors.md) §2) |
+| Reactor declared idempotent | act again outside, beside the first | said that this does no harm; passes on the key |
 
 **A refused command** leaves no trace at its target, and a copy cannot know that
 another was handed the event before. So for a handler fed by a broker the
@@ -283,7 +284,7 @@ read at the source aggregate for each command sent.
   often between them than one would.
 
 Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
-(`policy_refusal.feature`).
+(`policy_refusal.feature`), C-2420 to C-2429 (`reactor_delivery.feature`).
 
 ## 5. What a failure leaves
 
@@ -328,6 +329,6 @@ key, or on SKIP the outputs the verdict carried. The verdict is one step: the co
 in place of ReactorService.Verdict, for a reactor declared
 idempotent, and calls Verdict for any other. The outputs are checked,
 addressed and stamped as a policy's, and sent before the write that moves the
-position past the trigger; nothing is written before the effect. A refusal of
+position past the trigger. Before the effect only a start is written, where a broker feeds the reactor ([reactors.md](reactors.md) §6). A refusal of
 one of its commands is handed to ReactorService.HandleRefusal after its own
 verdict ([reactors.md](reactors.md) §2 to §5).

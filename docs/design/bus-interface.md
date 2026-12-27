@@ -274,6 +274,14 @@ application, three tries by default `[proposed]`. Then the dead letter is saved,
 the transport is told "again later" (§2). A
 broker that carries the events has a DLQ of its own, managed with its own tools.
 
+**Behind a broker, one try for each pause** (BUS-FEED-006; ruling 634). A stream that
+stopped may have a thousand events waiting, and the broker brings each of them again. If each caused a
+round of tries, the failed event would be tried a thousand times for every pause. So a copy remembers,
+in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
+broker brings before that time, up to that event, is told "again later" at once, for the time that is
+left: no try, no alert, no dead letter written. A newer event, and a dead letter that is put back,
+cause a try at once. Each copy remembers for itself, so several copies try as often as they are many.
+
 **What every event needs is away**: the store it is read from, the handler's
 own store or its business logic, or, for what sends to a broker, the broker. No
 turn begins, no dead letter is written, and a transport is told "again later". Business
@@ -719,11 +727,28 @@ and the broker removes one that has been idle for the time the host set.
 Messages are kept by limits of age and size, never until every consumer has
 them, because one consumer that never returned would fill the stream and stop
 its publisher for everyone. How often it brings one event again is its own limit, which the
-host sets; what follows past it is the broker's matter (§2). The number of
-messages outstanding is a plain window, 1,000 by default. Older gaps are
+host sets; what follows past it is the broker's matter (§2). Gaps are
 filled from the store, as any (§16.4). Each copy is handed part of the events, also of one
 stream, and what is missing before an event is read from the store
 ([event-receivers.md](event-receivers.md) §4.1).
+
+**The prefetch** (BUS-FEED-005; ruling 633). One copy of a handler holds at most 256 of a
+broker's events that are not finished, or the number that its host sets: one setting,
+the same for every broker's driver. The rest is there for the other copies, one that
+joins later too. An event holds its place until the broker has its answer.
+
+- **What cannot be handled now is answered at once**, never kept: an event of a stream that stopped, that waits for
+  something that is away, or on which another copy of a reactor is at work. Else one such
+  stream with many events would hold every place, and all others would wait for it `[proposed]`.
+- The accepted cost: while a copy's 256 all wait behind failing events, it takes nothing
+  new until some of them have gone back.
+- It cannot lock up: a gap is read from the event store, never waited for from the broker.
+
+**An event that this copy does not read** is told "again later", never "done"
+(BUS-FEED-003; ruling 461). In a rolling release the new copies may follow an aggregate that the
+old ones do not know, and all share one consumer. An old copy that said "done" would lose
+the event for the new ones. The old driver must not set the shared consumer back to what it reads itself,
+should it connect again during the release: what the consumer is not sent, no copy is `[proposed]`.
 
 **A broker's timer brings in no second copy.** A broker gives an event to another copy when it has had no
 answer for some time. So while a copy works on an event, or holds it, its driver
@@ -1095,7 +1120,7 @@ What the bus does above a transport is the same for every one:
 | subscription | a consumer group | a queue, bound to the aggregate's exchange | a durable consumer, named by the host (§8) | a queue |
 | done | commit the partition's offset up to the lowest one unanswered | `basic.ack` | `ack` | `DeleteMessage` |
 | again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, the queue's delayed retry on (§8) | `nak` with the delay | `ChangeMessageVisibility` |
-| the window | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | `MaxAckPending`, 1,000 by default | the receive batch |
+| the prefetch, for each copy (§8) | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | the driver's own count of what it has pulled and not answered, since `MaxAckPending` is for all copies together | the receive batch |
 | the broker's own limit, set by the host (§2) | none | the queue's delivery limit; only lost connections count (§8) | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
 
 - **"Again later"** (§2). The transport carries the event again no earlier than the delay asked
@@ -1203,7 +1228,7 @@ that carried it, without duplicates.
 2. **One reader** in each copy of a handler. A stream that a copy is already
    handling is not started twice there; what arrives meanwhile stays with the bus
    (§2). Another copy may be handling the same stream: the condition on the
-   position decides between them ([event-receivers.md](event-receivers.md) §4.1).
+   position decides between them, and for a reactor its start does so before it acts ([event-receivers.md](event-receivers.md) §4.1).
 3. **The reader walks the gap from the position**, reading a range at a time, and
    hands each book the same way, one call (§2). Then the event that arrived is
    handed as it came.

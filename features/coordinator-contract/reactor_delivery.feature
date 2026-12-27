@@ -98,3 +98,170 @@ Feature: A reactor asks before it acts
     Then "ReceiptMailer" is never asked for a verdict
     And its effect runs again, with the same key as the first delivery
     And the order answers "ReceiptSent" DUPLICATE and holds it once
+
+  @HANDLER-ACT-002
+  Rule: Of several copies of a reactor, one at a time is asked about an event and acts on it; the others are given the event again later, and one of them takes over once the first has failed or can no longer be at work; copies of one declared idempotent may act side by side
+
+    Proposed. Two copies that asked at the same moment would both hear that
+    nothing was done yet, and both would act. The one that takes over asks first, as
+    always: HANDLER-ACT-001. The cost: after a copy's death its event waits for a
+    while. A copy that was held up for longer than that, and then goes on, may
+    act a second time, so the outside is given the same key with every try. A
+    reactor that no broker feeds has one copy, and waits for none.
+    What is saved of two copies' work: BUS-ORDER-004.
+
+  @reactor_delivery
+  @parked
+  @C-2420
+  Scenario Outline: Two copies that come to one event at the same moment make one booking
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    When both come to the order's "OrderPlaced" at the same moment
+    Then one of them is asked for its verdict and makes the booking, and the other is asked nothing
+    And one carrier booking is made, and shipping holds "ShipmentBooked" for the order once
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @reactor_delivery
+  @parked
+  @C-2421
+  Scenario Outline: A copy that finds another at work on an event leaves the event to it, and that is no failure
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    And the first copy is at work on the order's "OrderPlaced"
+    When the second copy is given <event>
+    Then the second copy is asked nothing and books nothing, and the broker is asked to bring that event again later
+    And no try is counted, no dead letter is written, and no alert is raised
+    And once the first copy is done, every event of the order that the broker brings again is handled or told done, with no later event needed
+
+    Examples:
+      | event bus | event                                                          |
+      | NATS      | the same event                                                 |
+      | NATS      | the order's next event, before which it finds this one missing |
+      | RabbitMQ  | the same event                                                 |
+      | RabbitMQ  | the order's next event, before which it finds this one missing |
+
+  @reactor_delivery
+  @parked
+  @C-2422
+  Scenario Outline: After a try that failed, another copy need not wait to take the event up
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    And the first copy failed on the order's "OrderPlaced", <failure>
+    When the second copy is given the event
+    Then it is asked for its verdict at once, and acts only if that says so
+
+    Examples:
+      | event bus | failure                                    |
+      | NATS      | for a cause that can pass                  |
+      | NATS      | for good, and the event left a dead letter |
+      | RabbitMQ  | for a cause that can pass                  |
+      | RabbitMQ  | for good, and the event left a dead letter |
+
+  @reactor_delivery
+  @parked
+  @C-2423
+  Scenario Outline: A copy that takes over from one that died asks whether the booking was made
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    And the first copy's process ended while it was at work on the order's "OrderPlaced", <when>
+    When the broker brings the event to the second copy, as often as it takes until the first can no longer be at work
+    Then the second copy is asked for its verdict, and answers <verdict>
+    And one carrier booking was made in all, and shipping holds "ShipmentBooked" for the order once
+    And no later event of the order was needed, and nobody had to tell the second copy that the first was gone
+
+    Examples:
+      | event bus | when                       | verdict |
+      | NATS      | before it made the booking | DELIVER |
+      | NATS      | after it made the booking  | SKIP    |
+      | RabbitMQ  | before it made the booking | DELIVER |
+      | RabbitMQ  | after it made the booking  | SKIP    |
+
+  @reactor_delivery
+  @parked
+  @C-2424
+  Scenario Outline: Of two copies that would take over from one that died, one does
+    Given three copies of "ShipmentBooker", competing for its events over <event bus>
+    And the first copy's process ended while it was at work on the order's "OrderPlaced", before it made the booking, and it can no longer be at work
+    When the other two come to the event at the same moment
+    Then one of them is asked for its verdict and makes the booking, and the other is asked nothing
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @reactor_delivery
+  @parked
+  @C-2425
+  Scenario Outline: Copies of a reactor declared idempotent do not wait for each other
+    Given two copies of a reactor "ReceiptMailer" declared idempotent, competing for its events over <event bus>, that sends a receipt for each "OrderPlaced"
+    And the first copy is at work on the order's "OrderPlaced"
+    When the second copy is given the same event
+    Then it sends the receipt without waiting, with the same key as the first copy
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @reactor_delivery
+  @parked
+  @C-2426
+  Scenario Outline: A reactor in a single program is given an event again after a crash without waiting
+    Given "ShipmentBooker" runs in one program with its aggregate, its events carried by <event bus>
+    And the program crashed while "ShipmentBooker" was at work on the order's "OrderPlaced"
+    When the program has started again, and the order records its next event
+    Then "ShipmentBooker" is asked for its verdict on "OrderPlaced" at once
+
+    Examples:
+      | event bus          |
+      | the in-process bus |
+
+  @reactor_delivery
+  @parked
+  @C-2427
+  Scenario Outline: A copy that is still at work keeps its event, however long that takes
+    # Proposed.
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    And the first copy is at work on the order's "OrderPlaced", and <what takes long> takes longer than its verdict and its booking together may
+    When the second copy is given the event meanwhile
+    Then the second copy is asked nothing and books nothing
+
+    Examples:
+      | event bus | what takes long                                                              |
+      | NATS      | shipping, asked to record "ShipmentBooked",                                  |
+      | NATS      | the cancelling of the booking, after "inventory" refused its "ReserveStock", |
+      | NATS      | the booking itself, for which its platform set no limit,                     |
+      | RabbitMQ  | shipping, asked to record "ShipmentBooked",                                  |
+      | RabbitMQ  | the cancelling of the booking, after "inventory" refused its "ReserveStock", |
+      | RabbitMQ  | the booking itself, for which its platform set no limit,                     |
+
+  @reactor_delivery
+  @parked
+  @C-2428
+  Scenario Outline: A stream that is deleted while one copy is at work is not held up for the others
+    # Proposed.
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    And the order is deleted while the first copy is at work on its "OrderPlaced"
+    When the first copy has ended its work, and the second copy is given the delete
+    Then the second copy is asked for its verdict on the delete at once
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @reactor_delivery
+  @parked
+  @C-2429
+  Scenario Outline: An operator who has a stream caught up is told that another copy is at work on it
+    # Proposed.
+    Given two copies of "ShipmentBooker", competing for its events over <event bus>
+    And the first copy is at work on the order's "OrderPlaced"
+    When an operator asks the second copy to catch up on the order
+    Then the second copy is asked for no verdict, and the operator is told that another copy is at work on the order, and that asking again is safe
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |

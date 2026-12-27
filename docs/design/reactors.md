@@ -1,6 +1,6 @@
 # Reactors: effects outside angzarr, a verdict before each
 
-**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its outputs to its trigger's own stream, decision 14.184; several copies compete, §6; a reactor that must have one live copy, the host's to ensure, decision 14.190; its answer to an event of a stream deleted meanwhile still sent, decision 14.221. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
+**Status:** normative (decision 14.173, the owner's rulings of 2026-12-17 and 2026-12-18); its outputs' Covers stamped, decision 14.179; its outputs to its trigger's own stream, decision 14.184; several copies compete, one acts, §6; a reactor that must have one live copy, the host's to ensure, decision 14.190; its answer to an event of a stream deleted meanwhile still sent, decision 14.221. The service is `io.angzarr.component.v1.ReactorService` (`proto/io/angzarr/component/v1/reactor.proto`), its messages beside it; it answers `ReactorResponse`, its outputs a policy's `Output` (`policy.proto`). The declaration is `ReactorDecl` (`options.proto`), the descriptor `ReactorDescriptor` (`types.proto`).
 
 A REACTOR POSES COMMANDS AND FACTS TO AGGREGATES; WHETHER ONE IS
 ACCEPTED OR REFUSED IS THE AGGREGATE'S DECISION. A reactor holds as
@@ -76,8 +76,8 @@ takes its messages ([policies.md](policies.md) §5), unchanged. The kind's step
   event, the TRIGGER below, as a `ReactorTrigger`: the event whole and its key.
 - **A verdict before every effect** (§3).
 
-Delivery is at least once. The coordinator writes nothing before the effect:
-no "started" mark, no claim. The bus takes the outputs after the effect, and
+Delivery is at least once. Before the verdict the coordinator records a start,
+where several copies may run (§6), and nothing else before the effect. The bus takes the outputs after the effect, and
 then comes the step's one write (event-receivers.md §2, step 6): the position
 past the trigger. A delete that the answer asked for was sent
 last of its outputs (§4). A crash between the effect and that write
@@ -256,12 +256,60 @@ for it. A reactor that has to remember something reports it as a fact, so that i
 recorded with the aggregate.
 
 **Several copies compete** (BUS-ORDER-004;
-[event-receivers.md](event-receivers.md) §4.1). Two copies of
-one reactor, handed the same trigger at the same time, may both be told by their
-verdict to go on, and both run the effect before either writes. One write is
-then refused, but both effects have happened, as after a crash. angzarr cannot
-take an effect back. So the effect passes on the key (§2), and the outside
-system does the act once.
+[event-receivers.md](event-receivers.md) §4.1), **and one of them acts**
+(HANDLER-ACT-002; ruling 640). Two copies handed the same trigger would both hear
+from their verdicts that nothing was done yet, and both would act. angzarr cannot
+take an effect back. So a copy records its START before it asks for the verdict: the
+write-ahead intent whose reconciliation is the verdict.
+
+A start lies beside the reactor's position on that stream, in the same store. It holds
+the event's sequence, a mark that tells this copy's try from every other, and until when it
+holds, by the store's own clock `[proposed]`. It is no message. It is no position either: a
+stream that has only a start is still new to the reactor (event-receivers.md §1.1).
+
+```text
+  record   on condition that the position still stands before the event, and that no
+           start holds there. A start for an event that the position has passed is void.
+           Then the verdict is asked, always (§3), and the effect run.
+  renew    on condition that it is still this copy's: whenever it would run out while
+           the copy is still at work, a refusal and its effect (§5) and the messages
+           included. A copy that finds itself replaced drops its work `[proposed]`.
+  close    by the write that moves the position. Or on condition that it is still this
+           copy's, by whatever else ends the work: a try that failed, with its dead letter if
+           there is one; logic that could not be reached; a stream deleted meanwhile, when
+           nothing else of the step is written; a stop `[proposed]`.
+  replace  once it has run out, on condition that it is still the start that was
+           read. Of two copies that try, one succeeds; the other finds a start that holds.
+```
+
+- **A copy that finds a start that holds** asks for no verdict and runs nothing. The
+  broker is told "again later" at once, with the pause of any other return
+  ([bus-interface.md](bus-interface.md) §2.2), not the time that the start still has, since the other copy is
+  mostly done long before `[proposed]`. It is no try, no failure and no alert. An operator's
+  catch-up has no broker that brings the event again, so the operator is told that
+  another copy is at work on the stream, and asks again `[proposed]`.
+- **How long a start holds** `[proposed]`: the limits of the verdict and of the effect
+  together, and 10 seconds for logic to stop when it is told to. With the 30 seconds that a call
+  has by default that is 70 seconds. The copy that writes the start sets its end, so copies with
+  other limits, as in a rolling release, need not agree. Where the platform has switched the limit
+  off, it is 70 seconds too, and the renewal carries a long effect.
+- **A copy does not begin the effect once its start has run out** by its own steady clock,
+  counted from before it wrote the start `[proposed]`.
+
+A reactor that is declared idempotent records none. Nor does one that no broker
+feeds: it has one copy ([event-receivers.md](event-receivers.md) §4.1). One that a broker feeds
+records it however the event came, by an operator's catch-up too. The cost: a small write before
+the verdict, and after a copy's death its event waits until the start has run out.
+
+**When an effect may still run twice.** The key (§2) is for these:
+
+- A copy that was held up, such as a machine that was paused, just after it looked at its
+  clock, and goes on once another has replaced it.
+- An effect that goes on outside, or in another process, after its call was given up or
+  broke off. The try has failed and its start is closed, so the next verdict may be asked too early to see
+  the effect.
+- A store that lost its last writes, as at a change to a replica that was behind, or whose
+  clock was set forward. One whose clock was set back has the event wait longer by as much.
 
 **One live copy, where it must be one, is the host's to ensure** (decision
 14.190). A reactor that must have ONE live copy (it owns a process, a device, a
@@ -269,7 +317,8 @@ connection with one permitted holder) relies on its host: **the hosting
 system MUST ensure that a second copy never starts while the first
 lives**, by holding a lock of its own before it starts the reactor and
 keeping it until the reactor has stopped. angzarr offers no declaration
-and no lease for it. Not a lease of angzarr's, because a lease can expire
+and no lease for it. A start is none: it stands for one event, and says nothing
+of a copy that is idle. Not a lease of angzarr's, because a lease can expire
 under a copy that is only slow, which leaves two; the host sees the
 process and the outside system, and can fence both. A reactor whose
 effects tolerate running twice (an idempotency key passed outside, §2)

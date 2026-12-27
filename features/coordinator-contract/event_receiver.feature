@@ -62,7 +62,9 @@ Feature: Event receiver - one coordinator for every event handler
     earlier one missing and handles that first, perhaps beside the copy that is
     still at it. The cost: outside angzarr's own records an event may be acted
     on twice, or late, so a projector writes on condition of the event's
-    sequence, and a reactor passes on the key that it is given.
+    sequence. A reactor's copies do not work side by side, unless it is
+    declared idempotent, and there a dead copy's event waits a while:
+    HANDLER-ACT-002.
 
   @event_receiver
   @parked
@@ -76,13 +78,13 @@ Feature: Event receiver - one coordinator for every event handler
     And what the first copy then answers is not saved, and the broker is told that both events are done
 
     Examples:
-      | handler                       | event bus |
-      | the projector "OrderSummary"  | NATS      |
-      | the policy "OrderToInventory" | NATS      |
-      | the reactor "ShipmentBooker"  | NATS      |
-      | the projector "OrderSummary"  | RabbitMQ  |
-      | the policy "OrderToInventory" | RabbitMQ  |
-      | the reactor "ShipmentBooker"  | RabbitMQ  |
+      | handler                                          | event bus |
+      | the projector "OrderSummary"                     | NATS      |
+      | the policy "OrderToInventory"                    | NATS      |
+      | the reactor "ReceiptMailer", declared idempotent | NATS      |
+      | the projector "OrderSummary"                     | RabbitMQ  |
+      | the policy "OrderToInventory"                    | RabbitMQ  |
+      | the reactor "ReceiptMailer", declared idempotent | RabbitMQ  |
 
   @event_receiver
   @parked
@@ -93,13 +95,13 @@ Feature: Event receiver - one coordinator for every event handler
     Then <effect>
 
     Examples:
-      | handler                       | event bus | effect                                                                                      |
-      | the projector "OrderSummary"  | NATS      | its read model counts the order once                                                        |
-      | the policy "OrderToInventory" | NATS      | "inventory" records its ReserveStock command once                                           |
-      | the reactor "ShipmentBooker"  | NATS      | each copy that acts gives the carrier the same key, by which the carrier books one shipment |
-      | the projector "OrderSummary"  | RabbitMQ  | its read model counts the order once                                                        |
-      | the policy "OrderToInventory" | RabbitMQ  | "inventory" records its ReserveStock command once                                           |
-      | the reactor "ShipmentBooker"  | RabbitMQ  | each copy that acts gives the carrier the same key, by which the carrier books one shipment |
+      | handler                                          | event bus | effect                                                                       |
+      | the projector "OrderSummary"                     | NATS      | its read model counts the order once                                         |
+      | the policy "OrderToInventory"                    | NATS      | "inventory" records its ReserveStock command once                            |
+      | the reactor "ReceiptMailer", declared idempotent | NATS      | each copy gives the mail service the same key, by which it sends one receipt |
+      | the projector "OrderSummary"                     | RabbitMQ  | its read model counts the order once                                         |
+      | the policy "OrderToInventory"                    | RabbitMQ  | "inventory" records its ReserveStock command once                            |
+      | the reactor "ReceiptMailer", declared idempotent | RabbitMQ  | each copy gives the mail service the same key, by which it sends one receipt |
 
   @event_receiver
   @parked
@@ -124,11 +126,11 @@ Feature: Event receiver - one coordinator for every event handler
     Then no dead letter is kept for the event, and the position of <handler> is past it
 
     Examples:
-      | handler                       | event bus |
-      | the projector "OrderSummary"  | NATS      |
-      | the policy "OrderToInventory" | NATS      |
-      | the reactor "ShipmentBooker"  | NATS      |
-      | the projector "OrderSummary"  | RabbitMQ  |
+      | handler                                          | event bus |
+      | the projector "OrderSummary"                     | NATS      |
+      | the policy "OrderToInventory"                    | NATS      |
+      | the reactor "ReceiptMailer", declared idempotent | NATS      |
+      | the projector "OrderSummary"                     | RabbitMQ  |
 
   @event_receiver
   @parked
