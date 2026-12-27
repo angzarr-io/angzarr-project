@@ -214,7 +214,7 @@ outcome the same way whichever it is.
   ([handler-contract.md](handler-contract.md) §9). A command or fact fails
   retryably; the host never sends it again by itself, to that child or the
   next. An event is given again once the logic can be reached, and that was one
-  try.
+  try if nothing else was open.
 
 The interval, the deadline, the failure threshold (3 by default, at
 least 1), the grace, the restart backoff and the reset window

@@ -279,7 +279,8 @@ thing was handled. There are three other ends:
   cannot be folded: the coordinator then sends no more.
 - **The stream ends without a proper close**: the process ended, the connection
   broke, or the transport failed. The thing was not handled, and that is a crash
-  of the logic: for an event ONE TRY (BUS-STUCK-002). After the platform's number
+  of the logic: for an event that was the only thing open ONE TRY (BUS-STUCK-002), and
+  for one of several none (BUS-STUCK-007, below). After the platform's number
   of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. For an
   upcaster it is one try of what needed the old events `[proposed]`
   ([upcasting.md](upcasting.md) §6). A
@@ -295,7 +296,7 @@ thing was handled. There are three other ends:
 **Not sent is not a try.** Logic that cannot be reached, so that the thing was
 never sent, is away: an event waits, no try is counted, and no dead letter is
 written (BUS-AWAY-001). That holds between two tries as well, so an ordinary
-restart costs an event one try at most. The coordinator tells the two
+restart costs an event one try at most, and only if it was alone. The coordinator tells the two
 apart by its own side: once it has begun to send, the end of the stream is a
 crash, whether or not anything arrived.
 
@@ -303,8 +304,36 @@ crash, whether or not anything arrived.
 last, and is what says that the history is complete. Logic that has not been
 sent it gives no business answer.
 
-**An event that ends the logic's process each time** is given again each time
-the process is back, and is on the DLQ after the few tries.
+**An event that ends the logic's process each time** (a
+[poison message](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/poison-message-handling))
+is given again each time the process is back, and is on the DLQ after the few tries.
+
+**Several events open when the process ends** `[proposed]` (BUS-STUCK-007; ruling 665). Which of them
+ended it cannot be seen, so none loses a try, and an alert names them all. Once the logic is back, these are given
+again one by one, each while nothing else is open there:
+
+- **Alone, a crash counts.** It is one try of that event, a second crash included.
+  The event is given alone again until it is handled or on the DLQ.
+- **The one-by-one ends** when each of them was handled, is on the DLQ, or is no longer to be given, its
+  stream deleted or its handler suspended. Until then every other event of that handler waits with the bus, whatever its stream.
+  Behind a broker it is told "again later" at once.
+- **An event whose dead letter says that it ended the process** is given alone from then on, when its stream's next
+  event or an operator brings it back. Otherwise it would pull others along each time.
+- **A reactor's effect that broke off** keeps its start ([reactors.md](reactors.md) §6), though no try is counted.
+  Those whose start has run out are given first.
+- **Events that end the process only together** are each handled alone. If they meet again, the same begins anew,
+  with an alert each time.
+- **What counts as open** is every call that this coordinator had begun on the connection that broke. It cannot see those
+  of another coordinator to the same process.
+- **In several copies**, each copy narrows down for its own logic. It keeps the events that were open and does
+  not give them back to the broker, since they would only move on to the next copy and never be alone. A broker
+  is never told that one of them failed. A coordinator that ends itself forgets which they were.
+- **An aggregate's commands and facts** are not narrowed down, since nothing is counted there. Each caller hears
+  UNAVAILABLE and may send again. An upcaster's calls for events are treated as the handler's own.
+
+The cost: until the culprit is found the handler does one event at a time, and each crash alone waits for the process to
+start again. An event that is alone when the process is ended from outside, by a release or for want of memory,
+loses a try although it did nothing.
 
 **A machine that vanished** closes nothing. gRPC's keepalive finds it: while a
 stream is open, the coordinator pings a connection on which nothing has come for
@@ -324,4 +353,4 @@ health service shows that the logic is gone ([liveness.md](liveness.md) §3).
 **The cost.** The history travels again with each command, and the logic keeps
 nothing between two.
 
-Scenarios: C-2360 to C-2364, C-2378 and C-2382 (`business_process.feature`).
+Scenarios: C-2360 to C-2364, C-2378, C-2382 and C-2439 to C-2447 (`business_process.feature`).

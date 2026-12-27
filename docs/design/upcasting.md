@@ -128,7 +128,7 @@ with OK after the last. So however long the history, no message grows with it,
 and the coordinator must read answers while it still sends, or both sides wait
 for each other. A stream that ends without that close gave nothing: what
 had come back is discarded, and the upcaster has crashed: that is one try of what
-needed the old events (PLATFORM-CALL-002) `[proposed]`. An event is on the DLQ after its
+needed the old events, or none if other calls were open there too (PLATFORM-CALL-002, BUS-STUCK-007) `[proposed]`. An event is on the DLQ after its
 tries, and the sender of a command or a fact, or a reader, is told to send the
 same again. An upcaster that could not be reached, so that nothing was sent, is
 away, and no try is counted (§5). The upcaster belongs to one

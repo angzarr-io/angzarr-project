@@ -287,7 +287,7 @@ stream until it has run out ([reactors.md](reactors.md) §6). Each copy remember
 own store or its business logic, or, for what sends to a broker, the broker. No
 turn begins, no dead letter is written, and a transport is told "again later". Business
 logic in another process is away when the event could not be sent to it. A call
-that was sent and broke off is a crash, one try
+that was sent and broke off is a crash, one try if nothing else was open there
 ([handler-contract.md](handler-contract.md) §9); while the logic is then away, no
 further try is counted. The
 connection is tried again until it succeeds, with an alert at each failed try
