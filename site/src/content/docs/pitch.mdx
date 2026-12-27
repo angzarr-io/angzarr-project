@@ -346,9 +346,11 @@ How much of a command's processing the caller waits for is a call-level choice, 
 | RPC | Mode | Handlers named | All others | Use Case |
 |-----|------|------------|----------|----------|
 | `Handle` | DECISION | None | Async | Accept or reject synchronously |
-| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Read-after-write for this aggregate |
+| `HandleSync` | SIMPLE | Waited for, of any kind | Async | Seldom: a caller that must know what the handlers it names made of the command |
 
-No mode waits for reactions. There are no synchronous cascades across aggregates (decision 2.1): they would couple one aggregate's availability to every aggregate downstream of it and hide partial failure. Policies always run asynchronously; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's refusal callback.
+Use `HandleSync` sparingly. It is sometimes warranted, but as a routine it gives up much of what the framework is for, makes every caller as slow as the slowest handler it names, and raises the load.
+
+No mode waits for what happens on another stream. There are no synchronous cascades across aggregates (decision 2.1): they would couple one aggregate's availability to every aggregate downstream of it and hide partial failure. Policies run after the events are persisted; the commands they send are separate commands with their own outcomes, and a refused one comes back to the policy's refusal callback.
 
 ### Observing Effects: the Event Stream
 
@@ -375,7 +377,7 @@ Every command or fact a policy sends carries its trigger's `correlation_id` unch
 | See downstream effects | No | No | Yes (as they occur) |
 | Latency | + decision | + named handlers | Minimal |
 
-**Recommendation:** start with `Handle`. Move to `HandleSync` when you need read-after-write. Use the event stream to watch a workflow unfold.
+**Recommendation:** start with `Handle`. Use `HandleSync` only where a caller cannot go on without a handler's result. Use the event stream to watch a workflow unfold.
 
 ---
 

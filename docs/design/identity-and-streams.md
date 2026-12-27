@@ -611,9 +611,9 @@ business code. A client is answered it; for an event handler's command an alert 
 raised that names it and the stream, and an event handler's fact so answered is
 logged, a ruled exception to facts not being dropped; for a compensation an alert is
 raised too ([policies.md](policies.md) §4). Either way the sender goes on
-([command-handling.md](command-handling.md) §3). Whether a stream has ended is
-asked of the store, never told from the pages loaded: a snapshot may cover the
-end.
+([command-handling.md](command-handling.md) §3). No snapshot covers an
+end: the write that records one carries none, so whoever loads the stream from
+its snapshot on is given its end.
 
 ### 9.2 Who ends a stream
 
@@ -632,8 +632,8 @@ refused `ANGZARR_REASON_UNDECLARED_EVENT`; a `StreamDeleted` in an aggregate's
 answer is, since only a purge writes it.
 
 `StreamEnded` is empty, so the answer's last `Any` packs `StreamEnded {}`. The
-generated answer builder of an aggregate offers `end_stream()`, which appends it
-and takes no event after it.
+generated answer of an aggregate offers `and_end()`, which appends it and takes no
+event after it; an answer may be the end alone.
 
 ### 9.3 EndStream
 
