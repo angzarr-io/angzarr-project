@@ -116,7 +116,9 @@ underneath is selected per use, by the host's configuration.
   coordinator's own connection and only while a stream is open on it, with a
   `keepalive_time` of 45 s and a `keepalive_timeout` of 15 s `[proposed]`, so a
   machine that vanished is noticed after about a minute. The business process
-  permits a ping every 30 s (`keepalive_min_time`) `[proposed]`. `lost` breaks the connection,
+  permits a ping every 30 s (`keepalive_min_time`) `[proposed]`. A host that sets
+  other times sets both ends, `keepalive_min_time` below `keepalive_time`, or the
+  server ends the connection for too many pings. `lost` breaks the connection,
   and with it each call on it, which counts as a crash of the logic
   ([handler-contract.md](handler-contract.md) §9). A coordinator re-describes
   its business process whenever its channel comes

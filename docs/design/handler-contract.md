@@ -275,8 +275,8 @@ thing was handled. There are three other ends:
 - **The stream ends without a proper close**: the process ended, the connection
   broke, or the transport failed. The thing was not handled, and that is a crash
   of the logic: for an event ONE TRY (BUS-STUCK-002). After the platform's number
-  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. An
-  upcaster's broken stream counts as not reached instead `[proposed]`
+  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. For an
+  upcaster it is one try of what needed the old events `[proposed]`
   ([upcasting.md](upcasting.md) §6). A
   command's or a fact's sender is answered UNAVAILABLE
   `ANGZARR_REASON_HANDLER_UNAVAILABLE`, and may send the same again. gRPC
@@ -296,7 +296,7 @@ crash, whether or not anything arrived.
 
 **A history that breaks off is discarded whole.** The command or fact comes
 last, and is what says that the history is complete. Logic that has not been
-sent it decides nothing and answers nothing.
+sent it gives no business answer.
 
 **An event that ends the logic's process each time** is given again each time
 the process is back, and is on the DLQ after the few tries.
@@ -304,9 +304,12 @@ the process is back, and is on the DLQ after the few tries.
 **A machine that vanished** closes nothing. gRPC's keepalive finds it: while a
 stream is open, the coordinator pings a connection on which nothing has come for
 45 seconds, and counts it as broken when no answer comes within 15, so after
-about a minute `[proposed]`. The platform can set both. The
-business process must permit pings that often, since some gRPC servers refuse
-more than one in five minutes unless told; the generated host does. The
+about a minute `[proposed]`. The business process has a limit of its own, how often
+it permits a ping, 30 seconds here `[proposed]`. **The platform sets both ends together, and
+the time permitted stays below the time between pings.** A gRPC server that is pinged
+more often than it permits ends the connection with
+[`too_many_pings`](https://github.com/grpc/grpc/blob/master/doc/keepalive.md), and
+one that was told nothing permits one in five minutes. The
 call was sent, so its end is one try. Where the call runs out of its own time
 first, 30 seconds unless the platform says otherwise, that is a try too, so a
 vanished machine can cost an event more than one before the logic counts as
@@ -316,4 +319,4 @@ health service shows that the logic is gone ([liveness.md](liveness.md) §3).
 **The cost.** The history travels again with each command, and the logic keeps
 nothing between two.
 
-Scenarios: C-2360 to C-2364 and C-2378 (`business_process.feature`).
+Scenarios: C-2360 to C-2364, C-2378 and C-2382 (`business_process.feature`).

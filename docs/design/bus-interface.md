@@ -712,17 +712,42 @@ host sets another for it. Either is a failure that may pass (PLATFORM-FAIL-001).
 The scenarios are C-2306 to C-2308.
 
 **A NATS consumer's life** is the host's (decision 14.198): it names the
-consumer (the component and its instance), removes it when it will not return,
+consumer, by its component alone, so all copies of the component share it, removes it when it will not return,
 and the broker removes one that has been idle for the time the host set.
 Messages are kept by limits of age and size, never until every consumer has
 them, because one consumer that never returned would fill the stream and stop
 its publisher for everyone. How often it brings one event again is its own limit, which the
 host sets; what follows past it is the broker's matter (§2). The number of
 messages outstanding is a plain window, 1,000 by default. Older gaps are
-filled from the store, as any (§16.4). The copies of one handler use one
-consumer, under one name: each is handed part of the events, also of one
+filled from the store, as any (§16.4). Each copy is handed part of the events, also of one
 stream, and what is missing before an event is read from the store
 ([event-receivers.md](event-receivers.md) §4.1).
+
+**A broker's timer brings in no second copy.** A broker gives an event to another copy when it has had no
+answer for some time. So while a copy works on an event, or holds it, its driver
+keeps the broker from doing that:
+
+- **NATS JetStream** waits 30 seconds unless told otherwise (`AckWait`). The driver sends
+  [in-progress acknowledgements](https://docs.nats.io/learn/jetstream/acknowledgment),
+  each of which starts that time again. When a copy is gone they stop, and the
+  event goes to another.
+- **RabbitMQ** cannot be told. Its
+  [acknowledgement timeout](https://www.rabbitmq.com/docs/consumers), 30 minutes unless
+  set, must be longer than the longest time that a copy can hold an event: its turn, tries
+  and pauses included, and the turns that it waits for.
+
+**What a RabbitMQ queue is set to** (a quorum queue, 4.3 or later) `[proposed]`,
+so that what waits is not dropped
+([quorum queues](https://www.rabbitmq.com/docs/quorum-queues)):
+
+- **"Again later" is `basic.nack` with requeue**, never `basic.reject`. Such a return does not
+  count towards the queue's delivery limit.
+- **Delayed retry is on** (`x-delayed-retry-type`), since otherwise a returned event
+  comes back at once. The delay is the queue's, its set minimum, and not one that the bus
+  asks for each time. An event that comes back too early is returned again.
+- **A dead letter exchange is set.** A connection that is lost with an event unanswered does count
+  towards the delivery limit, 20 unless set. Past it the queue drops the event
+  if it has no such exchange.
 
 **What a host wraps** is composition too, each wrapper passing on what it does
 not add (decision 14.194).
@@ -1067,12 +1092,12 @@ What the bus does above a transport is the same for every one:
 |---|---|---|---|---|
 | subscription | a consumer group | a queue, bound to the aggregate's exchange | a durable consumer, named by the host (§8) | a queue |
 | done | commit the partition's offset up to the lowest one unanswered | `basic.ack` | `ack` | `DeleteMessage` |
-| again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, or a delay exchange | `nak` with the delay | `ChangeMessageVisibility` |
+| again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, the queue's delayed retry on (§8) | `nak` with the delay | `ChangeMessageVisibility` |
 | the window | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | `MaxAckPending`, 1,000 by default | the receive batch |
-| the broker's own limit, set by the host (§2) | none | the queue's delivery limit | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
+| the broker's own limit, set by the host (§2) | none | the queue's delivery limit; only lost connections count (§8) | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
 
 - **"Again later"** (§2). The transport carries the event again no earlier than the delay asked
-  (a broker that counts in whole seconds rounds up), and order is not kept
+  (a broker that counts in whole seconds rounds up; RabbitMQ has one delay for each queue, §8), and order is not kept
   across it.
 - **Kafka commits are cumulative per partition**: an offset commit says
   every record below it is done. Its transport keeps the answered offsets
@@ -1087,7 +1112,7 @@ What the bus does above a transport is the same for every one:
 **The conformance suite** checks a transport for: a delivery carries its
 stream, sequence and ordering key, and an event equal to the store's; an unanswered delivery is delivered again after
 reopening, one answered done is not; one answered again later comes again no
-earlier than its delay; a purged stream delivers its purge event, and nothing
+earlier than its delay, or than the queue's own (RabbitMQ, §8); a purged stream delivers its purge event, and nothing
 else of it; a transport with nothing to deliver ends only when it is stopped; a
 stop takes nothing new and waits for the answers owed; a broker's keeps what is
 unanswered through a restart of its own, for each handler (every broker

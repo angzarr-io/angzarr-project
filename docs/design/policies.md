@@ -243,20 +243,20 @@ the command's (§4). If it is there, the command counts as answered: it is not
 sent, and the callback is not called. If not, nobody has acted on a refusal,
 and the command is sent.
 
-When it looks depends on what brought the event:
+When it looks depends on what feeds the handler:
 
-- **In process**, an event that came with its message, and was not handed over
+- **The in-process bus**: an event that came with its message, and was not handed over
   before, looks up nothing.
-- **From a broker**, it always looks, whether or not it was handed the event
-  before: another copy of the policy may have been
+- **A broker**: it always looks, also for an event that it read from the store,
+  and whether or not it was handed the event before: another copy of the policy may have been
   ([event-receivers.md](event-receivers.md) §4.1). The cost is one read at the
   source aggregate for each command sent.
 
-One gap remains between copies. Two of them work on the same event at the same
-moment, and the target refuses the first one's command. It then comes to accept
-that command, and is sent it by the second before the first one's compensation is
-saved. The command and its compensation then both stand, as with a late copy
-(C-1492).
+One gap remains between copies. Two of them work on the same event, and the
+target refuses the first one's command. The second looked before the first one's
+compensation was saved, found nothing, and sends the command, perhaps
+well after the compensation was saved. If the target has come to accept it by then, the
+command and its compensation both stand, as with a late copy (C-1492).
 
 A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.

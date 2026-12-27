@@ -179,11 +179,12 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @parked
   @C-2379
   Scenario Outline: An event too large even as a reference is not sent, and an operator is alerted
+    # Proposed.
     Given a platform whose events are carried by <event bus>, a broker, with a limit so low that even a reference to an event is over it
     When order "order-1" records two events
     Then the broker is sent neither of them, an alert says that the limit is too low, and no dead letter is written
-    When the platform sets a limit that is large enough
-    Then the broker is sent both, in sequence order
+    When the application is started with a limit that is large enough, and order "order-1" records a third event
+    Then the broker is sent all three, in sequence order
 
     Examples:
       | event bus |
@@ -195,21 +196,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
 
     Business logic sees messages and never bytes. Since the name stands beside
     them, a platform can change its choice and still read what it wrote before.
-
-  @delivery_configurations
-  @parked
-  @C-2374
-  Scenario Outline: An event is turned into bytes once, however often it is sent
-    Given a platform whose events are carried by <event bus>, a broker
-    When order "order-1" records an event that is <size>, and the broker takes it only at the third try
-    Then the event's business message was turned into bytes once, for the store and all three tries together
-
-    Examples:
-      | event bus | size                           |
-      | NATS      | small enough for the broker    |
-      | NATS      | larger than the broker carries |
-      | RabbitMQ  | small enough for the broker    |
-      | RabbitMQ  | larger than the broker carries |
+    [open]: how a format other than protobuf is named on a gRPC link, in a read
+    of events, and beside an Any. See docs/design/distributed-transport.md §4.
 
   @delivery_configurations
   @parked
@@ -231,6 +219,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @parked
   @C-2376
   Scenario Outline: An event in a format that the receiver does not have is asked for again
+    # Proposed.
     Given a projector "OrderSummary" of aggregate "order", fed over <event bus>, a broker, on a platform that has only protobuf
     When the broker delivers it an event that names another format
     Then "OrderSummary" is handed nothing, and an alert names the format that is missing
@@ -263,6 +252,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @parked
   @C-2380
   Scenario Outline: While a process does not have the format of a stored event, whatever needs the event waits
+    # Proposed.
     Given order "order-1" holds an event that <store> keeps in a format which this process does not have
     And the projector "OrderSummary" has yet to handle that event
     When a client sends order "order-1" an AddItem command, and an operator asks for "OrderSummary" to be caught up on it

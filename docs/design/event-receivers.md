@@ -234,6 +234,11 @@ pattern). No stream belongs to a copy, no copy knows of another, and nothing is
 locked. The condition above, the position still what the copy read, decides
 between them (BUS-ORDER-004).
 
+That needs a broker, which gives each event to one of them, and one position
+store that all of them reach. A SQLite file is shared by processes of one machine at most,
+never between pods. Copies cannot share events over another coordinator's gRPC
+stream: every subscriber there is sent all of them.
+
 - **Two copies on one event.** The first to write moves the position. The other's
   write is refused, whether it holds an answer or a dead letter. That
   copy drops its work, reads the position again and goes on from there. The event
@@ -256,16 +261,16 @@ What can happen twice, or late, and what an author does about it:
 | Reactor | act again outside | passes on the key that it is given ([reactors.md](reactors.md) §2) |
 
 **A refused command** leaves no trace at its target, and a copy cannot know that
-another was handed the event before. So for an event from a broker the coordinator
-always looks in the event's stream for the compensation before it sends a command,
-and does not send one that was compensated (HANDLER-REFUSED-002). The cost is one
+another was handed the event before. So for a handler fed by a broker the
+coordinator always looks in the event's stream for the compensation before it sends
+a command, also for an event that it read from the store, and does not send one that was compensated (HANDLER-REFUSED-002). The cost is one
 read at the source aggregate for each command sent.
 
 **Known limits.**
 
-- **Two copies at the same moment.** The target may refuse the first copy's command,
-  then come to accept it, and be sent it by the second copy before the first one's
-  compensation is saved. Both then stand, as with a late copy of a command
+- **Two copies on one event.** The second copy may look before the compensation of the first is
+  saved, and send the command afterwards, however much later. If the target has come to accept
+  by then what it refused the first copy, both stand, as with a late copy of a command
   ([policies.md](policies.md) §5; C-1492).
 - **Tries are counted in each copy.** Two copies may so try a failing event more
   often between them than one would.

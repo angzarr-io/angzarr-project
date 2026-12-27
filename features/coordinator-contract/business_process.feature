@@ -109,6 +109,21 @@ Feature: Business logic in another process - given each thing in a call of its o
       | across a network   |
 
   @parked
+  @C-2382
+  Scenario Outline: An old event that ends its upcaster's process each time goes on the DLQ after the few tries
+    # Proposed.
+    Given the projector "OrderSummary" of aggregate "order", set to three tries, whose upcaster, running <upcaster runs>, is started again whenever it ends
+    And the upcaster's process ends each time it is given the old form of the OrderPlaced event of order "order-1"
+    When order "order-1" has that event to be handled
+    Then the upcaster is given it three times, each once it is back, and then no more
+    And one dead letter holds the event with reason ANGZARR_REASON_UPCASTER_UNAVAILABLE, counting three failures, and an alert is raised
+
+    Examples:
+      | upcaster runs      |
+      | in a child process |
+      | across a network   |
+
+  @parked
   @C-2364
   Scenario Outline: A machine that vanished without a word is noticed after about a minute, or after what the platform sets
     Given <component>, its business logic running <logic runs>, which the platform allows an hour for each call

@@ -371,14 +371,15 @@ or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
 The upcaster sidecar that the coordinator of `component` upcasts through (decision
-14.39) is configured but could not be reached, or answered under a
+14.39) is configured but could not be reached, broke off its call, or answered under a
 retryable status (`cause`): the coordinator delivers nothing it would have
 to upcast, stays ready, and reports
 `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE` (`docs/design/upcasting.md` §5;
 decision 14.164). A
 waiting caller and a query are answered this key, to resend; an event
-handler's event waits until the sidecar is back (BUS-AWAY-001), so it is never
-a dead letter's reason. A rule that fails (an error status that the upcaster itself answers) is
+handler's event waits until the sidecar is back (BUS-AWAY-001). It is a
+dead letter's reason only where the sidecar broke off its call at each of the
+event's tries `[proposed]` ([upcasting.md](upcasting.md) §6). A rule that fails (an error status that the upcaster itself answers) is
 a handler bug, never this. Class: by its status, UNAVAILABLE, bug,
 retryable. (Decision 14.51.)
 

@@ -94,16 +94,22 @@ a store, writes for itself.
   [decorator pattern](https://en.wikipedia.org/wiki/Decorator_pattern)).
 - **The format's name goes with the bytes.** Each bus message has a header that
   names the content type of its business message, `application/protobuf` for
-  protobuf: what CloudEvents calls
+  protobuf `[proposed]`: what CloudEvents calls
   [`datacontenttype`](https://github.com/cloudevents/spec/blob/main/cloudevents/spec.md#datacontenttype).
   Each stored event, too, names its format, and one that names none is protobuf.
 - **A receiver that does not have the format** treats the message as one it cannot
   read: its handler is given nothing, the broker is asked for it again later
-  (BUS-FEED-003), and an alert is raised.
-- **A stored event whose format a process does not have** is like something that
+  (BUS-FEED-003), and an alert is raised `[proposed]`.
+- **A stored event whose format a process does not have** `[proposed]` is like something that
   is away (BUS-AWAY-001). Whatever needs the event waits, with an alert and no
   dead letter, until a process that has the format runs. The sender of a command
   whose decision needs it is told to send the same again.
+
+**Formats other than protobuf** `[open]`. How such a format is named on a gRPC
+link, in the answer of `GetEvents`, and beside a `google.protobuf.Any`, which is
+defined to hold protobuf, is not settled. A coordinator in a process of its own
+knows no business types, so it can only pass the bytes on: it can never convert
+them from one format to another.
 
 The in-process bus carries objects. It has no serializer and no limit.
 
@@ -119,10 +125,12 @@ order is the same for all of them, and is written once, not in each driver:
 2. **On receipt:** resolve every claim check back into its page's payload before
    anything else sees the event.
 
-**Too large even so.** A message that is over the limit with the reference in the
+**Too large even so** `[proposed]`. A message that is over the limit with the reference in the
 payload's place means that the limit is set too low. It is not sent, and an alert
-says so. That event and the later ones of its stream wait, as for a broker that is
-away, until the platform sets a larger limit.
+says so. That event and the later ones of its stream wait. The limit is what the platform
+gave at the start, so a larger one takes a new start. After that they go
+out, in order, with their stream's next event, or at an operator's request, as
+whatever a stop left unsent ([bus-interface.md](bus-interface.md) §8).
 
 An event is sent only after it was saved, and the store always has its whole
 payload. So a reference names something that is there, unless its stream was
@@ -159,7 +167,8 @@ event. File and object storage follow as further schemes, for example:
   s3://bucket/prefix/{hash}.bin
 ```
 
-Scenarios: C-2370 to C-2377, C-2379 and C-2380 (`delivery_configurations.feature`).
+Scenarios: C-2370 to C-2373, C-2375 to C-2377, C-2379 and
+C-2380 (`delivery_configurations.feature`).
 
 ### 4.1 The command bus
 
