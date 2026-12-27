@@ -129,6 +129,15 @@ Feature: The generated component descriptor
     And events "order.ItemAdded", "order.OrderAudited" and "order.PaymentRecorded", each once
 
   @descriptor
+  @C-2454
+  Scenario: An aggregate's descriptor names, for a fact that any aggregate may take, the events that the aggregate declares for it
+    Given an aggregate component "OrderAggregate" owning aggregate "order" with command "order.PlaceOrder" emitting "order.OrderPlaced"
+    And it takes "scheduler.RecordAlarm", a fact that any aggregate may take, and declares "order.OrderCancelled" for it
+    When the component's descriptor is generated
+    Then its aggregate arm lists fact "scheduler.RecordAlarm" with emits "order.OrderCancelled" alone
+    And events "order.OrderPlaced" and "order.OrderCancelled", each once
+
+  @descriptor
   @C-0867
   Scenario: A projector's descriptor lists each aggregate whose events it names
     # Derived from the events it names (decision 14.78); no wildcard aggregate

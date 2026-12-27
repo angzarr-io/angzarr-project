@@ -561,7 +561,10 @@ message DeadLetterFailure {
 // trigger's book, the command as it was sent, and the refusal. What
 // HandleRefusal is handed (docs/design/policies.md §3).
 message RefusedCommand {
-  // A book of the source stream holding the event that caused the command.
+  // A book of the source stream holding the event that caused the command,
+  // whole. Once that stream is deleted: holding its StreamDeleted instead,
+  // the one event it still has, at its own sequence; the command's causation
+  // still names the event. docs/design/policies.md §3.
   EventBook trigger = 1;
   // The refused command, as it was sent.
   CommandBook command = 2;
@@ -661,7 +664,8 @@ message CommandDescriptor {
 message FactDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
   // Its emits, as CommandDescriptor.emits. For a fact that any aggregate may
-  // take: every event of this aggregate.
+  // take: the events that this aggregate declares for it, in a nested message
+  // of the fact's name. docs/design/component-options.md §7.
   repeated string emits = 2;
 }
 

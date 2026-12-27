@@ -916,4 +916,13 @@ enum AngzarrReason {
     args: ["format", "type_url"]
     grpc_status: UNAVAILABLE
   }];
+  // Raised by the generator (`angzarr lint`, angzarr-build), as a refusal
+  // to generate.
+  // An aggregate (`message`, its declaration) takes a fact that any aggregate
+  // may take (`type_name`), and does not say which events it records for it.
+  // docs/design/reason-keys.md §13.25.
+  ANGZARR_REASON_FACT_EVENTS_UNDECLARED = 108 [(reason) = {
+    args: ["message", "type_name"]
+    grpc_status: INTERNAL
+  }];
 }

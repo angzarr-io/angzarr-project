@@ -235,7 +235,8 @@ declaration, any aggregate its sends lists, as a policy's.
 A refusal of a command a reactor sent comes back to it as a policy's does
 ([policies.md](policies.md) §3 and §4), through ReactorService.HandleRefusal,
 handed the refusal and its key (`ReactorRefusal`; the key is §3.3's refusal
-form with no index netstring). It is an effect: the verdict is taken first, as
+form with no index netstring), the event that led to the command with it, or that this
+event was deleted ([policies.md](policies.md) §3). It is an effect: the verdict is taken first, as
 for React. The refusal is the aggregate's decision; the reactor's part is what
 follows it outside (a refund for a refused booking, say), which is why the
 callback may do I/O and is verdicted. It answers HandleRefusalResponse, a

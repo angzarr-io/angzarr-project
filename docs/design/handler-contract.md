@@ -245,7 +245,7 @@ handler sent, the event that led to it is dead-lettered as well.
 
 The refused event handler's HandleRefusal receives the refusal as the destination answered it, packed
 (RefusedCommand.refusal), with the command it refused and the book holding the
-event that caused it. Typed only: every refusal is one of its command's
+event that caused it, or, once that event's stream is deleted, its StreamDeleted. Typed only: every refusal is one of its command's
 refuses messages. What the handler does with it is [policies.md](policies.md)
 §3.
 

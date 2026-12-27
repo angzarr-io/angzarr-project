@@ -12,7 +12,9 @@ option ruby_package = "Angzarr";
 // The options that make a message a component, a command or a fact. What
 // belongs to a declaration is named by the fields of messages nested in it, so
 // protoc checks every name:
-//   a component's marker   Takes, Keeps (an aggregate's only), Follows, Sends
+//   a component's marker   Takes, Keeps (an aggregate's only), Follows, Sends;
+//                          and, in an aggregate's, the name of each fact that it
+//                          takes and any aggregate may take, with an Emits in it
 //   a command, a fact      Emits, Refuses
 //   an event               CommutesWith
 // Only the types of their fields mean something. The words, and what the
@@ -34,7 +36,10 @@ message ComponentOptions {
 }
 
 // An aggregate. Its marker's Takes names the commands and facts that it takes,
-// and Keeps its state.
+// and Keeps its state. For each fact that any aggregate may take (its own
+// package declares none of them), a message nested in the marker with the
+// fact's name holds an Emits: the events that this aggregate may record for
+// it, empty for none. docs/design/component-options.md §7.
 message AggregateDecl {
   // The aggregate of the event stream it owns. Required; carried by the
   // aggregate's angzarr.io/aggregate label.
@@ -88,7 +93,8 @@ enum ConflictMode {
 
 // Marks a message as a FACT: something that already happened, which its
 // aggregate records and cannot refuse (decision 14.91). Its Emits names the
-// events that it may record. docs/design/component-options.md §7.
+// events that it may record; a fact that any aggregate may take has none, and
+// each aggregate that takes it names them (AggregateDecl). docs/design/component-options.md §7.
 message FactOptions {}
 
 extend google.protobuf.MessageOptions {

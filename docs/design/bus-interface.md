@@ -590,7 +590,15 @@ one reaches its sender's refusal callback with the purge event as its
 trigger.
 
 **A message already sent** when the purge lands is its destination's. A
-refusal of it is told to the handler that sent it, as any refusal is (C-2298).
+refusal of it is told to the handler that sent it, as any refusal is, but
+without the contents of the event that led to it: the handler hears that the event
+was deleted (C-2298; [policies.md](policies.md) §3 and §4).
+
+**What is handed again after the purge** is the purge event alone. A refusal that a
+crash kept from being answered is not told again, since its event is not handed
+again (C-2450). A dead letter that a handler in another process still holds, and that
+is put back before the news arrives there, is handled as any older event: its
+event is given whole, and a refusal of what it leads to as well.
 
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused

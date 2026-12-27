@@ -15,7 +15,10 @@ Feature: A refused command comes back to the handler that sent it
   Rule: A handler whose command was refused is told so, and may compensate with one fact for the stream whose event caused the command
 
     Its callback translates the refusal, as it translates an event; it
-    decides nothing. Its aggregate decides what follows, and who else must
+    decides nothing. It is given the whole event that led to the command, so
+    nothing need be copied into the command for its sake. Of an event whose
+    stream was deleted it is told only that: a deleted stream's contents are
+    given to nobody. Its aggregate decides what follows, and who else must
     know hears it from that aggregate's event.
 
   @policy_refusal
@@ -26,7 +29,7 @@ Feature: A refused command comes back to the handler that sent it
     And each of the two wallets has 220 available
     When "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records BuyInStarted under correlation "0192a6b0-0000-7000-8000-000000000021"
     Then wallet "p-2" records the hold of 100, and wallet "p-1" nothing of the 500
-    And <handler>'s refusal callback is called once, with the BuyInStarted event, the HoldFunds command of 500 as it was sent, and an InsufficientFunds with available 220 and requested 500, and no text
+    And <handler>'s refusal callback is called once, with the BuyInStarted event and all its contents, the HoldFunds command of 500 as it was sent, and an InsufficientFunds with available 220 and requested 500, and no text
     And "buy-in" root "0192a6b0-0000-7000-8000-000000000021" records RecordHoldDecline once, its provenance produced, naming the BuyInStarted event and <handler>, under that correlation, and no other stream records anything because of the refusal
     And neither HoldFunds command is sent again or dead-lettered
 
@@ -37,11 +40,73 @@ Feature: A refused command comes back to the handler that sent it
 
   @policy_refusal
   @C-2298
-  Scenario: A refusal is told even if the stream of the event was deleted meanwhile
-    Given "BuyInToWallet" answered a BuyInStarted event with a HoldFunds command, and the buy-in was then deleted
+  Scenario Outline: A refusal is told even if the stream of the event was deleted meanwhile, and then without the event's contents
+    Given <handler> answered a BuyInStarted event with a HoldFunds command, and the buy-in was then deleted
     When wallet "p-1" refuses HoldFunds with InsufficientFunds
-    Then "BuyInToWallet"'s refusal callback is called with that refusal, and compensates with its RecordHoldDecline fact
-    And the deleted buy-in records nothing, which is logged and alerted, and no dead letter is written
+    Then <handler>'s refusal callback is called with the HoldFunds command as it was sent, that refusal, and that the event was deleted, and nothing that the BuyInStarted event held
+    And it compensates with its RecordHoldDecline fact, of which the deleted buy-in records nothing, which is logged and alerted, and no dead letter is written
+    And <handler> is then handed the delete of the buy-in
+
+    Examples:
+      | handler                    |
+      | the policy "BuyInToWallet" |
+      | the reactor "BuyInDesk"    |
+
+  @policy_refusal
+  @C-2448
+  Scenario: A reactor's verdict on a refusal is asked without the contents of an event deleted meanwhile
+    Given the reactor "BuyInDesk" answered a BuyInStarted event with a HoldFunds command, and the buy-in was then deleted
+    When wallet "p-1" refuses HoldFunds with InsufficientFunds
+    Then "BuyInDesk" is asked for its verdict with the HoldFunds command as it was sent, that refusal, and that the event was deleted, and nothing that the BuyInStarted event held
+
+  @policy_refusal
+  @parked
+  @C-2449
+  Scenario Outline: A handler in another process than the stream's is told of a refusal without the event's contents once the delete is known there
+    # It is the same moment from which it is given no older event of the stream
+    # (HANDLER-DELETE-001).
+    Given <handler>, in another process than the "buy-in" aggregate, answered a BuyInStarted event with a HoldFunds command
+    And the buy-in was then deleted, and the news of it <news>
+    When wallet "p-1" refuses HoldFunds with InsufficientFunds
+    Then <handler>'s refusal callback is called with the HoldFunds command as it was sent, that refusal, and <event>
+    And the deleted buy-in records nothing of what it compensates with, which is logged and alerted
+    And <handler> is handed the delete of the buy-in once the news of it is there
+
+    Examples:
+      | handler                    | news                             | event                                           |
+      | the policy "BuyInToWallet" | has reached that process         | that the event was deleted, and nothing it held |
+      | the reactor "BuyInDesk"    | has reached that process         | that the event was deleted, and nothing it held |
+      | the policy "BuyInToWallet" | has not reached that process yet | the BuyInStarted event                          |
+      | the reactor "BuyInDesk"    | has not reached that process yet | the BuyInStarted event                          |
+
+  @policy_refusal
+  @C-2450
+  Scenario Outline: A refusal that a crash kept from being answered is not told again once the event's stream is deleted
+    Given <handler> answered a BuyInStarted event with a HoldFunds command, which wallet "p-1" refused with InsufficientFunds
+    And the coordinator crashed before <handler>'s refusal callback had answered, and the buy-in was deleted
+    When the coordinator runs again, and an operator asks for <handler> to be caught up
+    Then <handler> is handed the delete of the buy-in, and neither the BuyInStarted event nor the refusal
+    And HoldFunds is not sent again
+
+    Examples:
+      | handler                    |
+      | the policy "BuyInToWallet" |
+      | the reactor "BuyInDesk"    |
+
+  @policy_refusal
+  @meta_events
+  @C-2451
+  Scenario Outline: A refused command that the end of a stream led to comes back with that end
+    # A delete as the event itself: C-1465.
+    Given <handler> answers the end of a buy-in with a HoldFunds command for wallet "p-1"
+    When the buy-in is ended, and wallet "p-1" refuses HoldFunds with InsufficientFunds
+    Then <handler>'s refusal callback is called with the HoldFunds command as it was sent, that refusal, and the end of the buy-in, which has no contents
+    And the ended buy-in records nothing of what it compensates with, which is logged and alerted
+
+    Examples:
+      | handler                    |
+      | the policy "BuyInToWallet" |
+      | the reactor "BuyInDesk"    |
 
   @policy_refusal
   @C-0981

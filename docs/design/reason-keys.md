@@ -1202,7 +1202,7 @@ is generated, fixed in the protos. Where a runtime refuses the same
 condition, the generator answers that key: one component_name for two
 components (§8.11), a component with no kind arm (§10.15), and in a
 generation of policies alone a policy's input aggregate that no component
-owns (§10.57). §13.1 to §13.13 and §13.24 are the conditions only the generator
+owns (§10.57). §13.1 to §13.13, §13.24 and §13.25 are the conditions only the generator
 sees in the component options, each in its section of
 component-options.md; their scenarios are
 features/codegen/component_options.feature. §13.23 is raised by the code that
@@ -1223,7 +1223,9 @@ implementation's code (decision 14.157).
 The declaration of `message` holds or names a message (`type_name`) that it does
 not take there (§2): a nested message that is none of its words, a misspelled
 one among them; in Takes, a message that is neither a command nor a fact, or a
-command that another aggregate takes; in Keeps, a second field. C-2284, C-2286.
+command that another aggregate takes; in Keeps, a second field; in an aggregate,
+events declared for a fact that it does not take, or that has an Emits of its own
+(§7). C-2284, C-2286.
 
 ### 13.2 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`
 
@@ -1351,3 +1353,11 @@ A policy or a reactor (`component`; `component_kind`) that names events of two
 aggregates (`first`, `second`): it follows one. Work that joins several is an
 integration aggregate's (component-options.md §4;
 [integration-aggregates.md](integration-aggregates.md)). C-1730.
+
+### 13.25 `ANGZARR_REASON_FACT_EVENTS_UNDECLARED`
+
+An aggregate (`message`, its declaration) that takes a fact any aggregate may
+take (`type_name`) and does not say which events it records for it
+(component-options.md §7). The same for two such facts of one name, from two
+packages: a nested message of that name cannot say which it means. Not §13.1,
+since nothing is misspelled or misplaced: the message shows what to add. C-2452.

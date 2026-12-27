@@ -178,13 +178,28 @@ Feature: Component declarations - lint warnings and errors
     And lint exits with a non-zero status
 
     Examples:
-      | declaration                                                                                            | message                | type                         |
-      | a policy "order.OrderToInventory" that has a Keeps                                                     | order.OrderToInventory | order.OrderToInventory.Keeps |
-      | an aggregate "order.OrderAggregate" whose Takes names the event "order.ItemAdded"                      | order.OrderAggregate   | order.ItemAdded              |
-      | an aggregate "order.CartAggregate" that takes "order.AddItem", which "order.OrderAggregate" takes      | order.CartAggregate    | order.AddItem                |
-      | an aggregate "order.CartAggregate" whose Keeps names "order.CartState", and "order.CartTotals" besides | order.CartAggregate    | order.CartTotals             |
-      | a projector "order.OrderView" that has a Keeps                                                         | order.OrderView        | order.OrderView.Keeps        |
-      | a reactor "order.ShipmentBooker" that has a Keeps                                                      | order.ShipmentBooker   | order.ShipmentBooker.Keeps   |
+      | declaration                                                                                                    | message                | type                               |
+      | a policy "order.OrderToInventory" that has a Keeps                                                             | order.OrderToInventory | order.OrderToInventory.Keeps       |
+      | an aggregate "order.OrderAggregate" whose Takes names the event "order.ItemAdded"                              | order.OrderAggregate   | order.ItemAdded                    |
+      | an aggregate "order.CartAggregate" that takes "order.AddItem", which "order.OrderAggregate" takes              | order.CartAggregate    | order.AddItem                      |
+      | an aggregate "order.CartAggregate" whose Keeps names "order.CartState", and "order.CartTotals" besides         | order.CartAggregate    | order.CartTotals                   |
+      | a projector "order.OrderView" that has a Keeps                                                                 | order.OrderView        | order.OrderView.Keeps              |
+      | a reactor "order.ShipmentBooker" that has a Keeps                                                              | order.ShipmentBooker   | order.ShipmentBooker.Keeps         |
+      | an aggregate "order.OrderAggregate" that declares events for a fact "RecordAlarn", and takes none of that name | order.OrderAggregate   | order.OrderAggregate.RecordAlarn   |
+      | an aggregate "order.OrderAggregate" that declares events for "order.RecordPayment", a fact of its own package  | order.OrderAggregate   | order.OrderAggregate.RecordPayment |
+
+  @C-2452
+  Scenario Outline: An aggregate that takes a fact any aggregate may take, and does not say which events it records for it, fails generation
+    # Passed over in silence, the only way to have such an event would be to
+    # name it falsely under a command.
+    Given an aggregate "order.OrderAggregate" that takes "scheduler.RecordAlarm", a fact that any aggregate may take, and <says>
+    When the protos are linted
+    Then <outcome>
+
+    Examples:
+      | says                                 | outcome                                                                                                                                                             |
+      | says nothing of its events           | lint reports an error with reason ANGZARR_REASON_FACT_EVENTS_UNDECLARED naming "order.OrderAggregate" and "scheduler.RecordAlarm", and exits with a non-zero status |
+      | says that it records no event for it | lint reports no error for "order.OrderAggregate"                                                                                                                    |
 
   @C-0626
   Scenario: A refuses type from another aggregate fails generation
@@ -301,7 +316,8 @@ Feature: Component declarations - lint warnings and errors
   Scenario Outline: A command, a fact or a refusal declared outside its aggregate's package fails generation
     # An aggregate's commands, facts and refusals are its own contract,
     # generated in its own package (decision 14.154). A fact that any aggregate
-    # may take is outside it too, and emits nothing that it could name (C-1043).
+    # may take is outside it too: it names no event itself, and the aggregate
+    # that takes it declares them (C-2452).
     Given an aggregate component "WalletAggregate" owning aggregate "wallet" in package "wallet"
     And <declared> in package "ledger"
     When the protos are linted
@@ -385,6 +401,15 @@ Feature: Component declarations - lint warnings and errors
     When the handler interfaces are generated
     Then the RecordItemDelivery handler returns a list of the events that its emits lists, or fails
     And one that answers with the refusal "order.ItemOutOfStock" does not compile
+
+  @C-2453
+  Scenario: An aggregate answers a fact that any aggregate may take with the events that it declares for it, and no other
+    Given aggregates "order" and "payment", which each take "scheduler.RecordAlarm", a fact that any aggregate may take
+    And "order" declares "order.OrderCancelled" for it, which no command or fact of its own emits, and "payment" declares "payment.PaymentExpired"
+    When the handler interfaces are generated
+    Then the RecordAlarm handler of "order" returns a list of OrderCancelled events, which may be empty
+    And one that answers with "order.OrderPlaced", another event of "order", does not compile
+    And the RecordAlarm handler of "payment" returns a list of PaymentExpired events, which may be empty
 
   # C-0648 and C-0864 (a handler returning Emit or FactEmit) are retired: a
   # handler answers its events, or for a command a refusal, and no more
