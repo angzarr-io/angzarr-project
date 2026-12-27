@@ -331,14 +331,18 @@ malformed input, never this. (Decision 14.49.)
 ### 10.8 `ANGZARR_REASON_HANDLER_UNAVAILABLE`
 
 The coordinator could not reach the business process that handles `aggregate`:
-its process is not running, the connection or the transport failed, or the
+its process is not running, the stream of the call ended without its proper
+close ([handler-contract.md](handler-contract.md) §9), or the
 call timed out before an answer (`cause`, the transport's failure, a
-third-party library's text as `cause.ext_err_txt`). Nothing ran and nothing
-was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
+third-party library's text as `cause.ext_err_txt`). The logic may have run, but
+nothing of it was taken and nothing was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
 backoff and jitter. Where an event handler's few tries end ([command-handling.md](command-handling.md) §3) its event is dead-lettered with
 this key and its args, as last answered, as its dead letter's reason
 (transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
-for write races only (decision 14.48, amended), and alerted. A business
+for write races only (decision 14.48, amended), and alerted. That is so where
+the call ran out of its time, or the target of a message was away. A handler's own
+logic that cannot be reached, or whose stream broke, leaves no dead letter
+(BUS-AWAY-001). A business
 process that is reached and answers a retryable bug of its own answers
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout here
 is the coordinator's own, on business code: a caller's own deadline that
@@ -374,7 +378,7 @@ to upcast, stays ready, and reports
 decision 14.164). A
 waiting caller and a query are answered this key, to resend; an event
 handler's event waits until the sidecar is back (BUS-AWAY-001), so it is never
-a dead letter's reason. A rule that fails (an error status from Upcast) is
+a dead letter's reason. A rule that fails (an error status that the upcaster itself answers) is
 a handler bug, never this. Class: by its status, UNAVAILABLE, bug,
 retryable. (Decision 14.51.)
 

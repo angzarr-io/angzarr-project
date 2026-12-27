@@ -24,8 +24,8 @@ angzarr-router's own `conformance/`, which this replaces.
   `RecordStockHoldRequest`) for `inventory`, and translates the inventory's
   refusal `StockShort` into the order fact `RecordStockUnavailable`.
 - [`txtpb/`](txtpb/): orthogonal requests the step definitions fill in:
-  `HandleRequest`s (`io.angzarr.component.v1`, its `command` book) for the
-  commands, and an `EventPage` (its `event` arm) for a prior Increased.
+  `HandleRequest`s (`io.angzarr.component.v1`, its `command` part, the last
+  message of a call) for the commands, and an `EventPage` (its `event` arm) for a prior Increased.
 
 ## CounterAggregate
 
@@ -37,8 +37,8 @@ angzarr-router's own `conformance/`, which this replaces.
 
 The `IncreaseBy` handler also records the context it observed
 (`next_sequence`, `had_prior_events`), so scenarios can assert the
-historical evidence the router supplies from `HandleRequest.history`. A command no handler claims
-(`test.counter.Reserve`) is `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, before any fold.
+historical evidence the router supplies from the events that came before the command. A command no handler claims
+(`test.counter.Reserve`) is `ANGZARR_REASON_UNKNOWN_COMMAND_TYPE`, and nothing is decided.
 
 ## What the router does not do
 

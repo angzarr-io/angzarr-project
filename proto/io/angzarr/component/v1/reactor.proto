@@ -18,21 +18,25 @@ option ruby_package = "Angzarr::Component";
 // the coordinator asks Verdict; a reactor declared idempotent
 // (ReactorDecl.idempotent) serves no Verdict, and its coordinator answers
 // DELIVER in Verdict's place, with no call.
+//
+// Each call is one stream for one thing asked or handled: one message, and the
+// coordinator closes its side; then the answer. One that ends without its
+// proper close was not handled: docs/design/handler-contract.md §9.
 service ReactorService {
   // Whether the effect for a trigger (or a refusal) is to run: DELIVER or SKIP.
   // Called before every React and HandleRefusal of a reactor not declared
   // idempotent; never called for one declared idempotent.
   // docs/design/reactors.md §3.
-  rpc Verdict(VerdictRequest) returns (VerdictResponse);
+  rpc Verdict(stream VerdictRequest) returns (VerdictResponse);
 
   // Run the effect for one trigger, a book of one event, answering the commands and
   // facts it feeds back, each naming its cause in the book. Called only
   // after a DELIVER verdict. docs/design/reactors.md §2 and §4.
-  rpc React(ReactorTrigger) returns (ReactorResponse);
+  rpc React(stream ReactorTrigger) returns (ReactorResponse);
 
   // Run the effect for one refusal of a command the reactor sent. Called
   // only after a DELIVER verdict. docs/design/reactors.md §5.
-  rpc HandleRefusal(ReactorRefusal) returns (HandleRefusalResponse);
+  rpc HandleRefusal(stream ReactorRefusal) returns (HandleRefusalResponse);
 }
 
 // One trigger as a reactor is handed it: a book that holds one

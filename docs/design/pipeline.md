@@ -189,7 +189,7 @@ expected sequence of its own, and an event handler states none (decision
                      another copy of it (the id is looked up again, §2):
                      then DUPLICATE.
   AGGREGATE_HANDLES  Handle is called once at the head, with the head's
-                     state and the window (HandleRequest.window; empty at
+                     state and the window (HandleRequest.window; none at
                      the head); the handler resolves it. Losing the race:
                      re-run with the widened window, under the race
                      re-run cap (§4).

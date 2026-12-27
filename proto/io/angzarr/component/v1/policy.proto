@@ -14,16 +14,20 @@ option ruby_package = "Angzarr::Component";
 // process serves for it. One event-handler interface (decision 14.118):
 // React to one stream's book of events, and HandleRefusal to one refusal of a
 // command it sent (decision 14.196). docs/design/policies.md.
+//
+// Each call is one stream for one event or refusal: one message, and the
+// coordinator closes its side; then the answer. One that ends without its
+// proper close was not handled: docs/design/handler-contract.md §9.
 service PolicyService {
   // React to a book of one source stream's events: the commands and facts
   // for the policy's destination, each naming its cause.
   // docs/design/policies.md §1 and §6.
-  rpc React(ReactRequest) returns (ReactResponse);
+  rpc React(stream ReactRequest) returns (ReactResponse);
 
   // Handle one refusal of the policy's command: one fact for the stream whose
   // event caused the command, or none.
   // docs/design/policies.md §3.
-  rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
+  rpc HandleRefusal(stream io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
 
 // What React is handed: one stream's book, holding one event, upcast

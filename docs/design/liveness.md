@@ -92,7 +92,7 @@ underneath is selected per use, by the host's configuration.
   use                                         default     watcher
   a host and its local child processes        health      the host
   the admin registration                      heartbeat   the admin application
-  a coordinator and the components it drives  heartbeat   the coordinator
+  a coordinator and the components it drives  keepalive   the coordinator
     over a network
 ```
 
@@ -112,9 +112,14 @@ underneath is selected per use, by the host's configuration.
   (business processes: an aggregate's, driven by its pipeline,
   [pipeline.md](pipeline.md); a projector's, a policy's or a
   reactor's, driven by the event receiver's coordinator,
-  [event-receivers.md](event-receivers.md)): `heartbeat`, named a use by
-  decision 14.167 and not yet specified as one. Until a decision of its own, a
-  coordinator re-describes its business process whenever its channel comes
+  [event-receivers.md](event-receivers.md)): `keepalive`, on the
+  coordinator's own connection and only while a stream is open on it, with a
+  `keepalive_time` of 45 s and a `keepalive_timeout` of 15 s `[proposed]`, so a
+  machine that vanished is noticed after about a minute. The business process
+  permits a ping every 30 s (`keepalive_min_time`) `[proposed]`. `lost` breaks the connection,
+  and what was being handled was not handled
+  ([handler-contract.md](handler-contract.md) §9). A coordinator re-describes
+  its business process whenever its channel comes
   back up ([component-registration.md](component-registration.md) §4).
 
 **What it replaces, and what it does not.** Decision 14.117's

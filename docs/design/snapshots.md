@@ -53,7 +53,7 @@ A snapshot records what produced it: the state's type (the type URL of
 the state (rules_version, the business binary's full version). The
 coordinator, never the business logic, decides whether a snapshot may be
 used. It is never upcast. The coordinator offers a snapshot with a delivery
-(the history of
+(the first part of the stream that Handle or Record is handed,
 io.angzarr.component.v1.HandleRequest or RecordRequest) only if both hold:
 
 1. the fully-qualified name its state's type URL ends in (the text after

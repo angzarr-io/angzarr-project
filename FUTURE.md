@@ -128,8 +128,8 @@ The CLI does the wiring:
   build) and the locked dependencies into a project environment, so no system Python is assumed and
   developers get a working uv environment for the handler.
 
-Until then, the Rust handler interface keeps the same shape as `CommandHandlerService`'s request and
-response, so a remote adapter needs no retrofit.
+Until then, the Rust handler interface keeps to what `CommandHandlerService` hands over and is answered,
+so a remote adapter only reads and writes the call's stream.
 
 First step: a spike that runs one Python policy doing a PyTorch inference as a child process over a
 local socket. Confirm which transports each supported language's gRPC library accepts (a Unix socket

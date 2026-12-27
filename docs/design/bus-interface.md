@@ -276,7 +276,9 @@ broker that carries the events has a DLQ of its own, managed with its own tools.
 
 **What every event needs is away**: the store it is read from, the handler's
 own store or its business logic, or, for what sends to a broker, the broker. No
-turn begins, no dead letter is written, and a transport is told "again later". The
+turn begins, no dead letter is written, and a transport is told "again later". Business
+logic in another process is away too when the stream of a call ended without its
+proper close ([handler-contract.md](handler-contract.md) §9). The
 connection is tried again until it succeeds, with an alert at each failed try
 after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. What

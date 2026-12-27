@@ -209,9 +209,11 @@ outcome the same way whichever it is.
   initial, 1.6 multiplier, 0.2 jitter, at most 120 s; the host's to
   override), as often as it takes (C-2107). The delay starts afresh once the child
   has been healthy for the reset window (`unhealthy_reset_ms`), unbroken.
-- **In flight.** A call in flight on a child the host stops fails
+- **In flight.** A call in flight on a child the host stops, or on one that
+  ended, broke off and handled nothing
+  ([handler-contract.md](handler-contract.md) §9). A command or fact fails
   retryably; the host never sends it again by itself, to that child or the
-  next. Whether it is retried is its caller's to decide.
+  next. An event is given again once the logic can be reached.
 
 The interval, the deadline, the failure threshold (3 by default, at
 least 1), the grace, the restart backoff and the reset window

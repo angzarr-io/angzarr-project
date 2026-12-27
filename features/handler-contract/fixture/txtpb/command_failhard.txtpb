@@ -1,10 +1,12 @@
 # Orthogonal HandleRequest for the FailHard command (no fields).
 command {
-  cover { aggregate: "counter" }
-  page {
-    payload {
-      [type.googleapis.com/test.counter.FailHard] {}
+  command {
+    cover { aggregate: "counter" }
+    page {
+      payload {
+        [type.googleapis.com/test.counter.FailHard] {}
+      }
+      client {}
     }
-    client {}
   }
 }
