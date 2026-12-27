@@ -100,6 +100,10 @@ a store, writes for itself.
 - **A receiver that does not have the format** treats the message as one it cannot
   read: its handler is given nothing, the broker is asked for it again later
   (BUS-FEED-003), and an alert is raised.
+- **A stored event whose format a process does not have** is like something that
+  is away (BUS-AWAY-001). Whatever needs the event waits, with an alert and no
+  dead letter, until a process that has the format runs. The sender of a command
+  whose decision needs it is told to send the same again.
 
 The in-process bus carries objects. It has no serializer and no limit.
 
@@ -114,6 +118,11 @@ order is the same for all of them, and is written once, not in each driver:
    serialized again.
 2. **On receipt:** resolve every claim check back into its page's payload before
    anything else sees the event.
+
+**Too large even so.** A message that is over the limit with the reference in the
+payload's place means that the limit is set too low. It is not sent, and an alert
+says so. That event and the later ones of its stream wait, as for a broker that is
+away, until the platform sets a larger limit.
 
 An event is sent only after it was saved, and the store always has its whole
 payload. So a reference names something that is there, unless its stream was
@@ -150,7 +159,7 @@ event. File and object storage follow as further schemes, for example:
   s3://bucket/prefix/{hash}.bin
 ```
 
-Scenarios: C-2370 to C-2377 (`delivery_configurations.feature`).
+Scenarios: C-2370 to C-2377, C-2379 and C-2380 (`delivery_configurations.feature`).
 
 ### 4.1 The command bus
 

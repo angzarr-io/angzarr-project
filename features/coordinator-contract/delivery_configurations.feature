@@ -175,6 +175,21 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | beside the store   | the in-process bus |
       | in another process | the in-process bus |
 
+  @delivery_configurations
+  @parked
+  @C-2379
+  Scenario Outline: An event too large even as a reference is not sent, and an operator is alerted
+    Given a platform whose events are carried by <event bus>, a broker, with a limit so low that even a reference to an event is over it
+    When order "order-1" records two events
+    Then the broker is sent neither of them, an alert says that the limit is too low, and no dead letter is written
+    When the platform sets a limit that is large enough
+    Then the broker is sent both, in sequence order
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
   @PLATFORM-FORMAT-001
   Rule: The platform chooses how business messages are turned into bytes, protobuf if it says nothing; each is turned into bytes once, for the store, the bus and every further try, and the name of its format stands beside it wherever it is kept or sent
 
@@ -243,3 +258,20 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | SQLite            | each naming that                    |
       | SQLite            | written before any format was named |
       | a database server | each naming that                    |
+
+  @delivery_configurations
+  @parked
+  @C-2380
+  Scenario Outline: While a process does not have the format of a stored event, whatever needs the event waits
+    Given order "order-1" holds an event that <store> keeps in a format which this process does not have
+    And the projector "OrderSummary" has yet to handle that event
+    When a client sends order "order-1" an AddItem command, and an operator asks for "OrderSummary" to be caught up on it
+    Then the client is told that sending the same again may help, and nothing is recorded
+    And "OrderSummary" is handed nothing of the order, no dead letter is written, and an alert names the format that is missing
+    When the application is started with that format, and both ask again
+    Then the command is decided on all of the order's events, and "OrderSummary" is handed the event
+
+    Examples:
+      | store             |
+      | SQLite            |
+      | a database server |
