@@ -446,7 +446,7 @@ the rules version.
 
 HandleSync only ([command-handling.md](command-handling.md) §10): the
 decision committed, and a handler of any kind that the call named
-(`projector`, its registered name) then failed to handle its events (`cause`,
+(`handler`, its registered name) then failed to handle its events (`cause`,
 the handler's failure, its key and args;
 `ANGZARR_REASON_HANDLER_UNAVAILABLE` where it had not answered in the time the
 coordinator waits), or could not be handed them, its
@@ -458,13 +458,13 @@ nothing is undone. It stands beside the results of the other handlers
 
 ### 10.19 `ANGZARR_REASON_SYNC_NO_HANDLERS`
 
-HandleSync with no handler named (HandleSyncRequest.projectors empty): a
+HandleSync with no handler named (HandleSyncRequest.handlers empty): a
 caller that waits for no handler calls Handle. Business, fatal (decision
 14.37): nothing runs. (Decision 14.107.)
 
 ### 10.20 `ANGZARR_REASON_SYNC_HANDLER_NOT_SUBSCRIBED`
 
-HandleSync naming a handler (`projector`) that is not subscribed to the
+HandleSync naming a handler (`handler`) that is not subscribed to the
 command's aggregate (`aggregate`), a name no handler is registered under
 included. Business, fatal (decision 14.37): nothing runs. (Decision
 14.107.)
