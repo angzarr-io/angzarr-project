@@ -404,7 +404,8 @@ meaning, and it is what lets a pair of events be judged commuting (§5): a
 blind set of a field never commutes, while an event that says what it
 did can. Anything that leaves the system (CloudEvents, webhooks, Kafka)
 carries resulting state plus a version, through a projector's
-integration-event types, never a raw event.
+integration-event types, never a raw event. Publishing by a projector is
+planned; until it is built, use a reactor.
 
 **How it is held.** By review, not by the generator: the generator cannot
 tell which attributes an event changed. A suggested prompt for an LLM

@@ -12,8 +12,9 @@ Feature: Projectors - what they keep, and what they publish
 
     After an interruption an event can come again. The projector alone keeps
     its read model, and answers its own readers. One that is made anew is made
-    of old events, and those outside must not hear them again. Publishing is output one way: after a crash the last event can be
-    published twice, under the same id.
+    of old events, and those outside must not hear them again. Publishing is
+    output one way: after a crash the last event can be published twice, under
+    the same id. It is planned; until it is built, a reactor tells the outside.
 
   @projector_delivery
   @C-1276
@@ -31,6 +32,7 @@ Feature: Projectors - what they keep, and what they publish
 
   @projector_delivery
   @cloudevents
+  @parked
   @C-0841
   Scenario Outline: What a projector publishes is read as a CloudEvent only if it is exactly of the CloudEvents project's own type
     Given "OrderSummary" answers with a message to publish whose type URL is "<type_url>"
@@ -46,6 +48,7 @@ Feature: Projectors - what they keep, and what they publish
 
   @projector_delivery
   @cloudevents
+  @parked
   @C-2261
   Scenario: After a crash the last event can be published twice, under the same id
     Given "OrderSummary" answered the event at sequence 4 with one CloudEvent to publish

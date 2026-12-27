@@ -11,8 +11,8 @@ subscriptions are docs/design/queries-and-subscriptions.md; the DLQ of
 angzarr's own bus is docs/design/dead-letters.md, the readiness admin service
 docs/design/readiness-admin.md, and the admin application, which every
 component registers its admin address with and through which a human's
-admin call reaches it, docs/design/admin.md; CloudEvents publishing is
-docs/design/cloudevents.md.
+admin call reaches it, docs/design/admin.md; CloudEvents publishing, which is
+planned, is docs/design/cloudevents.md.
 
 ## 1. Entry points and framework identity
 

@@ -1,6 +1,6 @@
 # CloudEvents publishing
 
-**Status:** normative (decision 14.108). The message is the official CloudEvents Protobuf Format's `io.cloudevents.v1.CloudEvent` (vendored at `proto/io/cloudevents/v1/cloudevents.proto`); angzarr defines none of its own.
+**Status:** planned, not built (the message: decision 14.108). It is parked until an application needs it, or a broker is built. Until then an application that must tell the outside something does it from a reactor ([reactors.md](reactors.md)). The scenarios, C-0841 and C-2261 (`projector_delivery.feature`), are `@parked`. The message is the official CloudEvents Protobuf Format's `io.cloudevents.v1.CloudEvent` (vendored at `proto/io/cloudevents/v1/cloudevents.proto`); angzarr defines none of its own.
 
 A projector publishes CloudEvents to the configured sinks (HTTP webhook, Kafka)
 by answering them in `ProjectResponse.publish`, each as a message of its own.
