@@ -280,7 +280,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   @handler_failure
   @C-2456
   Scenario: A message that fails for good puts the event on the DLQ at once, though the target of another message of the same answer is away
-    # Proposed. What cannot mend by itself is not left waiting unseen.
+    # What cannot mend by itself is not left waiting unseen.
     Given a policy "OrderRouting" of "order" that answers OrderPlaced with a ReserveStock command for "inventory" and a BookShipment command for "shipping"
     And "inventory" fails INTERNAL on the command, and "shipping" has too much to do and turns its command away
     When order "order-1" records OrderPlaced

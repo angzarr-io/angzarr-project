@@ -312,7 +312,7 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
 | its business logic cannot be reached (`ANGZARR_REASON_HANDLER_UNAVAILABLE` with one of the causes that say so, [reason-keys.md](reason-keys.md) §10.8), or is not described yet | away |
 | its store or its upcaster is away | away |
 | it was given the message, and crashed, broke off, ran out of time, lost its race to the cap, or answered with a transient of its own | one try (BUS-STUCK-002) |
-| it failed for good, or cannot read the message | a dead letter at once |
+| it failed for good, or cannot read the message | a dead letter at once; only a form that this release of it does not know yet (`ANGZARR_REASON_FORMAT_UNSUPPORTED`) waits, until a newer one runs |
 
 - **The wait.** After the few quick tries the coordinator holds the stream for a short time and
   tries again, with growing pauses. A transport is told "again later", and a broker brings the
@@ -323,7 +323,7 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
 - **Tries already counted stay counted** while the target is away. Else a command that brings
   its target down would begin anew each time, and go round for ever (C-2455).
 - **A failure for good wins.** If another message of the same answer failed for good, the event is a
-  dead letter at once, whoever else is away (C-2456) `[proposed]`.
+  dead letter at once, whoever else is away (C-2456).
 - **Accepted costs.** A target that is gone for good, or always too busy, shows only in the
   alerts: its streams wait until a release sends elsewhere, or until they are deleted. A handler
   that sends to two targets holds back the stream for both; two handlers do not.
