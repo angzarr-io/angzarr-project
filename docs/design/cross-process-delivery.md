@@ -47,9 +47,9 @@ streams, consumers, KV) appears in the port, in core, or on the wire.
 - **Typed, never bytes** (decision 14.171). In process, events and outputs go
   from the commit to the handlers as typed messages: nothing is encoded and
   decoded back to deliver them. Bytes exist only at the store (what it writes
-  and what it reads back) and inside a byte transport: NATS encodes and
-  decodes inside its port, and bytes never cross the port, which hands and is
-  handed typed messages.
+  and what it reads back) and inside a byte transport, whose driver is given the
+  serializer ([distributed-transport.md](distributed-transport.md) §4). Bytes
+  never cross the port, which hands and is handed typed messages.
 - **One codec per application.** What turns a payload's type URL into its
   typed message is a codec generated per application from its protos.
   It sits just outside the byte transports and is shared by NATS,

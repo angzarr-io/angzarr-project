@@ -119,7 +119,9 @@ and whatever carried an event is told that it is done only once it is handled
 ### 2.1 What a call hands: a book
 
 Each call of a kind's step (§6) hands it a BOOK holding one event
-(BUS-ORDER-001), upcast. One of a type that the
+(BUS-ORDER-001), upcast. To business logic in another process each call is a stream
+of its own; one that ends without its proper close is a crash of the logic, one
+try ([handler-contract.md](handler-contract.md) §9). One of a type that the
 handler does not name, and that is not on the meta-event list (§2.2), is answered
 by the generated code: the author's functions are not called
 ([component-options.md](component-options.md) §4).
@@ -230,6 +232,60 @@ Commands and facts a receiver sent are deduplicated at their destinations
 by their derived ids ([identity-and-streams.md](identity-and-streams.md)
 §7), so a re-run of a step whose write did not land sends nothing twice.
 
+### 4.1 Several copies of one receiver
+
+A platform may run several copies of one policy, projector or reactor. They
+share one name and one position store, and compete for its events (the
+[competing consumers](https://www.enterpriseintegrationpatterns.com/patterns/messaging/CompetingConsumers.html)
+pattern). No stream belongs to a copy, and no copy knows of another. Nothing is
+locked, but that a reactor's copy records its start before it acts. The condition above, the position still what the copy read, decides
+between them (BUS-ORDER-004).
+
+That needs a broker, which gives each event to one of them, and one position
+store that all of them reach. A SQLite file is shared by processes of one machine at most,
+never between pods. Copies cannot share events over another coordinator's gRPC
+stream: every subscriber there is sent all of them.
+
+- **Two copies on one event.** The first to write moves the position. The other's
+  write is refused, whether it holds an answer or a dead letter. That
+  copy drops its work, reads the position again and goes on from there. The event
+  is then one already handled, and its broker is told "done".
+- **One copy gets event 6 while another still handles 5.** It finds a gap,
+  reads 5 from the event store and handles 5, then 6, so it may work on 5 beside
+  the other copy, unless it is a reactor. Whichever finishes 5 first saves it. What is saved stays whole
+  and in order; what the slower copy still does for 5 may happen after
+  the other has done 6.
+- **A copy that ends** leaves the events that it had not finished to the others: the
+  broker brings them again.
+
+What can happen twice, or late, and what an author does about it:
+
+| Kind | What a second copy may do | The author |
+|---|---|---|
+| Projector with a read model | write the rows of an event again, even after those of a later one | writes the rows on condition that the sequence it saved for the stream is lower than the event's, and saves the new one, in one transaction ([projectors.md](projectors.md) §4) |
+| Projector that publishes | publish a message again, or after a later one | nothing: a receiver knows a repeat by its id |
+| Policy | send a message again, or after those of a later event | nothing: the target knows a repeat by its id |
+| Reactor | nothing while the first is at work: it finds the other's start ([reactors.md](reactors.md) §6, HANDLER-ACT-002). The rare cases that stay are listed there | passes on the key that it is given ([reactors.md](reactors.md) §2) |
+| Reactor declared idempotent | act again outside, beside the first | said that this does no harm; passes on the key |
+
+**A refused command** leaves no trace at its target, and a copy cannot know that
+another was handed the event before. So for a handler fed by a broker the
+coordinator always looks in the event's stream for the compensation before it sends
+a command, also for an event that it read from the store, and does not send one that was compensated (HANDLER-REFUSED-002). The cost is one
+read at the source aggregate for each command sent.
+
+**Known limits.**
+
+- **Two copies on one event.** The second copy may look before the compensation of the first is
+  saved, and send the command afterwards, however much later. If the target has come to accept
+  by then what it refused the first copy, both stand, as with a late copy of a command
+  ([policies.md](policies.md) §5; C-1492).
+- **Tries are counted in each copy.** Two copies may so try a failing event more
+  often between them than one would.
+
+Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
+(`policy_refusal.feature`), C-2420 to C-2429, C-2437 and C-2438 (`reactor_delivery.feature`).
+
 ## 5. What a failure leaves
 
 - **A dead letter**, which holds the event, and the position
@@ -273,6 +329,6 @@ key, or on SKIP the outputs the verdict carried. The verdict is one step: the co
 in place of ReactorService.Verdict, for a reactor declared
 idempotent, and calls Verdict for any other. The outputs are checked,
 addressed and stamped as a policy's, and sent before the write that moves the
-position past the trigger; nothing is written before the effect. A refusal of
+position past the trigger. Before the effect only a start is written, where a broker feeds the reactor ([reactors.md](reactors.md) §6). A refusal of
 one of its commands is handed to ReactorService.HandleRefusal after its own
 verdict ([reactors.md](reactors.md) §2 to §5).

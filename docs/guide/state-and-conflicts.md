@@ -47,21 +47,23 @@ result](#10-what-an-event-carries-intent-plus-result)
 
 Your aggregate's business process serves two calls, one per verb
 (decision 14.119): `CommandHandlerService.Handle` for a command, which it
-may refuse, and `Record` for a fact, which it cannot. `HandleRequest`
-carries:
+may refuse, and `Record` for a fact, which it cannot. Each call is one gRPC
+stream for one input (`docs/design/handler-contract.md` §9), which the
+client library reads for you. `Handle` is sent, in this order, each a
+`HandleRequest`:
 
-- `command`: the `CommandBook` (its cover, the stream; its page, with the
-  `command_id`, the `correlation_id`, the payload and its provenance: the
-  client's `Handling`, or what produced it);
-- `history`: the stream as the coordinator loaded it, a validated snapshot
-  (if one is offered) and every page after it, and `next_sequence`, the
-  head;
-- `recorded_at`, when the input was accepted;
-- `window`, for an AGGREGATE_HANDLES command only: the events after the
-  client's expected sequence (§5).
+- `snapshot`: a validated snapshot, if one is offered;
+- `event`, once for each: every event after it, as the coordinator loaded the
+  stream, up to the head;
+- `window`, for an AGGREGATE_HANDLES command only, once for each: the events
+  after the client's expected sequence (§5);
+- `command`, last: the `CommandBook` (its cover, the stream; its page, with
+  the `command_id`, the `correlation_id`, the payload and its provenance: the
+  client's `Handling`, or what produced it), and `recorded_at`, when the input
+  was accepted.
 
-`RecordRequest` carries the fact's `ReferenceBook`, the history and
-`recorded_at`.
+`Record` is sent the history in the same way, and then the fact's
+`ReferenceBook` with its `recorded_at`.
 
 Before `Handle` is called, the coordinator has run pipeline steps 1 to 4
 (`docs/design/pipeline.md` §2): validated the input, assigned its ids,

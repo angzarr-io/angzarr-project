@@ -58,7 +58,7 @@ message ReadResponse {
 // Cover, the payload, and the record's own id. Everything else is the
 // coordinator's: the Cover's aggregate and edition (below), FactOrigin
 // (external_id, and the ingester's name as its description), the fact_id
-// derived from external_id (docs/design/identity-and-streams.md §3.3;
+// where it is derived from external_id (docs/design/identity-and-streams.md §3.3;
 // docs/design/ingesters.md §2; decision 14.179).
 message IngestedFact {
   // The destination stream. Its root is the ingester's: required, 16
@@ -68,12 +68,17 @@ message IngestedFact {
   io.angzarr.v1.Cover cover = 1;
   // The fact, of a type the ingester's sends lists.
   google.protobuf.Any fact = 2;
-  // The outside record's own id, in the outside system's format. Required:
-  // a re-read of the record is answered DUPLICATE by it.
+  // The outside record's own id, in the outside system's format: a re-read of
+  // the record is answered DUPLICATE by it. Required, unless `fact_id` is set.
   string external_id = 3;
   // The position past this record, so a fact that fails can be passed or
   // held alone. Unset: the batch's `through`.
   FeedCursor after = 4;
+  io.angzarr.v1.Serialization serialization = 5; // Of `fact`
+  // The fact's id where external_id is empty: made by the ingester's component
+  // library from the parts of its id that the fact's type marks
+  // (docs/design/identity-and-streams.md §3.3).
+  io.angzarr.v1.UUID fact_id = 6;
 }
 
 // A position in an outside feed, opaque to angzarr: an offset, a

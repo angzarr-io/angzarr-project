@@ -160,6 +160,17 @@ event; it decides nothing.
     fact of the source aggregate, or none, which must be in the policy's
     sends. It names no target: the coordinator addresses it to the
     trigger's stream.
+  - Beside the two, the library gives the callback the whole event that led to
+    the command, a policy's and a reactor's alike: the book of RefusedCommand
+    holds it. A delete or an end that led to it is that event, and has no
+    contents (C-1465, C-2451).
+  - If the event's stream was deleted meanwhile, the callback hears that,
+    and none of the event's contents (C-2298). The book then holds the
+    stream's StreamDeleted, the one event the stream still has. The refused
+    command's causation still names the event, so the library tells the two
+    apart: it names the StreamDeleted only where the delete itself led to the
+    command. An author must be ready for an event without contents. A reactor's
+    verdict on the refusal is asked with the same (C-2448).
   - One fact only: between two messages a crash could lose the second, and a
     command could be refused in turn, without end. Who else must know hears
     it from the event that the source aggregate records.
@@ -188,6 +199,14 @@ event; it decides nothing.
     destination's answer is there, HandleRefusal is called there and then,
     its compensation is recorded, and the position is not written until every
     message of the event is answered.
+  - Before it calls Verdict or HandleRefusal for a refusal, the coordinator
+    looks whether the event's stream was deleted. It asks what it holds
+    already and reads no store: the StreamDeleted came to it as any event does,
+    and waits behind the one in hand. In the process that holds the stream it
+    is there as soon as the delete is saved. In another process it is there
+    once the news has arrived; until then the event is given whole, as
+    any older event of the stream still may be (HANDLER-DELETE-001; C-2449). A
+    delete in the very moment of the call can slip through too.
   - If the trigger is the delete or the end of its stream, or the stream was
     deleted or ended meanwhile, it records no fact: that is logged and
     alerted, and the event is handled.
@@ -252,8 +271,23 @@ is handled again, its coordinator looks, before it sends a command, in the
 trigger's stream for the compensation of that command, by the id derived from
 the command's (§4). If it is there, the command counts as answered: it is not
 sent, and the callback is not called. If not, nobody has acted on a refusal,
-and the command is sent. An event that came with its message, and
-was not handed over before, looks up nothing.
+and the command is sent.
+
+When it looks depends on what feeds the handler:
+
+- **The in-process bus**: an event that came with its message, and was not handed over
+  before, looks up nothing.
+- **A broker**: it always looks, also for an event that it read from the store,
+  and whether or not it was handed the event before: another copy of the policy may have been
+  ([event-receivers.md](event-receivers.md) §4.1). The cost is one read at the
+  source aggregate for each command sent.
+
+One gap remains between copies. Two of them work on the same event, and the
+target refuses the first one's command. The second looked before the first one's
+compensation was saved, found nothing, and sends the command, perhaps
+well after the compensation was saved. If the target has come to accept it by then, the
+command and its compensation both stand, as with a late copy (C-1492).
+
 A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.
 

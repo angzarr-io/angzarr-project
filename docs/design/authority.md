@@ -47,7 +47,7 @@ A stream is named by a Cover (identity-and-streams.md §5.1).
 | The handler, process and transport it reaches | the bus, from when it takes the message | handler-contract.md §2.1 |
 | An output's aggregate | the coordinator, stamped from the payload type's declaration, replacing the Cover's; where its process has no declaration of the type (a delete request; a type of an aggregate another process holds) the Cover's aggregate, which the receiving coordinator accepts or refuses | policies.md §2; bus-interface.md §7.1 |
 | An output's root | business code; nothing fills one in (`ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`) | policies.md §2 and §6 |
-| A rooted type's stream | the declaration's (root) field; generated code derives the root, and the coordinator refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |
+| A rooted type's stream | the declaration's (root) field; generated code derives the root, and the receiving component library refuses any other (`ANGZARR_REASON_NOT_ITS_STREAM`) | component-options.md §15; pipeline.md §3 |
 | Command or fact | the destination type's declaration, picked by generated code, never business code | policies.md §2 |
 | Which types a handler may send | its declared sends, checked by the coordinator (`ANGZARR_REASON_UNDECLARED_OUTPUT`) | component-options.md §10; policies.md §2 |
 | An output routed or refused | the coordinator: an aggregate it cannot route (`ANGZARR_REASON_POLICY_COMMAND_UNKNOWN_AGGREGATE`) | policies.md §2; reactors.md §4 |

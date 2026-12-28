@@ -161,7 +161,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   Rule: A broker is told an event is done only once the event is handled; otherwise it is asked to bring the event again
 
     That holds for an event that failed, one too damaged to read, one of a
-    suspended handler, and one that waits behind a failed event; of the last,
+    suspended handler, one of an aggregate that only newer copies of the handler
+    read, and one that waits behind a failed event; of the last,
     the failed one is tried first when the broker brings it again. So a short
     outage mends without a further event of the stream. What the broker does
     past its own limit, such as its DLQ, is the broker's.
@@ -180,6 +181,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | event bus | state                                                    | mended                  |
       | NATS      | failed on the order's OrderCreated event, and still does | it can project them     |
       | NATS      | is suspended on the order, before its OrderCreated event | the operator resumes it |
+      | RabbitMQ  | failed on the order's OrderCreated event, and still does | it can project them     |
+      | RabbitMQ  | is suspended on the order, before its OrderCreated event | the operator resumes it |
 
   @catch_up @waiting_mark
   @parked
@@ -195,6 +198,8 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | event bus | outcome                                 |
       | NATS      | handles                                 |
       | NATS      | fails, for a cause that then passes, on |
+      | RabbitMQ  | handles                                 |
+      | RabbitMQ  | fails, for a cause that then passes, on |
 
   @catch_up @waiting_mark
   @parked
@@ -209,6 +214,23 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2431
+  Scenario Outline: A rolling release loses no event of an aggregate that only the new release follows
+    # Proposed.
+    Given a running copy of "OrderSummary" that follows "order", its events carried by <event bus>, a broker
+    And a copy of its new release has started beside it, which follows "payment" too
+    When payment "pay-1" records an event, and the broker brings it to the old copy
+    Then the old copy hands it to nobody, and the broker is asked to bring it again
+    And once the broker brings it to the new copy, "OrderSummary" is handed it, with no later event of the payment needed
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
 
   @BUS-FEED-004
   Rule: A handler is given the event that its message brought; the event store is read only for events that are missing before it
@@ -263,6 +285,85 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | event bus          |
       | the in-process bus |
+
+  @BUS-FEED-005
+  Rule: One copy of a handler holds at most 256 of a broker's events that are not finished, or the number its platform sets for every broker alike; the rest is there for the other copies, and what cannot be handled now is given back at once
+
+    A copy that took all that waits would keep it from one that joins
+    later, for as long as it lives. The cost: a copy whose events all wait behind
+    failing ones takes nothing new until some have gone back.
+
+  @delivery_configurations
+  @parked
+  @C-2432
+  Scenario Outline: What one copy cannot hold goes to another
+    Given <event bus>, a broker, holds an event of each of 600 orders for the projector "OrderSummary", whose platform <setting>
+    And its first copy holds as many as it may, and finishes none of them
+    When a second copy starts
+    Then the first copy holds <held>, and the second is given events that the first does not hold
+
+    Examples:
+      | event bus | setting         | held |
+      | NATS      | names no number | 256  |
+      | NATS      | sets 50         | 50   |
+      | RabbitMQ  | names no number | 256  |
+      | RabbitMQ  | sets 50         | 50   |
+
+  @delivery_configurations
+  @parked
+  @C-2433
+  Scenario Outline: One stream that waits does not hold up the others, however many events it has
+    Given <event bus>, a broker, holds 1500 events of order "order-1" for "OrderSummary", and after them one of order "order-2"
+    And <why order "order-1" waits>
+    When the broker brings these events
+    Then "OrderSummary" is handed the event of order "order-2" while order "order-1" still waits
+
+    Examples:
+      | event bus | why order "order-1" waits                                  |
+      | NATS      | "OrderSummary" fails on the first event of order "order-1" |
+      | NATS      | an event of order "order-1" is missing from the store      |
+      | RabbitMQ  | "OrderSummary" fails on the first event of order "order-1" |
+      | RabbitMQ  | an event of order "order-1" is missing from the store      |
+
+  @BUS-FEED-006
+  Rule: Behind a broker, a copy of a handler tries a stream that stopped once for each pause, however many of its events the broker brings; an event that is new, or one put back, causes a try at once, unless a reactor's act may still be going on
+
+    Each event that waits behind a failed one comes again after each
+    pause. If each caused a try, a stream with a thousand waiting would raise a
+    thousand alerts, and a reactor might act as often. A reactor whose act gave no
+    answer waits longer, for a new event too: HANDLER-ACT-002.
+
+  @delivery_configurations
+  @parked
+  @C-2434
+  Scenario Outline: However many events wait behind a failed one, it is tried once for each pause
+    Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and 1000 later events of the order wait
+    When the broker brings them all again <when>
+    Then the event at sequence 5 is tried <tries>
+    And each event that is not handled is given back, and only a try that failed counts on the dead letter and raises an alert
+
+    Examples:
+      | event bus | when                       | tries                         |
+      | NATS      | before the next try is due | not once                      |
+      | NATS      | once the next try is due   | once, though all of them come |
+      | RabbitMQ  | before the next try is due | not once                      |
+      | RabbitMQ  | once the next try is due   | once, though all of them come |
+
+  @delivery_configurations
+  @parked
+  @C-2435
+  Scenario Outline: What is new does not wait for the pause to end
+    Given "OrderSummary", fed over <event bus>, a broker, failed on the event at sequence 5 of order "order-1", and can handle it now
+    And its next try is not due yet
+    When <something new>
+    Then "OrderSummary" is handed the event at sequence 5 at once, and what waited behind it follows
+
+    Examples:
+      | event bus | something new                           |
+      | NATS      | order "order-1" records a further event |
+      | NATS      | an operator puts the dead letter back   |
+      | RabbitMQ  | order "order-1" records a further event |
+      | RabbitMQ  | an operator puts the dead letter back   |
 
   @BUS-ORDER-001
   Rule: A handler is given a stream's events in order, beginning with any it missed, and each one only when it has handled the one before
@@ -321,6 +422,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | handler                       | event bus | other cause                                   |
       | the policy "OrderToInventory" | NATS      | the bus delivers the same event a second time |
+      | the policy "OrderToInventory" | RabbitMQ  | the bus delivers the same event a second time |
 
   @BUS-RUN-001
   Rule: When a handler starts or connects, nothing searches for events that it missed or failed on: each stream waits for its next event, or for an operator
@@ -384,3 +486,4 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |

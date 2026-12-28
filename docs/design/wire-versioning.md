@@ -42,7 +42,7 @@ version wrote a store.
 - **The stored set** is every message a store persists as a page or a
   snapshot, with the messages they contain: `EventPage` (`EventMeta`,
   `CommandCause`, `FactCause`, `RequestCause`, `FactOrigin`, `MetaEvent`,
-  `StreamEnded`, `UUID`) and `Snapshot`. (Dead letters hold whole transient
+  `StreamEnded`, `UUID`, `Serialization`) and `Snapshot`. (Dead letters hold whole transient
   messages of a package and are not in it.) `google.protobuf.Any` payloads are the
   aggregate's own, opaque here, and versioned by upcasting (upcasting.md).
   A new package is a **complete copy of the stored set** with the change
@@ -61,6 +61,11 @@ version wrote a store.
   package `io.angzarr.v0`, holding the stored set exactly as angzarr-project
   9999733 had it (§2's table), frozen at once. It is the *only* old shape a
   store can hold: nothing older was ever written to a store.
+- **The business message's format is another thing**: how the payload inside a page was turned into bytes. Its name
+  stands beside the bytes, in the page's or the snapshot's `serialization`, and a payload that names none is protobuf,
+  as every one from `v0` is
+  (PLATFORM-FORMAT-001; [distributed-transport.md](distributed-transport.md)
+  §4). The package is about the page.
 - Other layers (`handler`, `transport.*`, `component`) are transient RPC
   surfaces, not stored, and keep their own `v1`; a break there is the same
   rule (new package) but needs no stamp or decoder.
@@ -295,3 +300,8 @@ store-...`), args and an en-US message, as every store error has:
 - `angzarr-store-transfer`'s export carries a `generation` header by which an
   importer picks its mapping. The six earliest export formats are refused,
   `ANGZARR_REASON_IMPORT_REFUSED`; an earlier release can still read them.
+- **A business message in an export** keeps the name of its format `[proposed]`. One in
+  `protobuf` is written as ProtoJSON, by the types that the export is given. One in `json`
+  goes out as it is, with nothing converted. One in another format, or one that could not
+  be brought back byte for byte in this way, goes out as its raw bytes. An import gives each the bytes
+  and the format that it had.

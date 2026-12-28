@@ -93,6 +93,21 @@ Feature: Deleting a stream - what goes, what stays, and which build can
       | customer "cust-1" | order "order-1"   | is as it was, and once it is put back the event counts as handled                    |
       | customer "cust-1" | customer "cust-2" | is as it was                                                                         |
 
+  @parked
+  @C-2436
+  Scenario Outline: What is kept outside the database for a deleted stream is erased too, a crash in between or not
+    # Held. Revive when a storage outside the event database can keep what a
+    # reference stands for (ruling 277). Until then one write removes all.
+    Given order "order-1" holds an event whose content is kept in <outside storage>
+    And the application crashed after the delete of order "order-1" was saved, and before that content was erased
+    When the application has started again, and <what comes next>
+    Then <outside storage> no longer holds the content
+
+    Examples:
+      | outside storage | what comes next                           |
+      | files           | the next stream is deleted                |
+      | files           | the delete of order "order-1" is repeated |
+
   @STORE-DELETE-002
   Rule: Once a delete is saved, no new reader can find what it removed; a store kept in a file also overwrites the bytes, at the latest when it is closed, and on a database server that is its operator's task; copies made before, such as backups, exports and what a broker keeps, still hold them
 

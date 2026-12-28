@@ -57,16 +57,16 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    payload are upcast through the component's upcaster
                    sidecar (decision 14.39; upcasting.md) before anything
                    below judges them;
-  4. check         an input of a type marking a (root) field agrees with
-                   its stamped Cover: the field, read from the upcast
-                   payload, names the Cover's root (INVALID_ARGUMENT
-                   ANGZARR_REASON_NOT_ITS_STREAM; decisions 14.150 and
-                   14.180;
-                   component-options.md §15); then a command's expected
+  4. check         a command's expected
                    sequence, judged against the head step 3 loaded under
                    its conflict mode (§5);
   5. business code CommandHandlerService.Handle for a command, Record for
-                   a fact, then the append at the head step 3 loaded, a
+                   a fact. Before the author's code, the component
+                   library checks that an input of a type marking a (root)
+                   field agrees with its stamped Cover: the field names
+                   the Cover's root (INVALID_ARGUMENT
+                   ANGZARR_REASON_NOT_ITS_STREAM; decisions 14.150 and
+                   14.180; component-options.md §15). Then the append at the head step 3 loaded, a
                    snapshot that is due in the same write, or left out
                    and logged if it fails (snapshots.md §2).
 ```
@@ -103,8 +103,7 @@ malformed, refused at step 1, before deduplication or business code:
 - a page with no provenance arm, a command's or a fact's alike
   (INVALID_ARGUMENT; the owner's ruling Q10);
 - a client's command with no command_id;
-- an external fact with neither an external_id nor a marked part that holds
-  something ([identity-and-streams.md](identity-and-streams.md) §6.4);
+- an external fact with neither an external_id nor a fact_id ([identity-and-streams.md](identity-and-streams.md) §6.4);
 - an event handler's output whose Cover lacks a root, whatever its target
   (INTERNAL `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`, args aggregate and
   command_type; decision 14.36), refused by the handler's coordinator;
@@ -116,8 +115,7 @@ malformed, refused at step 1, before deduplication or business code:
   handler's coordinator;
 - an answered event its input's emits does not list (INTERNAL `ANGZARR_REASON_UNDECLARED_EVENT`, decision
   14.146), refused by the component's coordinator;
-- a fact whose external provenance has an empty external_id, or whose
-  fact_id is not its derivation
+- a fact with an external_id whose fact_id is set and is not its derivation
   ([identity-and-streams.md](identity-and-streams.md) §6.5);
 - a set UUID that is not 16 bytes.
 
@@ -132,8 +130,8 @@ or without, the expected sequence never judged (§5). A purge is neither
 refusal's: it purges an ended stream, and finds a spent root done, writing
 nothing ([bus-interface.md](bus-interface.md) §7.1). An input of a rooted type
 addressed to another stream than its root field names is malformed too,
-INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 4, since
-only the upcast payload can be read. An event handler's
+INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`, checked at step 5 by the
+component library, which reads the upcast payload. An event handler's
 malformed output is that handler's bug: its trigger is dead-lettered and
 alerted, and the output never delivered; a command or fact its destination
 rejects as malformed is the same handler's bug
@@ -192,7 +190,7 @@ expected sequence of its own, and an event handler states none (decision
                      another copy of it (the id is looked up again, §2):
                      then DUPLICATE.
   AGGREGATE_HANDLES  Handle is called once at the head, with the head's
-                     state and the window (HandleRequest.window; empty at
+                     state and the window (HandleRequest.window; none at
                      the head); the handler resolves it. Losing the race:
                      re-run with the widened window, under the race
                      re-run cap (§4).

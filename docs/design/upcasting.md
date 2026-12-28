@@ -50,8 +50,8 @@ are never rewritten: upcasting happens on the way out.
 
 The same coordinator upcasts an incoming Command's or
 Fact's payload through the SAME chain, by type URL, before dispatch.
-It sends the payload, when a rule takes its type (§8), as the request's lone_payload (it has no stream
-sequence) and takes the answer entry keyed no_sequence (decision 14.97,
+It sends the payload, when a rule takes its type (§8), as the one message of the stream, a
+lone_payload (it has no stream sequence), and takes the answer keyed no_sequence (decision 14.97,
 ruled 2026-11-02). An upcaster answers payloads keyed by sequence, or no_sequence
 (UpcastResponse, decision 14.96): a page's sequence and EventMeta stay as
 stored. The business process (the client library's router) never
@@ -98,7 +98,8 @@ meet such a payload are answered
 UNAVAILABLE ANGZARR_REASON_UPCASTER_UNAVAILABLE (retryable; args
 component, cause; decision 14.51); an event handler's event waits, with what
 follows it in its stream, and leaves no dead letter (BUS-AWAY-001). A
-rule that fails (an error status from Upcast, or an answer whose
+rule that fails (an error status that the upcaster itself answers, or a
+finished answer whose
 keys are not exactly the requested pages' sequences, or no_sequence for a
 lone payload; §6; or a payload of a type its rules do not produce; §8)
 is a rule bug, the upcaster's: a bug in decision 14.37's sense, with no
@@ -119,6 +120,19 @@ contract (decision 14.64).
 An upcaster is handed either a stream's pages to bring to their current
 shape, with their sequences and EventMeta, read-only, or a lone command or
 fact payload, which has no stream sequence (decision 14.97).
+
+**One stream for each load.** The coordinator opens a stream for the old events
+that one load met, or for one lone payload, sends each in a message of its own
+and closes its side. The upcaster answers each as soon as it has it, and closes
+with OK after the last. So however long the history, no message grows with it,
+and the coordinator must read answers while it still sends, or both sides wait
+for each other. A stream that ends without that close gave nothing: what
+had come back is discarded, and the upcaster has crashed: that is one try of what
+needed the old events, or none if other calls were open there too (PLATFORM-CALL-002, BUS-STUCK-007) `[proposed]`. An event is on the DLQ after its
+tries, and the sender of a command or a fact, or a reader, is told to send the
+same again. An upcaster that could not be reached, so that nothing was sent, is
+away, and no try is counted (§5). The upcaster belongs to one
+component, so a request names none.
 
 It answers each payload with exactly one (§7), in its current shape, transformed where a rule
 applies, keyed by the page's sequence (decision 14.96), or
@@ -194,7 +208,7 @@ rpc, coordinator calls it on startup and then routes appropriately").
   14.41) a rule casts from (the owner: "so coordinator only uses it when
   it's valuable"). Every other page passes through as stored, and every other
   input as sent, without a call: a read whose pages are all current calls
-  nothing. A request holds only the pages routed to the sidecar, and their
+  nothing. A stream carries only the pages routed to the sidecar, and their
   answers are matched back by key (§6), so the book keeps its order.
 - **The answer.** Each payload the sidecar answers for a page or a lone
   payload of type T is of a type T's chain ends in: a current type

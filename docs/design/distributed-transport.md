@@ -83,24 +83,127 @@ bus (the same `Bus` trait as the distributed one, bus-interface.md §12),
 but its bus hands the events of each commit to the handlers, with
 no BusEnvelope and no claim check.
 
-Claim check. A page whose payload exceeds the bus's size limit travels
-with its payload unset and a ClaimCheck naming it in its place; the
-receiving side resolves every claim check back into its page's payload
-(and checks its content_hash) before anything else sees the book. A
-payload that cannot be retrieved is a failure that may pass
-(DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE): it is tried a few times, and then
-leaves a dead letter (BUS-STUCK-002).
+**Serialization.** Turning a business message into bytes and back is a part of
+its own, the serializer, which the platform hands in. Protobuf is the default.
+The component library uses it, since it has the business types. A
+coordinator and a driver have none of them: they pass the bytes and the name of
+their format on, and never convert. What stands around the business message
+(sequence, cause, time, and the envelope with its claim checks) each driver, of a
+bus or of a store, writes for itself, in protobuf.
 
-A PayloadReference (the claim check pattern's reference to an externally
-stored payload) is carried only by a bus envelope, never by a persisted
-page. Its URI's scheme names the storage backend (decision 14.107,
-ruled 2026-11-02: there is no separate storage type), for example:
+- **Once.** A business message is turned into bytes once. The store writes those
+  bytes, the bus sends the same ones, and every further try sends them again.
+- **Drivers get ready bytes.** A driver checks them, and may change what it writes
+  around them, as for a claim check.
+- **The format's name goes with the bytes**, over gRPC, over the bus and into the
+  store: an `io.angzarr.v1.Serialization` beside each business message
+  ([identity-and-streams.md](identity-and-streams.md) §1). What names none is
+  protobuf. Each bus message has the same name in a header too, so that it can be seen
+  without reading the body.
+- **Logic that does not have the format** of an event is like something that is
+  away (BUS-AWAY-001) `[proposed]`. Its component library answers
+  `ANGZARR_REASON_FORMAT_UNSUPPORTED` ([reason-keys.md](reason-keys.md) §10.94).
+  Whatever needs the event waits, with an alert
+  and no dead letter, until logic that has the format runs, and a broker is asked for
+  the event again later. The sender of a command whose decision needs it is told to
+  send the same again.
+
+**The formats** `[proposed]`. These are their names, and this is the one place that lists them:
+
+| Name | What it is |
+|---|---|
+| `protobuf`, or none | Protobuf's binary form. What is written if the platform says nothing. |
+| `json` | [ProtoJSON](https://protobuf.dev/programming-guides/json/), Protobuf's own JSON form, in UTF-8. The Protobuf libraries of most languages write and read it. |
+| any other | A serializer of the platform's own, under a name that it chooses. |
+
+- **What is read.** Every component library reads both `protobuf` and `json`, so a
+  sender need not know its receiver, and a component declares nothing. A format of the
+  platform's own has to be handed to each process that reads it.
+- **What is written** the platform chooses, once for each process, where it starts
+  the component library there. Two processes may write differently. There is no
+  choice for a single message or type.
+- **A field that the reader does not know is passed over in `json` too**, as in
+  protobuf, since an older release may be handed what a newer one wrote. ProtoJSON
+  refuses one by default, and lets a reader ignore it. An enum value that the reader
+  does not know then reads as if the field were not set.
+- **`json` is always ProtoJSON's own mapping.** Options by which generated code
+  writes a type's JSON differently (another key, a flattened field) do not apply to
+  it, since other languages would not read the result.
+- **The cost of `json`: names are kept.** ProtoJSON writes the names of fields and of
+  enum values, protobuf their numbers. So once a message was kept in `json`, renaming
+  a field makes its old value unreadable, and with it passed over in silence. The rules
+  `WIRE_JSON` of [buf's breaking-change check](https://buf.build/docs/breaking/rules/)
+  find such a rename.
+
+**The coordinator reads no business message**, without exception. Whoever has the types reads
+it, and hands over the value or makes the check:
+
+| What is needed | Who sees to it |
+|---|---|
+| The stream that a marked root field names | The sender's component library fills the Cover from it, the receiver's checks it ([component-options.md](component-options.md) §15) |
+| The id of a fact, from its marked parts | The sender's component library ([identity-and-streams.md](identity-and-streams.md) §3.3) |
+| An export as text | The export, which is given the types for `protobuf`; `json` is text already ([wire-versioning.md](wire-versioning.md) §7) |
+| That a field marked as sensitive is empty in the message, its value beside it (planned) | The component library, in every format. **Nothing stands behind it**: a faulty library, or logic written without ours, can store a sensitive value in the open. |
+
+The in-process bus carries objects. It has no serializer and no limit.
+
+**The claim check** (the
+[claim check pattern](https://www.enterpriseintegrationpatterns.com/patterns/messaging/StoreInLibrary.html)).
+Every driver of a broker tells the largest message that its bus carries. The
+order is the same for all of them, and is written once, not in each driver:
+
+1. **To send:** take the bytes, and compare the size of the message with the
+   limit. Within it, send. Over it, leave the page's payload unset and put a
+   ClaimCheck in its place, then send that. The business message is not
+   serialized again.
+2. **On receipt:** resolve every claim check back into its page's payload before
+   anything else sees the event.
+
+**Too large even so** `[proposed]`. A message that is over the limit with the reference in the
+payload's place means that the limit is set too low. It is not sent, and an alert
+says so. That event and the later ones of its stream wait. The limit is what the platform
+gave at the start, so a larger one takes a new start. After that they go
+out, in order, with their stream's next event, or at an operator's request, as
+whatever a stop left unsent ([bus-interface.md](bus-interface.md) §8).
+
+An event is sent only after it was saved, and the store always has its whole
+payload. So a reference names something that is there, unless its stream was
+deleted since.
+
+**While it cannot be read** the event waits. The place that the reference names is
+away, as an aggregate whose coordinator is: the handler is given nothing, no
+dead letter is written, the broker is asked for the event again later, and an
+alert is raised with `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE` (BUS-AWAY-001). A
+payload whose `content_hash` does not fit is one that cannot be read. If the
+stream was deleted meanwhile, the handler is given the delete, as whenever the
+event store no longer has an event.
+
+**Where the payload lies.** A PayloadReference is carried only by a bus
+envelope, never by a persisted page. Its URI's scheme names the place (decision
+14.107, ruled 2026-11-02: there is no separate storage type).
+
+The first scheme names the event itself in the event store `[proposed]`, by its
+stream and sequence:
+
+```text
+  event:order/0192a6b0-0000-7000-8000-000000000090#17
+```
+
+It is read through the coordinator of its aggregate, as a missing event is, so
+no further storage is needed. It leaves `content_hash` and `stored_at` unset: the
+stream and sequence say which event it is, and the event may come back in a newer
+form. The cost is a call to that coordinator for each handler that is sent the
+event. File and object storage follow as further schemes, for example:
 
 ```text
   file:///var/angzarr/payloads/{hash}.bin
   gs://bucket/prefix/{hash}.bin
   s3://bucket/prefix/{hash}.bin
 ```
+
+Scenarios: C-2370 to C-2373, C-2375 to C-2377, C-2379, C-2380 and C-2383 to
+C-2389 (`delivery_configurations.feature`); C-2390 (`concurrency.feature`),
+C-2391 (`fact_flow.feature`) and C-2392 (`store_transfer.feature`).
 
 ### 4.1 The command bus
 
@@ -114,7 +217,8 @@ Handle or Record, and the answer comes back the same way.
 
 - **It keeps nothing.** If nobody listens, the sender is told so at once. The
   sender's tries and the event's dead letter are as for a call.
-- **Too large.** A message larger than the bus is set to carry is not sent, and
+- **Too large.** There is no claim check here, since a command is stored nowhere
+  that a reference could name. A message larger than the bus is set to carry is not sent, and
   is its sender's error. If the answer is too large, the command stands, and the
   sender is told that it was recorded.
 

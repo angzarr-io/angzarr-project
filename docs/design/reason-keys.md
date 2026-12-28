@@ -146,7 +146,8 @@ The coordinator answers it too for a component's own INVALID_ARGUMENT or
 ABORTED, statuses only the runtime answers (decision 14.163): INTERNAL,
 `cause` the component's key (the status's name when it carried none),
 its args `cause.<arg>`, and `cause.status` the original status's name
-(`docs/design/handler-contract.md` §6).
+(`docs/design/handler-contract.md` §6). ANGZARR_REASON_NOT_ITS_STREAM (§10.32), which
+the component library answers, is not such a case.
 
 ### 8.2 `ANGZARR_REASON_HANDLER_PANICKED`
 
@@ -169,7 +170,7 @@ its status, INTERNAL, bug, fatal.
 
 A payload does not decode (decision 14.160): `kind` says what it is (`event`
 or `snapshot`, stored; `command` or `fact`, an input), `type_url` its Any's type URL as held, `message_type` the type it was
-decoded as and `ext_err_txt` the protobuf library's text. Raised by the router
+decoded as and `ext_err_txt` the text of the library that read its format. Raised by the router
 for an input, a stored event or a snapshot it is handed, and by the
 coordinator for a stored event or a snapshot it reads. The key is named for what failed, never for where the payload sat.
 A snapshot's fails no input:
@@ -331,14 +332,18 @@ malformed input, never this. (Decision 14.49.)
 ### 10.8 `ANGZARR_REASON_HANDLER_UNAVAILABLE`
 
 The coordinator could not reach the business process that handles `aggregate`:
-its process is not running, the connection or the transport failed, or the
+its process is not running, the stream of the call ended without its proper
+close ([handler-contract.md](handler-contract.md) §9), or the
 call timed out before an answer (`cause`, the transport's failure, a
-third-party library's text as `cause.ext_err_txt`). Nothing ran and nothing
-was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
+third-party library's text as `cause.ext_err_txt`). The logic may have run, but
+nothing of it was taken and nothing was written. Bug, retryable (decision 14.37): UNAVAILABLE means resend, with
 backoff and jitter. Where an event handler's few tries end ([command-handling.md](command-handling.md) §3) its event is dead-lettered with
 this key and its args, as last answered, as its dead letter's reason
 (transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
-for write races only (decision 14.48, amended), and alerted. A business
+for write races only (decision 14.48, amended), and alerted. That is so where
+the call broke off or ran out of its time, or the target of a message was away. A
+handler's own logic that could not be reached, so that nothing was sent, leaves
+no dead letter (BUS-AWAY-001). A business
 process that is reached and answers a retryable bug of its own answers
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout here
 is the coordinator's own, on business code: a caller's own deadline that
@@ -367,14 +372,15 @@ or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 ### 10.10 `ANGZARR_REASON_UPCASTER_UNAVAILABLE`
 
 The upcaster sidecar that the coordinator of `component` upcasts through (decision
-14.39) is configured but could not be reached, or answered under a
+14.39) is configured but could not be reached, broke off its call, or answered under a
 retryable status (`cause`): the coordinator delivers nothing it would have
 to upcast, stays ready, and reports
 `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE` (`docs/design/upcasting.md` §5;
 decision 14.164). A
 waiting caller and a query are answered this key, to resend; an event
-handler's event waits until the sidecar is back (BUS-AWAY-001), so it is never
-a dead letter's reason. A rule that fails (an error status from Upcast) is
+handler's event waits until the sidecar is back (BUS-AWAY-001). It is a
+dead letter's reason only where the sidecar broke off its call at each of the
+event's tries `[proposed]` ([upcasting.md](upcasting.md) §6). A rule that fails (an error status that the upcaster itself answers) is
 a handler bug, never this. Class: by its status, UNAVAILABLE, bug,
 retryable. (Decision 14.51.)
 
@@ -512,7 +518,7 @@ A component (`component`) answered an input (`input_type`: a command or a fact) 
 
 ### 10.32 `ANGZARR_REASON_NOT_ITS_STREAM`
 
-An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the coordinator from the descriptor's RootField, on the upcast payload, before business code: nothing runs and nothing is persisted. A caller is answered it; an event handler's has its event dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
+An input (`input_type`, a command or a fact) whose type marks a (root) field, and whose payload disagrees with its stamped Cover (`stream`): the field names another stream (decisions 14.150 and 14.180; [component-options.md](component-options.md) §15): its natural key's compute_root under the type's aggregate, or its UUID. `key` is the field's value as text (empty when unset). Malformed, INVALID_ARGUMENT: the sender's mistake, never a typed refusal. Checked by the component library that is handed the input, on the upcast payload, before the author's code: that does not run, and nothing is persisted. The coordinator passes it on as answered. A caller is answered it; an event handler's has its event dead-lettered with it and alerted; an event handler's output answered it is that handler's bug ([command-handling.md](command-handling.md) §3).
 
 ### 10.33 `ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT`
 
@@ -1001,6 +1007,20 @@ limit (`limit`): 100, unless the platform sets another for the whole application
 and the event is dead-lettered at once. It is mostly a chain of handlers that lead
 back to each other. HANDLER-SEND-003, C-2311.
 
+### 10.94 `ANGZARR_REASON_FORMAT_UNSUPPORTED`
+
+A component library was handed a business message in a `format` that it has no
+serializer for (`type_url`, the message's type) `[proposed]`. It answers this before the
+author's code is called. UNAVAILABLE, retryable: the message is not at fault, and a process
+that has the format reads it. The coordinator treats it as logic that is away
+(BUS-AWAY-001), whatever its status says of tries: an event waits, no try is counted and
+no dead letter is written, and an alert names the format. A client is answered it, and
+may send the same again. A handler's message whose target answers it met a target that is
+away (BUS-STUCK-002). A snapshot's fails no input: it is logged, and
+the events are read instead. Every library reads `protobuf` and `json`, so it is met
+with a format of the platform's own, or a library that does not have `json` yet
+([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the
@@ -1109,9 +1129,11 @@ reason: a query server queues nothing. (Decision 14.51.)
 ### 12.3 `DISTRIBUTED_REASON_PAYLOAD_UNAVAILABLE`
 
 A claim-checked payload (PayloadReference, at `uri`) the coordinator could
-not retrieve from its payload store (`cause`, the store's failure, a
-third-party library's text as `cause.ext_err_txt`). Bug, retryable
-(decision 14.37): tried a few times, and then left as a dead letter (BUS-STUCK-002). (Decision 14.51.)
+not read from the place that the reference names (`cause`, that place's failure,
+a third-party library's text as `cause.ext_err_txt`). Bug, retryable (decision
+14.37): the event waits, the broker is asked for it again later, and the reason
+stands in the alert, never in a dead letter (BUS-AWAY-001;
+[distributed-transport.md](distributed-transport.md) §4). (Decision 14.51.)
 
 ### 12.4 `DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW`
 
@@ -1180,7 +1202,7 @@ is generated, fixed in the protos. Where a runtime refuses the same
 condition, the generator answers that key: one component_name for two
 components (§8.11), a component with no kind arm (§10.15), and in a
 generation of policies alone a policy's input aggregate that no component
-owns (§10.57). §13.1 to §13.13 and §13.24 are the conditions only the generator
+owns (§10.57). §13.1 to §13.13, §13.24 and §13.25 are the conditions only the generator
 sees in the component options, each in its section of
 component-options.md; their scenarios are
 features/codegen/component_options.feature. §13.23 is raised by the code that
@@ -1201,7 +1223,9 @@ implementation's code (decision 14.157).
 The declaration of `message` holds or names a message (`type_name`) that it does
 not take there (§2): a nested message that is none of its words, a misspelled
 one among them; in Takes, a message that is neither a command nor a fact, or a
-command that another aggregate takes; in Keeps, a second field. C-2284, C-2286.
+command that another aggregate takes; in Keeps, a second field; in an aggregate,
+events declared for a fact that it does not take, or that has an Emits of its own
+(§7). C-2284, C-2286.
 
 ### 13.2 `ANGZARR_REASON_ROOT_FIELD_UNUSABLE`
 
@@ -1329,3 +1353,11 @@ A policy or a reactor (`component`; `component_kind`) that names events of two
 aggregates (`first`, `second`): it follows one. Work that joins several is an
 integration aggregate's (component-options.md §4;
 [integration-aggregates.md](integration-aggregates.md)). C-1730.
+
+### 13.25 `ANGZARR_REASON_FACT_EVENTS_UNDECLARED`
+
+An aggregate (`message`, its declaration) that takes a fact any aggregate may
+take (`type_name`) and does not say which events it records for it
+(component-options.md §7). The same for two such facts of one name, from two
+packages: a nested message of that name cannot say which it means. Not §13.1,
+since nothing is misspelled or misplaced: the message shows what to add. C-2452.

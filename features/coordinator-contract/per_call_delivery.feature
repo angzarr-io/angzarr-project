@@ -101,11 +101,11 @@ Feature: What a handler is told when a stream is deleted or ended
     Then <outcome>
 
     Examples:
-      | handler                       | answers                      | outcome                                                                                                                                                                                       |
-      | the policy "OrderFulfillment" | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too                                       |
-      | the policy "OrderFulfillment" | refuses "ReleaseReservation" | the handler's refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had; what it compensates with is not recorded, which is logged and alerted |
-      | the reactor "ShipmentBooker"  | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too                                       |
-      | the reactor "ShipmentBooker"  | refuses "ReleaseReservation" | the handler's refusal callback is handed the refusal, its trigger the delete of order "order-1" at the sequence it had; what it compensates with is not recorded, which is logged and alerted |
+      | handler                       | answers                      | outcome                                                                                                                                                                                                                                  |
+      | the policy "OrderFulfillment" | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too                                                                                  |
+      | the policy "OrderFulfillment" | refuses "ReleaseReservation" | the handler's refusal callback is handed the refusal, the command as it was sent, and the delete of order "order-1" at the sequence it had, which has no contents; what it compensates with is not recorded, which is logged and alerted |
+      | the reactor "ShipmentBooker"  | takes "ReleaseReservation"   | inventory "sku-1" records it once, caused by the delete of order "order-1" at the sequence it had, under that correlation, which the delete carries too                                                                                  |
+      | the reactor "ShipmentBooker"  | refuses "ReleaseReservation" | the handler's refusal callback is handed the refusal, the command as it was sent, and the delete of order "order-1" at the sequence it had, which has no contents; what it compensates with is not recorded, which is logged and alerted |
 
   @HANDLER-END-001
   Rule: When a stream is ended, each of its handlers is told after its last event

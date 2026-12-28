@@ -77,8 +77,8 @@ status alone decides an error's class, one of four (decision 14.37):
               ALREADY_EXISTS, OUT_OF_RANGE, PERMISSION_DENIED: a
               malformed request or one the runtime cannot serve as sent.
               Never retried. INVALID_ARGUMENT is the runtime's alone: it means
-              the sender's malformed input, so a component never answers
-              it (below).
+              the sender's malformed input, so an author's code never
+              answers it (below).
   Immediate return: ABORTED, "re-read and re-decide", the
               coordinator's alone: ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
               or ANGZARR_REASON_RETRY_CAP_EXHAUSTED. A handler never

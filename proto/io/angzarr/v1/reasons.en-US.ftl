@@ -141,3 +141,5 @@ ANGZARR_REASON_IMPORT_REFUSED = the import could not give the whole store ({ $ch
 ANGZARR_REASON_ROOT_FIELD_EMPTY = field { $field } of { $message } names its stream and is empty: give it a value
 ANGZARR_REASON_TWO_INPUT_AGGREGATES = { $component_kind } "{ $component }" names events of both "{ $first }" and "{ $second }": follow one, or join them in an aggregate of its own
 ANGZARR_REASON_HOP_COUNT_EXCEEDED = component "{ $component }" answered with a { $output_type } that would be more than { $limit } reactions away from what began the chain: end the chain, or raise the limit
+ANGZARR_REASON_FORMAT_UNSUPPORTED = a message { $type_url } is in the format "{ $format }", which this component cannot read: give it a serializer for that format
+ANGZARR_REASON_FACT_EVENTS_UNDECLARED = { $message } takes { $type_name }, a fact that any aggregate may take, and does not say which events it records for it: nest in { $message } a message with the fact's name, holding "message Emits" with those events, or an empty one if it records none

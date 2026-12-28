@@ -122,7 +122,7 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
   decides who wants an event, holds the positions and each stream's order,
   drops repeats, reads a gap from the store, tries again, keeps its DLQ, and
   says how much runs at once. A transport is the bus's driver: it connects,
-  reads and writes bytes (their serialization included), and hands the bus what
+  reads and writes bytes (by the serializer it is given, [distributed-transport.md](distributed-transport.md) §4), and hands the bus what
   it carried. It is answered one of two things for each event, and decides
   nothing:
 
@@ -274,9 +274,22 @@ application, three tries by default `[proposed]`. Then the dead letter is saved,
 the transport is told "again later" (§2). A
 broker that carries the events has a DLQ of its own, managed with its own tools.
 
+**Behind a broker, one try for each pause** (BUS-FEED-006; ruling 634). A stream that
+stopped may have a thousand events waiting, and the broker brings each of them again. If each caused a
+round of tries, the failed event would be tried a thousand times for every pause. So a copy remembers,
+in memory alone, when the stream's next try is due and the latest event that it had seen by then. What the
+broker brings before that time, up to that event, is told "again later" at once, for the time that is
+left: no try, no alert, no dead letter written. A newer event, and a dead letter that is put back,
+cause a try at once, but for a reactor whose effect gave no answer: its start holds the
+stream until it has run out ([reactors.md](reactors.md) §6). Each copy remembers for itself, so several copies try as often as they are many.
+
 **What every event needs is away**: the store it is read from, the handler's
 own store or its business logic, or, for what sends to a broker, the broker. No
-turn begins, no dead letter is written, and a transport is told "again later". The
+turn begins, no dead letter is written, and a transport is told "again later". Business
+logic in another process is away when the event could not be sent to it. A call
+that was sent and broke off is a crash, one try if nothing else was open there
+([handler-contract.md](handler-contract.md) §9); while the logic is then away, no
+further try is counted. The
 connection is tried again until it succeeds, with an alert at each failed try
 after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. What
@@ -358,8 +371,12 @@ failed event, and a stream is behind for no other reason than its position.
   commit another process made over the same store tells this one nothing,
   and nothing polls for it: it is handled here at its stream's next event,
   or at an operator's catch-up (readiness-admin.md §5), an accepted cost
-  (decision 14.206). So one process owns a store's handlers, and the others
-  send it their commands. Over a broker: the message (§9).
+  (decision 14.206). So over the in-process bus one process has a store's
+  handlers, and the others send it their commands. Over a broker: the message
+  (§9), which goes to one of the handler's copies.
+- **Several copies of a handler compete** for its events (competing consumers;
+  BUS-ORDER-004). What each saves is on condition of the position it read
+  ([event-receivers.md](event-receivers.md) §4.1).
 - **Every meta-event** on the list is handed to every handler of its stream
   (event-receivers.md §2.2).
 
@@ -466,7 +483,9 @@ FAILED_PRECONDITION `ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD`
 - **A step in flight finishes, atomically.** A step already running when the
   suspension lands is not cancelled: its position and any dead letter land in its
   one write, or none of them does. The suspension's answer comes once no step
-  of its scope is in flight, so after it nothing of the scope runs.
+  of its scope is in flight, so after it nothing of the scope runs. That covers
+  the copy of the handler that is asked: another copy finishes the step it is
+  in, and starts none after, since each reads the suspension before a step.
 - **A replay there gives nothing.** The operator is told that the handler is
   suspended, and the dead letter stays as it was (C-1180).
 - **No dead letter, no alert, nothing saved but the suspension.** A broker is asked
@@ -571,7 +590,15 @@ one reaches its sender's refusal callback with the purge event as its
 trigger.
 
 **A message already sent** when the purge lands is its destination's. A
-refusal of it is told to the handler that sent it, as any refusal is (C-2298).
+refusal of it is told to the handler that sent it, as any refusal is, but
+without the contents of the event that led to it: the handler hears that the event
+was deleted (C-2298; [policies.md](policies.md) §3 and §4).
+
+**What is handed again after the purge** is the purge event alone. A refusal that a
+crash kept from being answered is not told again, since its event is not handed
+again (C-2450). A dead letter that a handler in another process still holds, and that
+is put back before the news arrives there, is handled as any older event: its
+event is given whole, and a refusal of what it leads to as well.
 
 **The root is spent.** The root is the stream's incarnation, and from the
 purge's write on every input to a purged root but another purge is refused
@@ -704,15 +731,59 @@ host sets another for it. Either is a failure that may pass (PLATFORM-FAIL-001).
 The scenarios are C-2306 to C-2308.
 
 **A NATS consumer's life** is the host's (decision 14.198): it names the
-consumer (the component and its instance), removes it when it will not return,
+consumer, by its component alone, so all copies of the component share it, removes it when it will not return,
 and the broker removes one that has been idle for the time the host set.
 Messages are kept by limits of age and size, never until every consumer has
 them, because one consumer that never returned would fill the stream and stop
 its publisher for everyone. How often it brings one event again is its own limit, which the
-host sets; what follows past it is the broker's matter (§2). The number of
-messages outstanding is a plain window, 1,000 by default. Older gaps are
-filled from the store, as any (§16.4). Two instances under one name would each
-be handed part of a stream: one at a time is the host's to ensure.
+host sets; what follows past it is the broker's matter (§2). Gaps are
+filled from the store, as any (§16.4). Each copy is handed part of the events, also of one
+stream, and what is missing before an event is read from the store
+([event-receivers.md](event-receivers.md) §4.1).
+
+**The prefetch** (BUS-FEED-005; ruling 633). One copy of a handler holds at most 256 of a
+broker's events that are not finished, or the number that its host sets: one setting,
+the same for every broker's driver. The rest is there for the other copies, one that
+joins later too. An event holds its place until the broker has its answer.
+
+- **What cannot be handled now is answered at once**, never kept: an event of a stream that stopped, that waits for
+  something that is away, or on which another copy of a reactor is at work. Else one such
+  stream with many events would hold every place, and all others would wait for it.
+- The accepted cost: while a copy's 256 all wait behind failing events, it takes nothing
+  new until some of them have gone back.
+- It cannot lock up: a gap is read from the event store, never waited for from the broker.
+
+**An event that this copy does not read** is told "again later", never "done"
+(BUS-FEED-003; ruling 461). In a rolling release the new copies may follow an aggregate that the
+old ones do not know, and all share one consumer. An old copy that said "done" would lose
+the event for the new ones. The old driver must not set the shared consumer back to what it reads itself,
+should it connect again during the release: what the consumer is not sent, no copy is `[proposed]`.
+
+**A broker's timer brings in no second copy.** A broker gives an event to another copy when it has had no
+answer for some time. So while a copy works on an event, or holds it, its driver
+keeps the broker from doing that:
+
+- **NATS JetStream** waits 30 seconds unless told otherwise (`AckWait`). The driver sends
+  [in-progress acknowledgements](https://docs.nats.io/learn/jetstream/acknowledgment),
+  each of which starts that time again. When a copy is gone they stop, and the
+  event goes to another.
+- **RabbitMQ** cannot be told. Its
+  [acknowledgement timeout](https://www.rabbitmq.com/docs/consumers), 30 minutes unless
+  set, must be longer than the longest time that a copy can hold an event: its turn, tries
+  and pauses included, and the turns that it waits for.
+
+**What a RabbitMQ queue is set to** (a quorum queue, 4.3 or later) `[proposed]`,
+so that what waits is not dropped
+([quorum queues](https://www.rabbitmq.com/docs/quorum-queues)):
+
+- **"Again later" is `basic.nack` with requeue**, never `basic.reject`. Such a return does not
+  count towards the queue's delivery limit.
+- **Delayed retry is on** (`x-delayed-retry-type`), since otherwise a returned event
+  comes back at once. The delay is the queue's, its set minimum, and not one that the bus
+  asks for each time. An event that comes back too early is returned again.
+- **A dead letter exchange is set.** A connection that is lost with an event unanswered does count
+  towards the delivery limit, 20 unless set. Past it the queue drops the event
+  if it has no such exchange.
 
 **What a host wraps** is composition too, each wrapper passing on what it does
 not add (decision 14.194).
@@ -730,7 +801,7 @@ derived ids deduplicate anything in between.
 
 **Typed in process.** Events and outputs go from the commit to the
 handlers as typed messages, never encoded and decoded to be delivered.
-Bytes exist at the store and inside a transport alone; NATS encodes
+Bytes exist at the store and inside a transport alone; a broker's driver encodes
 and decodes inside its transport, whose surface is typed
 ([cross-process-delivery.md](cross-process-delivery.md) §2).
 
@@ -1049,7 +1120,7 @@ What the bus does above a transport is the same for every one:
 | the stream: aggregate, root | the position's key, the dead letter's stream, the ordering key |
 | the sequence | the position; repeats, by (stream, sequence) |
 | the ordering key | derived from the stream, never chosen by the producer: the partition (Kafka), the consistent-hash routing key (AMQP), the subject token (JetStream), the message group (SQS FIFO) |
-| the body: the event | what the handler is handed; a payload over the bus's size limit travels as a claim check ([distributed-transport.md](distributed-transport.md) §4) |
+| the body: the event | what the handler is handed; with a header that names the format of its business message; a payload over the bus's size limit travels as a claim check ([distributed-transport.md](distributed-transport.md) §4) |
 
 **The mappings.**
 
@@ -1057,12 +1128,12 @@ What the bus does above a transport is the same for every one:
 |---|---|---|---|---|
 | subscription | a consumer group | a queue, bound to the aggregate's exchange | a durable consumer, named by the host (§8) | a queue |
 | done | commit the partition's offset up to the lowest one unanswered | `basic.ack` | `ack` | `DeleteMessage` |
-| again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, or a delay exchange | `nak` with the delay | `ChangeMessageVisibility` |
-| the window | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | `MaxAckPending`, 1,000 by default | the receive batch |
-| the broker's own limit, set by the host (§2) | none | the queue's delivery limit | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
+| again later | publish to a retry topic of its delay, then commit the source | `basic.nack` with requeue, the queue's delayed retry on (§8) | `nak` with the delay | `ChangeMessageVisibility` |
+| the prefetch, for each copy (§8) | `max.poll.records`, pause and resume per partition | `basic.qos` prefetch | the driver's own count of what it has pulled and not answered, since `MaxAckPending` is for all copies together | the receive batch |
+| the broker's own limit, set by the host (§2) | none | the queue's delivery limit; only lost connections count (§8) | `MaxDeliver` | the redrive policy's `maxReceiveCount` |
 
 - **"Again later"** (§2). The transport carries the event again no earlier than the delay asked
-  (a broker that counts in whole seconds rounds up), and order is not kept
+  (a broker that counts in whole seconds rounds up; RabbitMQ has one delay for each queue, §8), and order is not kept
   across it.
 - **Kafka commits are cumulative per partition**: an offset commit says
   every record below it is done. Its transport keeps the answered offsets
@@ -1077,7 +1148,7 @@ What the bus does above a transport is the same for every one:
 **The conformance suite** checks a transport for: a delivery carries its
 stream, sequence and ordering key, and an event equal to the store's; an unanswered delivery is delivered again after
 reopening, one answered done is not; one answered again later comes again no
-earlier than its delay; a purged stream delivers its purge event, and nothing
+earlier than its delay, or than the queue's own (RabbitMQ, §8); a purged stream delivers its purge event, and nothing
 else of it; a transport with nothing to deliver ends only when it is stopped; a
 stop takes nothing new and waits for the answers owed; a broker's keeps what is
 unanswered through a restart of its own, for each handler (every broker
@@ -1163,8 +1234,10 @@ that carried it, without duplicates.
    handed on. At the position it is handed as it came, with no read of the event
    store. Above it there is a gap, from the position to `k`. An operator's
    catch-up has a gap to the stream's head.
-2. **One reader.** A stream already being handled is not started twice; what
-   arrives meanwhile stays with the bus (§2).
+2. **One reader** in each copy of a handler. A stream that a copy is already
+   handling is not started twice there; what arrives meanwhile stays with the bus
+   (§2). Another copy may be handling the same stream: the condition on the
+   position decides between them, and for a reactor its start does so before it acts ([event-receivers.md](event-receivers.md) §4.1).
 3. **The reader walks the gap from the position**, reading a range at a time, and
    hands each book the same way, one call (§2). Then the event that arrived is
    handed as it came.
@@ -1227,9 +1300,10 @@ only thing that flows back.
 
 `GetEvents` chunks its books (at most 1000 pages and 3 MiB a book, under a
 transport's 4 MiB message; a page larger than that travels alone, in a book
-of its own). A single page over the gRPC message limit is the claim check's
-([distributed-transport.md](distributed-transport.md) §4): the read yields
-either the page or a reference to it. Nothing is chunked below a page.
+of its own). angzarr's own gRPC links carry any page that the store takes, so a
+page is never chunked, and a read never yields a reference. Only a broker has a
+limit of its own, and there the claim check is used
+([distributed-transport.md](distributed-transport.md) §4).
 
 ### 16.10 Fed by another coordinator's stream, and direct send
 

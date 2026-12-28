@@ -36,14 +36,18 @@ message ClaimCheck {
 // only by a bus envelope, never by a persisted page
 // (docs/design/distributed-transport.md §4).
 message PayloadReference {
-  // Location URI; its scheme names the storage backend (decision 14.107,
-  // ruled 2026-11-02), e.g. s3://bucket/prefix/{hash}.bin.
+  // Location URI; its scheme names the place (decision 14.107, ruled
+  // 2026-11-02): the event itself in the event store,
+  // event:order/{root}#{sequence}, or a storage of payloads, e.g.
+  // s3://bucket/prefix/{hash}.bin.
   string uri = 1;
-  // Content hash for integrity verification and deduplication (SHA-256)
+  // Content hash for integrity verification and deduplication (SHA-256).
+  // Unset where the scheme names an event
   bytes content_hash = 2;
   // Original serialized payload size in bytes
   uint64 original_size = 3;
-  // Timestamp when payload was stored (for TTL cleanup)
+  // Timestamp when payload was stored (for TTL cleanup). Unset where the
+  // scheme names an event
   google.protobuf.Timestamp stored_at = 4;
 }
 // endregion

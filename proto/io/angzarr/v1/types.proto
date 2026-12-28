@@ -93,6 +93,22 @@ message Sequence {
 }
 // endregion
 
+// region serialization
+// How the bytes of a business message were made: by protobuf, as ProtoJSON, or in a
+// format of the platform's own. The names are listed in
+// docs/design/distributed-transport.md §4. It stands beside each
+// google.protobuf.Any that holds one, an event, a command, a fact, a refusal, a
+// state, wherever it goes: over gRPC, over a bus and into a store. Unset, or
+// with no format, is protobuf. The Any's type URL names the business type
+// whatever the format, and its `value` holds bytes of that format. A business
+// type's version stays in its type name, and a format that is ever written
+// differently gets a new name. angzarr's own messages in an Any are always
+// protobuf. docs/design/identity-and-streams.md §1.
+message Serialization {
+  string format = 1; // The format's name; empty is protobuf
+}
+// endregion
+
 // region event_page
 // One persisted event. An event has no business-time field (EventMeta.recorded_at is when it was
 // recorded). docs/design/identity-and-streams.md §5.2.
@@ -112,6 +128,7 @@ message EventPage {
   // The event's position in its stream (aggregate, edition, root), assigned
   // by the framework when the event is persisted. With the stream, the event's identity (EventRef).
   Sequence sequence = 3;
+  Serialization serialization = 5; // Of `event`
 }
 // endregion
 
@@ -145,9 +162,9 @@ message EventRef {
 message FactOrigin {
   // The external system's id for this fact (e.g. "pi_1234" from Stripe),
   // in that system's format. The fact's fact_id is derived from it. May be
-  // empty if the fact's type marks the parts of its id (`id_part`) and at
-  // least one of them holds something: the fact_id is then derived from
-  // those. With neither, it is refused INVALID_ARGUMENT.
+  // empty if the page has a fact_id: the sender's component library makes it
+  // from the parts of its id that the fact's type marks (`id_part`). With
+  // neither, the fact is refused INVALID_ARGUMENT.
   // docs/design/identity-and-streams.md §6.4.
   string external_id = 1;
   string description = 2; // Human-readable origin (e.g. "Stripe webhook"); audit only, not part of the derivation
@@ -337,6 +354,7 @@ message Snapshot {
   // stamped in full by the coordinator, never by business code
   // (docs/design/snapshots.md §3).
   string rules_version = 3;
+  Serialization serialization = 4; // Of `state`
 }
 // endregion
 
@@ -393,6 +411,8 @@ message SentMessage {
   // Where the stream had ended or was deleted, it is angzarr's reason, an
   // io.angzarr.v1.Diagnostic. Unset if it was not refused.
   google.protobuf.Any refused = 4;
+  Serialization serialization = 5; // Of `payload`
+  Serialization refused_serialization = 6; // Of `refused`, which another component made
 }
 
 message AlreadyHandled {}
@@ -430,6 +450,7 @@ message CommandPage {
   // The workflow correlation; set by the coordinator when absent, the
   // cause's for a produced command. Copied onto every event.
   UUID correlation_id = 5;
+  Serialization serialization = 6; // Of `payload`
 }
 
 // A client's command: how it asks to be treated.
@@ -463,12 +484,15 @@ message FactPage {
     FactOrigin external = 2;
     Produced produced = 3;
   }
-  // The fact's id, derived from whichever arm is set
+  // The fact's id, derived from whichever arm is set, or, where the external
+  // one has no external_id, made by the sender's component library from the
+  // fact's marked parts
   // (docs/design/identity-and-streams.md §3.3); the deduplication key on
   // the events it records.
   UUID fact_id = 4;
   // As CommandPage.correlation_id.
   UUID correlation_id = 5;
+  Serialization serialization = 6; // Of `payload`
 }
 // endregion
 
@@ -539,12 +563,16 @@ message DeadLetterFailure {
 // trigger's book, the command as it was sent, and the refusal. What
 // HandleRefusal is handed (docs/design/policies.md §3).
 message RefusedCommand {
-  // A book of the source stream holding the event that caused the command.
+  // A book of the source stream holding the event that caused the command,
+  // whole. Once that stream is deleted: holding its StreamDeleted instead,
+  // the one event it still has, at its own sequence; the command's causation
+  // still names the event. docs/design/policies.md §3.
   EventBook trigger = 1;
   // The refused command, as it was sent.
   CommandBook command = 2;
   // The typed refusal that the destination answered, packed; always set.
   google.protobuf.Any refusal = 3;
+  Serialization serialization = 4; // Of `refusal`
 }
 // endregion
 
@@ -632,39 +660,15 @@ message CommandDescriptor {
   // Its emits, the fully-qualified names of the events it may record;
   // empty means none (ANGZARR_REASON_UNDECLARED_EVENT).
   repeated string emits = 4;
-  // Its (root) field; unset when it marks none (decision 14.150).
-  RootField root = 5;
 }
 
 // One fact of an aggregate.
 message FactDescriptor {
   string type_name = 1; // Fully-qualified name, no type URL prefix
   // Its emits, as CommandDescriptor.emits. For a fact that any aggregate may
-  // take: every event of this aggregate.
+  // take: the events that this aggregate declares for it, in a nested message
+  // of the fact's name. docs/design/component-options.md §7.
   repeated string emits = 2;
-  // Its (root) field, as CommandDescriptor.root.
-  RootField root = 3;
-  // The numbers of its fields marked (id_part), in ascending order: what the
-  // coordinator derives the fact's id from when its sender gave none. Empty:
-  // it marks none.
-  repeated uint32 id_parts = 4;
-}
-
-// The field of a command or fact marked (root), as the business-blind
-// coordinator reads it from the upcast payload: by number, never by name
-// (decision 14.150; docs/design/component-descriptors.md §3).
-message RootField {
-  uint32 number = 1; // The field's number in the message
-  RootKind kind = 2;
-}
-
-// How a root field names its stream.
-enum RootKind {
-  ROOT_KIND_UNSPECIFIED = 0;
-  // A string natural key: the root is compute_root(the aggregate, the key).
-  ROOT_KIND_NATURAL_KEY = 1;
-  // An io.angzarr.v1.UUID: the root itself.
-  ROOT_KIND_UUID = 2;
 }
 
 // One event of an aggregate and the events of the same aggregate it

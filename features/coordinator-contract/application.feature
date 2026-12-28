@@ -155,6 +155,7 @@ Feature: An application - what it is given, where its parts run, and how it star
       | the aggregates in the application's own process, the policy in a child process | the in-process bus | SQLite            |
       | in the application's own process                                               | NATS               | SQLite            |
       | in the application's own process                                               | the in-process bus | a database server |
+      | in the application's own process                                               | RabbitMQ           | SQLite            |
 
   @PLATFORM-COORD-001
   Rule: Each component has a coordinator of its own, in one process as across many, so a component that fails, hangs or is away holds up only the streams it was working on, and what waits for its answer; in the application's own process, each call that hangs also keeps a thread, and nothing more of its stream is given to the logic until it has ended

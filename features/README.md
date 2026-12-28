@@ -34,7 +34,7 @@ everywhere:
 
 | Placeholder | The part | Kinds |
 |---|---|---|
-| `<event bus>` | what brings events to handlers | the in-process bus; NATS |
+| `<event bus>` | what brings events to handlers | the in-process bus; NATS; RabbitMQ |
 | `<command path>` | how a message reaches the component it is for | in process; gRPC; NATS |
 | `<command bus>` | a `<command path>` that is a bus, in scenarios about nothing else | NATS |
 | `<store>` | where streams, positions and dead letters are kept | SQLite; a database server |
@@ -42,20 +42,23 @@ everywhere:
 | `<upcaster runs>` | where an upcaster runs | as `<logic runs>` |
 | `<handler runs>` | where a handler and its coordinator run | beside the store; in another process, with a store of its own |
 | `<handler>` | the kind of handler, before its name | the policy "..."; the projector "..."; the reactor "..." |
+| `<format>` | the format in which a business message is sent and kept | protobuf; json; a format of the platform's own |
 | `<language>` | what a component is written in | Rust; Python |
 
-NATS as an event bus is a broker: it keeps an event until it is told that the
-event is done. Over the in-process bus, a handler in another process is sent
+NATS (its JetStream) and RabbitMQ as an event bus are brokers: they keep an
+event until they are told that the event is done. Over the in-process bus, a handler in another process is sent
 the events over gRPC by the process that owns the store. A scenario that moves
 from one kind to another calls the second `<new store>`, `<new event bus>`,
-and so on. A database server is not designed yet: no kind of it is named, and
-its rows are parked.
+and so on. A database server is a store that several processes reach over the
+network, PostgreSQL first. It is not built yet, so its rows are parked.
 
 **When a scenario has a column.** When another kind would need the scenario
 checked for its own nature: what it keeps, how it fails, crashes and comes
 back, its sizes, order, repeats and addresses. Every other scenario runs on
 some store and bus without turning on them. It has no column; the whole suite
-is run again on each kind.
+is run again on each kind. So it is for the format: the suite is run a second
+time with every business message written in json. That is a setting of the test
+run, and no scenario says so.
 
 - Kinds that differ in outcome have rows of their own that show the outcome.
   A kind that the scenario cannot be true of has no row.

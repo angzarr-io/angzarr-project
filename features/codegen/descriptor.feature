@@ -129,6 +129,15 @@ Feature: The generated component descriptor
     And events "order.ItemAdded", "order.OrderAudited" and "order.PaymentRecorded", each once
 
   @descriptor
+  @C-2454
+  Scenario: An aggregate's descriptor names, for a fact that any aggregate may take, the events that the aggregate declares for it
+    Given an aggregate component "OrderAggregate" owning aggregate "order" with command "order.PlaceOrder" emitting "order.OrderPlaced"
+    And it takes "scheduler.RecordAlarm", a fact that any aggregate may take, and declares "order.OrderCancelled" for it
+    When the component's descriptor is generated
+    Then its aggregate arm lists fact "scheduler.RecordAlarm" with emits "order.OrderCancelled" alone
+    And events "order.OrderPlaced" and "order.OrderCancelled", each once
+
+  @descriptor
   @C-0867
   Scenario: A projector's descriptor lists each aggregate whose events it names
     # Derived from the events it names (decision 14.78); no wildcard aggregate
@@ -138,18 +147,3 @@ Feature: The generated component descriptor
     And a projector "projector-billing" that follows "order.OrderPlaced" and "payment.PaymentCaptured"
     When the component's descriptor is generated
     Then its projector arm lists input_aggregates "order" and "payment"
-
-  @descriptor @root_field
-  @C-1103
-  Scenario: An aggregate's descriptor names each input's root field, by number and kind, and the fields that make a fact's id
-    # The coordinator is business-blind: it reads the root field from the
-    # payload by its number, and derives the root by its kind (decision
-    # 14.150).
-    Given an aggregate component "InventoryAggregate" owning aggregate "inventory"
-    And a command "inventory.ReserveStock" whose string field "sku", number 1, is marked (root)
-    And a fact "inventory.RecordStockCount" whose io.angzarr.v1.UUID field "bin", number 3, is marked (root), and whose fields "count_id", number 1, and "line", number 4, are marked as the parts of its id
-    And a command "inventory.ReleaseStock" marking no root field
-    When the component's descriptor is generated
-    Then its aggregate arm lists command "inventory.ReserveStock" with root field number 1, kind NATURAL_KEY
-    And fact "inventory.RecordStockCount" with root field number 3, kind UUID, and the id parts 1 and 4
-    And command "inventory.ReleaseStock" with no root field

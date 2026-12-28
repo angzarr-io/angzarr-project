@@ -110,11 +110,14 @@ upcaster sidecar (decision 14.39) and dropped the pages the snapshot
 covers (decision 14.40). Every delivery is well formed (the coordinator
 builds it): the client library guards no envelope (decision 14.42).
 
-So what Handle is handed (HandleRequest) is one CommandBook and the stream
-it addresses; what Record is handed (RecordRequest) is one ReferenceBook
-and that stream. The history is the stream as loaded: the starting state
-(a snapshot that passed the coordinator's validity checks,
-[snapshots.md](snapshots.md) §3) and every page after it.
+So what Handle is handed is one CommandBook and the stream it addresses;
+what Record is handed is one ReferenceBook and that stream. The history is
+the stream as loaded: the starting state (a snapshot that passed the
+coordinator's validity checks, [snapshots.md](snapshots.md) §3) and every
+page after it. They come over one stream (§9): the snapshot if there is one,
+each event in a message of its own, then the command (CommandToDecide) or the
+fact (FactToRecord) with the time it was accepted. The head is one past the
+last event, or past the snapshot where no event follows it, or 0.
 
 The handler always decides at the head the coordinator loaded; a lost race
 at the append is [pipeline.md](pipeline.md) §4's.
@@ -129,8 +132,8 @@ command to Record, is claimed by no handler of that verb and answers the
 same keys. The coordinator answers its caller with "type_url" as sent and
 "upcast_type_url" as delivered ([upcasting.md](upcasting.md) §3).
 
-The state the handler sees is the starting state (history.snapshot.state,
-when present) decoded, with every delivered page folded in order. The
+The state the handler sees is the starting state (the snapshot's `state`,
+when one is offered) decoded, with every delivered page folded in order. The
 client library folds what it is given, in order, never checking the
 snapshot or comparing sequences with it.
 
@@ -165,6 +168,11 @@ bug, never answered as sent:
   cause.<arg>   each of the key's args (diagnostics.md §5)
   cause.status  the original status's name: INVALID_ARGUMENT or ABORTED
 ```
+
+One key is passed on as it was answered: `ANGZARR_REASON_NOT_ITS_STREAM`.
+The component library answers it before the author's code is called, for an input
+that its sender got wrong ([component-options.md](component-options.md) §15), as it
+answers one that does not decode.
 
 INVALID_ARGUMENT from a destination means the sender's malformed output
 ([command-handling.md](command-handling.md) §3), so a handler answering
@@ -237,6 +245,112 @@ handler sent, the event that led to it is dead-lettered as well.
 
 The refused event handler's HandleRefusal receives the refusal as the destination answered it, packed
 (RefusedCommand.refusal), with the command it refused and the book holding the
-event that caused it. Typed only: every refusal is one of its command's
+event that caused it, or, once that event's stream is deleted, its StreamDeleted. Typed only: every refusal is one of its command's
 refuses messages. What the handler does with it is [policies.md](policies.md)
 §3.
+
+## 9. One stream for each thing handled
+
+**The form.** Each call to business logic in another process is one gRPC
+stream for one thing handled. The coordinator opens it, sends the thing and
+closes its side; the logic answers and closes with OK. Nothing is kept open
+between two of them, and no stream is held for a component.
+
+| Kind | Goes out | Comes back |
+|---|---|---|
+| Aggregate | the snapshot if one is offered, each event of the history, then the command or fact | one answer |
+| Policy, projector | the event, or the refusal | one answer |
+| Reactor | what a verdict is asked of; on a second stream, what is acted on | one answer on each |
+| Upcaster | each old event of one load, or one lone payload | each in its current form |
+
+`ComponentService.Describe` and the health service stay single calls. Logic in
+the coordinator's own process is called with the same messages and no gRPC, and
+an author's function is the same in both: the generated code reads the stream.
+
+**Why a stream.** A history has no size limit as a whole, since each event is a
+message. A single event may still be larger than gRPC's own limit of 4 MiB,
+which angzarr lifts between its processes.
+
+**Handled, or not.** The answer and the close with OK together say that the
+thing was handled. There are three other ends:
+
+- **The logic closes with a status.** That is its answer (§6), a failure like
+  any other. It may come before everything was sent, as when a stored event
+  cannot be folded: the coordinator then sends no more.
+- **The stream ends without a proper close**: the process ended, the connection
+  broke, or the transport failed. The thing was not handled, and that is a crash
+  of the logic: for an event that was the only thing open ONE TRY (BUS-STUCK-002), and
+  for one of several none (BUS-STUCK-007, below). After the platform's number
+  of tries the event goes on the DLQ, and the crash counts for BUS-STUCK-006. For an
+  upcaster it is one try of what needed the old events `[proposed]`
+  ([upcasting.md](upcasting.md) §6). A
+  command's or a fact's sender is answered UNAVAILABLE
+  `ANGZARR_REASON_HANDLER_UNAVAILABLE`, and may send the same again. gRPC
+  libraries make up a status for such an end, and
+  its code is not always UNAVAILABLE. So the coordinator goes by whether the
+  logic sent the status, never by the code alone.
+- **The coordinator gives the call up**, at the platform's limit or because its
+  own caller has gone: it cancels the stream, and the logic must stop. That the
+  limit passed is a failure that may pass, as now (PLATFORM-FAIL-001).
+
+**Not sent is not a try.** Logic that cannot be reached, so that the thing was
+never sent, is away: an event waits, no try is counted, and no dead letter is
+written (BUS-AWAY-001). That holds between two tries as well, so an ordinary
+restart costs an event one try at most, and only if it was alone. The coordinator tells the two
+apart by its own side: once it has begun to send, the end of the stream is a
+crash, whether or not anything arrived.
+
+**A history that breaks off is discarded whole.** The command or fact comes
+last, and is what says that the history is complete. Logic that has not been
+sent it gives no business answer.
+
+**An event that ends the logic's process each time** (a
+[poison message](https://learn.microsoft.com/en-us/dotnet/framework/wcf/feature-details/poison-message-handling))
+is given again each time the process is back, and is on the DLQ after the few tries.
+
+**Several events open when the process ends** (BUS-STUCK-007; rulings 665 and 668). Which of them
+ended it cannot be seen, so none loses a try, and an alert names them all. Once the logic is back, these are given
+again one by one, each while nothing else is open there:
+
+- **Alone, a crash counts.** It is one try of that event, a second crash included.
+  The event is given alone again until it is handled or on the DLQ.
+- **The one-by-one ends** when each of them was handled, is on the DLQ, or is no longer to be given, its
+  stream deleted or its handler suspended. Until then every other event of that handler waits with the bus, whatever its stream.
+  Behind a broker it is told "again later" at once.
+- **An event whose dead letter says that it ended the process** is given alone from then on, when its stream's next
+  event or an operator brings it back. Otherwise it would pull others along each time.
+- **A reactor's effect that broke off** keeps its start ([reactors.md](reactors.md) §6), though no try is counted.
+  Those whose start has run out are given first.
+- **Events that end the process only together** are each handled alone. If they meet again, the same begins anew,
+  with an alert each time.
+- **What counts as open** is every call that this coordinator had begun on the connection that broke. It cannot see those
+  of another coordinator to the same process.
+- **In several copies**, each copy narrows down for its own logic. It keeps the events that were open and does
+  not give them back to the broker, since they would only move on to the next copy and never be alone. A broker
+  is never told that one of them failed. A coordinator that ends itself forgets which they were.
+- **An aggregate's commands and facts** are not narrowed down, since nothing is counted there. Each caller hears
+  UNAVAILABLE and may send again. A handler's event whose command was open there loses a try (ruling 669). An upcaster's calls for events are treated as the handler's own.
+
+The cost: until the culprit is found the handler does one event at a time, and each crash alone waits for the process to
+start again. An event that is alone when the process is ended from outside, by a release or for want of memory,
+loses a try although it did nothing.
+
+**A machine that vanished** closes nothing. gRPC's keepalive finds it: while a
+stream is open, the coordinator pings a connection on which nothing has come for
+45 seconds, and counts it as broken when no answer comes within 15, so after
+about a minute `[proposed]`. The business process has a limit of its own, how often
+it permits a ping, 30 seconds here `[proposed]`. **The platform sets both ends together, and
+the time permitted stays below the time between pings.** A gRPC server that is pinged
+more often than it permits ends the connection with
+[`too_many_pings`](https://github.com/grpc/grpc/blob/master/doc/keepalive.md), and
+one that was told nothing permits one in five minutes. The
+call was sent, so its end is one try. Where the call runs out of its own time
+first, 30 seconds unless the platform says otherwise, that is a try too, so a
+vanished machine can cost an event more than one before the logic counts as
+away; with a much shorter limit, all of them. While nothing is handled no stream is open, and only the
+health service shows that the logic is gone ([liveness.md](liveness.md) §3).
+
+**The cost.** The history travels again with each command, and the logic keeps
+nothing between two.
+
+Scenarios: C-2360 to C-2364, C-2378, C-2382 and C-2439 to C-2447 (`business_process.feature`).

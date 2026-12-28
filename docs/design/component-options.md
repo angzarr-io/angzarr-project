@@ -29,8 +29,12 @@ message PlayerTablePolicy {
 
 message PlayerAggregate {
   option (io.angzarr.v1.component) = { component_name: "player" aggregate: { aggregate: "player" } };
-  message Takes { DecideMove decide_move = 1; RecordAlarm record_alarm = 2; }
+  message Takes {
+    DecideMove decide_move = 1;
+    io.angzarr.scheduler.v1.RecordAlarm record_alarm = 2;
+  }
   message Keeps { PlayerState state = 1; }
+  message RecordAlarm { message Emits { MoveTimedOut move_timed_out = 1; } }
 }
 
 message DecideMove {
@@ -54,6 +58,10 @@ Generated code is named after the marker.
   in                      word           names
   an aggregate's marker   Takes          the commands and facts that it takes
                           Keeps          its state
+                          the name of    in an Emits of its own, the events that
+                          a fact that    it may record for that fact (§7)
+                          any aggregate
+                          may take
   a policy's marker       Follows        the events that it is told of
                           Sends          what it may send (§10)
   a projector's marker    Follows        the events that it is told of
@@ -75,7 +83,8 @@ cannot hold a type.
 
 A misspelled word would be passed over in silence, so the generator refuses it
 (`ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`): in a marker, a nested message that
-is no word of its kind; in a command, a fact or an event, one that is none of
+is no word of its kind and, in an aggregate's, is not named after a fact that §7 has it
+declare; in a command, a fact or an event, one that is none of
 its words and that no field uses. Any other nested message is the author's own.
 
 **Files.** Protobuf lets no two files import each other. A marker imports the
@@ -135,7 +144,7 @@ What each kind may answer, and what its coordinator checks of it:
 
 An event names no aggregate. It belongs to the one aggregate whose commands and
 facts emit it: those that the aggregate `Takes`, and that name it in their
-`Emits`. From that the generator works out the aggregates that a handler follows
+`Emits`, or for which the aggregate names it itself (§7). From that the generator works out the aggregates that a handler follows
 (decision 14.78): one for a policy or a reactor, one or several for a projector.
 Nothing else says it, so no two statements can disagree.
 
@@ -223,18 +232,29 @@ sends each type as it is marked, so only its commands can come back refused
 **A fact that any aggregate may take** is one that no aggregate of its own
 package takes, such as the scheduler's RecordAlarm. It belongs to whoever tells
 it. Each aggregate that wants it names it in its `Takes`, like a fact of its own.
-Who declares the fact cannot know what events it leads to, so it has no `Emits`,
-and an aggregate may answer it with any event that is its own already (§4). The
-descriptor then lists every event of the aggregate for it. So an event that is
-recorded only after such a fact needs a fact of the aggregate's own that names it
-in its `Emits`. Its sender names the
-aggregate as well as the root, since the type names neither.
+Its sender names the aggregate as well as the root, since the type names neither.
+
+Who declares the fact cannot know what events it leads to, so it has no `Emits`.
+Each aggregate that takes it says so itself: a message nested in its marker, with
+the fact's name, holds the `Emits` (§1 shows one). That means what it means
+everywhere: all the events that the aggregate may record for the fact, and each is
+thereby an event of the aggregate (§4). An empty one says that nothing is
+recorded. The descriptor lists these events for the fact, and the generated handler
+can answer no other. In `Takes` the fact is written with its package, since its
+bare name there means the nested message.
+
+Generation fails if the nested message is missing, or if two such facts of one
+name, from two packages, are taken by one aggregate
+(`ANGZARR_REASON_FACT_EVENTS_UNDECLARED`); and if a nested message is named after
+no such fact that the aggregate takes, or after a fact of the aggregate's own package,
+which has its own `Emits` (`ANGZARR_REASON_TYPE_REFERENCE_UNRESOLVED`).
 
 Two options, not one with a kind: a command alone has a conflict mode.
 
 ## 8. Events
 
-An event is a message that a command or a fact names in its `Emits`. The
+An event is a message that a command or a fact names in its `Emits`, or an
+aggregate for a fact that any aggregate may take (§7). The
 aggregate folds it into its state, if it keeps one, and any number of handlers
 may follow it. None of them is named on the event, so an aggregate's files
 generate alone, and a new handler changes no file of the aggregate.
@@ -304,7 +324,9 @@ and 14.126):
 ```
 
 It is given the refused command, a choice of exactly the commands in its `Sends`
-that declare a refusal, and its refusal, a choice of exactly their refusals. It translates the refusal and
+that declare a refusal, and its refusal, a choice of exactly their refusals; and, by
+the library, the whole event that led to the command, without contents if it was
+deleted ([policies.md](policies.md) §3). It translates the refusal and
 decides nothing (decision 14.220). It answers a compensation: one fact of the
 aggregate that it follows, a choice of those in its `Sends`, or nothing; it names
 no target. Or a Bug, and cannot decline.
@@ -350,7 +372,10 @@ the rest, each under a reason key ([reason-keys.md](reason-keys.md) §13; decisi
       stands in (§2); one that names what its word does
       not take: in Takes, no command or fact, or a command
       that another aggregate takes; in Keeps, a second
-      field
+      field; events declared for a fact that is not taken,
+      or that has an Emits of its own (§7)
+    a fact that any aggregate may take, taken with no word  FACT_EVENTS_UNDECLARED
+      of its events (§7)
     an empty or ill-formed component_name (§3)              COMPONENT_NAME_INVALID
     two components with one name (§3)                       DUPLICATE_COMPONENT
     a component with no kind (§3)                           DESCRIPTOR_NO_KIND
@@ -395,8 +420,8 @@ not load, `ANGZARR_REASON_CONFIG_INVALID`; a language with no launch,
 ## 15. Root fields
 
 `(io.angzarr.v1.root)` marks the ONE field of a command or a fact that names its
-stream's root (decision 14.150). Generated code fills the Cover's root from it,
-and the coordinator checks that the payload agrees with the stamped Cover
+stream's root (decision 14.150). The sender's generated code fills the Cover's root
+from it, and the receiver's checks that the payload agrees with the stamped Cover
 (decisions 14.179 and 14.180).
 
 ```proto
@@ -442,15 +467,18 @@ wrong:
     generated sender).
 ```
 
-The descriptor copies the field by number and kind (RootField;
-[component-descriptors.md](component-descriptors.md) §3). The coordinator, which
-knows no business type, reads it from the upcast payload by number, and refuses
-an input whose field names another stream than its Cover, whoever sent it:
-INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM` ([pipeline.md](pipeline.md) §2
-and §3).
+**The receiver checks it too.** The component library that is handed
+the input has it as an object, whatever its format. Before it calls the author's
+code it compares the field with the Cover, and refuses an input whose field names
+another stream, whoever sent it: INVALID_ARGUMENT `ANGZARR_REASON_NOT_ITS_STREAM`
+([pipeline.md](pipeline.md) §2 and §3). The coordinator passes that on as it is, and
+nothing is recorded. The coordinator does not look itself, since it reads no
+business message. The cost: a component written without a component library has no such
+check, unless it makes its own.
 
 `(io.angzarr.v1.id_part)` marks the fields of a fact that together say which fact
-it is, when its sender gives no external_id. On any other message it fails
+it is, when its sender gives no external_id. The sender's component library makes
+the fact's id from them ([identity-and-streams.md](identity-and-streams.md) §3.3). On any other message it fails
 generation.
 
 ## 16. What a call hands an event handler

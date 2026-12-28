@@ -344,6 +344,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |
 
   @parked
   @C-1506
@@ -357,6 +358,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     Examples:
       | event bus |
       | NATS      |
+      | RabbitMQ  |
 
   @readiness
   @parked

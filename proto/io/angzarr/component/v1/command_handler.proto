@@ -16,31 +16,50 @@ option ruby_package = "Angzarr::Component";
 // coordinator. Two verbs (decision 14.121): Handle for commands, Record for
 // facts. A business answer is an OK answer; a status means there is no
 // business answer (decision 14.124). docs/design/handler-contract.md.
+//
+// Each call is one stream for one input: the history, one event in a message,
+// then the input, and the coordinator closes its side; then the answer. One
+// that ends without its proper close was not handled, and a history that
+// breaks off is discarded whole: docs/design/handler-contract.md §9.
 service CommandHandlerService {
   // Decide one command: accepted (its events and the state) or refused
   // (a typed refusal of the command's refuses). docs/design/handler-contract.md §3.
-  rpc Handle(HandleRequest) returns (HandleResponse);
+  rpc Handle(stream HandleRequest) returns (HandleResponse);
   // Record one fact: accepted only; a fact cannot be refused.
   // docs/design/handler-contract.md §3.
-  rpc Record(RecordRequest) returns (RecordResponse);
+  rpc Record(stream RecordRequest) returns (RecordResponse);
 }
 
-// What Handle is handed: one command and the stream it addresses, after the
-// coordinator's pipeline (docs/design/handler-contract.md §4).
+// One part of what Handle is handed: a command and the stream it addresses,
+// after the coordinator's pipeline (docs/design/handler-contract.md §4). The
+// parts come in the order of the fields below, and the command, once and last,
+// says that the history before it is whole.
 message HandleRequest {
-  // The command as the coordinator holds it: its cover and its page, with
-  // its provenance.
+  oneof part {
+    // The starting state, if a valid one is offered: at most once, and first
+    // (docs/design/snapshots.md §3).
+    io.angzarr.v1.Snapshot snapshot = 1;
+    // One event of the history: every one after the snapshot, or from the
+    // first, in sequence order, up to the head
+    // (docs/design/handler-contract.md §5).
+    io.angzarr.v1.EventPage event = 2;
+    // For an AGGREGATE_HANDLES command only: one of the stream's events after
+    // its expected sequence, which the handler must resolve (decision
+    // 14.122), in sequence order. None at the head. Sent beside `event`, since
+    // the snapshot may cover it. docs/design/pipeline.md §5.
+    io.angzarr.v1.EventPage window = 3;
+    CommandToDecide command = 4;
+  }
+}
+
+// The command that Handle decides.
+message CommandToDecide {
+  // The command as the coordinator holds it: its cover, which is the
+  // history's too, and its page, with its provenance.
   io.angzarr.v1.CommandBook command = 1;
-  // The stream as loaded: the starting state (a validated snapshot), every
-  // page after it, and the head (docs/design/handler-contract.md §5).
-  io.angzarr.v1.EventBook history = 2;
   // When the input was accepted: stamped by the runtime that accepted it
   // before the handler runs, never by the caller (decision 14.37).
-  google.protobuf.Timestamp recorded_at = 3;
-  // For an AGGREGATE_HANDLES command only: the stream's events after its
-  // expected sequence, which the handler must resolve (decision 14.122).
-  // Empty at the head. docs/design/pipeline.md §5.
-  repeated io.angzarr.v1.EventPage window = 4;
+  google.protobuf.Timestamp recorded_at = 2;
 }
 
 // What Handle answers.
@@ -55,19 +74,32 @@ message HandleResponse {
   // component registered (ComponentDescriptor.rules_version). Filled by the
   // client library. docs/design/handler-contract.md §7.
   string rules_version = 3;
+  // Of every business message in this answer, its events, its state or its
+  // refusal: one answer is written in one format. Filled by the client library.
+  io.angzarr.v1.Serialization serialization = 4;
 }
 
-// What Record is handed: one fact and the stream it addresses.
+// One part of what Record is handed: a fact and the stream it addresses. As
+// HandleRequest, the fact once and last.
 message RecordRequest {
-  io.angzarr.v1.ReferenceBook fact = 1;
-  io.angzarr.v1.EventBook history = 2; // As HandleRequest.history
-  google.protobuf.Timestamp recorded_at = 3; // As HandleRequest.recorded_at
+  oneof part {
+    io.angzarr.v1.Snapshot snapshot = 1; // As HandleRequest.snapshot
+    io.angzarr.v1.EventPage event = 2; // As HandleRequest.event
+    FactToRecord fact = 3;
+  }
+}
+
+// The fact that Record records.
+message FactToRecord {
+  io.angzarr.v1.ReferenceBook fact = 1; // As CommandToDecide.command
+  google.protobuf.Timestamp recorded_at = 2; // As CommandToDecide.recorded_at
 }
 
 // What Record answers: accepted only.
 message RecordResponse {
   Accepted accepted = 1;
   string rules_version = 2; // As HandleResponse.rules_version
+  io.angzarr.v1.Serialization serialization = 3; // As HandleResponse.serialization
 }
 
 // An accepted input: what business code decided, which is events only. What

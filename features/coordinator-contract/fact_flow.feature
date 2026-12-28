@@ -63,6 +63,22 @@ Feature: Commands and facts - what is recorded, and what the sender is told
       | a ReserveStock command with an empty sku to the stream that "SKU-42" names                      | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type ReserveStock and key ""            |
       | a RecordStockCount fact for one bin to the stream of another                                    | INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, naming the stream, type RecordStockCount and the bin sent  |
 
+  @root_field
+  @parked
+  @C-2391
+  Scenario Outline: A message to another stream than its own content names is refused in every format
+    Given <sent>, its business message written in <format>
+    When it reaches the coordinator
+    Then its sender is answered INVALID_ARGUMENT with reason ANGZARR_REASON_NOT_ITS_STREAM, which tells it not to send the same again
+    And the author's code is not called, nothing is recorded on any stream, and no alert is raised
+
+    Examples:
+      | sent                                                                               | format   |
+      | a client's ReserveStock command with sku "SKU-42" to the stream that "SKU-7" names | protobuf |
+      | a client's ReserveStock command with sku "SKU-42" to the stream that "SKU-7" names | json     |
+      | a client's RecordStockCount fact for one bin to the stream of another              | protobuf |
+      | a client's RecordStockCount fact for one bin to the stream of another              | json     |
+
   @C-2291
   Scenario Outline: A message that names an edition is refused, since no edition is known
     # Editions are planned; until they are built, none exists.

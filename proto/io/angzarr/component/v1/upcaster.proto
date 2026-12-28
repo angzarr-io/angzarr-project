@@ -17,47 +17,39 @@ option ruby_package = "Angzarr::Component";
 // docs/design/upcasting.md.
 service UpcasterService {
   // Bring payloads to their current shape, keyed by sequence or
-  // no_sequence, one for one. Handed
-  // only payloads whose type one of its described rules takes, and
-  // answering only types those rules produce (docs/design/upcasting.md §8).
-  rpc Upcast(UpcastRequest) returns (UpcastResponse);
+  // no_sequence, one for one. One stream for each load: every old event that
+  // the load met, or the one lone payload, goes out, one in a message, and the
+  // coordinator closes its side; each comes back, as soon as it is ready, and
+  // the upcaster closes with OK. A stream that ends without that gave nothing.
+  // Handed only payloads whose type one of its described rules takes, and
+  // answering only types those rules produce (docs/design/upcasting.md §6, §8).
+  rpc Upcast(stream UpcastRequest) returns (stream UpcastResponse);
 }
 
-// What an upcaster is handed: a stream's pages, read-only, or a lone
-// command or fact payload
-// (docs/design/upcasting.md §3).
+// One payload to upcast (docs/design/upcasting.md §3): of a load of a stream,
+// each of its old events; or a lone command or fact.
 message UpcastRequest {
-  // The aggregate whose streams, commands or facts these are.
-  string aggregate = 1;
   oneof input {
-    // A stream's pages, each answered keyed by its sequence.
-    UpcastPages pages = 2;
+    // A stream's event, read-only, answered keyed by its sequence.
+    io.angzarr.v1.EventPage event = 1;
     // A lone command or fact payload, answered keyed no_sequence. Never an
     // aggregate's snapshot: one of another version is dropped.
-    google.protobuf.Any lone_payload = 3;
+    google.protobuf.Any lone_payload = 2;
   }
+  io.angzarr.v1.Serialization serialization = 3; // Of `lone_payload`; an event carries its own
 }
 
-// A stream's pages to upcast.
-message UpcastPages {
-  repeated io.angzarr.v1.EventPage events = 1;
-}
-
-// What an upcaster answers: each payload in its current shape, keyed, never
-// by position. The keying rule, and one for one: docs/design/upcasting.md §6, §7.
+// One upcast payload in its current shape, keyed, never by position. The
+// keying rule, and one for one: docs/design/upcasting.md §6, §7.
 message UpcastResponse {
-  repeated Upcasted pages = 1;
-}
-
-// One upcast payload, keyed.
-message Upcasted {
   oneof key {
-    // The requested page's sequence.
+    // The requested event's sequence.
     io.angzarr.v1.Sequence sequence = 1;
     // A lone command or fact payload.
     NoSequence no_sequence = 2;
   }
   google.protobuf.Any payload = 3; // In current shape
+  io.angzarr.v1.Serialization serialization = 4; // Of `payload`, which may be another than was sent
 }
 
 // A lone command or fact payload: neither is a page of a stream.
