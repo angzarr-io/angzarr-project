@@ -32,7 +32,8 @@ Feature: Commands and facts - what is recorded, and what the sender is told
   @AGG-FAIL-001
   Rule: When a client's command or fact is malformed or meets a failure, nothing is recorded; the client is told, and told whether sending it again may help; a permanent failure or a crash of the aggregate also raises an alert
 
-    The client still holds its message, so no dead letter is kept. Logic that
+    A broker that is away is no failure of the message, which is recorded:
+    BUS-DONE-002. The client still holds its message, so no dead letter is kept. Logic that
     crashes or hangs has met a failure that may pass, not a permanent one. A
     permanent failure or a crash is likely to meet every client, and a person
     must hear of it even if none of them says so. A write that broke off may have been recorded all the same: only the

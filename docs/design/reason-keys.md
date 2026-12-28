@@ -1019,6 +1019,19 @@ the events are read instead. Every library reads `protobuf` and `json`, so it is
 with a format of the platform's own, or a library that does not have `json` yet
 ([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.
 
+### 10.95 `ANGZARR_REASON_RECORDED_NOT_SENT`
+
+A message was recorded on `stream`, and the broker that carries that stream's events has not
+taken them yet, mostly because it is away (BUS-DONE-002) `[proposed]`. UNAVAILABLE, retryable: the
+sender sends the same again under the same id. It is recorded once, and answered DUPLICATE with its
+events once the broker has them. The coordinator answers it in time before the caller's
+own limit ends.
+
+Not ANGZARR_REASON_DEADLINE_PASSED (§10.39), which leaves open whether anything was recorded, and which
+of an event handler's message is a failed try: here the target has done its part, no try is counted, and the
+event waits (BUS-AWAY-001). Not ANGZARR_REASON_STORE_UNAVAILABLE (§10.9): the store has the events.
+Never a dead letter's reason. C-2464.
+
 ## 11. The local-process transport's keys
 
 EmbeddedReason (decision 14.64): what whatever runs a child process (the

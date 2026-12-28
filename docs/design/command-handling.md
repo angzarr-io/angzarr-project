@@ -45,7 +45,8 @@ delivery DUPLICATE. It waits for a named handler still to handle them; of one
 that has, the answer says so, without its result (C-0811).
 
 No call waits for a handler it does not name. A call returns with its own
-events stored; those handlers run after that, on their own time (decision 14.198), and a caller
+events stored and, where a broker is attached, taken by the broker (BUS-DONE-001;
+[cross-process-delivery.md](cross-process-delivery.md) §3); those handlers run after that, on their own time (decision 14.198), and a caller
 that needs a reaction's result follows the correlation (§10) or reads what the
 reaction writes; the commands and facts they send are separate inputs with
 their own outcomes. Every mode publishes the persisted events downstream:
@@ -151,8 +152,9 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
                       (ANGZARR_REASON_COMPONENT_BUSY), or cannot reach its
                       business logic (ANGZARR_REASON_HANDLER_UNAVAILABLE by its
                       cause, reason-keys.md §10.8), its store or its
-                      upcaster: no try is counted, and no dead letter is
-                      written.
+                      upcaster; or it has recorded the message, and its
+                      broker is away (ANGZARR_REASON_RECORDED_NOT_SENT): no
+                      try is counted, and no dead letter is written.
   May pass, so it     the destination was given it, and crashed, ran out of
   is tried a few      time or answered another retryable status; a lost race
                       at the race re-run cap (§4); then a dead letter.
@@ -344,8 +346,9 @@ cut short. The cost: calls that never stop coming keep the waiting streams
 waiting.
 
 Record. Record one fact and answer its events and delivery, APPLIED or
-DUPLICATE. Any status means the fact was not recorded: its sender
-retries, and the coordinator logs the failure; nothing is dead-lettered
+DUPLICATE. Any status means that the fact is not known to be recorded, but for
+ANGZARR_REASON_RECORDED_NOT_SENT, which says that it is and that its events are not with the
+broker yet: its sender retries, and the coordinator logs the failure; nothing is dead-lettered
 (decision 14.120).
 
 RecordSync. As Record, and waits for the named handlers as HandleSync

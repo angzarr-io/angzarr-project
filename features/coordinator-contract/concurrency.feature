@@ -13,7 +13,8 @@ Feature: Concurrency - a repeated message, and one that others overtook
   @AGG-REPEAT-001
   Rule: The same id on the same stream is the same message again, even if the stream has since moved on or ended: nothing runs twice, and it is answered with the events it recorded; one that recorded nothing is decided afresh
 
-    A sender whose answer was lost can safely send again. The id is looked up
+    A sender whose answer was lost can safely send again; where a broker is
+    attached, that also sends out what is still unsent (BUS-DONE-001). The id is looked up
     before anything else about the stream is judged or its events are read, and
     the content is not compared. What a repeat hears of a projector it names:
     BUS-CALL-001. A deleted root has no events left to know a repeat

@@ -23,7 +23,7 @@ of running it, each component on tasks of its own which the host supplies
 
 They differ by one host configuration call, the transport it names. Handlers,
 their registration and what they may assume are the same in both: a call
-returns with its own events stored, its reactions still to run, and what is
+returns with its own events stored, and with the broker too where there is one (§3), its reactions still to run, and what is
 tried again and what leaves a dead letter is the bus's. So switching between them is
 as easy as the host can make it.
 
@@ -70,9 +70,41 @@ streams, never a list of changes kept beside them.
 - **While the broker is away** the commits stand, and the publisher waits and
   goes on in order when it is back ([bus-interface.md](bus-interface.md) §8 and
   §15.6).
-- **What a crash leaves.** Events committed and not yet published are
-  published with their stream's next event, or reach a handler at a catch-up
-  an operator asks for ([bus-interface.md](bus-interface.md) §8).
+- **Nobody is told "done" before the broker has the events** (BUS-DONE-001; rulings 692
+  and 693). Whoever sent the message still has it until then: a caller, the clock of the scheduler, or
+  the broker that brought a handler its event.
+
+  | Who | Is told "done" | If not told |
+  |---|---|---|
+  | a caller over gRPC or a command bus, an operator's end or delete included | once the broker has the last event recorded for him | sends the same again, under the same id |
+  | whatever brought a handler its event | once each target has answered so, and the broker has the compensations: then the position is saved | brings the event again |
+  | the scheduler's clock | once the broker has `AlarmFired`: until then the alarm stays on the list | finds the alarm due again |
+
+- **A repeat passes on first.** Whatever is answered without a new event (a message that was recorded before, a
+  compensation that is there already, a delete that was done, a message to a stream that has ended or was
+  deleted) first has the stream's unsent events go out, in order. The publisher's position says
+  whether there are any, so without one it costs that one read and no event is read.
+- **Only the broker's taking is waited for**, its confirmation, never a handler. The stream is not held
+  meanwhile: its next message is decided, and waits for its own events. All events of one message
+  go out in order, and the last one's confirmation counts. An event sent as a reference, or
+  announced by its sequence alone, is with the broker as any other.
+- **HandleSync** waits for both: the handlers it names, and the broker. The caller's one time
+  limit is for both together.
+- **While the broker is away** a caller is answered UNAVAILABLE
+  `ANGZARR_REASON_RECORDED_NOT_SENT`, in time before his own limit ends, or the platform's
+  where he gave none (BUS-DONE-002) `[proposed]`. The same is answered for an event that is too large even
+  as a reference: sending again helps only once the limit has been raised.
+- **Without a broker** nothing of this holds: the commit itself is the word, and a call returns once
+  its events are stored. So does a call that a program makes to itself, also where a broker is
+  attached: a crash takes that caller too.
+- **What a crash leaves** is so sent by whoever sends again. Two things remain, both accepted:
+  - **A caller who never asks again**, though he was told of no success. The
+    event is recorded. If the program ran on, it goes out once the broker is back. After a stop or
+    a crash it goes out with the stream's next event, or reaches a handler at a catch-up
+    an operator asks for ([bus-interface.md](bus-interface.md) §8).
+  - **A policy or a reactor beside its store** has its events from the store, with no broker that
+    brings them again (ruling 423). What it had not finished at a stop or a crash is taken up at
+    the stream's next event, or at a catch-up.
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 

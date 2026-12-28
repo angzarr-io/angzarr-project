@@ -390,3 +390,132 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | format   |
       | protobuf |
       | json     |
+
+  @BUS-DONE-001
+  Rule: [proposed] Where a broker is attached, nobody is told that a message or an event is done before the broker has the events recorded because of it; whoever is not told so sends it again, and a repeat is answered only once what is not sent yet has gone out
+
+    Each keeps what it holds until the next one has the result, so nobody need
+    note or search for what a crash left unsent. Only the broker's taking is
+    waited for, never a handler. All events of one message count, however each
+    travels: whole, as a reference, or announced by its sequence alone. What
+    recorded nothing, such as a refusal, waits for nothing. Without a broker,
+    what is recorded is done, as is what a program's own caller sent within it.
+    Two things remain for the stream's next event, or for an operator
+    (BUS-RUN-005): an event whose caller never asks again, and one that a policy
+    beside its store had still to answer when its program ended.
+
+  @delivery_configurations
+  @parked
+  @C-2460
+  Scenario Outline: A caller is answered once the broker has every event recorded for him, and no handler is waited for
+    Given an application whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program that is suspended
+    When a client <asks> of order "order-1" over <way in>
+    Then he is not answered while the broker has not taken <recorded>
+    And once it has, he is told that it is done, though "OrderSummary" has handled nothing of it
+
+    Examples:
+      | event bus | asks                                             | way in | recorded                 |
+      | NATS      | sends a CreateOrder command that lists two items | gRPC   | the last of three events |
+      | RabbitMQ  | sends a CreateOrder command that lists two items | gRPC   | the last of three events |
+      | NATS      | sends a CreateOrder command that lists two items | NATS   | the last of three events |
+      | NATS      | sends a RecordPayment fact                       | gRPC   | its event                |
+      | NATS      | asks for the end                                 | gRPC   | the end                  |
+      | NATS      | asks for the delete                              | gRPC   | the delete               |
+
+  @delivery_configurations
+  @parked
+  @C-2461
+  Scenario Outline: What a crash left unsent goes out when the message comes again, before that is answered
+    Given an application whose events go to <event bus>, a broker, and that crashed after <recorded> and before the broker had it
+    When it runs again, and <again>
+    Then the broker is sent what it did not have, in sequence order, and only then is the answer given: <answer>
+    And business logic is not asked, and nothing more is recorded
+
+    Examples:
+      | event bus | recorded                                                               | again                         | answer                                           |
+      | NATS      | a command had recorded OrderPlaced on order "order-1"                  | the command is sent again     | accepted, with delivery DUPLICATE                |
+      | RabbitMQ  | a command had recorded OrderPlaced on order "order-1"                  | the command is sent again     | accepted, with delivery DUPLICATE                |
+      | NATS      | a command had recorded OrderPlaced and then the end of order "order-1" | the command is sent again     | accepted, with delivery DUPLICATE                |
+      | NATS      | order "order-1" was deleted                                            | the delete is asked for again | it is done                                       |
+      | NATS      | order "order-1" was deleted                                            | a new command for it is sent  | refused with reason ANGZARR_REASON_STREAM_PURGED |
+
+  @delivery_configurations
+  @parked
+  @C-2462
+  Scenario Outline: An event counts as handled only once the broker has what it led to
+    Given <handler> of "order", <fed>, that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", in a program whose events go to NATS, a broker
+    When order "order-1" records OrderPlaced, and "inventory" "inv-7" records StockReserved
+    Then the position of <handler> does not pass OrderPlaced while the broker has not taken StockReserved, and passes it once it has
+    And the handlers of "inventory" are not waited for
+
+    Examples:
+      | handler                       | fed                                |
+      | the policy "OrderToInventory" | beside the store of "order"        |
+      | the policy "OrderToInventory" | in another program than "order"    |
+      | the reactor "ShipmentBooker"  | in another program than "order"    |
+
+  @delivery_configurations
+  @parked
+  @C-2463
+  Scenario Outline: What a handler's message led to goes out when the event is given again after a crash
+    Given a policy "OrderToInventory" of "order", fed over <event bus>, a broker, that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7"
+    And <recorded>, and that program crashed before the broker had it
+    When it runs again, and the broker brings OrderPlaced to "OrderToInventory" again
+    Then the broker is sent <unsent>, and only then is it told that OrderPlaced is done
+    And <unsent> is recorded once
+
+    Examples:
+      | event bus | recorded                                                                                                      | unsent        |
+      | NATS      | "inventory" "inv-7" had recorded StockReserved                                                                | StockReserved |
+      | RabbitMQ  | "inventory" "inv-7" had recorded StockReserved                                                                | StockReserved |
+      | NATS      | "inventory" "inv-7" had refused the command, and order "order-1" had recorded StockDeclined to make up for it | StockDeclined |
+      | RabbitMQ  | "inventory" "inv-7" had refused the command, and order "order-1" had recorded StockDeclined to make up for it | StockDeclined |
+
+  @BUS-DONE-002
+  Rule: [proposed] While the broker is away, a caller is told within his own time limit that his message is recorded and not passed on yet, and that he should send it again; a refusal is answered as always
+
+    To say "done" would leave the event to chance; to say "failed" would be
+    untrue, and might have him do it twice under another id. Sent again under
+    the same id, it is recorded once. The cost: while the broker is away no
+    call that records something is answered as done. The program stays ready,
+    since a restart would not bring the broker back. A handler's message is
+    answered the same, and its event waits: BUS-AWAY-001.
+
+  @delivery_configurations
+  @parked
+  @C-2464
+  Scenario Outline: While the broker is away, a caller hears that his message is recorded, and that he should send it again
+    Given an application whose events go to <event bus>, a broker, which is away
+    When a client sends order "order-1" <message>, and gives it 5 seconds
+    Then before these have passed he is answered UNAVAILABLE with reason ANGZARR_REASON_RECORDED_NOT_SENT, naming order "order-1", which tells him that sending the same again may help
+    And order "order-1" holds the event, and the application is still ready
+    When the broker is back, and he sends it again under the same id
+    Then the answer is accepted, with delivery DUPLICATE, holding that event, and the broker was sent it
+
+    Examples:
+      | event bus | message                                                                |
+      | NATS      | an AddItem command                                                     |
+      | RabbitMQ  | an AddItem command                                                     |
+      | NATS      | a RecordPayment fact                                                   |
+      | NATS      | an AddItem command that names a projector beside the store to wait for |
+
+  @delivery_configurations
+  @parked
+  @C-2465
+  Scenario: While the broker is away, a refusal is answered as always
+    Given an application whose events go to NATS, a broker, which is away
+    When a client sends order "order-1" a CancelOrder command that its business logic refuses
+    Then he is answered with the refusal, and nothing is recorded
+
+  @delivery_configurations
+  @parked
+  @C-2466
+  Scenario Outline: What was recorded while the broker was away goes out by itself when it is back, if the program runs on
+    Given an application whose events go to <event bus>, a broker, which is away, and a client's command that recorded OrderPlaced on order "order-1"
+    When the broker is back, and nobody sends the command again
+    Then the broker is sent OrderPlaced, with no later event of the order needed
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |

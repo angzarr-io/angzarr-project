@@ -97,7 +97,8 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
     A crash loses the passing on of an event, never the event: the handler's
     place in the stream says what it still has to handle. No list of waiting
-    streams is kept. A deleted or an ended stream has no next event, so only an
+    streams is kept. Where a broker is attached, whoever was not answered sends
+    his message again, and that brings the event too: BUS-DONE-001. A deleted or an ended stream has no next event, so only an
     operator who asks has its handlers told.
 
   @runtime_health

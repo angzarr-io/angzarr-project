@@ -60,7 +60,8 @@ a dead letter, with an alert (C-2309).
 tables of its own: `AlarmArmed` puts a row there, and `AlarmFired`,
 `AlarmCancelled`, and the end or the deletion of the scheduler's stream for that
 target take it away. Only the projector writes the list. The clock only reads it.
-The scheduler's own state drops the alarm by the same `AlarmFired`. The accepted
+Where the scheduler's events go to a broker, an alarm that fired stays on the list until the
+broker has its `AlarmFired` (BUS-DONE-001). The scheduler's own state drops the alarm by the same `AlarmFired`. The accepted
 cost: while the projector is behind, the clock reports an alarm that has fired
 again at each look, and nothing is recorded for it.
 
@@ -70,9 +71,13 @@ that an alarm is due: `RecordAlarmDue`, naming the alarm and the sequence of the
 moved: a due that names any but the alarm's latest setting, or one that has
 fired or been cancelled, is passed over. Otherwise the scheduler records
 `AlarmFired`, which names the target, and a policy that follows it sends that
-target `RecordAlarm`. A crash just after `AlarmFired` was recorded loses the
-passing on, as of any event: that target is told at the next alarm that is set or
-fires for it, or at an operator's catch-up of the policy (BUS-RUN-005).
+target `RecordAlarm`. A crash just after `AlarmFired` was recorded:
+
+- **With a broker** the alarm is still on the list, so the clock says again that it is due. That is
+  passed over, but has the unsent `AlarmFired` go out first, and the target is told (C-2467).
+- **Without one**, or where the policy runs beside the scheduler's store, the
+  passing on is lost, as of any event: that target is told at the next alarm that is set or
+  fires for it, or at an operator's catch-up of the policy (BUS-RUN-005).
 
 `RecordAlarm` is a fact that any aggregate may take; one that does lists it in
 its declaration's `Takes` ([component-options.md](component-options.md) §7). It

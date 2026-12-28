@@ -274,7 +274,8 @@ could be accepted by then, and stand beside its compensation. So when an event
 is handled again, its coordinator looks, before it sends a command, in the
 trigger's stream for the compensation of that command, by the id derived from
 the command's (§4). If it is there, the command counts as answered: it is not
-sent, and the callback is not called. If not, nobody has acted on a refusal,
+sent, and the callback is not called; but where a broker is attached, the event counts as handled only
+once the broker has that compensation's events (BUS-DONE-001). If not, nobody has acted on a refusal,
 and the command is sent.
 
 When it looks depends on what feeds the handler:

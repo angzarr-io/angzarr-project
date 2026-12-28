@@ -330,7 +330,9 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     such as the coordinator that recorded them or the target of a message, holds
     up only those, and what follows them in their streams. A target is away if its
     logic was not given the message: it cannot be reached, is stopping, has too
-    much to do, or its business logic cannot be reached. There is no limit of
+    much to do, or its business logic cannot be reached. One that recorded the
+    message, and whose broker is away, says so (BUS-DONE-002), and that is no
+    failure either. There is no limit of
     time: if a target is gone for good, the streams wait until a release sends
     elsewhere, or until they are deleted. A target whose logic was given the
     message and failed, crashed or ran out of time: BUS-STUCK-002. A store that
@@ -429,12 +431,13 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
     @parked
     Examples:
-      | handler                       | message                     | away                            | is back        |
-      | the policy "OrderToInventory" | ReserveStock command        | cannot be reached               | can be reached |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | cannot be reached               | can be reached |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | cannot be reached               | can be reached |
-      | the policy "OrderToInventory" | ReserveStock command        | cannot reach its business logic | can reach it   |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | cannot reach its business logic | can reach it   |
+      | handler                       | message                     | away                                             | is back              |
+      | the policy "OrderToInventory" | ReserveStock command        | cannot be reached                                | can be reached       |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | cannot be reached                                | can be reached       |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | cannot be reached                                | can be reached       |
+      | the policy "OrderToInventory" | ReserveStock command        | cannot reach its business logic                  | can reach it         |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | cannot reach its business logic                  | can reach it         |
+      | the policy "OrderToInventory" | ReserveStock command        | records it, and the broker of its events is away | has its broker again |
 
   @handler_failure
   @C-2458

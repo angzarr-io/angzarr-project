@@ -302,7 +302,8 @@ waits stays with the bus (§2), and goes on when it is back.
 upcaster, for an event in an old form, or the target of a message. Only those events wait, with what follows
 them in their streams, and no dead letter is written (BUS-AWAY-001).
 
-**The target of a message is away** if its logic was not given the message (ruling 690):
+**The target of a message is away** if its logic was not given the message (ruling 690), or if
+all is recorded and only its broker is away:
 
 | What the target's side says | It is |
 |---|---|
@@ -311,6 +312,7 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
 | it has too much to do (`ANGZARR_REASON_COMPONENT_BUSY`) | away: so peaks are evened out |
 | its business logic cannot be reached (`ANGZARR_REASON_HANDLER_UNAVAILABLE` with one of the causes that say so, [reason-keys.md](reason-keys.md) §10.8), or is not described yet | away |
 | its store or its upcaster is away | away |
+| it recorded the message, and its broker is away (`ANGZARR_REASON_RECORDED_NOT_SENT`) | away: the message is sent again, and answered as a repeat once the broker has the events |
 | it was given the message, and crashed, broke off, ran out of time, lost its race to the cap, or answered with a transient of its own | one try (BUS-STUCK-002) |
 | it failed for good, or cannot read the message | a dead letter at once |
 
@@ -562,6 +564,9 @@ Each handler's position and its suspensions stay.
 It leaves one `io.angzarr.v1.StreamDeleted`, the stream's only record. That is
 all or nothing: a purge that fails has erased nothing.
 
+The write waits for nobody. Who asked for it is told "done" once the broker, where there is one, has
+the StreamDeleted; asked again, a purge that was done has it go out first (BUS-DONE-001).
+
 **The purge event.** The StreamDeleted stands at the next sequence that the
 stream had, with the purge write's EventMeta (its causation, the request's id or
 a handler's message, its correlation and recorded_at). It is an ordinary event at its own EventRef: that is what
@@ -701,7 +706,7 @@ projector, a reactor), through the one coordinator
 running it: each component runs on tasks of its own, which the host
 supplies, and the bus hands it work and receives its answers. An aggregate
 is a component like any other. A call into the runtime (a command, a fact)
-returns with its own events stored and its reactions unfinished, in every
+returns with its own events stored, with the broker too where there is one, and its reactions unfinished, in every
 configuration, so an application behaves in one process as it does
 distributed. A caller that needs to know what followed waits for it by
 name: HandleSync's named handlers (command-handling.md §1), the correlation's
@@ -821,7 +826,10 @@ not add (decision 14.194).
 **Publishing to a broker.** The publisher follows the same rules as a handler
 of the store's streams. It keeps a position per stream, the last event it has
 sent, and publishes each stream in order. While the broker is away no turn
-begins (§2.2). After a stop or a crash, an event not yet sent is published with
+begins (§2.2). Nobody is told "done" before the broker has the events recorded for him, and a
+repeat has the unsent ones go out first (BUS-DONE-001;
+[cross-process-delivery.md](cross-process-delivery.md) §3). After a stop or a crash, an event not yet sent
+is so published when its message comes again, else with
 its stream's next one, or at an operator's request.
 
 **Moving a component between configurations keeps its place**: its
@@ -1226,7 +1234,8 @@ process nothing is published: the commit itself is the word (§4).
   after a few quick ones, and the metric `angzarr.publish_failed` with the
   attributes `aggregate` and `reason`. The commit stands.
 - **Nothing is lost.** The events are in the store. One that a crash left
-  unpublished is published with its stream's next event, or handed at a
+  unpublished is published when its message comes again, since its sender was not told
+  "done" (BUS-DONE-001), else with its stream's next event, or handed at a
   catch-up an operator triggers ([readiness-admin.md](readiness-admin.md) §5).
 - Not a periodic sweep, because it would end-run a slow or backed-up bus.
 

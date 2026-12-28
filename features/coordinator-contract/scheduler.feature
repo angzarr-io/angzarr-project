@@ -150,8 +150,9 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
   @scheduler
   @C-1928
   Scenario Outline: An alarm that is found due twice is recorded once by its target
-    # A crash before the target is given the fact is not among these: the
-    # fact then waits for that target's next alarm, or an operator (BUS-RUN-005).
+    # A crash before the target is given the fact is not among these. With a
+    # broker: C-2467. Without one the fact then waits for that target's next
+    # alarm, or an operator (BUS-RUN-005).
     Given the alarm "pay" of order "order-1" is set for 10:15
     When 10:15 is reached, and <why twice>
     Then every RecordAlarm fact that order "order-1" is given for it has the same id
@@ -162,6 +163,21 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
       | two copies of the application both find the alarm due                                                                                              |
       | the scheduler finds it due again, its own list being behind                                                                                        |
       | the application crashes just after the fact was given and before that is saved, is started again, and another alarm of order "order-1" fires       |
+
+  @scheduler
+  @parked
+  @C-2467
+  Scenario Outline: An alarm that fired just before a crash still reaches its target, with no further alarm needed
+    Given a scheduler whose events go to <event bus>, a broker, and the alarm "pay" of order "order-1", set for 10:15
+    And at 10:15 the scheduler recorded that it fired, and crashed before the broker had that
+    When the scheduler runs again, and looks for what is due
+    Then the broker is sent that the alarm fired, and order "order-1" is given its RecordAlarm fact
+    And order "order-1" records it once, and the scheduler does not find the alarm due any more
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
 
   @SCHED-FIRE-003
   Rule: When alarms came due while the scheduler was not running, each fires once after the next start

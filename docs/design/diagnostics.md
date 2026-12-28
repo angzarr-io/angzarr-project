@@ -218,7 +218,8 @@ answered or reported instead, each by decision:
 - a broker that is away is reported at each failed try (an alert, an error log
   and the metric `angzarr.publish_failed`), never dead-lettered: the events are
   in the store (decision 14.158;
-  [cross-process-delivery.md](cross-process-delivery.md) §3);
+  [cross-process-delivery.md](cross-process-delivery.md) §3). A caller is answered
+  UNAVAILABLE ANGZARR_REASON_RECORDED_NOT_SENT, which is never a dead letter's reason;
 - a store that is away has the bus wait, and is never counted as the
   handler's failure ([bus-interface.md](bus-interface.md) §2.2);
 - the keys [dead-letters.md](dead-letters.md) §4 lists are never a dead

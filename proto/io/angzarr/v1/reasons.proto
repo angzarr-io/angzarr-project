@@ -925,4 +925,12 @@ enum AngzarrReason {
     args: ["message", "type_name"]
     grpc_status: INTERNAL
   }];
+  // Raised by the coordinator.
+  // A message was recorded on `stream`, and the broker of its events has not
+  // taken them yet: the same is to be sent again, under the same id, and is
+  // recorded once. docs/design/reason-keys.md §10.95.
+  ANGZARR_REASON_RECORDED_NOT_SENT = 109 [(reason) = {
+    args: ["stream"]
+    grpc_status: UNAVAILABLE
+  }];
 }

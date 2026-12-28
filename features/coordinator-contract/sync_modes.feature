@@ -90,6 +90,7 @@ Feature: Call modes - how much of a command's or a fact's processing the caller 
     the same stream is waited for, and so are the named handlers of what it
     records there. One to another stream is answered as decided: whether it
     arrives is not told. What a handler made at an earlier event is not kept.
+    Where a broker is attached, it must have the events as well: BUS-DONE-001.
 
   @C-1522
   Scenario Outline: A synchronous call does not wait behind other streams

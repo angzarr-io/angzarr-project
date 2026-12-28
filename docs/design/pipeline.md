@@ -71,6 +71,11 @@ The coordinator's order, NORMATIVE in every runtime and every mode:
                    and logged if it fails (snapshots.md §2).
 ```
 
+**The answer** `[proposed]`. Where a broker is attached, a call from another process, and a message of an
+event handler, is answered only once the broker has the events recorded for it. A hit in
+step 3, and an answer that the stream has ended or was deleted, first has the stream's unsent events
+go out (BUS-DONE-001; [cross-process-delivery.md](cross-process-delivery.md) §3).
+
 The head is read before the lookup: under READ COMMITTED, a lookup first
 could miss an original delivery that commits before the head is read, and the
 retry would append after the original's events with no conflict (applied
