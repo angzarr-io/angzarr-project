@@ -108,8 +108,8 @@ status alone decides an error's class, one of four (decision 14.37):
               retried on its behalf (AGG-FAIL-001). An event handler's own
               step, and a command or fact it sent, are tried a few times,
               and then the event is dead-lettered (below). An event
-              handler's event that has to wait for an upcaster that is
-              away has not failed, and leaves no dead letter
+              handler's event that has to wait for an upcaster or a target
+              that is away has not failed, and leaves no dead letter
               (BUS-AWAY-001). Every
               retryable failure carries a key
               ([reason-keys.md](reason-keys.md) §7; decision 14.51), so
@@ -131,7 +131,12 @@ A fact is not dropped (decision 14.120): whatever the status, the fact
 was not recorded, and its sender retries. A client's fact is the
 client's to hold: the coordinator logs the failure and keeps nothing.
 
-**An event handler's command or fact that cannot be delivered has its event
+**An event handler's command or fact whose target is away has its event
+wait** (BUS-AWAY-001): the target's logic was not given the message, so
+nothing has failed. The bus tries again until the target is back, however long that
+takes, with alerts ([bus-interface.md](bus-interface.md) §2.2).
+
+**One that its target was given and failed on has its event
 dead-lettered.** The bus that carries it sends a message its destination has not
 answered, or could not take for a cause that may pass, again under the same id,
 a few times with short pauses; then the event that led to it goes on the DLQ,
@@ -141,10 +146,16 @@ an operator, has it sent again, and so does a broker that brings the event again
 caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
 
 ```text
-  May pass, so it     the destination cannot be reached (UNAVAILABLE,
-  is tried a few      DEADLINE_EXCEEDED, RESOURCE_EXHAUSTED and the
-                      other retryable statuses); a lost race at the race
-                      re-run cap (§4); then a dead letter.
+  Away, so the        the destination cannot be reached, is stopping
+  event waits         (ANGZARR_REASON_COMPONENT_STOPPED), has too much to do
+                      (ANGZARR_REASON_COMPONENT_BUSY), or cannot reach its
+                      business logic (ANGZARR_REASON_HANDLER_UNAVAILABLE by its
+                      cause, reason-keys.md §10.8), its store or its
+                      upcaster: no try is counted, and no dead letter is
+                      written.
+  May pass, so it     the destination was given it, and crashed, ran out of
+  is tried a few      time or answered another retryable status; a lost race
+                      at the race re-run cap (§4); then a dead letter.
   The destination's   INTERNAL, UNKNOWN or DATA_LOSS under any key but
   bug                 the message's own badness below: not sent again,
                       but a dead letter at once (BUS-STUCK-002).

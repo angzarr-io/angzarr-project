@@ -196,7 +196,10 @@ written, so the position stays at the event (§5).
 **An event that does not decode is a failure like any other** (decision
 14.197). A build that reads the bytes handles it when it is next handed the event.
 
-**A message its destination has not taken** is sent again a few times, the
+**A message whose destination is away** has the event wait, with no dead letter
+([bus-interface.md](bus-interface.md) §2.2).
+
+**A message its destination failed on** is sent again a few times, the
 receiver asked nothing meanwhile. Then the event is dead-lettered, its reason what
 the destination answered, and is handed again
 whole ([policies.md](policies.md) §5). A write the store

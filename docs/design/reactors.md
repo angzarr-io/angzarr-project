@@ -279,7 +279,8 @@ stream that has only a start is still new to the reactor (event-receivers.md §1
            included. That ends when a call is given up or breaks off. A copy that finds itself replaced drops its work.
   close    by the write that moves the position. Or on condition that it is still this
            copy's, by whatever else ends the work: a try that was answered with a failure,
-           with its dead letter if there is one; logic that could not be reached; a stream
+           with its dead letter if there is one; logic that could not be reached; a message
+           whose target is away, the effect being answered; a stream
            deleted meanwhile, when nothing else of the step is written; a stop.
   keep     where the effect gave no answer: its call was given up at its limit, cut off by a
            stop, or broke off. The effect may still be going on, so its start stays until it

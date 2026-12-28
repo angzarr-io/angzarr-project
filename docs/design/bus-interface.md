@@ -134,8 +134,11 @@ pub async fn drain_to_heads<S: EventRead + Processed>(
                  or the bus stops. Carry it again after the delay given.
   ```
 
-  BUS-FEED-003 is the rule, and has no exception. What a broker does past its
-  own limit, such as putting the event on its DLQ, is the broker's matter. Each
+  BUS-FEED-003 is the rule, and has no exception. An event that the handler
+  fails on is a dead letter of angzarr's own, with the reason
+  ([dead-letters.md](dead-letters.md)), and the broker brings it again. What
+  lies on a broker's own DLQ is only what its readers died on too often
+  ([distributed-transport.md](distributed-transport.md) §5). Each
   time an event that waits behind a failed one is brought again, the failed one is
   read from the store and tried first.
 - **An event comes with its message** (decision 14.221), in process, over gRPC
@@ -271,8 +274,8 @@ returned are the sum of what was reported, in the order it was. A broker has no
 **A handler's failure is the bus's to try again** (BUS-STUCK-002): a few tries
 in quick succession, the count and the pauses the host's, one setting for the
 application, three tries by default `[proposed]`. Then the dead letter is saved, and
-the transport is told "again later" (§2). A
-broker that carries the events has a DLQ of its own, managed with its own tools.
+the transport is told "again later" (§2). That dead letter is angzarr's own, whatever
+carries the events.
 
 **Behind a broker, one try for each pause** (BUS-FEED-006; ruling 634). A stream that
 stopped may have a thousand events waiting, and the broker brings each of them again. If each caused a
@@ -295,9 +298,35 @@ after a few quick ones, on one curve: 1 s at first, multiplied by 1.6, at most
 120 s, a fifth of each taken off at random, the host's to override. What
 waits stays with the bus (§2), and goes on when it is back.
 
-**What only some events need is away**: the coordinator that keeps them, or the
-upcaster, for an event in an old form. Only those events wait, with what follows
+**What only some events need is away**: the coordinator that keeps them, the
+upcaster, for an event in an old form, or the target of a message. Only those events wait, with what follows
 them in their streams, and no dead letter is written (BUS-AWAY-001).
+
+**The target of a message is away** if its logic was not given the message (ruling 690):
+
+| What the target's side says | It is |
+|---|---|
+| it cannot be connected to; over a command bus, nobody listens | away |
+| it is stopping (`ANGZARR_REASON_COMPONENT_STOPPED`) | away |
+| it has too much to do (`ANGZARR_REASON_COMPONENT_BUSY`) | away: so peaks are evened out |
+| its business logic cannot be reached (`ANGZARR_REASON_HANDLER_UNAVAILABLE` with one of the causes that say so, [reason-keys.md](reason-keys.md) §10.8), or is not described yet | away |
+| its store or its upcaster is away | away |
+| it was given the message, and crashed, broke off, ran out of time, lost its race to the cap, or answered with a transient of its own | one try (BUS-STUCK-002) |
+| it failed for good, or cannot read the message | a dead letter at once; only a form that this release of it does not know yet (`ANGZARR_REASON_FORMAT_UNSUPPORTED`) waits, until a newer one runs |
+
+- **The wait.** After the few quick tries the coordinator holds the stream for a short time and
+  tries again, with growing pauses. A transport is told "again later", and a broker brings the
+  event again, as often as it takes. There is an alert at each try that fails, and no limit of time.
+  Nothing counts towards the suspension of the handler (BUS-STUCK-006).
+- **Each time the event is given again, whole**: the handler is asked again, and what the other
+  targets recorded before is known by its id.
+- **Tries already counted stay counted** while the target is away. Else a command that brings
+  its target down would begin anew each time, and go round for ever (C-2455).
+- **A failure for good wins.** If another message of the same answer failed for good, the event is a
+  dead letter at once, whoever else is away (C-2456).
+- **Accepted costs.** A target that is gone for good, or always too busy, shows only in the
+  alerts: its streams wait until a release sends elsewhere, or until they are deleted. A handler
+  that sends to two targets holds back the stream for both; two handlers do not.
 
 **A predecessor the authoritative store lacks is damage**, not a delay
 (§15.5): a read that fails is the store being away; a read that answers "none"
@@ -428,13 +457,13 @@ pauses (§2.2). What is classed here is whose failure it is, and which kind.
 - **Of an answer.** An answer `check_outputs` refuses, a malformed reaction, or
   an output its destination rejects as the sender's own (command-handling.md
   §3) is the handler's bug: the dead letter holds the event.
-- **Of a target.** A message that its destination could not take fails the event
+- **Of a target.** A message that its destination was given and failed on fails the event
   that led to it, a transient or a bug by the status the target answered. The dead
   letter holds the event, its reason what the target answered. The position stays
   before the event (§5). So it is for a delete that could not be done.
 - **A trigger that does not decode** (`ANGZARR_REASON_PAYLOAD_UNDECODABLE`) is
   a bug: the same bytes would fail again.
-- **Of the store or business logic, when it is away**: no event
+- **Of the store, business logic or a target, when it is away**: no event
   has failed (§2.2).
 
 Every failure is reported in `Served`'s failures. What a dead letter holds is
@@ -644,9 +673,9 @@ is what §7 calls a purge.
   rest of the answer with it. A command of the answer that is refused comes back
   first, and what the handler answers to the refusal is sent, before the delete goes
   (C-2292). The event counts as handled when it is answered too
-  (BUS-ORDER-003). While its target cannot be reached, or cannot delete, the event
-  has failed as with any message: it leaves a dead letter, and the handler waits on
-  that stream (C-1726).
+  (BUS-ORDER-003). While its target is away, the event waits, as with any message
+  (C-1726). If the target cannot delete, the event has failed: it leaves a dead letter, and
+  the handler waits on that stream.
 - **The target's coordinator** knows it by its full type name and deletes the
   stream (§7) itself, never asking business code. It deduplicates on the
   command_id, and finds a spent root done, writing nothing. The StreamDeleted it
@@ -783,7 +812,8 @@ so that what waits is not dropped
   asks for each time. An event that comes back too early is returned again.
 - **A dead letter exchange is set.** A connection that is lost with an event unanswered does count
   towards the delivery limit, 20 unless set. Past it the queue drops the event
-  if it has no such exchange.
+  if it has no such exchange. What an operator does with it:
+  [distributed-transport.md](distributed-transport.md) §5.
 
 **What a host wraps** is composition too, each wrapper passing on what it does
 not add (decision 14.194).

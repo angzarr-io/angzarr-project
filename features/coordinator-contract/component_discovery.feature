@@ -43,7 +43,7 @@ Feature: Component discovery - the coordinator asks the business process what it
       | work                              | consequence                                                                                                          |
       | a command from a caller who waits | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order" |
       | a fact from a caller who waits    | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order" |
-      | a policy's command                | the policy sends it again a few times, and then keeps a dead letter                                                  |
+      | a policy's command                | the policy's event waits, with no dead letter, and the command is handled once the coordinator holds the description |
 
   @discovery
   @parked

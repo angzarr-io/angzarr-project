@@ -53,11 +53,11 @@ Feature: A reactor asks before it acts
     And the trigger is handled: "ShipmentBooker" is past sequence 3 of the order
 
     Examples:
-      | what stopped it                                                                  | it comes back                                            | messages                                        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                        | the order's "OrderPlaced" is delivered again             | "ReserveStock" and then "ShipmentBooked"        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                        | the order's "OrderPlaced" is delivered again             | "ShipmentBooked" and then "ReserveStock"        |
-      | "ShipmentBooker" crashed before "ShipmentBooked" was sent                        | the order's "OrderPlaced" is delivered again             | "ShipmentBooked" alone, all that it still finds |
-      | shipping could not be reached, so the event left a dead letter after a few tries | shipping can be reached, and the dead letter is put back | "ReserveStock" and then "ShipmentBooked"        |
+      | what stopped it                                                         | it comes back                                | messages                                        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ReserveStock" and then "ShipmentBooked"        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ShipmentBooked" and then "ReserveStock"        |
+      | "ShipmentBooker" crashed before "ShipmentBooked" was sent               | the order's "OrderPlaced" is delivered again | "ShipmentBooked" alone, all that it still finds |
+      | shipping could not be reached for "ShipmentBooked", so the event waited | shipping can be reached                      | "ReserveStock" and then "ShipmentBooked"        |
 
   @reactor_delivery
   @C-1291

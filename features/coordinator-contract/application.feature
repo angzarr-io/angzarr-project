@@ -77,12 +77,12 @@ Feature: An application - what it is given, where its parts run, and how it star
     Then <outcome>
 
     Examples:
-      | command bus | case                                                            | outcome                                                                                                                                             |
-      | NATS        | "inventory" "inv-7" refuses it with OutOfStock                  | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"                         |
-      | NATS        | no process listens for "inventory" "inv-7"                      | after three tries the event leaves a dead letter with an alert, and once a process listens and the dead letter is put back, "inv-7" records it once |
-      | NATS        | "inventory" "inv-7" records it, and its answer is lost          | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event                    |
-      | NATS        | the command is larger than the command bus is set to carry      | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                                        |
-      | NATS        | the answer to it is larger than the command bus is set to carry | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                                   |
+      | command bus | case                                                            | outcome                                                                                                                          |
+      | NATS        | "inventory" "inv-7" refuses it with OutOfStock                  | the refusal callback of "OrderToInventory" is handed the whole refusal, and its compensation is recorded in order "order-1"      |
+      | NATS        | no process listens for "inventory" "inv-7"                      | the event waits, with an alert and no dead letter, and once a process listens "inv-7" records it once                            |
+      | NATS        | "inventory" "inv-7" records it, and its answer is lost          | it is sent again under the same id, answered as a repeat, recorded once, and the position of "OrderToInventory" passes the event |
+      | NATS        | the command is larger than the command bus is set to carry      | it is not sent, and the event leaves a dead letter whose reason names the size and the limit                                     |
+      | NATS        | the answer to it is larger than the command bus is set to carry | "inv-7" holds the reservation, "OrderToInventory" is told that it was recorded, and its position passes the event                |
 
   @command_bus
   @C-2301

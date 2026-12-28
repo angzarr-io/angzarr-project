@@ -216,8 +216,8 @@ Feature: What a handler sends, and what angzarr adds to it
     Given the application is a delete build
     And a policy "CustomerClosure", which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of that same customer and a CloseAccount command for "billing", which cannot be reached
     When customer "cust-1" records "ContractExpired"
-    Then customer "cust-1" keeps its events, and a dead letter holds the "ContractExpired" event
-    And once "billing" can be reached and the dead letter is put back, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
+    Then customer "cust-1" keeps its events, and no dead letter is written
+    And once "billing" can be reached, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
 
   @purge_meta_event
   @C-2292

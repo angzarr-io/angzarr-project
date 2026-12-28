@@ -17,7 +17,9 @@ handled, and then leaves by itself.
 
 The DLQ belongs to the bus. angzarr's own bus keeps its dead letters with the
 handler's records, in the handler's store, and serves them through
-`DeadLetterQueueService`. A broker's DLQ is the broker's: its tools list it and
+`DeadLetterQueueService`. That is so behind a broker too: an event that a handler failed
+on is here, with the reason, and the broker brings it again. A broker's own DLQ
+has only what its readers died on too often. Its tools list it and
 put its messages back, and angzarr adds nothing to it
 ([distributed-transport.md](distributed-transport.md) §5).
 
@@ -70,9 +72,10 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
 
 - A failure of the business logic that carries its own code records that code and
   its args. One that carries none records `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`.
-- A target that did not take a message, or could not do a delete, records the
+- A target that failed on a message, or could not do a delete, records the
   reason that the target answered, or `ANGZARR_REASON_HANDLER_UNAVAILABLE` where
-  it could not be reached.
+  it was given the message and gave no answer. One that is away leaves no dead
+  letter (`@BUS-AWAY-001`).
 - An answer outside what the handler declares records the key of the check that it
   failed: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
