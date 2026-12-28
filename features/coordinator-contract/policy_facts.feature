@@ -1,7 +1,7 @@
 Feature: When an event counts as handled, for the messages a policy answers
   What a policy sends and what is checked of it is policy_addressing.feature.
-  A fact cannot be refused; one its target cannot take now is sent again
-  (BUS-STUCK-002). The correlation ids below are UUIDs, as in every
+  A fact cannot be refused; one that its target fails on is sent again
+  (BUS-STUCK-002), and one whose target is away waits (BUS-AWAY-001). The correlation ids below are UUIDs, as in every
   scenario.
 
   Background:
@@ -40,12 +40,12 @@ Feature: When an event counts as handled, for the messages a policy answers
 
   @policy_facts
   @C-2289
-  Scenario Outline: A message that fails holds back no other message of the same answer
+  Scenario Outline: A message whose target is away holds back no other message of the same answer
     Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a RecordStockHoldRequest fact for "inventory" "inv-7" and one for "inventory" "inv-8"
     And "inventory" "<away>" cannot be reached
     When order "order-1" records OrderPlaced
-    Then "inventory" "<other>" records its fact, only the one for "<away>" is tried again, and a dead letter holds the OrderPlaced event
-    When "<away>" can be reached, and the dead letter is put back
+    Then "inventory" "<other>" records its fact, and the policy's position does not pass the OrderPlaced event
+    When "<away>" can be reached
     Then "inventory" "<away>" records its fact, "<other>" records nothing more, and the policy's position passes the OrderPlaced event
 
     Examples:
@@ -77,8 +77,8 @@ Feature: When an event counts as handled, for the messages a policy answers
     Given a policy "OrderToInventory" translating from "order" to "inventory" that answers OrderPlaced with a ReserveStock command and the refusal of it with a RecordStockDecline fact for the order
     And "inventory" "inv-7" refuses ReserveStock, and "order" "order-1" cannot be reached for the fact
     When order "order-1" records OrderPlaced
-    Then "OrderToInventory"'s position does not pass the OrderPlaced event
-    And once "order" "order-1" can be reached and the dead letter is put back, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
+    Then "OrderToInventory"'s position does not pass the OrderPlaced event, and no dead letter is written
+    And once "order" "order-1" can be reached, it records the RecordStockDecline fact once, and the position passes the OrderPlaced event
 
   @policy_facts
   @C-1726
@@ -86,8 +86,8 @@ Feature: When an event counts as handled, for the messages a policy answers
     Given the application is a delete build
     And a policy "OrderToInventory" answers OrderPlaced with a delete of "inventory" "inv-7", whose process cannot be reached
     When order "order-1" records OrderPlaced and then OrderConfirmed
-    Then one dead letter holds the OrderPlaced event, "inventory" "inv-7" keeps its events, and "OrderToInventory" is not handed OrderConfirmed
-    And once "inventory" can be reached and the dead letter is put back, "inventory" "inv-7" is deleted, the dead letter has left the DLQ, and "OrderToInventory" is then handed OrderConfirmed
+    Then "inventory" "inv-7" keeps its events, "OrderToInventory" is not handed OrderConfirmed, and no dead letter is written
+    And once "inventory" can be reached, "inventory" "inv-7" is deleted, and "OrderToInventory" is then handed OrderConfirmed
 
   @policy_facts @taken
   @C-1495

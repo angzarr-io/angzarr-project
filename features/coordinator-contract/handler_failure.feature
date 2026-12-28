@@ -138,10 +138,12 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   @BUS-STUCK-002
   Rule: A permanent failure puts the event on the DLQ at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such dead letters put back by age, but the stream's next event, or an operator, has the failed event given first
 
-    A short outage ends within the few tries. Repeating a permanent failure repeats its
+    Repeating a permanent failure repeats its
     harm, for nothing. Waiting longer would need saved work and a schedule;
     the stream's next event mends the rest. The same holds for the handler's
-    own failure and for that of the target of a message it sent. An
+    own failure and for that of the target of a message it sent, once the
+    target's logic was given the message; before that the target is away:
+    BUS-AWAY-001. An
     exception that nobody caught is a crash. A call that hangs in the
     application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
     is a permanent failure. If the logic ends the whole process, no dead letter
@@ -236,7 +238,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1166
-  Scenario Outline: A message its target cannot take now is sent again a few times, and then leaves a dead letter
+  Scenario Outline: A message that its target fails on, with a failure that can pass, is sent again a few times, and then leaves a dead letter
     Given <handler> of "order", set to three tries, answers OrderPlaced with a <message> for "inventory" "inv-7" and OrderShipped with a command for "shipping"
     And <target>
     When order "order-1" records OrderPlaced
@@ -246,17 +248,43 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And once <mended> and the dead letter is put back, "inventory" "inv-7" records it once, its position is past the OrderPlaced event, and the dead letter has left the DLQ
 
     Examples:
-      | handler                       | message              | target                                                                           | reason                             | mended            |
-      | the policy "OrderToInventory" | ReserveStock command | "inventory" has too much to do and turns the command away                        | ANGZARR_REASON_COMPONENT_BUSY      | it has less to do |
-      | the policy "OrderToInventory" | ReserveStock command | "inventory" is stopped                                                           | ANGZARR_REASON_COMPONENT_STOPPED   | it is started     |
-      | the policy "OrderToInventory" | ReserveStock command | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED | a write lands     |
+      | handler                       | message                     | target                                                                           | reason                                 | mended                    |
+      | the policy "OrderToInventory" | ReserveStock command        | every write of the ReserveStock command loses its race until the race re-run cap | ANGZARR_REASON_RETRY_CAP_EXHAUSTED     | a write lands             |
+      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business logic answers it UNAVAILABLE                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | it can decide the message |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business logic answers it UNAVAILABLE                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | it can decide the message |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business logic answers it UNAVAILABLE                              | ANGZARR_REASON_UNHANDLED_HANDLER_ERROR | it can decide the message |
 
     @parked
     Examples:
-      | handler                       | message                     | target                                           | reason                             | mended        |
-      | the policy "OrderToInventory" | ReserveStock command        | "inventory"'s business process cannot be reached | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
-      | the reactor "ShipmentBooker"  | ReserveStock command        | "inventory"'s business process cannot be reached | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
-      | the policy "OrderToInventory" | RecordStockHoldRequest fact | "inventory"'s business process cannot be reached | ANGZARR_REASON_HANDLER_UNAVAILABLE | it is reached |
+      | handler                       | message              | target                                                                  | reason                             | mended             |
+      | the policy "OrderToInventory" | ReserveStock command | "inventory"'s business process is given it, and does not answer in time | ANGZARR_REASON_HANDLER_UNAVAILABLE | it answers in time |
+
+  @handler_failure
+  @parked
+  @C-2455
+  Scenario Outline: A command that brings its target down each time is given up after its tries, though the target is away in between
+    # A target that is away costs no try, but nor does it wipe out those made: else the
+    # event would go round for ever, and take the target down each time.
+    Given a policy "OrderToInventory" of "order", set to three tries, that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7"
+    And <what ends> ends each time it is given that command, is away for a minute, and is then started again
+    When order "order-1" records OrderPlaced
+    Then "inventory" is given the command three times in all, and no more
+    And one dead letter holds the OrderPlaced event, counting three failures, and an alert says so
+    And "inventory" goes on with what others send it
+
+    Examples:
+      | what ends                           |
+      | the program that has "inventory"    |
+      | the business process of "inventory" |
+
+  @handler_failure
+  @C-2456
+  Scenario: A message that fails for good puts the event on the DLQ at once, though the target of another message of the same answer is away
+    # Proposed. What cannot mend by itself is not left waiting unseen.
+    Given a policy "OrderRouting" of "order" that answers OrderPlaced with a ReserveStock command for "inventory" and a BookShipment command for "shipping"
+    And "inventory" fails INTERNAL on the command, and "shipping" has too much to do and turns its command away
+    When order "order-1" records OrderPlaced
+    Then one dead letter holds the OrderPlaced event at once, with the reason that "inventory" gave, and an alert is raised
 
   @handler_failure
   @C-1165
@@ -296,12 +324,17 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | the reactor "ShipmentBooker"  | RecordStockHoldRequest fact | fails every RecordStockHoldRequest fact INTERNAL with reason ANGZARR_REASON_UNHANDLED_HANDLER_ERROR |
 
   @BUS-AWAY-001
-  Rule: While something that every event needs is away, such as the store or the handler's business logic, no event has failed: the streams wait, nothing goes on the DLQ, an operator is alerted, and the work goes on by itself once it is back
+  Rule: While something that an event needs is away, such as the store, the handler's business logic or the target of its message, the event has not failed: its stream waits, nothing goes on the DLQ, an operator is alerted, and the work goes on by itself once it is back
 
     What sends events to a broker needs the broker. What only some events need,
-    such as the coordinator that recorded them, holds up only those, and what
-    follows them in their streams. The target of a message is not such a thing:
-    BUS-STUCK-002. A store that cannot be written: STORE-FAIL-001.
+    such as the coordinator that recorded them or the target of a message, holds
+    up only those, and what follows them in their streams. A target is away if its
+    logic was not given the message: it cannot be reached, is stopping, has too
+    much to do, or its business logic cannot be reached. There is no limit of
+    time: if a target is gone for good, the streams wait until a release sends
+    elsewhere, or until they are deleted. A target whose logic was given the
+    message and failed, crashed or ran out of time: BUS-STUCK-002. A store that
+    cannot be written: STORE-FAIL-001.
 
   @readiness
   @C-2288
@@ -376,11 +409,64 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | in a child process |
       | across a network   |
 
+  @handler_failure
+  @C-2457
+  Scenario Outline: While the target of a message is away, the event waits, and nothing has failed
+    Given <handler> of aggregate "order", which answers OrderPlaced with a <message> for "inventory" "inv-7"
+    And "inventory" <away>
+    When order "order-1" records OrderPlaced and then OrderConfirmed, and six hours pass
+    Then no dead letter is written, <handler> is not suspended, and an alert is raised at each try that fails, once the few quick ones are spent
+    And the position of <handler> does not pass the OrderPlaced event
+    When "inventory" <is back>
+    Then "inventory" "inv-7" records the <message> once, and <handler> is then given OrderConfirmed, with no later event of the order needed
+
+    Examples:
+      | handler                       | message                     | away                                 | is back          |
+      | the policy "OrderToInventory" | ReserveStock command        | has too much to do and turns it away | has less to do   |
+      | the policy "OrderToInventory" | ReserveStock command        | is stopping                          | is started again |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | is stopping                          | is started again |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | is stopping                          | is started again |
+
+    @parked
+    Examples:
+      | handler                       | message                     | away                            | is back        |
+      | the policy "OrderToInventory" | ReserveStock command        | cannot be reached               | can be reached |
+      | the policy "OrderToInventory" | RecordStockHoldRequest fact | cannot be reached               | can be reached |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | cannot be reached               | can be reached |
+      | the policy "OrderToInventory" | ReserveStock command        | cannot reach its business logic | can reach it   |
+      | the reactor "ShipmentBooker"  | ReserveStock command        | cannot reach its business logic | can reach it   |
+
+  @handler_failure
+  @C-2458
+  Scenario: A target that is away holds up only the streams that need it
+    Given a policy "OrderRouting" of "order" that answers OrderPlaced with a command for "inventory", which is stopping, and OrderShipped with one for "shipping"
+    When order "order-1" records OrderPlaced, and order "order-2" records OrderShipped
+    Then "shipping" records its command, and nothing of order "order-2" waits
+    And no dead letter is written
+
+  @handler_failure
+  @parked
+  @C-2459
+  Scenario Outline: Behind a broker, an event whose target is away goes back to the broker, and is brought again as often as it takes
+    # The coordinator waits only a short time itself. What it kept for longer
+    # would take the place of events that can be handled (BUS-FEED-005).
+    Given a policy "OrderToInventory" of "order", fed over <event bus>, a broker, that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which cannot be reached
+    When order "order-1" records OrderPlaced, and "inventory" stays away for longer than the coordinator waits itself
+    Then the broker is asked to bring the OrderPlaced event again each time that it was brought, and is not told that it is done
+    And no dead letter is written, neither on angzarr's own DLQ nor by the broker
+    When "inventory" can be reached
+    Then the broker brings the event, "inventory" "inv-7" records the command once, and the broker is told that the event is done
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
   @BUS-STUCK-005
   Rule: If its platform sets an age, the dead letter of a failure that can pass is put back by itself once its last failure is that old, again and again until it is handled; that of a permanent failure never is
 
-    A quiet stream then mends without an operator; an alarm whose target was
-    away is not left to one. The dead letter takes the ordinary way back, as when
+    A quiet stream then mends without an operator; an alarm whose target ran
+    out of time is not left to one. The dead letter takes the ordinary way back, as when
     an operator puts it back, and what waits behind it follows. It is off unless
     the platform sets an age, for after a long outage many dead letters come back
     together.
@@ -411,9 +497,9 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And if that succeeds, the dead letter has left the DLQ and is not put back any more
 
     Examples:
-      | failed                                                                                      |
-      | the projector "OrderSummary" answered UNAVAILABLE for an event of order "order-1"           |
-      | "inventory", the target of a command of the policy "OrderToInventory", could not be reached |
+      | failed                                                                                                              |
+      | the projector "OrderSummary" answered UNAVAILABLE for an event of order "order-1"                                   |
+      | "inventory", the target of a command of the policy "OrderToInventory", answered UNAVAILABLE from its business logic |
 
   @BUS-STUCK-006
   Rule: While permanent failures or crashes have a handler stopped on 128 streams at once, or on the number its platform sets, the whole handler is suspended and an operator is alerted; a failure that the logic itself calls passing, an outage, and a call that ran out of time do not count, other handlers go on, and only an operator resumes it

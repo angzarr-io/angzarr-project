@@ -341,9 +341,11 @@ backoff and jitter. Where an event handler's few tries end ([command-handling.md
 this key and its args, as last answered, as its dead letter's reason
 (transient, by its status), never ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is
 for write races only (decision 14.48, amended), and alerted. That is so where
-the call broke off or ran out of its time, or the target of a message was away. A
-handler's own logic that could not be reached, so that nothing was sent, leaves
-no dead letter (BUS-AWAY-001). A business
+the call broke off or ran out of its time. Logic that could not be reached, so that nothing was
+sent, leaves no dead letter, be it the handler's own or that of a message's target
+(BUS-AWAY-001). `cause` tells the two apart, also for a sender in another process:
+`not-running`, `not-serving` and `transport` say that the logic was given nothing;
+`broken-off` and `timeout`, that it was given the call. A business
 process that is reached and answers a retryable bug of its own answers
 ANGZARR_REASON_UNHANDLED_HANDLER_ERROR (C-0678), never this. The timeout here
 is the coordinator's own, on business code: a caller's own deadline that
@@ -360,11 +362,9 @@ driver's whole extended code among its args, a third-party driver's text as
 landed. A connection lost for good is §10.64 and a damaged store §10.65, never
 this. Bug, retryable (decision 14.37): resent with backoff and jitter, safe
 because a resend starts at deduplication (a write that landed after all is
-answered DUPLICATE). Where the retries end
-([command-handling.md](command-handling.md) §3) its event is dead-lettered
-with this key and its args, as last answered, as its dead letter's reason
-(transient, by its status), and alerted; a waiting caller is answered this
-key. A write that lost a race is never this: the store was sure, and the
+answered DUPLICATE). An event whose handler, or whose message's target, meets it has not
+failed: it waits, with an alert and no dead letter (BUS-AWAY-001). A waiting caller is
+answered this key. A write that lost a race is never this: the store was sure, and the
 coordinator re-runs it. Its `unwritable` class sets the runtime's UNWRITABLE
 or STORE_UNREADABLE condition, which changes neither readiness nor liveness
 ([health.md](health.md) §4). (Decisions 14.51 and 14.164.)
@@ -557,11 +557,9 @@ full. A component's coordinator holds a bounded number of calls waiting to
 start, and a call that finds no room is answered at once, never queued and
 never blocked. Nothing ran and nothing was written. UNAVAILABLE, bug,
 retryable (decision 14.37): the caller resends under its retry cap with
-backoff and jitter. Where the few tries of an event handler's
-command or fact end ([command-handling.md](command-handling.md) §3), its event is dead-lettered with this
-key and its args, as last answered (decision 14.51), never
-ANGZARR_REASON_RETRY_CAP_EXHAUSTED, which is for write races only, and
-alerted. The embedded runtime answers it from a component task's inbox; a
+backoff and jitter. For an event handler's command or fact the target is away: its event
+waits, with alerts, and this key is never a dead letter's reason
+(BUS-AWAY-001; [bus-interface.md](bus-interface.md) §2.2). The embedded runtime answers it from a component task's inbox; a
 distributed coordinator answers it when its concurrency limit sheds a call, so
 a client sees the same failure whichever runtime serves it. Event delivery
 from the bus never answers it: a full subscription does not pull, and its
@@ -574,8 +572,8 @@ stopped, or whose stop has been requested. The calls already accepted
 into its inbox when the stop is requested are served before it stops
 (the owner's ruling Q16, 2026-12-12); only a call arriving after the
 request is answered this key. Nothing ran and nothing was written.
-UNAVAILABLE, bug, retryable (decision 14.37): resent, and where the tries
-end treated as ANGZARR_REASON_COMPONENT_BUSY is (§10.37). The embedded
+UNAVAILABLE, bug, retryable (decision 14.37): resent, and for an event
+handler's command or fact treated as ANGZARR_REASON_COMPONENT_BUSY is (§10.37). The embedded
 runtime answers it from a component task that is stopping or has
 stopped; a distributed coordinator, to a call arriving once its own stop
 is requested. A running coordinator that cannot reach its business
@@ -1016,7 +1014,7 @@ that has the format reads it. The coordinator treats it as logic that is away
 (BUS-AWAY-001), whatever its status says of tries: an event waits, no try is counted and
 no dead letter is written, and an alert names the format. A client is answered it, and
 may send the same again. A handler's message whose target answers it met a target that is
-away (BUS-STUCK-002). A snapshot's fails no input: it is logged, and
+away, and waits in the same way. A snapshot's fails no input: it is logged, and
 the events are read instead. Every library reads `protobuf` and `json`, so it is met
 with a format of the platform's own, or a library that does not have `json` yet
 ([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.

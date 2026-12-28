@@ -19,7 +19,8 @@ Feature: Event receiver - one coordinator for every event handler
 
     Business code need not ask "have I seen this?", except about an outside
     effect that a crash may repeat. A replay that an operator asks for is not
-    covered here. That a message is sent again is shown by C-1166.
+    covered here. That a message is sent again is shown by C-1166. A target
+    that stays away for longer: the event is given again, BUS-AWAY-001.
 
   @event_receiver @already_handled
   @C-1238

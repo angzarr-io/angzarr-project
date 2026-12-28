@@ -5,7 +5,7 @@ title: Dead Letter Queue (DLQ)
 
 Where the bus keeps what an event handler failed on, until it is handled. A **dead letter** is one of two things:
 
-- an **event** that a projector, a policy or a reactor failed on: at once for a permanent failure, after a few tries for one that may pass. A failure of the handler's refusal callback, or of the target of a command or fact that it sent, is a failure of the event;
+- an **event** that a projector, a policy or a reactor failed on: at once for a permanent failure, after a few tries for one that may pass. A failure of the handler's refusal callback, or of the target of a command or fact that it sent, is a failure of the event. While a target is away, nothing has failed: the event waits;
 - a **delete** that a handler sent and that could not be done.
 
 A command or a fact is never a dead letter. A client's is answered, and the client tries again; a handler sends its own again when it is given the event again. A command to a stream that is over (ended or deleted) raises an alert, a fact to one is logged, and the handler goes on.
@@ -30,4 +30,4 @@ The bus owns its DLQ. angzarr's own bus lists it and puts dead letters back:
 ```protobuf file=proto/io/angzarr/transport/distributed/v1/dead_letter_queue.proto region=dead_letter_queue_service
 ```
 
-A broker's DLQ is managed with the broker's own tools.
+That holds behind a broker too. The broker's own DLQ has only what its readers died on too often, and is managed with the broker's own tools.

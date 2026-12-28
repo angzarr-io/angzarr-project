@@ -280,6 +280,13 @@ To solve first:
 
 Settled by: an application that needs it, and the swap written as one scenario over several stores.
 
+## Stored command queues
+
+While the target of a policy's command is away, the event that led to it waits in the policy's own queue; a
+stored queue at the target would hold the command instead, so that a policy with two targets does not hold up
+the healthy one. It needs a stored way back for refusals, an order for commands and dead letters of
+commands, and would be settled by an application that two policies, one for each target, do not serve.
+
 ## Already covered
 
 Not gaps, listed so they aren't rediscovered as missing:

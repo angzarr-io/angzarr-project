@@ -215,8 +215,9 @@ It is request-reply with a queue group. The subject names the stream. One of the
 processes that hold the stream takes the message and calls its coordinator's
 Handle or Record, and the answer comes back the same way.
 
-- **It keeps nothing.** If nobody listens, the sender is told so at once. The
-  sender's tries and the event's dead letter are as for a call.
+- **It keeps nothing.** If nobody listens, the sender is told so at once, and the target
+  is away: the event that led to the message waits, as for a call
+  ([bus-interface.md](bus-interface.md) §2.2).
 - **Too large.** There is no claim check here, since a command is stored nowhere
   that a reference could name. A message larger than the bus is set to carry is not sent, and
   is its sender's error. If the answer is too large, the command stands, and the
@@ -226,6 +227,22 @@ The scenarios are C-2300 to C-2304 (`application.feature`).
 
 ## 5. Dead letters behind a broker
 
-A broker owns and manages its own DLQ, with its own tools. angzarr puts no
-envelope around what is on it, lists none of it and puts none of it back. The
-DLQ of angzarr's own bus is [dead-letters.md](dead-letters.md).
+**An event that a handler fails on** is a dead letter of angzarr's own, with the
+reason, in the handler's store, whatever carries the events
+([dead-letters.md](dead-letters.md)). The broker is told "again later", and
+brings the event again. It does not go on the broker's DLQ for that.
+
+**The broker's own DLQ** has only what its readers died on too often: events brought
+to copies that ended, or lost their connection, without an answer. Everything that such a copy held
+counts, up to its prefetch, so there may be events there that nothing is wrong with.
+
+| | RabbitMQ | NATS |
+|---|---|---|
+| The limit | the queue's [delivery limit](https://www.rabbitmq.com/docs/quorum-queues#poison-message-handling), 20 unless set. "Again later" does not count | none, unless the host sets [`MaxDeliver`](https://docs.nats.io/learn/jetstream/acknowledgment). Then "again later" counts too, so an event that only waits would be given up: leave it unset |
+| Past it | the event goes to the handler's dead letter queue, `<exchange>.<handler>.dead-letters` | there is no DLQ: the event is not brought to that handler any more |
+| How an operator sees it | the length of that queue, in the broker's own monitoring. It is to be watched with an alarm: angzarr is not told, and shows none of it | the advisory of the most deliveries that the server sends (the same page) |
+
+It is managed with the broker's own tools: angzarr lists none of it and puts none of it
+back. An operator moves the events back into the handler's queue with them. Nothing is lost
+meanwhile: each event is in its store, and the handler takes it up as a gap at the
+stream's next event, or at a backfill.

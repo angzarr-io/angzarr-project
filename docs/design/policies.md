@@ -90,8 +90,10 @@ and a re-run across the change is answered DUPLICATE.
 ```text
   - A fact is never refused by business code. A command or fact that is
     not answered, or that its destination could not take for a cause that
-    may pass (the destination unreachable, or a lost race), is sent again
+    may pass (a crash, or a lost race), is sent again
     under its own id a few times, and then its event is dead-lettered; one
+    whose destination is away, its logic not given it, has the event wait
+    until it is back (BUS-AWAY-001); one
     that meets a bug of its destination has it dead-lettered at once
     (BUS-STUCK-002). One to a stream that is over does neither: for a
     command answered ANGZARR_REASON_STREAM_ENDED or
@@ -214,7 +216,7 @@ event; it decides nothing.
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
   - Whose failure it is decides what the dead letter says. A command or fact its
-    destination fails as its own bug, cannot be reached for, or loses at
+    destination fails as its own bug, crashes on, or loses at
     the race re-run cap is the destination's failure: the event's dead letter has as its
     reason what the destination answered.
     A message its destination rejects as the policy's own output (a
@@ -243,9 +245,11 @@ follows the event that records it. Only a delete goes last (§1). An event is ha
 message the policy answered for it, its compensations included, has been
 accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
-the delivery read (event-receivers.md §4). If a message is not answered after a
+the delivery read (event-receivers.md §4). If a target fails on its message at each of a
 few tries, the event is dead-lettered and the position stays: when the stream is next
-looked at, the event is handed again, whole.
+looked at, the event is handed again, whole. While a target is away, the event waits,
+with no dead letter, and is handed again until the message is taken
+([bus-interface.md](bus-interface.md) §2.2).
 
 Nothing is saved for sending.
 
@@ -292,7 +296,8 @@ A compensation for which the aggregate recorded no event cannot be found; the
 command is then decided afresh.
 
 One target that is away holds back the source stream: its later events are not
-handed until the message is answered or an operator acts. Other streams go on.
+handed until the message is answered. Other streams go on, and it goes on by itself
+once the target is back.
 
 A failure of the policy's own is found before the write, the position still at
 the trigger. It is dead-lettered and alerted, and the event is unhandled.
