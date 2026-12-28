@@ -95,26 +95,28 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @BUS-RUN-005
   Rule: What a stop or a crash cuts off is given again by itself, at the program's next start or with its stream's next event
 
-    With each event a note is saved that somebody in the program may still have
-    to hear of it: a handler beside the store, or what sends events to a broker
-    (STORE-KEEP-002). It is open for each of them until that one has handled the
-    event, or has it as a dead letter, and it brings the event to those alone. A
-    handler that never began the stream begins it then. The note goes once it is
-    open for nobody, or at the next start if nobody is left who needs it. So a
-    delete and an end are told too, though no event follows them.
+    With each event a note is saved for each handler of the program that follows
+    the aggregate, and for the broker if its events go to one: this one has not
+    had the event yet (STORE-KEEP-002). It goes once that one has handled the
+    event, or has it as a dead letter, or the broker has taken it. A start gives
+    each what it has notes for, the earliest event first, and nobody waits for
+    another. So a delete and an end are told too, though no event follows them.
     An event whose handler ends the whole program is given again as well, and the
     program goes down at every start until a corrected release runs: C-1715. Logic that may
     do this belongs in a process of its own, and keeps its notes there: C-2469.
     Not brought by a start:
+    - to a handler that was added later, what was recorded before: BUS-RUN-001;
     - to a handler that is fed by another program, anything: its broker keeps the event, and
     without one it waits as BUS-RUN-001 says;
     - what a catch-up had still to give when it was cut off: the operator asks again;
     - what was cut off before the release that brought these notes: one catch-up
     after that update brings it.
+    The notes of a handler that is taken out of the program stay until their stream is
+    deleted, and nobody reads them unless it comes back under its name.
     A store belongs to one program and its copies, and a SQLite file to one copy at a time
     (proposed). Two different programs on one store are not supported: the one
-    takes away a note once its own handlers are done, and a handler of the other is
-    not told. A store that is opened after the start is looked at as it opens (proposed).
+    that records an event notes it for its own handlers alone, and no start tells a handler of the
+    other. A store that is opened after the start is looked at as it opens (proposed).
 
   @runtime_health
   @C-1541

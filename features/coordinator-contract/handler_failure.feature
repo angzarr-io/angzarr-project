@@ -382,12 +382,13 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @parked
   @C-1506
-  Scenario Outline: Events that a broker cannot be sent leave no dead letter, and are sent in order when it is back
-    Given a runtime that publishes its events to <event bus>, a broker, which is away
+  Scenario Outline: Events that a broker cannot be sent leave no dead letter, and are sent when it is back
+    Given a runtime that publishes its events to <event bus>, a broker, which is away, and a projector "OrderSummary" in another program
     When an order records three events
     Then an alert is raised at every try to connect that fails, once the few quick ones are spent, and no dead letter is written
     When the broker comes back
-    Then the broker is sent the order's three events, once each, in sequence order
+    Then the broker is sent the order's three events
+    And "OrderSummary" handles each of them once, in sequence order
 
     Examples:
       | event bus |
@@ -467,10 +468,11 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   @parked
   @C-2466
   Scenario Outline: What was recorded while the broker was away goes out by itself when it is back, if the program runs on
-    Given an application whose events go to <event bus>, a broker, which is away
+    Given an application whose events go to <event bus>, a broker, which is away, and a projector "OrderSummary" in another program
     And orders "order-1" and "order-2" recorded OrderPlaced, and order "order-1" then OrderConfirmed
     When the broker is back, and no order records anything more
-    Then the broker is sent the three events, each order's in sequence
+    Then the broker is sent the three events
+    And "OrderSummary" handles each of them once, each order's in sequence
 
     Examples:
       | event bus |

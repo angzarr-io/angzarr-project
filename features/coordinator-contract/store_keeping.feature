@@ -42,10 +42,10 @@ Feature: What the store keeps, and what a reader sees of it
     A half-saved step would lose a message or do something twice, and nobody
     could tell which. A step is the handling of one command or fact, or of
     one event by one handler. What a handler sent before the write is known
-    by its id when it is sent again. The note, a row beside the event, is the
+    by its id when it is sent again. The note, a row beside the event for each that has to hear of it, is the
     [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html):
-    it goes in the write by which the last who had to hear of the event is done
-    with it (BUS-RUN-005). That a snapshot which cannot be saved is
+    a handler's goes in the write that saves that it is done with the event, and
+    the broker's once the broker has that event (BUS-RUN-005). That a snapshot which cannot be saved is
     left out and logged is shown by C-1435.
 
   @C-1802

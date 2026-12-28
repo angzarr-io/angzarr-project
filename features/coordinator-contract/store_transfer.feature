@@ -6,8 +6,11 @@ Feature: Moving a store by export and import
   Rule: An export holds the whole store as it stood at one moment, but no keys; imported into an empty store it gives the same store again, handlers' records included, and otherwise it changes nothing
 
     Two histories cannot be merged, so a store that holds anything takes no
-    import. The notes of what is still to be passed on (STORE-KEEP-002) go along;
-    the import makes none of its own [proposed], so nobody is given old history.
+    import. The notes of what is still to be passed on (STORE-KEEP-002) go along,
+    each with who it is for; the import makes none of its own [proposed], so
+    nobody is given old history. A file that holds such a note twice, or one for an event
+    that is not in it, is not one store's, and nothing of it is imported
+    [proposed].
 
   @C-1210
   Scenario Outline: An imported store is the same store again

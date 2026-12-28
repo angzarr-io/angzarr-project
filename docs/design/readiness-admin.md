@@ -174,6 +174,6 @@ whichever of the two reached it first, and none is handed twice.
 
 **Cancelling.** A caller that cancels the call ends it after the event
 in hand: every event handed so far keeps its position, and the rest
-waits for the stream's next event or another catch-up, and what has a row in the outbox also for the next start.
+waits for the stream's next event or another catch-up, and what has an entry in the outbox also for the next start.
 
 Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.

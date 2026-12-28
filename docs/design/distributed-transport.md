@@ -161,9 +161,10 @@ order is the same for all of them, and is written once, not in each driver:
 
 **Too large even so** `[proposed]`. A message that is over the limit with the reference in the
 payload's place means that the limit is set too low. It is not sent, and an alert
-says so. That event and the later ones of its stream wait. The limit is what the platform
+says so. That event waits; a later one of its stream that fits goes out, and a handler reads the missing one
+from the source (C-2479). The limit is what the platform
 gave at the start, so a larger one takes a new start. After that they go
-out by themselves, in order, as
+out by themselves, as
 whatever a stop left unsent ([bus-interface.md](bus-interface.md) §2.4).
 
 An event is sent only after it was saved, and the store always has its whole

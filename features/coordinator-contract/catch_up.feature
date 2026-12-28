@@ -430,14 +430,15 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
 
     A search would load everything at the moment everything restarts. What a
     broker still holds is already on its way, and is delivered: C-1532. What a
-    crash cut off was noted with the event itself, so nothing has to be searched
-    for it: BUS-RUN-005. If later events wait behind a failed one, a start gives
+    crash cut off was noted with the event itself, for each handler that has to
+    hear of it, so nothing has to be searched for it: BUS-RUN-005. A handler that
+    is added later has no such notes. If later events wait behind a failed one, a start gives
     that one again first: C-2468.
 
   @catch_up
   @C-1478
   Scenario Outline: A start hands a handler what a crash cut off, and nothing else
-    Given "OrderSummary", fed over <event bus>, is behind on order "0192a6b0-0000-7000-8000-000000000090", all of whose events were recorded, and handled by every handler there was, before "OrderSummary" was added
+    Given "OrderSummary", fed over <event bus>, is behind on order "0192a6b0-0000-7000-8000-000000000090", all of whose events were recorded before "OrderSummary" was added
     And it failed on order "0192a6b0-0000-7000-8000-0000000000b6" and left a dead letter, with no later event behind it, and its cause has passed
     And a crash cut off its work on order "0192a6b0-0000-7000-8000-0000000000b5"
     When the coordinator starts again
@@ -457,16 +458,16 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     Then "OrderSummary" is handed every event of it that it had not handled, each once, in sequence order
 
     Examples:
-      | event bus          | processed                      | missed                                                                                                                                       | later                                                      |
-      | the in-process bus | nothing                        | it was added after all of the events were committed, and handled by every handler there was                                                  | the operator asks for "OrderSummary" to be caught up on it |
-      | the in-process bus | nothing                        | it was added after all of the events were committed, and handled by every handler there was                                                  | the event at sequence 5 of it is committed here            |
+      | event bus          | processed | missed                                              | later                                                      |
+      | the in-process bus | nothing   | it was added after all of the events were committed | the operator asks for "OrderSummary" to be caught up on it |
+      | the in-process bus | nothing   | it was added after all of the events were committed | the event at sequence 5 of it is committed here            |
 
     @parked
     Examples:
       | event bus          | processed                      | missed                                                                                                                                                               | later                                                      |
       | the in-process bus | the events at sequences 0 to 3 | it is fed by another program, with no broker between, and the coordinator of the orders crashed after the event at sequence 4 was committed and before passing it on | the event at sequence 5 of it is committed here            |
       | the in-process bus | the events at sequences 0 to 3 | it is fed by another program, with no broker between, and the coordinator of the orders crashed after the event at sequence 4 was committed and before passing it on | the operator asks for "OrderSummary" to be caught up on it |
-      | the in-process bus | nothing                        | during a release an older copy of the program, which does not have it, recorded all of the events and had every handler of its own handle them                       | the event at sequence 5 of it is committed here            |
+      | the in-process bus | nothing                        | during a release an older copy of the program, which does not have it, recorded all of the events                                                                    | the event at sequence 5 of it is committed here            |
 
   @catch_up @remote_source
   @parked

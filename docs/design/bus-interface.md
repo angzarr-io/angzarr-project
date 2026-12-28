@@ -231,7 +231,7 @@ handling up to it. A transport that needs a caught-up moment of its own
 **A stop, a crash and a start** are BUS-RUN-001, -002 and -005. The bus works for
 the time that its platform gives, and then what still runs is cut off, as a crash
 would. No mark says how the last run ended. What was cut off is given again by
-itself, at the next start or with its stream's next event: the outbox has a row
+itself, at the next start or with its stream's next event: the outbox has an entry
 for each such event since it was recorded
 ([event-receivers.md](event-receivers.md) §1.2). A start searches no stream.
 
@@ -255,7 +255,7 @@ the runtime's readiness stays SERVING: the broker coming
 back mends it, not a drain. Each failure is reported to the host's `report`,
 logged and counted (`angzarr.serve_failed`), never discarded, and once the few
 quick tries are spent each one raises an alert (C-1523). The rejoined serve
-goes on with the events that the bus still holds (§2) and with the outbox's rows (§2.4),
+goes on with the events that the bus still holds (§2) and with the outbox's entries (§2.4),
 and searches no stream.
 
 **No new delivery while the store is unwritable.** While the runtime's
@@ -366,45 +366,54 @@ ReadinessAdminService with it ([readiness-admin.md](readiness-admin.md)).
 
 ### 2.4 The outbox
 
-The [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html), for events (rulings 694 to 701).
-One row for each event, keyed to the event, saved in the event's own write
-(STORE-KEEP-002). It says that somebody may still have to hear of the event, and nothing else: no
-handler's name, no state, no copy of the event, no time.
+The [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html), for events (rulings 694 to 716).
+One entry for each event and each HEARER, keyed to the event, saved in the event's own write (STORE-KEEP-002). It says that this hearer has
+not had this event yet, and nothing else: no state, no copy of the event, no time.
 
-**Who has to hear:** the program's own handlers that follow the aggregate, and the publisher (§8) if a broker is attached. A
-policy or a reactor whose start time is later than the event does not count. An aggregate that nobody
-here follows gets no rows. Where a handler's logic runs, in the program or in a process of its own, makes no
-difference. A handler that is fed by another program does not count: its broker
+**The hearers:** the program's own handlers that follow the aggregate, and the bus, as one, if a broker is attached (§8). A
+policy or a reactor whose start time is later than the event gets no entry. An aggregate that nobody
+here follows gets none. Where a handler's logic runs, in the program or in a process of its own, makes no
+difference. A handler that is fed by another program is no hearer: its broker
 keeps the event for it, and without a broker it waits as any handler that was away (§16.10).
 
+**One path:**
+
+1. **Save** the events, with an entry for each hearer.
+2. **The save answers what waits** on that stream, the events of this write included: for each hearer the lowest 64 sequences, lowest first. As many as 64 means that there may be
+   more; the next page is read when the sweep gets there. It is 64 for each hearer, not for the stream: after a long outage the lowest of a stream are all the broker's, and a
+   handler would not see the event just saved.
+3. **Sweep** them, lowest first. The entries say which events; their content is in memory where the write has just made it, and only what is older is read.
+4. **An entry goes** when its hearer has the event.
+
+A start does steps 3 and 4 for the streams on which something waits. No hearer looks at another's state, so nothing is locked: each removes its own entries only.
+
+**When an entry goes:**
+
+| | The hearer's entry |
+|---|---|
+| a handler handled the event, or passed over it by its type | goes in the write of its position, with all that the handler has up to there |
+| a dead letter at 5; 6 and 7 behind it | 5 goes in the write of the dead letter, 6 and 7 stay. A start hands 5 first, as the stream's next event does (C-2468) |
+| a dead letter with nothing behind it | goes, the handler suspended or not; neither a start nor a resume tries it again (C-1478, C-2477) |
+| the handler is suspended | stays, one for each event (C-2475) |
+| what it needs is away | stays |
+| the broker took the event | exactly that event's goes, never those before it: the broker may have refused one (C-2479) |
+| the stream is deleted | all go with their events; the purge event has one for each hearer (§7) |
+| a start time was moved past the event since | the start passes over it, and removes it |
+
+**In the store** it is plain: entries are added, removed, and read by stream, hearer and "from here on, at most so many", in the running write; and the streams on which a hearer
+has entries are listed, by key, a page at a time. No cursor is held open while a handler or a broker is waited for. Who hears of an event, what a position, a dead letter or a purge
+removes or adds, and what an import takes, is written once for every store.
+
 **One store, one program** `[proposed]`. The events and the records of a program's own handlers are in one store always,
-so one write covers the position and the row. That store belongs to one program and its copies. Two different programs on one
-store are not supported: each takes away a row once its own handlers are done, and a handler of the other is not told by a start. In a release
-the same holds for a handler that only the newer copies have: what the older ones finished with reaches it as any new handler, at the
-stream's next event or at a catch-up. A SQLite file has one copy at a time: a second would take up at its start what the first is
+so one write covers the position and the entries. That store belongs to one program and its copies. Two different programs on one
+store are not supported: the one that records an event makes entries for its own hearers, and no start tells a handler of the other. A SQLite file has one copy at a time: a second would take up at its start what the first is
 at work on. Only one of them saves it (STORE-KEEP-003), but a reactor may act twice, since it records no start there.
 
-**When a row goes.** A row is open for a handler until that is past the event by its position, or stands at it with its dead letter. It goes in the write that closes it for
-the last. So there is no write of its own, and no saved count. A row that is open for nobody all the same, such as one that waited for a handler
-which is no longer in the program, is removed at the next start.
-
-| | Its row |
-|---|---|
-| handled, or passed over by its type | goes |
-| a dead letter at 5; 6 and 7 behind it | 5 goes, 6 and 7 stay. A start hands 5 first, as the stream's next event does (C-2468) |
-| a dead letter with nothing behind it | goes, the handler suspended or not; neither a start nor a resume tries it again (C-1478, C-2477) |
-| the handler is suspended | stays (C-2475) |
-| what it needs is away | stays |
-| a handler that has no position there yet | counts as position 0, so the row stays until it has begun |
-| the stream is deleted | the rows go with their events; the purge event has its own (§7) |
-
-**It is read at two moments** (BUS-RUN-005): when the program starts, all rows; and with an event of a stream, that stream's,
-by the ordinary fill (§16.4). Nothing reads it on a timer, and no copy watches another. The accepted cost: what a copy that is gone
+**It is read at two moments** (BUS-RUN-005): when the program starts, and with a save, that stream's. A sweep that is tried again after its pause (§2.2, §8) goes on from there. Nothing else reads it, no timer, and no copy watches another. The accepted cost: what a copy that is gone
 for good left on a quiet stream waits for the next start of any copy.
 
-**A start** (BUS-RUN-006). The handlers start and calls are taken. For each handler the streams are read, by key, that have a row open for it, 256 at a time, and
-given to its hub like any others: a stream and how far it goes, no events. No other handler is told of them (C-2476). One that has no position on such a stream
-begins it, as at a next event.
+**A start** (BUS-RUN-006). The handlers start and calls are taken. For each hearer the streams on which it has entries are read, by key, 256 at a time, and
+taken up like any others: a stream and how far it goes, no events. No other hearer is told of them (C-2476).
 
 - **A turn** is the hub's: one stream, one handler, what the handler is given at once, one event or at most 64. A stream with more goes behind those that wait.
 - **The next 256** are read once each of the last has had one turn, however it ended. So a new event waits, for a handler, behind 256 of them at most.
@@ -412,19 +421,23 @@ begins it, as at a next event.
   those no longer than its slowest turn, whose few tries each have the call's limit. The cost: one read for each handler and 256 streams.
 - **The bound is for a start.** After an outage in a running program, all streams that were held are tried again, each when its pause is over (§2.2).
 - **A read that fails** is tried again, as whenever the store is away (BUS-AWAY-001).
-- `quiet` and `caught_up` wait until the rows of the start had their turn.
+- `quiet` and `caught_up` wait until the streams of the start had their turn.
 - Within a stream the order is the sequence; between streams there is none. A store that is opened after the start is read as it opens
   `[proposed]`.
 
 **What a start does not bring:** what a catch-up had still to give when it was cut off, which the operator asks for again; and what was cut off, or waited for a suspended
 handler, before the release that brought this table. The table begins empty, so every handler is caught up once after that update.
 
+**A handler that is added, or taken out.** A new one has no entries for older events, and an old stream reaches it at its next event or at a catch-up. The same holds in a release for what the
+older copies recorded, for a handler that only the newer ones have. One that is taken out gets no new entries; its old ones stay until their stream is deleted, and nobody reads them. If it comes
+back under its name, a start goes on with them.
+
 **An event whose handler ends the whole program** is given again at every start, and the program ends again, until a corrected release runs
 (C-1715). Nothing counts such starts. Logic that may do this belongs in a process of its own: there it is a crash, one try, and the event is a dead letter
 after its tries (C-2469).
 
-**Costs.** A row more for each event, and its removal, both in writes that are made anyway. A handler that is suspended for long on busy
-streams gathers a row for each event, and each start reads them.
+**Costs.** An entry for each event and hearer, and its removal, a handler's both in writes that are made anyway; the broker's removal is a write of its own. A handler that is suspended for long on busy
+streams gathers an entry for each event, and each start reads them.
 
 ## 3. Positions: one per stream
 
@@ -463,7 +476,7 @@ failed event, and a stream is behind for no other reason than its position.
   call that is cancelled while its commit runs hands them over all the same. A
   commit another process made over the same store tells this one nothing,
   and nothing polls for it: it is handled here at its stream's next event,
-  at this program's next start if its outbox row is still there (§2.4), or at an
+  at this program's next start if its entry is still in the outbox (§2.4), or at an
   operator's catch-up (readiness-admin.md §5), an accepted cost
   (decision 14.206). So over the in-process bus one process has a store's
   handlers, and the others send it their commands. Over a broker: the message
@@ -645,10 +658,10 @@ miss (§16.4, item 5).
 
 - **How it is found.** By the paths that catch any stream up from the handler's
   position (event-receivers.md §2, step 4): an arriving event (the purge is
-  one), its row in the outbox at a start (§2.4), and a catch-up an operator asks. A read from a position before it finds the
+  one), its entry in the outbox at a start (§2.4), and a catch-up an operator asks. A read from a position before it finds the
   StreamDeleted alone.
 - **After a crash** the next start tells whoever had not heard: the purge event
-  has a row in the outbox like any other (BUS-RUN-005; C-1548).
+  has entries in the outbox like any other (BUS-RUN-005; C-1548).
 - **A suspended handler** is handed it at the first start after its resume, or at a
   catch-up (C-0772).
 - **A handler that was not in the program** is handed it at a catch-up that an operator asks for, since
@@ -884,32 +897,23 @@ so that what waits is not dropped
 **What a host wraps** is composition too, each wrapper passing on what it does
 not add (decision 14.194).
 
-**Publishing to a broker.** The publisher follows the same rules as a handler
-of the store's streams. It keeps a position per stream, the last event it has
-sent, and publishes each stream in order. While the broker is away no turn
-begins (§2.2), and commits go on: a caller is answered once event and row are saved
-(C-2474). After a stop or a crash, an event not yet sent is published at the next
-start, or with its stream's next one (§2.4).
+**Publishing to a broker** (BUS-FEED-007). To the outbox the bus is one more hearer (§2.4). What a save answers
+for it is sent, lowest first, and the entry of each event that the broker took is removed, that one alone. The publisher
+keeps no position: the entries say more. A caller is answered once event and entries are saved (C-2474), so commits go on while the
+broker is away.
 
-**Several copies over one store** (BUS-FEED-007). The lock of (publisher, stream), which
-the write of the position takes, is taken before the send:
-
-1. begin, and take the lock;
-2. read the position;
-3. send what follows it, in order;
-4. save the position, take away the outbox rows that nobody needs any more, commit.
-
-- The lock is on the stream, not on single rows: a copy that passed over rows held by another
-  would send event 6 while the other is still sending 5.
-- A copy that does not get the lock soon holds the stream, as any that another copy is at work on, and comes
-  back to it by itself after a pause, however often it takes. It never forgets it: what it was told of may have been recorded
-  after the other had read how far to send (C-2478). When it gets the lock, the position says what was sent.
-- A copy that dies lets go of the lock with its connection. Nothing expires.
-- The cost: a database connection for each stream being sent, held while the broker answers. So a send must
-  end before the store gives up a transaction that does nothing.
-- What stays: the broker has the event, and the copy could not save that. Then it is sent again (C-2473).
+- **An event that the broker does not take** stops none after it. Its entry stays, and it is sent again: by the running program after
+  its pause, else at the next start, or with the stream's next event. A handler that is brought 6 before 5 finds the gap,
+  reads 5 from the source, and drops 5 when it comes (C-2479). So the broker may hold a stream out of order; a handler never sees it so.
+- **While the broker is away** a sweep ends after a page of which the broker took nothing `[proposed]`. That saves work, and has nothing to do with the order.
+- **Several copies** send without a lock and without regard to each other. The copy that records an event sends it (C-2478). Two that sweep one stream at the same moment
+  both send what waits there.
+- **Sent again.** The send and the removal are two steps, and a copy that ends between them leaves the entry, so the event goes out again (C-2473).
   [NATS](https://docs.nats.io/learn/jetstream/publishing) drops a repeat within a window; RabbitMQ does not. Every handler
   skips it by its position, so nothing depends on that.
+- **A broker that is new to a store** is sent what is recorded from then on. Handlers read what is older from the source.
+- **The limit after a delete.** A copy that had read "6 waits" before another copy purged the stream may send 6 after the purge event. Handlers skip it, but the
+  deleted content was on the broker.
 
 **Moving a component between configurations keeps its place**: its
 positions, dead letters and suspensions are kept under its name in its
@@ -1121,10 +1125,10 @@ per check. The checks:
 - a replay hands over the event of its dead letter, and once that is handled the
   stream goes on to its end; below the position it hands nothing;
 - a stop ends within its time and writes nothing about what is left; a new bus
-  over the same state hands what was left by itself, from the outbox's rows, and
+  over the same state hands what was left by itself, from the outbox's entries, and
   nothing else (§2.4);
-- however many rows there are, a new event waits behind 256 streams at most;
-- nothing is written in ordinary work but positions, dead letters and the outbox's rows;
+- however many streams wait at a start, a new event waits behind 256 streams at most;
+- nothing is written in ordinary work but positions, dead letters and the outbox's entries;
 - every meta-event on the list (event-receivers.md §2.2) is handed to
   every handler of its stream, a projector and a policy alike, whether or
   not its code names it, then what follows, each position moving past each
@@ -1309,12 +1313,12 @@ The bus takes every event published after its commit
 the store on a timer for what no transport delivered (decision 14.158). In
 process nothing is published: the commit itself is the word (§4).
 
-- **A publish that fails** means that the broker is away: the publisher waits
-  and goes on when it is back (§8). Each failed try is an error log, an alert
+- **A publish that fails** leaves the event's entry in the outbox, and it is sent again after a
+  pause (§8). Each failed try is an error log, an alert
   after a few quick ones, and the metric `angzarr.publish_failed` with the
   attributes `aggregate` and `reason`. The commit stands.
 - **Nothing is lost.** The events are in the store. One that a crash left
-  unpublished has its row in the outbox, and is published at the next start of
+  unpublished has its entry in the outbox, and is published at the next start of
   any copy, or with its stream's next event (§2.4).
 - Not a periodic sweep, because it would end-run a slow or backed-up bus.
 
@@ -1369,9 +1373,9 @@ that carried it, without duplicates.
    sequence 0 (a policy or a reactor from its start time, where one is given,
    event-receivers.md §1 and §1.1).
 8. **A start** (a serve, a rejoin, a restart) lists no stream (BUS-RUN-001). It
-   reads the outbox's rows, and each stream named there is walked from the
-   position (§2.4, BUS-RUN-005). A row copies nothing that the store already holds,
-   so it is no second record: it says which events somebody has still to hear of, which positions alone
+   asks the outbox for the streams on which each hearer has entries, and each is walked from the
+   position (§2.4, BUS-RUN-005). An entry copies nothing that the store already holds,
+   so it is no second record: it says which events a handler has yet to handle, which positions alone
    do not show without comparing every stream.
 
 ### 16.7 The hub's stores, by role, local or remote

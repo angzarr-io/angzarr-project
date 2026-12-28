@@ -294,7 +294,7 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Snapshots:** one that is due commits in the same write as the step's events (decision 14.183).
 - **Upcasters:** event and command upcasting, by the coordinator through
   the component's upcaster sidecar (decision 14.39); never in the router.
-- **Transactional outbox:** each event is saved with a row that says that somebody has still to hear of it.
+- **Transactional outbox:** each event is saved with an entry for each that has to hear of it, a handler or a broker.
   What a crash cut off goes on at the next start, to the program's own handlers and to a broker
   (`docs/design/bus-interface.md` §2.4).
 - **Sending:** a handler sends its commands and facts directly, before its position moves (decision 14.217);

@@ -105,36 +105,31 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   @BUS-FEED-007
   Rule: Two running copies of a program never send one event to a broker side by side; one whose sending could not be saved is sent again, and each handler skips it
 
-    A copy that sends keeps the others from that stream until it has saved how
-    far it got, so the order holds too. Another that was told of the stream
-    meanwhile comes back to it by itself, so nothing is left unsent. If it dies in between, nobody can
-    tell whether the broker has the event. A broker may drop a repeat itself, but
-    none need: each handler knows the event by its place in the stream.
+    (The first half of this title is no longer so, and is open with the owner.)
+    Every event reaches the broker, whichever copy recorded it, and no copy waits
+    for another. So one may be sent twice: by two copies at the same moment, or
+    again if a copy ended before it had saved that the broker has it. A broker may
+    drop a repeat itself, but none need: each handler knows the event by its place
+    in the stream. An event that the broker did not take stops none after it, so
+    a later one may be there first; the handler reads the missing one from its
+    source, and has them in order all the same. A sweep of what waits ends once a
+    broker takes none of 64 events (proposed). A broker that is new to a store is sent what is
+    recorded from then on. The limit: a copy that had just read an event may
+    still send it after another copy deleted its stream. Handlers pass over it, but
+    the broker has had what was deleted.
 
-  @delivery_configurations
-  @parked
-  @C-2472
-  Scenario Outline: Two copies of a program with the same events to send send each of them once, in order
-    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker
-    And the events at sequences 5 and 6 of order "order-1" are still to be sent
-    When the first copy is sending the event at sequence 5, and the second is told of that order as well
-    Then the second sends nothing of order "order-1" while the first is at work on it, and other orders meanwhile
-    And the broker is sent the events at sequences 5 and 6 of it once each, in that order
-
-    Examples:
-      | store    | event bus |
-      | Postgres | NATS      |
-      | Postgres | RabbitMQ  |
+  # C-2472, that two copies send each event once, is retired: they may both send
+  # it. Its id is never reused.
 
   @delivery_configurations
   @parked
   @C-2478
   Scenario Outline: An event recorded while another copy sends is sent too, with no further event
-    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker
+    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program
     And the first copy is sending the event at sequence 5 of order "order-1", having found nothing after it
-    When the second copy records the event at sequence 6, and cannot send it while the first is at work on that order
-    And the first copy is then done, and the order records nothing more
-    Then the broker is sent the event at sequence 6, once, after the one at 5
+    When the second copy records the event at sequence 6, and the order records nothing more
+    Then the broker is sent both events
+    And "OrderSummary" handles each of them once, in sequence order
 
     Examples:
       | store    | event bus |
@@ -147,9 +142,9 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   Scenario Outline: An event whose sending could not be saved is sent again, and handled once
     Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program
     And the first copy <fails> after the broker had the event at sequence 5 of order "order-1", and before it had saved that
-    When the second copy is told of the order's event at sequence 6
-    Then the broker is sent the events at sequences 5 and 6, in that order
-    And "OrderSummary" handles each of them once
+    When the second copy records the order's event at sequence 6
+    Then the broker is sent the events at sequences 5 and 6
+    And "OrderSummary" handles each of them once, in sequence order
 
     Examples:
       | store    | event bus | fails              |
@@ -157,6 +152,23 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | Postgres | NATS      | loses its database |
       | Postgres | RabbitMQ  | dies               |
       | Postgres | RabbitMQ  | loses its database |
+
+  @delivery_configurations
+  @parked
+  @C-2479
+  Scenario Outline: An event that the broker does not take stops none after it, and its handlers still have them in order
+    Given an application over a store, <store>, whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program
+    And the broker does not take the event at sequence 5 of order "order-1", though it is there
+    When order "order-1" records the event at sequence 6, which the broker takes, and nothing more
+    Then "OrderSummary" handles the events at sequences 5 and 6, in that order, each once
+    And the event at sequence 5 is sent to the broker again, until it takes it
+
+    Examples:
+      | store    | event bus |
+      | SQLite   | NATS      |
+      | SQLite   | RabbitMQ  |
+      | Postgres | NATS      |
+      | Postgres | RabbitMQ  |
 
   @BUS-SIZE-001
   Rule: An event larger than its broker carries travels as a reference, and its handler is given the whole event all the same; while what the reference names cannot be read, the event waits
@@ -240,7 +252,7 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     When order "order-1" records two events
     Then the broker is sent neither of them, an alert says that the limit is too low, and no dead letter is written
     When the application is started with a limit that is large enough
-    Then the broker is sent both, in sequence order
+    Then the broker is sent both, with no further event of the order
 
     Examples:
       | event bus |

@@ -66,12 +66,12 @@ coordinator's, the same for a policy and a reactor, local or remote
 
 ### 1.2 What a stop or a crash cut off
 
-Each event has a row in the outbox until every receiver in the program has handled it or has it as a dead letter
+Each event has an entry in the outbox for each receiver in the program, until that one has handled it or has it as a dead letter
 ([bus-interface.md](bus-interface.md) §2.4). So what a stop or a crash cut off is given again by itself, at the next start or with the stream's next event
 (BUS-RUN-005), of a deleted or an ended stream too (C-1548). No stream is searched for
 it (BUS-RUN-001). A receiver fed by a broker is brought what the broker still holds.
 
-What a receiver missed for another reason has no row: it was added later, or it is fed by another program with no broker between. That waits for the
+What a receiver missed for another reason has no entry: it was added later, or it is fed by another program with no broker between. That waits for the
 stream's next event, or for an operator who has it caught up
 ([readiness-admin.md](readiness-admin.md) §5). The accepted cost: a stream that
 was deleted or has ended has no next event, so there only the operator helps. Until then a

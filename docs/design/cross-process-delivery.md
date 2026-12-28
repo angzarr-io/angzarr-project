@@ -62,15 +62,14 @@ streams, consumers, KV) appears in the port, in core, or on the wire.
 ## 3. Publishing: after the commit, through a seam
 
 The coordinator publishes a write's events to the bus AFTER the write
-commits. Its publisher is a handler of the store's streams: it keeps a
-position per stream, the last event it has sent, and publishes each stream
-in order ([bus-interface.md](bus-interface.md) §8). It reads the store's
-streams; the outbox beside them says only which have something to send.
+commits. Each event has an entry in the outbox for the bus until the broker has
+taken it. The publisher sends what has one, each stream lowest first, and keeps no position
+([bus-interface.md](bus-interface.md) §2.4 and §8).
 
-- **While the broker is away** the commits stand, and the publisher waits and
-  goes on in order when it is back ([bus-interface.md](bus-interface.md) §8 and
+- **While the broker is away** the commits stand, and the publisher tries again after a pause,
+  and goes on when it is back ([bus-interface.md](bus-interface.md) §8 and
   §15.6).
-- **What a crash leaves.** Events committed and not yet published have a row in the
+- **What a crash leaves.** Events committed and not yet published keep their entry in the
   outbox. They are published at the next start of any copy, or with their stream's
   next event ([bus-interface.md](bus-interface.md) §2.4 and §8).
 - **No gap sweep.** Nothing reads the store on a timer for what was not
@@ -91,7 +90,7 @@ host gives it ([event-receivers.md](event-receivers.md) §1 and §1.1). This is 
 one catch-up, the same in every configuration, embedded and distributed.
 
 - **A start searches no stream** (BUS-RUN-001), so it costs the same however much
-  history the store holds. It reads the outbox's rows, one for each event that somebody has still to hear of
+  history the store holds. It reads the outbox's entries, one for each event that a receiver has yet to handle
   ([bus-interface.md](bus-interface.md) §2.4).
 - **What a crash leaves** is behind, with no dead letter. It is handled at the next
   start, or when an event of its stream arrives (BUS-RUN-005), a purge and an end too.

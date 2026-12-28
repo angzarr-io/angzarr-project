@@ -41,8 +41,9 @@ Feature: Deleting a stream - what goes, what stays, and which build can
 
     One handler that is away would otherwise hold the delete up for ever.
     The notes that these events are still to be passed on go with them, and the
-    delete has one of its own, so a crash keeps no handler from hearing of it:
-    BUS-RUN-005. What handlers kept, and that a suspension stays: C-1466. How a handler
+    delete has its own, one for each that has to hear of it, so a crash keeps no
+    handler from hearing of it: BUS-RUN-005. A copy of the program that had just read one of
+    these events may still send it to a broker: BUS-FEED-007. What handlers kept, and that a suspension stays: C-1466. How a handler
     that could not be told then is told: C-0772.
 
   @C-0880
