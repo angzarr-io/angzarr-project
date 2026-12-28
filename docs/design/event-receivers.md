@@ -71,7 +71,7 @@ Each event has a row in the outbox until every receiver in the program has handl
 (BUS-RUN-005), of a deleted or an ended stream too (C-1548). No stream is searched for
 it (BUS-RUN-001). A receiver fed by a broker is brought what the broker still holds.
 
-What a receiver missed for another reason has no row: it was added later, or it is in another process with no broker between. That waits for the
+What a receiver missed for another reason has no row: it was added later, or it is fed by another program with no broker between. That waits for the
 stream's next event, or for an operator who has it caught up
 ([readiness-admin.md](readiness-admin.md) §5). The accepted cost: a stream that
 was deleted or has ended has no next event, so there only the operator helps. Until then a

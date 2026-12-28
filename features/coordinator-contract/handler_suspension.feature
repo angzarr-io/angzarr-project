@@ -80,7 +80,9 @@ Feature: Handler suspension - what holds a handler back until an operator resume
 
     angzarr cannot know whether the cause is gone. The resume itself hands over
     nothing. While the handler is suspended, what it has yet to handle stays noted
-    (BUS-RUN-005), so each start meets it, and the first one after the resume gives it. When it suspends a handler:
+    (BUS-RUN-005), so the first start after the resume gives it. A failed event
+    that is a dead letter with nothing behind it is not among this: neither the resume nor a
+    start brings it, as if there had been no suspension (C-1478). When it suspends a handler:
     BUS-STUCK-006.
 
   @handler_suspension
@@ -144,6 +146,16 @@ Feature: Handler suspension - what holds a handler back until an operator resume
       | the projector "OrderSummary"  |
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
+
+  @handler_suspension
+  @C-2477
+  Scenario: A dead letter with nothing behind it is brought by neither a resume nor a start
+    Given a projector "OrderSummary" of aggregate "order", which angzarr suspended after it had failed on the last event of order "order-1"
+    And a corrected release of "OrderSummary" runs
+    When an operator resumes "OrderSummary", and the application is then started again
+    Then "OrderSummary" is handed nothing of order "order-1", and the dead letter is as it was
+    When the dead letter is put back
+    Then "OrderSummary" handles that event
 
   @BUS-STUCK-004
   Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event or the program's next start; a caller waiting for it is told at once

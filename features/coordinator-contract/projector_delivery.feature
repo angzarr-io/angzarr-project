@@ -50,6 +50,6 @@ Feature: Projectors - what they keep, and what they publish
   Scenario: After a crash the last event can be published twice, under the same id
     Given "OrderSummary" answered the event at sequence 4 with one CloudEvent to publish
     And the CloudEvent was published, and the coordinator crashed before that was saved
-    When the coordinator starts again, and the order records the event at sequence 5
+    When the coordinator starts again
     Then "OrderSummary" is handed the event at sequence 4 again, and its CloudEvent is published again
     And both carry the same id

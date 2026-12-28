@@ -204,11 +204,11 @@ Feature: What a handler sends, and what angzarr adds to it
     Then <outcome>
 
     Examples:
-      | handler                      | target             | also                                 | outcome                                                                                                                                                                                                                         |
-      | the reactor "CustomerCloser" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete                                                        |
-      | the policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                                                       |
-      | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is                                                                                                                                     |
-      | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again and the customer records another event, order "order-1" is deleted, and "billing" has handled CloseAccount once |
+      | handler                      | target             | also                                 | outcome                                                                                                                                                                                  |
+      | the reactor "CustomerCloser" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerCloser" is handed that delete                 |
+      | the policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                |
+      | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is                                                                                              |
+      | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again, order "order-1" is deleted, and "billing" has handled CloseAccount once |
 
   @purge_meta_event
   @C-1724

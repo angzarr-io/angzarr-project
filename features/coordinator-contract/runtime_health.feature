@@ -97,14 +97,24 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
     With each event a note is saved that somebody in the program may still have
     to hear of it: a handler beside the store, or what sends events to a broker
-    (STORE-KEEP-002). The note goes once each of them has handled the event, or
-    has it as a dead letter. So a delete and an end are told too, though no event
-    follows them. A handler in another process is not among them: its broker
-    keeps the event, and without one it waits as BUS-RUN-001 says. A store that
-    is opened after the start is looked at as it opens (proposed).
+    (STORE-KEEP-002). It is open for each of them until that one has handled the
+    event, or has it as a dead letter, and it brings the event to those alone. A
+    handler that never began the stream begins it then. The note goes once it is
+    open for nobody, or at the next start if nobody is left who needs it. So a
+    delete and an end are told too, though no event follows them.
     An event whose handler ends the whole program is given again as well, and the
     program goes down at every start until a corrected release runs: C-1715. Logic that may
-    do this belongs in a process of its own: C-2469.
+    do this belongs in a process of its own, and keeps its notes there: C-2469.
+    Not brought by a start:
+    - to a handler that is fed by another program, anything: its broker keeps the event, and
+    without one it waits as BUS-RUN-001 says;
+    - what a catch-up had still to give when it was cut off: the operator asks again;
+    - what was cut off before the release that brought these notes: one catch-up
+    after that update brings it.
+    A store belongs to one program and its copies, and a SQLite file to one copy at a time
+    (proposed). Two different programs on one store are not supported: the one
+    takes away a note once its own handlers are done, and a handler of the other is
+    not told. A store that is opened after the start is looked at as it opens (proposed).
 
   @runtime_health
   @C-1541
@@ -143,26 +153,28 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @C-2468
   Scenario Outline: What waits behind a failed event is given at the next start, the failed one first
     # A quiet order that a corrected release can handle goes on without an operator.
-    Given <handler> of aggregate "order" failed for good on the event at sequence 5 of order "order-1", and the events at sequences 6 and 7 wait behind it
+    Given <handler> of aggregate "order" failed on the event at sequence 5 of order "order-1", which is a dead letter, and the events at sequences 6 and 7 wait behind it
     When the runtime starts again, <handler> <can or cannot>, and the order records nothing more
     Then <handler> is handed <events>, in that order, each once
     And the dead letter of the event at sequence 5 <dead letter>
 
     Examples:
-      | handler                       | can or cannot               | events                             | dead letter                                     |
-      | the projector "OrderSummary"  | being able to handle it now | the events at sequences 5, 6 and 7 | has left the DLQ                                |
-      | the policy "OrderToInventory" | being able to handle it now | the events at sequences 5, 6 and 7 | has left the DLQ                                |
-      | the reactor "ShipmentBooker"  | being able to handle it now | the events at sequences 5, 6 and 7 | has left the DLQ                                |
-      | the projector "OrderSummary"  | still not able to handle it | the event at sequence 5 alone      | counts one failure more, and an alert is raised |
+      | handler                       | can or cannot                 | events                             | dead letter                                 |
+      | the projector "OrderSummary"  | being able to handle it now   | the events at sequences 5, 6 and 7 | has left the DLQ                            |
+      | the policy "OrderToInventory" | being able to handle it now   | the events at sequences 5, 6 and 7 | has left the DLQ                            |
+      | the reactor "ShipmentBooker"  | being able to handle it now   | the events at sequences 5, 6 and 7 | has left the DLQ                            |
+      | the projector "OrderSummary"  | failing on it again, for good | the event at sequence 5 alone      | counts one try more, and an alert is raised |
 
   @runtime_health @handler_failure
   @parked
   @C-2469
   Scenario Outline: Logic that ends its process takes nothing else down, if that process is its own
     Given a projector "OrderSummary" of aggregate "order", set to three tries, running <logic runs>, whose logic ends that process at the OrderPlaced event of order "order-1"
-    When order "order-1" and order "order-2" each record OrderPlaced
-    Then "OrderSummary" is handed the event of order "order-1" three times in all, and then one dead letter holds it, and an alert is raised
-    And "OrderSummary" projects the event of order "order-2", and the commands and the other handlers of the application go on
+    When order "order-1" records OrderPlaced, while no other event is open there
+    Then "OrderSummary" is handed it three times in all, and then one dead letter holds it, and an alert is raised
+    And meanwhile the application answers commands, and its other handlers go on
+    When order "order-2" records OrderPlaced
+    Then "OrderSummary" projects it
     When the application is started again, and order "order-1" records nothing more
     Then "OrderSummary" is handed nothing of order "order-1"
 
@@ -174,10 +186,12 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   @BUS-RUN-006
   Rule: However many streams wait at a start, the program takes calls, and a new event waits behind no more than 256 of them
 
-    What waits is taken up in portions, and the next portion comes once each
-    stream of the last has had its turn, however that ended. So whatever is away
-    holds up only its own. Between streams there is no order. The cost:
-    until all have had their turn, the last of them wait.
+    Each handler takes up its own streams, 256 at a time, and the next ones once
+    each of these has had a turn, however that ended: the handler was given what it
+    takes at once, mostly one event. A stream with more to give waits for its next
+    turn behind the others. So a handler that is slow, or whose target is away, holds up no
+    other. Between streams there is no order. The bound is for a start: after an
+    outage in a running program all that waited is taken up again.
 
   @runtime_health
   @C-2470
@@ -195,9 +209,23 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
 
   @runtime_health
   @C-2471
-  Scenario: What is away at a start holds up only what needs it
+  Scenario Outline: A handler that cannot go on at a start holds up no other
     Given a policy "OrderToInventory" and a projector "OrderSummary", both of aggregate "order", and a crash that left an event for both in each of 1,000 orders
-    And "inventory", to which "OrderToInventory" sends a command for each, cannot be reached
+    And "OrderToInventory" sends "inventory" a command for each, and <trouble>
     When the runtime starts again
-    Then "OrderSummary" is handed the event of every one of these orders
-    And "OrderToInventory" goes on by itself with all of them once "inventory" can be reached
+    Then "OrderSummary" is handed the event of every one of these orders meanwhile
+    And "OrderToInventory" goes on by itself with all of them once <over>
+
+    Examples:
+      | trouble                                            | over                       |
+      | "inventory" cannot be reached                      | "inventory" can be reached |
+      | "inventory" takes long to answer the first of them | it has answered            |
+
+  @runtime_health
+  @C-2476
+  Scenario: A start gives a stream only to the handlers that have something to handle there
+    Given projectors "OrderSummary", "OrderBoard" and "OrderArchive" of aggregate "order", and order "order-1" with events at sequences 0 to 5
+    And "OrderSummary" has handled them all, "OrderBoard" has the last of them as a dead letter, and a crash cut off "OrderArchive" at that same event
+    When the runtime starts again, and the order records nothing more
+    Then "OrderArchive" is handed the event at sequence 5
+    And "OrderSummary" and "OrderBoard" are handed nothing, and the dead letter is as it was

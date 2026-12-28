@@ -51,9 +51,9 @@ Feature: Event receiver - one coordinator for every event handler
   Scenario: Work done but not saved before a crash is given again
     Given order "0192a6b0-0000-7000-8000-000000000090" holds events at sequences 0 to 4, and "OrderSummary" has processed it to next_sequence 2
     And "OrderSummary" wrote its read model for the event at sequence 2, and the coordinator crashed before recording that
-    When the coordinator starts again, and the order records the event at sequence 5
-    Then "OrderSummary" is handed the events at sequences 2 to 5, each carrying its stream and sequence
-    And its record then holds the order at next_sequence 6
+    When the coordinator starts again
+    Then "OrderSummary" is handed the events at sequences 2 to 4, each carrying its stream and sequence
+    And its record then holds the order at next_sequence 5
 
   @BUS-ORDER-004
   Rule: Several copies of a handler share its events; if two work on the same one, only what the first to finish did is saved, and the other drops its work and goes on from there

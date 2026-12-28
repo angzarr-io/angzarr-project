@@ -106,7 +106,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
   Rule: Two running copies of a program never send one event to a broker side by side; one whose sending could not be saved is sent again, and each handler skips it
 
     A copy that sends keeps the others from that stream until it has saved how
-    far it got, so the order holds too. If it dies in between, nobody can
+    far it got, so the order holds too. Another that was told of the stream
+    meanwhile comes back to it by itself, so nothing is left unsent. If it dies in between, nobody can
     tell whether the broker has the event. A broker may drop a repeat itself, but
     none need: each handler knows the event by its place in the stream.
 
@@ -119,6 +120,21 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     When the first copy is sending the event at sequence 5, and the second is told of that order as well
     Then the second sends nothing of order "order-1" while the first is at work on it, and other orders meanwhile
     And the broker is sent the events at sequences 5 and 6 of it once each, in that order
+
+    Examples:
+      | store    | event bus |
+      | Postgres | NATS      |
+      | Postgres | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2478
+  Scenario Outline: An event recorded while another copy sends is sent too, with no further event
+    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker
+    And the first copy is sending the event at sequence 5 of order "order-1", having found nothing after it
+    When the second copy records the event at sequence 6, and cannot send it while the first is at work on that order
+    And the first copy is then done, and the order records nothing more
+    Then the broker is sent the event at sequence 6, once, after the one at 5
 
     Examples:
       | store    | event bus |
@@ -223,8 +239,8 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     Given a platform whose events are carried by <event bus>, a broker, with a limit so low that even a reference to an event is over it
     When order "order-1" records two events
     Then the broker is sent neither of them, an alert says that the limit is too low, and no dead letter is written
-    When the application is started with a limit that is large enough, and order "order-1" records a third event
-    Then the broker is sent all three, in sequence order
+    When the application is started with a limit that is large enough
+    Then the broker is sent both, in sequence order
 
     Examples:
       | event bus |

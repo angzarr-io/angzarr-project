@@ -132,8 +132,8 @@ streams (`EventQueryService.ListStreams`;
 marks that deletes leave, which that listing leaves out. Its cost grows with the
 number of streams, never with their events. It never runs by itself: not at a
 start, a serve, a rejoin or a resume. What a crash cut off needs none
-([bus-interface.md](bus-interface.md) §2.4); it is for a receiver that was added later, or was away with no broker between, and for whoever will
-not wait for a start after a resume. A policy or a reactor with a start time is handed
+([bus-interface.md](bus-interface.md) §2.4); it is for a receiver that was added later, or that another program feeds with no broker between, for whoever will
+not wait for a start after a resume, and once for every receiver after the update that brought the outbox. A catch-up that a stop cuts off is not gone on with: ask again. A policy or a reactor with a start time is handed
 nothing of a stream whose events are all older. Each
 stream is read from the receiver's position, from sequence 0 where it holds none
 (a policy or a reactor from its start time, where one is given), to the head read at the stream's

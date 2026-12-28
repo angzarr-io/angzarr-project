@@ -99,8 +99,8 @@ one catch-up, the same in every configuration, embedded and distributed.
   event of its stream arrives. On a stream never written again, a purged or an
   ended one always, it waits for an operator: the coordinator that keeps the
   receiver's positions catches them up on request
-  ([readiness-admin.md](readiness-admin.md) §5). A receiver in another process that no broker
-  feeds waits so for what was committed while it was not connected.
+  ([readiness-admin.md](readiness-admin.md) §5). A receiver that another program
+  feeds with no broker between waits so for what was committed while it was not connected.
 - **Without gap or duplicate.** The arriving event waits while the
   stream's events below it are read and handed; anything below the
   stream's position is dropped. Positions are per (handler, stream), so

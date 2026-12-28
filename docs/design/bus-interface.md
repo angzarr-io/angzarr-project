@@ -373,17 +373,26 @@ handler's name, no state, no copy of the event, no time.
 
 **Who has to hear:** the program's own handlers that follow the aggregate, and the publisher (§8) if a broker is attached. A
 policy or a reactor whose start time is later than the event does not count. An aggregate that nobody
-here follows gets no rows. A handler in another process does not count: its broker
+here follows gets no rows. Where a handler's logic runs, in the program or in a process of its own, makes no
+difference. A handler that is fed by another program does not count: its broker
 keeps the event for it, and without a broker it waits as any handler that was away (§16.10).
 
-**When a row goes.** When each of those is past the event by its position, or stands at it with its dead letter. The row goes in the write that saves
-the last of these. So there is no write of its own, and no saved count.
+**One store, one program** `[proposed]`. The events and the records of a program's own handlers are in one store always,
+so one write covers the position and the row. That store belongs to one program and its copies. Two different programs on one
+store are not supported: each takes away a row once its own handlers are done, and a handler of the other is not told by a start. In a release
+the same holds for a handler that only the newer copies have: what the older ones finished with reaches it as any new handler, at the
+stream's next event or at a catch-up. A SQLite file has one copy at a time: a second would take up at its start what the first is
+at work on. Only one of them saves it (STORE-KEEP-003), but a reactor may act twice, since it records no start there.
+
+**When a row goes.** A row is open for a handler until that is past the event by its position, or stands at it with its dead letter. It goes in the write that closes it for
+the last. So there is no write of its own, and no saved count. A row that is open for nobody all the same, such as one that waited for a handler
+which is no longer in the program, is removed at the next start.
 
 | | Its row |
 |---|---|
 | handled, or passed over by its type | goes |
 | a dead letter at 5; 6 and 7 behind it | 5 goes, 6 and 7 stay. A start hands 5 first, as the stream's next event does (C-2468) |
-| a dead letter with nothing behind it | goes; a start does not try it again (C-1478) |
+| a dead letter with nothing behind it | goes, the handler suspended or not; neither a start nor a resume tries it again (C-1478, C-2477) |
 | the handler is suspended | stays (C-2475) |
 | what it needs is away | stays |
 | a handler that has no position there yet | counts as position 0, so the row stays until it has begun |
@@ -393,11 +402,22 @@ the last of these. So there is no write of its own, and no saved count.
 by the ordinary fill (§16.4). Nothing reads it on a timer, and no copy watches another. The accepted cost: what a copy that is gone
 for good left on a quiet stream waits for the next start of any copy.
 
-**A start** (BUS-RUN-006). The handlers start and calls are taken. The rows of the first 256 are read, by key, and their
-streams are given to the hub like any others: a stream and how far it goes, no events. The next 256 are read once each of those streams
-has had one turn, however it ended, so what is away holds up only its own. A row that
-nobody needs any more goes with its page. Within a stream the order is the sequence; between streams there is none. A store that is opened after the start is read as it opens
-`[proposed]`.
+**A start** (BUS-RUN-006). The handlers start and calls are taken. For each handler the streams are read, by key, that have a row open for it, 256 at a time, and
+given to its hub like any others: a stream and how far it goes, no events. No other handler is told of them (C-2476). One that has no position on such a stream
+begins it, as at a next event.
+
+- **A turn** is the hub's: one stream, one handler, what the handler is given at once, one event or at most 64. A stream with more goes behind those that wait.
+- **The next 256** are read once each of the last has had one turn, however it ended. So a new event waits, for a handler, behind 256 of them at most.
+- **For each handler apart**, since each has a hub of its own. So one that is slow, or whose target is away, holds up only its own next streams, and
+  those no longer than its slowest turn, whose few tries each have the call's limit. The cost: one read for each handler and 256 streams.
+- **The bound is for a start.** After an outage in a running program, all streams that were held are tried again, each when its pause is over (§2.2).
+- **A read that fails** is tried again, as whenever the store is away (BUS-AWAY-001).
+- `quiet` and `caught_up` wait until the rows of the start had their turn.
+- Within a stream the order is the sequence; between streams there is none. A store that is opened after the start is read as it opens
+  `[proposed]`.
+
+**What a start does not bring:** what a catch-up had still to give when it was cut off, which the operator asks for again; and what was cut off, or waited for a suspended
+handler, before the release that brought this table. The table begins empty, so every handler is caught up once after that update.
 
 **An event whose handler ends the whole program** is given again at every start, and the program ends again, until a corrected release runs
 (C-1715). Nothing counts such starts. Logic that may do this belongs in a process of its own: there it is a crash, one try, and the event is a dead letter
@@ -881,8 +901,9 @@ the write of the position takes, is taken before the send:
 
 - The lock is on the stream, not on single rows: a copy that passed over rows held by another
   would send event 6 while the other is still sending 5.
-- A copy that does not get the lock soon leaves the stream to the other. When it gets it, the
-  position says what was sent.
+- A copy that does not get the lock soon holds the stream, as any that another copy is at work on, and comes
+  back to it by itself after a pause, however often it takes. It never forgets it: what it was told of may have been recorded
+  after the other had read how far to send (C-2478). When it gets the lock, the position says what was sent.
 - A copy that dies lets go of the lock with its connection. Nothing expires.
 - The cost: a database connection for each stream being sent, held while the broker answers. So a send must
   end before the store gives up a transaction that does nothing.

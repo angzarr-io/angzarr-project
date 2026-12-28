@@ -135,7 +135,7 @@ Feature: When the store fails
     Given a projector "OrderSummary" of aggregate "order", and a store, <store>
     When the store is lost while "OrderSummary" is handling an event
     Then an alert is raised that says that a restart is needed, and no dead letter is written for that event
-    And once the application has restarted and that stream records its next event, "OrderSummary" is handed the event again, and then the new one
+    And once the application has restarted, "OrderSummary" is handed the event again, with no further event of that stream
 
     Examples:
       | store  |
