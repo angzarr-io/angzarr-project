@@ -102,6 +102,46 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
       | NATS      |
       | RabbitMQ  |
 
+  @BUS-FEED-007
+  Rule: Two running copies of a program never send one event to a broker side by side; one whose sending could not be saved is sent again, and each handler skips it
+
+    A copy that sends keeps the others from that stream until it has saved how
+    far it got, so the order holds too. If it dies in between, nobody can
+    tell whether the broker has the event. A broker may drop a repeat itself, but
+    none need: each handler knows the event by its place in the stream.
+
+  @delivery_configurations
+  @parked
+  @C-2472
+  Scenario Outline: Two copies of a program with the same events to send send each of them once, in order
+    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker
+    And the events at sequences 5 and 6 of order "order-1" are still to be sent
+    When the first copy is sending the event at sequence 5, and the second is told of that order as well
+    Then the second sends nothing of order "order-1" while the first is at work on it, and other orders meanwhile
+    And the broker is sent the events at sequences 5 and 6 of it once each, in that order
+
+    Examples:
+      | store    | event bus |
+      | Postgres | NATS      |
+      | Postgres | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2473
+  Scenario Outline: An event whose sending could not be saved is sent again, and handled once
+    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program
+    And the first copy <fails> after the broker had the event at sequence 5 of order "order-1", and before it had saved that
+    When the second copy is told of the order's event at sequence 6
+    Then the broker is sent the events at sequences 5 and 6, in that order
+    And "OrderSummary" handles each of them once
+
+    Examples:
+      | store    | event bus | fails              |
+      | Postgres | NATS      | dies               |
+      | Postgres | NATS      | loses its database |
+      | Postgres | RabbitMQ  | dies               |
+      | Postgres | RabbitMQ  | loses its database |
+
   @BUS-SIZE-001
   Rule: An event larger than its broker carries travels as a reference, and its handler is given the whole event all the same; while what the reference names cannot be read, the event waits
 

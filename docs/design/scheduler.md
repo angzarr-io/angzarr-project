@@ -70,9 +70,9 @@ that an alarm is due: `RecordAlarmDue`, naming the alarm and the sequence of the
 moved: a due that names any but the alarm's latest setting, or one that has
 fired or been cancelled, is passed over. Otherwise the scheduler records
 `AlarmFired`, which names the target, and a policy that follows it sends that
-target `RecordAlarm`. A crash just after `AlarmFired` was recorded loses the
-passing on, as of any event: that target is told at the next alarm that is set or
-fires for it, or at an operator's catch-up of the policy (BUS-RUN-005).
+target `RecordAlarm`. A crash between any two of these steps is mended at the next start, since
+each is an event that is given again as any other (BUS-RUN-005; C-2467). The scheduler has nothing
+of its own for it.
 
 `RecordAlarm` is a fact that any aggregate may take; one that does lists it in
 its declaration's `Takes` ([component-options.md](component-options.md) §7). It

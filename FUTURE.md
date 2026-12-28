@@ -294,10 +294,11 @@ Not gaps, listed so they aren't rediscovered as missing:
 - **Snapshots:** one that is due commits in the same write as the step's events (decision 14.183).
 - **Upcasters:** event and command upcasting, by the coordinator through
   the component's upcaster sidecar (decision 14.39); never in the router.
-- **No dual write:** the store is the log. Events are published after their write commits, by a publisher
-  that keeps its place in each stream and never gives up, and every handler catches up from the store.
+- **Transactional outbox:** each event is saved with a row that says that somebody has still to hear of it.
+  What a crash cut off goes on at the next start, to the program's own handlers and to a broker
+  (`docs/design/bus-interface.md` §2.4).
 - **Sending:** a handler sends its commands and facts directly, before its position moves (decision 14.217);
-  none is saved for sending.
+  none is saved for sending, since the event that led to it is given again.
 - **Inbox:** deduplication on arrival, by command or fact id.
 - **Read-your-writes:** a call can wait for the projections it names (`HandleSync`).
 - **Live subscriptions:** `EventStreamService.Subscribe`, what commits from the moment it is open; history is `GetEvents`.

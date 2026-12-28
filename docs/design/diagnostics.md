@@ -187,7 +187,7 @@ The rows, in full:
   bring the event again (BUS-FEED-003). The handler is given no later
   event of that stream before the failed one; its other streams go on. The
   stream's next event, a replay or a catch-up has the failed event given first
-  (BUS-STUCK-001 and -002).
+  (BUS-STUCK-001 and -002), and so has a start if later events wait behind it (C-2468).
 - **A projector**: [projectors.md](projectors.md) §6 (decision 14.41) and
   [bus-interface.md](bus-interface.md) §6.
 - **A payload that does not decode**: never retried by itself, and

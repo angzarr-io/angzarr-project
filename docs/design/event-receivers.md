@@ -64,19 +64,18 @@ coordinator's, the same for a policy and a reactor, local or remote
 - **Nothing owed.** A stream whose events are all older owes the receiver
   nothing: a catch-up of it hands nothing.
 
-### 1.2 No list of waiting streams
+### 1.2 What a stop or a crash cut off
 
-Nothing lists the streams that a receiver still has to look at: not the write
-that records an event, not a stop, not a start. A stop or a crash loses the
-passing on of an event, never the event, which is in the store. The stream goes
-on at its next event, or when an operator has it caught up
-([readiness-admin.md](readiness-admin.md) §5; BUS-RUN-001, BUS-RUN-005). A
-receiver fed by a broker is brought what the broker still holds.
+Each event has a row in the outbox until every receiver in the program has handled it or has it as a dead letter
+([bus-interface.md](bus-interface.md) §2.4). So what a stop or a crash cut off is given again by itself, at the next start or with the stream's next event
+(BUS-RUN-005), of a deleted or an ended stream too (C-1548). No stream is searched for
+it (BUS-RUN-001). A receiver fed by a broker is brought what the broker still holds.
 
-The accepted cost: a stream that was deleted or has ended has no next event, so
-a receiver that a crash kept from hearing of it hears only when an operator asks
-(C-1548). Until then a projector's own table may show what was deleted, and
-nothing says so.
+What a receiver missed for another reason has no row: it was added later, or it is in another process with no broker between. That waits for the
+stream's next event, or for an operator who has it caught up
+([readiness-admin.md](readiness-admin.md) §5). The accepted cost: a stream that
+was deleted or has ended has no next event, so there only the operator helps. Until then a
+projector's own table may show what was deleted, and nothing says so.
 
 ## 2. One delivery path
 
@@ -86,7 +85,8 @@ a replay), in order:
 ```text
   1. suspended  a suspension covers the stream: nothing is handed, and a
                 replay is refused (BUS-STUCK-004). After the resume the
-                stream's next event, or an operator, goes on.
+                stream's next event, the program's next start, or an
+                operator, goes on.
   2. read       the receiver's position on the event's stream.
   3. handled    the event's sequence is below the position: already
                 handled, DROPPED (§4), and answered as handled.

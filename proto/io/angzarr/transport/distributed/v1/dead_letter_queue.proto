@@ -65,5 +65,5 @@ message ReplayedDeadLetter {
 message Handled {}
 
 // The handler is suspended there. Once it is resumed, the stream's next event,
-// or another replay, gives it what waits.
+// the program's next start, or another replay, gives it what waits.
 message Suspended {}

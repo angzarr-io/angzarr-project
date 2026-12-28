@@ -84,7 +84,7 @@ Feature: A refused command comes back to the handler that sent it
   Scenario Outline: A refusal that a crash kept from being answered is not told again once the event's stream is deleted
     Given <handler> answered a BuyInStarted event with a HoldFunds command, which wallet "p-1" refused with InsufficientFunds
     And the coordinator crashed before <handler>'s refusal callback had answered, and the buy-in was deleted
-    When the coordinator runs again, and an operator asks for <handler> to be caught up
+    When the coordinator runs again
     Then <handler> is handed the delete of the buy-in, and neither the BuyInStarted event nor the refusal
     And HoldFunds is not sent again
 
@@ -162,9 +162,9 @@ Feature: A refused command comes back to the handler that sent it
     And wallet "p-1" holds nothing for it, the buy-in holds one RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
 
     Examples:
-      | before                                                                                                    | again                                                               |
-      | the coordinator crashed before the BuyInStarted event was saved as handled                                | the coordinator starts again, and the buy-in records another event  |
-      | the BuyInStarted event left a dead letter, since another message that answers it could not be delivered   | that message can be delivered, and the dead letter is put back      |
+      | before                                                                                                  | again                                                          |
+      | the coordinator crashed before the BuyInStarted event was saved as handled                              | the coordinator starts again                                   |
+      | the BuyInStarted event left a dead letter, since another message that answers it could not be delivered | that message can be delivered, and the dead letter is put back |
 
   @policy_refusal
   @C-2299
@@ -173,7 +173,7 @@ Feature: A refused command comes back to the handler that sent it
     Given a policy "BuyInToWallet" that answers BuyInStarted with a HoldFunds command, which wallet "p-1" refused with InsufficientFunds
     And <before>, and the coordinator crashed before the BuyInStarted event was saved as handled
     And wallet "p-1" has since recorded a deposit that covers the hold
-    When the coordinator starts again, and the buy-in records another event
+    When the coordinator starts again
     Then HoldFunds is sent again under the same id, and wallet "p-1" records the hold once
     And the buy-in holds no RecordHoldDecline, and the position of "BuyInToWallet" is past the BuyInStarted event
 

@@ -73,18 +73,18 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
   Rule: When its platform stops it, the bus works for the time given, and then cuts off what still runs
 
     A stop must end on time, however many streams are left. Work cut off is an
-    interruption, not a failure: it leaves no dead letter, and is done again
-    when its stream next has an event, or an operator asks: BUS-RUN-005.
+    interruption, not a failure: it leaves no dead letter, and is
+    done again at the next start: BUS-RUN-005.
 
   @C-1504
-  Scenario Outline: A stop ends on time, and what it cut off is done at the stream's next event
+  Scenario Outline: A stop ends on time, and what it cut off is done at the next start
     Given a runtime whose projector "OrderSummary", fed over <event bus>, is handling an event of order "order-1", the next event of that order waiting and each taking a second, and an event of order "order-2", which it does not finish though its deadline is an hour away, and has events of fifty thousand others still waiting
     When its platform asks it to stop <time>
     Then "OrderSummary" <finished>, and what still runs at the end of that time is cut off
     And the stop ends within that time or, asked at once, within seconds
     And no dead letter is written and no alert is raised
-    When the runtime starts again, and orders "order-1" and "order-2" each record one event more
-    Then "OrderSummary" is handed what it had not handled of these two orders, the new events last, each order's in sequence
+    When the runtime starts again, and none of the orders records anything more
+    Then "OrderSummary" is handed what it had not handled of every order, each order's in sequence
     And it is not handed again an event it had handled
 
     Examples:
@@ -93,43 +93,111 @@ Feature: Runtime health - restart for what a restart mends, drain for what it do
       | the in-process bus | at once            | has handled none of these events           |
 
   @BUS-RUN-005
-  Rule: What a stop or a crash cuts off is still in the store, and waits for its stream's next event, or for an operator
+  Rule: What a stop or a crash cuts off is given again by itself, at the program's next start or with its stream's next event
 
-    A crash loses the passing on of an event, never the event: the handler's
-    place in the stream says what it still has to handle. No list of waiting
-    streams is kept. A deleted or an ended stream has no next event, so only an
-    operator who asks has its handlers told.
+    With each event a note is saved that somebody in the program may still have
+    to hear of it: a handler beside the store, or what sends events to a broker
+    (STORE-KEEP-002). The note goes once each of them has handled the event, or
+    has it as a dead letter. So a delete and an end are told too, though no event
+    follows them. A handler in another process is not among them: its broker
+    keeps the event, and without one it waits as BUS-RUN-001 says. A store that
+    is opened after the start is looked at as it opens (proposed).
+    An event whose handler ends the whole program is given again as well, and the
+    program goes down at every start until a corrected release runs: C-1715. Logic that may
+    do this belongs in a process of its own: C-2469.
 
   @runtime_health
   @C-1541
-  Scenario Outline: After a crash between an event and its listener, the stream's next event brings both
+  Scenario Outline: After a crash between an event and its listener, the next start brings the event, with no further one
     Given a runtime whose event bus is <event bus>, and <listener>
     And the runtime crashed at the very moment that order "order-1" had recorded OrderPlaced, before it did anything more
-    When the runtime starts again, and order "order-1" records OrderConfirmed
-    Then <outcome> OrderPlaced and then OrderConfirmed, each once
+    When the runtime starts again, and order "order-1" records nothing more
+    Then <outcome> OrderPlaced, once
 
     Examples:
-      | event bus          | listener                                                          | outcome                  |
-      | the in-process bus | a projector "OrderSummary" of aggregate "order", beside the store | "OrderSummary" is handed |
+      | event bus          | listener                                                                                | outcome                                                    |
+      | the in-process bus | a projector "OrderSummary" of aggregate "order", beside the store                       | "OrderSummary" is handed                                   |
+      | the in-process bus | a policy "OrderToInventory" of aggregate "order", beside the store                      | "OrderToInventory" is handed                               |
+      | the in-process bus | a reactor "ShipmentBooker" of aggregate "order", beside the store, which has not booked | "ShipmentBooker" is asked for its verdict, and then handed |
 
     @parked
     Examples:
-      | event bus          | listener                                                            | outcome                  |
-      | the in-process bus | a projector "OrderArchive" of aggregate "order", in another process | "OrderArchive" is handed |
-      | NATS               | that bus, a broker, is itself the listener                          | that broker is sent      |
-      | RabbitMQ           | that bus, a broker, is itself the listener                          | that broker is sent      |
+      | event bus | listener                                   | outcome             |
+      | NATS      | that bus, a broker, is itself the listener | that broker is sent |
+      | RabbitMQ  | that bus, a broker, is itself the listener | that broker is sent |
 
   @runtime_health
   @C-1548
-  Scenario Outline: When a stream was <over> just before a crash, only an operator's asking tells its handlers
+  Scenario Outline: When a stream was <over> just before a crash, its handlers are told at the next start
     Given a projector "OrderSummary" of aggregate "order", which has handled every other event of order "order-1"
     And order "order-1" was <over>, and the runtime crashed before telling "OrderSummary"
-    When the runtime starts again
-    Then "OrderSummary" is handed nothing
-    When an operator asks for "OrderSummary" to be caught up on <what>
+    When the runtime starts again, and no operator asks for anything
     Then "OrderSummary" is told, once, that order "order-1" was <over>
 
     Examples:
-      | over    | what             |
-      | deleted | order "order-1"  |
-      | ended   | every stream     |
+      | over    |
+      | deleted |
+      | ended   |
+
+  @runtime_health @handler_failure
+  @C-2468
+  Scenario Outline: What waits behind a failed event is given at the next start, the failed one first
+    # A quiet order that a corrected release can handle goes on without an operator.
+    Given <handler> of aggregate "order" failed for good on the event at sequence 5 of order "order-1", and the events at sequences 6 and 7 wait behind it
+    When the runtime starts again, <handler> <can or cannot>, and the order records nothing more
+    Then <handler> is handed <events>, in that order, each once
+    And the dead letter of the event at sequence 5 <dead letter>
+
+    Examples:
+      | handler                       | can or cannot               | events                             | dead letter                                     |
+      | the projector "OrderSummary"  | being able to handle it now | the events at sequences 5, 6 and 7 | has left the DLQ                                |
+      | the policy "OrderToInventory" | being able to handle it now | the events at sequences 5, 6 and 7 | has left the DLQ                                |
+      | the reactor "ShipmentBooker"  | being able to handle it now | the events at sequences 5, 6 and 7 | has left the DLQ                                |
+      | the projector "OrderSummary"  | still not able to handle it | the event at sequence 5 alone      | counts one failure more, and an alert is raised |
+
+  @runtime_health @handler_failure
+  @parked
+  @C-2469
+  Scenario Outline: Logic that ends its process takes nothing else down, if that process is its own
+    Given a projector "OrderSummary" of aggregate "order", set to three tries, running <logic runs>, whose logic ends that process at the OrderPlaced event of order "order-1"
+    When order "order-1" and order "order-2" each record OrderPlaced
+    Then "OrderSummary" is handed the event of order "order-1" three times in all, and then one dead letter holds it, and an alert is raised
+    And "OrderSummary" projects the event of order "order-2", and the commands and the other handlers of the application go on
+    When the application is started again, and order "order-1" records nothing more
+    Then "OrderSummary" is handed nothing of order "order-1"
+
+    Examples:
+      | logic runs                                        |
+      | in a child process                                |
+      | in a process of its own that the platform started |
+
+  @BUS-RUN-006
+  Rule: However many streams wait at a start, the program takes calls, and a new event waits behind no more than 256 of them
+
+    What waits is taken up in portions, and the next portion comes once each
+    stream of the last has had its turn, however that ended. So whatever is away
+    holds up only its own. Between streams there is no order. The cost:
+    until all have had their turn, the last of them wait.
+
+  @runtime_health
+  @C-2470
+  Scenario Outline: A start with <waiting> orders waiting takes a command at once, and hands on its event soon
+    Given a runtime whose event bus is <event bus>, and a projector "OrderSummary" of aggregate "order" that handles one event at a time
+    And a crash left an event for it in each of <waiting> orders
+    When the runtime starts again, and a client places a further order while they wait
+    Then the client is answered before "OrderSummary" has handled them all
+    And "OrderSummary" is handed the event of the further order after at most 256 of those that waited
+    And in the end it has handled the event of each of the <waiting> orders once
+
+    Examples:
+      | event bus          | waiting |
+      | the in-process bus | 10,000  |
+
+  @runtime_health
+  @C-2471
+  Scenario: What is away at a start holds up only what needs it
+    Given a policy "OrderToInventory" and a projector "OrderSummary", both of aggregate "order", and a crash that left an event for both in each of 1,000 orders
+    And "inventory", to which "OrderToInventory" sends a command for each, cannot be reached
+    When the runtime starts again
+    Then "OrderSummary" is handed the event of every one of these orders
+    And "OrderToInventory" goes on by itself with all of them once "inventory" can be reached

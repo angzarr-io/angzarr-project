@@ -252,7 +252,7 @@ Feature: A reactor asks before it acts
   Scenario Outline: A reactor in a single program is given an event again after a crash without waiting
     Given "ShipmentBooker" runs in one program with its aggregate, its events carried by <event bus>
     And the program crashed while "ShipmentBooker" was at work on the order's "OrderPlaced"
-    When the program has started again, and the order records its next event
+    When the program has started again
     Then "ShipmentBooker" is asked for its verdict on "OrderPlaced" at once
 
     Examples:

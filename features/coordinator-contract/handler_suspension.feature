@@ -76,10 +76,11 @@ Feature: Handler suspension - what holds a handler back until an operator resume
       | suspends "OrderSummary" at aggregate "payment"              | FAILED_PRECONDITION | ANGZARR_REASON_SUSPENSION_SCOPE_UNREAD |
 
   @MANAGE-RESUME-001
-  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on a stream, in order, when that stream next has an event or an operator asks for it
+  Rule: A handler that angzarr suspended goes on only when an operator resumes it; it then takes up what it missed on a stream, in order, when that stream next has an event, the program next starts, or an operator asks for it
 
-    angzarr cannot know whether the cause is gone. A resume searches for
-    nothing, as a start does (BUS-RUN-001). When it suspends a handler:
+    angzarr cannot know whether the cause is gone. The resume itself hands over
+    nothing. While the handler is suspended, what it has yet to handle stays noted
+    (BUS-RUN-005), so each start meets it, and the first one after the resume gives it. When it suspends a handler:
     BUS-STUCK-006.
 
   @handler_suspension
@@ -130,11 +131,26 @@ Feature: Handler suspension - what holds a handler back until an operator resume
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
 
+  @handler_suspension
+  @C-2475
+  Scenario Outline: What waited during a suspension comes at the first start after the resume
+    Given <handler> of aggregate "order", which angzarr suspended after it had failed on the OrderPlaced event of order "order-1", OrderConfirmed being recorded after it
+    And order "order-2" recorded OrderPlaced while it was suspended, and a corrected release of <handler> runs
+    When an operator resumes <handler>, and the application is then started again, no order recording anything more
+    Then <handler> is handed OrderPlaced and then OrderConfirmed of order "order-1", and OrderPlaced of order "order-2", each once
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
+      | the reactor "ShipmentBooker"  |
+
   @BUS-STUCK-004
-  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event; a caller waiting for it is told at once
+  Rule: A person can suspend a handler on one stream, or on all streams of one kind of aggregate; it is given nothing from there until it is resumed, even after a restart, and then everything that waited comes, in order, at each stream's next event or the program's next start; a caller waiting for it is told at once
 
     Only an operator may stop more than one stream, and stopping must lose nothing.
-    That a caller is told is shown by C-1458.
+    That a caller is told is shown by C-1458, and what a start brings after a
+    resume by C-2475.
 
   @handler_suspension
   @parked

@@ -147,7 +147,8 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     exception that nobody caught is a crash. A call that hangs in the
     application's own process cannot be ended, and keeps its thread: C-1538. A failure that nothing explains
     is a permanent failure. If the logic ends the whole process, no dead letter
-    can be saved, and the stream's next event brings the event again: C-1715.
+    can be saved, and the next start brings the event again: C-1715. A start
+    gives a failed event again too if later ones wait behind it: C-2468.
     A target stream that is over gives an answer, not a failure:
     BUS-ORDER-003. A broker is asked to bring the event again: BUS-FEED-003.
 
@@ -210,12 +211,12 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @handler_failure
   @C-1715
-  Scenario Outline: An event whose logic ends the whole process is met again whenever its stream is looked at, until a corrected release
+  Scenario Outline: An event whose logic ends the whole program is given again at every start, until a corrected release
     Given a projector "OrderSummary" of aggregate "order", running <logic runs>, whose logic ends that process at the OrderPlaced event of order "order-1"
-    When order "order-1" records OrderPlaced, the application is started again, and the order records OrderConfirmed
-    Then "OrderSummary" is handed OrderPlaced each time, and no dead letter is written
-    When a corrected release is started, and the order records OrderShipped
-    Then "OrderSummary" projects OrderPlaced, OrderConfirmed and OrderShipped, in that order, each once
+    When order "order-1" records OrderPlaced, and the application is started again twice, the order recording nothing more
+    Then "OrderSummary" is handed OrderPlaced after the event and at each start, the application ends each time, and no dead letter is written
+    When a corrected release is started
+    Then "OrderSummary" projects OrderPlaced once, and the application goes on
 
     Examples:
       | logic runs                       |
@@ -456,6 +457,35 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     And no dead letter is written, neither on angzarr's own DLQ nor by the broker
     When "inventory" can be reached
     Then the broker brings the event, "inventory" "inv-7" records the command once, and the broker is told that the event is done
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @handler_failure
+  @parked
+  @C-2466
+  Scenario Outline: What was recorded while the broker was away goes out by itself when it is back, if the program runs on
+    Given an application whose events go to <event bus>, a broker, which is away
+    And orders "order-1" and "order-2" recorded OrderPlaced, and order "order-1" then OrderConfirmed
+    When the broker is back, and no order records anything more
+    Then the broker is sent the three events, each order's in sequence
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @handler_failure
+  @parked
+  @C-2474
+  Scenario Outline: A client is answered though the broker is away
+    # What he sent is recorded, and the event goes out later.
+    Given an application whose events go to <event bus>, a broker, which is away
+    When a client sends a command that order "order-1" accepts, naming no handler to wait for
+    Then the client is told at once that it is accepted, with the event that it recorded
+    And that event is sent to the broker once that is back, also if the application was started again meanwhile
 
     Examples:
       | event bus |

@@ -131,7 +131,9 @@ streams (`EventQueryService.ListStreams`;
 [queries-and-subscriptions.md](queries-and-subscriptions.md) §1), and with the
 marks that deletes leave, which that listing leaves out. Its cost grows with the
 number of streams, never with their events. It never runs by itself: not at a
-start, a serve, a rejoin or a resume. A policy or a reactor with a start time is handed
+start, a serve, a rejoin or a resume. What a crash cut off needs none
+([bus-interface.md](bus-interface.md) §2.4); it is for a receiver that was added later, or was away with no broker between, and for whoever will
+not wait for a start after a resume. A policy or a reactor with a start time is handed
 nothing of a stream whose events are all older. Each
 stream is read from the receiver's position, from sequence 0 where it holds none
 (a policy or a reactor from its start time, where one is given), to the head read at the stream's
@@ -172,6 +174,6 @@ whichever of the two reached it first, and none is handed twice.
 
 **Cancelling.** A caller that cancels the call ends it after the event
 in hand: every event handed so far keeps its position, and the rest
-waits for the stream's next event or another catch-up.
+waits for the stream's next event or another catch-up, and what has a row in the outbox also for the next start.
 
 Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.

@@ -163,8 +163,8 @@ order is the same for all of them, and is written once, not in each driver:
 payload's place means that the limit is set too low. It is not sent, and an alert
 says so. That event and the later ones of its stream wait. The limit is what the platform
 gave at the start, so a larger one takes a new start. After that they go
-out, in order, with their stream's next event, or at an operator's request, as
-whatever a stop left unsent ([bus-interface.md](bus-interface.md) §8).
+out by themselves, in order, as
+whatever a stop left unsent ([bus-interface.md](bus-interface.md) §2.4).
 
 An event is sent only after it was saved, and the store always has its whole
 payload. So a reference names something that is there, unless its stream was

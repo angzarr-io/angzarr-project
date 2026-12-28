@@ -65,14 +65,14 @@ The coordinator publishes a write's events to the bus AFTER the write
 commits. Its publisher is a handler of the store's streams: it keeps a
 position per stream, the last event it has sent, and publishes each stream
 in order ([bus-interface.md](bus-interface.md) §8). It reads the store's
-streams, never a list of changes kept beside them.
+streams; the outbox beside them says only which have something to send.
 
 - **While the broker is away** the commits stand, and the publisher waits and
   goes on in order when it is back ([bus-interface.md](bus-interface.md) §8 and
   §15.6).
-- **What a crash leaves.** Events committed and not yet published are
-  published with their stream's next event, or reach a handler at a catch-up
-  an operator asks for ([bus-interface.md](bus-interface.md) §8).
+- **What a crash leaves.** Events committed and not yet published have a row in the
+  outbox. They are published at the next start of any copy, or with their stream's
+  next event ([bus-interface.md](bus-interface.md) §2.4 and §8).
 - **No gap sweep.** Nothing reads the store on a timer for what was not
   published ([bus-interface.md](bus-interface.md) §15.6).
 
@@ -90,13 +90,17 @@ over existing history, reads it from sequence 0, or a policy or a reactor from t
 host gives it ([event-receivers.md](event-receivers.md) §1 and §1.1). This is the
 one catch-up, the same in every configuration, embedded and distributed.
 
-- **A start looks for nothing** (BUS-RUN-001), so it costs the same whatever the
-  store holds.
-- **What a crash leaves** is behind, with no dead letter. It is handled when an
+- **A start searches no stream** (BUS-RUN-001), so it costs the same however much
+  history the store holds. It reads the outbox's rows, one for each event that somebody has still to hear of
+  ([bus-interface.md](bus-interface.md) §2.4).
+- **What a crash leaves** is behind, with no dead letter. It is handled at the next
+  start, or when an event of its stream arrives (BUS-RUN-005), a purge and an end too.
+- **What a receiver missed otherwise**, such as all that was recorded before it was added, is handled when an
   event of its stream arrives. On a stream never written again, a purged or an
   ended one always, it waits for an operator: the coordinator that keeps the
   receiver's positions catches them up on request
-  ([readiness-admin.md](readiness-admin.md) §5).
+  ([readiness-admin.md](readiness-admin.md) §5). A receiver in another process that no broker
+  feeds waits so for what was committed while it was not connected.
 - **Without gap or duplicate.** The arriving event waits while the
   stream's events below it are read and handed; anything below the
   stream's position is dropped. Positions are per (handler, stream), so

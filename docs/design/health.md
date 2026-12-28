@@ -104,8 +104,8 @@ missing does not stop the start, and neither does a store whose server is away
 or whose disk is full: the runtime starts, is ready, and keeps trying. The
 accepted cost: a wrong address looks like a slow server. A store that proves
 unfit when it comes back stops the runtime (STORE-OPEN-002). Readiness waits on
-no catch-up and no resume: a start lists no stream and goes on with none
-(BUS-RUN-001), so its cost does not grow with the store.
+no catch-up and no resume: a start lists no stream (BUS-RUN-001), and takes calls
+while what a crash cut off is given again (BUS-RUN-006), so its cost does not grow with the store.
 
 **The deployer's rules.**
 
@@ -133,15 +133,14 @@ its deployer a startup probe ("If a startup probe is configured, Kubernetes does
 not execute liveness or readiness probes until the startup probe succeeds"): a
 gRPC `startupProbe` on `angzarr-liveness`, its `failureThreshold` times
 `periodSeconds` above the longest work before the bind, so liveness is judged
-only once the runtime serves. A start lists no stream: a component catches a
-stream up when an event of it arrives (decision 14.166). That is no runtime
+only once the runtime serves. A start lists no stream. What a crash cut off is given again beside
+the calls that come in ([bus-interface.md](bus-interface.md) §2.4). That is no runtime
 condition, and not what a startup probe waits for.
 
 **Shutdown.** Readiness goes NOT_SERVING first (`RUNTIME_CONDITION_STOPPING`),
 and `""` with it, before the runtime refuses a call, so gRPC clients and proxies
 that watch health stop routing to it; then what is in flight and queued finishes
-within the time the host gives. Nothing is saved of what is left: it waits for its
-stream's next event, or for an operator to ask (bus-interface.md §2.1). Liveness stays SERVING through the drain
+within the time the host gives. What is left is given at the next start (bus-interface.md §2.1). Liveness stays SERVING through the drain
 (a supervisor ignores it during a stop it started, §8) and goes NOT_SERVING as
 the server stops. Kubernetes already counts a terminating pod's endpoints not
 ready ("Terminating endpoints always have their `ready` status as `false`", [Pod

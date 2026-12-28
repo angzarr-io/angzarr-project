@@ -47,7 +47,7 @@ never per event; how a store does that is the store's. An ended stream is
 listed, its last event its end; a deleted one is not. The listing is what a coordinator compares with its
 receiver's positions to answer which streams are behind
 ([readiness-admin.md](readiness-admin.md) §5), only when asked: no
-receiver lists streams at its start (decision 14.166).
+receiver lists streams at its start (BUS-RUN-001).
 
 ## 2. Selecting events: Query
 
