@@ -426,7 +426,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | the policy "OrderToInventory" | RabbitMQ  | the bus delivers the same event a second time |
 
   @BUS-RUN-001
-  Rule: When a handler starts or connects, no stream is searched: only what a stop or a crash cut off is given again, and what else it missed or failed on waits for its stream's next event, or for an operator
+  Rule: When a handler starts or connects, no stream is searched: only what a stop or a crash cut off, or what waits behind a failed event, is given again, and what else it missed waits for its stream's next event, or for an operator
 
     A search would load everything at the moment everything restarts. What a
     broker still holds is already on its way, and is delivered: C-1532. What a

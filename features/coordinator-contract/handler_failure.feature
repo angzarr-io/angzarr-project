@@ -136,7 +136,7 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | in another process | the in-process bus |
 
   @BUS-STUCK-002
-  Rule: A permanent failure puts the event on the DLQ at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such dead letters put back by age, but the stream's next event, or an operator, has the failed event given first
+  Rule: A permanent failure puts the event on the DLQ at once, and a failure that can pass, a crash or a hang included, after a few tries, but a hang in the application's own process at once; nothing then tries it again by itself, unless its platform has such dead letters put back by age, but the stream's next event, a start of the program if later events wait behind it, or an operator, has the failed event given first
 
     Repeating a permanent failure repeats its
     harm, for nothing. Waiting longer would need saved work and a schedule;
