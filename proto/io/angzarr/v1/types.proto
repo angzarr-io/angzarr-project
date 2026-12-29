@@ -559,6 +559,9 @@ message DeadLetterFailure {
     // 14.107).
     google.protobuf.Any transport = 3;
   }
+  // [proposed] The other targets that were over, where one answer had messages to
+  // several such streams: each its own reason, naming its stream.
+  repeated Diagnostic others_over = 4;
 }
 
 // One refusal of a command an event handler sent, and what caused it: the

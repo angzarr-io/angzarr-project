@@ -21,7 +21,7 @@ service DeadLetterQueueService {
   // Puts them back on the bus, in order within a stream, and tells of each as
   // it ends.
   rpc ReplayDeadLetters(ReplayDeadLettersRequest) returns (stream ReplayedDeadLetter);
-  // [proposed] Throws one out: the entry and its alert are gone, and nothing
+  // Throws one out: the entry and its alert are gone, and nothing
   // else changes. The event stays in its stream, and what waits behind it goes
   // on waiting. docs/design/dead-letters.md §5.
   rpc DiscardDeadLetter(DiscardDeadLetterRequest) returns (DiscardDeadLetterResponse);

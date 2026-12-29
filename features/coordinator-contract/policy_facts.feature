@@ -117,6 +117,15 @@ Feature: When an event counts as handled, for the messages a policy answers
       | the reactor "ShipmentBooker"  | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_PURGED |
 
   @handler_failure
+  @C-2521
+  Scenario: Several messages of one answer to streams that are over leave one dead letter, which names each stream
+    # Proposed.
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which was ended, and one for "inventory" "inv-9", which was deleted
+    When order "order-1" records OrderPlaced
+    Then one dead letter of "OrderToInventory" holds the OrderPlaced event
+    And it says that "inv-7" was ended and that "inv-9" was deleted, and holds neither command
+
+  @handler_failure
   @C-2504
   Scenario Outline: A dead letter that a stream which is over left ends the same way when it is put back, unless the logic has changed
     # Proposed.
