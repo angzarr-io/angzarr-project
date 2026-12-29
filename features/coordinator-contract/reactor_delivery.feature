@@ -183,7 +183,6 @@ Feature: A reactor asks before it acts
       | RabbitMQ  | was given up at its limit | the other copy |
 
   @reactor_delivery
-  @parked
   @C-2438
   Scenario Outline: A dead letter of an act that gave no answer is tried once the act can no longer be going on
     Given "ShipmentBooker", fed over <event bus>, a broker, got no answer from its last try to book for the order's "OrderPlaced", and the event left a dead letter at once
