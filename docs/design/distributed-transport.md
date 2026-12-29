@@ -100,8 +100,14 @@ bus or of a store, writes for itself, in protobuf.
 - **The format's name goes with the bytes**, over gRPC, over the bus and into the
   store: an `io.angzarr.v1.Serialization` beside each business message
   ([identity-and-streams.md](identity-and-streams.md) §1). What names none is
-  protobuf. Each bus message has the same name in a header too, so that it can be seen
-  without reading the body.
+  protobuf. Each message of the event bus has the same name in a header too, `angzarr-format` `[proposed]`,
+  the same on every broker, so that it can be seen without reading the body. angzarr
+  always writes it, `protobuf` too; a message without it, or with an empty one, is protobuf.
+  - **If the header and the event disagree**, the message is damaged: nobody is handed it, and
+    the broker is asked for it again (C-1483, C-2503).
+  - **An event sent without its content** names the format that the content has where
+    it is kept `[proposed]`. A receiver reads that next, and with no name it would be told protobuf.
+  - **A deleted stream's last event** is angzarr's own message, so it is `protobuf`.
 - **Logic that does not have the format** of an event is like something that is
   away (BUS-AWAY-001) `[proposed]`. Its component library answers
   `ANGZARR_REASON_FORMAT_UNSUPPORTED` ([reason-keys.md](reason-keys.md) §10.94).
