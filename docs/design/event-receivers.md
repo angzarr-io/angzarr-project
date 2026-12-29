@@ -199,6 +199,10 @@ written, so the position stays at the event (§5).
 **A message whose destination is away** has the event wait, with no dead letter
 ([bus-interface.md](bus-interface.md) §2.2).
 
+**A message to a stream that is over** has the event dead-lettered at once, and the
+position passes it in the same write: the receiver goes on with the stream's next
+event (BUS-ORDER-003).
+
 **A message its destination failed on** is sent again a few times, the
 receiver asked nothing meanwhile. Then the event is dead-lettered, its reason what
 the destination answered, and is handed again

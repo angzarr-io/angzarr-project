@@ -507,10 +507,10 @@ ReplayDeadLetters naming nothing to put back (`field` "which"). INVALID_ARGUMENT
 An
 input, but a delete, to a stream (`stream`) that was ended
 ([identity-and-streams.md](identity-and-streams.md) §9; decision 14.177), checked per stream when it is loaded,
-before business code. FAILED_PRECONDITION. A client is answered it; an event
-handler's command so answered raises an alert that names it and the stream, and an
-event handler's fact is logged, a compensation alerted too; none is sent again nor dead-lettered: a ruled
-exception ([command-handling.md](command-handling.md) §3).
+before business code. FAILED_PRECONDITION. A client is answered it. An event
+handler's message so answered, a command or a fact, is not sent again: the event that led
+to it is dead-lettered with this reason and alerted, and the handler goes on
+([command-handling.md](command-handling.md) §3).
 
 ### 10.31 `ANGZARR_REASON_UNDECLARED_EVENT`
 
@@ -926,9 +926,8 @@ event the terminal `StreamDeleted`, from the delete's write on
 ([bus-interface.md](bus-interface.md) §7; decision 14.174). Checked at
 load, before business code and before the expected sequence, which plays
 no part. FAILED_PRECONDITION. Not ANGZARR_REASON_EXPECTED_SEQUENCE_MISMATCH
-(§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; an event
-handler's command so answered raises an alert, and an event
-handler's fact is logged, a compensation alerted too, as for
+(§10.24), because the client learns the true reason at once, and does not retry as ABORTED would invite it to. A client is answered it; for an event
+handler's message the event that led to it is dead-lettered with it, as for
 ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 §3).
 

@@ -530,8 +530,10 @@ enum DeliveryOutcome {
 
 // region dead_letter
 // A dead letter: an event that a handler failed on, on the dead letter queue
-// (DLQ) until it is handled. It then leaves by itself. A command, a fact or a
-// delete that a handler sent is never one: it is sent
+// (DLQ) until it is handled. It then leaves by itself. The handler's later
+// events of that stream wait behind it, unless what failed is a message to a
+// stream that is ended or deleted: the reason then names that stream.
+// A command, a fact or a delete that a handler sent is never one: it is sent
 // directly, so when it fails, the event that led to it is what failed, and the
 // handler sends it again. A client's command or fact is never on the DLQ.
 // docs/design/dead-letters.md.

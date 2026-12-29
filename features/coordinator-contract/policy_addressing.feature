@@ -220,6 +220,21 @@ Feature: What a handler sends, and what angzarr adds to it
     And once "billing" can be reached, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
 
   @purge_meta_event
+  @C-2507
+  Scenario Outline: A handler's delete goes though another message of its answer is for a stream that is over
+    # Proposed.
+    Given the application is a delete build
+    And <handler>, which declares that it sends deletes, answers a customer's "ContractExpired" with a delete of order "order-1" and a CloseAccount command for "billing" "acc-1", which was ended
+    When customer "cust-1" records "ContractExpired"
+    Then order "order-1" is deleted
+    And one dead letter holds the "ContractExpired" event, with reason ANGZARR_REASON_STREAM_ENDED naming "billing" "acc-1"
+
+    Examples:
+      | handler                      |
+      | the policy "CustomerClosure" |
+      | the reactor "CustomerCloser" |
+
+  @purge_meta_event
   @C-2292
   Scenario: A refused command beside a delete comes back to the handler before the delete goes
     Given the application is a delete build
@@ -247,7 +262,8 @@ Feature: What a handler sends, and what angzarr adds to it
     And the business code of "CustomerClosure" is not called about the delete
 
     Examples:
-      | state                                          | outcome                                                                              |
-      | there is no such order                         | the event counts as handled, and nothing is dead-lettered |
-      | the order was deleted before                   | the event counts as handled, and nothing is dead-lettered |
+      | state                                          | outcome                                                                                               |
+      | there is no such order                         | the event counts as handled, and nothing is dead-lettered                                             |
+      | the order was deleted before                   | the event counts as handled, and nothing is dead-lettered                                             |
+      | the order was ended                            | the order is deleted, the event counts as handled, and nothing is dead-lettered                       |
       | the process that holds the order cannot delete | one dead letter holds the "ContractExpired" event, an alert is raised, and the order keeps its events |

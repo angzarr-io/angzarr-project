@@ -1,6 +1,8 @@
 Feature: The dead letter queue - what a handler failed on, until it is handled
   A dead letter is an event that a handler failed on, or whose messages could
-  not all be taken, a delete among them. The dead letter queue (DLQ) belongs to the
+  not all be taken, a delete among them. Mostly it holds up what follows it in its
+  stream; one left by a message to a stream that is over does not
+  (BUS-ORDER-003). The dead letter queue (DLQ) belongs to the
   bus: angzarr's own lists it and puts dead letters back, and a broker's is
   managed by the broker's tools. A client's command or fact is never on it
   (AGG-FAIL-001). See docs/design/dead-letters.md.

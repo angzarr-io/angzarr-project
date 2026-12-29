@@ -8,7 +8,7 @@ Where the bus keeps what an event handler failed on, until it is handled. A **de
 - an **event** that a projector, a policy or a reactor failed on: at once for a permanent failure, after a few tries for one that may pass. A failure of the handler's refusal callback, or of the target of a command or fact that it sent, is a failure of the event. While a target is away, nothing has failed: the event waits;
 - a **delete** that a handler sent and that could not be done.
 
-A command or a fact is never a dead letter. A client's is answered, and the client tries again; a handler sends its own again when it is given the event again. A command to a stream that is over (ended or deleted) raises an alert, a fact to one is logged, and the handler goes on.
+A command or a fact is never a dead letter. A client's is answered, and the client tries again; a handler sends its own again when it is given the event again. A command or a fact that a handler sends to a stream that is over (ended or deleted) puts the event that led to it on the queue at once.
 
 ## What a dead letter holds
 
@@ -18,6 +18,8 @@ A command or a fact is never a dead letter. A client's is answered, and the clie
 The same event failing again counts on the same dead letter, which keeps the first cause and the latest, and alerts again. Which reason each failure records: `docs/design/dead-letters.md`.
 
 ## What follows
+
+A message to a stream that is over holds nothing up: the handler goes on with the stream's next event, and only an operator has the dead letter's event given again. For every other cause:
 
 The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless the platform has such dead letters put back by age, or a broker carries the events: it is asked to bring the event again. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, and the later events come right after it. If later events wait behind the failed one, the program's next start brings them all too, the failed one first.
 

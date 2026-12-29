@@ -162,12 +162,12 @@ caused it stays unhandled meanwhile ([policies.md](policies.md) §5).
   An answer, final    applied or duplicate; refused (policies.md §3).
   The stream is over  FAILED_PRECONDITION ANGZARR_REASON_STREAM_PURGED,
                       checked before any expected sequence, or
-                      ANGZARR_REASON_STREAM_ENDED: a fact is logged,
-                      a compensation raises an alert too (policies.md
-                      §4), and a command raises an alert that names it
-                      and the stream. None is sent again nor
-                      dead-lettered: the answer is final, the event
-                      counts as handled, and the sender goes on.
+                      ANGZARR_REASON_STREAM_ENDED: not sent again. A
+                      command, a fact or a compensation, the event that
+                      led to it is dead-lettered at once with that
+                      reason, an alert is raised, and the sender goes on
+                      with the stream's next event (BUS-ORDER-003;
+                      dead-letters.md §1).
   The sender's bug    malformed, of a type no handler takes, not
                       decodable, or any other status of the caller's
                       class: never sent again (below).

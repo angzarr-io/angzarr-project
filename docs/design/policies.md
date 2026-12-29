@@ -95,11 +95,11 @@ and a re-run across the change is answered DUPLICATE.
     whose destination is away, its logic not given it, has the event wait
     until it is back (BUS-AWAY-001); one
     that meets a bug of its destination has it dead-lettered at once
-    (BUS-STUCK-002). One to a stream that is over does neither: for a
-    command answered ANGZARR_REASON_STREAM_ENDED or
-    ANGZARR_REASON_STREAM_PURGED an alert names the command and the stream,
-    a fact so answered is logged (a compensation raises an alert too, §4),
-    and either way the event counts as handled and the policy moves on. One
+    (BUS-STUCK-002). One to a stream that is over, answered
+    ANGZARR_REASON_STREAM_ENDED or ANGZARR_REASON_STREAM_PURGED, has it
+    dead-lettered at once too, a command as a fact, but holds nothing up: the
+    policy moves on to the stream's next event (BUS-ORDER-003). It is not
+    told: that is no refusal. One
     rejected as
     malformed, as one no handler takes, or as one its destination cannot
     decode is the policy's bug (§4).
@@ -210,8 +210,10 @@ event; it decides nothing.
     any older event of the stream still may be (HANDLER-DELETE-001; C-2449). A
     delete in the very moment of the call can slip through too.
   - If the trigger is the delete or the end of its stream, or the stream was
-    deleted or ended meanwhile, it records no fact: that is logged and
-    alerted, and the event is handled.
+    ended meanwhile, it records no fact: the trigger is dead-lettered, as for
+    any message to a stream that is over (§2), and the policy moves on. If the
+    stream was deleted meanwhile, the event is gone and no dead letter can hold
+    it: that is logged and alerted (C-2298).
   - Only a refusal reaches HandleRefusal. Any
     other status is no business answer: the message is sent again under
     the same id, or it is the policy's own bug, as §2 says.
@@ -247,7 +249,8 @@ accepted or refused by its target; a refusal is answered in the same step
 (§4). Then one write moves the position, on condition that it is still the one
 the delivery read (event-receivers.md §4). If a target fails on its message at each of a
 few tries, the event is dead-lettered and the position stays: when the stream is next
-looked at, the event is handed again, whole. While a target is away, the event waits,
+looked at, the event is handed again, whole. If the target's stream is over, the event is
+dead-lettered at once, and the position passes it when the other messages are taken. While a target is away, the event waits,
 with no dead letter, and is handed again until the message is taken
 ([bus-interface.md](bus-interface.md) §2.2).
 

@@ -63,7 +63,8 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
   @BUS-STUCK-001
   Rule: When a handler fails on an event, it is given no later event of that stream until that one is handled, or the stream is deleted; its other streams go on, unless permanent failures or crashes have stopped too many
 
-    Order matters more than progress. How many streams are too many:
+    Order matters more than progress. Only what was sent to a stream that is
+    over stops nothing: BUS-ORDER-003. How many streams are too many:
     BUS-STUCK-006. The handler's place stays before the failed event, so whatever
     makes the bus look at the stream again, a new event, a dead letter put
     back, a catch-up, brings that event first. Nobody can have the handler pass over
@@ -149,7 +150,8 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     is a permanent failure. If the logic ends the whole process, no dead letter
     can be saved, and the next start brings the event again: C-1715. A start
     gives a failed event again too if later ones wait behind it: C-2468.
-    A target stream that is over gives an answer, not a failure:
+    A message to a stream that is over leaves a dead letter at once too, but
+    holds nothing up, and only an operator has its event given again:
     BUS-ORDER-003. A broker is asked to bring the event again: BUS-FEED-003.
 
   @handler_failure
@@ -611,7 +613,9 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
     repeat a wrong act without end. After an outage nobody is needed. The
     suspension is like an operator's (BUS-STUCK-004). It does not matter
     whether the handler or the target of its message failed. A stream counts until
-    its failed event is handled. One that was deleted does not count, not even
+    its failed event is handled. A dead letter that a target's stream being over
+    left stops no stream, and does not count (BUS-ORDER-003). A stream that was
+    deleted does not count, not even
     if the handler fails on the delete. After a resume only streams that stop
     the handler since then count.
 

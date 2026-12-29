@@ -39,7 +39,7 @@ implement it.
 | `ended_streams.feature` | Ended and deleted streams (rule AGG-OVER-001), and the call that deletes one (AGG-DELETE-001) |
 | `temporal_query.feature` | What a reader is given of a stream (rule PLATFORM-READ-001): all of it, a part, old events in their present form, and when the result may begin with a snapshot. C-0407 is retired |
 | `policy_addressing.feature` | What a handler sends and what angzarr adds (rule HANDLER-SEND-001), a wrong message or delete as the handler's error (HANDLER-SEND-002), a chain of reactions that is too long (HANDLER-SEND-003), and a delete that a handler sends (HANDLER-DELETE-002) |
-| `policy_facts.feature` | When an event counts as handled (rule BUS-ORDER-003). C-1496 is retired |
+| `policy_facts.feature` | When an event counts as handled, and what a message to a stream that is over leaves (rule BUS-ORDER-003). C-1496 is retired |
 | `policy_refusal.feature` | A refusal comes back to the handler that sent the command with the event that led to it (rule HANDLER-REFUSED-001), without its contents once its stream is deleted (C-2298, C-2448 to C-2450), and is not sent again once it was compensated, by another copy either (HANDLER-REFUSED-002; C-2381). C-1108 and C-1489 are retired: a handler states no expected sequence |
 | `scheduler.feature` | The scheduler (rules SCHED-SET-001 to -004, SCHED-CANCEL-001, -002 and -004, SCHED-FIRE-001 to -006, SCHED-CLOCK-001 and -002) |
 | `sync_modes.feature` | One RPC per mode (14.121): what the sender is told (rule AGG-DECIDE-001), and a caller that waits for handlers (BUS-CALL-001 and -002). C-0425 is retired |

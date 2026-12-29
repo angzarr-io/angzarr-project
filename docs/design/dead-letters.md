@@ -26,6 +26,14 @@ put its messages back, and angzarr adds nothing to it
 A dead letter takes no event out of its stream. What a failure stops is said by
 the position, which stays before the failed event.
 
+**A message to a stream that is over** (ended or deleted) is the one exception. The
+event is dead-lettered at once, with an alert and no further try, and the position
+passes it, once the other messages of the answer are taken: the handler goes on with
+the stream's next event (`@BUS-ORDER-003`). A dead letter holds up what follows for the
+sake of the order, and a stream that takes nothing any more has none to keep. It holds
+for a command, a fact and a compensation alike. A target that never existed is not
+over: its first message starts it, and its logic decides.
+
 Never on the DLQ:
 
 - a client's command or fact: the client is answered a status and tries again
@@ -33,10 +41,12 @@ Never on the DLQ:
 - a command, a fact or a delete that a handler sent. It is sent directly, so when it fails,
   the event that led to it is what failed, and the handler, given that event
   again, sends it again. What was recorded before is known by its id;
-- a message for a stream that is over (a command raises an alert that names it
-  and the stream, a fact is logged, a compensation alerted too), or an alarm for a target that takes none
-  (`@BUS-ORDER-003`, `@SCHED-FIRE-006`): the event counts as handled, so nothing
-  is left to try;
+- an alarm for a target that takes none (`@SCHED-FIRE-006`): an alert is raised, and the
+  event counts as handled;
+- a delete of a stream that is over: an ended one is deleted, and a deleted one is done
+  already (`@AGG-DELETE-001`, C-1713);
+- what a handler compensates with for an event whose stream was deleted meanwhile. The event
+  is gone, so an alert is all that is left (C-2298);
 - a decision. A stale command is answered to its sender, and is no failure.
 
 ## 2. What it holds
@@ -76,6 +86,9 @@ Why it failed is exactly one of two things, and never text (decision 14.37):
   reason that the target answered, or `ANGZARR_REASON_HANDLER_UNAVAILABLE` where
   it was given the message and gave no answer. One that is away leaves no dead
   letter (`@BUS-AWAY-001`).
+- A target whose stream is over records `ANGZARR_REASON_STREAM_ENDED` or
+  `ANGZARR_REASON_STREAM_PURGED`: which of the two it was, and with the arg `stream`
+  the target's stream.
 - An answer outside what the handler declares records the key of the check that it
   failed: `ANGZARR_REASON_UNDECLARED_OUTPUT`,
   `ANGZARR_REASON_POLICY_COMMAND_NO_ROOT`,
@@ -115,6 +128,11 @@ store, and its stream still waits: the stream's next event, or a start if later 
 behind it (C-2468), has the failed one
 given first. angzarr never skips an event for a handler.
 
+One that a message to a stream that is over left holds nothing up, and nothing but an
+operator has its event given again, neither the stream's next event nor a start
+(C-2505). It stays until it is put back and handled, or the stream of its event is
+deleted.
+
 ## 6. Listing
 
 `ListDeadLetters` lists the DLQ by pages, of one handler, of one stream, of both,
@@ -138,7 +156,8 @@ the stream's end, with no further event of the stream (C-1159, C-1900). That is 
 bus's ordinary work and no part of the call: the call answers for the dead letter's
 event as soon as that is handled, goes on with the next dead letter, and may end or be
 cancelled meanwhile. If one of the later events fails, it is a dead letter of its own,
-and the first still counts as handled (C-2310). What a stop or a crash cuts off is given
+and the first still counts as handled (C-2310). What the handler has handled already is not
+given to it again. What a stop or a crash cuts off is given
 at the next start, or with the stream's next event, as always (BUS-RUN-005).
 
 The call answers each dead letter as it ends:
@@ -150,6 +169,9 @@ The call answers each dead letter as it ends:
                    it is resumed, the next event or another replay gives it
                    the failed event
 ```
+
+One that a message to a stream that is over left ends the same way when it is put back,
+unless the logic has changed: a corrected release may send elsewhere, or nothing (C-2504).
 
 A dead letter whose handler no running component is, is not tried: it is answered
 failed_again with `ANGZARR_REASON_DEAD_LETTER_RECEIVER_UNKNOWN` (args `component`

@@ -18,7 +18,9 @@ Feature: A refused command comes back to the handler that sent it
     decides nothing. It is given the whole event that led to the command, so
     nothing need be copied into the command for its sake. Of an event whose
     stream was deleted it is told only that: a deleted stream's contents are
-    given to nobody. Its aggregate decides what follows, and who else must
+    given to nobody, and so on no dead letter either: what the handler
+    compensates with there raises an alert only. Its aggregate decides what
+    follows, and who else must
     know hears it from that aggregate's event.
 
   @policy_refusal
@@ -101,7 +103,7 @@ Feature: A refused command comes back to the handler that sent it
     Given <handler> answers the end of a buy-in with a HoldFunds command for wallet "p-1"
     When the buy-in is ended, and wallet "p-1" refuses HoldFunds with InsufficientFunds
     Then <handler>'s refusal callback is called with the HoldFunds command as it was sent, that refusal, and the end of the buy-in, which has no contents
-    And the ended buy-in records nothing of what it compensates with, which is logged and alerted
+    And the ended buy-in records nothing of what it compensates with: a dead letter of <handler> holds that end, with reason ANGZARR_REASON_STREAM_ENDED, and an alert is raised
 
     Examples:
       | handler                    |
