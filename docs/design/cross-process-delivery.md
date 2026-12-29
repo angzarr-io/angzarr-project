@@ -70,10 +70,10 @@ taken it. The publisher sends what has one, each stream lowest first, and keeps 
   and goes on when it is back ([bus-interface.md](bus-interface.md) §8 and
   §15.6).
 - **What a crash leaves.** Events committed and not yet published keep their entry in the
-  outbox. They are published at the next start of any copy, or with their stream's
+  outbox. They are published by another copy that runs, at the next start of any copy, or with their stream's
   next event ([bus-interface.md](bus-interface.md) §2.4 and §8).
-- **No gap sweep.** Nothing reads the store on a timer for what was not
-  published ([bus-interface.md](bus-interface.md) §15.6).
+- **No gap sweep.** Nothing searches the store's events for what was not
+  published; every 10 seconds `[proposed]` the publisher looks into the outbox for what no copy is getting on with ([bus-interface.md](bus-interface.md) §15.6).
 
 ## 4. Catch-up, on an arriving event
 

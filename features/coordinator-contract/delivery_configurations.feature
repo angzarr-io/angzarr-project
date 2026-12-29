@@ -117,6 +117,12 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     recorded from then on. The limit: a copy that had just read an event may
     still send it after another copy deleted its stream. Handlers pass over it, but
     the broker has had what was deleted.
+    What a copy leaves behind when it ends, as each does in a rolling release,
+    goes without a further event of the stream and without a start: every copy looks again
+    every ten seconds (proposed) for streams on which nothing has moved since its last
+    look, and sends what waits there. Two that look at the same time seldom
+    send the same, but no promise is made. Handlers beside the store need no such look:
+    what they had still to handle is given at the next start (BUS-RUN-005).
 
   # C-2472, that two copies send each event once, is retired: they may both send
   # it. Its id is never reused.
@@ -130,6 +136,37 @@ Feature: Delivery configurations - one bus feeds every event receiver, in proces
     When the second copy records the event at sequence 6, and the order records nothing more
     Then the broker is sent both events
     And "OrderSummary" handles each of them once, in sequence order
+
+    Examples:
+      | store    | event bus |
+      | Postgres | NATS      |
+      | Postgres | RabbitMQ  |
+
+  @delivery_configurations
+  @parked
+  @C-2490
+  Scenario Outline: What a copy leaves unsent when it ends is sent by another that runs, with no start and no further event
+    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker, and a projector "OrderSummary" in another program
+    And <the broker>
+    When the first copy records the event at sequence 5 of order "order-1", and ends before it could send it
+    And no order records anything more, and no copy is started
+    Then the second copy sends that event once the broker can be reached, and "OrderSummary" handles it once
+
+    Examples:
+      | store    | event bus | the broker                         |
+      | Postgres | NATS      | the broker can be reached          |
+      | Postgres | NATS      | the broker is away for ten minutes |
+      | Postgres | RabbitMQ  | the broker can be reached          |
+      | Postgres | RabbitMQ  | the broker is away for ten minutes |
+
+  @delivery_configurations
+  @parked
+  @C-2491
+  Scenario Outline: A stream that another copy is getting on with is left to it
+    Given two copies of an application over one store, <store>, whose events go to <event bus>, a broker that takes a second for each event
+    And 100 events of order "order-1" wait to be sent, and the first copy alone is sending them
+    When both run on until all are sent, and the order records nothing more
+    Then the broker was sent each of the 100 events once, all by the first copy
 
     Examples:
       | store    | event bus |

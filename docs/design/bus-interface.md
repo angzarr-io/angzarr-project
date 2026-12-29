@@ -409,8 +409,8 @@ so one write covers the position and the entries. That store belongs to one prog
 store are not supported: the one that records an event makes entries for its own hearers, and no start tells a handler of the other. A SQLite file has one copy at a time: a second would take up at its start what the first is
 at work on. Only one of them saves it (STORE-KEEP-003), but a reactor may act twice, since it records no start there.
 
-**It is read at two moments** (BUS-RUN-005): when the program starts, and with a save, that stream's. A sweep that is tried again after its pause (§2.2, §8) goes on from there. Nothing else reads it, no timer, and no copy watches another. The accepted cost: what a copy that is gone
-for good left on a quiet stream waits for the next start of any copy.
+**It is read at two moments** (BUS-RUN-005): when the program starts, and with a save, that stream's. A sweep that is tried again after its pause (§2.2, §8) goes on from there. For the handlers beside the store nothing else reads it, no timer, and no copy watches another. The accepted cost: what a copy that is gone
+for good had still to handle on a quiet stream waits for the next start of any copy. What goes to a broker is looked at again (§8).
 
 **A start** (BUS-RUN-006). The handlers start and calls are taken. For each hearer the streams on which it has entries are read, by key, 256 at a time, and
 taken up like any others: a stream and how far it goes, no events. No other hearer is told of them (C-2476).
@@ -903,7 +903,7 @@ keeps no position: the entries say more. A caller is answered once event and ent
 broker is away.
 
 - **An event that the broker does not take** stops none after it. Its entry stays, and it is sent again: by the running program after
-  its pause, else at the next start, or with the stream's next event. A handler that is brought 6 before 5 finds the gap,
+  its pause, else by the second look of any copy, or at the next start. A handler that is brought 6 before 5 finds the gap,
   reads 5 from the source, and drops 5 when it comes (C-2479). So the broker may hold a stream out of order; a handler never sees it so.
 - **While the broker is away** a sweep ends after a page of which the broker took nothing `[proposed]`. That saves work, and has nothing to do with the order.
 - **Several copies** send without a lock and without regard to each other. The copy that records an event sends it (C-2478). Two that sweep one stream at the same moment
@@ -911,6 +911,16 @@ broker is away.
 - **Sent again.** The send and the removal are two steps, and a copy that ends between them leaves the entry, so the event goes out again (C-2473).
   [NATS](https://docs.nats.io/learn/jetstream/publishing) drops a repeat within a window; RabbitMQ does not. Every handler
   skips it by its position, so nothing depends on that.
+- **The second look** (rulings 727 and 728). In a rolling release the new copy has read the outbox before the old one stops and leaves something, and a quiet stream has no
+  save that would sweep it. So every 10 seconds `[proposed]`, on the host's clock, the publisher lists the streams with entries for the broker (C-2490). For the broker's entries only.
+  - It takes a stream only if its lowest entry was there at the last look too. A stream that gets on has another lowest one, and is left alone (C-2491). So what was left goes at the
+    second look after it at the latest, but for the time that the sending takes.
+  - It takes it through the hub's one turn for each stream. One that this copy is at, or holds for its next try, is left alone.
+  - It takes the streams of a page in random order, with the host's randomness, and reads each entry again right before it sends the event. Two copies that look at the same moment would else go
+    through them side by side.
+  - While the broker is away it forgets what it saw, so that at the broker's return the tries that are due go first.
+  - Best effort: it keeps its own repeats few, and does not exclude them. No lock is taken for it. An event may go twice if its sender lives but needs more than 10 seconds
+    for one event. How many came twice, the handlers' side counts.
 - **A broker that is new to a store** is sent what is recorded from then on. Handlers read what is older from the source.
 - **The limit after a delete.** A copy that had read "6 waits" before another copy purged the stream may send 6 after the purge event. Handlers skip it, but the
   deleted content was on the broker.
@@ -1309,8 +1319,8 @@ away (§2.2).
 ### 15.6 A publish that fails, and no sweep
 
 The bus takes every event published after its commit
-([cross-process-delivery.md](cross-process-delivery.md) §3); nothing reads
-the store on a timer for what no transport delivered (decision 14.158). In
+([cross-process-delivery.md](cross-process-delivery.md) §3); nothing searches
+the store for what no transport delivered (decision 14.158); the publisher looks again only into the outbox (§8). In
 process nothing is published: the commit itself is the word (§4).
 
 - **A publish that fails** leaves the event's entry in the outbox, and it is sent again after a
@@ -1318,9 +1328,10 @@ process nothing is published: the commit itself is the word (§4).
   after a few quick ones, and the metric `angzarr.publish_failed` with the
   attributes `aggregate` and `reason`. The commit stands.
 - **Nothing is lost.** The events are in the store. One that a crash left
-  unpublished has its entry in the outbox, and is published at the next start of
-  any copy, or with its stream's next event (§2.4).
-- Not a periodic sweep, because it would end-run a slow or backed-up bus.
+  unpublished has its entry in the outbox, and is published by the second look of any copy that
+  runs, at the next start, or with its stream's next event (§2.4, §8).
+- Not a periodic sweep of the store's events, because it would end-run a slow or backed-up bus. The second look leaves alone
+  whatever moves.
 
 ### 15.7 Recovery holds little in memory
 
