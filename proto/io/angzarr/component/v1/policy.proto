@@ -12,17 +12,20 @@ option ruby_package = "Angzarr::Component";
 
 // PolicyService: a policy's business logic, the one service its business
 // process serves for it. One event-handler interface (decision 14.118):
-// React to one stream's book of events, and HandleRefusal to one refusal of a
+// React to the events of one stream, and HandleRefusal to one refusal of a
 // command it sent (decision 14.196). docs/design/policies.md.
 //
-// Each call is one stream for one event or refusal: one message, and the
-// coordinator closes its side; then the answer. One that ends without its
+// A call of React is one gRPC stream for one delivery, of one event stream: its
+// cover, then the events that the policy missed, then the one that came. Each
+// event is answered before the next is sent: docs/design/handler-contract.md §9.1
+// [proposed]. A call of HandleRefusal is one stream for one refusal: one message,
+// and the coordinator closes its side; then the answer. One that ends without its
 // proper close was not handled: docs/design/handler-contract.md §9.
 service PolicyService {
-  // React to a book of one source stream's events: the commands and facts
-  // for the policy's destination, each naming its cause.
+  // React to the events of one delivery, one after another: the policy answers
+  // each with the commands and facts for its destination.
   // docs/design/policies.md §1 and §6.
-  rpc React(stream ReactRequest) returns (ReactResponse);
+  rpc React(stream ReactRequest) returns (stream ReactResponse);
 
   // Handle one refusal of the policy's command: one fact for the stream whose
   // event caused the command, or none.
@@ -30,16 +33,27 @@ service PolicyService {
   rpc HandleRefusal(stream io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
 
-// What React is handed: one stream's book, holding one event, upcast
-// (docs/design/event-receivers.md §2.1).
+// One part of what React is handed (docs/design/event-receivers.md §2.1)
+// [proposed].
 message ReactRequest {
-  io.angzarr.v1.EventBook events = 1;
+  oneof part {
+    // The stream that every event of this call is of: once, and first.
+    io.angzarr.v1.Cover cover = 1;
+    // The next event, upcast, in sequence order: sent once the one before it
+    // is handled, each of its outputs answered and its position recorded. After
+    // the last the coordinator closes its side.
+    io.angzarr.v1.EventPage event = 2;
+  }
 }
 
-// What React answers: the outputs, in the order business code returned
-// them; empty does nothing.
+// What React answers to one event: the outputs, in the order business code
+// returned them; empty does nothing. A policy that fails on the event closes the
+// call with a status instead (docs/design/policies.md §4).
 message ReactResponse {
-  repeated Output outputs = 1;
+  // The event that this answers, by its own sequence: the one sent last. Filled
+  // by the client library [proposed].
+  io.angzarr.v1.Sequence sequence = 1;
+  repeated Output outputs = 2;
 }
 
 // What HandleRefusal answers, a policy's and a reactor's alike (decision
@@ -75,10 +89,10 @@ message Output {
     google.protobuf.Any command = 2;
     google.protobuf.Any fact = 3;
   }
-  // The handed event that caused it, by its sequence in the handed book's
-  // stream: what its produced provenance names, and what its derived id
-  // names (docs/design/identity-and-streams.md §3.2). Required, and a page of
-  // the handed book: anything else is the handler's error.
+  // The handed event that caused it, by its sequence: what its produced
+  // provenance names, and what its derived id names
+  // (docs/design/identity-and-streams.md §3.2). Required, and the event that is
+  // being answered: anything else is the handler's error.
   io.angzarr.v1.Sequence cause = 4;
   io.angzarr.v1.Serialization serialization = 5; // Of the command or fact
 }

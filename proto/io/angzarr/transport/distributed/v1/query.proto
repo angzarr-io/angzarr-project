@@ -21,7 +21,9 @@ service EventQueryService {
   rpc GetEventBook(Query) returns (io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events"};
   }
-  // Stream EventBooks matching query - use for bulk retrieval (SSE)
+  // Stream EventBooks matching query - use for bulk retrieval (SSE). An answer
+  // that ends OK with no page: nothing is selected [proposed]
+  // (docs/design/queries-and-subscriptions.md §2).
   rpc GetEvents(Query) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events/stream"};
   }
@@ -44,7 +46,9 @@ service EventQueryService {
 // A range of sequences, from lower (inclusive).
 message SequenceRange {
   io.angzarr.v1.Sequence lower = 1;
-  io.angzarr.v1.Sequence upper = 2; // If not set, query to latest
+  // If not set, query to latest. Only a query without it tells "nothing yet"
+  // from "deleted" by what it answers (docs/design/queries-and-subscriptions.md §2).
+  io.angzarr.v1.Sequence upper = 2;
 }
 
 // An explicit set of sequences. Not built now.
@@ -52,9 +56,8 @@ message SequenceSet {
   repeated io.angzarr.v1.Sequence values = 1;
 }
 
-// Temporal query: aggregate state at a point in history, by sequence or by
-// recorded time. Which snapshot it may start from:
-// docs/design/queries-and-subscriptions.md §3.
+// Temporal query: a stream's events up to a point in history, by sequence or by
+// recorded time. docs/design/queries-and-subscriptions.md §3.
 message TemporalQuery {
   oneof point_in_time {
     google.protobuf.Timestamp as_of_time = 1; // The prefix of events with EventMeta.recorded_at <= this

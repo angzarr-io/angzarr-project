@@ -24,9 +24,9 @@ answers events or a refusal, never an output: it sends nothing
 
 Every event handler (policy, projector, reactor) is
 handed its events through one delivery path
-([event-receivers.md](event-receivers.md)), every call one event
-(BUS-ORDER-001), carried as an EventBook that holds it alone. A policy's and a
-projector's business code is handed it as its request; a reactor's after a
+([event-receivers.md](event-receivers.md)), and its author's function takes one
+event (BUS-ORDER-001). A policy and a projector are given the events of one
+delivery in one stream (§9.1) `[proposed]`; a reactor one event in each, after a
 verdict on it ([reactors.md](reactors.md)).
 An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
 an outside feed's records reach angzarr through it as facts.
@@ -254,12 +254,15 @@ refuses messages. What the handler does with it is [policies.md](policies.md)
 **The form.** Each call to business logic in another process is one gRPC
 stream for one thing handled. The coordinator opens it, sends the thing and
 closes its side; the logic answers and closes with OK. Nothing is kept open
-between two of them, and no stream is held for a component.
+between two of them, and no stream is held for a component. For a policy and a
+projector the thing is one delivery: the events of one stream that are missing, and the
+one that came (§9.1) `[proposed]`.
 
 | Kind | Goes out | Comes back |
 |---|---|---|
 | Aggregate | the snapshot if one is offered, each event of the history, then the command or fact | one answer |
-| Policy, projector | the event, or the refusal | one answer |
+| Policy, projector | the stream's cover, then each event of one delivery (§9.1) | one answer to each event |
+| Policy | a refusal | one answer |
 | Reactor | what a verdict is asked of; on a second stream, what is acted on | one answer on each |
 | Upcaster | each old event of one load, or one lone payload | each in its current form |
 
@@ -272,7 +275,8 @@ message. A single event may still be larger than gRPC's own limit of 4 MiB,
 which angzarr lifts between its processes.
 
 **Handled, or not.** The answer and the close with OK together say that the
-thing was handled. There are three other ends:
+thing was handled; in a stream of several events, each one's own answer says it
+(§9.1). There are three other ends:
 
 - **The logic closes with a status.** That is its answer (§6), a failure like
   any other. It may come before everything was sent, as when a stored event
@@ -354,3 +358,63 @@ health service shows that the logic is gone ([liveness.md](liveness.md) §3).
 nothing between two.
 
 Scenarios: C-2360 to C-2364, C-2378, C-2382 and C-2439 to C-2447 (`business_process.feature`).
+
+### 9.1 The events of one delivery in one stream
+
+All of this section is `[proposed]`. It is a policy's React and a projector's Project,
+in another process; one in the coordinator's own process has the same rules with no gRPC. The author's
+function takes one event in both.
+
+```text
+  coordinator                       logic
+  the stream's cover         ->
+  event 5, missed            ->
+                             <-     answer to 5
+  (5's outputs answered, the position is past 5)
+  event 6, missed            ->
+                             <-     answer to 6
+  event 7, the one that came ->
+                             <-     answer to 7
+  closes its side            ->
+                             <-     closes with OK
+```
+
+- **A stream is of one root.** Its cover comes first and once. Events of another root have
+  a stream of their own, which may be open at the same time.
+- **It is of one delivery.** The missed events come before the one that came, in sequence
+  order. No gap, no read: then the cover and that one event are all that is sent, and the event store is not
+  asked (BUS-FEED-004). A long gap may be cut into several streams, so that other roots
+  get their turn. An event that comes while a stream is open waits with the bus and
+  has a stream of its own.
+- **One at a time.** The next event is sent only once the last one is handled: it is answered,
+  each message of the answer has been answered by its target, and the position is
+  recorded. Nothing is sent ahead. The cost: one trip to the logic and back for each event, as with a call for each.
+- **An answer names its event** by that event's own sequence. It must be the one sent last, and there is one
+  for each event. Anything else is the logic's bug, and the event in hand fails for it.
+- **Before each event** the coordinator reads the position and the suspension again
+  ([event-receivers.md](event-receivers.md) §2). Suspended, or with another copy ahead, it closes its side and sends
+  no more. If the stream was deleted, its `StreamDeleted` is the next event, and the last.
+- **The time limit** is each event's, from its sending to its answer, never the
+  whole stream's.
+- **The trace** is that of the event that came (MANAGE-TRACE-002): the call's headers carry it for the
+  missed ones too.
+
+**What goes wrong:**
+
+| What happens | The event sent and not answered | Those answered before | Those not yet sent |
+|---|---|---|---|
+| the logic closes with a status | it fails with that status, as in a call of its own (BUS-STUCK-001, -002) | stand | not sent while it is not handled |
+| the logic closes with OK too early | it fails, as the logic's bug | stand | the same |
+| the stream breaks: a crash | one try, if nothing else was open at that logic; else none, and it is given again alone (BUS-STUCK-007) | stand; one whose position was not recorded is given again | no try: they were not sent |
+| the stream breaks with every event answered | there is none, so nothing loses a try | the same | the same |
+| the coordinator gives up at the time limit | it fails, as a failure that may pass | stand | not sent while it is not handled |
+| an output of the answer fails | the event is answered and not handled: it fails as in [policies.md](policies.md) §5, and the coordinator closes its side | stand | not sent while it is not handled |
+| an output goes to a stream that is over | the event is on the DLQ and the position passes it (BUS-STUCK-008) | stand | the next one is sent |
+
+- **After a break** a new stream begins with the cover and goes on after the last event whose position is
+  recorded. Nothing answered and recorded is sent twice.
+- **A failure of event 6 holds 7 back.** 6 is tried again in a new stream. Once it is on the
+  DLQ, 7 stays where it is, and the stream's next event has 6 given first.
+- **What counts as open** at a logic, for BUS-STUCK-007, is an event that was sent and is not
+  answered, or a refusal of its command. A stream that waits between two events holds nothing open. So at most
+  one event of a stream can lose a try.

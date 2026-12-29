@@ -115,8 +115,8 @@ split the work across more streams (more roots), not more retries.
 ## 4. The client's expected sequence
 
 A client that wants "only if nothing changed since I looked" sets
-`Handling.expected_sequence` on its command: the `next_sequence` it decided
-against ("I decided having seen version N"). How a stale one is judged is
+`Handling.expected_sequence` on its command: one past the last event that it saw
+("I decided having seen version N"). How a stale one is judged is
 the command's conflict mode (§5; `docs/design/pipeline.md` §5):
 
 - **Set, and equal to the head the coordinator loaded:** the command goes

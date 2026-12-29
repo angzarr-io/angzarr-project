@@ -1,9 +1,6 @@
 Feature: Reading a stream - its events, all of them or up to a sequence or a time
   A Query with a TemporalQuery selection returns the aggregate's history up
-  to a point. The coordinator may start the returned EventBook from a
-  snapshot, but only from one that cannot contain state from after the
-  point; otherwise it returns every page from sequence 0. Folding the
-  returned book always yields the same state as a full replay to the point.
+  to a point, from its first event on. Folding it gives the state at that point.
 
   Background:
     Given an "order" aggregate with events at sequences 0 through 9
@@ -14,8 +11,8 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
 
     A client, an operator's tool or a new read model needs the past, and nobody
     but the coordinator of an aggregate can put its old events into the form
-    they have now. The result may begin with a snapshot in place of the events
-    before it.
+    they have now. The sequences are consecutive, so the reader counts where the
+    stream goes on.
 
   @C-2121
   Scenario Outline: A reader is given the stream it names, all of it or the part it asks for
@@ -25,15 +22,15 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
     And the stream, its snapshots and the positions of its handlers are as they were, and no handler is given anything
 
     Examples:
-      | stream                     | part                              | events                                                |
-      | the aggregate's stream     | all of it                         | the events at sequences 0 to 9, with next sequence 10 |
-      | the aggregate's stream     | from sequence 5                   | the events at sequences 5 to 9, with next sequence 10 |
-      | the aggregate's stream     | from sequence 3 up to sequence 7  | the events at sequences 3 to 7, with next sequence 8  |
-      | the aggregate's stream     | up to sequence 5                  | the events at sequences 0 to 5, with next sequence 6  |
-      | the aggregate's stream     | up to time "2026-01-01T10:05:30Z" | the events at sequences 0 to 5, with next sequence 6  |
-      | the aggregate's stream     | from time "2026-01-01T10:05:30Z"  | the events at sequences 6 to 9, with next sequence 10 |
-      | the aggregate's stream     | from sequence 100                 | no event                                              |
-      | a stream that has no event | all of it                         | no event, with next sequence 0                        |
+      | stream                     | part                              | events                         |
+      | the aggregate's stream     | all of it                         | the events at sequences 0 to 9 |
+      | the aggregate's stream     | from sequence 5                   | the events at sequences 5 to 9 |
+      | the aggregate's stream     | from sequence 3 up to sequence 7  | the events at sequences 3 to 7 |
+      | the aggregate's stream     | up to sequence 5                  | the events at sequences 0 to 5 |
+      | the aggregate's stream     | up to time "2026-01-01T10:05:30Z" | the events at sequences 0 to 5 |
+      | the aggregate's stream     | from time "2026-01-01T10:05:30Z"  | the events at sequences 6 to 9 |
+      | the aggregate's stream     | from sequence 100                 | no event                       |
+      | a stream that has no event | all of it                         | no event                       |
 
   @C-2254
   Scenario: A read ends with an error at an event that cannot be put in its present form
@@ -60,55 +57,32 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
     And nothing is recorded, and no handler is called
 
   @C-0402
-  Scenario: as_of_sequence starts from a snapshot at or before the point
+  Scenario Outline: A reader is given events, whatever snapshot the aggregate has
+    # [proposed]: a snapshot is for the aggregate's own business logic.
     Given the aggregate has a snapshot at sequence 4
-    When I query the aggregate as of sequence 6
-    Then the result carries the snapshot at sequence 4
-    And the result contains pages at sequences 5 and 6 only
-
-  @C-0403
-  Scenario: as_of_sequence ignores a snapshot after the point
-    Given the aggregate has a snapshot at sequence 8
-    When I query the aggregate as of sequence 6
-    Then the result carries no snapshot
-    And the result contains pages at sequences 0 through 6
-
-  @C-0404
-  Scenario: as_of_sequence equal to the snapshot returns the snapshot alone
-    Given the aggregate has a snapshot at sequence 6
-    When I query the aggregate as of sequence 6
-    Then the result carries the snapshot at sequence 6
-    And the result contains no pages
-
-  # A snapshot carries no time of its own: as_of_time T may start from a
-  # snapshot iff the event at its sequence (the last event folded into its
-  # state) was recorded at or before T (docs/design/snapshots.md §5).
-
-  @C-0405
-  Scenario: as_of_time starts from a snapshot whose last folded event was recorded by the time
-    Given the aggregate has a snapshot at sequence 4
-    When I query the aggregate as of time "2026-01-01T10:05:30Z"
-    Then the result carries the snapshot at sequence 4
-    And the result contains the page at sequence 5 only
-
-  @C-0406
-  Scenario: as_of_time ignores a snapshot whose last folded event was recorded after the time
-    Given the aggregate has a snapshot at sequence 7
-    When I query the aggregate as of time "2026-01-01T10:05:30Z"
-    Then the result carries no snapshot
-    And the result contains pages at sequences 0 through 5
-
-  # C-0407 (a snapshot without created_at ignored) is retired: a Snapshot
-  # has no time field; whether it lies in the prefix is read from the
-  # recorded_at of the event at its sequence (docs/design/snapshots.md §5).
-
-  @C-0408
-  Scenario Outline: Snapshot and full replay fold to the same state
-    Given the aggregate has a snapshot at sequence 4
-    When I query the aggregate as of <point>
-    Then folding the result yields the same state as replaying sequences 0 through <last> without a snapshot
+    When a client reads the aggregate's stream, <part>
+    Then it is given the events at sequences 0 to <last>, and no snapshot
 
     Examples:
-      | point                       | last |
-      | sequence 6                  | 6    |
-      | time "2026-01-01T10:05:30Z" | 5    |
+      | part                              | last |
+      | up to sequence 6                  | 6    |
+      | up to sequence 4                  | 4    |
+      | up to time "2026-01-01T10:05:30Z" | 5    |
+
+  # C-0403 to C-0406 and C-0408 (which snapshot a result may begin with) are
+  # retired: a result begins with none [proposed]. C-0407 (a snapshot without
+  # created_at ignored) is retired: a Snapshot has no time field.
+
+  @C-2570
+  Scenario Outline: A reader can tell a stream that was deleted from one that has nothing new
+    # [proposed]: nothing states where a stream ends, so an empty part of it
+    # says only that the part is empty.
+    Given <stream>
+    When a client reads that stream, <part>
+    Then it is given <what>
+
+    Examples:
+      | stream                                                                | part                               | what                              |
+      | the aggregate's stream                                                | from sequence 10                   | no event                          |
+      | the aggregate's stream, since deleted, its delete kept at sequence 10 | from sequence 5                    | its delete, at sequence 10, alone |
+      | the aggregate's stream, since deleted, its delete kept at sequence 10 | from sequence 5 up to sequence 7   | no event                          |

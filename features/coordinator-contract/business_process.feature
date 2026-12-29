@@ -1,7 +1,8 @@
 Feature: Business logic in another process - given each thing in a call of its own
   Business logic may run in a child process or across a network. Its
   coordinator calls it once for each thing it is to handle: a command, a fact,
-  an event, a refusal, a verdict, or the old events that one load met. A call
+  a refusal, a verdict, the old events that one load met, or, for a policy or a
+  projector, one event with those that it missed before it [proposed]. A call
   can break off, and then nothing says what the logic did. See
   docs/design/handler-contract.md §9.
 
@@ -19,7 +20,8 @@ Feature: Business logic in another process - given each thing in a call of its o
     What a crash is, and what follows it: PLATFORM-FAIL-001, BUS-STUCK-002
     and BUS-STUCK-006. Logic that could not be reached, so that nothing was
     sent, is away, and no try is counted: C-1540. Several events open at once:
-    BUS-STUCK-007.
+    BUS-STUCK-007. In a call of several events each is handled once it is
+    answered, however the call then ends [proposed].
 
   @parked
   @C-2360
@@ -138,6 +140,53 @@ Feature: Business logic in another process - given each thing in a call of its o
       | the aggregate "order"        | across a network | says nothing of     | an AddItem command   | one minute  |
       | the projector "OrderSummary" | across a network | says nothing of     | an OrderPlaced event | one minute  |
       | the projector "OrderSummary" | across a network | sets at ten seconds | an OrderPlaced event | ten seconds |
+
+  @parked
+  @C-2571
+  Scenario Outline: What a handler missed and the event that came reach its logic in one call; a reactor has a call for each
+    # [proposed]
+    Given <handler> of aggregate "order", its business logic running across a network, has handled order "order-1" up to sequence 4
+    When the event at sequence 7 of order "order-1" comes
+    Then its logic is given the events at sequences 5, 6 and 7 in <calls>, each only when the one before it is handled
+    When the event at sequence 8 of order "order-1" comes next
+    Then its logic is given that event alone in a call, and no event is read from the store
+
+    Examples:
+      | handler                       | calls           |
+      | the projector "OrderSummary"  | one call        |
+      | the policy "OrderToInventory" | one call        |
+      | the reactor "ShipmentBooker"  | a call for each |
+
+  @parked
+  @C-2572
+  Scenario Outline: A call of several events that breaks off goes on after the last one handled
+    # [proposed]
+    Given <handler> of aggregate "order", its business logic running across a network, is given the events of order "order-1" at sequences 5, 6 and 7 in one call, and nothing else is open there
+    When the call breaks off <when>
+    Then <tries>, and the event at sequence 5 is not given again
+    And once the logic can be reached it is given the events at sequences <again>, in one call
+
+    Examples:
+      | handler                       | when                                       | tries                                             | again   |
+      | the projector "OrderSummary"  | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the policy "OrderToInventory" | after 5 was handled, before 6 was answered | that is one failed try of the event at sequence 6 | 6 and 7 |
+      | the projector "OrderSummary"  | after 5 was handled, before 6 was sent     | no event loses a try                              | 6 and 7 |
+
+  @parked
+  @C-2573
+  Scenario Outline: A failure on one event of a call leaves those before it handled and holds back those after it
+    # [proposed]
+    Given <handler> of aggregate "order", its business logic running across a network, is given the events of order "order-1" at sequences 5, 6 and 7 in one call
+    When its logic handles the event at sequence 5, and fails permanently on the one at sequence 6
+    Then one dead letter holds the event at sequence 6, and names no other
+    And the position of <handler> is past sequence 5, and it is not given the event at sequence 7
+    When order "order-1" records its next event
+    Then <handler> is given the event at sequence 6 first
+
+    Examples:
+      | handler                       |
+      | the projector "OrderSummary"  |
+      | the policy "OrderToInventory" |
 
   @BUS-STUCK-007
   Rule: When a program ends with several events open, none of them loses a try: they are given again one at a time, and only the event that was open alone counts as failed

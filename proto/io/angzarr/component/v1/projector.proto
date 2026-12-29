@@ -14,29 +14,40 @@ option ruby_package = "Angzarr::Component";
 // models, or publishing them outside. Per-stream delivery, positions marked only
 // after an affirmative answer (decision 14.123): docs/design/projectors.md.
 //
-// Each call is one stream for one event: one message, and the coordinator
-// closes its side; then the answer. One that ends without its proper close was
-// not handled: docs/design/handler-contract.md §9.
+// Each call is one gRPC stream for one delivery, of one event stream: its cover,
+// then the events that the projector missed, then the one that came. Each event is
+// answered before the next is sent: docs/design/handler-contract.md §9.1
+// [proposed].
 service ProjectorService {
-  // Project a book of one stream's event: the projector answers what to
-  // publish, or nothing (docs/design/projectors.md §1).
-  rpc Project(stream ProjectRequest) returns (ProjectResponse);
+  // Project the events of one delivery, one after another: the projector answers
+  // each with what to publish, or nothing (docs/design/projectors.md §1).
+  rpc Project(stream ProjectRequest) returns (stream ProjectResponse);
 }
 
-// What Project is handed: one stream's book, holding one event, upcast;
-// no cross-stream order.
+// One part of what Project is handed [proposed].
 message ProjectRequest {
-  io.angzarr.v1.EventBook events = 1;
+  oneof part {
+    // The stream that every event of this call is of: once, and first.
+    io.angzarr.v1.Cover cover = 1;
+    // The next event, upcast, in sequence order: sent once the one before it
+    // was answered and its position recorded. After the last the coordinator
+    // closes its side.
+    io.angzarr.v1.EventPage event = 2;
+  }
 }
 
-// What Project answers: what the projector publishes; empty: the event is
-// handled, and nothing is published.
+// What Project answers to one event: it is handled, and this is published. A
+// projector that fails on the event closes the call with a status instead
+// (docs/design/projectors.md §6).
 message ProjectResponse {
+  // The event that this answers, by its own sequence: the one sent last. Filled
+  // by the client library [proposed].
+  io.angzarr.v1.Sequence sequence = 1;
   // Messages for the outside: the coordinator hands them to the publisher that
   // the platform supplies. Of an io.cloudevents.v1.CloudEvent it fills in the
   // attributes left empty (docs/design/cloudevents.md).
-  repeated google.protobuf.Any publish = 1;
+  repeated google.protobuf.Any publish = 2;
   // Of every business message in `publish`: one answer is written in one format.
   // A CloudEvent there is always protobuf.
-  io.angzarr.v1.Serialization serialization = 2;
+  io.angzarr.v1.Serialization serialization = 3;
 }

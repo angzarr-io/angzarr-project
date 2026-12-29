@@ -21,9 +21,9 @@ service EventStreamService {
   // caller may see. Nothing committed before is sent, and no stream is
   // listed: history is EventQueryService.GetEvents'. The first answer says that
   // the subscriber is connected; each one after it is an
-  // EventBook of one stream's pages, in sequence order per stream only; one
-  // with no pages stands for events that cannot be upcast, its
-  // next_sequence one past them. A subscriber that stops reading is dropped
+  // EventBook of one stream's pages, in sequence order per stream only. An
+  // event that cannot be upcast is a page of its own sequence and no body
+  // [proposed]. A subscriber that stops reading is dropped
   // (DISTRIBUTED_REASON_SUBSCRIBER_TOO_SLOW).
   // docs/design/queries-and-subscriptions.md §4.
   rpc Subscribe(SubscribeRequest) returns (stream SubscribeResponse) {

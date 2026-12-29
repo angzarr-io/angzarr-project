@@ -1,31 +1,14 @@
 Feature: Rules version - recording who decided, and choosing snapshots
   A business binary's version is fixed when it is built, given when its
   coordinator asks it to describe its component, and reported with every
-  answer. How versions are compared: docs/design/snapshots.md §4. A query is
-  judged by the same rule against the answering coordinator's own
-  registration, and uses no snapshot while that coordinator holds none.
+  answer. How versions are compared: docs/design/snapshots.md §4. A query
+  answers no snapshot [proposed].
 
   Background:
     Given an "order" aggregate registered with state type "orders.v1.OrderState" and rules version "1.4.2+build.7"
 
-  # ===========================================================================
-  # Queries
-  # ===========================================================================
-
-  # C-0554 and C-0555 (a query's result carrying a snapshot of an older version)
-  # are retired: a snapshot of any other version is not used (AGG-STATE-002).
-
-  @snapshot_selection @query
-  @parked
-  @C-0556
-  Scenario: A query server holding no registration answers a query with no snapshot
-    # A coordinator before its first successful describe, or a standalone
-    # query server, which has no component behind it (query_server.feature).
-    Given the answering query server holds no registration for the "order" aggregate
-    And order "order-1" has a snapshot at sequence 5 of state type "/orders.v1.OrderState" recorded under rules version "1.4.2+build.7"
-    And order "order-1" has events at sequences 0 to 7
-    When a client queries the events of order "order-1"
-    Then the result carries no snapshot and events 0 to 7
+  # C-0554 to C-0556 (a query's result carrying a snapshot, or none) are
+  # retired: a query answers no snapshot [proposed].
 
   @AGG-STATE-002
   Rule: A snapshot saves reading and changes no decision; it is recorded with its events or not at all, and one made under another version of the business logic is not used

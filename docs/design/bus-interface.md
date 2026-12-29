@@ -1422,7 +1422,7 @@ The remote reads' statuses:
 
 All of this is hidden from business logic, which gets a stream of events.
 Business handlers see only their events, in stream order, through angzarr's
-component contracts (`ProjectRequest { events }`, `ReactRequest { events }`,
+component contracts (`ProjectRequest`, `ReactRequest`, `ReactorTrigger`,
 `RefusedCommand`). They never see transports or their answers; recovery or
 fill, or whether an event was pushed, pulled or recovered; positions, credit,
 attempts or pauses; any store, or its client; whether their messages are sent
@@ -1473,8 +1473,8 @@ transport: the delivery path of [event-receivers.md](event-receivers.md)
 - **Gaps only.** The hub reads the other coordinator (`GetEvents`, §16.7) only
   for the events between its position and one that arrived. An arrived event
   that continues the position is handed as it came, with no read.
-- **An event the other coordinator cannot upcast** arrives as a book with the
-  stream's cover and `next_sequence` and no pages (decision 14.202). The hub
+- **An event the other coordinator cannot upcast** arrives as a page of its own
+  sequence and nothing else `[proposed]` (decision 14.202). The hub
   takes it as word of an event: it reads the stream from its position to there,
   and that read fails. If the upcaster is away, that one stream waits (§2.2); if
   the upcaster failed, it has its dead letter (§16.7). The connection and every

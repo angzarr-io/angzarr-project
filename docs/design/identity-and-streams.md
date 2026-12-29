@@ -312,7 +312,7 @@ answer for.
 ### 5.2 Events and sequences
 
 An EventPage is one persisted event. Every event sequence on the wire is
-one Sequence message (pages, EventRefs, snapshots, next_sequence,
+one Sequence message (pages, EventRefs, snapshots, an event handler's answers,
 expected sequences, positions, query ranges), a uint64, so a stream's
 sequence space is not bounded at 2^32. It names one event, upcast or not
 ([upcasting.md](upcasting.md) §7).

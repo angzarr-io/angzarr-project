@@ -304,15 +304,19 @@ Unlike frameworks that treat projections as an afterthought, Angzarr provides fi
 
 ```protobuf title="abridged from io/angzarr/component/v1/projector.proto"
 message ProjectRequest {
-  EventBook events = 1;                      // One event of one stream
+  oneof part {
+    Cover cover = 1;                         // The stream: once, and first
+    EventPage event = 2;                     // Its next event
+  }
 }
 
 message ProjectResponse {
-  repeated google.protobuf.Any publish = 1;  // Messages for the outside
+  Sequence sequence = 1;                     // The event that this answers
+  repeated google.protobuf.Any publish = 2;  // Messages for the outside
 }
 
 service ProjectorService {             // your business logic
-  rpc Project(ProjectRequest) returns (ProjectResponse); // one stream's run
+  rpc Project(stream ProjectRequest) returns (stream ProjectResponse); // one stream's run
 }
 ```
 
@@ -328,10 +332,10 @@ Business processes span several aggregates. A **policy** translates events of it
 
 ```protobuf title="abridged from io/angzarr/component/v1/policy.proto"
 service PolicyService {
-  // One source stream's events in; outputs (a Cover naming the root, a payload and a cause each) for the destination out.
-  rpc React(ReactRequest) returns (ReactResponse);
+  // One source stream's events in; for each, outputs (a Cover naming the root, a payload and a cause each) for the destination out.
+  rpc React(stream ReactRequest) returns (stream ReactResponse);
   // One refusal of a command it sent in; outputs, as React's, to any aggregate its sends lists out.
-  rpc HandleRefusal(io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
+  rpc HandleRefusal(stream io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
 ```
 

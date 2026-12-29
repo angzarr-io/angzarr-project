@@ -27,12 +27,15 @@ that needs several aggregates, and a memory of how far it has come, has an
 aggregate of its own, which policies feed and policies follow
 ([integration-aggregates.md](integration-aggregates.md)).
 
-## 1. An event per call
+## 1. One event at a time
 
-The policy's coordinator hands React one event of its source stream, upcast,
+The policy's coordinator hands React the events of one delivery, upcast, one after another
+`[proposed]`: those of its source stream that the policy missed, then the one that came, each
 of a type the policy names or on the meta-event list
-([event-receivers.md](event-receivers.md) §2.2). That event is the cause of every output. The
-position passes it only when each output has been answered (§5).
+([event-receivers.md](event-receivers.md) §2.2). The policy answers each before it is sent the
+next, and that event is the cause of every output of the answer. The
+position passes it, and the next is sent, only when each output has been answered (§5). The rules
+of such a call: [handler-contract.md](handler-contract.md) §9.1.
 
 **Meta-events.** A policy is handed every meta-event on the list
 ([event-receivers.md](event-receivers.md) §2.2) as any event. A policy
@@ -331,13 +334,13 @@ because of the delete itself is sent as any
 
 ## 6. React and HandleRefusal
 
-A policy's business logic has two calls: React to one event, and
+A policy's business logic has two calls: React to the events of one delivery, and
 HandleRefusal to one refusal of a command it sent. The
-component layer's rule holds for both: a request carries the books,
-read-only; a response carries only what business code decides
+component layer's rule holds for both: a request carries the events as the coordinator
+holds them, read-only; a response carries only what business code decides
 ([handler-contract.md](handler-contract.md) §2).
 
-**React.** React answers the commands and facts for its destinations. An empty
+**React.** React answers each event with the commands and facts for its destinations. An empty
 answer: the policy does nothing for the event. The Cover's root is
 required for every output: the coordinator fills none in. Generated code
 fills it from the output's (root) field, or from the typed root business code

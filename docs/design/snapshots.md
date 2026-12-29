@@ -91,19 +91,9 @@ pattern (decision 14.66).
 
 ## 5. Queries
 
-Queries (EventQueryService, including a TemporalQuery) choose snapshots
-the same way: a coordinator answering a query returns a snapshot only if
-it passes both checks against that coordinator's own registration (one
-business process per coordinator; during a rolling deployment each
-instance's coordinator judges by its own instance's version). A server
-holding no registration (a coordinator before its first successful
-Describe, or a standalone query server, which has no component behind
-it; see [queries-and-subscriptions.md](queries-and-subscriptions.md) §1)
-returns no snapshot and
-every page from sequence 0.
-
-A TemporalQuery as_of_time T may start from a snapshot iff the event at
-its sequence (the last event folded into `state`) has
-EventMeta.recorded_at <= T, i.e. iff the snapshot lies within the prefix
-recorded by T ([queries-and-subscriptions.md](queries-and-subscriptions.md)
-§3).
+No query answers a snapshot `[proposed]`: a reader is given events, from sequence 0
+or from where it asks ([queries-and-subscriptions.md](queries-and-subscriptions.md)
+§3). A snapshot holds the state in a form that is the business logic's own, and is
+offered to that logic alone, as a part of `Handle` and `Record`
+([handler-contract.md](handler-contract.md) §9). The cost: who wants the state of a
+long stream at a point folds all of its events up to there.
