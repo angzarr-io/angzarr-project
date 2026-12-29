@@ -651,6 +651,17 @@ Each handler's position and its suspensions stay.
 It leaves one `io.angzarr.v1.StreamDeleted`, the stream's only record. That is
 all or nothing: a purge that fails has erased nothing.
 
+**A stream whose aggregate the application has given up** is deleted by the same call,
+`StreamAdminService.DeleteStream`, and its handlers are told in the same way
+(C-2575). An aggregate counts as given up when no component here has it, none in
+another process is named for it, and the store has the stream. Where the store has
+no such stream, the call is refused INVALID_ARGUMENT, naming the aggregate as
+unknown, for it may be mistyped. Only a projector can still follow such an
+aggregate: a policy or a reactor of one keeps the program from starting
+(`ANGZARR_REASON_INPUT_AGGREGATE_ABSENT`). No handler has such a stream deleted: a
+delete that names an aggregate which nobody has is its handler's error (§7.1). Nor can
+such a stream be ended; it takes nothing new anyway.
+
 **The purge event.** The StreamDeleted stands at the next sequence that the
 stream had, with the purge write's EventMeta (its causation, the request's id or
 a handler's message, its correlation and recorded_at). It is an ordinary event at its own EventRef: that is what

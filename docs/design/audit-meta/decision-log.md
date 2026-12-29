@@ -12336,3 +12336,19 @@ file, as the file goes before the default.** The owner's rulings, 2026-12-26 and
   before both.
 - Consequences in the spec: `configuration.feature` is new (PLATFORM-CONFIG-001 and
   -002, C-2540 to C-2543).
+
+**14.228 An operator may delete a stream of an aggregate that the application has
+given up.** The owner's ruling, 2026-12-29 (774).
+- It is the same call as for any other stream, in a build that can delete, and the
+  stream's handlers are told as usual. Otherwise the events of a component that was
+  taken out could never be removed.
+- Cost, accepted: no business code is asked first, as there is none.
+- `[proposed]`: an aggregate counts as given up when no component has it, here or in
+  another process, and the store has the stream that is named. Where the store has none,
+  the call is refused as before, since the name may be mistyped; for a root that never
+  existed the answer is the same. Nothing is declared: a list of old aggregates would be
+  one more thing to keep.
+- `[proposed]`: an operator's call alone does it, not a handler's delete, and there is
+  no such call to end the stream.
+- Consequences in the spec: C-2575 is new, under AGG-DELETE-001, whose title stays;
+  `bus-interface.md` §7, `admin.md` §1.

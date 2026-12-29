@@ -85,7 +85,10 @@ Feature: Ended and deleted streams
 
     A program that prunes chose the stream by what it saw, and may have it
     left alone if that has changed. An answer that was lost is asked for
-    again without harm. Business logic is not asked.
+    again without harm. Business logic is not asked. A stream whose aggregate
+    the application has given up has no owner left, and whoever runs the
+    application may still have to delete it: the application takes the same call,
+    if its store has the stream (C-2575).
 
   @C-1722
   Scenario Outline: One call deletes one stream, unless it is not as the caller expects
@@ -104,3 +107,20 @@ Feature: Ended and deleted streams
       | was deleted before                          | stating no sequence                  | that it is deleted                   | "player" "p-1" holds no event                 |
       | was deleted when its next event was to be 5 | expecting the next one at sequence 5 | that it is deleted                   | "player" "p-1" holds no event                 |
       | never existed                               | stating no sequence                  | that there is no such stream         | nothing is kept for "player" "p-1"            |
+
+  @C-2575
+  Scenario Outline: A stream of an aggregate that the application has given up is deleted as any other, and a name that nobody has is refused
+    # Nobody owns the aggregate any more, so only a stream that is there tells it from a
+    # name that was mistyped.
+    Given the application is a delete build, and has given up its aggregate "table", which a projector "TableList" still follows
+    And "table" "t-1" <state>
+    When a person asks for <stream> to be deleted
+    Then the call <answer>
+    And <left>
+
+    Examples:
+      | state                                 | stream        | answer                                                          | left                                                                               |
+      | holds events                          | "table" "t-1" | answers that it is deleted                                      | "table" "t-1" holds no event, and "TableList" is handed the delete, and that alone |
+      | was deleted, and "TableList" was told | "table" "t-1" | answers that it is deleted                                      | nothing is written, and "TableList" is handed nothing                              |
+      | holds events                          | "tabel" "t-1" | fails INVALID_ARGUMENT, naming the aggregate "tabel" as unknown | nothing is written, and "TableList" is handed nothing                              |
+      | holds events                          | "table" "t-9" | fails INVALID_ARGUMENT, naming the aggregate "table" as unknown | nothing is written, and "TableList" is handed nothing                              |
