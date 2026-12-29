@@ -29,8 +29,8 @@ aggregate of its own, which policies feed and policies follow
 
 ## 1. One event at a time
 
-The policy's coordinator hands React the events of one delivery, upcast, one after another
-`[proposed]`: those of its source stream that the policy missed, then the one that came, each
+The policy's coordinator hands React the events of one delivery, upcast, one after another:
+those of its source stream that the policy missed, then the one that came, each
 of a type the policy names or on the meta-event list
 ([event-receivers.md](event-receivers.md) §2.2). The policy answers each before it is sent the
 next, and that event is the cause of every output of the answer. The

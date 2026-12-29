@@ -485,6 +485,6 @@ generation.
 
 Every call of an event handler's function (a policy's, a projector's, a reactor's) hands it one event
 (BUS-ORDER-001; [event-receivers.md](event-receivers.md) §2.1), and nothing
-declares otherwise, also where one gRPC stream carries several `[proposed]`. The generated
+declares otherwise, also where one gRPC stream carries several. The generated
 handler takes one typed event, and the generated adapter names that event as the
 cause of every output.

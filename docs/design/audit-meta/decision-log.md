@@ -12301,9 +12301,9 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
 
-**14.227 `[proposed]` An event book is a cover and pages, and a policy and a projector
-get the events of one delivery in one gRPC stream.** A draft for the owner on his words of
-2026-12-29 (776, 777); nothing of it is ruled but that `next_sequence` goes. Amends 14.202,
+**14.227 An event book is a cover and pages, and a policy and a projector
+get the events of one delivery in one gRPC stream.** The owner's rulings of
+2026-12-29. What he was not shown is marked `[proposed]`. Amends 14.202,
 and of the ruling of 2026-12-27 on gRPC streams (605) the part on policies and projectors.
 - `EventBook.next_sequence` goes. Sequences are consecutive integers, so whoever is given
   events counts. Nothing sends a number that its receiver can work out.
@@ -12312,11 +12312,15 @@ and of the ruling of 2026-12-27 on gRPC streams (605) the part on policies and p
   does. A read by time that is empty gives no sequence at all.
 - `StreamHead.last_sequence` and `MovedOn.next_sequence` stay: whoever gets them was given
   no event to count from.
-- An event that cannot be upcast is named, on a subscription, by its own sequence: its page
-  has that and no body.
+- `[proposed]` An event that cannot be upcast is named, on a subscription, by its own sequence:
+  its page has that and no body.
 - `EventBook.snapshot` goes too. `Handle` and `Record` send the snapshot as a part of
   their own, and no query was ever answered one. The cost: a reader of a long stream folds all
   of it.
+- `pages` keeps its field number and the two that go are reserved: a book that was
+  stored in the earlier form is still read.
+- Business logic has handled what it was given once its answer is there whole, whether or
+  not its call then ends properly; that holds for an aggregate's answer too (PLATFORM-CALL-002).
 - `React` and `Project` answer each event in a stream that begins with the cover: the missed
   events in order, then the one that came. The next is sent only once the last is handled. An
   author's function takes one event, as before (149, 240). A reactor keeps a
@@ -12327,6 +12331,6 @@ and of the ruling of 2026-12-27 on gRPC streams (605) the part on policies and p
   §6, `event-receivers.md` §2.1 and §6, `queries-and-subscriptions.md` §1 to §4, `snapshots.md`
   §5, `upcasting.md` §5, `bus-interface.md` §16, `component-options.md` §16; `EventBook`, `EventPage`,
   `ReactRequest`, `ReactResponse`, `ProjectRequest`, `ProjectResponse`. Scenarios C-0402, C-0840,
-  C-0958, C-1516 and C-2121 changed, C-2570 to C-2573 new, C-0119, C-0403 to C-0406,
-  C-0408 and C-0556 retired. The title of PLATFORM-CALL-002 no longer fits and is not
-  changed.
+  C-0958, C-1516 and C-2121 changed, C-2361 and the title of PLATFORM-CALL-002 changed,
+  C-2570 to C-2574 new, C-0119 retired, and `[proposed]` C-0403 to C-0406, C-0408 and
+  C-0556.

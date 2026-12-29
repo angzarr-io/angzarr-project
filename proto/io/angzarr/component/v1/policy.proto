@@ -17,10 +17,10 @@ option ruby_package = "Angzarr::Component";
 //
 // A call of React is one gRPC stream for one delivery, of one event stream: its
 // cover, then the events that the policy missed, then the one that came. Each
-// event is answered before the next is sent: docs/design/handler-contract.md §9.1
-// [proposed]. A call of HandleRefusal is one stream for one refusal: one message,
-// and the coordinator closes its side; then the answer. One that ends without its
-// proper close was not handled: docs/design/handler-contract.md §9.
+// event is answered before the next is sent: docs/design/handler-contract.md §9.1.
+// A call of HandleRefusal is one stream for one refusal: one message,
+// and the coordinator closes its side; then the answer. One that ends before the
+// answer was not handled: docs/design/handler-contract.md §9.
 service PolicyService {
   // React to the events of one delivery, one after another: the policy answers
   // each with the commands and facts for its destination.
@@ -33,8 +33,7 @@ service PolicyService {
   rpc HandleRefusal(stream io.angzarr.v1.RefusedCommand) returns (HandleRefusalResponse);
 }
 
-// One part of what React is handed (docs/design/event-receivers.md §2.1)
-// [proposed].
+// One part of what React is handed (docs/design/event-receivers.md §2.1).
 message ReactRequest {
   oneof part {
     // The stream that every event of this call is of: once, and first.
@@ -51,7 +50,7 @@ message ReactRequest {
 // call with a status instead (docs/design/policies.md §4).
 message ReactResponse {
   // The event that this answers, by its own sequence: the one sent last. Filled
-  // by the client library [proposed].
+  // by the client library.
   io.angzarr.v1.Sequence sequence = 1;
   repeated Output outputs = 2;
 }

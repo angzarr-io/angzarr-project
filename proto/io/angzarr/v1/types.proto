@@ -364,10 +364,13 @@ message Snapshot {
 // region event_book
 // A run of events from one stream, in sequence order. Every page shares the
 // book's Cover. Where the run ends, its last page says: sequences are consecutive
-// integers, so a reader counts, and nothing sends the next one [proposed].
+// integers, so a reader counts, and nothing sends the next one.
 message EventBook {
   Cover cover = 1;
-  repeated EventPage pages = 2;
+  // So a book that somebody stored with them is still read.
+  reserved 2, 4;
+  reserved "snapshot", "next_sequence";
+  repeated EventPage pages = 3;
 }
 // endregion
 

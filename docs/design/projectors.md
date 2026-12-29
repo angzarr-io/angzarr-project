@@ -8,7 +8,7 @@ them outside. Client logic does not care about sync: the coordinator decides.
 ## 1. What Project is handed
 
 Project is handed the events of one delivery, upcast, one after another: those that
-the projector missed on that stream, then the one that came `[proposed]`. It answers each before it
+the projector missed on that stream, then the one that came. It answers each before it
 is sent the next, with what the projector publishes (`ProjectResponse.publish`), or with nothing where it
 keeps a read model. The author's function takes one event. The rules of such a call:
 [handler-contract.md](handler-contract.md) §9.1.

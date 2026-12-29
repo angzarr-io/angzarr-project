@@ -58,7 +58,7 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
 
   @C-0402
   Scenario Outline: A reader is given events, whatever snapshot the aggregate has
-    # [proposed]: a snapshot is for the aggregate's own business logic.
+    # A snapshot is for the aggregate's own business logic.
     Given the aggregate has a snapshot at sequence 4
     When a client reads the aggregate's stream, <part>
     Then it is given the events at sequences 0 to <last>, and no snapshot
@@ -75,7 +75,7 @@ Feature: Reading a stream - its events, all of them or up to a sequence or a tim
 
   @C-2570
   Scenario Outline: A reader can tell a stream that was deleted from one that has nothing new
-    # [proposed]: nothing states where a stream ends, so an empty part of it
+    # Nothing states where a stream ends, so an empty part of it
     # says only that the part is empty.
     Given <stream>
     When a client reads that stream, <part>

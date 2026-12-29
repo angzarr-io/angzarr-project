@@ -22,7 +22,7 @@ service EventQueryService {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events"};
   }
   // Stream EventBooks matching query - use for bulk retrieval (SSE). An answer
-  // that ends OK with no page: nothing is selected [proposed]
+  // that ends OK with no page: nothing is selected
   // (docs/design/queries-and-subscriptions.md §2).
   rpc GetEvents(Query) returns (stream io.angzarr.v1.EventBook) {
     option (google.api.http) = {get: "/v1/query/{cover.aggregate}/events/stream"};

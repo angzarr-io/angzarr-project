@@ -126,7 +126,7 @@ that one load met, or for one lone payload, sends each in a message of its own
 and closes its side. The upcaster answers each as soon as it has it, and closes
 with OK after the last. So however long the history, no message grows with it,
 and the coordinator must read answers while it still sends, or both sides wait
-for each other. A stream that ends without that close gave nothing: what
+for each other. A stream that ends before each was answered gave nothing: what
 had come back is discarded, and the upcaster has crashed: that is one try of what
 needed the old events, or none if other calls were open there too (PLATFORM-CALL-002, BUS-STUCK-007) `[proposed]`. An event is on the DLQ after its
 tries, and the sender of a command or a fact, or a reader, is told to send the

@@ -15,7 +15,7 @@ component behind it; such a server serves no command RPCs: a command or
 fact sent to it is answered UNIMPLEMENTED
 DISTRIBUTED_REASON_COMMANDS_NOT_SERVED (arg aggregate; decision 14.51).
 
-Snapshots. No answer carries one `[proposed]`: a snapshot is the
+Snapshots. No answer carries one: a snapshot is the
 coordinator's own, for its own business logic ([snapshots.md](snapshots.md) §5).
 
 Upcasting. A coordinator upcasts every event it returns through its
@@ -54,7 +54,7 @@ required. The selection (a SequenceRange, a SequenceSet, a TemporalQuery or a `f
 when set, says which of its events; a SequenceSet is not built now. A SequenceRange with no upper queries to
 the latest, and `from_time` gives the events recorded at that time or later.
 
-**Where the stream goes on** `[proposed]`. No answer states the next sequence.
+**Where the stream goes on.** No answer states the next sequence.
 Sequences are consecutive integers, so a reader counts: one past the last event
 that it was given, 0 for a stream that has none. An answer that ends well without an
 event says that the query selects none. What that means depends on the query:

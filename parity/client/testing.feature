@@ -42,8 +42,7 @@ Feature: Testing helpers
     Then the cover's aggregate is "order"
     And the cover's root bytes match the derived root
 
-  # C-0119 (an event book's next_sequence) is retired: a reader counts
-  # [proposed].
+  # C-0119 (an event book's next_sequence) is retired: a reader counts.
 
   @parked
   @C-0120

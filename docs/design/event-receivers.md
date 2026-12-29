@@ -120,7 +120,7 @@ and whatever carried an event is told that it is done only once it is handled
 
 A kind's step (§6) is of one event (BUS-ORDER-001), upcast, and so is a call of the author's
 function. To business logic in another process a policy and a projector are given all events of one
-delivery in one gRPC stream, the missed ones first, each once the one before it is handled `[proposed]`
+delivery in one gRPC stream, the missed ones first, each once the one before it is handled
 ([handler-contract.md](handler-contract.md) §9.1); a reactor has a stream for each event, as its verdict is asked
 of each. A stream that breaks is a crash of the logic, one
 try of the event that was sent and not answered ([handler-contract.md](handler-contract.md) §9). One of a type that the

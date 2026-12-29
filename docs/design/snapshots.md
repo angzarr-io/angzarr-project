@@ -91,7 +91,7 @@ pattern (decision 14.66).
 
 ## 5. Queries
 
-No query answers a snapshot `[proposed]`: a reader is given events, from sequence 0
+No query answers a snapshot: a reader is given events, from sequence 0
 or from where it asks ([queries-and-subscriptions.md](queries-and-subscriptions.md)
 §3). A snapshot holds the state in a form that is the business logic's own, and is
 offered to that logic alone, as a part of `Handle` and `Record`

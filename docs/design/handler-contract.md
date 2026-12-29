@@ -26,7 +26,7 @@ Every event handler (policy, projector, reactor) is
 handed its events through one delivery path
 ([event-receivers.md](event-receivers.md)), and its author's function takes one
 event (BUS-ORDER-001). A policy and a projector are given the events of one
-delivery in one stream (§9.1) `[proposed]`; a reactor one event in each, after a
+delivery in one stream (§9.1); a reactor one event in each, after a
 verdict on it ([reactors.md](reactors.md)).
 An ingester, on hold ([ingesters.md](ingesters.md)), receives no events:
 an outside feed's records reach angzarr through it as facts.
@@ -256,7 +256,7 @@ stream for one thing handled. The coordinator opens it, sends the thing and
 closes its side; the logic answers and closes with OK. Nothing is kept open
 between two of them, and no stream is held for a component. For a policy and a
 projector the thing is one delivery: the events of one stream that are missing, and the
-one that came (§9.1) `[proposed]`.
+one that came (§9.1).
 
 | Kind | Goes out | Comes back |
 |---|---|---|
@@ -274,14 +274,15 @@ an author's function is the same in both: the generated code reads the stream.
 message. A single event may still be larger than gRPC's own limit of 4 MiB,
 which angzarr lifts between its processes.
 
-**Handled, or not.** The answer and the close with OK together say that the
-thing was handled; in a stream of several events, each one's own answer says it
-(§9.1). There are three other ends:
+**Handled, or not.** The answer says that the thing was handled, once it is
+there whole: an upcaster's, once each old event it was sent has come back. How the
+stream ends after that changes nothing. In a stream of several events, each one's own
+answer says it (§9.1). There are three other ends:
 
 - **The logic closes with a status.** That is its answer (§6), a failure like
   any other. It may come before everything was sent, as when a stored event
   cannot be folded: the coordinator then sends no more.
-- **The stream ends without a proper close**: the process ended, the connection
+- **The stream ends without a status before the answer**: the process ended, the connection
   broke, or the transport failed. The thing was not handled, and that is a crash
   of the logic: for an event that was the only thing open ONE TRY (BUS-STUCK-002), and
   for one of several none (BUS-STUCK-007, below). After the platform's number
@@ -361,7 +362,7 @@ Scenarios: C-2360 to C-2364, C-2378, C-2382 and C-2439 to C-2447 (`business_proc
 
 ### 9.1 The events of one delivery in one stream
 
-All of this section is `[proposed]`. It is a policy's React and a projector's Project,
+This is a policy's React and a projector's Project,
 in another process; one in the coordinator's own process has the same rules with no gRPC. The author's
 function takes one event in both.
 

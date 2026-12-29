@@ -16,15 +16,14 @@ option ruby_package = "Angzarr::Component";
 //
 // Each call is one gRPC stream for one delivery, of one event stream: its cover,
 // then the events that the projector missed, then the one that came. Each event is
-// answered before the next is sent: docs/design/handler-contract.md §9.1
-// [proposed].
+// answered before the next is sent: docs/design/handler-contract.md §9.1.
 service ProjectorService {
   // Project the events of one delivery, one after another: the projector answers
   // each with what to publish, or nothing (docs/design/projectors.md §1).
   rpc Project(stream ProjectRequest) returns (stream ProjectResponse);
 }
 
-// One part of what Project is handed [proposed].
+// One part of what Project is handed.
 message ProjectRequest {
   oneof part {
     // The stream that every event of this call is of: once, and first.
@@ -41,7 +40,7 @@ message ProjectRequest {
 // (docs/design/projectors.md §6).
 message ProjectResponse {
   // The event that this answers, by its own sequence: the one sent last. Filled
-  // by the client library [proposed].
+  // by the client library.
   io.angzarr.v1.Sequence sequence = 1;
   // Messages for the outside: the coordinator hands them to the publisher that
   // the platform supplies. Of an io.cloudevents.v1.CloudEvent it fills in the
