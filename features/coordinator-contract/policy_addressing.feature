@@ -195,7 +195,7 @@ Feature: What a handler sends, and what angzarr adds to it
     saved before. The event counts as handled once the delete is answered too:
     BUS-ORDER-003.
 
-  @purge_meta_event
+  @delete_meta_event
   @C-1437
   Scenario Outline: A handler's delete is sent last, whatever stream it names
     Given the application is a delete build
@@ -211,7 +211,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again, order "order-1" is deleted, and "billing" has handled CloseAccount once |
       | the policy "CustomerClosure" | that same customer | a delete of order "order-1"          | order "order-1" is deleted, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                    |
 
-  @purge_meta_event
+  @delete_meta_event
   @C-1724
   Scenario: A handler's delete waits until every other message of the answer is taken
     Given the application is a delete build
@@ -220,7 +220,7 @@ Feature: What a handler sends, and what angzarr adds to it
     Then customer "cust-1" keeps its events, and no dead letter is written
     And once "billing" can be reached, "billing" handles CloseAccount once, and then customer "cust-1" is deleted
 
-  @purge_meta_event
+  @delete_meta_event
   @C-2507
   Scenario Outline: A handler's delete goes though another message of its answer is for a stream that is over
     # Proposed.
@@ -235,7 +235,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "CustomerClosure" |
       | the reactor "CustomerCloser" |
 
-  @purge_meta_event
+  @delete_meta_event
   @C-2292
   Scenario: A refused command beside a delete comes back to the handler before the delete goes
     Given the application is a delete build
@@ -245,7 +245,7 @@ Feature: What a handler sends, and what angzarr adds to it
     Then "CustomerClosure" is handed the refusal, customer "cust-1" records the fact, and then customer "cust-1" is deleted
     And nothing is dead-lettered
 
-  @purge_meta_event
+  @delete_meta_event
   @C-1713
   Scenario Outline: A handler is not told what became of the delete it sent
     Given a policy "CustomerClosure" answers a customer's "ContractExpired" with a delete of order "order-1", and <state>
@@ -268,7 +268,7 @@ Feature: What a handler sends, and what angzarr adds to it
     program could do beside that is given up. A target in another process that
     cannot delete is found when the delete arrives: C-1713.
 
-  @purge_meta_event
+  @delete_meta_event
   @C-1349
   Scenario Outline: A handler that declares deletes keeps its program from starting in a build that cannot delete
     Given the application is not a delete build

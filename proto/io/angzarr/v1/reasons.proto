@@ -807,7 +807,7 @@ enum AngzarrReason {
   // expected sequence or without: checked before the expected sequence
   // (decision 14.174). docs/design/reason-keys.md §10.79;
   // docs/design/bus-interface.md §7.
-  ANGZARR_REASON_STREAM_PURGED = 94 [(reason) = {
+  ANGZARR_REASON_STREAM_DELETED = 94 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];
@@ -816,7 +816,7 @@ enum AngzarrReason {
   // that cannot delete: nothing is removed. A caller is answered it, the
   // coordinator of a handler in another process too.
   // docs/design/reason-keys.md §10.80; docs/design/bus-interface.md §7.1.
-  ANGZARR_REASON_PURGE_NOT_ENABLED = 95 [(reason) = {
+  ANGZARR_REASON_DELETE_NOT_ENABLED = 95 [(reason) = {
     args: ["stream"]
     grpc_status: FAILED_PRECONDITION
   }];

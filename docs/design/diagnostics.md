@@ -208,7 +208,7 @@ answered or reported instead, each by decision:
 
 - a client's message to a stream that is over is answered
   (FAILED_PRECONDITION ANGZARR_REASON_STREAM_ENDED or
-  ANGZARR_REASON_STREAM_PURGED); an event handler's leaves a dead letter
+  ANGZARR_REASON_STREAM_DELETED); an event handler's leaves a dead letter
   ([command-handling.md](command-handling.md) §3);
 - a handler that a caller waits for and that fails after the decision
   commits is reported to the caller beside the others' results, UNAVAILABLE

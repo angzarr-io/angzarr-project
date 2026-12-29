@@ -29,7 +29,7 @@ Only what is business:
 | An aggregate | accept or refuse an input, and the events it answers; a refusal of a type its command lists | handler-contract.md §3 and §6 |
 | An aggregate | to end its own stream, by deciding `StreamEnded` as its answer's last event | identity-and-streams.md §9.2 |
 | An event handler (a policy, a reactor) | its outputs: each one's payload and its destination root, and, under a book, each one's cause (the client library fills it under one event); for a refusal callback, its answer to the refusal | policies.md §3 and §6; reactors.md §4 |
-| An event handler | what a meta-event means to it (a projector drops its view of a purged stream; a policy tells its destination) | event-receivers.md §2.2 |
+| An event handler | what a meta-event means to it (a projector drops its view of a deleted stream; a policy tells its destination) | event-receivers.md §2.2 |
 | A projector | its read model: what it folds and writes | projectors.md §4 |
 | A reactor | its effect outside angzarr, its verdict, whether an effect is already applied, and its private caches | reactors.md §3 and §6 |
 
@@ -101,11 +101,11 @@ destination, and nothing checks how many aggregates its sends name
 | A terminal meta-event in an answer | the coordinator writes `StreamEnded` in the meta_event arm, refuses one not last (`ANGZARR_REASON_TERMINAL_EVENT_NOT_LAST`), and refuses every later input | identity-and-streams.md §9 |
 | A delete (`DeleteStreamRequest`) at its target | the target's coordinator runs it itself, never dispatching it to business code | bus-interface.md §7.1 |
 
-## 8. Purge and ending
+## 8. Delete and ending
 
 | Concern | Who decides | Where |
 |---|---|---|
-| A purge requested | the host's call, or an event handler's output carrying a `DeleteStreamRequest` | bus-interface.md §7 and §7.1 |
-| A purge run | the target's coordinator, for any sender, with no check of who may: erases the stream in one write, leaves its purge event, spends the root; refused in the plain build (`ANGZARR_REASON_PURGE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
-| A spent root's inputs | the coordinator refuses every one (`ANGZARR_REASON_STREAM_PURGED`) | bus-interface.md §7 |
+| A delete requested | the host's call, or an event handler's output carrying a `DeleteStreamRequest` | bus-interface.md §7 and §7.1 |
+| A delete run | the target's coordinator, for any sender, with no check of who may: erases the stream in one write, leaves its delete event, spends the root; refused in the plain build (`ANGZARR_REASON_DELETE_NOT_ENABLED`) | bus-interface.md §7 and §7.1 |
+| A spent root's inputs | the coordinator refuses every one (`ANGZARR_REASON_STREAM_DELETED`) | bus-interface.md §7 |
 | Ending one stream | an operator (EndStream), or the aggregate deciding `StreamEnded`; the coordinator refuses every later input (`ANGZARR_REASON_STREAM_ENDED`) | identity-and-streams.md §9 |

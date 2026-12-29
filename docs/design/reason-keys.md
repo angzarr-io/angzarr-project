@@ -918,7 +918,7 @@ ANGZARR_REASON_UNDECLARED_EVENT, because every event of the answer may
 be declared and the answer still be malformed by its order. Decision
 14.177.
 
-### 10.79 `ANGZARR_REASON_STREAM_PURGED`
+### 10.79 `ANGZARR_REASON_STREAM_DELETED`
 
 Any input but a delete, which finds the root done and writes nothing
 ([bus-interface.md](bus-interface.md) §7.1), to a deleted stream
@@ -932,10 +932,14 @@ handler's message the event that led to it is dead-lettered with it, as for
 ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 §3).
 
-### 10.80 `ANGZARR_REASON_PURGE_NOT_ENABLED`
+A dead letter that a store holds under the key `ANGZARR_REASON_STREAM_PURGED` is read
+as having this one, and one under `ANGZARR_REASON_PURGE_NOT_ENABLED` as having §10.80's:
+what is stored stays as it was written `[proposed]`.
+
+### 10.80 `ANGZARR_REASON_DELETE_NOT_ENABLED`
 
 A delete of a stream (`stream`) that still holds events, asked of a build
-without the `purge` feature: nothing is removed
+without the `delete` feature: nothing is removed
 ([bus-interface.md](bus-interface.md) §7). FAILED_PRECONDITION. A person who
 asks is answered it (C-1813), and so is the coordinator of a handler in another
 process: the handler's event is dead-lettered with it (C-1713). In its own process
@@ -1023,9 +1027,9 @@ with a format of the platform's own, or a library that does not have `json` yet
 ### 10.96 `ANGZARR_REASON_DELETES_NOT_ENABLED`
 
 `[proposed]` A policy or a reactor (`component`) whose sends list
-`DeleteStreamRequest`, in a build without the `purge` feature: the delete that it
+`DeleteStreamRequest`, in a build without the `delete` feature: the delete that it
 declares could not be made. INTERNAL, a misconfiguration, found before the program
-starts (HANDLER-DELETE-003, C-1349). Not ANGZARR_REASON_PURGE_NOT_ENABLED (§10.80),
+starts (HANDLER-DELETE-003, C-1349). Not ANGZARR_REASON_DELETE_NOT_ENABLED (§10.80),
 which answers a delete of one stream.
 
 ## 11. The local-process transport's keys

@@ -156,7 +156,7 @@ are terminal. What follows the write is each one's own: after a
 `StreamEnded` every input to the stream is refused before business code
 (ANGZARR_REASON_STREAM_ENDED); a `StreamDeleted` is all that is left of its
 stream, erased in the delete's one write: it stands at the sequence that the
-stream's next event would have had, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_PURGED;
+stream's next event would have had, and its root is spent, every input to it refused (ANGZARR_REASON_STREAM_DELETED;
 bus-interface.md §7). A `StreamEnded` is the same event whoever
 wrote it: an operator's end of the stream, or an aggregate's own answer, which ends its stream by deciding it
 as the answer's last event. A `StreamDeleted` is written by a delete alone.
