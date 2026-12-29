@@ -260,13 +260,23 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     Given <handler> of aggregate "order", and an event of order "order-1" that <waited>
     When <handler> has handled it, and the measures are read
     Then they hold one event for <handler> that was handled <late> after its recording
-    And of a try that failed before, or of an event passed over for its type, they hold no such time
+    And of a try that failed before, they hold no such time
 
     Examples:
       | handler                       | waited                                                           | late        |
       | the projector "OrderSummary"  | was handled at the second try, a second after its recording      | a second    |
       | the policy "OrderToInventory" | waited ten minutes, "inventory" being away                       | ten minutes |
       | the projector "OrderSummary"  | was on the DLQ for two hours, until its dead letter was put back | two hours   |
+
+  @parked
+  @C-2502
+  Scenario: An event passed over for its type is not counted among those that a handler handled
+    # Not built: nothing tells the coordinator which types a handler follows,
+    # neither its description nor its answer, so it cannot tell such an event
+    # from a handled one (proposed). See docs/design/measures.md section 2.
+    Given a projector "OrderSummary" of aggregate "order" that follows OrderPlaced alone
+    When order "order-1" records an event of another type, and the measures are read
+    Then they hold no time from its recording for "OrderSummary"
 
   @C-2493
   Scenario Outline: The measures say what is away, and what was lost meanwhile

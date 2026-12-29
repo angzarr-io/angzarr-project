@@ -30,7 +30,10 @@ of them. A series is made only for what the attributes below name.
 ## 2. Is it late (MANAGE-MEASURE-005)
 
 - **`angzarr.event.lag`** is taken once for each event that a handler has handled, as its position is saved: the clock now, less the time at which the event was recorded, and never less than 0.
-  Not taken: a try that failed, an event skipped as a repeat, one that the handler passes over by its type. One that was caught up or put back is as old as it is, which makes a peak.
+  Not taken: a try that failed, an event skipped as a repeat. One that was caught up or put back is as old as it is, which makes a peak.
+- **It errs low for a handler that follows few of its aggregate's types** (C-2502, not built). An event that the handler passes over by its type is counted too, mostly with a time near 0: neither the handler's description nor its answer
+  says which types it follows, so the coordinator cannot tell. Where it follows one event in a hundred, each of its own can be ten minutes late while the 95th percentile stays near 0. So an alarm on lateness goes by
+  `angzarr.outbox.oldest_age` as well `[proposed]`.
 - Two machines' clocks are compared where the handler is in another program.
 - An event that waits is in no histogram yet. That one shows in `angzarr.outbox.oldest_age`, and behind a broker in the broker's own queue.
 - Buckets reach from 10 ms to a day `[proposed]`: 0.01, 0.1, 0.5, 1, 5, 10, 30, 60, 300, 900, 3600, 14400, 86400.
@@ -53,7 +56,7 @@ of them. A series is made only for what the attributes below name.
 | `exited` | the process ended by itself, a crash included |
 | `unhealthy` | it was stopped, since its health was failing for the whole grace |
 | `disconnected` | the connection to it broke, and the process is not ours to watch |
-| `refused` | it came up as something else than before, or is set up wrongly |
+| `refused` | it came up as something else than before, or is set up wrongly. One loss until one comes up again, however often it is launched; `angzarr.relaunch_failed` counts the launches |
 | `given_up` | it is not launched again: a person is needed. Counted beside the loss that led to it |
 
   A stop that was asked for is no loss.
@@ -67,6 +70,9 @@ of them. A series is made only for what the attributes below name.
 - **The store's own codes** `[proposed]`. A driver's failure without an answer from the server is not one code but told apart: `angzarr-store-postgres-unanswered` (the server is silent past the limit), `angzarr-store-postgres-connect-refused`
   (no connection was made), `angzarr-store-postgres-pool-timed-out` (all connections stayed in use). `angzarr-store-postgres-driver-failed` is what is left.
 - **`db.client.connection.*`** are reported by who made the pool: angzarr's own program, or the host. A wait that ended without a connection counts in `.timeouts`, and is a `pool-timed-out` in the store's duration.
+
+- **A handler gives its failures codes of its own**, and may give a text for one. What is not shaped as a code (letters, digits, `-`, `_` and `.`, at most 100) is `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR` here `[proposed]`; the
+  dead letter and the log have the text.
 
 ## 5. There is no measure of failed publishes
 
@@ -103,5 +109,7 @@ A program that embeds angzarr hands in its meter and its listener, and sends whe
 A measure does not replace an alert. The measures show since when, and how often; the alert says which, and why.
 
 - **A broker's connection that stays down** is alerted at every failed try after the few quick ones, for every broker, and also where nothing is being recorded (C-1523, C-2500).
+  Quick goes by time: a try is quick for 5 seconds from the loss `[proposed]`, as long as the three tries on the curve of [bus-interface.md](bus-interface.md) §2.2 take. A broker that was started again is back by then, however often its client tried.
+  A client that its host lets give up is alerted once as it does, however soon, and the alert says that it is tried no more `[proposed]`.
 - **A database that is away at the start** likewise, for as long as it lasts (C-2107).
 - **Business logic that is not launched again** is alerted once, with the component and why (C-2501; [health.md](health.md) §7).
