@@ -173,6 +173,23 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
       | the policy "OrderToInventory" |
       | the reactor "ShipmentBooker"  |
 
+  @catch_up @start_time
+  @parked
+  @C-2530
+  Scenario Outline: A coordinator that is given a start time which cannot be one does not run, and says why
+    # Proposed. An application with several components names the one that each
+    # start time is for, and a name that is no policy's or reactor's is
+    # refused there as well.
+    Given the coordinator of <component> is given the start time <instant>
+    When it starts
+    Then it hands its component nothing, and ends with an error that names <why>
+
+    Examples:
+      | component                    | instant                | why                                                                    |
+      | the projector "OrderSummary" | "2026-12-01T00:00:00Z" | "OrderSummary", a projector, which needs the whole history             |
+      | the aggregate "order"        | "2026-12-01T00:00:00Z" | the aggregate "order", which handles no other component's events       |
+      | the reactor "ShipmentBooker" | "2026-12-01"           | the setting and its value, and that it takes a date, a time and a zone |
+
   @BUS-FEED-003
   Rule: A broker is told an event is done only once the event is handled; otherwise it is asked to bring the event again
 
