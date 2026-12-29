@@ -20,7 +20,10 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     A stream that gets no further event stays behind until someone asks. A
     handler that sends or acts does so for every old event, or for every one
     since its start time, if its platform gave it one. angzarr sets no time
-    limit on this work.
+    limit on this work. A stream on which something that only some events need
+    is away (BUS-AWAY-001), such as the target of a message, does not stop the
+    others either (proposed). If the handler itself can be given nothing, its
+    store or its business logic being away, the work ends there.
 
   @catch_up @catch_up_admin
   @C-1215
@@ -71,6 +74,18 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     When the operator asks for "OrderSummary" to be caught up on every stream it is behind on
     Then the answer reports order "0192a6b0-0000-7000-8000-000000000090" failed at position 2, and order "0192a6b0-0000-7000-8000-0000000000b4" caught up from no position to 2
     And one dead letter holds the event that failed
+
+  @catch_up @catch_up_admin
+  @C-2482
+  Scenario: A stream whose target is away does not stop the others
+    # Proposed.
+    Given a policy "OrderToInventory" of aggregate "order", which has processed nothing of orders "order-1", "order-2" and "order-3", each of which holds one OrderPlaced
+    And it answers OrderPlaced of order "order-1" and of order "order-3" with a command for "inventory", which is stopping, and that of order "order-2" with one for "shipping"
+    When the operator asks for "OrderToInventory" to be caught up on every stream it is behind on
+    Then the answer reports order "order-2" caught up, and orders "order-1" and "order-3" as waiting for something that is away, each before its event
+    And no dead letter is written
+    When "inventory" is started again, and the operator asks for the same again
+    Then the answer reports orders "order-1" and "order-3" caught up, and nothing of order "order-2"
 
   @catch_up @catch_up_admin
   @C-2277

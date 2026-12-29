@@ -318,6 +318,14 @@ them in their streams, and no dead letter is written (BUS-AWAY-001).
   tries again, with growing pauses. A transport is told "again later", and a broker brings the
   event again, as often as it takes. There is an alert at each try that fails, and no limit of time.
   Nothing counts towards the suspension of the handler (BUS-STUCK-006).
+- **Its end** (BUS-AWAY-002) is told to the host through the same callback as the alerts, `Released`, whatever it was that was away: the handler, the
+  stream and the sequence, once, if the waiting had raised an alert, and a line in the log, no alert. It is no
+  event and goes over no bus. One condition decides: the handler's position has passed the event. So a handled event is told, and one whose
+  stream was deleted, once the handler has handled the delete. A dead letter leaves the position before the event and is a report of its own, so it ends the waiting
+  and nothing more is told. If the delete is held up as well, there is one end, with the sequence of the last event that raised an alert.
+  - A display keeps one line for each handler and stream: an alert sets it, `Released` and a dead letter clear it.
+  - A suspension is no end: the event waits on, and its end is told if it comes in the same run.
+  - It is remembered in memory. A start begins with no alerts, and tells no end of one that was raised before it. A display is emptied then.
 - **Each time the event is given again, whole**: the handler is asked again, and what the other
   targets recorded before is known by its id.
 - **Tries already counted stay counted** while the target is away. Else a command that brings

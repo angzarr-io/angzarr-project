@@ -84,6 +84,10 @@ enum CatchUpOutcome {
   CATCH_UP_OUTCOME_FAILED = 3;
   // The receiver is suspended at this stream: nothing was handed.
   CATCH_UP_OUTCOME_SUSPENDED = 4;
+  // Something that only some events need is away, such as the target of a
+  // message: the position stays before the event, and no dead letter is
+  // written. The receiver's other streams go on.
+  CATCH_UP_OUTCOME_AWAY = 5;
 }
 
 // One stream's catch-up, answered once that stream's catch-up ends.
