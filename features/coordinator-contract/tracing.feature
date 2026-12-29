@@ -332,7 +332,9 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     kind. Most local setups have nobody to receive anything. A
     program that embeds angzarr hands in where its measures go
     (MANAGE-TRACE-004), unless angzarr's ready-made start starts it, which heeds
-    the same settings.
+    the same settings. A program that sends says so in its log as it starts, and
+    where to, without a password (proposed): it may have the settings from a
+    shell where they were meant for another.
 
   @parked
   @C-2496

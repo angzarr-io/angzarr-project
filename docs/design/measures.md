@@ -90,7 +90,8 @@ A program that embeds angzarr hands in its meter and its listener, and sends whe
 
 - An empty variable counts as not set, as the standard says. There are no variables of angzarr's own for this.
 - **`service.name`** is the component's name (`agg-order`, `policy-order-inventory`), `service.version` angzarr's release, `service.instance.id` new at each start `[proposed]`.
-- **The program's log is not sent this way.** It goes to its standard output, as always.
+- **The program's log is not sent this way**, nor as part of a step. It goes to its standard output, as always.
+- **A program that sends says so** in its log as it starts, with the scheme, host and port that it sends to, and no more of the address `[proposed]`.
 - **Nothing waits for the collector.** Sending is on a task of its own, with the standard's limits on time and on what is held back; what does not fit is dropped. While the collector is away a
   warning is logged at the first failed try and once when it is back `[proposed]`, no alert, and readiness and liveness do not change. At a stop what is left is sent within the time that
   the stop has, and not longer.
