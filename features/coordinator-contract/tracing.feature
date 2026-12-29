@@ -291,7 +291,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | the disk of its store, SQLite, is full                                          | the store cannot be written                                                    | the disk has room again and a write has succeeded | nothing       |
       | the child process of the business logic of "order" crashes and does not come up | the business logic of a component is not there, and that of "order" ended once | a child process came up                           | that one end  |
 
-    @parked
     Examples:
       | what happens                                  | they say                                       | it is over                  | what was lost |
       | the connection to its broker, NATS, drops     | the broker is not connected, and was lost once | the connection stands again | that one loss |
@@ -346,7 +345,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
     where to, without a password (proposed): it may have the settings from a
     shell where they were meant for another.
 
-  @parked
   @C-2496
   Scenario Outline: What angzarr's own program sends is where the settings say
     Given the coordinator of aggregate "order" in a program of its own, and <settings>
@@ -361,7 +359,6 @@ Feature: Traces and measures - where the time of a request went, and in which pr
       | they name a collector and another name for the service | it receives them from a service with that name                                                  |
       | they name a collector that is away                     | a warning is in the log, no alert is raised, and the coordinator is ready                       |
 
-  @parked
   @C-2497
   Scenario: A password in the settings is told to nobody but the collector
     Given the coordinator of aggregate "order" in a program of its own, set to send to a collector with a password in a header
