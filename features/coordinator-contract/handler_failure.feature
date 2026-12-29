@@ -397,6 +397,34 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
 
   @readiness
   @parked
+  @C-2500
+  Scenario Outline: A broker that stays away is alerted though nothing is recorded
+    # Else nobody hears of it before the first event has to wait.
+    Given an application whose events go to <event bus>, a broker, and in which nothing is recorded
+    When the connection to the broker drops, and cannot be made again for ten minutes
+    Then an alert is raised at every try that fails once the few quick ones are spent, and none after the connection stands again
+
+    Examples:
+      | event bus |
+      | NATS      |
+      | RabbitMQ  |
+
+  @readiness
+  @C-2501
+  Scenario Outline: Business logic that angzarr no longer starts is alerted
+    # It does not come back by itself, so what waits for it needs a person.
+    Given an aggregate "order" whose business logic runs in a child process
+    When <what happens>
+    Then an alert is raised once that names "order" and why its business logic is not started again
+    And each end and each new start of the child process is in the log
+
+    Examples:
+      | what happens                                                                                   |
+      | its child process has been unhealthy again after each of the restarts that its platform allows |
+      | its child process is set up so that it cannot say how it is                                    |
+
+  @readiness
+  @parked
   @C-2305
   Scenario Outline: While its upcaster is away, a handler waits only where an event is in an old form
     Given a projector "OrderSummary" of aggregate "order", whose upcaster runs <upcaster runs> and cannot be reached

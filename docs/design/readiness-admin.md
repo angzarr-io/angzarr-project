@@ -186,6 +186,8 @@ Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.
 
 ## 6. What waits and what has failed, as measures
 
+All measures in one table: [measures.md](measures.md).
+
 Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `handler`; no stream, id or
 word of a message is in one.
 

@@ -253,7 +253,7 @@ receives its first message; never by the host's code, and never by restarting
 the process. Meanwhile the handlers it served report DISCONNECTED (§2.3), and
 the runtime's readiness stays SERVING: the broker coming
 back mends it, not a drain. Each failure is reported to the host's `report`,
-logged and counted (`angzarr.serve_failed`), never discarded, and once the few
+logged and counted ([measures.md](measures.md) §3), never discarded, and once the few
 quick tries are spent each one raises an alert (C-1523). The rejoined serve
 goes on with the events that the bus still holds (§2) and with the outbox's entries (§2.4),
 and searches no stream.
@@ -1323,8 +1323,7 @@ process nothing is published: the commit itself is the word (§4).
 
 - **A publish that fails** leaves the event's entry in the outbox, and it is sent again after a
   pause (§8). Each failed try is an error log, an alert
-  after a few quick ones, and the metric `angzarr.publish_failed` with the
-  attributes `aggregate` and `reason`. The commit stands.
+  after a few quick ones; [measures.md](measures.md) §5 says why it is no measure. The commit stands.
 - **Nothing is lost.** The events are in the store. One that a crash left
   unpublished has its entry in the outbox, and is published at the next start of
   any copy, or with its stream's next event (§2.4).
