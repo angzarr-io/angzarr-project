@@ -267,7 +267,8 @@ message DiagnosticArg {
 }
 
 // Errors in the order they happened: a failure, then each that followed in
-// its wake. Always a list, even of one error. Also every failure status's
+// its wake; in a dead letter, reasons that each stand by themselves
+// (DeadLetterFailure). Always a list, even of one error. Also every failure status's
 // detail, beside its one google.rpc.ErrorInfo (diagnostics.md §1).
 message DiagnosticList {
   repeated Diagnostic items = 1;
@@ -530,8 +531,10 @@ enum DeliveryOutcome {
 
 // region dead_letter
 // A dead letter: an event that a handler failed on, on the dead letter queue
-// (DLQ) until it is handled. It then leaves by itself. A command, a fact or a
-// delete that a handler sent is never one: it is sent
+// (DLQ) until it is handled. It then leaves by itself; an operator can throw it out. The handler's later
+// events of that stream wait behind it, unless what failed is a message to a
+// stream that is ended or deleted: its reasons then name each such stream.
+// A command, a fact or a delete that a handler sent is never one: it is sent
 // directly, so when it fails, the event that led to it is what failed, and the
 // handler sends it again. A client's command or fact is never on the DLQ.
 // docs/design/dead-letters.md.
@@ -551,8 +554,11 @@ message AngzarrDeadLetter {
 message DeadLetterFailure {
   google.protobuf.Timestamp at = 1;
   oneof why {
-    // The logic's own code, if it gave one; else angzarr's.
-    Diagnostic reason = 2;
+    // The logic's own code, if it gave one; else angzarr's. Always a list, even
+    // of one. For messages to streams that were over, one entry for each such
+    // stream, naming it. Each entry stands by itself: go by its code, never by
+    // its position.
+    DiagnosticList reasons = 2;
     // A transport's own why, packed, its key implied by its type (decision
     // 14.107).
     google.protobuf.Any transport = 3;

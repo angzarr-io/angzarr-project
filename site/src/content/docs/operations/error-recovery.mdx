@@ -38,7 +38,7 @@ Every error angzarr sends carries a **key** and an **argument map**, never rende
 | Where | The key | The map |
 |-------|---------|---------|
 | A gRPC status | The status message, and the `google.rpc.ErrorInfo` reason (domain `angzarr.io`) | The `ErrorInfo` metadata |
-| A message (`AngzarrDeadLetter`'s `reason` arm) | `Diagnostic.code` | `Diagnostic.args` |
+| A dead letter (each entry of `DeadLetterFailure.reasons`) | `Diagnostic.code` | `Diagnostic.typed_args` |
 | A typed refusal object | Its type (on the wire, reason `ANGZARR_REASON_COMMAND_REFUSED` with metadata `refusal_type`) | Its fields |
 
 This holds for business code too. A handler's refusal is always typed, its refusal object (decision 14.95); a re-run (`ABORTED`) and every handler bug carry a diagnostic code and its args. No free text crosses any boundary: a handler bug is answered `ANGZARR_REASON_UNHANDLED_HANDLER_ERROR`, carrying the handler's own diagnostic as its cause (a panic's cause is `ANGZARR_REASON_HANDLER_PANICKED`), and what the error or panic said stays in the handler's own log. A wrapped cause is flattened into the args: its code under the arg's name and its args under `<name>.<arg>`.
@@ -126,7 +126,7 @@ What an event handler fails on goes on the dead letter queue of the bus and stay
 | An event handler fails permanently (`INTERNAL`, `UNKNOWN`, `DATA_LOSS`) | Its event is dead-lettered and alerted at once |
 | An event handler's failure that may pass outlasts the few tries | Its event is dead-lettered and alerted |
 | The target of a command or fact that a handler sent fails, or cannot be reached | The event that led to it is dead-lettered: at once for a permanent failure, after a few tries otherwise |
-| A handler's command or fact to a stream that is over | No dead letter: the event counts as handled. A command raises an alert, a fact is logged |
+| A handler's command or fact to a stream that is over | The event that led to it is dead-lettered and alerted at once, and the handler goes on with the stream's next event |
 | A handler's delete that its target cannot do | The delete is dead-lettered |
 | A client's command or fact that fails | Never dead-lettered: the client is answered the status, and tries again. A bug also raises an alert |
 
@@ -137,7 +137,9 @@ What an event handler fails on goes on the dead letter queue of the bus and stay
 
 ### Putting dead letters back
 
-An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given that one event once more, and the operator is told of each: handled, failed again and why, or suspended. The stream's later events come right after it. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled. angzarr has no call to discard one, and never skips an event.
+An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given that one event once more, and the operator is told of each: handled, failed again and why, or suspended. The stream's later events come right after it. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled.
+
+An operator can throw one out, by its id. The entry and its alert go, and nothing else changes: the stream still waits for a release that copes with the event, and angzarr never skips one. Only where a message had gone to a stream that is over does throwing it out end the matter, since nothing waits behind it.
 
 A platform may have the dead letters of failures that can pass put back by age. It is off unless the platform sets it.
 

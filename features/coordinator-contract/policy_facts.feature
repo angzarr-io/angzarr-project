@@ -10,18 +10,14 @@ Feature: When an event counts as handled, for the messages a policy answers
     And the inventory aggregate declares RecordStockHoldRequest a fact, with the (fact) option
 
   @BUS-ORDER-003
-  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target, or its target's stream is over
+  Rule: An event counts as handled only when each message the handler sent for it has been accepted or refused by its target
 
     Otherwise a later event's message could arrive before an earlier one's. The
     messages of one answer have no order among them: each is sent, whatever
     becomes of the others, and only one that failed is sent again. Only a
     delete goes last (HANDLER-DELETE-002). What depends on something having
-    happened follows the event that records it. A
-    stream that was deleted or ended can never accept, so its answer is final:
-    a command to it raises an alert, a fact to it is only logged (for a
-    compensation an alert is raised too: HANDLER-REFUSED-002), and the
-    event counts as handled. So nothing is left that could still be handled,
-    and nothing goes on the DLQ.
+    happened follows the event that records it. A message to a stream that is
+    over waits for no answer: BUS-STUCK-008.
 
   @policy_facts @order
   @C-1494
@@ -52,24 +48,6 @@ Feature: When an event counts as handled, for the messages a policy answers
       | away  | other |
       | inv-7 | inv-8 |
       | inv-8 | inv-7 |
-
-  @handler_failure
-  @C-1487
-  Scenario Outline: A message to a stream that is over holds nothing up
-    Given a policy "OrderToInventory" translating from "order" to "inventory"
-    And the "inventory" stream "inv-7" is over: it was <ended>
-    And order "order-1" records OrderPlaced and then OrderConfirmed, and "OrderToInventory" answers OrderPlaced with a <message> for "inv-7"
-    When "OrderToInventory" is handed the events of order "order-1"
-    Then <outcome>
-    And "OrderToInventory" is not told that "inv-7" is over: nothing comes back to it as a refusal
-    And "OrderToInventory" is handed the OrderConfirmed event
-
-    Examples:
-      | ended   | message              | outcome                                                                                                                        |
-      | ended   | ReserveStock command | an alert is raised that names ReserveStock and "inv-7", with reason ANGZARR_REASON_STREAM_ENDED, and nothing is dead-lettered  |
-      | ended   | OrderShipped fact    | the fact is only logged, and nothing is dead-lettered                                                                          |
-      | deleted | ReserveStock command | an alert is raised that names ReserveStock and "inv-7", with reason ANGZARR_REASON_STREAM_PURGED, and nothing is dead-lettered |
-      | deleted | OrderShipped fact    | the fact is only logged, and nothing is dead-lettered                                                                          |
 
   @policy_refusal
   @C-1488
@@ -104,3 +82,77 @@ Feature: When an event counts as handled, for the messages a policy answers
       | the same two facts, now the one for "inv-8" first                     | "inventory" "inv-7" records nothing more, and "inv-8" records its fact                              |
       | two facts of that type, the one for "inv-7" now with another quantity | "inventory" "inv-7" keeps the first quantity and records nothing more, and "inv-8" records its fact |
       | two facts of that type, now for "inv-9" and "inv-8"                   | "inventory" "inv-9" and "inv-8" record theirs, and what "inv-7" recorded stands                     |
+
+  @BUS-STUCK-008
+  Rule: A message to a stream that is over leaves a dead letter at once, and its sender goes on
+
+    A stream that was deleted or ended can never accept: whoever sent a
+    command, a fact or a compensation there has a mistake in it, which a person
+    must hear of. But a dead letter holds up what follows for the sake of the
+    order, and a stream that takes nothing any more has none to keep. So the
+    handler goes on with the stream's next event, once the other messages of
+    its answer are taken (BUS-ORDER-003). Only an operator has such an event
+    given again (C-2504). A target that never existed is no mistake that
+    angzarr could see: its first message starts the stream, and its logic
+    decides. A client is told that a stream is over, and nothing goes on the
+    DLQ: AGG-OVER-001.
+
+  @handler_failure
+  @C-1487
+  Scenario Outline: A message to a stream that is over leaves a dead letter at once, and holds nothing up
+    Given <handler> of aggregate "order", set to three tries, and the "inventory" stream "inv-7", which was <over>
+    And order "order-1" records OrderPlaced and then OrderConfirmed, and <handler> answers OrderPlaced with a <message> for "inv-7"
+    When <handler> is handed the events of order "order-1"
+    Then the <message> is sent once, and one dead letter of <handler> holds the OrderPlaced event, with reason <reason> naming "inventory" "inv-7", and an alert is raised once
+    And <handler> is not told that "inv-7" is over: nothing comes back to it as a refusal
+    And <handler> handles the OrderConfirmed event, with no further event needed
+
+    Examples:
+      | handler                       | over    | message              | reason                       |
+      | the policy "OrderToInventory" | ended   | ReserveStock command | ANGZARR_REASON_STREAM_ENDED  |
+      | the policy "OrderToInventory" | ended   | OrderShipped fact    | ANGZARR_REASON_STREAM_ENDED  |
+      | the policy "OrderToInventory" | deleted | ReserveStock command | ANGZARR_REASON_STREAM_PURGED |
+      | the policy "OrderToInventory" | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_PURGED |
+      | the reactor "ShipmentBooker"  | ended   | ReserveStock command | ANGZARR_REASON_STREAM_ENDED  |
+      | the reactor "ShipmentBooker"  | deleted | OrderShipped fact    | ANGZARR_REASON_STREAM_PURGED |
+
+  @handler_failure
+  @C-2521
+  Scenario: Several messages of one answer to streams that are over leave one dead letter, which names each stream
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which was ended, and one for "inventory" "inv-9", which was deleted
+    When order "order-1" records OrderPlaced
+    Then one dead letter of "OrderToInventory" holds the OrderPlaced event
+    And it says that "inv-7" was ended and that "inv-9" was deleted, and holds neither command
+
+  @handler_failure
+  @C-2504
+  Scenario Outline: A dead letter that a stream which is over left ends the same way when it is put back, unless the logic has changed
+    # Proposed.
+    Given dead letter 31 of the policy "OrderToInventory" holds the OrderPlaced event of order "order-1", for which it had sent a ReserveStock command to "inventory" "inv-7", which was ended
+    And "OrderToInventory" has since handled the OrderConfirmed event of that order
+    When <the logic>, and the operator puts back dead letter 31
+    Then the operator is told that <told>, and <outcome>
+    And "OrderToInventory" is not handed OrderConfirmed again
+
+    Examples:
+      | the logic                                                    | told                                                     | outcome                                                                          |
+      | nothing has changed                                          | it failed again, with reason ANGZARR_REASON_STREAM_ENDED | dead letter 31 says that it failed twice, and an alert is raised                 |
+      | a corrected release answers OrderPlaced with one for "inv-8" | it was handled                                           | "inventory" "inv-8" records the reservation, and dead letter 31 has left the DLQ |
+
+  @handler_failure
+  @C-2505
+  Scenario: An event that a stream which is over sent to the DLQ is given again to nobody by itself
+    # Proposed.
+    Given a dead letter of the policy "OrderToInventory" holds the OrderPlaced event of order "order-1", for which it had sent a ReserveStock command to "inventory" "inv-7", which was ended
+    When the program is started again, and order "order-1" records OrderShipped
+    Then "OrderToInventory" is handed OrderShipped, and not OrderPlaced
+    And the dead letter is as it was, and no further alert is raised
+
+  @handler_failure
+  @C-2506
+  Scenario: Beside a message to a stream that is over, the others of the answer still hold the event until they are taken
+    # Proposed.
+    Given a policy "OrderToInventory" that answers OrderPlaced with a ReserveStock command for "inventory" "inv-7", which was ended, and a BookShipment command for "shipping", which cannot be reached
+    When order "order-1" records OrderPlaced and then OrderConfirmed
+    Then "OrderToInventory" is not handed OrderConfirmed
+    And once "shipping" can be reached, it handles BookShipment once, one dead letter holds the OrderPlaced event with reason ANGZARR_REASON_STREAM_ENDED, and "OrderToInventory" is handed OrderConfirmed
