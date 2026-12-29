@@ -78,6 +78,52 @@ Feature: Upcasting - readers and handlers only ever see current shapes
       | the upcaster       | the business logic | not ready |
       | the business logic | the upcaster       | ready     |
 
+  @upcasting
+  @C-2522
+  Scenario Outline: An event that waited in a broker over a release of its handler is not passed over
+    # [proposed] It was current as it was published. A handler says of an event that it
+    # does not know that it has nothing to do, so nobody would hear of the loss.
+    Given <handler> across a network, following "order", whose next release knows OrderPlaced and no longer OrderPlacedV1
+    And an OrderPlacedV1 event that waits for it in the broker as that release takes its place, with an upcaster of its own that upcasts OrderPlacedV1 to OrderPlaced
+    When the release handles what waited
+    Then it is given that event as an OrderPlaced, once, and never an OrderPlacedV1
+
+    Examples:
+      | handler                       |
+      | the policy "OrderToInventory" |
+      | the projector "OrderSummary"  |
+      | the reactor "ShipmentBooker"  |
+
+  @upcasting @sidecar_down
+  @C-2523
+  Scenario Outline: While a handler's own upcaster is away, an old event waits for it
+    # [proposed] Until the upcaster has once said what it takes, nothing says which events
+    # are old.
+    Given a projector "OrderSummary" following "order", with an upcaster of its own that upcasts OrderPlacedV1 to OrderPlaced and that <upcaster is>
+    When "OrderSummary" is due to be given an OrderPlacedV1 event of order "order-1" and an OrderPlaced event of order "order-2"
+    Then the first waits, with no dead letter, and the second <second>
+    And once the upcaster can be reached, "OrderSummary" is given an OrderPlaced event of each order, with no later event needed
+
+    Examples:
+      | upcaster is                            | second     |
+      | has not been there yet                 | waits too  |
+      | was there, and cannot be reached again | is handled |
+
+  @upcasting @upcaster_descriptor
+  @C-2524
+  Scenario Outline: Of a handler's own upcaster only what needs no types of the handler is checked
+    # [proposed] A handler does not say which types it handles.
+    Given a projector "OrderSummary" following "order", with an upcaster of its own whose description <has>
+    When the coordinator connects to the upcaster
+    Then the description is <outcome>
+
+    Examples:
+      | has                                                 | outcome                                                       |
+      | is an upcaster of another component                 | refused, for reason ANGZARR_REASON_UPCASTER_NOT_ITS_COMPONENT |
+      | has two rules taking one type                       | refused, for reason ANGZARR_REASON_UPCAST_RULE_DUPLICATE      |
+      | has rules that upcast in a cycle                    | refused, for reason ANGZARR_REASON_UPCAST_CHAIN_NOT_CURRENT   |
+      | has a rule producing a type nothing else is said of | held                                                          |
+
   @upcasting @upcast_keying
   @C-0819
   Scenario: A stream's pages are answered keyed by sequence, never by position

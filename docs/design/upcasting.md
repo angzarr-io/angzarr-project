@@ -59,10 +59,17 @@ rules take (§8). (Live publishing carries only what was just appended,
 which business code wrote in the current shape; old shapes reach
 subscribers through stored history.) Consumers of another component's
 stream (policies, projectors, reactors) are therefore given events in the shape
-that is current as they are published or read. An upcaster of a consumer's own
-is for the message that waited in a broker while a new release of the consumer
-came `[proposed]`. Stored events
+that is current as they are published or read. Stored events
 are never rewritten: upcasting happens on the way out.
+
+**A consumer's own upcaster** `[proposed]` is for the message that waited in a
+broker while a new release of the consumer came: it was current as it was
+published, and is old as it arrives. A handler names no types that it handles,
+and answers an event that it does not know with nothing, so without one such an
+event is passed over in silence. The consumer's coordinator puts each event that
+it is about to hand over through the consumer's upcaster, whichever of the
+followed aggregates it is of, and after the aggregate's own where that runs
+beside it. What is on the DLQ, and what positions count, is the event as it came.
 
 ## 3. Commands and facts
 
@@ -110,7 +117,9 @@ away, so their upcasters are permanent.
 A sidecar that is configured but unreachable, or whose descriptor
 the coordinator does not hold (§8), stalls what needs it and nothing else: a
 payload of a type that the component does not have now waits, and current ones go
-on. The coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
+on. For a handler, what is old is what the rules last held take, and until its
+upcaster has first been described every event waits: nothing says yet which are
+old `[proposed]`. The coordinator reports `RUNTIME_CONDITION_UPCASTER_UNAVAILABLE`
 ([health.md](health.md) §3) and alerts, once for one outage `[proposed]`, and stays
 ready; a caller and a query that
 meet such a payload are answered
@@ -219,6 +228,12 @@ rpc, coordinator calls it on startup and then routes appropriately").
 
   An aggregate's current types are its events, commands and
   facts, as its registered descriptor lists them ([component-descriptors.md](component-descriptors.md) §3).
+  A policy, a projector and a reactor name no types that they handle, so
+  nothing says what a chain should end in: the upcaster of one is held to the checks
+  that every descriptor has and to its component, and of its rules only two that take one
+  type and a chain that comes back to a type it has passed are refused
+  `[proposed]`. **Warning:** a rule that makes a type that the handler does not
+  know is not noticed, and the handler passes over those events.
   A business process that describes itself as an upcaster is refused
   `ANGZARR_REASON_DESCRIPTOR_NO_KIND`: a kind its coordinator does not take
   from a business process.
@@ -237,5 +252,10 @@ rpc, coordinator calls it on startup and then routes appropriately").
   coordinator learns what it talks to, with its lifecycle (pulled on
   connect and reconnect, checked, refused, asked again); an upcaster arm reuses
   all of it, but for the alert, which is one for one outage `[proposed]`.
-- Scenarios: C-1112 to C-1118, and in a pod C-2510 and C-2511 (`upcasting.feature`);
+- **Its version.** What serves the upcaster may make its rules_version from the
+  types of its rules alone, and then a rule whose code changed leaves it as it was.
+  Nothing decides by it. In a pod the image's tag tells two builds apart
+  `[proposed]`.
+- Scenarios: C-1112 to C-1118, in a pod C-2510 and C-2511, and a handler's own
+  C-2522 to C-2524 (`upcasting.feature`);
   a business process describing an upcaster, C-0687 (`component_discovery.feature`).
