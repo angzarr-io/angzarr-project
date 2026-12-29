@@ -1,12 +1,11 @@
 # Ingesters: an outside feed's records, recorded as facts
 
-**Status:** ON HOLD, not normative: nothing here is to be built (decision 14.173). The owner answered against this draft: "angzarr should hold last ingested position and park. the ingester business logic should return a pkey for the entity and position, outputting facts and that pkey/position", through the policy's step and the outbox. The draft has the ingester keep its own position (its head, §2 to §4). The service is `io.angzarr.component.v1.IngesterService` (`proto/io/angzarr/component/v1/ingester.proto`), its messages beside it. The declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`).
+**Status:** normative, not built yet (decision 14.224). The service is `io.angzarr.transport.distributed.v1.IngestService` (`transport/distributed/v1/ingest.proto`) `[proposed]`; the declaration is `IngesterDecl` (`options.proto`), the descriptor `IngesterDescriptor` (`types.proto`). The behaviour is `ingester_delivery.feature`.
 
 AN INGESTER IS THE INBOUND MIRROR OF A PROJECTOR. A projector folds
 angzarr's events into outside output; an ingester turns an outside feed's
 records into angzarr facts. It is woken by its outside feed (a topic, a
-webhook's queue, a change log), never by angzarr events, and it keeps its
-own position in that feed.
+webhook's queue, a change log), never by angzarr events.
 
 It records FACTS only, each keyed by the outside record's own id, so a
 record read again is answered DUPLICATE. It sends no command: what an
@@ -37,127 +36,110 @@ message PaymentsIngester {
 It follows no events, so it has no sources; a Follows in its marker
 fails generation. Its sends are the facts it may record, of any
 aggregate, the coordinator stamping each fact's aggregate from its type's
-declaration (§2); a command
+declaration; a command
 in them fails generation. Its descriptor (IngesterDescriptor) copies its
 sends ([component-descriptors.md](component-descriptors.md) §3).
 
-## 2. The coordinator reads; the ingester serves
+## 2. The buffer
 
-The ingester's coordinator is the caller, as it is of every component
-service; the ingester's business process serves IngesterService. Each
-feed is read one call at a time, in order:
-
-```text
-  1. position   where the feed is: the last Read's `through`, or at start
-                IngesterService.Positions (§3)
-  2. read       IngesterService.Read(feed, from): answered once the feed
-                has records past `from`, as facts (IngestedFact) and
-                `through`, the position past them; or empty at the call's
-                deadline, and read again
-  3. record     each fact, in order, through the destination's Record
-  4. advance    IngesterService.Advance(feed, past = through, held = from)
-```
-
-Why the coordinator pulls (angzarr's inversion of control): the host owns
-every connection. It hands the ingester's business process its feed's
-client (a broker consumer, a webhook's queue) and the coordinator its
-channel to that business process, as for every component. Pulled, the
-coordinator is a gRPC client of IngesterService as it is of
-ProjectorService, holding the retry policy, the failure setting and the
-position asks, as for every handler. Pushed, the ingester would need a
-client to the coordinator, handling its own failures beside the
-coordinator's, and the coordinator could neither hold its failure
-setting nor ask its position before it reads. angzarr never polls: Read
-returns when the feed has records, so the feed wakes the ingester; an
-outside system that can only be polled is polled by the ingester's own
-code, on the host's clock.
-
-**What the coordinator stamps.** An IngestedFact carries a Cover naming
-its root, the payload and the record's id (`external_id`); the
-coordinator builds the rest, as for an external fact
-([identity-and-streams.md](identity-and-streams.md) §3.3 and §6.4), the
-Cover's aggregate stamped over whatever the ingester set
-(decision 14.179):
+The ingester's program opens the source, reads it, and turns each record into a fact. It
+hands the fact to its coordinator (`IngestService.Ingest`), which saves it with the
+feed's place, in one write, in the ingester's own database, and confirms it. Only then does
+the program tell the source that the record is done. The coordinator sends the fact on by
+gRPC, in the feed's order, and removes it from the buffer once its aggregate has answered
+that it is recorded.
 
 ```text
-  - aggregate: the one its type's declaration names;
-  - root: the Cover's, the ingester's;
-  - external provenance: FactOrigin, external_id the record's id,
-    description the ingester's name;
-  - fact_id: derived from external_id (§3.3), or, where that is empty, the one
-    that the ingester's component library made from the fact's marked parts,
-    so the record read again is answered DUPLICATE;
-  - correlation_id: the fact_id's value, as an external fact's.
+  source ─record→ program ─Ingest→ coordinator: buffer and place, one write
+  source ←done── program ←ok────── coordinator
+                                   coordinator ─Record→ aggregate; then removed
 ```
 
-An external_id must be unique across every source addressing one stream
-(identity-and-streams.md §6.4): an ingester whose record ids may collide
-with another source's prefixes them.
+So a source is taken in whatever the aggregate does. While a target is away its facts wait,
+as any message does (BUS-AWAY-001), and taking in goes on.
 
-**What the coordinator checks**, each the ingester's bug, under its
-failure setting (§4): a fact its sends does not list
-(ANGZARR_REASON_UNDECLARED_OUTPUT), a Cover lacking a root (unset, or a root not 16 bytes), an
-empty external_id with no fact_id (INVALID_ARGUMENT,
-identity-and-streams.md §6.4), a
-fact its destination cannot decode or has no handler for.
+**The buffer is limited by the ingester's database alone.** There is no setting for its size
+and nothing slows the source down: a target that is away for long fills the disk. Watch
+`angzarr.outbox.entries` and `angzarr.outbox.oldest_age` under the ingester's name
+([measures.md](measures.md)). When the database takes nothing more, `Ingest` answers
+UNAVAILABLE, nothing is confirmed, and the source keeps the record. The library tries a feed
+with a place again, with growing pauses; without one the program is told, and a webhook
+answers 503. The facts already in the buffer go on being sent, but removing them needs a
+little room too: make some.
 
-## 3. Its own position
+**Several records in one call** share one write. That is worth having for a burst from a file
+or a topic.
 
-An ingester keeps its own position in each feed, in its own store, and
-angzarr keeps none: no record, no copy between asks. It is asked:
+## 3. The place in a feed
 
-```text
-  IngesterService
-  Positions                    every feed it reads, each with its cursor
-                               (unset: never read)
-  Advance(feed, past, held)    move one feed's position on
-  FeedPosition                 a feed and its FeedCursor: the feed's own
-                               position, opaque to angzarr
-  store                        the identity of the store that the facts are
-                               recorded in, carried by both asks
-```
+angzarr keeps the place; the program asks for it (`Position`) before it reads anything. The
+place is the source's own (an offset, a page token), and angzarr only keeps it. If it cannot
+be told, nothing is read: a feed is never started anew by mistake.
 
-The rules:
+A call says where its sender believes that the feed stands. If it stands elsewhere, another
+copy of the program was first, as in a release: `ANGZARR_REASON_POSITION_MOVED`, nothing is
+saved, and the library asks again.
 
-- **Asked, never assumed.** At start, before any Read, the coordinator
-  asks Positions; an ingester that does not answer has failed, reported
-  UNAVAILABLE ANGZARR_REASON_PROJECTOR_POSITION_UNANSWERED and DEGRADED,
-  and nothing is read until it answers. The miss is never read as "never
-  read": it never starts a feed from its start silently.
-- **Advanced after recording.** The ingester records `past` only when
-  Advance asks, after every fact before it is recorded: at or past `past`
-  it changes nothing; at `held` it records `past` in one commit;
-  anywhere else it refuses ANGZARR_REASON_POSITION_MOVED. A crash between
-  the facts and the advance reads them again, and each is answered
-  DUPLICATE: delivery at least once, the effect once.
-- **The store's identity.** Positions and Advance carry it; an ingester
-  holding positions stamped with another identity clears them before it
-  answers and reads each feed again from its start, since the facts it
-  recorded are not in the store now named.
+A source that keeps its own place, as a webhook's sender does, names no feed. It has no
+order of its own, so the facts for one stream keep the order in which they came, and those
+for different streams do not wait for each other.
 
-## 4. Failures
+**A record may come twice**, after a crash or a slow answer. Its fact has the record's own id
+([identity-and-streams.md](identity-and-streams.md) §6.4), and its aggregate records it once.
+The id must be unique among all that is sent to one stream: a source whose ids may meet
+another's puts a prefix before them.
 
-The same failure setting as every handler's, on_handler_failure, with the
-retry policy before it ([bus-interface.md](bus-interface.md) §6):
+## 4. What the coordinator sets and checks
 
-- **A Read or a Positions that fails** (the feed unreachable) holds the
-  feed: retried after the retry policy's delay, reported DEGRADED, never
-  dead-lettered, since no record failed.
-- **A fact its destination fails to record** (unreachable, a lost race) is
-  sent again as a policy's fact is, until it is answered or a time limit its
-  host set is reached (decision 14.195), then logged
-  and alerted, and the feed moves past it: the destination's failure, not the
-  ingester's ([policies.md](policies.md) §2).
-- **The ingester's bug** (a fact a check of §2 refuses, or a record it cannot
-  decode): PARK, the default, logs it and alerts, advances the feed to
-  the record before it, and parks the feed there; HALT does the same, parks the
-  feed and stops the ingester. A parked feed is not read. Its park mark is the
-  ingester's record in the position store under the feed's name, holding no
-  position, with the failing record's `after`. An operator releases the mark, and the feed is
-  read again from its position.
+It sets the fact's aggregate, which its type's declaration names, its edition, its
+correlation where none is given, and the ingester's name as the origin's description.
 
-A parked or halted ingester reports DEGRADED or HALTED as any handler
-(event-receivers.md §5).
+It refuses at once, with nothing saved: a type that the ingester's sends do not list
+(`ANGZARR_REASON_UNDECLARED_OUTPUT`); a fact with no root, or with neither an external_id nor a
+fact_id, and a named feed without the place after the facts (INVALID_ARGUMENT); a fact larger
+than its database takes (`ANGZARR_REASON_WRITE_TOO_LARGE`). Each is the ingester's bug, and its
+feed goes on once a release of the ingester has mended it.
+
+It is called over a socket in the pod's shared volume, whose path the program finds in
+`ANGZARR_COORDINATOR_SOCKET` `[proposed]`. No port offers the service.
+
+## 5. A fact that is not recorded
+
+**A bad fact is mended by a release of the aggregate, not of the ingester.** The source was
+told that the record is done, and the fact stands as it was handed in. If its aggregate fails
+on it, it goes on the DLQ, at once or after a few tries as for any failure, with an alert. The
+feed's later facts wait behind it, for the sake of the order; those of a source without a
+place wait only where they are for the same stream. Taking in goes on, so the buffer grows
+meanwhile. The fact is given again before the feed's next one, or when an operator puts it
+back. Such a dead letter cannot be thrown out: it is the only copy (C-2520). So write facts
+that an aggregate can take, and check in the ingester what can be checked there.
+
+**A target stream that is over** (ended or deleted) leaves a dead letter at once, and the feed
+goes on (BUS-STUCK-008). No release brings the stream back: put back, it ends the same way. Its dead letter
+holds the fact, unlike a handler's, which names the target and holds the event alone. Read the fact in its dead letter,
+do what has to be done, and throw it out: then nothing of it is left.
+
+**A target stream that does not exist** is started by the fact, and the aggregate's logic
+decides. A fact with a wrong key starts a new stream, unless the aggregate checks for it.
+
+## 6. What "removed" means
+
+angzarr keeps no history of what an ingester took in. Once its aggregate has recorded a fact,
+no query finds it in the buffer. On the disk that takes longer:
+
+- SQLite overwrites the bytes, but its log may still hold them until it is written over or the
+  store is closed.
+- PostgreSQL keeps them until vacuum, and longer in its log, its replicas and its backups.
+  That is the operator's task.
+
+A dead letter holds its fact, content included, until it is handled or thrown out, also when
+the target stream has been deleted: a delete does not reach into an ingester's database. Logs
+and measures hold types, ids and codes, and no content.
+
+**Accepted costs.** Each fact is written twice, in the buffer and in its aggregate's store. One
+feed sends one fact at a time. That a fact is bad is known only after the source was told that
+it is done. A database that is put back from an old backup has its feeds at old places: the
+records after them come again, and are recorded once.
 
 Prior art: Propulsion's ingester ("gather/consume data/events from
 outside the Bounded Context"), Event Modeling's translation pattern

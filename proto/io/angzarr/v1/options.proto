@@ -64,7 +64,7 @@ message ReactorDecl {
   bool idempotent = 1;
 }
 
-// An ingester (decision 14.173; on hold, not normative). Its marker's Sends
+// An ingester (decision 14.224). Its marker's Sends
 // names the facts that it may record; it follows nothing, since an outside feed
 // wakes it (docs/design/ingesters.md).
 message IngesterDecl {}
