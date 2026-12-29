@@ -88,7 +88,10 @@ A program that embeds angzarr hands in its meter and its listener, and sends whe
 |---|---|
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, and the one for `_TRACES_` or `_METRICS_` alone | where measures and traces go. **Where neither is set nothing is sent**, no connection is made and nothing is looked up. The standard would try `localhost:4317`; in most pods nobody is there |
 | `OTEL_EXPORTER_OTLP_HEADERS` and the ones for one signal | sent along; often a password |
-| `OTEL_EXPORTER_OTLP_PROTOCOL`, `_TIMEOUT`, `_COMPRESSION`, `_CERTIFICATE` | as the standard says; the protocol is `grpc` unless set |
+| `OTEL_EXPORTER_OTLP_PROTOCOL`, `_TIMEOUT`, `_CERTIFICATE` | as the standard says; the protocol is `grpc` unless set |
+| `OTEL_EXPORTER_OTLP_COMPRESSION` | nothing is compressed `[proposed]`: whoever asks for it is sent all the same, uncompressed, which every receiver takes, and one warning says so |
+| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER` | `none`: that one is not sent |
+| `OTEL_BSP_SCHEDULE_DELAY` | how long a step waits at most for others to be sent with it: 5 seconds unless set. The other `OTEL_BSP_` variables are not heeded `[proposed]` |
 | `OTEL_METRIC_EXPORT_INTERVAL` | how often measures are collected: a minute unless set |
 | `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | which traces are recorded: all, or as the sender decided, unless set |
 | `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | override what follows |

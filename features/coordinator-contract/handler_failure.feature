@@ -396,7 +396,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | RabbitMQ  |
 
   @readiness
-  @parked
   @C-2500
   Scenario Outline: A broker that stays away is alerted though nothing is recorded
     # Else nobody hears of it before the first event has to wait.
