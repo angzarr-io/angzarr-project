@@ -939,7 +939,7 @@ without the `delete` feature: nothing is removed
 ([bus-interface.md](bus-interface.md) §7). FAILED_PRECONDITION. A person who
 asks is answered it (C-1813), and so is the coordinator of a handler in another
 process: the handler's event is dead-lettered with it (C-1713). In its own process
-such a handler keeps the program from starting (ANGZARR_REASON_DELETES_NOT_ENABLED,
+such a handler keeps the program from starting (ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED,
 §10.96). A stream that is already deleted is answered as deleted
 in every build.
 
@@ -1020,7 +1020,7 @@ the events are read instead. Every library reads `protobuf` and `json`, so it is
 with a format of the platform's own, or a library that does not have `json` yet
 ([distributed-transport.md](distributed-transport.md) §4). C-2376, C-2380.
 
-### 10.96 `ANGZARR_REASON_DELETES_NOT_ENABLED`
+### 10.96 `ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED`
 
 `[proposed]` A policy or a reactor (`component`) whose sends list
 `DeleteStreamRequest`, in a build without the `delete` feature: the delete that it

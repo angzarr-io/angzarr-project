@@ -274,7 +274,7 @@ Feature: What a handler sends, and what angzarr adds to it
     Given the application is not a delete build
     And <handler>, which declares that it sends deletes
     When its platform starts it
-    Then the start fails, and the platform is told ANGZARR_REASON_DELETES_NOT_ENABLED, naming <named>
+    Then the start fails, and the platform is told ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED, naming <named>
     And no event is handed to a handler, and nothing is written to a store
 
     Examples:

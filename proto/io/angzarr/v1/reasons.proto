@@ -929,7 +929,7 @@ enum AngzarrReason {
   // A policy or a reactor (`component`) declares that it sends deletes, in a
   // build that cannot delete. docs/design/reason-keys.md §10.96;
   // docs/design/bus-interface.md §7.1.
-  ANGZARR_REASON_DELETES_NOT_ENABLED = 109 [(reason) = {
+  ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED = 109 [(reason) = {
     args: ["component"]
     grpc_status: INTERNAL
   }];

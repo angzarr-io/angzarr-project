@@ -777,7 +777,7 @@ is what §7 calls a delete.
   the hops are counted on (C-2313).
 - **In a build that cannot delete** a program with a handler that declares
   deletes does not start, whatever else it does: it is refused with
-  `ANGZARR_REASON_DELETES_NOT_ENABLED`, which names the handler (HANDLER-DELETE-003,
+  `ANGZARR_REASON_HANDLER_DELETES_NOT_ENABLED`, which names the handler (HANDLER-DELETE-003,
   C-1349). So nothing is held back later. A target in another process may still be of
   such a build: its refusal is the event's failure, as above (C-1713).
 - **Costs, accepted.** Business code can destroy history. The target deletes for
