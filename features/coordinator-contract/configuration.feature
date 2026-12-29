@@ -6,7 +6,7 @@ Feature: Configuration - what an application's settings are read from
   what differs between two places in the environment.
 
   @PLATFORM-CONFIG-001
-  Rule: Each setting may be given by a variable named after its key in the file, which goes before the file, as the file goes before the default; a variable that cannot be used keeps the application from starting, and its platform is told which
+  Rule: Each setting may be given by an environment variable, which goes before the file, as the file goes before the default
 
     No file is needed. The name is ANGZARR_ and the key in upper case, its
     parts joined by "_": "store.path" is ANGZARR_STORE_PATH. A part that is a
@@ -34,6 +34,19 @@ Feature: Configuration - what an application's settings are read from
       | file                         | environment                               | database |
       | names the database "file.db" | leaves the variable of the database empty | file.db  |
 
+  @C-2542
+  Scenario: A variable that names no setting is told of, and changes nothing
+    Given an application whose file of settings is not there
+    And an environment that sets ANGZARR_STORE_PATHS and ANGZARR_TILL_SERVICE_HOST, which name no setting
+    When its platform starts it, handing it the file and the environment
+    Then it starts, and one warning names both variables, and not what they hold
+
+  # [proposed] A rule of its own.
+  @PLATFORM-CONFIG-002
+  Rule: A variable that cannot be used keeps the application from starting, and its platform is told which
+
+    What it held is not told: it may be a secret, put in the wrong place.
+
   @C-2541
   Scenario Outline: A variable that its setting cannot take keeps an application from starting
     Given an application whose file of settings is not there
@@ -47,13 +60,6 @@ Feature: Configuration - what an application's settings are read from
       | ANGZARR_RETRY_MAX_RETRIES | often   |
       | ANGZARR_RETRY_MAX_RETRIES | -1      |
       | ANGZARR_STORE_IN_MEMORY   | perhaps |
-
-  @C-2542
-  Scenario: A variable that names no setting is told of, and changes nothing
-    Given an application whose file of settings is not there
-    And an environment that sets ANGZARR_STORE_PATHS and ANGZARR_TILL_SERVICE_HOST, which name no setting
-    When its platform starts it, handing it the file and the environment
-    Then it starts, and one warning names both variables, and not what they hold
 
   @C-2543
   Scenario: Two components whose variables would have one name do not start together
