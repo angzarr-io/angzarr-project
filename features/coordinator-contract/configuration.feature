@@ -29,7 +29,7 @@ Feature: Configuration - what an application's settings are read from
       | is not there                    | sets the variable of the database to "variable.db" | variable.db |
       | is not there                    | sets nothing                                       | angzarr.db  |
 
-    # [proposed] An empty variable counts as not set, as OpenTelemetry has it.
+    # An empty variable counts as not set, as OpenTelemetry has it.
     Examples:
       | file                         | environment                               | database |
       | names the database "file.db" | leaves the variable of the database empty | file.db  |
@@ -41,7 +41,6 @@ Feature: Configuration - what an application's settings are read from
     When its platform starts it, handing it the file and the environment
     Then it starts, and one warning names both variables, and not what they hold
 
-  # [proposed] A rule of its own.
   @PLATFORM-CONFIG-002
   Rule: A variable that cannot be used keeps the application from starting, and its platform is told which
 

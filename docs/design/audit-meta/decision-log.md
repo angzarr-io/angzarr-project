@@ -12313,3 +12313,25 @@ such a build does not send, with a line in the log.
   arrives: the event leaves a dead letter (C-1713).
 - Consequences in the spec: HANDLER-DELETE-002 keeps what goes last, HANDLER-DELETE-003
   is new, C-1349 changed; `bus-interface.md` §7.1, `reason-keys.md` §10.96.
+
+**14.226 Each setting may be given by an environment variable, which goes before the
+file, as the file goes before the default.** The owner's rulings, 2026-12-26 and
+2026-12-29 (548, 766, 767, 771), after the twelve-factor app
+(<https://12factor.net/config>).
+- No file is needed; in a pod there is none.
+- A variable's name is made from the setting's key: `retry.max_retries` is
+  `ANGZARR_RETRY_MAX_RETRIES`, and `dir` of the component `player` is
+  `ANGZARR_COMPONENT_PLAYER_DIR`. No list of names is kept beside the settings.
+- A value that a setting cannot take keeps the application from starting; the error
+  names the variable, and not what it held. So do two components whose names would
+  give one variable. A variable that names no setting is only warned of: Kubernetes
+  adds such by itself.
+- An empty variable counts as not set. A variable adds no component and removes none.
+- angzarr's libraries read no environment: the author's `main` hands it over.
+- Cost, accepted: names are long, and a misspelt one is found only in a warning.
+- `[proposed]`: a list is written as in the file, in one line; a relative path counts
+  from the file's folder, also where there is no file; a child process does not inherit
+  the variables that its parent took a setting from; what the author says in code goes
+  before both.
+- Consequences in the spec: `configuration.feature` is new (PLATFORM-CONFIG-001 and
+  -002, C-2540 to C-2543).
