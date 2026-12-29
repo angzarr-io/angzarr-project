@@ -66,6 +66,21 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     Then order "order-1" is still marked as deleted at sequence 3
     And no handler of order "order-1" is handed anything
 
+  @C-2531
+  Scenario Outline: The state that an application remembers of a stream goes with it, and that in another copy of the program once that copy meets the delete
+    # Proposed. Nobody tells the other copy: until something there meets the delete, it
+    # keeps the state, a command of its own that landed just before the delete among it.
+    Given an application that keeps the state of its streams in memory, that of order "order-1" too
+    When <who> deletes order "order-1"
+    Then <what is met> finds that it was deleted, and nothing of order "order-1" is left in memory
+
+    Examples:
+      | who                                      | what is met                   |
+      | the application                          | whoever reads the order       |
+      | another copy of the program on the store | the next command to the order |
+      | another copy of the program on the store | the next read of the order    |
+      | another copy of the program on the store | a handler told of the delete  |
+
   @C-1811
   Scenario Outline: A delete that a crash cut off has removed nothing
     Given an application whose store is <store>
@@ -134,8 +149,8 @@ Feature: Deleting a stream - what goes, what stays, and which build can
   @STORE-DELETE-003
   Rule: Only a delete build can remove events; any other answers that deleting is not enabled and removes nothing
 
-    Code that is not there cannot destroy a record by mistake. A delete that a
-    handler sends in such a build: C-1349.
+    Code that is not there cannot destroy a record by mistake. A program with a
+    handler that declares deletes does not start in such a build: HANDLER-DELETE-003.
 
   @C-1813
   Scenario Outline: A build that cannot delete removes nothing, and a stream that is gone is deleted in every build

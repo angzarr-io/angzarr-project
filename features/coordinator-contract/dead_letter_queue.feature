@@ -1,8 +1,10 @@
 Feature: The dead letter queue - what a handler failed on, until it is handled
   A dead letter is an event that a handler failed on, or whose messages could
-  not all be taken, a delete among them. The dead letter queue (DLQ) belongs to the
-  bus: angzarr's own lists it and puts dead letters back, and a broker's is
-  managed by the broker's tools. A client's command or fact is never on it
+  not all be taken, a delete among them. Mostly it holds up what follows it in its
+  stream; one left by a message to a stream that is over does not
+  (BUS-STUCK-008). The dead letter queue (DLQ) belongs to the
+  bus: angzarr's own lists it, puts dead letters back and throws one out, and a
+  broker's is managed by the broker's tools. A client's command or fact is never on it
   (AGG-FAIL-001). See docs/design/dead-letters.md.
 
   Background:
@@ -32,6 +34,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
       | store  | asks                                     |
       | SQLite | lists the dead letters of "OrderSummary" |
       | SQLite | puts back dead letter 8                  |
+      | SQLite | throws out dead letter 8                 |
 
   # C-1154 (a caller not allowed to manage the DLQ, refused) is retired:
   # angzarr does not check who asks. Whoever runs the application puts that
@@ -44,7 +47,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     a repair helped. Nothing groups or holds back an alert: monitoring does
     that. How often counts every try. angzarr itself takes one off when it is
     handled, by whatever way (C-1159, C-1726), or its stream is deleted
-    (C-1347).
+    (C-1347). An operator can throw one out: MANAGE-DISCARD-001.
 
   @C-0802
   Scenario Outline: A dead letter holds exactly what failed
@@ -139,6 +142,28 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     Then the operator is told that 21 was handled
     And one new dead letter of "OrderBoard" holds the OrderConfirmed event of that order, and OrderShipped is not given to it
 
+  @MANAGE-DISCARD-001
+  Rule: An operator can throw out one dead letter: the entry and its alert go, and nothing else changes
+
+    It is an explicit choice, one dead letter at a time. It clears the queue
+    and mends nothing: the event stays in its stream, and whatever waited
+    behind it goes on waiting until a release copes with the event. Nobody
+    can have a handler pass over an event (BUS-STUCK-001). Where nothing
+    waits behind it (BUS-STUCK-008), only the notice is gone. The measures
+    then count it no longer (MANAGE-MEASURE-001).
+
+  @C-2508
+  Scenario Outline: A dead letter that is thrown out is gone, and what waited goes on waiting
+    Given <the dead letter>
+    When the operator throws out dead letter 31
+    Then dead letter 31 and its alert are gone, order "order-1" is as it was, and nothing is handed to any handler
+    And once order "order-1" records OrderShipped, <what follows>
+
+    Examples:
+      | the dead letter                                                                                                                                          | what follows                                                                                                 |
+      | the policy "OrderToInventory" still fails on the OrderPlaced event of order "order-1", which left dead letter 31                                         | "OrderToInventory" is handed OrderPlaced again and not OrderShipped, and a new dead letter holds OrderPlaced |
+      | the policy "OrderToInventory" had answered the OrderPlaced event of order "order-1" with a command to a stream that was ended, which left dead letter 31 | "OrderToInventory" is handed OrderShipped, and OrderPlaced is on no dead letter                              |
+
   @MANAGE-MEASURE-001
   Rule: For each handler, angzarr reports through OpenTelemetry how many dead letters it has, how old the oldest is, and whether it is suspended
 
@@ -178,16 +203,18 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     not done twice. More acts that change nothing: C-1030, C-1180, C-1183.
 
   @C-1029
-  Scenario Outline: Putting back what is not on the DLQ is NOT_FOUND
+  Scenario Outline: An act on what is not on the DLQ is NOT_FOUND
     Given <which>
-    When the operator puts back dead letter <id>
+    When the operator <act> dead letter <id>
     Then the call fails NOT_FOUND with reason ANGZARR_REASON_DEAD_LETTER_NOT_FOUND and arg id "<id>"
     And nothing is handed to any handler
 
     Examples:
-      | which                                                                              | id |
-      | there never was a dead letter 99                                                   | 99 |
-      | "OrderSummary" has since handled the event of dead letter 8, which so left the DLQ | 8  |
+      | which                                                                              | act        | id |
+      | there never was a dead letter 99                                                   | puts back  | 99 |
+      | "OrderSummary" has since handled the event of dead letter 8, which so left the DLQ | puts back  | 8  |
+      | there never was a dead letter 99                                                   | throws out | 99 |
+      | dead letter 8 was thrown out before                                                | puts back  | 8  |
 
   @C-1153
   Scenario: A dead letter whose handler no longer runs is not tried, and the operator is told so
@@ -208,6 +235,7 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
     Examples:
       | act                                                         | answer                     |
       | puts back dead letter 8                                     | that the event was handled |
+      | throws out dead letter 8                                    | that it is gone            |
       | puts back all dead letters of "OrderTotals", which has none | that it has none           |
       | resumes "OrderBoard"                                        | that it goes on            |
       | resumes "OrderSummary"                                      | that it is not suspended   |

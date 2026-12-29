@@ -199,6 +199,10 @@ written, so the position stays at the event (§5).
 **A message whose destination is away** has the event wait, with no dead letter
 ([bus-interface.md](bus-interface.md) §2.2).
 
+**A message to a stream that is over** has the event dead-lettered at once, and the
+position passes it in the same write: the receiver goes on with the stream's next
+event (BUS-STUCK-008).
+
 **A message its destination failed on** is sent again a few times, the
 receiver asked nothing meanwhile. Then the event is dead-lettered, its reason what
 the destination answered, and is handed again
@@ -299,7 +303,7 @@ Scenarios: C-2365 to C-2369 (`event_receiver.feature`), C-2381
   handed first, whole, and once it is handled the later ones follow (C-1159). If it
   fails again, the same dead letter counts it, and the later events are not handed.
 - **The dead letter leaves the DLQ** in the write that moves the position past its
-  event, by whatever way that came about (BUS-STUCK-003). Nobody can have the
+  event, by whatever way that came about (BUS-STUCK-003). An operator can throw it out; nobody can have the
   receiver skip the event.
 - **A refusal callback that fails** fails the
   event's step, so the dead letter is the event's (rejected_events), and the whole

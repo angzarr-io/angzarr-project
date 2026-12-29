@@ -13,7 +13,7 @@ Feature: Ended and deleted streams
     What is over must not begin again by accident; a new life is a new root.
     Without ending, angzarr and the handlers could not tell that a stream is
     finished. A message recorded before the end is a repeat: AGG-REPEAT-001. A
-    handler's message to a stream that is over: BUS-ORDER-003.
+    handler's message to a stream that is over: BUS-STUCK-008.
 
   @C-1316
   Scenario Outline: A deleted root refuses every message, and says that it was deleted
