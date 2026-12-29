@@ -66,6 +66,19 @@ Feature: Deleting a stream - what goes, what stays, and which build can
     Then order "order-1" is still marked as deleted at sequence 3
     And no handler of order "order-1" is handed anything
 
+  @C-2531
+  Scenario Outline: What the application remembers of a stream goes with it
+    # Proposed.
+    Given an application that keeps the state of its streams in memory, that of order "order-1" too
+    When <who> deletes order "order-1"
+    Then <what is met> finds that it was deleted, and nothing of order "order-1" is left in memory
+
+    Examples:
+      | who                                      | what is met                   |
+      | the application                          | whoever reads the order       |
+      | another copy of the program on the store | the next command to the order |
+      | another copy of the program on the store | a handler told of the delete  |
+
   @C-1811
   Scenario Outline: A delete that a crash cut off has removed nothing
     Given an application whose store is <store>

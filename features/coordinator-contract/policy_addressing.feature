@@ -209,6 +209,7 @@ Feature: What a handler sends, and what angzarr adds to it
       | the policy "CustomerClosure" | that same customer | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                |
       | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and then order "order-1" is deleted, and no other stream is                                                                                              |
       | the policy "CustomerClosure" | order "order-1"    | a CloseAccount command for "billing" | "billing" handles CloseAccount, and the application crashes before the delete is sent; once it is started again, order "order-1" is deleted, and "billing" has handled CloseAccount once |
+      | the policy "CustomerClosure" | that same customer | a delete of order "order-1"          | order "order-1" is deleted, and then customer "cust-1" is deleted, its delete naming that "ContractExpired" as its cause, and "CustomerClosure" is handed that delete                    |
 
   @purge_meta_event
   @C-1724
