@@ -37,12 +37,15 @@ Feature: What the store keeps, and what a reader sees of it
       | SQLite | an operator deletes order "order-2"                                        |
 
   @STORE-KEEP-002
-  Rule: A step's events, position and dead letters are saved in one write: all of them, or none; a due snapshot is saved with them, or left out and logged
+  Rule: A step's events, the note that they are still to be passed on, its position and dead letters are saved in one write: all of them, or none; a due snapshot is saved with them, or left out and logged
 
     A half-saved step would lose a message or do something twice, and nobody
     could tell which. A step is the handling of one command or fact, or of
     one event by one handler. What a handler sent before the write is known
-    by its id when it is sent again. That a snapshot which cannot be saved is
+    by its id when it is sent again. The note, a row beside the event for each that has to hear of it, is the
+    [transactional outbox](https://microservices.io/patterns/data/transactional-outbox.html):
+    a handler's goes in the write that saves that it is done with the event, and
+    the broker's once the broker has that event (BUS-RUN-005). That a snapshot which cannot be saved is
     left out and logged is shown by C-1435.
 
   @C-1802
@@ -54,9 +57,9 @@ Feature: What the store keeps, and what a reader sees of it
     And <again>
 
     Examples:
-      | store  | step                                                                                                                   | nothing                                                                      | again                                                                                                                                                                                        |
-      | SQLite | business logic accepted a client's AddItem command for order "order-1" with two events, a snapshot being due with them | order "order-1" holds neither event, and its snapshot is the one from before | when the client sends the command again, order "order-1" holds both events and the new snapshot                                                                                              |
-      | SQLite | the projector "OrderSummary" failed for good on the event at sequence 3 of order "order-1"                             | no dead letter of "OrderSummary" is listed                                   | when the order records its next event, "OrderSummary" is handed the event at sequence 3 again, and when it fails again there is one dead letter, and its position is still before that event |
+      | store  | step                                                                                                                   | nothing                                                                                                                     | again                                                                                                                                                                                     |
+      | SQLite | business logic accepted a client's AddItem command for order "order-1" with two events, a snapshot being due with them | order "order-1" holds neither event, no handler is handed one of them at the start, and its snapshot is the one from before | when the client sends the command again, order "order-1" holds both events and the new snapshot                                                                                           |
+      | SQLite | the projector "OrderSummary" failed for good on the event at sequence 3 of order "order-1"                             | no dead letter of "OrderSummary" is listed                                                                                  | with no further event of the order, "OrderSummary" is handed the event at sequence 3 again, and when it fails again there is one dead letter, and its position is still before that event |
 
   @STORE-KEEP-003
   Rule: A write is refused, and saves nothing, if since they were read the stream it adds to has grown, the stream it answers was deleted, or the handler's position has changed or gone, whichever process did it

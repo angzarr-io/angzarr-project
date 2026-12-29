@@ -823,8 +823,8 @@ message ComponentReadiness {
 // RUNTIME_CONDITION_WRITER_WEDGED, which a restart mends, make its liveness, grpc.health service "angzarr-liveness", NOT_SERVING.
 enum RuntimeCondition {
   RUNTIME_CONDITION_UNSPECIFIED = 0;
-  // Bound, and not yet started. A start looks for nothing that a handler
-  // missed (decision 14.166).
+  // Bound, and not yet started. A start searches no stream for what a handler
+  // missed, and what a crash cut off keeps no runtime from being ready.
   RUNTIME_CONDITION_STARTING = 1;
   // Its shutdown has begun.
   RUNTIME_CONDITION_STOPPING = 2;

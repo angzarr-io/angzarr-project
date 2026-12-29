@@ -6,10 +6,11 @@ Feature: What a handler is told when a stream is deleted or ended
   and docs/design/bus-interface.md section 7.
 
   @HANDLER-DELETE-001
-  Rule: Every handler of a deleted stream is told, one that was away when an operator asks for it, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
+  Rule: Every handler of a deleted stream is told, after a crash at the next start, one that was not in the program when an operator asks for it, and from then on is given nothing of that stream; what angzarr kept for it there is gone, but what other streams recorded because of it stays
 
     It has copies of its own to erase, and the events that it missed no
-    longer exist. The events of other streams are a record of their own. Until the
+    longer exist. One that is suspended is told at the first start after its
+    resume, or when an operator asks. The events of other streams are a record of their own. Until the
     handler's coordinator hears of the delete, the handler may still be given
     an older event. Its dead letters in another store than the stream's go
     then too.
@@ -41,23 +42,24 @@ Feature: What a handler is told when a stream is deleted or ended
 
   @meta_events
   @C-0772
-  Scenario Outline: A delete waits for no handler, and one that could not be told is told when an operator asks
+  Scenario Outline: A delete waits for no handler, and one that could not be told then is told later
     Given order "order-1" holds events at sequences 0 to 4
     And a projector "OrderSummary" of aggregate "order", its position kept in the order's store, that has processed order "order-1" to sequence 2 and is <held>
     When order "order-1" is deleted
     Then its events are gone at once, and only a mark says that it was deleted
-    And when <it runs again> and an operator asks for it to be caught up, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 3 and 4
+    And once <what follows>, "OrderSummary" is handed the delete of order "order-1" at sequence 5, and none of the events at sequences 3 and 4
     And nothing is reported missing and nothing is dead-lettered
 
     Examples:
-      | held                 | it runs again                      |
-      | not running          | "OrderSummary" is started again    |
-      | suspended by angzarr | an operator resumes "OrderSummary" |
+      | held                    | what follows                                                                                    |
+      | left out of the program | it is in the program again, and an operator asks for it to be caught up                         |
+      | suspended by angzarr    | an operator has resumed it, and the program is started again, with nobody asking for a catch-up |
+      | suspended by angzarr    | an operator has resumed it, and asks for it to be caught up                                     |
 
     @parked
     Examples:
-      | held                                       | it runs again                |
-      | cut off from it, its business process away | its business process is back |
+      | held                                       | what follows                                                    |
+      | cut off from it, its business process away | its business process is back, with nobody asking for a catch-up |
 
   @meta_events
   @C-1464
@@ -82,16 +84,17 @@ Feature: What a handler is told when a stream is deleted or ended
     And angzarr has suspended "OrderSummary"
     When order "order-1" is deleted <reached>
     Then the dead letter for order "order-1" is gone, and the one for order "order-2" is as it was
-    And "OrderSummary" is handed the delete only once it is resumed and an operator asks for it to be caught up
+    And "OrderSummary" is handed the delete only once it is resumed and <what follows>
 
     Examples:
-      | handler runs     | reached                     |
-      | beside the store | and nothing further arrives |
+      | handler runs     | reached                     | what follows                            |
+      | beside the store | and nothing further arrives | an operator asks for it to be caught up |
+      | beside the store | and nothing further arrives | the program is started again            |
 
     @parked
     Examples:
-      | handler runs       | reached                                 |
-      | in another process | and the news of it reaches that process |
+      | handler runs       | reached                                 | what follows                            |
+      | in another process | and the news of it reaches that process | an operator asks for it to be caught up |
 
   @meta_events
   @C-1465

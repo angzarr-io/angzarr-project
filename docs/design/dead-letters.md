@@ -111,7 +111,8 @@ When the stream is deleted, its dead letters go with it (`@STORE-DELETE-001`).
 angzarr itself removes a dead letter in these two cases only, and has no call to
 discard one; the tools of whatever holds a DLQ, a broker's for example, may. Do not
 discard one before a release copes with what it holds. The event is still in the
-store, and its stream still waits: the stream's next event has the failed one
+store, and its stream still waits: the stream's next event, or a start if later events wait
+behind it (C-2468), has the failed one
 given first. angzarr never skips an event for a handler.
 
 ## 6. Listing
@@ -137,8 +138,8 @@ the stream's end, with no further event of the stream (C-1159, C-1900). That is 
 bus's ordinary work and no part of the call: the call answers for the dead letter's
 event as soon as that is handled, goes on with the next dead letter, and may end or be
 cancelled meanwhile. If one of the later events fails, it is a dead letter of its own,
-and the first still counts as handled (C-2310). What a stop or a crash cuts off waits
-for the stream's next event, or for a catch-up, as always.
+and the first still counts as handled (C-2310). What a stop or a crash cuts off is given
+at the next start, or with the stream's next event, as always (BUS-RUN-005).
 
 The call answers each dead letter as it ends:
 

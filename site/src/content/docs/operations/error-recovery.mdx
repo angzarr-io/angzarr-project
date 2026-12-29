@@ -77,7 +77,7 @@ Only the runtime answers `INVALID_ARGUMENT` and `ABORTED` (decision 14.163). A c
 
 ### After an event handler's failure
 
-An event handler (a projector, a policy, a reactor) that fails on an event leaves a dead letter and an alert: at once for a bug, after a few tries for a failure that may pass. Nothing then tries the event by itself but a broker, which is asked to bring it again. The handler is given no later event of that stream before it, while its other streams go on. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay or a catch-up does. The same holds for a command or fact it sent whose destination fails.
+An event handler (a projector, a policy, a reactor) that fails on an event leaves a dead letter and an alert: at once for a bug, after a few tries for a failure that may pass. Nothing then tries the event by itself but a broker, which is asked to bring it again. The handler is given no later event of that stream before it, while its other streams go on. The stream's next event brings the handler up to date, the failed event first; on a quiet stream, a replay or a catch-up does, or the next start if later events wait behind the failed one. The same holds for a command or fact it sent whose destination fails.
 
 An operator may **suspend** a handler, or every handler reading a scope, at one aggregate root or a whole aggregate (`SuspendStream`, `SuspendAggregate`). A suspension is commanded, not a failure: it keeps no dead letter, stops at once everything of the scope not yet handled (queued, read ahead, in a stream's catch-up), lets a step already in flight finish atomically, replays nothing there until it is lifted, and is lifted only by its explicit `ResumeSuspension`. A suspension is kept in the runtime's operational store, beside its positions, so a restart keeps it and an export and import carry it. Readiness reports it as `SUSPENDED`.
 
@@ -137,7 +137,7 @@ What an event handler fails on goes on the dead letter queue of the bus and stay
 
 ### Putting dead letters back
 
-An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given that one event once more, and the operator is told of each: handled, failed again and why, or suspended. The stream's later events come right after it if they are still queued behind it, and otherwise with the stream's next event or a catch-up. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled. angzarr has no call to discard one, and never skips an event.
+An operator lists the DLQ and puts back one dead letter, all of one handler, or all of one stream. The handler is given that one event once more, and the operator is told of each: handled, failed again and why, or suspended. The stream's later events come right after it. Mend the cause first, with a corrected release where the logic was wrong. A dead letter leaves the DLQ by itself once it is handled. angzarr has no call to discard one, and never skips an event.
 
 A platform may have the dead letters of failures that can pass put back by age. It is off unless the platform sets it.
 

@@ -150,18 +150,38 @@ Feature: The scheduler - an aggregate is told that a time it waits for has come
   @scheduler
   @C-1928
   Scenario Outline: An alarm that is found due twice is recorded once by its target
-    # A crash before the target is given the fact is not among these: the
-    # fact then waits for that target's next alarm, or an operator (BUS-RUN-005).
     Given the alarm "pay" of order "order-1" is set for 10:15
     When 10:15 is reached, and <why twice>
     Then every RecordAlarm fact that order "order-1" is given for it has the same id
     And order "order-1" records it once
 
     Examples:
-      | why twice                                                                                                                                          |
-      | two copies of the application both find the alarm due                                                                                              |
-      | the scheduler finds it due again, its own list being behind                                                                                        |
-      | the application crashes just after the fact was given and before that is saved, is started again, and another alarm of order "order-1" fires       |
+      | why twice                                                                                                         |
+      | two copies of the application both find the alarm due                                                             |
+      | the scheduler finds it due again, its own list being behind                                                       |
+      | the application crashes just after the fact was given and before that is saved, and is started again              |
+      | the application crashes after the alarm was recorded as fired and before the fact was given, and is started again |
+
+  @scheduler
+  @C-2467
+  Scenario Outline: An alarm on its way at a crash still reaches its target, with no further alarm needed
+    # An order that nobody pays records nothing more: the alarm was to cause it.
+    Given an application whose events are carried by <event bus>, and a policy that sets the alarm "pay" for 10:15 once order "order-1" is placed
+    And the application crashed <moment>
+    When it is started again, and nobody does anything more
+    Then order "order-1" is given the RecordAlarm fact of "pay", not before 10:15, and records it once
+
+    Examples:
+      | event bus          | moment                                                              |
+      | the in-process bus | just after the order was placed, before the policy heard of it      |
+      | the in-process bus | just after the alarm was recorded as set, before the list had it    |
+      | the in-process bus | just after the alarm was recorded as fired, before anybody was told |
+
+    @parked
+    Examples:
+      | event bus | moment                                                                 |
+      | NATS      | just after the alarm was recorded as fired, before the broker had that |
+      | RabbitMQ  | just after the alarm was recorded as fired, before the broker had that |
 
   @SCHED-FIRE-003
   Rule: When alarms came due while the scheduler was not running, each fires once after the next start

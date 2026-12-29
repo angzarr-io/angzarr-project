@@ -19,7 +19,7 @@ The same event failing again counts on the same dead letter, which keeps the fir
 
 ## What follows
 
-The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless the platform has such dead letters put back by age, or a broker carries the events: it is asked to bring the event again. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, which hands over that one event; the later ones come right after it if they are still queued behind it, and otherwise with the stream's next event or a catch-up.
+The handler is given no later event of that stream before the failed one, while its other streams go on. Nothing tries the event again by itself, unless the platform has such dead letters put back by age, or a broker carries the events: it is asked to bring the event again. The stream's next event brings the handler up to date, the failed event first. On a quiet stream, an operator puts the dead letter back, and the later events come right after it. If later events wait behind the failed one, the program's next start brings them all too, the failed one first.
 
 A dead letter leaves the DLQ by itself, once what it holds is handled, whichever way that came about, or when its stream is deleted. angzarr removes it in no other case, and never skips an event for a handler. If a dead letter is discarded with other tools, the event is still in the store and the stream still waits, so leave it until a release copes with the event.
 
