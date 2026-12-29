@@ -17,61 +17,84 @@ Feature: Component discovery - the coordinator asks the business process what it
 
   Background:
     Given an "order" business binary built as version "1.4.2+build.7" hosting the "order" aggregate
+    And a "shipment" business binary built as version "1.4.2+build.7" hosting the reactor "ShipmentBooker" of aggregate "order"
 
   @discovery
   @parked
   @C-0561
-  Scenario: The coordinator is ready only after the business process has described itself
-    Given a coordinator that has not yet connected to the "order" business binary
+  Scenario Outline: The coordinator is ready only after the business process has described itself
+    # The reactor's row is proposed.
+    Given a coordinator that has not yet connected to the <binary> business binary
     Then the coordinator reports itself not ready
-    When the coordinator connects to the "order" business binary
+    When the coordinator connects to the <binary> business binary
     Then the coordinator asks it to describe its component
-    And the "order" aggregate is registered at rules version "1.4.2+build.7"
+    And <component> is registered at rules version "1.4.2+build.7"
     And the coordinator reports itself ready
+
+    Examples:
+      | binary     | component                    |
+      | "order"    | the "order" aggregate        |
+      | "shipment" | the reactor "ShipmentBooker" |
 
   @discovery
   @parked
   @C-0562
   Scenario Outline: Nothing reaches the component before the coordinator holds its description
-    # Decision 14.51: the waiting caller's UNAVAILABLE carries its key.
-    Given a coordinator whose request to describe the "order" business binary has not yet been answered
-    When <work> arrives for the "order" aggregate
+    # Decision 14.51: the waiting caller's UNAVAILABLE carries its key. The
+    # reactor's row is proposed.
+    Given a coordinator whose request to describe the <binary> business binary has not yet been answered
+    When <work> arrives for <component>
     Then business code is not invoked
     And <consequence>
 
     Examples:
-      | work                              | consequence                                                                                                          |
-      | a command from a caller who waits | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order" |
-      | a fact from a caller who waits    | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order" |
-      | a policy's command                | the policy's event waits, with no dead letter, and the command is handled once the coordinator holds the description |
+      | binary     | component                    | work                              | consequence                                                                                                                |
+      | "order"    | the "order" aggregate        | a command from a caller who waits | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order"       |
+      | "order"    | the "order" aggregate        | a fact from a caller who waits    | the caller is answered UNAVAILABLE with reason DISTRIBUTED_REASON_COMPONENT_NOT_REGISTERED and arg aggregate "order"       |
+      | "order"    | the "order" aggregate        | a policy's command                | the policy's event waits, with no dead letter, and the command is handled once the coordinator holds the description       |
+      | "shipment" | the reactor "ShipmentBooker" | an event of order "order-1"       | the event waits at its broker, with no dead letter, and the reactor is given it once the coordinator holds the description |
 
   @discovery
   @parked
   @C-0563
-  Scenario: A reconnected business process is described again before it gets more work
-    Given the "order" aggregate is registered at rules version "1.4.2+build.7"
-    And the "order" business binary restarts as version "1.5.0+build.9"
-    When the coordinator's connection to the "order" business binary comes back up
+  Scenario Outline: A reconnected business process is described again before it gets more work
+    # The reactor's row is proposed.
+    Given <component> is registered at rules version "1.4.2+build.7"
+    And the <binary> business binary restarts as version "1.5.0+build.9"
+    When the coordinator's connection to the <binary> business binary comes back up
     Then the coordinator asks it to describe its component again
-    And the "order" aggregate is registered at rules version "1.5.0+build.9"
-    And the next AddItem command is delivered only after that answer
+    And <component> is registered at rules version "1.5.0+build.9"
+    And the next <work> is delivered only after that answer
+
+    Examples:
+      | binary     | component                    | work              |
+      | "order"    | the "order" aggregate        | AddItem command   |
+      | "shipment" | the reactor "ShipmentBooker" | OrderPlaced event |
 
   @discovery
   @parked
   @C-1127
-  Scenario: A business process restarted on a build that routes otherwise is registered as it now describes itself
+  Scenario Outline: A business process restarted on a build that routes otherwise is registered as it now describes itself
     # Decision 14.10: each answer to a describe request replaces the
     # description the coordinator held, so a new build's routing takes
     # effect once its business process is described again; the coordinator
     # checks the answer's own rules, never compares it with the one it
     # held. The embedded runtime takes a component's shape only when it
     # starts and refuses such a restart instead (C-1128): a divergence it
-    # tags (decision 14.157).
-    Given a "fulfillment" policy registered reacting to the "order" aggregate and sending to the "inventory" aggregate
-    And its business binary restarts on a build sending to the "shipping" aggregate
+    # tags (decision 14.157). What a reactor says of its acts, that
+    # each may be done again (idempotent), is what it is run by, and is taken
+    # as its routing is: proposed, with its rows.
+    Given <component>, registered <before>
+    And its business binary restarts on a build <now>
     When the coordinator's connection to its business binary comes back up
     Then the coordinator asks it to describe its component again
-    And the "fulfillment" policy is registered sending to the "shipping" aggregate
+    And <component> is registered <shape>, and <then>
+
+    Examples:
+      | component                                                | before                               | now                                     | shape                                | then                                     |
+      | a "fulfillment" policy reacting to the "order" aggregate | sending to the "inventory" aggregate | sending to the "shipping" aggregate     | sending to the "shipping" aggregate  | may send to it                           |
+      | the reactor "ShipmentBooker" of aggregate "order"        | as one whose acts are not idempotent | that declares them idempotent           | as one whose acts are idempotent     | is asked for no verdict before an act    |
+      | the reactor "ShipmentBooker" of aggregate "order"        | as one whose acts are idempotent     | that declares them idempotent no longer | as one whose acts are not idempotent | is asked for its verdict before each act |
 
   @discovery
   @parked
