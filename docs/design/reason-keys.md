@@ -932,10 +932,6 @@ handler's message the event that led to it is dead-lettered with it, as for
 ANGZARR_REASON_STREAM_ENDED ([command-handling.md](command-handling.md)
 §3).
 
-A dead letter that a store holds under the key `ANGZARR_REASON_STREAM_PURGED` is read
-as having this one, and one under `ANGZARR_REASON_PURGE_NOT_ENABLED` as having §10.80's:
-what is stored stays as it was written `[proposed]`.
-
 ### 10.80 `ANGZARR_REASON_DELETE_NOT_ENABLED`
 
 A delete of a stream (`stream`) that still holds events, asked of a build
