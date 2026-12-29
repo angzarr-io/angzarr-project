@@ -12300,3 +12300,16 @@ holds nothing up.** The owner's rulings, 2026-12-29 (396, 748 to 750, 752). Repl
   `DeadLetterQueueService.DiscardDeadLetter` (753), rule MANAGE-DISCARD-001,
   C-2508; C-1029, C-1031 and C-1903 have rows for it. Only the entry and its alert go;
   a stream that waits still waits.
+
+**14.225 A program whose handler declares deletes does not start in a build that
+cannot delete.** The owner's rulings, 2026-12-29 (762, 764). Replaces a delete that
+such a build does not send, with a line in the log.
+- It is found at the start, before any event: the start is refused with
+  `ANGZARR_REASON_DELETES_NOT_ENABLED`, which names the handler. Not a dead letter for
+  each such event: a program that can never do what it declares is wrong from the start.
+- Cost, accepted: such a program does not run in an ordinary build at all, though all
+  else in it would work.
+- A target in another process that cannot delete is found only when the delete
+  arrives: the event leaves a dead letter (C-1713).
+- Consequences in the spec: HANDLER-DELETE-002 keeps what goes last, HANDLER-DELETE-003
+  is new, C-1349 changed; `bus-interface.md` §7.1, `reason-keys.md` §10.96.
