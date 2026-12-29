@@ -166,8 +166,9 @@ it follows in the same way.
 
 ## 8. What is measured
 
-Not built yet. For each handler, three OpenTelemetry measures on the meter that the platform
+For each handler, three OpenTelemetry measures on the meter that the platform
 hands in: how many dead letters it has, how old the oldest is, and whether it is suspended (`@MANAGE-MEASURE-001`).
+Their names, and how they are looked up: [readiness-admin.md](readiness-admin.md) §6.
 
 ## 9. Who may
 

@@ -143,9 +143,11 @@ Feature: The dead letter queue - what a handler failed on, until it is handled
   Rule: For each handler, angzarr reports through OpenTelemetry how many dead letters it has, how old the oldest is, and whether it is suspended
 
     A missed alert then still shows. The measures go out on the meter that
-    the platform hands in.
+    the platform hands in, and are looked up as those of the outbox are
+    (MANAGE-MEASURE-003), under names of their own. A dead letter's age is
+    counted from when it was written, so failing again does not make it
+    younger (proposed).
 
-  @parked
   @C-2250
   Scenario Outline: The measures say how many dead letters each handler has, and how old the oldest is
     Given the projector "OrderBoard" has one dead letter from <first> ago and one from <second> ago, and the projector "OrderTotals" none

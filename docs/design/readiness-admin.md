@@ -181,3 +181,30 @@ in hand: every event handed so far keeps its position, and the rest
 waits for the stream's next event or another catch-up.
 
 Its HTTP path is `POST /v1/admin/readiness/{component}:catch-up`.
+
+## 6. What waits and what has failed, as measures
+
+Two pairs of gauges for each handler (rulings 725 and 726), beside `angzarr.handler.suspended`. The attribute is `handler`; no stream, id or
+word of a message is in one.
+
+| Name | Unit | What it says |
+|---|---|---|
+| `angzarr.outbox.entries` | `{entry}` | how many events wait for the handler in the outbox: work still to be done, which happens by itself |
+| `angzarr.outbox.oldest_age` | `s` | how long ago the oldest of them was recorded; 0 if none waits |
+| `angzarr.dead_letters.entries` `[proposed]` | `{entry}` | how many dead letters the handler has: what has failed and needs someone |
+| `angzarr.dead_letters.oldest_age` `[proposed]` | `s` | how long ago the oldest of them was written; 0 if there is none |
+
+- **Two pairs, never one sum**, and never one measure with an attribute that tells them apart. An event is in one of them only: the write
+  that makes the dead letter also takes away the event's entry in the outbox (STORE-KEEP-002). What waits behind it stays in the
+  outbox. A dead letter that is put back counts as one until it is handled; then neither counts it (C-2484).
+- **How they are looked up.** A collection is given what was read last, and has the next read made, on a task of the host's executor. It
+  never waits for the store, so one that does not answer holds up no other measure (C-2485). There is no timer and no setting, and where nobody
+  collects nothing is read (C-2486). The number is one collection old; the first one after a start gives nothing, never a false 0.
+- **The age** is worked out at the collection, by the host's clock, and is never less than 0. So it grows on while the store is away. An event
+  without a time counts, and has no age. After a delete only the purge event waits, with its own time. An imported entry is as old as its event.
+- **Several copies** over one store each report the whole: take the highest, not the sum (C-2487). Several stores in one program are added
+  up, with the oldest age of all `[proposed]`.
+- **A broker** that events go to is reported as a handler is, for the outbox; it has no dead letters here.
+- **Not counted:** a handler that is no longer in the program; and what was recorded before a handler was added, which has no entry (§5).
+- **Telling causes apart:** old entries of a handler that is suspended, or that has dead letters, wait for an operator. Neither, and something is away or
+  the handler is slow: the alerts say which.

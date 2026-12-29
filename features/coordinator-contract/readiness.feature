@@ -93,6 +93,71 @@ Feature: Readiness - what an event handler reports: what is suspended, and wheth
       | for the dead letters of "OrderSummary" |
       | how "OrderSummary" stands              |
 
+  @MANAGE-MEASURE-003
+  Rule: For each handler, angzarr reports through OpenTelemetry how many events wait for it in the outbox, and how old the oldest of them is
+
+    These events are still to be handled, and that happens by itself. Dead letters are
+    counted apart (MANAGE-MEASURE-001): those have failed and need someone. An
+    event is in one of the two, never in both. The age is counted from when the
+    event was recorded. What a reading gives was looked up at the one before it, so the
+    first after a start gives nothing, never a false 0; the scenarios mean a
+    later one. Each copy of a program reports the whole, so the highest is
+    right, not the sum. What was recorded before a handler was added does not
+    wait in the outbox, and is not counted.
+
+  @readiness
+  @C-2483
+  Scenario Outline: The measures say how many events wait for a handler, and how old the oldest is
+    Given a policy "OrderToInventory" and a projector "OrderTotals", both of aggregate "order", and "OrderTotals" has handled everything
+    And three events of order "order-1" wait for "OrderToInventory" <why>, the oldest recorded two hours ago and the next an hour ago
+    When <what happens>, and the measures are read
+    Then they report <count> for "OrderToInventory" in the outbox, the oldest <age> old, and none for "OrderTotals"
+    And no root, id or word of a message is in them
+
+    Examples:
+      | why                        | what happens                                                      | count    | age         |
+      | because its target is away | nothing changes                                                   | 3 events | two hours   |
+      | because its target is away | the application crashes and is started again, with no event since | 3 events | two hours   |
+      | because its target is away | the oldest is handled, and the next one's target is away          | 2 events | an hour     |
+      | because it is suspended    | nothing changes                                                   | 3 events | two hours   |
+      | because it is suspended    | the order was deleted ten minutes ago                             | 1 event  | ten minutes |
+
+  @readiness
+  @C-2484
+  Scenario: What waits and what has failed for good are counted apart, and no event in both
+    Given the projector "OrderSummary" of aggregate "order" has three events of order "order-1" to handle
+    When it fails for good on the first of them, and the measures are read
+    Then they report 2 events for "OrderSummary" in the outbox, and 1 dead letter
+    When the dead letter is put back, and "OrderSummary" handles all three, and the measures are read
+    Then they report no event for "OrderSummary" in the outbox, and no dead letter
+
+  @readiness
+  @C-2485
+  Scenario: A store that does not answer holds up no other measure
+    Given 3 events wait for the policy "OrderToInventory", as the measures have reported, the oldest two hours old
+    When the store does not answer for an hour, and the measures are read
+    Then all others are reported as always
+    And 3 events are still reported for "OrderToInventory", the oldest three hours old
+
+  @readiness
+  @C-2486
+  Scenario: If nobody collects the measures, nothing is looked up for them
+    Given a platform that collects no measures
+    When events wait for the projector "OrderSummary" for a day
+    Then the store is not asked once how many they are
+
+  @readiness
+  @parked
+  @C-2487
+  Scenario Outline: Every copy of a program reports all that waits
+    Given two copies of an application over one store, <store>, and 3 events that wait for the policy "OrderToInventory"
+    When the measures of both are read
+    Then each reports 3 events for "OrderToInventory", and the same age
+
+    Examples:
+      | store    |
+      | Postgres |
+
   @BUS-RUN-003
   Rule: When a handler's connection to another process fails, angzarr makes it again until it succeeds, whatever the cause
 
