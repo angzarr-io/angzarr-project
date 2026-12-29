@@ -22,7 +22,7 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
     since its start time, if its platform gave it one. angzarr sets no time
     limit on this work. A stream on which something that only some events need
     is away (BUS-AWAY-001), such as the target of a message, does not stop the
-    others either (proposed). If the handler itself can be given nothing, its
+    others either. If the handler itself can be given nothing, its
     store or its business logic being away, the work ends there.
 
   @catch_up @catch_up_admin
@@ -78,7 +78,6 @@ Feature: Catch-up - an event receiver catches a stream up when an event of it ar
   @catch_up @catch_up_admin
   @C-2482
   Scenario: A stream whose target is away does not stop the others
-    # Proposed.
     Given a policy "OrderToInventory" of aggregate "order", which has processed nothing of orders "order-1", "order-2" and "order-3", each of which holds one OrderPlaced
     And it answers OrderPlaced of order "order-1" and of order "order-3" with a command for "inventory", which is stopping, and that of order "order-2" with one for "shipping"
     When the operator asks for "OrderToInventory" to be caught up on every stream it is behind on

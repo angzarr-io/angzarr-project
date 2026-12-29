@@ -155,7 +155,7 @@ Progress and failures are reported here, never through readiness.
   AWAY        something that only some events need is away, such as the
               target of a message (bus-interface.md §2.2): the position
               stays before the event, and no dead letter is written. The
-              next stream is caught up [proposed].
+              next stream is caught up.
 ```
 
 **A failure partway** is an event's failure as anywhere
@@ -166,7 +166,7 @@ streams go on.
 
 **What cannot be handled at all** (the handler's store or its business
 logic is away, or it is disconnected) is no event's failure and leaves no
-dead letter: the call fails UNAVAILABLE and what is done stays done `[proposed]`.
+dead letter: the call fails UNAVAILABLE and what is done stays done.
 No other stream could go on either. What only one stream waits for is that stream's
 outcome, AWAY, also for a named stream, and each stream is tried once in the call (C-2482).
 

@@ -462,7 +462,6 @@ Feature: Handler failure - an event handler's failure leaves a dead letter
       | NATS      |
       | RabbitMQ  |
 
-  # Proposed: the title is with the owner.
   @BUS-AWAY-002
   Rule: When an event whose waiting raised an alert, because something was away, waits no more, the application is told so once, unless its dead letter says it
 
